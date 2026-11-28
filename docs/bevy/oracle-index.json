@@ -2331,234 +2331,555 @@
   "generated": "2026-11-27",
   "format": "tools/port/oracle/stubs-draw.c (header)",
   "meshes_json_sha1": "ed3d3fec2de6cd1c2e9e0fb1d2f5df055b9ffb95",
-  "stubs_sha1": "4175bab7b5d27be55f25b470dcc8beb017d9b16e",
-  "total_bytes": 615058798,
+  "stubs_sha1": "0ce23666c8f0ddbab755d2db8d3eaeca642cae69",
+  "total_bytes": 1703745993,
   "scenes": {
    "quiet-2500": {
     "sha1": "760d9a34124288e35585af300075035dff230d5b",
     "frames": 121,
-    "bytes": 14164104
+    "bytes": 14164104,
+    "au_sha1": "128b473445e6b5a745c6aacc3a85d79e18c5f763",
+    "au_bytes": 776828,
+    "vpad_sha1": "bded5fbe68fc894831e439943968890dc05383ec",
+    "vpad_bytes": 14408
    },
    "quiet-2501": {
     "sha1": "37aebb26f491fae3c6a16566fb7eb9181dc8f03b",
     "frames": 121,
-    "bytes": 14242512
+    "bytes": 14242512,
+    "au_sha1": "128b473445e6b5a745c6aacc3a85d79e18c5f763",
+    "au_bytes": 776828,
+    "vpad_sha1": "bded5fbe68fc894831e439943968890dc05383ec",
+    "vpad_bytes": 14408
    },
    "quiet-2502": {
     "sha1": "232df31060135dfffd2dde3cdd073fa34aa60e80",
     "frames": 121,
-    "bytes": 12907784
+    "bytes": 12907784,
+    "au_sha1": "128b473445e6b5a745c6aacc3a85d79e18c5f763",
+    "au_bytes": 776828,
+    "vpad_sha1": "bded5fbe68fc894831e439943968890dc05383ec",
+    "vpad_bytes": 14408
    },
    "quiet-2503": {
     "sha1": "adb1a4e9b77c1ee93699e4604acf092b113fa15f",
     "frames": 121,
-    "bytes": 14378384
+    "bytes": 14378384,
+    "au_sha1": "128b473445e6b5a745c6aacc3a85d79e18c5f763",
+    "au_bytes": 776828,
+    "vpad_sha1": "bded5fbe68fc894831e439943968890dc05383ec",
+    "vpad_bytes": 14408
    },
    "quiet-2394": {
     "sha1": "e7b9bc4de10b73fb67bcc48449cebce25652c52c",
     "frames": 121,
-    "bytes": 14398032
+    "bytes": 14398032,
+    "au_sha1": "128b473445e6b5a745c6aacc3a85d79e18c5f763",
+    "au_bytes": 776828,
+    "vpad_sha1": "bded5fbe68fc894831e439943968890dc05383ec",
+    "vpad_bytes": 14408
    },
    "quiet-2395": {
     "sha1": "0a7876fd7f5ff94a7e6689bf3f671d1136b9800e",
     "frames": 121,
-    "bytes": 25601040
+    "bytes": 25601040,
+    "au_sha1": "128b473445e6b5a745c6aacc3a85d79e18c5f763",
+    "au_bytes": 776828,
+    "vpad_sha1": "bded5fbe68fc894831e439943968890dc05383ec",
+    "vpad_bytes": 14408
    },
    "quiet-2396": {
     "sha1": "fbec39290c3eb4d5abf21dade5ebc00477fd402c",
     "frames": 121,
-    "bytes": 14535848
+    "bytes": 14535848,
+    "au_sha1": "128b473445e6b5a745c6aacc3a85d79e18c5f763",
+    "au_bytes": 776828,
+    "vpad_sha1": "bded5fbe68fc894831e439943968890dc05383ec",
+    "vpad_bytes": 14408
    },
    "quiet-2397": {
     "sha1": "accf2e1cd1361e212f04797409a6ee6787c93867",
     "frames": 121,
-    "bytes": 16039672
+    "bytes": 16039672,
+    "au_sha1": "128b473445e6b5a745c6aacc3a85d79e18c5f763",
+    "au_bytes": 776828,
+    "vpad_sha1": "bded5fbe68fc894831e439943968890dc05383ec",
+    "vpad_bytes": 14408
    },
    "quiet-84000": {
     "sha1": "aacea97c72d6b7dcffe288b2e047329926c7385d",
     "frames": 121,
-    "bytes": 14166048
+    "bytes": 14166048,
+    "au_sha1": "128b473445e6b5a745c6aacc3a85d79e18c5f763",
+    "au_bytes": 776828,
+    "vpad_sha1": "bded5fbe68fc894831e439943968890dc05383ec",
+    "vpad_bytes": 14408
    },
    "quiet-84001": {
     "sha1": "afc59ba6daba45e9efd6fedc699f66f49611a5cd",
     "frames": 121,
-    "bytes": 15602456
+    "bytes": 15602456,
+    "au_sha1": "128b473445e6b5a745c6aacc3a85d79e18c5f763",
+    "au_bytes": 776828,
+    "vpad_sha1": "bded5fbe68fc894831e439943968890dc05383ec",
+    "vpad_bytes": 14408
    },
    "quiet-84004": {
     "sha1": "aa3df2190ce512db3f2942fac3175aed3c8b5ddf",
     "frames": 121,
-    "bytes": 15969448
+    "bytes": 15969448,
+    "au_sha1": "128b473445e6b5a745c6aacc3a85d79e18c5f763",
+    "au_bytes": 776828,
+    "vpad_sha1": "bded5fbe68fc894831e439943968890dc05383ec",
+    "vpad_bytes": 14408
    },
    "quiet-84005": {
     "sha1": "5046738fdc7a9ad76b0da0f464a9a600e5fc9d87",
     "frames": 121,
-    "bytes": 15969448
+    "bytes": 15969448,
+    "au_sha1": "128b473445e6b5a745c6aacc3a85d79e18c5f763",
+    "au_bytes": 776828,
+    "vpad_sha1": "bded5fbe68fc894831e439943968890dc05383ec",
+    "vpad_bytes": 14408
    },
    "slowmo-2513": {
     "sha1": "cd7246fca977ee734f8fecccddd2dacb0eac775a",
     "frames": 240,
-    "bytes": 24972552
+    "bytes": 24972552,
+    "au_sha1": "b14e5c30fc715b99461a80b1e985c33263db9017",
+    "au_bytes": 1539856,
+    "vpad_sha1": "2558228e3017a289f4ebe01de51bb57104ef80ed",
+    "vpad_bytes": 5744
    },
    "forms-ken-p2": {
     "sha1": "b5955ab5b93f1e2450ef836550ffb5607bde8bca",
     "frames": 13,
-    "bytes": 4026392
+    "bytes": 4026392,
+    "au_sha1": "6581884a94f708837c2efd69ae734d806d5b812a",
+    "au_bytes": 84332,
+    "vpad_sha1": "1732dbfe98be4ac3948b48e31530abc6ca545dc8",
+    "vpad_bytes": 7448
    },
    "forms-ken-p1": {
     "sha1": "153a1e879cf3784b256dfb202893d7a46534e028",
     "frames": 10,
-    "bytes": 3612120
+    "bytes": 3612120,
+    "au_sha1": "75ebdfbf4453e5fc90d5f9865627e6910b05f170",
+    "au_bytes": 65096,
+    "vpad_sha1": "fac1d5127d074290c0012fe7202da8e6abb0860e",
+    "vpad_bytes": 5528
    },
    "forms-ichigo": {
     "sha1": "1f111195c905988b1efcbf7e6becd5cff172d431",
     "frames": 7,
-    "bytes": 3659544
+    "bytes": 3659544,
+    "au_sha1": "b67536485104ff90fb9406694688135c5397b7ac",
+    "au_bytes": 45860,
+    "vpad_sha1": "e888810119fac407bf0e5cb7920dc33e640394ac",
+    "vpad_bytes": 3608
    },
    "battle-2005": {
     "sha1": "db127093ff5e96642aa12270ef6239998659bca1",
     "frames": 491,
-    "bytes": 97150672
+    "bytes": 97150672,
+    "au_sha1": "c3bdd2e4c1d4dcbedec84843da2a4f3bbfd37c3a",
+    "au_bytes": 3150457
    },
    "battle-2006": {
     "sha1": "b641ab0dd198c66832c9c39364ca6e602a804d1b",
     "frames": 552,
-    "bytes": 110184048
+    "bytes": 110184048,
+    "au_sha1": "5f61d8b8068b2b463e179ac69b0c3a9191c4b44b",
+    "au_bytes": 3541886
    },
    "portrait-2501": {
     "sha1": "f1dc8079da37fa4e530fb88c7e755d4d4bbf1b26",
     "frames": 61,
-    "bytes": 10615464
+    "bytes": 10615464,
+    "au_sha1": "3217a759fa451a0b9d1e35ca93dd2585aa3b71c0",
+    "au_bytes": 392108,
+    "vpad_sha1": "30fbf3760a43d629521c1ee7390a623876a040d9",
+    "vpad_bytes": 43208
    },
    "portrait-2005": {
     "sha1": "387bc13c9b837b5e2a1b8c8cd3ba3585fed05301",
     "frames": 61,
-    "bytes": 13594280
+    "bytes": 13594280,
+    "au_sha1": "679ce2a5ad451a18a29e8fca4ab1b341ed9dbe6b",
+    "au_bytes": 392137
    },
    "cine-ken-nozarashi": {
     "sha1": "7826f0c6647864ec33484e570cc96f6deb22d22f",
     "frames": 25,
-    "bytes": 4355384
+    "bytes": 4355384,
+    "au_sha1": "3a03522d22822c6e6f0e2de782371314f741ea4a",
+    "au_bytes": 161305,
+    "vpad_sha1": "6dc065291e2abe9a3d08b1bddab1f3353d69f045",
+    "vpad_bytes": 2888
    },
    "cine-soul-break": {
     "sha1": "989061bd6a4a6a6396c1b3661ff2aa8a67fa04c3",
     "frames": 23,
-    "bytes": 4489800
+    "bytes": 4489800,
+    "au_sha1": "c347946e16cecb10be80080c871640da6c7d79dd",
+    "au_bytes": 148510,
+    "vpad_sha1": "64ab04840c513e15ef185d500cec8fc67fdd18f0",
+    "vpad_bytes": 2648
    },
    "cine-intro": {
     "sha1": "099118143dd2a5123314b820f1f5fd2b2dcb4d01",
     "frames": 63,
-    "bytes": 4474560
+    "bytes": 4474560,
+    "au_sha1": "7e5cd26c291659204b293f6444ba634fece72936",
+    "au_bytes": 404961,
+    "vpad_sha1": "1732dbfe98be4ac3948b48e31530abc6ca545dc8",
+    "vpad_bytes": 7448
    },
    "cine-ko": {
     "sha1": "97a693617e14b8f63f1700f6821e9131b99796cb",
     "frames": 33,
-    "bytes": 5344320
+    "bytes": 5344320,
+    "au_sha1": "be184a589b37c31127e1b16e2a2924e0457a9dec",
+    "au_bytes": 212601,
+    "vpad_sha1": "bef8f30436c4637d227cff8bac299ad0b3f228e7",
+    "vpad_bytes": 3848
    },
    "cine-ken-bankai": {
     "sha1": "b5ccaee1eca77db14772b6509e2196f94408d584",
     "frames": 41,
-    "bytes": 7688000
+    "bytes": 7688000,
+    "au_sha1": "4f473e4277a4ed07f267926d5c5c6c36a6e9ef50",
+    "au_bytes": 263886,
+    "vpad_sha1": "31eade4a4e6b1933d041c71fca929957481aa140",
+    "vpad_bytes": 4808
    },
    "cine-84094": {
     "sha1": "fbe9dbccdd6dfd80d85809872bd3f6d9b9abc440",
     "frames": 41,
-    "bytes": 5233312
+    "bytes": 5233312,
+    "au_sha1": "5c20689886c8fca8fa4f32022f2261eec68e563e",
+    "au_bytes": 263897,
+    "vpad_sha1": "31eade4a4e6b1933d041c71fca929957481aa140",
+    "vpad_bytes": 4808
    },
    "cine-84095": {
     "sha1": "6d892fe6bb9dc6991540de39823e8d760be54439",
     "frames": 65,
-    "bytes": 6880592
+    "bytes": 6880592,
+    "au_sha1": "20e352ec36193db67c822a95aa4fda0481b3a0f5",
+    "au_bytes": 417814,
+    "vpad_sha1": "68d6717f504a8d306b8544132732f6eea3bbf0f3",
+    "vpad_bytes": 7688
    },
    "cine-84096": {
     "sha1": "ec1e540ca3c506fdca90b827bd719452706e1535",
     "frames": 43,
-    "bytes": 10010072
+    "bytes": 10010072,
+    "au_sha1": "7e20b70d91120cd2cee75a2df2e9cf95fa8ee266",
+    "au_bytes": 277040,
+    "vpad_sha1": "09b92ceb807578f6a05436036112b2386fc37473",
+    "vpad_bytes": 5048
    },
    "cine-84097": {
     "sha1": "0c7c38931629a9b6959e30d925419820b016abe8",
     "frames": 43,
-    "bytes": 9493520
+    "bytes": 9493520,
+    "au_sha1": "e0cfc1332d7962fc3f072993aba0b1a94455c542",
+    "au_bytes": 276750,
+    "vpad_sha1": "09b92ceb807578f6a05436036112b2386fc37473",
+    "vpad_bytes": 5048
    },
    "cine-84006": {
     "sha1": "a974bff45553c9f7dfc6c0a6941bb3130e51dcea",
     "frames": 46,
-    "bytes": 4503464
+    "bytes": 4503464,
+    "au_sha1": "e67f7045480f47e7503ce09c31c8c7aac3f69509",
+    "au_bytes": 295957,
+    "vpad_sha1": "600c852e79dd5719d6a6f72bfb16e8f86e02cef4",
+    "vpad_bytes": 5408
    },
    "cine-84007": {
     "sha1": "6b69c52fddaf56944a3cdbbd33a9f16764bfca82",
     "frames": 48,
-    "bytes": 5803152
+    "bytes": 5803152,
+    "au_sha1": "b18510df90e52e038ec221245af2cded774d02e6",
+    "au_bytes": 308781,
+    "vpad_sha1": "a7a00dc7a6dabb0c23af6ba843a76e52c4c96555",
+    "vpad_bytes": 5648
    },
    "cine-84008": {
     "sha1": "6c16cd6d1573331fec02dc632dfc6a4a410b27f4",
     "frames": 47,
-    "bytes": 5894400
+    "bytes": 5894400,
+    "au_sha1": "5b2ba6cd3145cbbba8fa15e95d61e4751de34792",
+    "au_bytes": 302398,
+    "vpad_sha1": "fac1d5127d074290c0012fe7202da8e6abb0860e",
+    "vpad_bytes": 5528
    },
    "cine-ic-kikon": {
     "sha1": "231dfb46cc18a6ea64befeda3b00df9c9fb093cd",
     "frames": 40,
-    "bytes": 6862984
+    "bytes": 6862984,
+    "au_sha1": "365a5c03b0fd0f187c7e958d20d08c9b82817bbb",
+    "au_bytes": 257630,
+    "vpad_sha1": "eaa23d272b124cbf084ef0a00ae2b5d03177670d",
+    "vpad_bytes": 4688
    },
    "cine-ic-kessa-kikon": {
     "sha1": "cb574de469e9124675691361800279f7e103b0b8",
     "frames": 41,
-    "bytes": 7673800
+    "bytes": 7673800,
+    "au_sha1": "d6be5a849bff134d0f56089b5c13e79ade05eb94",
+    "au_bytes": 264002,
+    "vpad_sha1": "31eade4a4e6b1933d041c71fca929957481aa140",
+    "vpad_bytes": 4808
    },
    "cine-ic-kessa": {
     "sha1": "b33e6a3555287dabb406f2db53dedd5955cb7c21",
     "frames": 37,
-    "bytes": 9977520
+    "bytes": 9977520,
+    "au_sha1": "4a6c5010b9bf8275df6038b1c4b4a812be0b63ed",
+    "au_bytes": 238325,
+    "vpad_sha1": "c242ae6278b0fe5dd3b6cb19e2caf56bda2068f3",
+    "vpad_bytes": 4328
    },
    "cine-ic-kessa-getsuga": {
     "sha1": "89eb2d16608d29bc54f12fcac9fc4b1b08b51031",
     "frames": 39,
-    "bytes": 11349048
+    "bytes": 11349048,
+    "au_sha1": "bfadf7692468d57d41405958a308dc7a76899a3e",
+    "au_bytes": 251178,
+    "vpad_sha1": "b442d606c1132016040ce623163e1259a0bc1ce9",
+    "vpad_bytes": 4568
    },
    "cine-ic-heavy-kikon": {
     "sha1": "58961adc579f7840ed86befd1b8caa23fe27d1bb",
     "frames": 39,
-    "bytes": 4743792
+    "bytes": 4743792,
+    "au_sha1": "99294ca435bb8650b49b11675eebcd71d43156f0",
+    "au_bytes": 251102,
+    "vpad_sha1": "b442d606c1132016040ce623163e1259a0bc1ce9",
+    "vpad_bytes": 4568
    },
    "cine-ic-rush-kikon": {
     "sha1": "024b39e1a752390237bc2bc3183027b41d2800b7",
     "frames": 39,
-    "bytes": 5579896
+    "bytes": 5579896,
+    "au_sha1": "9359241702a75ef8b943dfcec0a0a361f60ccf8f",
+    "au_bytes": 251120,
+    "vpad_sha1": "b442d606c1132016040ce623163e1259a0bc1ce9",
+    "vpad_bytes": 4568
    },
    "cine-ic-chain-kikon": {
     "sha1": "a77f6d6e7fd2b80f6cdc04c836b0f8a3fcc4571e",
     "frames": 39,
-    "bytes": 8616256
+    "bytes": 8616256,
+    "au_sha1": "dec102d5a2b3bf864f48e2bb6d6789df71e0fc2b",
+    "au_bytes": 251131,
+    "vpad_sha1": "b442d606c1132016040ce623163e1259a0bc1ce9",
+    "vpad_bytes": 4568
    },
    "cine-ic-haste-kikon": {
     "sha1": "592f12e5f6b19cc30a9208a662dba3eca2a6e34e",
     "frames": 13,
-    "bytes": 2513696
+    "bytes": 2513696,
+    "au_sha1": "964816a35f854a0bf7663445b2321ecdb51c4041",
+    "au_bytes": 84390,
+    "vpad_sha1": "716ba6c4ae2409229221f5882d6ce8eefbee105d",
+    "vpad_bytes": 1448
    },
    "cine-84094-portrait": {
     "sha1": "1b566ac96d420a0e28460b35264443c67f259e53",
     "frames": 41,
-    "bytes": 5467456
+    "bytes": 5467456,
+    "au_sha1": "5c20689886c8fca8fa4f32022f2261eec68e563e",
+    "au_bytes": 263897,
+    "vpad_sha1": "31eade4a4e6b1933d041c71fca929957481aa140",
+    "vpad_bytes": 4808
    },
    "page-nozarashi": {
     "sha1": "00283d36d9db4834b8413d97e93d68633fb1f73f",
     "frames": 92,
     "bytes": 8024736,
+    "au_sha1": "595fe253e055b956183316ac870c01e46ed98038",
+    "au_bytes": 590688,
+    "vpad_sha1": "96d9e25179c7d1b62c3cb6576419d0d7edb01e8d",
+    "vpad_bytes": 2216,
     "dt": "page"
    },
    "page-ko": {
     "sha1": "ccaf3416aa3537f9a9cbdcb703566b42e9a6ec69",
     "frames": 14,
     "bytes": 3047304,
+    "au_sha1": "adf54bdaf8584a318d8bdc18b1c6221b4aa366aa",
+    "au_bytes": 89688,
+    "vpad_sha1": "0b61e9cd77257282d016df1bac16c69496cc573e",
+    "vpad_bytes": 7976,
     "dt": "page"
    },
    "page-turbo-ik": {
     "sha1": "0263e58c34e028c6cf54d3a7d4d7f2773f1c4bb2",
     "frames": 21,
     "bytes": 11186424,
+    "au_sha1": "6098774732b72cdcbf4a9ebb1d5e12e94dae201c",
+    "au_bytes": 137752,
     "dt": "page"
+   },
+   "menus": {
+    "sha1": "a6ecabb672f16ef7a773370a963a7e4fdf65f2e3",
+    "frames": 701,
+    "bytes": 101901920,
+    "au_sha1": "7958c5176fdae22ebbc9c2482a7db25587682c11",
+    "au_bytes": 4496832,
+    "vpad_sha1": "a1584923656312f2353e0b1e3ec9649a04113965",
+    "vpad_bytes": 5720
+   },
+   "pause": {
+    "sha1": "911405b2e92e49150ca7bfcfc37d24de52fdb9a0",
+    "frames": 121,
+    "bytes": 17432712,
+    "au_sha1": "1bd54e06b377c9b528508fdde4e3bc6462f1ce5c",
+    "au_bytes": 776982,
+    "vpad_sha1": "8ace591a9f034c6332fa8091d02617e80b60de6d",
+    "vpad_bytes": 1424
+   },
+   "results-0": {
+    "sha1": "1da94261c097a72f22490906a4780f8426fb1dbc",
+    "frames": 211,
+    "bytes": 20222024,
+    "au_sha1": "db8e8143e1049d5cc990c51e25aba0a1516b73b9",
+    "au_bytes": 1354013,
+    "vpad_sha1": "28ac96bc7cf15b3f31224468c6df6d5e493394cc",
+    "vpad_bytes": 4808
+   },
+   "results-1": {
+    "sha1": "bb12c7cd011abf40d01c8f171aead99ef84794a8",
+    "frames": 211,
+    "bytes": 27903760,
+    "au_sha1": "84c242ce79c9f5094af58a15abf2050c778f5be3",
+    "au_bytes": 1354042,
+    "vpad_sha1": "716ba6c4ae2409229221f5882d6ce8eefbee105d",
+    "vpad_bytes": 1448
+   },
+   "results-2": {
+    "sha1": "8afbd8d48e32b831e4f10c99dc7de20409ef9d1d",
+    "frames": 211,
+    "bytes": 22257688,
+    "au_sha1": "3298a79fbc7f401b1700933ae159a20970f8325f",
+    "au_bytes": 1354042,
+    "vpad_sha1": "716ba6c4ae2409229221f5882d6ce8eefbee105d",
+    "vpad_bytes": 1448
+   },
+   "controls": {
+    "sha1": "541aaa1b854e525fcef504f2874b2bc4c0332d9c",
+    "frames": 321,
+    "bytes": 51228880,
+    "au_sha1": "200d0acabfadaa35930de192805ef4ee5ed51117",
+    "au_bytes": 2059393,
+    "vpad_sha1": "24aa8b6fcea1c38af1341a14203247f3c2b887ba",
+    "vpad_bytes": 8168
+   },
+   "settings-saved": {
+    "sha1": "769d4d7c04e13273b45fcdb9a33fc331e80358aa",
+    "frames": 301,
+    "bytes": 36021840,
+    "au_sha1": "5b1c6887eb641b0312519f16a1277a0542722587",
+    "au_bytes": 1931211,
+    "vpad_sha1": "fc8b1dc5b5b29f9dfdf69e0a26141109d8ef71c2",
+    "vpad_bytes": 16328
+   },
+   "focus": {
+    "sha1": "ccee39ba3c435619d8d2816410a3b0e2b81f669a",
+    "frames": 241,
+    "bytes": 28574952,
+    "au_sha1": "89548a307be78a7270b685ff7ec6ccc73a9c9ecd",
+    "au_bytes": 1546594,
+    "vpad_sha1": "55a102297c8105c16d2c4f73184b9a40d8ddfdf7",
+    "vpad_bytes": 10064
+   },
+   "touch-menus": {
+    "sha1": "2d4836f8783e349b3d0e8f90e490e034b32d7ff5",
+    "frames": 501,
+    "bytes": 84810320,
+    "au_sha1": "2d08596ade1113d71b2f22179b537051e856708d",
+    "au_bytes": 3213609,
+    "vpad_sha1": "19fc383eab75da0e0bce00f00d52663d14e17bb4",
+    "vpad_bytes": 17264
+   },
+   "touch-fight": {
+    "sha1": "c6076c7698654dbc48a1c4d8661f0adaad03162d",
+    "frames": 1021,
+    "bytes": 158408696,
+    "au_sha1": "dd3f05836e3020344d971124d157d5423427762e",
+    "au_bytes": 6548585,
+    "vpad_sha1": "aba64c292d140f4a1d3495b31118d5a494a0b82d",
+    "vpad_bytes": 40328
+   },
+   "touch-fight-dpr": {
+    "sha1": "4107d0adbf0f4c8170b9ae5cbb4571b282c72b0c",
+    "frames": 1021,
+    "bytes": 158412152,
+    "au_sha1": "dd3f05836e3020344d971124d157d5423427762e",
+    "au_bytes": 6548585,
+    "vpad_sha1": "1ae050587c8b51b1b31f7aca724c35ba814b53d5",
+    "vpad_bytes": 40328
+   },
+   "touch-hold": {
+    "sha1": "50353c99c44a01c6095a094ecc2818f1b40a21e5",
+    "frames": 281,
+    "bytes": 36799160,
+    "au_sha1": "72a996eec989865e649002eaa2e62793c928ec3e",
+    "au_bytes": 1802835,
+    "vpad_sha1": "8a1865cf409ac769e83bd4357cb5af4924b4b088",
+    "vpad_bytes": 7640
+   },
+   "insets": {
+    "sha1": "fa1ae422968b6678f78e6806b672d54e3e7aeea1",
+    "frames": 821,
+    "bytes": 118737112,
+    "au_sha1": "375650998af206240ca004ba56998df90f7359e5",
+    "au_bytes": 5265561,
+    "vpad_sha1": "cbd9c293b37b97f47c0f380c5574639bd7e5678f",
+    "vpad_bytes": 22304
+   },
+   "reduced": {
+    "sha1": "e651e8db19b108a60b6eff767322b23e32d3cc22",
+    "frames": 281,
+    "bytes": 23328880,
+    "au_sha1": "b8e505d470c16685ef356ff5be74ad0c4d034f7f",
+    "au_bytes": 1803009,
+    "vpad_sha1": "a163997d34676dadd0730b3ed0a53194a91040f7",
+    "vpad_bytes": 15848
+   },
+   "rotate": {
+    "sha1": "73790c4d864800ea05270e0c124e88f82043dc67",
+    "frames": 421,
+    "bytes": 61246944,
+    "au_sha1": "44ab99f1e0167570587cd9c8a35d579128734cfd",
+    "au_bytes": 2700457,
+    "vpad_sha1": "743aea30c2aadf02100c05dda03777e06db0b90c",
+    "vpad_bytes": 11504
+   },
+   "pad": {
+    "sha1": "0e176cad6ac433473f719d8c46141bd27fec294b",
+    "frames": 301,
+    "bytes": 45232400,
+    "au_sha1": "48170b24f99d7695428a0f4f7f4be77490c849cf",
+    "au_bytes": 1931365,
+    "vpad_sha1": "5155c0c82eea261a5163351140b5110d7b0831dc",
+    "vpad_bytes": 12224
+   },
+   "sound": {
+    "sha1": "2f7d8485ab7eeb9b75b9f84a4bef5c56d4a51bc7",
+    "frames": 71,
+    "bytes": 12642128,
+    "au_sha1": "2c3da9434b908de4271bfde7849f597b5e4f1dcf",
+    "au_bytes": 13475401
    }
   },
   "generated_page_dt": "2026-11-28",
-  "stubs_note": "stubs-draw.c gained DRAW_DT=page (Task 9 fix round 2): the 41 earlier scenes regenerated byte-identical to their pins (sha1 above unchanged; stubs before: 22549f4f5040e70f21190e8c2c87ae4e1d1257d1)"
+  "stubs_note": "stubs-draw.c gained DRAW_DT=page (Task 9 fix round 2): the 41 earlier scenes regenerated byte-identical to their pins (sha1 above unchanged; stubs before: 22549f4f5040e70f21190e8c2c87ae4e1d1257d1)",
+  "generated_shell": "2026-11-28",
+  "shell_note": "M3b Task 1, the shell key (docs/bevy/M3B_NOTES.md §1): stubs-draw.c gained scripted devices, page values and the real mixer (engine/c/audio.c behind sdl-audio-shim.h), draw.lisp the human vpad and the float traps off; every scene now also writes <scene>.au (au_sha1) and, with a human side, <scene>.vpad (vpad_sha1); 17 shell scenes added; the 44 earlier scenes regenerated with their .bin byte-identical to their pins (sha1 above unchanged; stubs before: 4175bab7b5d27be55f25b470dcc8beb017d9b16e)"
  }
 }

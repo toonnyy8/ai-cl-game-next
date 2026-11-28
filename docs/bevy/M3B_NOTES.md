@@ -1,0 +1,204 @@
+# M3b notes: the shell in the Rust port
+
+The working notes of M3b (the plan: `docs/bevy/plans/2026-11-28-m3b-shell.md`). Each task adds its section; the draw key itself is in
+`M3A_NOTES.md` §1, the answer key's table in `M0_NOTES.md` §4.
+
+## 1. The shell key (Task 1)
+
+M3a's draw-key recorder, widened so the later tasks can check the menus, the HUD, sound, touch and saving against the frozen build. The
+same native image runs scripted devices and page values. It runs the real mixer and records the mixer's call stream and mixed PCM, and
+it records every read of a human vpad.
+
+```sh
+python3 tools/port/oracle/gen.py draw [NAME...]   # build the image if stale, run every scene twice, write the key, check it
+python3 tools/port/oracle/gen.py draw --check     # only the check
+```
+
+### Files
+
+| Path | What |
+|---|---|
+| `tools/port/oracle/stubs-draw.c` | the recorder. **Its header is the format and the device semantics** (authoritative). New: `DRAW_KEYS`, `DRAW_TOUCH`, `DRAW_PAD`, `DRAW_PAGE`, `DRAW_FOCUS`, `DRAW_VIEW`, `DRAW_CSS`, `DRAW_AU`, `DRAW_AU_FRAMES` |
+| `tools/port/oracle/sdl-audio-shim.h` | the SDL3 audio calls `engine/c/audio.c` makes, as no-op macros (a dummy stream, `au_open` succeeds), so the real mixer is `#include`d |
+| `tools/port/oracle/draw.lisp` | the human vpad (`DRAW_VPAD`) and the float traps off (below); its header lists its lines and the `.vpad` format |
+| `tools/port/oracle/draw-scenes.json` | 17 shell scenes, the `devices` vocabulary, the new commands' meanings, the fixed inputs restated |
+| `tools/port/oracle/gen.py` | `draw`: the device lists into the environment (`draw_devices`), the run.mjs scripts into frames (`script_steps`), `.au` / `.vpad` compared between the two runs, the new INDEX fields, the new checks (`au_read`, `au_expected`) |
+| `build/oracle/draw/<scene>.au` | every scene (61): per keyed frame the `au_*` calls and the mixed PCM |
+| `build/oracle/draw/<scene>.vpad` | every scene with a human side (56): each read of a human vpad |
+
+### Formats (summaries; the headers win)
+
+- **`.bin`**: unchanged (`SDDRW1`). Its header's width / height are the scene's starting viewport (`DRAW_W` / `DRAW_H`) even when
+  `DRAW_VIEW` changes it later.
+- **`.au`** (`stubs-draw.c`): `"SDAU1\0\0\0"`, `u32 48000`, `u32 256`, `u32 n_loads`, `u32 n_frames`; then per `au_load` call `i32 slot,
+  i32 n_samples`; then per keyed frame: `u32 frame`, `u32 n_calls`, the calls (`u8 op` and its arguments), `u32 n`, `2n` f32 (L R).
+  - Op 1 `au_play`: `i32 slot, f32 gain, f32 pan, f32 pitch, i32 loop, i32 bus, i32` returned voice id (−1: none).
+  - Op 2 `au_stop`: `i32 id, i32 fade`.
+  - Op 3 `au_gain`: `i32 id, f32 g`.
+  - Op 4 `au_set_volume`: `i32 bus, f32 v`.
+  - Op 5 `au_load`: `i32 slot, i32 n_samples`. The samples themselves are the look key's `build/oracle/sound/<key>.f32` (51 sounds).
+  - The brief had no call count before the calls; `u32 n_calls` is added so a reader can find the PCM. The load table in the header is
+    added so a play's slot can be checked even when frame 0 (where the loads land) is not keyed.
+- **The audio rule** (INDEX `audio_rule`, and per scene `audio_rule.clock`): after each `r_frame`, keyed or not, the mixer runs
+  `n = lround((double)raw_dt · 48000)` frames. `raw_dt` is the f32 that frame's `pf_pump` wrote to `f[11]`: the stub's clock, or the page
+  clock for `"dt": "page"`. `au_mix` runs in chunks of `AU_CHUNK` 256. The `au_*` calls between two `r_frame`s belong to the later frame,
+  so startup's (the 51 loads and the first volume) belong to frame 0. On the stub's clock `n` is 800 every frame. On the page clock it is
+  0 for frame 0, then 768 or 816 (whole-ms dts of 16 or 17 ms).
+- **`.vpad`** (`draw.lisp`): `"SDVPD1\0\0"`, then 24 bytes per read: `u32 frame`, `u32 *match-tick*`, `u32 side` (0 P1-READER, 1
+  P2-READER), `u32 buttons` (bit i = `DOWNS[i]` in `*vpad-actions*` order: mod quick flash sig guard breaker kikon step awaken), `f32 sx`,
+  `f32 sy`.
+  - **The read site.** `fighter.lisp` P1-READER / P2-READER: the vpad's READER, called once a sim step by PILOT-SYSTEM's
+    VPAD-BEGIN-STEP!, or on a step without a sim frame (intro, cinematic, hitstop, slow motion) by `main.lisp` PILOT-READ.
+  - `draw.lisp` wraps both through `(setf fdefinition)` before SG-INIT. SPAWN-FIGHTER evaluates `#'p1-reader` at the spawn, through
+    the symbol: a wrapped reader was confirmed to be the one stored. Each read is recorded right after it, so the record is what the side
+    read, before the step's systems consume or clear anything.
+
+### Devices and page values (each one a `Scene` input, recorded in INDEX)
+
+Per scene, INDEX has `devices.env` (the exact environment strings the stub got), `devices.keys` / `touch` / `pad` / `script_cmds` (the
+resolved lists), `devices.dropped_steps`, `page`, `focus`, `view`, `css`, `all_cmds` (the scene's own commands and its script's, in frame
+order), `audio_rule`, `page_sets` and `inputs_read` (the fixed inputs as the image read them, at the start and at the end). Once per
+INDEX: `key_map`, `pad_map`, `press_frames` (5), `tap_frames` (3) and `audio_rule`. **Later tasks read `all_cmds` and `devices.env`**: `cmds`
+is the scene's own list only, and a script scene has none.
+
+- **Frames.** Frame F = the `r_frame` count, as `DRAW_FRAMES`. An event listed for F is applied in frame F's `pf_pump`, in list order.
+  A focus loss in the same frame is applied before the frame's key and touch events.
+- **Keys.** `DRAW_KEYS` `F:SC:down|up`. DOM codes go to SDL3 scancodes by `gen.py KEYMAP` (INDEX `key_map`; `SDL_scancode.h`: A-Z
+  4-29, digits 30-39, Enter 40, Escape 41, Space 44, arrows 79-82, Numpad1-9 89-97, Numpad0 98, NumpadEnter 88, ShiftLeft 225). A down
+  sets `pf_key_down` and, for that frame, `pf_key_pressed` (platform.c's `pf_kdown`). No repeats are sent.
+- **Fingers.** `DRAW_TOUCH` `F:ID:start|move|end|cancel:X:Y`, in CSS px. The stub runs SDL3's emscripten path, then platform.c's.
+  - SDL3 emscripten, `Emscripten_UpdateTouchFromEvent`: `x = (float)((double)(float)X / (css_w − 1))`, y likewise.
+  - SDL's `SDL_SendTouchMotion`: a move that changes neither x nor y is dropped, and a move of an unknown finger is a FINGER_DOWN. An end
+    sends a MOTION first if the finger moved, then the UP.
+  - platform.c: its slot table (10 slots, a 64-event queue with its overflow rule), and `pf_touch_copy`'s `x · (float)pf_width`.
+  - **The ms field** is the previous pump's clock. run.mjs holds the page at the step's time, SDL stamps the event there, and the next
+    frame reads it. It is 0 for frame 0.
+  - `css_w` / `css_h` come from `DRAW_CSS` (or `DRAW_W / DPR`). touch-fight-dpr needs it: 1024 / 2.625 is not 390.
+- **Pad.** `DRAW_PAD` `F:B:down|up` uses SDL gamepad buttons (INDEX `pad_map`: a 0, b 1, x 2, y 3, back 4, start 6, lb 9, rb 10, dpad
+  11-14, lt 16, rt 17).
+  - While the list is non-empty, pad 0 is connected from the start (`pf_pad_count` 1).
+  - `pf_pad_pressed` is down now and not down at the previous pump.
+  - LT / RT also set axis 4 / 5, and `f[7]` / `f[8]`, to 1. There is no stick.
+- **Page values.** `DRAW_PAGE` `K=V` serves `pf_page_get`. Every other code answers 0.
+  - `pf_page_set` prints `draw: page-set F K V` into the log (INDEX `page_sets` counts them).
+  - A set of a SETTINGS code (10-20), a binding (20000-20199) or a slot (30-69) is read back, as pwa.js's localStorage would be.
+  - The learning tables (100+, 40000+) are not stored. Code 1 (back gestures) is never served.
+- **Focus.** `DRAW_FOCUS` `F`: platform.c's FOCUS_LOST. `pf_focus_lost` is 1 for that frame, every key is released, and the touch slots
+  are cleared with a cancel-all event (type 4, slot −1, this pump's clock). SDL's own finger list is kept, as the browser's is.
+- **Viewport.** `DRAW_VIEW` `F:CSSW:CSSH:DPR`: `pf_width = lroundf(CSSW · DPR)`, as SDL3 emscripten's
+  `SDL_GetWindowSizeInPixels`. `pf_density = DPR`, and the touch mapping's client size becomes CSSW × CSSH.
+- **Scripts → frames** (`script_steps`). A run.mjs step at virtual second t acts in frame `F0 + floor(60 t) − floor(60 t0)`. F0 is the
+  scene's `script_frame0` (default 60), and t0 is the script's first step. The page holds at t after `floor(60 t)` frames, and the next
+  frame reads the step.
+  - Key and touch steps become keys and touch events, and `Module._debug_cmd(n)` becomes a command.
+  - Shots are dropped, and so are other evals (listed in `dropped_steps`). The insets script's `gamePage.testInsets = [47, 34]` is the
+    scene's page values 3 = 47, 4 = 34, 5 = 0, 6 = 0 instead.
+  - The press and tap shorthands are 5 and 3 frames: the scripts hold keys 0.08 s and tap 0.05 s.
+
+### The float traps (a finding)
+
+The native image stopped (`engine_fatal`, exit 3) on SELECT's first frame with FLOATING-POINT-INVALID-OPERATION. The cause is
+`lhud-menu-geom.lisp` LM-SELECT-GEOM!: every card's weight is still 0 on the screen's first frame, so `(/ (aref weights k) sum)` is 0/0.
+The C backtrace runs LM-SEL-LAYOUT ← LM-SELECT-SPOT ← MENU-CAMERA ← GAME-FRAME.
+
+wasm never traps: the frozen page computes NaN there and goes on. So `draw.lisp` turns ECL's float traps off (`(ext:trap-fpe t nil)`
+before SG-INIT), and the native image then follows the browser's float semantics. A scene that never raised a trap computes the same
+with the traps off. Every M3a scene was such a scene, since a trap would have stopped it, and Step 2 below confirms it bit for bit.
+
+**For Task 4 / 5:** SELECT's first-frame geometry is NaN in the frozen build. Rust's f32 `0.0 / 0.0` is NaN too, so port it as it is.
+NaN never reached a keyed array (the check found none).
+
+### Step 2: the old key unmoved
+
+The 44 M3a scenes, regenerated with the widened stub and image and no device variables: **every `.bin` is byte-identical to its pin in
+`docs/bevy/oracle-index.json`**, and meshes.json is unchanged (sha1 `ed3d3fec…`). They now also have a `.au` and, 40 of them, a `.vpad`.
+The four without one are the CPU-vs-CPU scenes battle-2005, battle-2006, portrait-2005 and page-turbo-ik.
+
+Including `engine/c/audio.c` makes `au_alive` real, so the music is no longer restarted on every PLAY-MUSIC. It makes `play-sfx` draw
+`au_rng` for its pitch jitter, and the sound bank is synthesized at startup. None of this reaches a drawn array. The mixer's noise stream
+`au_rng` (stubs.c's definition is kept; audio.c's copy is renamed away) is never the sim's or the cosmetic stream, and `rng_start` is
+still `0x9e3779b9` everywhere. Startup still takes ~2.5 s.
+
+### The scenes (17 new; every command checked in DUEL_GAMEPLAY "Debug commands" and the code; meanings in INDEX `commands`)
+
+| Scene | Viewport, page | What runs | Keyed |
+|---|---|---|---|
+| `menus` | 1280x720 | the looks gate's `menus` steps (title, MODE, SETTINGS, CONTROLS, CPU VS CPU's SELECT cycling P1's four fighters); then VS PLAYER (P1 Enter, P2 Numpad 1: `match seed 13016 VS-PLAYER`), its intro skipped, the pause's TITLE; CPU VS CPU through SELECT's three confirms (`20183 CPU-CPU`), the intro skipped, the pause's TITLE; SETTINGS with each of the seven shown rows stepped left then right (14 `duel setting` lines, all back to their defaults), BACK | every 3rd of 0-2100 |
+| `pause` | 1280x720 | 2505, Esc (paused at 60), Down ×3 (TITLE), Up (CHARACTER SELECT), Enter: SELECT at 140 | every 2nd of 0-240 |
+| `results-0` / `-1` / `-2` | 1280x720 | 2401 / 2402 / 2403 (P1 wins / P2 wins / a draw): the K.O. skipped by Enter at 60, RESULTS, Down ×k, Enter at 280: REMATCH (a new match, seed 4683) / CHARACTER SELECT / TITLE | every 2nd of 0-420 |
+| `controls` | 1280x720 | MODE's CONTROLS, ATTACK row, P1 KEY: Enter then K (`duel bind P1 QUICK KEY K`, the 32 binding page-sets, 20004 = 11), Esc; VS CPU from the menus, the intro skipped; K presses attack (the vpad's quick bit), J no longer does | every 3rd of 0-960 |
+| `settings-saved` | 1280x720; 11=1 14=2 16=1 20=3 | HAND LEFT, CAMERA SIDE, PERFECT HINT OFF, VOLUME 2 (master 0.25) as saved (onehand-init's `duel page … settings (0 0 2 2 1 0 0 0 0 0 2)`); VS CPU from the menus, the fight | every 3rd of 0-900 |
+| `focus` | 1280x720 | 2505, 2105 (P2's CPU on); D held 250-400; the focus lost at 300 (paused there: `*match-tick*` stops at 299; D released by the focus loss), Esc at 360 resumes | every 2nd of 0-480 |
+| `touch-menus` | 390x844, 0=1 | the looks gate's `mobile` steps as they are, taps and commands (2105, 2393, 11060, 2100 ×2, 2440 / 2443 / 2444 / 2446, 74007, 2209 → RESULTS) | every 3rd of 0-1500 |
+| `touch-fight` | 390x844, 0=1 | `tests/scripts/duel-touch.json` (82 touch events), plus 2505 at 360 and 2105 at 361 (below): 20 gestures, 9 moves of the one-handed deck in a fight | every 2nd of 0-2040 |
+| `touch-fight-dpr` | 1024x2216 DPR 2.625 (CSS 390x844), 0=1 | the same; the same gestures and moves, its own `.bin` and `.vpad` | every 2nd of 0-2040 |
+| `touch-hold` | 390x844, 0=1 | 2505 one-handed; finger 0 down on the pad at 60 and dragged 80 px right by 72 (the vpad: step held, stick x 1), held through Esc's pause (90) and RESUME (150); finger 1 on the pad's high half 180-200 (from 180 the vpad is all released); 2209 at 230 (the K.O. with finger 0 down); finger 0 moved out of the deck and lifted there (300 / 303); RESULTS at 379 (Review Focus 2) | every 2nd of 0-560 |
+| `insets` | 390x844, 0=1 3=47 4=34 5=0 6=0 | `tests/scripts/duel-mobile-insets.json` as it is: its 2700 probes and 2701 / 2702, 2395, cinematics 11030 / 11100 / 35030 / 16010 released by 2100 ×2, 2209 → RESULTS, 2704 | every 3rd of 0-2460 |
+| `reduced` | 1280x720, 7=1 | Enter (MODE), Esc (title), 2495 at 180 (the intro played: the card, READY / 斬; BATTLE at 480), 84094 at 600 (KAITENZAN played through) | every 3rd of 0-840 |
+| `rotate` | 390x844, 0=1 | 2505 one-handed; the view to 844x390 at 400 (ROTATE TO PORTRAIT pauses: `*match-tick*` stops at 399) and back at 700; Esc at 760 resumes (Review Focus 5) | every 2nd of 0-840 |
+| `pad` | 1280x720 | pad only: Start (MODE), dpad down / up, B (title), A (MODE), A (SELECT), A ×3 (match seed 6016), Start skips the intro; X ×3 (quick), dpad right held, A (step), Y (awaken), LT held + X (mod + quick), Start pauses, Start resumes | every 3rd of 0-900 |
+| `sound` | 640x360 | the title's music from frame 0, Enter (MODE), Enter (SELECT: the same track), 2005 at 300 (CPU vs CPU seed 5): its first 30 s | `.au` every frame 0-2100; `.bin` every 30th |
+
+Every scene ran twice in fresh processes, and all three files were byte-identical between the runs.
+
+**Deviations from the brief, with reasons:**
+1. **results: 2401 / 2402 / 2403, not 2400 / 2401 / 2402.** 2400 is god mode. The RESULTS review is LM-RESULTS-SCENE 2401+k: k 0 P1
+   wins, 1 P2 wins, 2 a draw, and k 3 is SELECT with Hisagi. There is one scene per k, and each takes a different row (k = the number of
+   Downs), so all three outcomes and all three rows are keyed.
+2. **pause: Down ×3, then Up.** VS CPU's pause rows are RESUME, RESTART, CHARACTER SELECT, TITLE, CAMERA, so Down ×3 lands on TITLE. The
+   scene presses Down ×3 as the brief says, then Up, then Enters on CHARACTER SELECT, as the brief intends.
+3. **touch-fight: 2505 at 360 and 2105 at 361 added.** `duel-touch.json`'s SELECT taps (195, 600) were written for the HTML menus. On
+   the frozen Lisp menus a tap picks the card under it and never confirms. The looks gate's own `mobile-intro.png` (the frozen page)
+   still shows SELECT with Hisagi picked, so without a command no fight starts and the deck's gestures act on SELECT. 2505 starts the
+   fight one-handed (Ichigo vs Kenpachi, his CPU off), and 2105 turns that CPU on so that the script's own 2105 at 13.0 s idles it as
+   written. The menu taps before it are kept, as the frozen page sees them.
+4. **touch-menus and insets are run as the scripts are**, including their menu taps on today's Lisp menus. touch-menus' SELECT taps pick
+   cards, as the frozen page's stills show, and its commands start the fights. insets' early taps land on SETTINGS rows: they set CAMERA
+   SIDE and press RESET LEARNING (`duel fq reset`). 2395 starts its fight.
+5. **touch-hold drags.** A finger held still on the pad changes nothing on the vpad: a rest is not a button. So finger 0 drags right (a
+   held stick and Step), and finger 1 lands on the pad's high half instead of the O chip, which the core system no longer has.
+6. **menus: 2107 at frame 1** (also in controls, settings-saved and pad). It writes a hash line and turns the combat log on, so the
+   presses show in the log. It draws nothing.
+7. **The audio scene's music.** The title and SELECT play the same track (`:music-title`, flow.lisp GO-TITLE / GO-SELECT), and 2005's
+   intro then switches tracks. The `.au` of frames 0-2100 has every SFX path of a CPU fight's first 30 s.
+
+### Checks (`gen.py draw --check`, added)
+
+- Every `.au` frame's `n` equals the audio rule's. `au_expected` recomputes `raw_dt` from the stub's clock (`(Uint64)(F · 50/3 · 1e6)`
+  differences) or from the page clock, in f32 as the C does.
+- Every play's slot is in the load table.
+- No NaN in a mix.
+- A `.vpad` exists, with its pinned sha1, for every scene whose log has a `duel match seed … VS-CPU|VS-PLAYER|PRACTICE` line. The
+  `.vpad` must also be well formed.
+- The `.au` / `.vpad` sha1s match INDEX.
+- The fixed-inputs uniqueness check now covers only the scenes without devices, since a page scene reads its own (`coarse T`,
+  `one-hand T`, scene-scale-cap 0.84 at DPR 2.625).
+
+The result is `[oracle] draw check: 61 scenes, 10897 frames, 404.9 M floats, 670 named meshes, 12927 .au frames (637 plays); PASS`.
+
+### Sizes and times
+
+| | Scenes | Keyed frames | `.bin` | `.au` | `.vpad` |
+|---|---|---|---|---|---|
+| M3a's | 44 | 3860 | 615 MB (unchanged) | 25 MB | 0.35 MB |
+| shell | 17 | 7037 | 1005 MB | 58 MB | 0.22 MB |
+| all | 61 | 10897 | 1620 MB | 83 MB | 0.56 MB |
+
+INDEX `total_bytes` is 1704 MB. The largest scenes are touch-fight and touch-fight-dpr (158 MB each, 1021 frames), insets (119 MB) and
+menus (102 MB). `gen.py draw` takes ~70 s for the whole key (6 processes, 2.6-4.2 s a scene, twice), plus ~2.3 min to build the image
+when stale. Nothing was thinned: the brief's every-2nd / every-3rd rates are kept.
+
+### Findings for later tasks
+
+- **SELECT draws Hisagi's and Yamamoto's bodies and weapons** (meshes 1-4, 12-15, 31-75, 218-255) in `menus`, `touch-menus` and
+  `touch-fight`, where P1's pick cycles past them or a tap picks Hisagi. Ruling M3b-R1 leaves those 3D bodies undrawn in the port (M4),
+  so a comparison of those SELECT frames must mask those dq records until M4.
+- **One more in-scope mesh is drawn**: `*BODIES*{:ICHIGO-KESSA}.EXTRAS[22][1]` (id 398, in `insets`: 2395's KESSA). The workspace test
+  `rs/duel-look/tests/mesh.rs` counted 44 `.bin` files and 277 drawn in-scope meshes. It now counts 61 and 278, and the float comparison
+  of the new mesh passes. This is the only Rust change in this task.
+- **The page writes.** `controls` saves all 32 binding codes at once (`save-bindings`), 20004 = 11 (K's index in `*bind-keys*`, + 1).
+  `menus` saves the 14 SETTINGS steps. `touch-*` set 0 (the wake lock) when a battle starts.
+- **A focus loss during a cinematic pauses it too.** In `focus` the CPU's Kikon (KEN-Z-KIKON1-CINE) is frozen at its frame 75 from 300
+  to 360.
+- **The menu seeds** (M3b-R2: `floor(now-ms) mod 100000` on the stub's clock): menus 13016 / 20183, results-0 4683, controls 10350,
+  settings-saved 3683, pad 6016. The page's seeds are Task 9's question.

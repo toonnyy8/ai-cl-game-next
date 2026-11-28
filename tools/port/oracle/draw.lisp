@@ -17,7 +17,16 @@
 ;;;;                                   ENGINE::*HITSTOP*, (ENGINE::SLOWMO-SCALE NIL) (1.0: no slow motion)
 ;;;;   draw inputs start|end render-scale R pixel-lights N scene-scale-cap C msaa M coarse B one-hand B   the fixed inputs, read
 ;;;;                                   after SG-INIT and at the end
+;;;;   draw vpad <n> records           at the end, when DRAW_VPAD is set
 ;;;; (the recorder's own lines start "draw: ", stubs-draw.c's header.)
+;;;; The float traps are off (EXT:TRAP-FPE T NIL before SG-INIT), as in the browser (wasm never traps).
+;;;; DRAW_VPAD (M3b Task 1, docs/bevy/M3B_NOTES.md §1): the human sides' vpads, as each side read them. P1-READER / P2-READER
+;;;; (fighter.lisp; the vpad's READER, called once per sim step by PILOT-SYSTEM's VPAD-BEGIN-STEP! (fighter.lisp) or, on a step
+;;;; without a sim frame (intro, cinematic, hitstop, slow motion), by main.lisp PILOT-READ) are wrapped before SG-INIT (SPAWN-FIGHTER
+;;;; stores #'P1-READER, looked up through the symbol at the spawn), and each read is recorded right after it. The file (little-endian),
+;;;; written only once a read happened: "SDVPD1\0\0", then per read: u32 frame (the stub's r_frame count, the frame the step runs in),
+;;;; u32 *MATCH-TICK* (the step's), u32 side (0 P1-READER, 1 P2-READER), u32 buttons (bit i = DOWNS[i] of *VPAD-ACTIONS*: 0 :mod
+;;;; 1 :quick 2 :flash 3 :sig 4 :guard 5 :breaker 6 :kikon 7 :step 8 :awaken), f32 sx, f32 sy (the stick).
 (load (merge-pathnames "../../simgate/prelude.lisp" (directory-namestring *load-truename*)) :verbose nil)
 (in-package :duel)
 
@@ -86,11 +95,34 @@
   (format t "draw inputs ~a render-scale ~a pixel-lights ~a scene-scale-cap ~a msaa ~a coarse ~a one-hand ~a~%" when
           engine::*render-scale* engine::*pixel-lights* engine::*scene-scale-cap* engine::*msaa-samples* *coarse* *one-hand*))
 
+;;; ---------------------------------------------------------------- the human vpad (DRAW_VPAD, the header)
+(defvar *dw-frame* 0 "The frame running now (the stub's r_frame count).")
+(defvar *dw-vpad* nil) (defvar *dw-vpad-n* 0)
+(defvar *dw-vpad-path* (let ((p (ext:getenv "DRAW_VPAD"))) (and p (plusp (length p)) p)))
+(defun dw-u32 (s x) (dotimes (i 4) (write-byte (ldb (byte 8 (* 8 i)) x) s)))
+(defun dw-vpad-record (side vp)
+  (when *dw-vpad-path*
+    (unless *dw-vpad*
+      (setf *dw-vpad* (open *dw-vpad-path* :direction :output :element-type '(unsigned-byte 8) :if-exists :supersede))
+      (dolist (b '(83 68 86 80 68 49 0 0)) (write-byte b *dw-vpad*)))   ; "SDVPD1\0\0"
+    (let ((bits 0) (d (engine::vpad-downs vp)))
+      (dotimes (i (length d)) (when (= 1 (aref d i)) (setf bits (logior bits (ash 1 i)))))
+      (dolist (x (list *dw-frame* *match-tick* side bits (si:single-float-bits (engine::vpad-sx vp)) (si:single-float-bits (engine::vpad-sy vp))))
+        (dw-u32 *dw-vpad* x)))
+    (incf *dw-vpad-n*)))
+(let ((p1 (fdefinition 'p1-reader)) (p2 (fdefinition 'p2-reader)))
+  (setf (fdefinition 'p1-reader) (lambda (vp) (prog1 (funcall p1 vp) (dw-vpad-record 0 vp)))
+        (fdefinition 'p2-reader) (lambda (vp) (prog1 (funcall p2 vp) (dw-vpad-record 1 vp)))))
+
+(ext:trap-fpe t nil)   ; the browser's float semantics: wasm never traps (an invalid op, 0/0, overflow: a NaN / inf, no condition). ECL traps
+                       ; them natively by default: SELECT's LM-SEL-LAYOUT raised FLOATING-POINT-INVALID-OPERATION on its first frame (M3B_NOTES §1).
+                       ; A scene that never raised one (every M3a scene: a trap would have stopped it) computes the same with the traps off.
 (cl-user::sg-init)
 (dw-inputs "start")
 (dw-name-meshes)
 (let ((seed nil))
   (dotimes (f *dw-budget*)
+    (setf *dw-frame* f)
     (dolist (c *dw-cmds*) (when (= (car c) f) (engine::simgate-cmd (cdr c))))
     (unless (engine::%frame) (ext:quit 3))
     (unless (eql seed *match-seed*) (setf seed *match-seed*) (format t "draw seed ~d ~d~%" f seed))
@@ -99,6 +131,8 @@
     (when (ext:getenv "DRAW_DONE")
       (dw-inputs "end")
       (dw-name-meshes)
+      (when *dw-vpad* (close *dw-vpad*))
+      (when *dw-vpad-path* (format t "draw vpad ~d records~%" *dw-vpad-n*))
       (finish-output)
       (ext:quit 0))))
 (ext:quit 4)
