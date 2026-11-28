@@ -866,7 +866,7 @@ Every one now has one:
   2099; row 4: 2 + 1 to 1200). page-smoke: rows 2-5 pass; row 1 (wall clock, 8 s, at least 2 `perf:` lines) failed three times on a
   machine at load 27-50 (other agents' headless Chromes: frames at 7-10 fps, so only one 2 s window fits after a 4-5 s startup); the old
   run.mjs fails it the same way under the same load, and row 1 never installs the wrap (it runs without `--fixed-dt`). A 14 s wall run
-  with the new run.mjs: exit 0, one `startup:`, 4 `perf:` lines.
+  with the new run.mjs: exit 0, one `startup:`, 4 `perf:` lines. A fourth page-smoke run at load 19-23 passed 5/5.
 
 ### Gates (after the change)
 
