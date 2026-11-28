@@ -105,6 +105,11 @@ static PADS_IN: Mutex<[f64; PF_NPAD * PAD_REC]> = Mutex::new([0.0; PF_NPAD * PAD
 
 /// index.html's tick: where it copies `navigator.getGamepads()` (`PF_NPAD` records of `PAD_REC` f64; the view is made again each tick
 /// over `audio_memory`, as the memory may have grown). Natively the tests write it through `with_pads_in`.
+///
+/// Soundness of the raw pointer (no `unsafe` on the Rust side, which only reads `PADS_IN` through its lock): it points into a `static`
+/// array, so it stays valid for the whole run at a fixed address (memory growth moves no linear-memory address; only the JS view over
+/// `audio_memory().buffer` is made again). The one writer through it is index.html's rAF tick, between Rust calls on the page's single
+/// thread, never while Rust holds the lock (no Rust code runs during the tick); it writes `PF_NPAD * PAD_REC` f64s, the array's length.
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn pads_buffer() -> *mut f64 {
     PADS_IN.lock().unwrap().as_mut_ptr()

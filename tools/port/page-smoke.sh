@@ -18,13 +18,19 @@ row "wall 8 s: exit 0, one startup:, >= 2 perf:" $?
 
 # 2. Module._debug_cmd(2005) at virtual 1.0 s starts the CPU fight (the driver logs `debug 2005`, nothing stops it); by virtual
 # 16.9 s at least 900 frames were drawn, submitted and finished on the GPU (Module._frames_done(): M0's device-loss check, which
-# died at ~700-900 frames, M0_NOTES §1)
-printf '[{"at":1.0,"eval":"Module._debug_cmd(2005)"},{"at":16.9,"eval":"Module._frames_done()"}]' > "$tmp/debug.json"
+# died at ~700-900 frames, M0_NOTES §1). M3b Task 8 fix round 1: at virtual 0.5 s `navigator.getGamepads` is made to throw (a
+# SecurityError, as under a denied `gamepad` Permissions Policy: an Artifact in a cross-origin iframe); the page reads no pad from then
+# on, as emscripten's emscripten_sample_gamepad_data does, and its frames go on (no exception, the 900 frames, the game's frame counter
+# Module._raf_frames up by at least 800 between 2 s and 16.85 s: a throw before index.html's raf_tick would stop it, the game frozen)
+cat > "$tmp/debug.json" <<'JSON'
+[{"at":0.5,"eval":"navigator.getGamepads = () => { throw new DOMException('gamepad denied', 'SecurityError'); }, 'stubbed'"},{"at":1.0,"eval":"Module._debug_cmd(2005)"},{"at":2.0,"eval":"Module._raf_frames()"},{"at":16.85,"eval":"Module._raf_frames()"},{"at":16.9,"eval":"Module._frames_done()"}]
+JSON
 run debug --size 640x360 --fixed-dt 16.666667 --timeout 1200 --script "$tmp/debug.json" --secs 17; e=$?
 done_n=$(grep '^\[eval\]' "$tmp/debug.log" | tail -1 | tr -dc 0-9)
-echo "  frames done at virtual 16.9 s: ${done_n:-none}; $(grep '^perf:' "$tmp/debug.log" | tail -1)"
-[ $e = 0 ] && clean debug && grep -qx 'debug 2005' "$tmp/debug.log" && ! grep -q '^duel: stopped' "$tmp/debug.log" && [ "${done_n:-0}" -ge 900 ]
-row "fixed-dt 2005: debug 2005, >= 900 frames done" $?
+r2=$(grep '^\[eval\]' "$tmp/debug.log" | sed -n 3p | tr -dc 0-9); r17=$(grep '^\[eval\]' "$tmp/debug.log" | sed -n 4p | tr -dc 0-9)   # (the game's frame counter)
+echo "  frames done at virtual 16.9 s: ${done_n:-none}; browser frames counted at 2 s / 16.85 s: ${r2:-none} / ${r17:-none}; $(grep '^perf:' "$tmp/debug.log" | tail -1)"
+[ $e = 0 ] && clean debug && grep -qx '\[eval\] "stubbed"' "$tmp/debug.log" && grep -qx 'debug 2005' "$tmp/debug.log" && ! grep -q '^duel: stopped' "$tmp/debug.log" && [ "${done_n:-0}" -ge 900 ] && [ "${r17:-0}" -ge $(( ${r2:-0} + 800 )) ]
+row "fixed-dt 2005 with getGamepads throwing: debug 2005, >= 900 frames done" $?
 
 # 3. two fixed-dt stills of the drawn fight at virtual 6 s are byte-identical (the settle waits on Bevy's frames: index.html). With
 # `?stills`, the harness's boot: since ruling R32 the default page's first frame is the renderer's first ready one, whose virtual frame

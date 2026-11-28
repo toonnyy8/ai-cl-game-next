@@ -111,9 +111,13 @@ for (const k of ['log', 'info', 'warn', 'error']) {
   // the pads (ruling M3b-R3, bridge.rs pads_buffer): navigator.getGamepads() copied raw into the wasm buffer each browser frame, 4 records
   // of [present, mapping "standard", buttons, axes, pressed x 24, value x 24, axes x 10] (emscripten's EmscriptenGamepadEvent fields);
   // the frame maps them as SDL3's emscripten joystick and gamepad do
+  // A getGamepads that throws (a SecurityError under a denied `gamepad` Permissions Policy, e.g. a cross-origin iframe) turns the pads
+  // off for good, as emscripten's emscripten_sample_gamepad_data does (libhtml5.js): no pad, and the tick goes on
   const REC = 4 + 2 * 24 + 10;
+  let padsOff = !navigator.getGamepads;
   const pads = () => {
-    const g = navigator.getGamepads ? navigator.getGamepads() : [];
+    let g = [];
+    if (!padsOff) try { g = navigator.getGamepads() || []; } catch (e) { padsOff = true; console.log('pads: off (' + e + ')'); }
     const b = new Float64Array(wasm.audio_memory().buffer, wasm.pads_buffer(), 4 * REC);
     for (let i = 0; i < 4; i++) {
       const p = g[i], o = REC * i;
@@ -128,7 +132,7 @@ for (const k of ['log', 'info', 'warn', 'error']) {
       for (let j = 0; j < na; j++) b[o + 52 + j] = p.axes[j];
     }
   };
-  const tick = () => { pads(); wasm.raf_tick(); requestAnimationFrame(tick); };
+  const tick = () => { try { pads(); } finally { wasm.raf_tick(); requestAnimationFrame(tick); } };
   requestAnimationFrame(tick);
   // the renderer never ready (a pipeline that never compiles without an error, a stuck mesh upload): 30 s of the page shown, counted
   // from here (the download and the compile are behind us) and not while the tab is hidden; a slow phone's pipelines take seconds

@@ -26,9 +26,11 @@ sed -e "/<!--@HEAD@-->/{r $headf" -e "d}" "$root/rs/$crate/web/index.html" > "$o
 gzip -9 -c -n "$out/index.wasm" > "$out/index.gzip.wasm"   # gzip bytes under a served name: what the Artifact page loads (binary files stop at 15 MB, .gz is not served)
 if [ -n "$web" ]; then
   # build.sh's: every page file but head.html next to index.html, then sw.js's precache list (every file served but sw.js) and its
-  # version (a hash of the build and the page files), after the gzip so index.gzip.wasm is cached too
+  # version (a hash of the build and the page files), after the gzip so index.gzip.wasm is cached too. One difference (the lead's
+  # ruling, M3B_NOTES §8): index.wasm is left out of the list, since index.gzip.wasm ships beside it and the page loads that; the Artifact
+  # cannot carry the 39 MB index.wasm, and one missing file makes cache.addAll reject (the app would never install)
   for f in "$web"/*; do [ "$(basename "$f")" = head.html ] || cp "$f" "$out/"; done
-  sed -i "s|@FILES@|[$(cd "$out" && printf "'./'"; for f in *; do [ -f "$f" ] && [ "$f" != sw.js ] && printf ",'%s'" "$f"; done)]|" "$out/sw.js"
+  sed -i "s|@FILES@|[$(cd "$out" && printf "'./'"; for f in *; do [ -f "$f" ] && [ "$f" != sw.js ] && [ "$f" != index.wasm ] && printf ",'%s'" "$f"; done)]|" "$out/sw.js"
   sed -i "s/@VERSION@/$(cat "$out"/index.html "$out"/index.js "$out"/index.wasm "$web"/* | sha1sum | cut -c1-12)/" "$out/sw.js"
 fi
 ls -l "$out"

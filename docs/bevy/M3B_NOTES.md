@@ -811,7 +811,7 @@ unchanged), the page values a phone reports, and the gamepads as the frozen page
 | `rs/duel-app/src/game.rs` | `Game::on_page` (the page's game: `Search.page_io` set, ONEHAND-INIT over the bridge); each frame run on the page: codes 1, 3-6, 7 and the pads; the wake lock (set 0) on a change; `Scene.pads`, `MenuInput.pad` |
 | `rs/duel-app/src/main.rs` | the page's game is `Game::on_page`; MODE's MANUAL is `gamePage.set(1, 1)` (pwa.js opens manual.html) |
 | `rs/duel-app/web/index.html` | `<!--@HEAD@-->` (head.html's manifest, meta tags and pwa.js before the game), `viewport-fit=cover` (the frozen shell's: env(safe-area-inset-*) needs it), the rAF tick's raw `getGamepads()` copy |
-| `tools/port/build-web.sh` | for duel-app: duel/web's files (pwa.js, sw.js, manifest.webmanifest, the four icons, manual.html) beside index.html, head.html spliced in, sw.js's `@FILES@` / `@VERSION@` filled as build.sh fills them, after the gzip |
+| `tools/port/build-web.sh` | for duel-app: duel/web's files (pwa.js, sw.js, manifest.webmanifest, the four icons, manual.html) beside index.html, head.html spliced in, sw.js's `@FILES@` / `@VERSION@` filled as build.sh fills them, after the gzip, but for one rule: `index.wasm` is left out of `@FILES@` (the lead's ruling, fix round 1: index.gzip.wasm ships and is what the page loads; the Artifact cannot carry the 39 MB index.wasm, and one missing file makes `cache.addAll` reject, so the app would never install; DIVERGENCES §2) |
 | `tools/run.mjs` | `RUN_STORAGE=FILE`: localStorage items put in place before the page's scripts (a run started from another run's storage) |
 | `tools/port/page-log-check.sh` | row 5, the saved data |
 | `rs/duel-tools/src/draw{,_dev}.rs` | the pad (DRAW_PAD, as stubs-draw.c), the saved page codes 10-20 and 20000-20199 into `Search.page`, then `settings::init` (the tool's own settings loop gone); nothing is refused for a missing driver now |
@@ -860,6 +860,9 @@ unchanged), the page values a phone reports, and the gamepads as the frozen page
   slots in their W3C order (SDL takes them in event order). Pad 0 is P1's, pad 1 P2's (P1-DOWN-P / P2-DOWN-P); the menus read any.
 - **Transport**: index.html's rAF tick copies each pad's raw state into `bridge::pads_buffer` (4 records of 62 f64: no allocation on
   either side, no web-sys feature, no wasm-bindgen snippet file to publish); the frame maps it.
+  A `getGamepads` that throws (a SecurityError under a denied `gamepad` Permissions Policy: an Artifact in a cross-origin iframe) turns
+  the pads off for good, as emscripten's emscripten_sample_gamepad_data does (libhtml5.js), and the tick always counts the frame and
+  re-arms (fix round 1; page-smoke row 2 makes it throw at 0.5 s and wants its 900 frames).
 - **What reads them**: the screens (PAD-PRESSED: `ScreenInput::pad_pressed`, CONTROLS' pad capture), the human vpads (each row's
   CONTROLS button, the awaken row's `(:pad :back)`, the d-pad rows into the stick's directions, the left stick added: P1's before the
   touch stick, as `(+ (pad-lx 0) (touch-sx *touch*))`), LM-INPUT-STEP (`MenuInput.pad`) and WEBHUD-PROMPT (the pad's key names while
