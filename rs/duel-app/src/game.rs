@@ -195,9 +195,9 @@ impl Game {
     /// here (R32), and a frame per missed refresh would play time the player never saw. ponytail: never seen under run.mjs or a live
     /// page, where every refresh runs one Bevy update (winit's redraw request); M3A_NOTES §11.
     ///
-    /// Under `?stills` (`title_catch_up`) the first call runs a title frame for every browser frame counted so far (at most
-    /// `TITLE_CATCH_UP`). The frozen page's whole startup runs inside one browser frame under run.mjs (its virtual clock stands still
-    /// within a frame, so main.c's STARTUP_FRAME_MS budget never runs out) and its title starts with the clock; Bevy's renderer is ready
+    /// Under `?stills` (`title_catch_up`) the first call runs a title frame for every browser frame counted so far but the first (at
+    /// most `TITLE_CATCH_UP`). The frozen page's whole startup runs inside one browser frame under run.mjs (its virtual clock stands still
+    /// within a frame, so main.c's STARTUP_FRAME_MS budget never runs out) and its title starts with the next; Bevy's renderer is ready
     /// some 15 browser frames after its clock starts. The title frames carry the fx clock into the fight a debug command starts (the
     /// looks' beats: tests/page_clock.rs), so the stills scripts replay the frames the frozen page ran. Players never get it: the default
     /// page boots into the intro.
@@ -208,7 +208,14 @@ impl Game {
     /// 0. A live page cancels for real (one winit callback a refresh), and its clock never repeats, so the guard is inert there.
     pub fn refresh(&mut self, raf: u64, now_ms: f64) -> i64 {
         let n = match self.raf {
-            None if self.title_catch_up => raf.clamp(1, TITLE_CATCH_UP) as i64,
+            // the frozen page's title has run one frame fewer than the browser: its startup (pf_init: the clock's origin) takes the
+            // clock's first browser frame, and the title's first frame is the second's, with that frame's dt (16 ms, not 0). A frame
+            // more, at dt 0, moved every later rnd01 draw: the speed lines, debris, sparks and the shake (M3B_NOTES §10).
+            // ponytail: a renderer ready in the clock's first frame (raf 1) keeps the plain first frame; Bevy's needs ~15.
+            None if self.title_catch_up && raf > 1 => {
+                self.clock = flow::PageClock::after_startup(now_ms / raf as f64);
+                (raf - 1).min(TITLE_CATCH_UP) as i64
+            }
             None => 1,
             Some(r) => (r != raf && now_ms != self.last_ms) as i64,
         };
@@ -300,12 +307,13 @@ mod tests {
         assert_eq!(g.refresh(43, 6500.0 + 16.666667 * 3.0), 1, "two refreshes since the last update: one frame");
         assert_eq!(g.rdt_of(6500.0 + 16.666667 * 3.0, 1, 1), ms(33)); // (the whole gap, 6517 -> 6550)
         assert!(g.frame(&mut out, 0.0));
-        // ?stills: the first update runs the title frames since the clock started, spread from 0 (the frozen page's title runs
-        // from its clock's start)
+        // ?stills: the first update runs the title frames the frozen page ran since the clock started: one fewer than the browser's
+        // (its startup takes the first), the first with the second browser frame's dt
         let mut st = Game::new(data(), inputs());
         st.title_catch_up = true;
-        assert_eq!(st.refresh(15, 250.0), 15);
-        assert_eq!((st.rdt_of(250.0, 1, 15), st.rdt_of(250.0, 2, 15)), (0.0, ms(16))); // (16.67 -> 17, 33.33 -> 33 ms)
+        assert_eq!(st.refresh(15, 250.0), 14);
+        assert_eq!((st.rdt_of(250.0, 1, 14), st.rdt_of(250.0, 2, 14)), (ms(16), ms(17))); // (16.67 -> 17, 33.33 -> 33, 50 ms)
+        assert_eq!(st.clock.elapsed(), ms(33)); // (ELAPSED-TIME from pf_init, the startup's frame at 17 ms)
         assert_eq!(st.refresh(16, 266.67), 1);
         g.queue_cmd(2005);
         assert!(g.frame(&mut out, ms(17)));
