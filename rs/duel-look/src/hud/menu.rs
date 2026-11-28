@@ -33,6 +33,11 @@ pub(crate) const SET_K: usize = 15;
 
 /// The keys LM-INPUT-STEP counts as the keyboard (SDL scancodes: W S A D J K, the arrows, Enter, Escape, Space).
 pub const INPUT_KEYS: [u16; 13] = [26, 22, 4, 7, 13, 14, 82, 81, 80, 79, 40, 41, 44];
+/// LM-INPUT-STEP's pad branch: one of its buttons (platform.c's indices: A, B, Start, the d-pad up / down / left / right) pressed on
+/// any pad this frame (ANY-PAD-PRESSED).
+pub fn pad_pressed(i: &dyn duel_sim::screens::ScreenInput) -> bool {
+    [0, 1, 6, 11, 12, 13, 14].iter().any(|&b| (0..4).any(|p| i.pad_pressed(b, p)))
+}
 
 /// This frame's devices as the menus' look reads them (the driver's, before the draw): one of `INPUT_KEYS` pressed, a pad button of
 /// LM-INPUT-STEP's pressed, a tap (its place), the mouse (window px), its motion and a left click.

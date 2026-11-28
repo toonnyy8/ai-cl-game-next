@@ -1,8 +1,8 @@
 //! The page's devices: Bevy's key state turned into SDL scancodes (`scancode`: the physical keys, as SDL3's emscripten backend reads
 //! `KeyboardEvent.code`) and its touches turned into SDL's finger events (`touch`), both into `duel_look::touch::TouchDeck` (the keyboard
 //! `Keys` plus the one-hand thumb deck), which the screens (`ScreenInput`) and the human pilots' vpads (`PilotInput`, CONTROLS' live
-//! bindings and the deck's buttons) read; and HASH-LOG's console line at the step's end. The pads are M3b's Task 8; the page's values
-//! (coarse pointer, back gesture, insets, reduced motion) come through Task 8's bridge into `TouchDeck.page`.
+//! bindings and the deck's buttons) read; and HASH-LOG's console line at the step's end. The pads (`TouchDeck.pads`) and the page's
+//! values (coarse pointer, back gesture, insets, reduced motion: `TouchDeck.page`) come through the bridge (bridge.rs, `Game::frame`).
 //!
 //! The page copies Bevy's key state in once per update (`Game::keys`); the sim reads it from inside its steps (PILOT-SYSTEM's reader),
 //! so every step of one update sees the same keys, as every step of one frame does in the Lisp (SDL's state is pumped once a frame).
@@ -124,6 +124,9 @@ impl PilotInput for Keyboard {
 impl ScreenInput for Keyboard {
     fn key_pressed(&self, sc: u16) -> bool {
         self.deck.key_pressed(sc)
+    }
+    fn pad_pressed(&self, b: u8, i: usize) -> bool {
+        self.deck.pad_pressed(b, i)
     }
     fn back_press(&self) -> bool {
         self.deck.back_press()

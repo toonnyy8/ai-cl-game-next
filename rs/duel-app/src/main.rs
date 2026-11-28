@@ -34,7 +34,7 @@ fn main() {
         .insert_resource(bevy::winit::WinitSettings::game())
         .insert_resource(MeshSrc(Arc::new(Meshes::build(data))))
         .insert_non_send({
-            let mut g = Game::new(data, inputs(640, 360, 1.0));
+            let mut g = Game::on_page(data, inputs(640, 360, 1.0));
             (g.log, g.start) = (params.log, params.start);
             g.title_catch_up = params.start.is_none(); // (the title boot, M3b-R5; the dev shortcut's match starts at once)
             g.kb.hash_log = params.log;
@@ -123,7 +123,7 @@ fn drive(
         for msg in g.sc.msgs.iter() {
             say(&msg.to_string());
             if *msg == duel_sim::screens::Msg::Manual {
-                open_manual();
+                duel_app::bridge::page_set(duel_sim::settings::PS_MANUAL, 1); // (OPEN-MANUAL: pwa.js opens manual.html in this window)
             }
         }
         for l in g.m.log.drain(..) {
@@ -141,11 +141,3 @@ fn drive(
 
 /// main.c STARTUP_FRAME_MS: the startup steps one update runs while they fit (the sound bank's, here).
 const STARTUP_FRAME_MS: f64 = 25.0;
-
-/// onehand.lisp OPEN-MANUAL's page set 1: the page opens manual.html in this window (pwa.js); natively nothing.
-fn open_manual() {
-    #[cfg(target_arch = "wasm32")]
-    if let Some(w) = web_sys::window() {
-        let _ = w.location().assign("manual.html");
-    }
-}

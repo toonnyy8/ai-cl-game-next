@@ -87,6 +87,10 @@ if (fixed) await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() =>
     if (d && !busy) { busy = true; d.queue.onSubmittedWorkDone().then(() => { busy = false; }); }
   });
 })();` });
+// RUN_STORAGE=FILE: a JSON object of localStorage items put in place before the page's own scripts run (a run started from another
+// run's saved data; each run's profile and origin are fresh); an item the page has set since is kept
+if (process.env.RUN_STORAGE) await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const s = ${fs.readFileSync(process.env.RUN_STORAGE, 'utf8')};
+  for (const k in s) if (localStorage.getItem(k) === null) localStorage.setItem(k, s[k]); })();` });
 await send('Page.navigate', { url: `http://127.0.0.1:${port}/index.html${process.env.RUN_QUERY || ''}` });   // RUN_QUERY: e.g. ?msaa=off (the Bevy M0a page's switches)
 const t0 = Date.now(), wall = () => (Date.now() - t0) / 1000;
 const vnow = async () => (await send('Runtime.evaluate', { expression: 'window.__vt ? __vt() / 1000 : -1', returnByValue: true })).result?.value ?? -1;

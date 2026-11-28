@@ -8,8 +8,8 @@
 //! `fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng`). Nothing is masked: every float of a compared array is compared (Task 7 removed the last
 //! test-only mask). The commands are INDEX `all_cmds` (a script's too), the fixed inputs the scene's own `inputs_read` (each entry: the
 //! fixed ones must agree, and the run's own start and end readings must be INDEX's); the devices (keys, fingers, focus losses, page
-//! values, viewport changes: draw_dev.rs) as the stub's pump applies them. A scene that needs a driver no task has built (the pad, page
-//! codes past 20, a `from_*` source INDEX does not resolve, a script step it could not) is refused (exit 2). When the key has
+//! values, viewport changes, the pad: draw_dev.rs) as the stub's pump applies them. A scene that needs a driver no task has built (a
+//! page code no scene's ONEHAND-INIT reads, a `from_*` source INDEX does not resolve, a script step it could not) is refused (exit 2). When the key has
 //! `<scene>.vpad`, every read of a human vpad (rollouts included) is compared with it, byte for byte.
 //! Tolerance: `|a - b| <= 1e-5 max(1, |b|)` per float (`--exact`: bit for bit); a record count, a stream length, a mesh id and the RNG
 //! state exactly.
@@ -342,24 +342,17 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     let want = |a: &str| o.arrays.iter().any(|x| x == a);
 
     let mut m = Match::new(data);
+    let mut s = Search::new();
+    s.page.extend(dev.saved.iter().copied()); // (the stub's DRAW_PAGE: what pwa.js would answer; its page-sets are read back)
     let mut deck = TouchDeck::new(data);
     deck.page = dev.page;
-    deck.init(&mut m); // (ONEHAND-INIT: `*coarse*` from the page, then the saved SETTINGS)
+    deck.init(&mut m); // (ONEHAND-INIT: `*coarse*` from the page, then the saved SETTINGS and bindings)
+    duel_sim::settings::init(&mut m, &mut s); // (its `duel page: …` line: the key's .log, not compared)
     let mut view = crate::draw_dev::View::start(inputs.width, inputs.height, inputs.density, dev.css);
     let mut vkey = crate::draw_dev::VpadKey::read(&std::path::Path::new(&o.file).with_extension("vpad"))?;
     let mut our_reads = vec![reading(&inputs, m.settings.one_hand)]; // (draw.lisp's `draw inputs start`, after SG-INIT)
-    for &(i, v) in &dev.settings {
-        // port: onehand.lisp ONEHAND-INIT's SETTING-FROM-PAGE (a value naming no option: the row's default), then APPLY-SETTINGS
-        let n = duel_sim::screens::setting_opts(&m, i).len() as i64;
-        if 0 < v && v <= n {
-            m.settings.ix[i] = (v - 1) as u8;
-        }
-    }
-    let on = m.settings.cam_behind();
-    duel_sim::screens::set_cam_behind(&mut m, on);
     m.looks.clear(); // (START-GAME's: before the first frame)
     flow::go_title(&mut m);
-    let mut s = Search::new();
     let mut sc = Scene::new(data, inputs);
     let mut out = FrameOut::default();
     let mut cmp = Cmp { first: None, worst: BTreeMap::new(), floats: 0, count: BTreeMap::new(), exact: o.exact, masked_fx: 0 };
@@ -405,8 +398,8 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
         let i = &mut sc.inputs;
         (i.width, i.height, i.density, i.coarse) = (view.w, view.h, view.dpr, deck.page.coarse);
         (i.safe_top, i.safe_bottom) = (deck.page.insets[0], deck.page.insets[1]);
-        sc.page = deck.page;
-        sc.hud.mn.input = MenuInput { key: INPUT_KEYS.iter().any(|&k| deck.keys.key_pressed(k)), ..MenuInput::default() };
+        (sc.page, sc.pads) = (deck.page, deck.pads.mask());
+        sc.hud.mn.input = MenuInput { key: INPUT_KEYS.iter().any(|&k| deck.keys.key_pressed(k)), pad: duel_look::hud::menu::pad_pressed(&deck), ..MenuInput::default() };
         let mut input = crate::draw_dev::Rec { dev: &mut deck, key: vkey.as_mut(), frame: f };
         flow::frame(&mut m, &mut s, &mut input, &mut sc, rdt);
         sc.inputs.scene_scale_cap = deck.scene_scale_cap(); // (DECK-UPDATE's `*scene-scale-cap*`, read by the draw)

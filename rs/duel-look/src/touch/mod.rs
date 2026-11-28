@@ -1,8 +1,8 @@
 //! The phone's input (docs/duel/DUEL_MOBILE_DESIGN.md): the gesture recogniser (touch.rs, engine/lisp/touch.lisp), the one-hand deck
 //! (onehand.rs, duel/lisp/onehand.lisp), the fingers' way in (`Fingers`: SDL3 emscripten's touch events and platform.c's slots, shared by
-//! the page and `duel-tools draw`), the page's values (`PageValues`) and `TouchDeck`, the frame's device: the keyboard (`Keys`) plus
-//! the thumb deck, read by the screens (`ScreenInput`) and the human pilots' vpads (`PilotInput`). It writes `Match.thumb` (what the sim
-//! and the look read of the deck) and nothing else of the match.
+//! the page and `duel-tools draw`), the page's values (`PageValues`) and `TouchDeck`, the frame's device: the keyboard (`Keys`), the
+//! pads (`Pads`) and the thumb deck, read by the screens (`ScreenInput`) and the human pilots' vpads (`PilotInput`). It writes
+//! `Match.thumb` (what the sim and the look read of the deck) and nothing else of the match.
 pub mod onehand;
 pub mod touch;
 
@@ -10,28 +10,23 @@ use duel_data::Data;
 use duel_sim::cpu::Search;
 use duel_sim::flow::PilotInput;
 use duel_sim::keys::Keys;
+use duel_sim::pads::Pads;
 use duel_sim::screens::ScreenInput;
 use duel_sim::state::Match;
 use onehand::{Deck, DeckKnobs, Win};
 use touch::Touch;
 
-/// The page's answers (duel/web/pwa.js's gamePage codes), read each frame: 0 a coarse pointer (a touch-first device), 1 the back
+/// The page's answers (duel/web/pwa.js's gamePage codes): 0 a coarse pointer (a touch-first device: asked once, at start), 1 the back
 /// gestures since the last ask (one-shot: the driver zeroes it after the frame), 3-6 the safe-area insets top / bottom / left / right
-/// (CSS px), 7 prefers-reduced-motion; and the render scale the page runs the scene at (`*render-scale*`: 1, as the key's r_timing
-/// never moves it). The bridge to pwa.js is Task 8's; a desktop window and the tools answer the defaults (all 0, scale 1).
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// (CSS px), 7 prefers-reduced-motion, the last four asked each frame. The page's bridge fills them (duel-app bridge.rs); a desktop
+/// window and the tools answer the defaults (all 0). (The page never reports a render scale: `*render-scale*` moves only by
+/// `*auto-render-scale*`'s GPU-time ladder, not ported: DIVERGENCES §2.)
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PageValues {
     pub coarse: bool,
     pub back_presses: i64,
     pub insets: [f32; 4],
     pub reduced_motion: bool,
-    pub render_scale: f32,
-}
-
-impl Default for PageValues {
-    fn default() -> PageValues {
-        PageValues { coarse: false, back_presses: 0, insets: [0.0; 4], reduced_motion: false, render_scale: 1.0 }
-    }
 }
 
 /// A finger event's phase as the page sees it (a pointer's start / move / end / cancel).
@@ -176,11 +171,12 @@ impl Fingers {
     }
 }
 
-/// The frame's device: the keyboard and the thumb deck (onehand.lisp's state), with the page's values and the window this frame runs in.
-/// The driver fills `keys`, `fingers`, `page`, `win` and `touch_now` before each frame (the pump), and clears the presses after it
-/// (`end_frame`).
+/// The frame's device: the keyboard, the pads and the thumb deck (onehand.lisp's state), with the page's values and the window this
+/// frame runs in. The driver fills `keys`, `pads`, `fingers`, `page`, `win` and `touch_now` before each frame (the pump), and clears
+/// the presses after it (`end_frame`).
 pub struct TouchDeck {
     pub keys: Keys,
+    pub pads: Pads,
     pub fingers: Fingers,
     pub page: PageValues,
     pub win: Win,
@@ -202,6 +198,7 @@ impl TouchDeck {
     pub fn new(d: &'static Data) -> TouchDeck {
         TouchDeck {
             keys: Keys::default(),
+            pads: Pads::default(),
             fingers: Fingers::default(),
             page: PageValues::default(),
             win: Win { w: 1280, h: 720, dpr: 1.0 },
@@ -217,7 +214,7 @@ impl TouchDeck {
         }
     }
 
-    /// port: ONEHAND-INIT's device part: `*coarse*` from the page (the saved SETTINGS are the driver's, Task 8).
+    /// port: ONEHAND-INIT's device part: `*coarse*` from the page (the saved SETTINGS are duel-sim settings.rs `init`'s, next).
     pub fn init(&mut self, m: &mut Match) {
         m.settings.coarse = self.page.coarse;
     }
@@ -260,7 +257,7 @@ impl PilotInput for TouchDeck {
     /// combat log's gesture line.
     fn poll(&mut self, m: &mut Match) {
         self.back = self.page.back_presses > 0;
-        self.wake = self.page.coarse && duel_sim::flow::battle_p(m); // (the page's wake lock: Task 8's bridge sets it on a change)
+        self.wake = self.page.coarse && duel_sim::flow::battle_p(m); // (the page's wake lock: the driver sends a change, set 0)
         let left = self.kn.left_hand(m);
         onehand::apply_settings(&mut self.tr, &self.kn, m);
         onehand::deck_update(&mut self.deck, &mut self.tr, &self.kn, self.win, left, m.settings.one_hand, &self.page);
@@ -281,16 +278,22 @@ impl PilotInput for TouchDeck {
 
     /// port: fighter.lisp P1-READER (TOUCH-READ-BEGIN, then VPAD-READ! with the thumb deck's buttons and stick) / P2-READER.
     fn read(&mut self, m: &mut Match, side: usize) {
-        if side != 0 || !duel_sim::keys::human(m, 0) {
-            return self.keys.read(m, side);
+        if !duel_sim::keys::human(m, side) {
+            return;
+        }
+        if side != 0 {
+            // port: P2-READER (VPAD-READ! of *p2-bindings*, the stick (pad-lx 1) (pad-ly 1))
+            let (b, (ax, ay)) = (m.binds, (self.pads.axis(1, 0), self.pads.axis(1, 1)));
+            let vp = &mut m.pilot.get_mut(m.p2).expect("P2's pilot").vpad;
+            return self.keys.read_vpad_with(&b, 1, vp, &self.pads, ax, ay, |_| false);
         }
         self.burst = onehand::read_begin(&mut self.tr, m);
-        let (ax, ay) = (0.0 + self.tr.sx(), 0.0 + self.tr.sy()); // ((+ (pad-lx 0) (touch-sx *touch*)): no pad yet, Task 8)
+        let (ax, ay) = (self.pads.axis(0, 0) + self.tr.sx(), self.pads.axis(0, 1) + self.tr.sy()); // ((+ (pad-lx 0) (touch-sx *touch*)))
         // (TOUCH-BUTTON reads the recogniser and the match, never writes them: asked up front, the answers are the same)
         let tb = ["quick", "mod", "step", "awaken"].map(|a| onehand::button(&self.tr, m, self.burst, a));
         let b = m.binds;
         let vp = &mut m.pilot.get_mut(m.p1).expect("P1's pilot").vpad;
-        self.keys.read_vpad_with(&b, 0, vp, ax, ay, |a| match a {
+        self.keys.read_vpad_with(&b, 0, vp, &self.pads, ax, ay, |a| match a {
             "quick" => tb[0],
             "mod" => tb[1],
             "step" => tb[2],
@@ -311,6 +314,9 @@ impl PilotInput for TouchDeck {
 impl ScreenInput for TouchDeck {
     fn key_pressed(&self, sc: u16) -> bool {
         self.keys.key_pressed(sc)
+    }
+    fn pad_pressed(&self, b: u8, i: usize) -> bool {
+        self.pads.pressed(b, i)
     }
     fn back_press(&self) -> bool {
         self.back

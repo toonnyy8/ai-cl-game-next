@@ -386,3 +386,57 @@ fn menu_frames_allocate_nothing() {
     assert_eq!(g.m.flow, Flow::Title, "back at the title through the pause");
     assert_eq!(n, 0);
 }
+
+/// M3b Task 8: the page's bridge reads each frame run (gamePage's back gesture, insets and reduced motion: the native page here) and the
+/// pads (`bridge::read_pads`: index.html's raw `navigator.getGamepads()` copy through SDL3's map into `Pads`, the slots, PAD-PRESSED),
+/// on the page's game (`Game::on_page`: its boot reads the saved SETTINGS from the page) with a human Kenpachi (debug 2501) played by pad 0 alone: X (attack), LT + X (SP), A (Step), Y (Burst), the d-pad held, the left stick, Start
+/// pausing and resuming. From the frame after the command frame every frame allocates nothing.
+#[test]
+fn page_bridge_and_pads_allocate_nothing() {
+    use duel_app::bridge::{page_set, with_pads_in, PAD_REC};
+    let data: &'static Data = Box::leak(Box::new(Data::embedded()));
+    let inputs = SceneInputs { width: 640, height: 360, density: 1.0, msaa: 4, render_scale: 1.0, pixel_lights: 8, coarse: false, scene_scale_cap: 1.0, safe_top: 0.0, safe_bottom: 0.0 };
+    page_set(11, 1); // (HAND LEFT saved: the native page answers the boot's reads)
+    let mut g = Game::on_page(data, inputs);
+    assert_eq!(g.m.settings.ix[1], 0, "the saved HAND read at boot");
+    g.queue_cmd(2501);
+    let mut out = FrameOut::default();
+    let mut mir = Mirror::default();
+    let (mut n, mut frames, mut moves, mut paused) = (0u64, 0u64, 0u64, 0u64);
+    for f in 1..=1800i64 {
+        // pad 0: a standard pad (17 buttons, 4 axes), its buttons by the frame's place in a 120-frame cycle
+        let press: &[usize] = match f % 120 {
+            10..14 => &[2],                    // X: the attack
+            40..44 => &[6, 2],                 // LT + X: SP
+            60..64 => &[0],                    // A: Step
+            70..100 => &[15],                  // the d-pad right held
+            110..114 => &[3],                  // Y: the Burst
+            _ => &[],
+        };
+        let start = f == 900 || f == 940; // (Start: the pause, then the resume)
+        with_pads_in(|b| {
+            b[..PAD_REC].fill(0.0);
+            (b[0], b[1], b[2], b[3]) = (1.0, 1.0, 17.0, 4.0);
+            for &w in press.iter().chain(start.then_some(&9)) {
+                (b[4 + w], b[28 + w]) = (1.0, 1.0);
+            }
+            b[52] = if (100..110).contains(&(f % 120)) { -0.8 } else { 0.0 }; // (the left stick, left)
+        });
+        let a0 = count();
+        assert!(g.frame(&mut out, duel_sim::flow::raw_dt(f)), "stopped: {:?}", g.stopped);
+        copy_frame(&out, &mut mir);
+        if f > 1 {
+            let k = count() - a0;
+            if k > 0 {
+                println!("frame {f}: {k} allocations (flow {}, paused {})", g.m.flow, g.m.paused);
+            }
+            n += k;
+            frames += 1;
+            moves += (duel_sim::fighter::state_of(&g.m, g.m.p1) == Some(duel_sim::components::State::Move)) as u64;
+            paused += g.m.paused as u64;
+        }
+    }
+    println!("pad frames: {n} allocations in {frames} frames ({moves} frames in a move, {paused} paused); match tick {}", g.m.match_tick);
+    assert!(g.sc.pads == 1 && g.m.match_tick > 1000 && moves > 100 && (35..45).contains(&paused), "the pad played: moves, Start's pause");
+    assert_eq!(n, 0);
+}

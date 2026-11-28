@@ -206,6 +206,8 @@ pub struct Scene<'d> {
     pub elapsed: f32,
     /// The page's values this frame (the driver's): the HUD asks them when the window's size changes (LHUD-FRAME).
     pub page: crate::touch::PageValues,
+    /// The open pads this frame (bit P: pad P; the driver's, `Pads::mask`): WEBHUD-PROMPT's PAD-CONNECTED-P.
+    pub pads: u8,
 }
 
 impl<'d> Scene<'d> {
@@ -232,6 +234,7 @@ impl<'d> Scene<'d> {
             unported: None,
             elapsed: 0.0,
             page: crate::touch::PageValues::default(),
+            pads: 0,
         }
     }
 
@@ -433,7 +436,7 @@ impl LookSink for Scene<'_> {
     fn flow_sync(&mut self, m: &Match) {
         let portrait = self.inputs.height > self.inputs.width;
         self.hud.ui.sync(m, portrait);
-        if let Some(u) = self.hud.web.sync(&mut self.hud.model, m, self.cine.caption, (self.inputs.width, self.inputs.height)) {
+        if let Some(u) = self.hud.web.sync(&mut self.hud.model, m, self.cine.caption, (self.inputs.width, self.inputs.height), self.pads) {
             self.unported.get_or_insert(u);
         }
     }

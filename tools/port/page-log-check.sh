@@ -13,6 +13,11 @@
 # 3. Ruling R28, the keyboard end to end: run.mjs's key steps play a human Kenpachi against a thinking NORMAL Ichigo on both pages for
 #    KEY_SECS virtual seconds; the same lines as row 1 are equal, with at least 5 P1 key-driven lines and 2 hash lines among them (below).
 # 4. Ruling R32: the same at 120 Hz (`--fixed-dt 8.333333`) on a scene whose result depends on the frame rate (below).
+# 5. M3b Task 8, the saved data: one script changes SETTINGS (HAND, CAMERA, VOLUME) and a CONTROLS binding (P1 ATTACK -> K) through
+#    the menus on the frozen page, then on the Rust page (each run a fresh profile and origin: run.mjs); each page's `soulduel.*`
+#    localStorage, read back at the end, holds the same keys and values. Then the Rust page started from the frozen run's storage
+#    (run.mjs RUN_STORAGE) boots with them (ONEHAND-INIT's `duel page:` line), plays them: J (unbound now) makes no P1 move, K does,
+#    and the pause's CAMERA row flips the saved SIDE to BEHIND (`duel camera CAMERA  BEHIND`).
 # The frozen dist must be the frozen browser build (index.wasm sha256 e35032a7..., as tools/port/stills.py and oracle/gen.py check).
 # Both runs are bounded (timeout); logs stay in the tmp dir. Exit 0 = every row passes.
 set -uo pipefail
@@ -97,6 +102,56 @@ printf '[{"at":1.0588,"eval":"Module._debug_cmd(84000)"},{"at":9.0,"eval":"Modul
 DT=8.333333 pair r120 "$tmp/r120.json" 22
 [ $? = 0 ] && [ $d = 0 ] && [ "$nh" -ge 1 ] && grep -q '^duel hash t=600 ' "$tmp/r120-frozen.cut"
 row "120 Hz: a Kikon's DURING yaw, combat log and hash lines equal to the frozen page's" $?
+
+# 5. the saved data (see the header)
+python3 -c '
+import json
+s = []
+def tap(t, key): s.append({"at": round(t, 2), "key": key, "down": True}); s.append({"at": round(t + 0.05, 2), "key": key, "down": False})
+t = 1.0
+for key, gap in [("Enter", 0.4)] + [("ArrowDown", 0.25)] * 4 + [("Enter", 0.35),        # TITLE -> MODE -> SETTINGS
+        ("ArrowDown", 0.3), ("Enter", 0.3),                                               # HAND: RIGHT -> LEFT
+        ("ArrowDown", 0.25), ("ArrowDown", 0.3), ("Enter", 0.3),                          # CAMERA: BEHIND -> SIDE
+        ("ArrowDown", 0.25), ("ArrowDown", 0.25), ("ArrowDown", 0.3), ("Enter", 0.4),     # VOLUME: 5 -> 0
+        ("Escape", 0.3), ("ArrowDown", 0.3), ("Enter", 0.3)] + [("ArrowDown", 0.25)] * 4 + [   # MODE -> CONTROLS, the ATTACK row
+        ("Enter", 0.3), ("KeyK", 0.4), ("Escape", 0.4)]:                                  # capture, K, back to MODE
+    tap(t, key); t += gap
+s.append({"at": round(t + 0.2, 2), "eval": "JSON.stringify(Object.keys(localStorage).filter(k => k.startsWith(\"soulduel.\")).sort().map(k => [k, localStorage.getItem(k)]))"})
+print(json.dumps(s))' > "$tmp/save.json"
+run save-frozen "$frozen" --script "$tmp/save.json" --secs 10 & pf=$!
+run save-rust "$rust" --script "$tmp/save.json" --secs 10 & pr=$!
+wait $pf; ef=$?; wait $pr; er=$?
+for f in frozen rust; do grep '^\[eval\]' "$tmp/save-$f.log" | tail -1 > "$tmp/save-$f.store"; done
+echo "  frozen storage: $(grep -o "soulduel\.[a-z.0-9]*" "$tmp/save-frozen.store" | wc -l) soulduel.* items"
+python3 -c '
+import json, sys
+st = dict(json.loads(json.loads(open(sys.argv[1]).read().split(" ", 1)[1])))
+want = {"soulduel.handlr": "1", "soulduel.camera": "2", "soulduel.volume": "1", "soulduel.bind.4": "11"}   # (K: *bind-keys* place 10, code 11)
+assert all(st.get(k) == v for k, v in want.items()) and sum(k.startswith("soulduel.bind.") for k in st) == 32, st
+json.dump(st, open(sys.argv[2], "w"))' "$tmp/save-frozen.store" "$tmp/storage.json"; es=$?
+# the Rust page from the frozen storage: VS CPU from the menus, the intro skipped; J taps, a mark, K taps, a mark; Esc, CAMERA, Enter
+python3 -c '
+import json
+s = []
+def tap(t, key): s.append({"at": round(t, 2), "key": key, "down": True}); s.append({"at": round(t + 0.05, 2), "key": key, "down": False})
+s.append({"at": 0.9, "eval": "Module._debug_cmd(2107)"})   # (the combat log on, as the draw key'"'"'s controls scene: no state it changes)
+for t in [1.0, 1.4, 1.8, 2.2, 2.6, 3.8]: tap(t, "Enter")
+for t in [7.0, 7.4, 7.8, 8.2, 8.6]: tap(t, "KeyJ")
+s.append({"at": 9.2, "eval": "\"J done\""})
+for t in [9.6, 10.0, 10.4, 10.8, 11.2]: tap(t, "KeyK")
+s.append({"at": 11.8, "eval": "\"K done\""})
+tap(12.0, "Escape")
+for t in [12.4, 12.7, 13.0, 13.3]: tap(t, "ArrowDown")
+tap(13.7, "Enter")
+print(json.dumps(sorted(s, key=lambda x: x["at"])))' > "$tmp/saved.json"
+RUN_STORAGE="$tmp/storage.json" RUN_QUERY='?log' run saved-rust "$rust" --script "$tmp/saved.json" --secs 14.5; e3=$?
+moves() { sed -n "/$1/,/$2/p" "$tmp/saved-rust.log" | grep -cE '^\[ *[0-9]+\] P1 move'; }
+nj=$(moves '^duel -> BATTLE' '^\[eval\] "J done"'); nk=$(moves '^\[eval\] "J done"' '^\[eval\] "K done"')
+echo "  rust storage equal: $(cmp -s "$tmp/save-frozen.store" "$tmp/save-rust.store" && echo yes || echo NO); from the frozen storage: $(grep '^duel page:' "$tmp/saved-rust.log"); P1 moves by J $nj, by K $nk; $(grep '^duel camera' "$tmp/saved-rust.log")"
+[ $ef = 0 ] && [ $er = 0 ] && [ $es = 0 ] && [ $e3 = 0 ] && clean save-rust && clean saved-rust && cmp -s "$tmp/save-frozen.store" "$tmp/save-rust.store" \
+  && grep -qx 'duel page: coarse NIL hand LEFT settings (0 0 2 2 1 0 0 0 0 0 0)' "$tmp/saved-rust.log" && [ "$nj" = 0 ] && [ "${nk:-0}" -ge 1 ] \
+  && grep -qx 'duel camera CAMERA  BEHIND' "$tmp/saved-rust.log"
+row "saved data: the same soulduel.* storage as the frozen page's, and the Rust page plays the frozen page's saved camera and binding" $?
 
 [ $fails = 0 ] && echo "page-log-check: all rows pass ($tmp)" || echo "page-log-check: $fails row(s) failed ($tmp)"
 exit $((fails > 0))

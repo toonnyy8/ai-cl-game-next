@@ -2,9 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>SOUL DUEL</title>
 <link rel="icon" href="data:,">
+<!-- tools/port/build-web.sh puts duel/web/head.html here, as build.sh puts it into engine/web/shell.html: the manifest, the app's meta
+     tags and pwa.js (globalThis.gamePage: the saved SETTINGS / bindings / learned tables, the back gesture, the insets, the wake lock,
+     the manual), loaded before the game. viewport-fit=cover: the frozen shell's, so env(safe-area-inset-*) (gamePage codes 3-6) reads
+     the phone's notch and home bar. -->
+<!--@HEAD@-->
 <style>
 :root { --bg: #141419; --fg: #eeeeee; }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #141419; --fg: #eeeeee; } }
@@ -103,7 +108,27 @@ for (const k of ['log', 'info', 'warn', 'error']) {
   startAudio();
   // one count per browser frame, from here on (not during the download and compile: under run.mjs --fixed-dt a rAF user moves the
   // virtual clock, so a loop started earlier would put a wall-time-long load into the page's time)
-  const tick = () => { wasm.raf_tick(); requestAnimationFrame(tick); };
+  // the pads (ruling M3b-R3, bridge.rs pads_buffer): navigator.getGamepads() copied raw into the wasm buffer each browser frame, 4 records
+  // of [present, mapping "standard", buttons, axes, pressed x 24, value x 24, axes x 10] (emscripten's EmscriptenGamepadEvent fields);
+  // the frame maps them as SDL3's emscripten joystick and gamepad do
+  const REC = 4 + 2 * 24 + 10;
+  const pads = () => {
+    const g = navigator.getGamepads ? navigator.getGamepads() : [];
+    const b = new Float64Array(wasm.audio_memory().buffer, wasm.pads_buffer(), 4 * REC);
+    for (let i = 0; i < 4; i++) {
+      const p = g[i], o = REC * i;
+      if (!p || !p.connected) { b[o] = 0; continue; }
+      const nb = Math.min(p.buttons.length, 24), na = Math.min(p.axes.length, 10);
+      b[o] = 1; b[o + 1] = p.mapping === 'standard' ? 1 : 0; b[o + 2] = nb; b[o + 3] = na;
+      for (let j = 0; j < nb; j++) {
+        const x = p.buttons[j];
+        b[o + 4 + j] = (typeof x == 'object' ? x.pressed : x == 1.0) ? 1 : 0;
+        b[o + 28 + j] = typeof x == 'object' ? x.value : x;
+      }
+      for (let j = 0; j < na; j++) b[o + 52 + j] = p.axes[j];
+    }
+  };
+  const tick = () => { pads(); wasm.raf_tick(); requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
   // the renderer never ready (a pipeline that never compiles without an error, a stuck mesh upload): 30 s of the page shown, counted
   // from here (the download and the compile are behind us) and not while the tab is hidden; a slow phone's pipelines take seconds

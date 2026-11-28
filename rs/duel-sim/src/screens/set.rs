@@ -1,7 +1,8 @@
-//! port: flow.lisp's SETTINGS and CONTROLS screens (SETTINGS-SHOWN, SETTINGS-STEP, CONTROLS-UPDATE) and the page writes they make
-//! (onehand.lisp SET-SETTING, SAVE-BINDINGS). Split from screens/mod.rs by screen.
-use super::{any_pad, back_p, go_mode, left_p, log, menu_nav, mode_row, option_dir, pad, right_p, sc, set_cam_behind, sfx, Msg, ScreenInput};
+//! port: flow.lisp's SETTINGS and CONTROLS screens (SETTINGS-SHOWN, SETTINGS-STEP, CONTROLS-UPDATE); the page writes they make
+//! (onehand.lisp SET-SETTING, SAVE-BINDINGS) are settings.rs'. Split from screens/mod.rs by screen.
+use super::{any_pad, back_p, go_mode, left_p, log, menu_nav, mode_row, option_dir, pad, right_p, sc, sfx, Msg, ScreenInput};
 use crate::control::{Bindings, Dev, BIND_N};
+use crate::settings::{save_bindings, set_setting};
 use crate::cpu::Search;
 use crate::state::Match;
 
@@ -24,18 +25,6 @@ pub fn setting_opts(m: &Match, pos: usize) -> &'static [duel_data::tuning::Value
     m.data.tuning["*SETTINGS*"][pos][2].as_array().expect("a setting's options")
 }
 
-/// port: onehand.lisp SET-SETTING — row POS to option I: in force now (APPLY-SETTINGS' CAMERA: SET-CAM-BEHIND), saved on the page
-/// (10 + POS := I + 1), logged. (APPLY-SETTINGS' HAND, tap split, flick and VOLUME are the look side's: Tasks 6 / 7.)
-pub fn set_setting(m: &mut Match, s: &mut Search, pos: usize, i: usize) {
-    m.settings.ix[pos] = i as u8;
-    let on = m.settings.cam_behind();
-    set_cam_behind(m, on);
-    crate::cpu::fq::page_set(s, 10 + pos as i64, 1 + i as i64);
-    let row = &m.data.tuning["*SETTINGS*"][pos];
-    let (key, opt) = (row[0].as_str().expect("a key"), row[2][i].as_str().expect("an option"));
-    log(m, Msg::Setting { key, opt });
-}
-
 /// port: SETTINGS-STEP — shown row I's option moved by DIR (a wrap).
 pub(super) fn settings_step(m: &mut Match, s: &mut Search, i: usize, dir: i64) {
     let mut shown = [0; crate::state::SETTINGS_N];
@@ -43,18 +32,6 @@ pub(super) fn settings_step(m: &mut Match, s: &mut Search, i: usize, dir: i64) {
     let pos = shown[i];
     let n = setting_opts(m, pos).len() as i64;
     set_setting(m, s, pos, (m.settings.ix[pos] as i64 + dir).rem_euclid(n) as usize);
-}
-
-/// port: onehand.lisp SAVE-BINDINGS — every binding of both players to the page (0 where it is the default).
-pub(super) fn save_bindings(m: &Match, s: &mut Search) {
-    let d = Bindings::defaults(m.data);
-    for side in 0..2 {
-        for i in 0..BIND_N {
-            for (dev, o) in [(Dev::Key, 0), (Dev::Pad, 50)] {
-                crate::cpu::fq::page_set(s, 20000 + 100 * side as i64 + i as i64 + o, m.binds.code(&d, side, i, dev));
-            }
-        }
-    }
 }
 
 pub(super) fn settings_screen(m: &mut Match, s: &mut Search, i: &dyn ScreenInput) {
@@ -103,7 +80,7 @@ pub(super) fn controls_update(m: &mut Match, s: &mut Search, i: &dyn ScreenInput
             let name = v.as_str().expect("a name");
             match dev {
                 Dev::Key => i.key_pressed(crate::control::scancode(m.data, name)),
-                Dev::Pad => i.pad_pressed(pad_button(name), side),
+                Dev::Pad => i.pad_pressed(crate::pads::button(name), side),
             }
         });
         if let Some(k) = hit {
@@ -135,27 +112,5 @@ pub(super) fn controls_update(m: &mut Match, s: &mut Search, i: &dyn ScreenInput
     if back_p(m, i) {
         sfx(m, "back");
         go_mode(m, mode_row(m, "controls"));
-    }
-}
-
-/// An SDL gamepad button of a `*bind-pads*` name (the draw key's `pad_map`).
-fn pad_button(name: &str) -> u8 {
-    match name {
-        "a" => 0,
-        "b" => 1,
-        "x" => 2,
-        "y" => 3,
-        "back" => 4,
-        "ls" => 7,
-        "rs" => 8,
-        "lb" => 9,
-        "rb" => 10,
-        "dpad-up" => 11,
-        "dpad-down" => 12,
-        "dpad-left" => 13,
-        "dpad-right" => 14,
-        "lt" => 16,
-        "rt" => 17,
-        _ => 255,
     }
 }

@@ -342,6 +342,13 @@ pub struct StratJob {
     pub rng: u32,
 }
 
+/// platform.c pf_page_get / pf_page_set: the page's `gamePage.get(k)` / `.set(k, v)` (integers; duel/web/pwa.js's codes).
+#[derive(Clone, Copy, Debug)]
+pub struct PageIo {
+    pub get: fn(i64) -> i64,
+    pub set: fn(i64, i64),
+}
+
 /// The CPU state Lisp keeps outside its snapshot roots (M2_NOTES §1): a rollout's restore never touches it, so a job's scores
 /// survive it. Never cloned with a `Match`.
 #[derive(Debug)]
@@ -365,10 +372,12 @@ pub struct Search {
     pub learn_debug_off: bool,
     /// `*fq-learn-force*`: a tool's T (every Q-selector CPU learns, whoever its opponent); false in the game.
     pub fq_learn_force: bool,
-    /// `(setting :learn)`: the LEARNING CPU setting, 0 = on (the default; the settings page is M3's).
-    pub learn: i64,
-    /// The page store (PAGE-GET / PAGE-SET; M3 persists it).
+    /// The page store (PAGE-GET / PAGE-SET): the page's map natively (the tools, the tests, a native window), the page's own
+    /// `globalThis.gamePage` through `page_io` on the web (duel-app's bridge: pwa.js's localStorage).
     pub page: BTreeMap<i64, i64>,
+    /// The page bridge (duel-app): when set, PAGE-GET asks it and PAGE-SET tells it (in the order they are made: pwa.js commits a
+    /// table on its count, written after its entries); `page` is then unused.
+    pub page_io: Option<PageIo>,
     /// GET-INTERNAL-REAL-TIME for the stats lines' milliseconds (never compared): the caller's clock, else always 0.
     pub clock: fn() -> u64,
     /// Not Lisp's: spare snapshot slots (a job takes one, its end gives it back; `warm` fills it at a match's start).
@@ -399,8 +408,8 @@ impl Search {
             fq_pool: Vec::new(),
             learn_debug_off: false,
             fq_learn_force: false,
-            learn: 0,
             page: BTreeMap::new(),
+            page_io: None,
             clock: || 0,
             pool: Vec::new(),
             scratch: None,

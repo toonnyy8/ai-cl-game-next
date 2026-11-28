@@ -111,28 +111,13 @@ fn page_dt_scenes_match() {
 
 /// M3b Task 5: the shell scenes driven by keys (M3B_NOTES §5): the menus (TITLE, MODE, SETTINGS stepped, CONTROLS, SELECT cycling
 /// all four cards, VS PLAYER and CPU VS CPU through the pause's TITLE), the pause rows, RESULTS' three outcomes and rows, CONTROLS'
-/// rebinding and the fight with K, the saved SETTINGS, the focus loss's pause, the sound scene's draw frames: every array, bit for
+/// rebinding and the fight with K, the saved SETTINGS (both since Task 8: `saved_and_pad_scenes_match`), the focus loss's pause, the sound scene's draw frames: every array, bit for
 /// bit, 0 allocations in steady state. On SELECT frames with Hisagi or Yamamoto on the plaza their meshes' records are masked and the
 /// FX streams not compared (ruling M3b-R1; `menus` only).
 #[test]
 fn shell_keys_scenes_match() {
-    for s in ["menus", "pause", "results-0", "results-1", "results-2", "controls", "settings-saved", "focus", "sound"] {
+    for s in ["menus", "pause", "results-0", "results-1", "results-2", "focus", "sound"] {
         check(s);
-    }
-}
-
-/// M3b Task 3 (Task 1 review I-2): a scene that needs a driver no task has built yet (the pad: Task 8) is refused with exit 2, never run
-/// silently without it. (Keys, a focus loss and the saved SETTINGS are driven since Task 5; fingers, page values and viewport changes
-/// since Task 7.)
-#[test]
-fn undriven_scenes_are_refused() {
-    for scene in ["pad"] {
-        let file = format!("{}/draw/{scene}.bin", oracle());
-        assert!(std::path::Path::new(&file).exists(), "{file}: missing (set ORACLE)");
-        let o = Command::new(env!("CARGO_BIN_EXE_duel-tools")).args(["draw", "--check", &file]).output().unwrap();
-        let out = String::from_utf8_lossy(&o.stdout);
-        assert_eq!(o.status.code(), Some(2), "{scene}: {out}");
-        assert!(out.starts_with(&format!("draw REFUSED {scene}: needs ")), "{scene}: {out}");
     }
 }
 
@@ -213,4 +198,16 @@ fn phone_values_scenes_match() {
     // every vpad read to frame 801, the last keyed frame before debug 2100 (Task 9's) at 804
     let out = check_with("touch-menus", &["--frames", "0-801"]);
     assert!(out.contains("; vpad: 81 reads equal (byte for byte)"), "touch-menus' fight reads: {out}");
+}
+
+/// M3b Task 8: the saved data and the pad, whole, every array and every human vpad read: `controls` (CONTROLS rebinds P1's ATTACK to K,
+/// saved, the fight played with K: the binding in force through the page codes the screens wrote), `settings-saved` (HAND, CAMERA,
+/// PERFECT HINT and VOLUME as pwa.js serves them, loaded by ONEHAND-INIT), `pad` (one pad from the start: the menus by its buttons,
+/// LM-INPUT-STEP's pad input, the fight by X / A / Y / LT + X and the d-pad, Start's pause). No scene is refused since this task.
+#[test]
+fn saved_and_pad_scenes_match() {
+    for scene in ["controls", "settings-saved", "pad"] {
+        let out = check_with(scene, &[]);
+        all_vpad_equal(scene, &out);
+    }
 }

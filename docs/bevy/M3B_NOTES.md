@@ -789,3 +789,120 @@ scenes send them before their fights.
 - `*auto-render-scale*` (a coarse pointer turns it on; r_timing's GPU-time ladder): not ported, the render scale stays 1 (the key's).
 - **Carried to Task 9:** debug 2700 (insets is compared to frame 68) and debug 2100 (touch-menus is compared to frame 801), both on
   Task 9's list; once they land, those two scenes can be compared whole.
+
+## 8. Saving, CONTROLS and the pads (Task 8)
+
+The saved SETTINGS, CONTROLS bindings and learned tables through the frozen page's own `gamePage` protocol (duel/web/pwa.js, shipped
+unchanged), the page values a phone reports, and the gamepads as the frozen page's SDL3 maps them (ruling M3b-R3).
+
+### Files
+
+| Path | What |
+|---|---|
+| `rs/duel-sim/src/settings.rs` | onehand.lisp's page half: ONEHAND-INIT's reads (`init`, its `duel page: …` line), SETTING-FROM-PAGE, APPLY-SETTINGS' camera, SET-SETTING, LOAD-BINDINGS / SAVE-BINDINGS (moved from screens/set.rs), BIND-PAGE-KEY / BIND-FROM-CODE, the page codes |
+| `rs/duel-sim/src/pads.rs` | platform.c's pad state (`Pads`: pf_pad_update's dead zones, LT / RT as buttons 16 / 17, PAD-PRESSED per pump, pf_pad_added's slots), PAD-BUTTON, and SDL3 emscripten's map of a `navigator.getGamepads()` entry (`W3cPad` -> `SdlPad`: the joystick backend's button / hat / trigger handling, the `default,*` gamepad mapping, SDL_GetGamepadButton / -Axis's ranges) |
+| `rs/duel-sim/src/cpu/{mod,fq}.rs` | `Search.page_io` (`PageIo`: pf_page_get / pf_page_set): PAGE-GET / PAGE-SET go to the page bridge when set, else the map; `Search.learn` gone (below) |
+| `rs/duel-sim/src/control.rs` | `Bindings.pb` (each row's pad button as platform.c's index) and `Bindings.extra` (the defaults' second pad input: both players' awaken `(:pad :back)`, which CONTROLS never touches) |
+| `rs/duel-sim/src/keys.rs` | `Keys::read_vpad_with` ORs each row's pad buttons on pad SIDE (P1-DOWN-P / P2-DOWN-P) and takes the stick |
+| `rs/duel-look/src/touch/mod.rs` | `TouchDeck.pads`: `ScreenInput::pad_pressed`, P1-READER's stick `(+ (pad-lx 0) (touch-sx))`, P2-READER (pad 1, its stick); `PageValues.render_scale` deleted |
+| `rs/duel-look/src/hud/webhud.rs` | KEY-PROMPT's cache: the prompt's keys per side x device from the live `Match.binds`, made again only when they change; the pad's names when PAD-CONNECTED-P (`Scene.pads`) |
+| `rs/duel-look/src/hud/menu.rs` | `pad_pressed`: LM-INPUT-STEP's pad branch (`MenuInput.pad`) |
+| `rs/duel-app/src/bridge.rs` | the page half (`page_get` / `page_set` over `globalThis.gamePage`, wasm-bindgen `js_namespace` with `catch`; natively a per-thread map; `PAGE_IO`) and the pads half (`pads_buffer`, `read_pads`) |
+| `rs/duel-app/src/game.rs` | `Game::on_page` (the page's game: `Search.page_io` set, ONEHAND-INIT over the bridge); each frame run on the page: codes 1, 3-6, 7 and the pads; the wake lock (set 0) on a change; `Scene.pads`, `MenuInput.pad` |
+| `rs/duel-app/src/main.rs` | the page's game is `Game::on_page`; MODE's MANUAL is `gamePage.set(1, 1)` (pwa.js opens manual.html) |
+| `rs/duel-app/web/index.html` | `<!--@HEAD@-->` (head.html's manifest, meta tags and pwa.js before the game), `viewport-fit=cover` (the frozen shell's: env(safe-area-inset-*) needs it), the rAF tick's raw `getGamepads()` copy |
+| `tools/port/build-web.sh` | for duel-app: duel/web's files (pwa.js, sw.js, manifest.webmanifest, the four icons, manual.html) beside index.html, head.html spliced in, sw.js's `@FILES@` / `@VERSION@` filled as build.sh fills them, after the gzip |
+| `tools/run.mjs` | `RUN_STORAGE=FILE`: localStorage items put in place before the page's scripts (a run started from another run's storage) |
+| `tools/port/page-log-check.sh` | row 5, the saved data |
+| `rs/duel-tools/src/draw{,_dev}.rs` | the pad (DRAW_PAD, as stubs-draw.c), the saved page codes 10-20 and 20000-20199 into `Search.page`, then `settings::init` (the tool's own settings loop gone); nothing is refused for a missing driver now |
+
+### The page protocol
+
+- **One store, two backends.** The sim's PAGE-GET / PAGE-SET (`cpu::fq::page_get` / `page_set`) were already the fq tables' (M2). With
+  `Search.page_io` set (the page's game), each call goes to `gamePage` at once, in the order the sim makes it: pwa.js commits an fq
+  table on `set(base, n)` after its entries, so the order is the protocol. Without it (the tools, the tests, `Game::new`) the map is the
+  page, as before: the replay and cvc gates do not change.
+- **ONEHAND-INIT** (`settings::init`, START-GAME before GO-TITLE): `*coarse*` (get 0, the device's: `TouchDeck::init`), every SETTINGS
+  row through SETTING-FROM-PAGE (a value naming no option, 0 included: the row's default), APPLY-SETTINGS' camera, LOAD-BINDINGS
+  (side, row, key then pad: REBIND swaps, so the order is the Lisp's; a code checked against the list's length before it becomes an
+  index, so 257 is junk, not key 1). Its line `duel page: coarse NIL hand LEFT settings (0 0 2 2 1 0 0 0 0 0 2)` is settings-saved's
+  `.log`'s line; the page prints it. The bank's volume is read after it (`audio_step`).
+- **APPLY-SETTINGS' other parts** are the look side's and already read `Match.settings`: HAND, tap split, flick (the deck's poll), the
+  VOLUME (`Msg::Setting`, the boot), PERFECT HINT (canvas). The three ASSIST rows (AUTO GUARD / COMBO / BREAK) keep their places and
+  are read by nothing, as in the frozen Lisp.
+- **LEARNING CPU** (a port bug found here): FQ-ATTACH! reads `(setting :learn)`, `*setting-ix*` itself; the port read `Search.learn`,
+  a field nothing ever set, so LEARNING CPU OFF did nothing. It now reads the row (`Settings::learn_on`); the default is ON, as before,
+  so no gate moves.
+- **Each frame run on the page**: get 1 (one-shot in pwa.js: asked once per frame run, never in an update that runs no frame), 3-6,
+  7; the wake lock `set(0, 0|1)` when ONEHAND-FRAME's `*wake*` changes (from NIL); MANUAL `set(1, 1)`. `set_str` (pf_page_set_str)
+  has no caller in duel/lisp: not ported.
+- **`PageValues.render_scale`** was never fed: pwa.js has no such code, and `*render-scale*` moves only by `*auto-render-scale*`'s
+  GPU-time ladder (a coarse pointer turns it on). The field is deleted; the ladder is DIVERGENCES §2's temporary row.
+- **The page codes** (`settings::PG_*`, onehand.lisp's defconstants) are the protocol's numbers, written once in settings.rs with their
+  Lisp names, as set.rs had them (10 + i, 20000); they are not tuning data, so no re-extraction (the pin stays 3ddcd77c9a34edf5).
+- **Saved data is per origin (ruling M3b-R4).** The Rust page speaks the frozen protocol unchanged, so on one origin a player's SETTINGS,
+  bindings and learned tables carry over between the two builds. Each Artifact is its own origin, though: the Rust playtest page does
+  not see what the Lisp playtest page saved, and starts from the defaults (for the lead to tell the user).
+
+### The pads (ruling M3b-R3)
+
+- **The chain**, as the frozen page's SDL3 builds it (SDL-webgpu@971edb04, the commit vendor/ is built from):
+  `navigator.getGamepads()` -> emscripten's joystick (a "standard" pad of 16+ buttons: the d-pad W3C 12-15 a hat, up over down and left
+  over right in the update; the triggers 6 / 7 axes 4 / 5 from their analog values `(Sint16)(32767 (2v - 1))` when the browser gives 4
+  axes (Chrome), else its axes 4 / 5 (Firefox); the other buttons in order) -> the `default,*` mapping (`a:b0 b:b1 back:b6 … start:b7
+  x:b2 y:b3`) -> SDL_GetGamepadButton / -Axis (a trigger's -32768..32767 onto 0..32767 in floats) -> platform.c pf_pad_update (0.2 radial
+  stick dead zone, +Y up; 0.05 trigger dead zone; LT / RT past 0.5 are buttons 16 / 17).
+- **W3C -> platform.c button**: 0-3 -> 0-3 (A B X Y), 4 -> 9 (LB), 5 -> 10 (RB), 6 / 7 -> 16 / 17 (LT / RT), 8 -> 4 (Back), 9 -> 6
+  (Start), 10 / 11 -> 7 / 8 (the sticks), 12-15 -> 11-14 (the d-pad), 16 -> 5 (Guide). `pad_map_is_sdls` reads the mapping string out of
+  vendor/sdl3-webgpu/lib/libSDL3.a and the enums out of vendor's SDL_gamepad.h; the joystick backend's reindexing is code, not data, so
+  the test writes it from SDL_sysjoystick.c (vendor/ holds only the headers and the library).
+- **Slots** (pf_pad_added): a new pad takes the lowest free slot and keeps it until it is unplugged; pads appearing in one frame take
+  slots in their W3C order (SDL takes them in event order). Pad 0 is P1's, pad 1 P2's (P1-DOWN-P / P2-DOWN-P); the menus read any.
+- **Transport**: index.html's rAF tick copies each pad's raw state into `bridge::pads_buffer` (4 records of 62 f64: no allocation on
+  either side, no web-sys feature, no wasm-bindgen snippet file to publish); the frame maps it.
+- **What reads them**: the screens (PAD-PRESSED: `ScreenInput::pad_pressed`, CONTROLS' pad capture), the human vpads (each row's
+  CONTROLS button, the awaken row's `(:pad :back)`, the d-pad rows into the stick's directions, the left stick added: P1's before the
+  touch stick, as `(+ (pad-lx 0) (touch-sx *touch*))`), LM-INPUT-STEP (`MenuInput.pad`) and WEBHUD-PROMPT (the pad's key names while
+  the side's pad is connected).
+- **Not ported**: SDL's joystick-level filters (an axis held at its first value until it moves 409 units, events dropped while the
+  window has no keyboard focus, a Windows unmapped pad's axis-9 hat): DIVERGENCES §2.
+
+### Scenes (`duel-tools draw --check --exact`)
+
+| Scene | Result |
+|---|---|
+| `pad` | equal, every array and frame (301 keyed), the sound (301 `.au` frames, 15 plays) and all 509 vpad reads; removing `MenuInput.pad` fails it at frame 60 (hb), the prompt's pad names at frame 522 (hb) |
+| `controls` | equal, every array, 340 vpad reads (driven since Task 5; now through settings.rs's saves) |
+| `settings-saved` | equal, every array, 680 vpad reads (now loaded by `settings::init`, the tool's own loop gone) |
+| the other 58 | equal as before (insets to 68, touch-menus to 801: Task 9's) |
+
+`controls` and `settings-saved` passed before this task (Task 5 drove their keys and the tool read codes 10-20 itself), so the brief's
+step 1 RED for them could not fail; `pad` was refused (exit 2). The prompt's rebind label is not in any key (no keyed frame shows an SP
+prompt after the rebind), so a host test pins it.
+
+### Checks
+
+- `rs/duel-sim/tests/settings.rs`: `saved_settings_roundtrip` (every row and binding moved and saved, read back by a fresh boot; the
+  boot line for nothing saved and for settings-saved's page), `saved_junk_reads_as_default` (Review Focus 4: past the options, negative,
+  257 for a u8 trap, 2^20; a range check made after the cast fails it).
+- `rs/duel-sim/tests/pads.rs`: `pad_map_is_sdls` (each W3C standard button against vendor's mapping string and enums; PAD-BUTTON and
+  screens' `pad::*` against the header), `pad_axes_hat_and_slots` (the stick and trigger arithmetic, the hat's precedence, PAD-PRESSED,
+  the slots).
+- duel-look `webhud::tests::prompt_keys_follow_rebinds`; duel-tools `saved_and_pad_scenes_match`; duel-app `tests/alloc.rs`
+  `page_bridge_and_pads_allocate_nothing` (the page's game, the bridge's per-frame reads and `read_pads` with a pad playing a human
+  Kenpachi, Start's pause: 0 allocations in 1,799 frames).
+- `tools/port/page-log-check.sh` row 5 (the frozen and the Rust page's `soulduel.*` after the same SETTINGS / CONTROLS changes: 35
+  items, equal; the Rust page from the frozen storage: `duel page: coarse NIL hand LEFT settings (0 0 2 2 1 0 0 0 0 0 0)`, J 0 P1 moves,
+  K 3, `duel camera CAMERA  BEHIND`).
+- MODE's MANUAL on the Rust dist: `duel manual`, then the page is `/manual.html` ("SOUL DUEL NEXT 說明"), no 404 (a one-off run.mjs run;
+  run.mjs's virtual clock then times out on manual.html, which has no GPU device to start it).
+- Gates: workspace 348 passed / 0 failed / 3 ignored; replay 22 OK, `--live` 20 OK, `cvc --check` 88 lines; `draw --check --exact` 61
+  of 61 scenes (insets to 68, touch-menus to 801, kessa-getsuga at the 1e-5 tolerance as before); page-smoke 5/5 (startup 105.6-106.5
+  MB, peak 106.8 MB, under the 110 gate); page-log-check rows 1, 2, 4, 5 PASS.
+
+### Left
+
+- The pads are proven against the key (`pad`: one pad, its buttons) and natively (the map, the stick, the slots); no run.mjs row presses
+  a real `navigator.getGamepads()` pad (headless Chrome has none). A pad on a phone or desktop is the user's playtest.
+- The wake lock (set 0) goes out only with a coarse pointer (pwa.js ignores it otherwise): no desktop row sees it; the code path is
+  `Game::frame`'s, checked by reading.

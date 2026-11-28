@@ -15,7 +15,8 @@ mod select;
 mod set;
 use select::select_update;
 use set::{controls_update, settings_screen};
-pub use set::{set_setting, setting_opts, settings_shown};
+pub use set::{setting_opts, settings_shown};
+use crate::settings::set_setting;
 
 /// SDL scancodes of the keys the screens read (platform.lisp `*scancodes*`; `scancodes_are_the_tables` pins them).
 pub mod sc {
@@ -121,6 +122,8 @@ pub enum Msg {
     BindReset,
     /// OPEN-MANUAL's `duel manual` (the page opens manual.html: page set 1).
     Manual,
+    /// ONEHAND-INIT's `duel page: coarse T|NIL hand LEFT|RIGHT settings (I …)` (`*setting-ix*` as loaded).
+    Page { coarse: bool, left: bool, ix: [u8; crate::state::SETTINGS_N] },
     /// FQ-RESET-ALL's `duel fq reset`.
     FqReset,
     /// Ruling M3b-R1: `duel: NAME is not ported yet (M4|M5)`.
@@ -158,12 +161,19 @@ impl fmt::Display for Msg {
             Msg::BindReset => f.write_str("duel bind reset"),
             Msg::Manual => f.write_str("duel manual"),
             Msg::FqReset => f.write_str("duel fq reset"),
+            Msg::Page { coarse, left, ix } => {
+                write!(f, "duel page: coarse {} hand {} settings (", if coarse { "T" } else { "NIL" }, if left { "LEFT" } else { "RIGHT" })?;
+                for (k, v) in ix.iter().enumerate() {
+                    write!(f, "{}{v}", if k > 0 { " " } else { "" })?;
+                }
+                f.write_str(")")
+            }
             Msg::Refused { name, milestone } => write!(f, "duel: {name} is not ported yet ({milestone})"),
         }
     }
 }
 
-pub(super) fn log(m: &mut Match, msg: Msg) {
+pub(crate) fn log(m: &mut Match, msg: Msg) {
     m.look(LookEvent::Log(msg));
 }
 

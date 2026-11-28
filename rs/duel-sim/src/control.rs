@@ -1,5 +1,5 @@
 //! port: duel/lisp/control.lisp — its pure helpers, CONTROLS' live bindings (`Bindings`: REBIND, RESET-BINDINGS, BIND-CODE) and
-//! ONE-HAND-ON-P. Not here: the PRACTICE dummy (`dummy-*`, M5), the bindings' load from the page (Task 8).
+//! ONE-HAND-ON-P. Not here: the PRACTICE dummy (`dummy-*`, M5), the bindings' load from and save to the page (settings.rs).
 use crate::cl::max_f32;
 use crate::components::State;
 use crate::knobs::Knobs;
@@ -67,12 +67,16 @@ pub enum Dev {
 /// port: control.lisp `*bind-pair*` — both players' live CONTROLS bindings: per side and `*bind-actions*` row, the place of its key in
 /// `*bind-keys*` and of its pad button in `*bind-pads*` (each action's first one-name input of that device; the other inputs of the
 /// default plists, Player 1's second awaken button and the touch inputs, are not CONTROLS' and stay as they are). `sc` is each key's
-/// SDL scancode (`*scancodes*`), what the vpad reads. Plain data: the page saves it as BIND-CODEs (Task 8).
+/// SDL scancode (`*scancodes*`) and `pb` each pad button's platform.c index (PAD-BUTTON), what the vpad reads; `extra` the row's other
+/// one-name pad input of the default plists, which CONTROLS never touches (both players' awaken `(:pad :back)`; 255: none). Plain
+/// data: the page saves it as BIND-CODEs (settings.rs).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Bindings {
     pub key: [[u8; BIND_N]; 2],
     pub pad: [[u8; BIND_N]; 2],
     pub sc: [[u16; BIND_N]; 2],
+    pub pb: [[u8; BIND_N]; 2],
+    pub extra: [[u8; BIND_N]; 2],
 }
 
 fn names<'a>(d: &'a duel_data::Data, k: &str) -> Vec<&'a str> {
@@ -89,7 +93,7 @@ impl Bindings {
     pub fn defaults(d: &duel_data::Data) -> Bindings {
         let (keys, pads, acts) = (names(d, "*BIND-KEYS*"), names(d, "*BIND-PADS*"), names(d, "*BIND-ACTIONS*"));
         assert_eq!(acts.len(), BIND_N, "*bind-actions*");
-        let mut b = Bindings { key: [[0; BIND_N]; 2], pad: [[0; BIND_N]; 2], sc: [[0; BIND_N]; 2] };
+        let mut b = Bindings { key: [[0; BIND_N]; 2], pad: [[0; BIND_N]; 2], sc: [[0; BIND_N]; 2], pb: [[0; BIND_N]; 2], extra: [[255; BIND_N]; 2] };
         for side in 0..2 {
             let pl = d.tuning[if side == 0 { "*P1-DEFAULT-BINDINGS*" } else { "*P2-DEFAULT-BINDINGS*" }].as_array().expect("bindings");
             for (i, a) in acts.iter().enumerate() {
@@ -101,6 +105,16 @@ impl Bindings {
                 b.key[side][i] = keys.iter().position(|x| *x == k).expect("a CONTROLS key") as u8;
                 b.pad[side][i] = pads.iter().position(|x| *x == p).expect("a CONTROLS pad button") as u8;
                 b.sc[side][i] = scancode(d, k);
+                b.pb[side][i] = crate::pads::button(p);
+                // (VPAD-READ!'s INPUTS-DOWN-P: every input ORed; a chord would need all its names, and the defaults have none)
+                let pads: Vec<&str> = ins.iter().filter_map(|x| x.as_array()).filter(|x| x[0].as_str() == Some("pad")).map(|x| {
+                    assert_eq!(x.len(), 2, "a pad chord in the default bindings");
+                    x[1].as_str().expect("a pad button")
+                }).collect();
+                assert!(pads.len() <= 2, "more than one extra pad input");
+                if let Some(e) = pads.get(1) {
+                    b.extra[side][i] = crate::pads::button(e);
+                }
             }
         }
         b
@@ -132,7 +146,10 @@ impl Bindings {
                 self.key[side][i] = n;
                 self.sc[side][i] = scancode(d, d.tuning["*BIND-KEYS*"][n as usize].as_str().expect("a key"));
             }
-            Dev::Pad => self.pad[side][i] = n,
+            Dev::Pad => {
+                self.pad[side][i] = n;
+                self.pb[side][i] = crate::pads::button(d.tuning["*BIND-PADS*"][n as usize].as_str().expect("a pad button"));
+            }
         }
     }
 

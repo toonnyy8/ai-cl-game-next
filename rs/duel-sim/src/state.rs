@@ -157,8 +157,9 @@ pub struct Match {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Settings {
     pub ix: [u8; SETTINGS_N],
-    /// The CAMERA row's place in `ix`.
+    /// The CAMERA and LEARNING CPU rows' places in `ix`.
     camera: usize,
+    learn: usize,
     pub one_hand: bool,
     /// `*coarse*` (page get 0: a touch-first device; ONE-HAND-OFFERED-P, ONE-HAND-EFFECTIVE-P).
     pub coarse: bool,
@@ -180,7 +181,12 @@ impl Settings {
             ix[i] = r[3].as_u64().expect("a setting's default index") as u8;
         }
         let camera = rows.iter().position(|r| r[0] == "camera").expect("the CAMERA row");
-        Settings { ix, camera, one_hand: false, coarse: false, portrait: false }
+        let learn = rows.iter().position(|r| r[0] == "learn").expect("the LEARNING CPU row");
+        Settings { ix, camera, learn, one_hand: false, coarse: false, portrait: false }
+    }
+    /// fq-online.lisp FQ-ATTACH!'s `(zerop (setting :learn))`: LEARNING CPU ON.
+    pub fn learn_on(&self) -> bool {
+        self.ix[self.learn] == 0
     }
     /// port: onehand.lisp APPLY-SETTINGS' `(zerop (setting :camera))`: `*cam-behind*`.
     pub fn cam_behind(&self) -> bool {

@@ -6,6 +6,7 @@
 use crate::control::Bindings;
 use crate::cpu::Search;
 use crate::flow::PilotInput;
+use crate::pads::Pads;
 use crate::screens::ScreenInput;
 use crate::state::{Match, Mode};
 use crate::vpad::Vpad;
@@ -57,14 +58,17 @@ impl Keys {
     /// so a press with the modifier in the same step is modified), then the stick from the direction keys (VPAD-STICK!; no analog
     /// stick). The flash / sig / guard / breaker / kikon actions are bound to nothing.
     pub fn read_vpad(&self, b: &Bindings, side: usize, vp: &mut Vpad) {
-        self.read_vpad_with(b, side, vp, 0.0, 0.0, |_| false);
+        self.read_vpad_with(b, side, vp, &Pads::default(), 0.0, 0.0, |_| false);
     }
 
-    /// `read_vpad` with more inputs: OTHER (action name) ORed after the key (P1's thumb deck: TOUCH-BUTTON, the `(:touch …)` bindings)
-    /// and the analog stick AX AY (P1-READER's `(+ (pad-lx 0) (touch-sx *touch*))`).
-    pub fn read_vpad_with(&self, b: &Bindings, side: usize, vp: &mut Vpad, ax: f32, ay: f32, mut other: impl FnMut(&str) -> bool) {
+    /// `read_vpad` with the pads and more inputs: each row's key, then its pad buttons on pad SIDE (fighter.lisp P1-DOWN-P / P2-DOWN-P:
+    /// `(pad-down name side)`; the row's CONTROLS button and the defaults' other one, `extra`), then OTHER (action name: P1's thumb deck,
+    /// TOUCH-BUTTON, the `(:touch …)` bindings); the analog stick AX AY (P1-READER's `(+ (pad-lx 0) (touch-sx *touch*))`, P2-READER's
+    /// `(pad-lx 1)`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn read_vpad_with(&self, b: &Bindings, side: usize, vp: &mut Vpad, pads: &Pads, ax: f32, ay: f32, mut other: impl FnMut(&str) -> bool) {
         const ROWS: [(&str, usize); 4] = [("quick", 4), ("step", 5), ("mod", 6), ("awaken", 7)];
-        let k = |r: usize| self.is_down(b.sc[side][r]);
+        let k = |r: usize| self.is_down(b.sc[side][r]) || pads.down(b.pb[side][r], side) || pads.down(b.extra[side][r], side);
         vp.read(|a| ROWS.iter().any(|&(n, r)| n == a && k(r)) || other(a), ax, ay, [k(3), k(2), k(0), k(1)]);
     }
 }

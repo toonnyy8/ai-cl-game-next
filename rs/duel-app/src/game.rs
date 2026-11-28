@@ -76,21 +76,43 @@ pub struct Game {
     pub pointer: MenuInput,
     /// The frozen page's clock (its RUN-FRAME dt).
     clock: flow::PageClock,
+    /// On the page (`on_page`): the bridge's page values and pads are read each frame run, the wake lock sent on a change.
+    page: bool,
+    /// onehand.lisp `*wake*`: the wake lock last asked of the page (page set 0).
+    wake: bool,
     /// The sound bank's builder (one sound per startup step: `audio_step`) and the play API (M3B_NOTES §6).
     pub bank: Bank,
     pub player: Player,
 }
 
 impl Game {
-    /// The page at the title (START-GAME's GO-TITLE), no match queued.
+    /// The game at the title (START-GAME: ONEHAND-INIT, then GO-TITLE), no match queued, on no page: nothing saved (the defaults), no
+    /// page values or pads (the tests set them by hand).
     pub fn new(data: &'static Data, inputs: SceneInputs) -> Game {
+        Game::boot(data, inputs, Search::new(), false)
+    }
+
+    /// The page's game: `new` over the page bridge (pwa.js's gamePage: the saved SETTINGS, bindings and learned tables read and written
+    /// through it; the page values and the pads read each frame run).
+    pub fn on_page(data: &'static Data, inputs: SceneInputs) -> Game {
+        let mut s = Search::new();
+        s.page_io = Some(crate::bridge::PAGE_IO);
+        Game::boot(data, inputs, s, true)
+    }
+
+    fn boot(data: &'static Data, inputs: SceneInputs, mut s: Search, page: bool) -> Game {
         let mut m = Match::new(data);
         let mut kb = Keyboard::new(data);
-        kb.deck.init(&mut m); // (ONEHAND-INIT: the page's coarse pointer; its saved SETTINGS are Task 8's bridge)
+        // port: START-GAME's ONEHAND-INIT: `*coarse*` (page get 0), the saved SETTINGS and bindings, its log line; then GO-TITLE
+        kb.deck.page.coarse = duel_sim::cpu::fq::page_get(&s, duel_sim::settings::PG_COARSE) > 0;
+        kb.deck.init(&mut m);
+        let line = duel_sim::settings::init(&mut m, &mut s);
+        crate::page::say(&line.to_string());
+        m.looks.clear(); // (APPLY-SETTINGS' camera cut: before the first frame, as duel-tools draw's)
         flow::go_title(&mut m);
         Game {
             m,
-            s: Search::new(),
+            s,
             sc: Scene::new(data, inputs),
             kb,
             frames: 0,
@@ -104,6 +126,8 @@ impl Game {
             pointer: MenuInput::default(),
             text: String::with_capacity(256),
             clock: flow::PageClock::default(),
+            page,
+            wake: false,
             bank: Bank::default(),
             player: Player::new(Default::default()),
         }
@@ -154,12 +178,22 @@ impl Game {
         self.frames += 1;
         // the pump: the window, the page's values and the clock the thumb deck reads (TOUCH-NOW, ms); PORTRAIT-P for the commands
         let (i, d) = (self.sc.inputs, &mut self.kb.deck);
+        if self.page {
+            // the page's values (pwa.js: get 1 is one-shot, so asked once per frame run) and the pads (pf_pump's pad half)
+            use duel_sim::settings::{PG_BACK, PG_REDUCED, PG_SAFE_TOP};
+            d.page.back_presses = crate::bridge::page_get(PG_BACK);
+            for (k, v) in d.page.insets.iter_mut().enumerate() {
+                *v = crate::bridge::page_get(PG_SAFE_TOP + k as i64) as f32;
+            }
+            d.page.reduced_motion = crate::bridge::page_get(PG_REDUCED) == 1;
+            crate::bridge::read_pads(&mut d.pads);
+        }
         d.win = duel_look::touch::onehand::Win { w: i.width, h: i.height, dpr: i.density };
         d.keys.portrait = i.height > i.width;
         self.m.settings.portrait = d.keys.portrait;
         self.sc.inputs.coarse = d.page.coarse;
         (self.sc.inputs.safe_top, self.sc.inputs.safe_bottom) = (d.page.insets[0], d.page.insets[1]);
-        self.sc.page = d.page;
+        (self.sc.page, self.sc.pads) = (d.page, d.pads.mask());
         if let Some(st) = self.start.take() {
             // port: SELECT-UPDATE's START (MODE set *mode* :vs-cpu; SELECT the picks and *difficulty*): NEW-SEED, START-MATCH
             let seed = (self.kb.deck.keys.now_ms.max(0.0).floor() as i64) % 100000;
@@ -169,10 +203,15 @@ impl Game {
         self.sc.elapsed = self.clock.elapsed();
         self.kb.deck.touch_now = 1000.0 * self.sc.elapsed;
         let key = INPUT_KEYS.iter().any(|&k| self.kb.deck.keys.key_pressed(k));
-        self.sc.hud.mn.input = MenuInput { key, ..self.pointer };
+        self.sc.hud.mn.input = MenuInput { key, pad: duel_look::hud::menu::pad_pressed(&self.kb.deck), ..self.pointer };
         self.pointer.moved = false;
         self.pointer.click = false;
         flow::frame(&mut self.m, &mut self.s, &mut self.kb, &mut self.sc, rdt);
+        if self.page && self.kb.deck.wake != self.wake {
+            // port: ONEHAND-FRAME's wake lock, on a change (battle on a coarse device): page set 0
+            self.wake = self.kb.deck.wake;
+            crate::bridge::page_set(duel_sim::settings::PS_WAKE, self.wake as i64);
+        }
         self.sc.inputs.scene_scale_cap = self.kb.deck.scene_scale_cap(); // (DECK-UPDATE's, read by the draw)
         self.kb.deck.after_steps(&mut self.m);
         draw_frame(&mut self.sc, &mut self.m, rdt, out);
