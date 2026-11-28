@@ -15,6 +15,9 @@
 //! the largest error per array, and the heap allocations: the whole frame's (sink and draw included) in the frames after frame 0
 //! that run no command (the combat log off after the commands' frame, as the sim's 0-alloc gate), and `draw_frame`'s alone in every
 //! frame from frame 1 (command frames too). Exit 3: the replay reached an `unported!` sim path or a `look_unported`; exit 2: bad arguments.
+//! When the key has `<scene>.au`, the scene's sound is replayed too (M3B_NOTES §6: the bank, the Player draining each frame's
+//! `Scene.sounds`, the mixer run by the audio rule) and every keyed `.au` frame is compared, calls and PCM bit for bit; without
+//! `--frames`, a run that stops before the `.au`'s last keyed frame fails.
 //! With `DRAW_DUMP` set in the environment, the first mismatch also prints its whole record / vertex, ours and the key's (stderr); when
 //! its value ends in `.bin`, our whole mismatching array is also written there (f32 LE).
 use duel_data::Data;
@@ -395,6 +398,8 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     let masked = |id: f32| unported.iter().any(|n| mesh_path(id).contains(n.as_str()));
     let (mut masked_n, mut want_buf, mut fx_masked) = (0usize, Vec::<f32>::new(), 0u32);
     let mut snd = Sound::new(&o.file, &m)?;
+    // (without --frames, run to the later of the .bin's and the .au's last keyed frames)
+    let last = if o.frames.is_none() { snd.as_ref().and_then(|sn| sn.key.frames.last()).map_or(last, |k| last.max(k.frame)) } else { last };
     for f in 0..=last {
         let has_cmd = cmds.iter().any(|c| c.0 == f);
         m.cmds.extend(cmds.iter().filter(|c| c.0 == f).map(|c| c.1));
@@ -510,6 +515,9 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     } else {
         String::new()
     };
+    if let Some(sn) = snd.as_ref().filter(|sn| o.frames.is_none() && sn.ki < sn.key.frames.len()) {
+        cmp.fail(format!("{name} sound: {} of {} .au frames reached (the run ended at frame {last})", sn.ki, sn.key.frames.len()));
+    }
     let au = snd.map_or(String::new(), |sn| format!("; sound: {} .au frames, {} plays equal (calls and PCM bit for bit)", sn.ki, sn.plays));
     let tail = format!("largest error: {}; {} floats{mask}{au}; allocs {allocs} in {counted} frames after frame 0 ({per:.2} per frame; commandless frames), draw_frame allocs {draw_allocs} in {last} frames from frame 1", worst.join(", "), cmp.floats);
     match cmp.first {

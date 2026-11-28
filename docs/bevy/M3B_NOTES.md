@@ -636,7 +636,24 @@ stream (the mixer's output is the same 48 kHz either way).
     with SDL's suspended pulls (2048 frames per buffer's time, output dropped), then the resume: at most `AU_NV` voices, none past its
     sound's end, the same voices and frames mixed as a running context's, and the first buffer after the resume equal to it.
 - `duel-tools draw --check <scene>.bin` compares the scene's `.au` too: **53 drivable scenes, their sound equal** (calls and PCM bit for
-  bit on every keyed `.au` frame, 511 plays among them); the 8 scenes refused for touch / pad / viewport / page values are Tasks 7 / 8's.
-  0 allocations in 39,146 counted frames, the Player's drain and the mix included.
+  bit on every keyed `.au` frame: 8,279 frames, 513 plays); the run goes on to the `.au`'s last keyed frame, and a run that misses one
+  fails. The 8 scenes refused for touch / pad / viewport / page values are Tasks 7 / 8's. 0 allocations in 39,226 counted frames, the
+  Player's drain and the mix included.
 - `rs/duel-app/tests/alloc.rs` `sound_path_allocates_nothing`: a CPU fight's frames, each frame's sounds played and the page's
   callback (`audio_fill`, 2048 frames) on the page's mixer: 0 allocations.
+
+### The page
+
+`tools/port/build-web.sh duel-app dist/rs-m3b-t6` from the final code: page-smoke 5/5 (alone on the machine; a first run beside
+page-log-check, the replay gates and cargo had its wall row's startup at 5.4 s and only one `perf:` line in 8 s), page-log-check 4/4.
+The `perf:` line's `au-frames-mixed` rises with the page's callbacks; no audio error (Chrome warns that ScriptProcessorNode is
+deprecated, as on the frozen page).
+
+- **Memory.** `startup:` heap 90.7 MB (M3a's release: 89.5 MB; the line is taken 12 frames in, before the bank is done). The peak
+  wasm memory is now ~118 MB (M3a: ~89.6 MB all run long): the music loops' synthesis buffers (four 21.7 s buffers, the reverb's wet
+  copy) grow the memory once, and wasm memory never shrinks. The frozen page's peak is 128.0 MB (M3A_NOTES §11).
+- **The first frame** waits for the bank: at least 51 updates after the load, overlapping the renderer's pipeline compile (the wall
+  row's startup stays 2.2 s); the wall run's longest frame, 315 ms under SwiftShader, is most likely the music loop's step (not measured on its own).
+- **A known difference, not compared:** SDL3 opens the device paused (`SDL_OpenAudioDeviceStream`, SDL_audio.h) and audio.c resumes it
+  only in AUDIO-INIT-END, so the frozen page's `au_frames_mixed` starts after the bank; the Rust page's callbacks mix silence from
+  `startAudio` on.
