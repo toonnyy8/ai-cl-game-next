@@ -6,7 +6,7 @@
   "render_scale": "1 (*render-scale*; r_timing returns 0, so the auto scale never moves it)",
   "pixel_lights": "8 (*pixel-lights*)",
   "page": "pf_page_get 0 for every key without \"page\" (a desktop window with nothing saved, so *coarse* NIL, *one-hand* NIL, *scene-scale-cap* 1: onehand.lisp); a scene with \"page\" serves those codes (stubs-draw.c DRAW_PAGE; INDEX devices.env), and its inputs_read are its own",
-  "dt": "raw_dt from tools/simgate/stubs.c pf_pump: frame n's raw dt = (floor(n * 50/3 ms * 1e6) - floor((n-1) * 50/3 ms * 1e6)) * 1e-9f, so it alternates by 1 ns around 1/60 s; a scene with \"dt\": \"page\": the frozen page's clock under run.mjs --fixed-dt 16.666667 (SDL_GetTicksNS falls back to gettimeofday = Date.now on emscripten: d0 + Math.round(vt), vt += 16.666667 ms a frame; dt = (ns - prev) * 1e-9f over whole ms, 0 at the first pump)",
+  "dt": "raw_dt from tools/simgate/stubs.c pf_pump: frame n's raw dt = (floor(n * 50/3 ms * 1e6) - floor((n-1) * 50/3 ms * 1e6)) * 1e-9f, so it alternates by 1 ns around 1/60 s; a scene with \"dt\": \"page\": the frozen page's clock under run.mjs --fixed-dt 16.666667 (SDL_GetTicksNS falls back to gettimeofday = Date.now on emscripten: d0 + Math.round(vt), vt += 16.666667 ms a frame; dt = (ns - prev) * 1e-9f over whole ms; the page's startup takes the clock's first browser frame, so frame 0 is the second's: vt 33.33, dt 16 ms, ELAPSED-TIME from 17 ms)",
   "rng": "rng_float (engine/c/rng.c rng_state) runs from its seed 0x9E3779B9 at load; each scene records its state at the first pf_pump (rng_start) and at each keyed r_frame",
   "match_seed": "per scene (INDEX match_seed: [frame, *match-seed*] at frame 0 and at each change)",
   "hud_font": "the real atlas (duel/hud-font/atlas.r8 + metrics.bin through .incbin), so hb / hk are what the browser gets",
@@ -734,14 +734,14 @@
    ],
    "dt": "page",
    "name": "page-nozarashi",
-   "about": "the looks gate's cine-ken script on the page clock: 239 title frames, then ken-nozarashi held at 26 (its still at key frame 324)",
+   "about": "the looks gate's cine-ken script on the page clock: 238 title frames (the page's startup takes the clock's first browser frame), then ken-nozarashi held at 26 (its still at key frame 323)",
    "cmds": [
     [
-     239,
+     238,
      11026
     ]
    ],
-   "frames": "239-330"
+   "frames": "238-329"
   },
   {
    "group": "page",
@@ -752,26 +752,26 @@
    ],
    "dt": "page",
    "name": "page-ko",
-   "about": "the looks gate's cine-ko script on the page clock: the soul-break and K.O. stills (ko-012 at key frame 493, ko-060 at 568)",
+   "about": "the looks gate's cine-ko script on the page clock: the soul-break and K.O. stills (ko-012 at key frame 492, ko-060 at 567)",
    "cmds": [
     [
-     239,
+     238,
      16030
     ],
     [
-     335,
+     334,
      16090
     ],
     [
-     422,
+     421,
      18012
     ],
     [
-     500,
+     499,
      18060
     ]
    ],
-   "frames": "490-496,565-571"
+   "frames": "489-495,564-570"
   },
   {
    "group": "page",
@@ -782,42 +782,42 @@
    ],
    "dt": "page",
    "name": "page-turbo-ik",
-   "about": "the looks gate's cvc-ik script on the page clock: the 2005 fight with its turbo windows; the w2-0 window's impact frame (key 450-452)",
+   "about": "the looks gate's cvc-ik script on the page clock: the 2005 fight with its turbo windows; the w2-0 window's impact frame (key 449-451)",
    "cmds": [
     [
-     239,
+     238,
      2005
     ],
     [
-     383,
+     382,
      2102
     ],
     [
-     386,
+     385,
      2102
     ],
     [
-     395,
+     394,
      2102
     ],
     [
-     403,
+     402,
      2102
     ],
     [
-     430,
+     429,
      2102
     ],
     [
-     446,
+     445,
      2102
     ],
     [
-     455,
+     454,
      2102
     ]
    ],
-   "frames": "440-460"
+   "frames": "439-459"
   },
   {
    "name": "menus",

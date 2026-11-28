@@ -18,8 +18,12 @@
      DRAW_CSS     "w:h", the window's CSS size (default DRAW_W / DPR x DRAW_H / DPR): the touch mapping's client size (below).
      DRAW_DT      "page": each pump's dt is the frozen page's under run.mjs --fixed-dt 16.666667 instead of the stub's raw_dt: on
                   emscripten SDL_GetTicksNS falls back to gettimeofday (CLOCK_MONOTONIC_RAW is refused), so it reads Date.now() =
-                  d0 + Math.round(vt), vt += 16.666667 ms a frame; dt = (ns - prev) * 1e-9f over whole ms, 0 at the first pump (as
-                  duel_sim::flow::PageClock; docs/bevy/M3A_NOTES.md §9). Unset (every scene before Task 9's fix round 2): the stub's.
+                  d0 + Math.round(vt), vt += 16.666667 ms a frame; dt = (ns - prev) * 1e-9f over whole ms. The page's whole startup,
+                  pf_init with it (platform.c: pf_t0 = pf_tprev = now), runs in the clock's first browser frame (vt 16.67, 17 ms), so
+                  the first pump (frame 0, the page's first RUN-FRAME) is the second browser frame's: vt 33.33, dt 16 ms, and f[10]
+                  (ELAPSED-TIME) counts from 17 ms (as duel_sim::flow::PageClock::after_startup; docs/bevy/M3A_NOTES.md §9, M3B_NOTES
+                  §10: until 2026-11-29 the first pump was at vt 16.67 with dt 0, a frame the page never runs). A run.mjs step at
+                  virtual T s lands in frame floor(T x 1000 / 16.666667) - 1. Unset (every scene before Task 9's fix round 2): the stub's.
      DRAW_KEYS    "F:SC:down|up,...": SDL scancode SC goes down / up in frame F (pf_key_down; a down also makes pf_key_pressed true
                   for frame F, as platform.c's pf_kdown; a repeat is never sent).
      DRAW_TOUCH   "F:ID:start|move|end|cancel:X:Y,...": finger ID's touch pointer event in frame F, at X Y CSS px of the window (run.mjs's
@@ -377,12 +381,13 @@ int pf_pump(float *f, float maxdt, int lock) {
   int r = sg_pf_pump(f, maxdt, lock);
   ns_now = (unsigned long long)(sg_now_ms() * 1e6);
   if (page) {   /* the frozen page's clock (DRAW_DT above); the stub's own pump still runs (its frame counter, the virtual ms) */
+    static unsigned long long t0 = 0;
+    if (!prev) { vt = 16.666667; t0 = prev = (unsigned long long)(vt + 0.5) * 1000000ull; }   /* the startup's browser frame: pf_init's pf_t0 = pf_tprev */
     vt += 16.666667;
     unsigned long long ns = (unsigned long long)(vt + 0.5) * 1000000ull;   /* Math.round of a positive vt, in SDL's ns */
-    if (!prev) prev = ns;                                                   /* the first pump: dt 0 */
-    float raw = (ns - prev) * 1e-9f;
+    float raw = (ns - prev) * 1e-9f;                                        /* the first pump: 33 - 17 = 16 ms */
     prev = ns;
-    f[11] = raw; f[9] = raw > maxdt ? maxdt : raw; f[10] = ns * 1e-9f;
+    f[11] = raw; f[9] = raw > maxdt ? maxdt : raw; f[10] = (ns - t0) * 1e-9f;
     f[12] = ema;
     if (raw > 0) f[12] = f[12] <= 0 ? 1.0f / raw : f[12] * 0.95f + 0.05f / raw;   /* platform.c's fps average (it skips a 0 dt) */
     ns_now = ns;

@@ -612,14 +612,12 @@ def au_expected(frames, page):
     f32 = lambda x: struct.unpack('<f', struct.pack('<f', x))[0]
     e9 = f32(1e-9)
     want, last = {}, max(frames) if frames else 0
-    vt, prev = 0.0, 0
+    vt, prev = 16.666667, 17000000   # (the page clock after the startup's browser frame: stubs-draw.c DRAW_DT)
     keyed = set(frames)
     for fr in range(last + 1):
         if page:
             vt += 16.666667
             ns = int(vt + 0.5) * 1000000
-            if not prev:
-                prev = ns
             d, prev = ns - prev, ns
         else:
             d = int((fr + 1) * (50.0 / 3.0) * 1e6) - int(fr * (50.0 / 3.0) * 1e6)

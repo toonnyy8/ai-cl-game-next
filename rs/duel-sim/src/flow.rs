@@ -77,8 +77,8 @@ impl PageClock {
     /// The frozen page's clock as its first RUN-FRAME finds it under run.mjs: the whole startup, pf_init with it (platform.c: `pf_t0
     /// = pf_tprev = SDL_GetTicksNS()`), runs inside the clock's first browser frame, at STEP_MS; the title's first frame is the next
     /// browser frame's, its dt that frame's 16 ms (not 0) and ELAPSED-TIME counted from the startup's frame. The stills boot's clock
-    /// (`duel_app::game::Game::refresh`); the key's page scenes keep `default` (stubs-draw.c DRAW_DT=page: a frame more, the first at
-    /// dt 0: M3B_NOTES §10's cosmetic RNG finding).
+    /// (`duel_app::game::Game::refresh`) and the key's page scenes' (stubs-draw.c DRAW_DT=page, `duel-tools draw`: STEP_MS
+    /// `PAGE_FRAME_MS`). Until 2026-11-29 both ran a frame more, the first at dt 0: M3B_NOTES §10's cosmetic RNG finding.
     pub fn after_startup(step_ms: f64) -> PageClock {
         let ns = page_ns(step_ms);
         PageClock { last: Some((step_ms, ns)), step: 0.0, origin: ns }
@@ -91,7 +91,7 @@ impl PageClock {
 
     /// Frame I (1..=N) of an update of N frames, the page reading NOW_MS: pf_pump's dt over the frame's whole-ms share of the clock
     /// since the last update (the last frame at NOW exactly, so one frame an update is pf_pump's bit for bit). The first frame ever has
-    /// dt 0 (the page's first frame; stubs-draw.c's first pump under DRAW_DT=page).
+    /// dt 0 (`default`: the default page's first frame, no backlog of the load, R32; never `after_startup`'s).
     pub fn rdt(&mut self, now_ms: f64, i: i64, n: i64) -> f32 {
         if i == 1 {
             let t0 = self.last.map_or(0.0, |c| c.0);
