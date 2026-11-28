@@ -87,7 +87,7 @@ pub fn debug_command(m: &mut Match, s: &mut Search, c: i64) {
         // FORCE-SPECIAL's Kenpachi scenes (the other k are retired kits' or no-ops; 2320-2329 / 2390-2397 are narrower ranges, unported)
         2305 | 2306 | 2308..=2310 => force_special(m, s, c - 2300),
         2440..=2449 => lhud_review(m, c - 2440),
-        74007 => ichigo_test(m, s, ICHIGO_TEST_7),
+        74007 => ichigo_test(m, s, 7), // (the in-scope scripts' only ICHIGO-TEST row; the others stay unported)
         2508 => lhud_p2_form(m),
         2513 => m.time.slowmo(m.knobs.core_clash_slowmo_scale, 3.0, false),
         84000 | 84001 | 84004 | 84005 => ken_core_scene(m, s, c),
@@ -272,15 +272,25 @@ fn portrait_test(m: &mut Match, k: i64) {
     }
 }
 
-/// One row of ichigo.lisp `*ichigo-tests*`: P1's form, P2's character and form, the distance, P2's action, P1's clones.
-type IchigoTest = (Form, Character, Form, f32, Option<&'static str>, usize);
-/// `*ichigo-tests*` row 7 (74007), quoted: `(:kessa :kenpachi :base 8.0 nil 3)`, KESSA with 3 clones 8 m out. (The other rows are
-/// unported: no in-scope script sends them.)
-const ICHIGO_TEST_7: IchigoTest = (Form::Kessa, Kenpachi, Form::Base, 8.0, None, 3);
+/// One row of ichigo.lisp `*ichigo-tests*`: P1's form, P2's character and form, the distance, P2's action (a kit command), P1's
+/// clones.
+type IchigoTest = (Form, Character, Form, f32, Option<String>, usize);
 
-/// port: ichigo.lisp ICHIGO-TEST — P1 Ichigo in form F1 D m from C2 in form F2 (CPUs off), both gauges full, P1's clones N
-/// (ICHIGO-SET-CLONES), P2 told ACT.
-fn ichigo_test(m: &mut Match, s: &mut Search, (f1, c2, f2, d, act, n): IchigoTest) {
+/// Row K of `*ichigo-tests*` from duel-data (tuning.json `*ICHIGO-TESTS*`: `["kessa", "kenpachi", "base", 8.0, null, 3]`), read when
+/// the command runs.
+fn ichigo_test_row(m: &Match, k: usize) -> IchigoTest {
+    let r = m.data.tuning["*ICHIGO-TESTS*"][k].as_array().unwrap_or_else(|| panic!("*ichigo-tests*: no row {k}"));
+    let kw = |i: usize| r[i].as_str().unwrap_or_else(|| panic!("*ichigo-tests* row {k}: {i} not a keyword"));
+    let form = |i: usize| Form::from_name(kw(i)).unwrap_or_else(|| panic!("*ichigo-tests* row {k}: no form {}", kw(i)));
+    let c2 = Character::from_name(kw(1)).unwrap_or_else(|| panic!("*ichigo-tests* row {k}: no character {}", kw(1)));
+    let d = r[3].as_f64().expect("*ichigo-tests*: the distance") as f32;
+    (form(0), c2, form(2), d, r[4].as_str().map(String::from), r[5].as_u64().expect("*ichigo-tests*: the clones") as usize)
+}
+
+/// port: ichigo.lisp ICHIGO-TEST — row K of `*ichigo-tests*`: P1 Ichigo in form F1 D m from C2 in form F2 (CPUs off), both gauges
+/// full, P1's clones N (ICHIGO-SET-CLONES), P2 told ACT.
+fn ichigo_test(m: &mut Match, s: &mut Search, k: usize) {
+    let (f1, c2, f2, d, act, n) = ichigo_test_row(m, k);
     ensure_battle(m, s, Ichigo, c2, false);
     let (p1, p2) = (m.p1, m.p2);
     for (e, f) in [(p1, f1), (p2, f2)] {
@@ -833,14 +843,17 @@ mod tests {
     fn ichigo_test_7_three_clones() {
         use crate::ichigo::clones::{ichigo_clones, live_clones, ns_clone_p, Src};
         let (mut m, mut s) = title();
+        // (the row is duel-data's tuning.json `*ICHIGO-TESTS*`[7], not a copy: `(:kessa :kenpachi :base 8.0 nil 3)`)
+        let r = ichigo_test_row(&m, 7);
+        assert_eq!(r, (Form::Kessa, Kenpachi, Form::Base, 8.0, None, 3));
         for _ in 0..2 {
             debug_command(&mut m, &mut s, 74007);
             assert_eq!(m.unported, None);
             let (p1, p2) = (m.p1, m.p2);
             assert_eq!((m.fighter.get(p1).unwrap().form, m.fighter.get(p2).unwrap().character), (Form::Kessa, Some(Kenpachi)));
-            assert_eq!(crate::fighter::pos_of(&m, p2)[0] - crate::fighter::pos_of(&m, p1)[0], 8.0);
+            assert_eq!(crate::fighter::pos_of(&m, p2)[0] - crate::fighter::pos_of(&m, p1)[0], r.3); // (the row's distance)
             assert_eq!(m.gauges.get(p1).unwrap().fs, m.knobs.fs_max);
-            assert_eq!((ichigo_clones(&mut m, p1).len(), live_clones(&mut m, p1).len()), (3, 3));
+            assert_eq!((ichigo_clones(&mut m, p1).len(), live_clones(&mut m, p1).len()), (r.5, r.5)); // (the row's clones)
             for h in ichigo_clones(&mut m, p1) {
                 let crate::components::HzData::Icc(i) = m.hazard.get(h).unwrap().data else { panic!("a clone's ICC") };
                 assert!(m.iccs[i].src == Some(Src::Debug) && !ns_clone_p(&m.iccs[i]));

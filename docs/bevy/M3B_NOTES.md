@@ -811,7 +811,7 @@ Every one now has one:
 | 2401-2404 | LM-RESULTS-SCENE (ported in Task 5). **The plan's "2400-2402 / 2403 Hisagi" is one off**: in debug.lisp 2400 is `*god*`, 2401-2403 are the three outcomes, 2404 is SELECT with P1 Hisagi; no in-scope script sends any of them | keyed: results-0/1/2; 2404: host `debug_2404_selects_hisagi` and duel-sim `tests/screens.rs` `results_scene_hisagi_refused` (M3b-R1: the confirm plays `:back`, logs `duel: HISAGI is not ported yet (M4)` once, SELECT stays) |
 | 2440-2449 | LHUD-REVIEW, whole (k 0-9; the scripts send 0, 3, 4, 6, 7) | host `lhud_review_states`; keyed: touch-menus (0, 3, 4, 6) |
 | 2700, 2701, 2702, 2704 | PORTRAIT-TEST: 1 / 3 PLACE 24 / 1 m, 2 P2 4 m to P1's left facing him; 0 and 4 are the drawer's (below) | host `portrait_tests`; keyed: insets whole, and `portrait_probe_lines_match_key` |
-| 74007 | ICHIGO-TEST 7 (`*ichigo-tests*` row 7 quoted: KESSA with 3 `:debug` clones 8 m from Kenpachi; the other rows stay unported) | host `ichigo_test_7_three_clones`; keyed: touch-menus |
+| 74007 | ICHIGO-TEST 7 (`*ichigo-tests*` row 7, read from duel-data's tuning.json `*ICHIGO-TESTS*` when the command runs: KESSA with 3 `:debug` clones 8 m from Kenpachi; the other rows stay unported) | host `ichigo_test_7_three_clones`; keyed: touch-menus |
 | 2495 | LHUD-SCENE with the intro (ported in Task 7) | keyed: reduced |
 
 - **FORCE-CMD** goes through `fighter::try_kit_command`, TRY-COMMAND's T clause taken out of `Cmd::Q`'s arm (Q calls it with `q`: the
