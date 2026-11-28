@@ -789,3 +789,86 @@ scenes send them before their fights.
 - `*auto-render-scale*` (a coarse pointer turns it on; r_timing's GPU-time ladder): not ported, the render scale stays 1 (the key's).
 - **Carried to Task 9:** debug 2700 (insets is compared to frame 68) and debug 2100 (touch-menus is compared to frame 801), both on
   Task 9's list; once they land, those two scenes can be compared whole.
+
+## 9a. The page's parity, part 1: the debug commands and run.mjs (Task 9a)
+
+Task 9's Steps 1 and 2. Steps 3-5 (page-log-check rows 5-8, the page's carries in index.html / main.rs, the startup measure) are Task
+9b's, after Task 8.
+
+### The commands (`rs/duel-sim/src/debug.rs`; the in-scope scripts' set recomputed at c547453b)
+
+`looks_scenarios()` and `tests/scripts/{duel-flow,duel-mobile,duel-mobile-insets,duel-touch,duel-touch-left}.json` send 46 distinct
+commands; at the base 14 of them had no arm. Every one now has one:
+
+| Command | Lisp | Covered by |
+|---|---|---|
+| 2100 | `*skip-cines*` toggled, SKIP-CINE when it turns on (two in a row release a held cinematic) | host `debug_2100_toggles_skip_cines`; keyed: touch-menus (804, 807), insets |
+| 2106 | `*perf-log*` (render.c's `perf:` line): a no-op here, the Rust page's own `perf:` line runs always (DIVERGENCES §2) | host `debug_2106_and_2107` (the state hash unchanged) |
+| 2107 | the state hash line while P1 lives (ported in M3a) | host `debug_2106_and_2107` (the line, and none without P1); keyed: menus, controls, settings-saved |
+| 2305, 2306, 2308, 2309, 2310 | FORCE-SPECIAL 5 / 6 / 8 / 9 / 10: Kenpachi vs an idle Ichigo at 7 / 3.5 / 4 / 5 / 5 m, FORCE-CMD `sp1` (the Shikai's: NIL, nothing starts), `breaker` into P2's held guard, `sig`, `sp1`, `sp2` | host `force_special_scenes` (the move each starts, 2306's guard). No draw key scene sends them (fx-a's stills: the looks gate) |
+| 2393 | the fighters 2.2 m apart, vpads cleared (ported in Task 7) | host `debug_2393_places_or_refuses`; keyed: touch-fight(-dpr), touch-menus, insets |
+| 2401-2404 | LM-RESULTS-SCENE (ported in Task 5). **The plan's "2400-2402 / 2403 Hisagi" is one off**: in debug.lisp 2400 is `*god*`, 2401-2403 are the three outcomes, 2404 is SELECT with P1 Hisagi; no in-scope script sends any of them | keyed: results-0/1/2; 2404: host `debug_2404_selects_hisagi` and duel-sim `tests/screens.rs` `results_scene_hisagi_refused` (M3b-R1: the confirm plays `:back`, logs `duel: HISAGI is not ported yet (M4)` once, SELECT stays) |
+| 2440-2449 | LHUD-REVIEW, whole (k 0-9; the scripts send 0, 3, 4, 6, 7) | host `lhud_review_states`; keyed: touch-menus (0, 3, 4, 6) |
+| 2700, 2701, 2702, 2704 | PORTRAIT-TEST: 1 / 3 PLACE 24 / 1 m, 2 P2 4 m to P1's left facing him; 0 and 4 are the drawer's (below) | host `portrait_tests`; keyed: insets whole, and `portrait_probe_lines_match_key` |
+| 74007 | ICHIGO-TEST 7 (`*ichigo-tests*` row 7 quoted: KESSA with 3 `:debug` clones 8 m from Kenpachi; the other rows stay unported) | host `ichigo_test_7_three_clones`; keyed: touch-menus |
+| 2495 | LHUD-SCENE with the intro (ported in Task 7) | keyed: reduced |
+
+- **FORCE-CMD** goes through `fighter::try_kit_command`, TRY-COMMAND's T clause taken out of `Cmd::Q`'s arm (Q calls it with `q`: the
+  replay and cvc gates are unchanged). The other FORCE-SPECIAL k (retired kits', 7 / 11 / 13 / 14 / 65, the no-op k) and the narrower
+  ranges inside 2300-2399 (2320-2329, 2390-2391) stay unported; 2393 without fighters is refused by its own arm (the Lisp's PLACE errors),
+  never handed to FORCE-SPECIAL.
+- **ICC-SRC `:debug`**: `ichigo::clones::Src::Debug`; ICHIGO-NS-CLONE-P is a `member` of `:ns-a :ns-b`, so `ns_clone_p` now tests
+  those two (it was `is_some`). No gate trace makes a debug clone: replay / cvc unchanged.
+- **The portrait probes** (`rs/duel-look/src/draw/probe.rs`): 2700 and 2704 are `LookEvent::PortraitProbe` / `PortraitConsing`, run at
+  the frame's `frame_begin` (the debug commands' place: the camera as the last frame left it). Their lines are `Msg::FrameLine`,
+  `Msg::FrameBoxes`, `Msg::PortraitConsing` (plain data, formatted by `Display` when the page prints them). FRAME-PROBE-STEP runs at the
+  end of `draw_frame` inside SLOW-DRAW (the drawn places), counting only (0 allocations). `Band` carries `*band*` [2] / [3] (`hb`, `pt`)
+  now. 2704 runs %PORTRAIT-CAMERA (split out of `duel_camera_portrait` as `portrait_camera`, behaviour unchanged) and %PORTRAIT-DOLLY
+  100 times each on the live camera state, as the Lisp does: the key's next boxes line shows it (`eye -3.70 2.00 5.43`). Its bytes are
+  the port's 0, not ECL's 312 / 808 (DIVERGENCES §2). `*text-min*` stays 1000 / NIL: only debug-hud's words (2104, turbo) note a glyph
+  size, and the port draws neither.
+- **`draw --log`** (duel-tools) prints the frames' LOG-MSG lines after the result: `portrait_probe_lines_match_key` compares insets'
+  14 probe lines with the key's insets.log, line for line.
+
+### Carries closed
+
+- **insets and touch-menus whole** (`phone_values_scenes_match`, every array, every frame, every vpad read): insets 821 keyed frames,
+  929 vpad reads, 11 sound plays; touch-menus 501 keyed frames, 719 vpad reads, 9 plays. Both 0 allocations in commandless frames and in
+  `draw_frame` from frame 1.
+- **Debug 2509, 2518, 2519** (the paint shapes' card, the HUD's still mode, its consing line): no in-scope script sends them; left
+  unported (a `debug N` stop) for whoever needs them.
+- **fx-a's 2440-2447**: ported (above). fx-a is a looks-gate scenario, not a draw-key scene; its stills come with Task 9b's page runs.
+- **The title orbit's clock origin** (§5 "Carries"): the draw tool feeds ELAPSED-TIME from the stub's clock (`flow::raw_elapsed`), and
+  every keyed scene with title frames (menus, controls, settings-saved, insets, touch-menus, touch-fight, reduced, rotate) is equal
+  bit for bit, so no keyed scene shows a drift. The drift is the page's (`Game`'s `PageClock` origin against platform.c's `pf_init`):
+  index.html / main.rs, Task 9b's files. Not touched here.
+
+### run.mjs (Step 2)
+
+- **The wrap.** `requestAnimationFrame` returns run.mjs's own handle, kept in a map to the browser id of the callback's latest
+  re-queue (the hold re-queues a callback every browser frame while the virtual clock stands); `cancelAnimationFrame(h)` cancels that id.
+  Before, winit's cancel (it cancels and re-requests its frame on every input event) named the first id only, so each key step left one
+  more live callback: one more Bevy update per frame (M3A_NOTES §11 "The harness's cost").
+- **The frozen side unchanged.** The frozen page never cancels.
+  - The 83 looks-gate stills rendered from the frozen dist (`tests/style-gates.py looks FROZEN FROZEN --once`, into this worktree's
+    build/style) with the old run.mjs and with the new are byte-identical to each other and to `build/oracle/stills`, 83 of 83.
+  - Row 1's frozen run (2005 at 1.0 s, 60 s, 640x360, `--fixed-dt 16.666667`): two runs with the old run.mjs and one with the new have
+    the same 463 lines but `[run] startup done N s` (wall time).
+- **The harness's cost, gone.** M3a's first keyboard script (182 steps over 56 s: 2501, 2105, then W / J / Shift+J / A / Space;
+  page-log-check row 3 before it was cut to 58 steps), on this worktree's release page with `?stills&log`, 640x360, `--fixed-dt
+  16.666667`, `--timeout 1400`:
+  - old run.mjs: the `perf:` windows climb 63.5 → 244.5 → 692 → … → 3,844.5 "fps" (11 windows), and the run times out at virtual 22.4
+    s after 1,400 s of wall time; its 168 combat and hash lines are a prefix of the frozen page's.
+  - new run.mjs: all 29 windows at 60.0 fps, virtual 60 s in 323 s of wall time; 464 combat and hash lines to tick 3512, equal to the
+    frozen page's run of the same script line for line. (Whether a CPU rollout runs inside it is row 8's to show: Task 9b.)
+- **The page rows with the new run.mjs.** page-log-check rows 1-4 pass (row 1: 410 combat + 5 hash lines to tick 3212; row 3: 268 + 3 to
+  2099; row 4: 2 + 1 to 1200). page-smoke: rows 2-5 pass; row 1 (wall clock, 8 s, at least 2 `perf:` lines) failed three times on a
+  machine at load 27-50 (other agents' headless Chromes: frames at 7-10 fps, so only one 2 s window fits after a 4-5 s startup); the old
+  run.mjs fails it the same way under the same load, and row 1 never installs the wrap (it runs without `--fixed-dt`). A 14 s wall run
+  with the new run.mjs: exit 0, one `startup:`, 4 `perf:` lines.
+
+### Gates (after the change)
+
+- `ORACLE=… cargo test --release --workspace`: 352 passed, 0 failed, 3 ignored.
+- `tools/port/replay-gate.sh` 22 OK; `--live` 20 OK; `duel-tools cvc --check cvc-tag.txt`: 88 lines equal.
+- `draw --check --exact` on every keyed scene: 60 OK (cine-ic-kessa-getsuga at the tolerance, as before), `pad` refused (Task 8).
