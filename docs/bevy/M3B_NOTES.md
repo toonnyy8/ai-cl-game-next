@@ -229,6 +229,8 @@ units, clamp, anchors, splits, stacks, WRAP-LINES with kinsoku), `tween.rs` (twe
   `scissor`, `dots`, `stripes`, `pattern_off`, `clip(x0, y0, x1, y1, gy0, gy1, aa)`, `grad`, `centre`. `xf`, `sc`, `pat`, `pen` are pub.
 - **Shapes**: `rect`, `poly(pts, c0, c1)`, `rbox` (PAINT-BOX!: `box` is a Rust keyword), `ellipse(.., Ell { thick, feather, frac, ccw })`,
   `stroke(pts, width, col, frac, round)`, `radial(cx, cy, rx, ry, stops)`, `path_points(d, segs)` (init time; it allocates).
+- **Counts are slice lengths.** `poly`, `stroke` and `radial` take the point count from `pts.len() / 2` (`stops.len() / 5`) where the
+  Lisp takes N / NSTOPS apart from the buffer: pass `&buf[..2 * n]`, never a whole preallocated scratch (e.g. lhud-plate.lisp's `*lhud-seg*`).
 - **Text**: `pen(x, y, size)` returns `&mut Pen` with the keyword defaults set (`.spacing() .edge() .soft() .skew() .outline()`); `text`,
   `measure` (into `pen.width`), `int`, `measure_int`, `int_tab`, `measure_int_tab`, `text_aligned(.., Align)`, `paragraph(.., width,
   lh, Align)`, `measure_paragraph -> lines`, `vertical`, `measure_vertical`, `line_baseline`, `tab_cell`; `font.ascent / descent / find`.
