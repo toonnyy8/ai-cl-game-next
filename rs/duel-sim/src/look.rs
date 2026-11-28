@@ -150,6 +150,11 @@ pub enum LookEvent {
     // ---- a direct effect call inside the sim
     /// UI-FLASH r g b alpha fade (ICHIGO-CATCH).
     UiFlash { r: f32, g: f32, b: f32, a: f32, fade: f32 },
+    // ---- the screens' (flow.lisp, outside any step: screens.rs)
+    /// PLAY-SFX of a menu sound KEY.
+    Sfx(&'static str),
+    /// A LOG-MSG line (the page prints it).
+    Log(crate::screens::Msg),
     // ---- EMIT
     Emit(Event),
 }
@@ -219,6 +224,10 @@ pub trait LookSink: CineLook {
     /// FLOW-UPDATE's end (flow.lisp: WEBUI-SYNC, WEBHUD-SYNC, after the screens): the look side reads the match into its model (the
     /// battle HUD's), every frame, turbo included, before GATE-UPDATE and the steps. The default does nothing.
     fn flow_sync(&mut self, _m: &Match) {}
+    /// FLOW-UPDATE's WEBUI-COMMANDS / WEBHUD-COMMANDS slot (after `*ft*`'s increment, before the screens): the look side's pointer
+    /// commands of this frame into OUT (the Lisp menus' queue, the pause rows' pointer), which the screens apply. It reads the match
+    /// and writes nothing of it. Never called in a rollout. The default has none.
+    fn ui_commands(&mut self, _m: &Match, _out: &mut crate::screens::UiCmds) {}
     /// Before the draw, after the frame's steps: the immediate calls still queued (a debug command's, a frame that ran no step: the
     /// Lisp made them at once, before this frame's draw) applied and removed; the EMITs stay for the next step's FEEDBACK-SYSTEM. The
     /// default drops the calls.

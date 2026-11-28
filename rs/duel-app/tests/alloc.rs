@@ -57,45 +57,66 @@ fn page_cpu_half_allocates_nothing() {
     assert_eq!(n, 0);
 }
 
-/// M3a Task 10: the same over the page's default game, a VS CPU match (human Kenpachi on the keyboard vs a NORMAL Ichigo, whose MCTS
-/// jobs roll out with the human's held keys read again: `Keyboard::rollout_read`), with the keyboard read (scripted held keys and
-/// presses through `Keyboard::set`, as main.rs's update) and the dev line drawn every frame. Counted from the frame after the first
-/// rollout (`*mc-full-stats*`' rollouts > 0), which makes the stand-in brain for the human (`mcts::rollout_start`; kept in the scratch
-/// match and reused from then on: frame 2313 here; START-MATCH's buffers are made before, outside the battle) to frame 4800, an Esc
-/// pause and its resume included.
+/// M3a Task 10: the same over the page's dev shortcut's game, a VS CPU match (human Kenpachi on the keyboard vs a NORMAL Ichigo, whose
+/// MCTS jobs roll out with the human's held keys read again: `Keyboard::rollout_read`), with the keyboard read (scripted key events
+/// through `Game::key`, as main.rs's update, from the battle on: J and Space are CONFIRM-P too and would skip the intro) and the HUD
+/// drawn. Counted from the frame after the first rollouts (`*mc-full-stats*`' rollouts > 2: they make the stand-in brain for the human,
+/// `mcts::rollout_start`, and grow the scratch match's CPU slots, kept and reused from then on; START-MATCH's buffers are made before,
+/// outside the battle) to frame 4800, an Esc pause and its resume included.
 #[test]
-fn page_vs_cpu_keys_and_dev_line_allocate_nothing() {
-    use duel_app::input::Key;
+fn page_vs_cpu_keys_allocate_nothing() {
+    use duel_sim::screens::sc;
     let data: &'static Data = Box::leak(Box::new(Data::embedded()));
     let inputs = SceneInputs { width: 640, height: 360, density: 1.0, msaa: 4, render_scale: 1.0, pixel_lights: 8, coarse: false, scene_scale_cap: 1.0, safe_top: 0.0, safe_bottom: 0.0 };
     let mut g = Game::new(data, inputs);
-    (g.start, g.dev) = (Some(duel_app::game::Start::default()), true);
+    g.start = Some(duel_app::game::Start::default());
     let mut out = FrameOut::default();
     let mut mir = Mirror::default();
     let (mut n, mut frames, mut warm) = (0u64, 0u64, None);
+    let mut was: &[u16] = &[];
+    let mut hud = false;
     for f in 1..=4800i64 {
         // walk in, then J / Shift+J / Space presses every few frames; Esc twice (a pause of 20 frames) at 3000
-        let held = match f % 90 {
-            0..30 => Key::D.bit(),
-            30..40 => Key::J.bit(),
-            50..60 => Key::J.bit() | Key::LShift.bit(),
-            70..75 => Key::Space.bit(),
-            _ => 0,
-        };
-        let pressed = if f == 3000 || f == 3020 { Key::Escape.bit() } else { 0 };
+        // (from the battle on: J and Space are CONFIRM-P too, and would skip the intro)
+        let held: &[u16] = if f <= 330 { &[] } else { match f % 90 {
+            0..30 => &[sc::D],
+            30..40 => &[sc::J],
+            50..60 => &[sc::J, 225],
+            70..75 => &[sc::SPACE],
+            _ => &[],
+        } };
         let a0 = count();
-        g.kb.set(held, pressed);
+        for &k in was {
+            if !held.contains(&k) {
+                g.key(k, false);
+            }
+        }
+        for &k in held {
+            if !was.contains(&k) {
+                g.key(k, true);
+            }
+        }
+        was = held;
+        if f == 3000 || f == 3020 {
+            g.key(sc::ESCAPE, true);
+            g.key(sc::ESCAPE, false);
+        }
         assert!(g.frame(&mut out, duel_sim::flow::raw_dt(f)), "stopped: {:?}", g.stopped);
         copy_frame(&out, &mut mir);
+        hud |= !out.hb.is_empty();
         if warm.is_some() {
-            n += count() - a0;
+            let k = count() - a0;
+            if k > 0 {
+                println!("frame {f}: {k} allocations (flow {}, paused {})", g.m.flow, g.m.paused);
+            }
+            n += k;
             frames += 1;
-        } else if g.s.mc_stats[1] > 0 {
-            warm = Some(f);
+        } else if g.s.mc_stats[1] > 2 {
+            warm = Some(f); // (a rollout's scratch match grows its CPU slots once in its first jobs: core_brain_step's Vec<Slot>)
         }
     }
-    println!("vs page frames: {n} allocations in {frames} frames after the first vs rollout (frame {warm:?}); match tick {}", g.m.match_tick);
-    assert!(frames >= 1500 && g.m.match_tick > 3000 && !out.ui.is_empty(), "the fight ran, the dev line drawn");
+    println!("vs page frames: {n} allocations in {frames} frames after the first vs rollouts (frame {warm:?}); match tick {}", g.m.match_tick);
+    assert!(frames >= 1500 && g.m.match_tick > 3000 && hud, "the fight ran, the HUD drawn");
     assert_eq!(n, 0);
 }
 

@@ -21,7 +21,8 @@
 use duel_data::Data;
 use duel_look::{draw_frame, FrameOut, Scene, SceneInputs};
 use duel_sim::cpu::Search;
-use duel_sim::flow::{self, NoInput};
+use duel_sim::flow;
+use duel_sim::keys::Keys;
 use duel_sim::state::Match;
 use std::collections::BTreeMap;
 use std::process::ExitCode;
@@ -109,19 +110,24 @@ fn parse_args(a: &[String]) -> Result<Opts, String> {
     Ok(o)
 }
 
-/// A scene's name, its commands (frame, command), its fixed inputs, `*one-hand*` (the sim's: `Match.settings.one_hand`) and its dt:
-/// the stub's `raw_dt`, or (`"dt": "page"`, stubs-draw.c DRAW_DT=page) the frozen page's whole-ms clock (`flow::PageClock`).
-type SceneEntry = (String, Vec<(u32, i64)>, SceneInputs, bool, bool);
+/// A scene's name, its commands (frame, command), its fixed inputs, `*one-hand*` (the sim's: `Match.settings.one_hand`), its dt (the
+/// stub's `raw_dt`, or for `"dt": "page"`, stubs-draw.c DRAW_DT=page, the frozen page's whole-ms clock: `flow::PageClock`) and its
+/// scripted devices.
+type SceneEntry = (String, Vec<(u32, i64)>, SceneInputs, bool, bool, Devices);
 
-/// Why a scene cannot be driven yet (exit 2): the INDEX fields that need a driver no task has built (M3B_NOTES §3).
-const UNDRIVEN: [(&str, &str); 6] = [
-    ("devices", "scripted devices (keys: Task 5, touch: Task 7, pad: Task 8)"),
-    ("page", "page values (Task 7 / 8)"),
-    ("view", "a viewport change (Task 7)"),
-    ("focus", "a focus loss (Task 5)"),
-    ("from_script", "a run.mjs script's steps (Tasks 5 / 7)"),
-    ("from_looks", "the looks gate's steps (Task 5)"),
-];
+/// A scene's scripted devices (stubs-draw.c's header): the keys (frame, SDL scancode, down), the frames whose pump loses the focus,
+/// and the saved SETTINGS the page answers (page codes 10-20: ONEHAND-INIT's SETTING-FROM-PAGE at boot).
+#[derive(Default)]
+pub struct Devices {
+    pub keys: Vec<(u32, u16, bool)>,
+    pub focus: Vec<u32>,
+    pub settings: Vec<(usize, i64)>,
+}
+
+/// Why a scene cannot be driven yet (exit 2): the INDEX fields that need a driver no task has built (M3B_NOTES §3). Keys, a focus loss
+/// and saved SETTINGS (page codes 10-20) are driven (Task 5); a script's or the looks gate's steps only as INDEX resolved them into
+/// keys and commands.
+const UNDRIVEN: [(&str, &str); 1] = [("view", "a viewport change (Task 7)")];
 
 /// The scene's INDEX.json entry. Err(Ok(msg)): a scene this tool cannot drive yet (exit 2); Err(Err(msg)): a bad key.
 fn scene_entry(file: &str) -> Result<SceneEntry, Result<String, String>> {
@@ -134,6 +140,32 @@ fn scene_entry(file: &str) -> Result<SceneEntry, Result<String, String>> {
     for (k, why) in UNDRIVEN {
         if sc.get(k).is_some_and(|v| !v.is_null()) {
             return Err(Ok(format!("{name}: needs {why}; no driver yet (INDEX `{k}`)")));
+        }
+    }
+    let mut dev = Devices::default();
+    if let Some(d) = sc.get("devices").filter(|v| !v.is_null()) {
+        for (k, why) in [("touch", "touches (Task 7)"), ("pad", "the pad (Task 8)")] {
+            if d.get(k).is_some() {
+                return Err(Ok(format!("{name}: needs {why}; no driver yet (INDEX `devices.{k}`)")));
+            }
+        }
+        let map = &j["key_map"];
+        for e in d["keys"].as_array().into_iter().flatten() {
+            let (f, code, ud) = (e[0].as_u64(), e[1].as_str(), e[2].as_str());
+            let sc = code.and_then(|c| map[c].as_u64()).ok_or(bad("devices.keys: a key not in key_map"))?;
+            dev.keys.push((f.ok_or(bad("devices.keys"))? as u32, sc as u16, ud == Some("down")));
+        }
+        if d.get("dropped_steps").is_some_and(|v| v.as_array().is_some_and(|a| !a.is_empty())) {
+            return Err(Ok(format!("{name}: its script has steps INDEX could not resolve (`devices.dropped_steps`)")));
+        }
+    }
+    dev.focus = sc["focus"].as_array().into_iter().flatten().filter_map(|v| v.as_u64()).map(|f| f as u32).collect();
+    if let Some(pg) = sc.get("page").and_then(|v| v.as_object()) {
+        for (k, v) in pg {
+            match k.parse::<usize>() {
+                Ok(c @ 10..=20) => dev.settings.push((c - 10, v.as_i64().ok_or(bad("page"))?)),
+                _ => return Err(Ok(format!("{name}: needs page value {k} (Task 7 / 8); no driver yet (INDEX `page`)"))),
+            }
         }
     }
     let cmds = sc["all_cmds"]
@@ -167,7 +199,7 @@ fn scene_entry(file: &str) -> Result<SceneEntry, Result<String, String>> {
         Some(x) => return Err(bad(&format!("dt {x} (raw or page)"))),
     };
     let one_hand = val("one-hand")? != "NIL";
-    Ok((name, cmds, inputs, one_hand, page_dt))
+    Ok((name, cmds, inputs, one_hand, page_dt, dev))
 }
 
 fn close(a: f32, b: f32, exact: bool) -> (bool, f64) {
@@ -244,7 +276,7 @@ pub fn draw_cmd(args: &[String]) -> ExitCode {
 }
 
 fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
-    let (name, cmds, inputs, one_hand, page_dt) = match scene_entry(&o.file) {
+    let (name, cmds, inputs, one_hand, page_dt, dev) = match scene_entry(&o.file) {
         Ok(e) => e,
         Err(Ok(why)) => {
             println!("draw REFUSED {why}");
@@ -262,7 +294,18 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
 
     let mut m = Match::new(data);
     m.settings.one_hand = one_hand; // (the key's `*one-hand*`: its one holder)
+    for &(i, v) in &dev.settings {
+        // port: onehand.lisp ONEHAND-INIT's SETTING-FROM-PAGE (a value naming no option: the row's default), then APPLY-SETTINGS
+        let n = duel_sim::screens::setting_opts(&m, i).len() as i64;
+        if 0 < v && v <= n {
+            m.settings.ix[i] = (v - 1) as u8;
+        }
+    }
+    let on = m.settings.cam_behind();
+    duel_sim::screens::set_cam_behind(&mut m, on);
+    m.looks.clear(); // (START-GAME's: before the first frame)
     flow::go_title(&mut m);
+    let mut keys = Keys::default();
     let mut s = Search::new();
     let mut sc = Scene::new(data, inputs);
     let mut out = FrameOut::default();
@@ -282,13 +325,24 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
         } else {
             flow::raw_dt(m.frame_n + 1)
         };
-        flow::frame(&mut m, &mut s, &mut NoInput, &mut sc, rdt);
+        // the pump's devices (stubs-draw.c): a focus loss first, then the frame's key events; the page clock NEW-SEED reads
+        if dev.focus.contains(&f) {
+            keys.lose_focus();
+        }
+        let has_key = dev.keys.iter().any(|k| k.0 == f);
+        for &(_, k, down) in dev.keys.iter().filter(|k| k.0 == f) {
+            keys.key(k, down);
+        }
+        keys.now_ms = (f + 1) as f64 * (50.0 / 3.0);
+        flow::frame(&mut m, &mut s, &mut keys, &mut sc, rdt);
         let d0 = crate::alloc_count::count();
         draw_frame(&mut sc, &mut m, rdt, &mut out);
         if f > 0 {
             draw_allocs += crate::alloc_count::count() - d0; // (draw_frame alone, every frame from 1, command frames too)
         }
         flow::frame_end(&mut m, &mut s);
+        keys.end_frame();
+        let has_cmd = has_cmd || has_key; // (a press changes the screen: its spawns and log lines are the press's, not a frame's)
         if f > 0 && !has_cmd {
             (allocs, counted) = (allocs + crate::alloc_count::count() - a0, counted + 1);
         }

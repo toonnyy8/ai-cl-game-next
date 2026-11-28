@@ -24,6 +24,11 @@ pub trait PilotInput {
     fn rollout_read(&mut self, m: &mut Match, side: usize);
 }
 
+/// A frame's whole input: the pilots' vpads (`PilotInput`) and the screens' presses (`crate::screens::ScreenInput`) from one device
+/// state (the Lisp reads both from the frame's one pumped SDL state).
+pub trait FrameInput: PilotInput + crate::screens::ScreenInput {}
+impl<T: PilotInput + crate::screens::ScreenInput> FrameInput for T {}
+
 /// The vpad readers as a rollout's lean steps see them: each read is the device's in-rollout call (`PilotInput::rollout_read`); no
 /// step-end or brain hook runs inside a rollout.
 pub struct InRollout<'a>(pub &'a mut dyn PilotInput);
@@ -97,7 +102,7 @@ pub const PAGE_FRAME_MS: f64 = 16.666667;
 /// wrong): no step runs past either (the rest of the frame's steps are skipped, and a frame called again does nothing and returns
 /// false), so the game loop must stop and show the name instead of freezing or playing on silently (M1_NOTES §10). The Lisp never
 /// stops (it has no unported path).
-pub fn frame(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput, look: &mut dyn LookSink, rdt: f32) -> bool {
+pub fn frame(m: &mut Match, s: &mut Search, input: &mut dyn FrameInput, look: &mut dyn LookSink, rdt: f32) -> bool {
     if m.unported.is_some() || s.cut.is_some() {
         return false;
     }
@@ -107,14 +112,13 @@ pub fn frame(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput, look: &m
     }
     // look: screen-fx-update (LookSink::frame_begin), onehand-frame (frame time: the drawer's, before the steps; not queued)
     look.frame_begin(m, rdt);
-    flow_update(m, rdt);
-    look.flow_sync(m); // (FLOW-UPDATE's WEBUI-SYNC / WEBHUD-SYNC: the screens, Task 5's, run before it)
+    flow_update(m, s, &*input, look, rdt);
     crate::gate::gate_update(m, s);
     if sim_running_p(m) {
         advance_sim(m, s, rdt, input, look);
     } else {
         m.time.step_acc = 0.0;
-        // look: the menus' idle clips (frame time: the drawer's ANIM-ADVANCE by RDT; not queued)
+        // look: the menus' idle clips (GAME-FRAME's ANIM-ADVANCE by RDT unless paused: the drawer's, `duel_look::draw_frame`)
     }
     // look: slow-draw (it puts back what it moves), the fx clock, the camera (frame time: the drawer's; not queued)
     look.frame(m); // (the immediate calls queued outside a step, before the draw)
@@ -130,7 +134,7 @@ pub fn frame_end(m: &mut Match, s: &mut Search) {
 /// The headless platform's whole frame (the tools' path; the replayer's order): `frame` (its frame pass included) with `raw_dt` of
 /// the next pump, then DRAW-SCENE's CINE-DRAW unless turbo (a played cinematic's DURING
 /// forms move the actors: DIVERGENCES §1), then `frame_end`. No drawer: LOOK sees the looks only.
-pub fn frame_headless(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput, look: &mut dyn LookSink) -> bool {
+pub fn frame_headless(m: &mut Match, s: &mut Search, input: &mut dyn FrameInput, look: &mut dyn LookSink) -> bool {
     if m.unported.is_some() || s.cut.is_some() {
         return false;
     }
@@ -144,11 +148,19 @@ pub fn frame_headless(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput,
     m.unported.is_none() && s.cut.is_none()
 }
 
-/// port: FLOW-UPDATE. ponytail: the screens (menus, pause, a skip press) read the devices, none in the headless sim (M2).
-pub fn flow_update(m: &mut Match, rdt: f32) {
+/// port: FLOW-UPDATE — the screen timer, the pointer's commands (WEBUI-COMMANDS, WEBHUD-COMMANDS: `LookSink::ui_commands`), the
+/// screens (FLOW-SCREENS on INPUT's presses: screens.rs), the look side's models (WEBUI-SYNC, WEBHUD-SYNC: `LookSink::flow_sync`), then
+/// `*ui-press*` cleared. Once a frame, real time, never in a rollout; with no device (the headless tools) the screens see no press.
+pub fn flow_update(m: &mut Match, s: &mut Search, input: &dyn crate::screens::ScreenInput, look: &mut dyn LookSink, rdt: f32) {
     if !m.paused {
         m.ft += rdt;
     }
+    let mut c = crate::screens::UiCmds::default();
+    look.ui_commands(m, &mut c);
+    crate::screens::ui_commands(m, s, &c);
+    crate::screens::flow_screens(m, s, input);
+    look.flow_sync(m);
+    m.scr.ui_press = 0;
 }
 
 /// port: ADVANCE-SIM (RUN-FIXED-STEPS, or 120 steps in turbo).
@@ -175,8 +187,10 @@ pub fn advance_sim(m: &mut Match, s: &mut Search, rdt: f32, input: &mut dyn Pilo
     }
 }
 
-/// A pilot input that reads nothing (the vpads keep what they hold): a rollout's (no device; the recorder's reader skips rollouts).
+/// A pilot input that reads nothing (the vpads keep what they hold): a rollout's (no device; the recorder's reader skips rollouts),
+/// and no press for the screens (the headless tools).
 pub struct NoInput;
+impl crate::screens::ScreenInput for NoInput {}
 impl PilotInput for NoInput {
     fn read(&mut self, _m: &mut Match, _side: usize) {}
     fn step_end(&mut self, _m: &mut Match, _s: &mut Search) {}
@@ -331,10 +345,12 @@ pub fn sim_running_p(m: &Match) -> bool {
     battle_p(m) && !m.paused
 }
 
-/// port: SET-FLOW (the menu cursor and the log line are the menus').
+/// port: SET-FLOW (its LOG-MSG line a look: muted in a rollout, where the Lisp prints it too; the page log only).
 pub fn set_flow(m: &mut Match, st: Flow) {
     m.flow = st;
     m.ft = 0.0;
+    m.scr.menu = 0;
+    m.look(LookEvent::Log(crate::screens::Msg::Flow(st))); // log-msg: "duel -> ~a"
 }
 
 /// port: SPAWN-PAIR: a fresh plaza with the picks reset-distance apart, facing.
@@ -396,7 +412,9 @@ pub fn start_match(m: &mut Match, s: &mut Search) {
     if m.mode == Mode::Practice {
         crate::unported!(m, "practice")
     }
-    m.look(LookEvent::Music { track: "music", gain: 0.2 }); // look: (play-music :music 0.2); log-msg: the match seed line, debug-knobs-line
+    m.look(LookEvent::Music { track: "music", gain: 0.2 }); // look: (play-music :music 0.2)
+    let (seed, mode, [p1, p2], dif) = (m.match_seed, m.mode, m.picks, m.difficulty);
+    m.look(LookEvent::Log(crate::screens::Msg::MatchSeed { seed, mode, p1, p2, dif })); // log-msg (debug-knobs-line: no knob command ported)
     set_flow(m, Flow::Intro);
     let (p1, p2) = (m.p1, m.p2);
     cine::start_cine(m, CineName::Intro, p1, p2, Some(After::BeginBattle));
@@ -458,9 +476,12 @@ pub fn go_results(m: &mut Match) {
         return;
     }
     crate::cpu::fq::fq_match_end_take(m); // (FQ-MATCH-END: its Search half at this step's end, `sim_step`)
-    // log-msg: the RESULTS line (`duel-tools cvc` prints it), MC-FULL-LOG and STRAT-LOG (cost lines with milliseconds, never compared:
-    // not ported, `Search.mc_stats` / `strat_stats` hold their counts)
+    // MC-FULL-LOG and STRAT-LOG (cost lines with milliseconds, never compared: not ported, `Search.mc_stats` / `strat_stats` hold
+    // their counts)
     set_flow(m, Flow::Results);
+    let k = |m: &Match, e: Entity| m.gauges.get(e).map_or(0, |g| g.konpaku);
+    let (winner, k1, k2, ticks) = (m.winner, k(m, m.p1), k(m, m.p2), m.match_tick);
+    m.look(LookEvent::Log(crate::screens::Msg::Results { winner, k1, k2, ticks })); // log-msg: the RESULTS line
     for e in [m.p1, m.p2] {
         let f = m.fighter.get_mut(e).unwrap();
         let won = m.winner == Some(Winner::Side(f.side));

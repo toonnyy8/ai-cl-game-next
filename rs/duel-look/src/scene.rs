@@ -56,6 +56,9 @@ pub enum SoundReq {
 /// `Scene.sounds`' bound: a frame's requests past it are dropped (a frame makes a few dozen at most).
 pub const SOUNDS_MAX: usize = 256;
 
+/// `Scene.msgs`' bound (a frame logs a few lines at most).
+pub const MSGS_MAX: usize = 64;
+
 /// Push a sound request, dropped past `SOUNDS_MAX` (0 allocations: the vector is reserved once).
 pub fn push_sound(v: &mut Vec<SoundReq>, r: SoundReq) {
     if v.len() < SOUNDS_MAX {
@@ -175,6 +178,9 @@ pub struct Scene<'d> {
     /// The sounds asked for since the loop last cleared them (M3b plays them), and feedback.lisp `*hums*` (a Breaker hum runs, per side).
     pub sounds: Vec<SoundReq>,
     pub hums: [bool; 2],
+    /// The LOG-MSG lines of this frame (the screens' and the flow's: `duel -> TITLE` …), for the page to print after the draw; cleared
+    /// with `sounds`.
+    pub msgs: Vec<duel_sim::screens::Msg>,
     /// The fighters' draw state outside MODEL (the mesh ids, proportions, knobs, the kits' per-side look state).
     pub fl: crate::draw::fighter::FighterLooks<'d>,
     /// The cinematic look state (cine/: the shot, the lens, the card, the grade, the captions, CINE-SCALE, `*aura-off*` …).
@@ -207,6 +213,7 @@ impl<'d> Scene<'d> {
             fx: crate::fx::FxState::new(data),
             sounds: Vec::with_capacity(SOUNDS_MAX),
             hums: [false; 2],
+            msgs: Vec::with_capacity(MSGS_MAX),
             fl: crate::draw::fighter::FighterLooks::new(data),
             cine: crate::cine::CineLooks::default(),
             cine_knobs: crate::cine::CineCamKnobs::new(data),
@@ -357,6 +364,12 @@ impl<'d> Scene<'d> {
             LookEvent::FxClear => self.fx_clear(),
             LookEvent::StageClearCracks => self.fx.stage.clear_cracks(),
             LookEvent::UiFlash { r, g, b, a, fade } => self.fx.ui_flash = [r, g, b, a, fade],
+            LookEvent::Sfx(key) => push_sound(&mut self.sounds, SoundReq::Play { key, gain: 1.0, pitch: 1.0 }),
+            LookEvent::Log(msg) => {
+                if self.msgs.len() < MSGS_MAX {
+                    self.msgs.push(msg);
+                }
+            }
             LookEvent::Emit(_) => {}                                     // (the second pass)
         }
     }
@@ -394,6 +407,7 @@ impl LookSink for Scene<'_> {
     /// frame's debug commands queued are applied (RUN-FRAME made them before GAME-FRAME).
     fn frame_begin(&mut self, m: &mut Match, rdt: f32) {
         self.sounds.clear();
+        self.msgs.clear();
         self.apply_calls(m); // (the frame's debug commands' calls: made before GAME-FRAME in the Lisp)
         let dt = if m.paused || crate::draw::cine_held_p(m) { 0.0 } else { rdt };
         crate::fx::screen::screen_fx_update(&mut self.draw, &mut self.sounds, dt, self.cine.grade);

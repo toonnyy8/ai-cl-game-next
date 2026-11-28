@@ -196,7 +196,9 @@ fn first_perceive_fills_the_ring() {
     let mut m = ki_battle();
     let s = &mut Search::new();
     struct Null;
-    impl PilotInput for Null {
+    /// (no screen press: a headless replay)
+impl duel_sim::screens::ScreenInput for Null {}
+impl PilotInput for Null {
         fn read(&mut self, _m: &mut Match, _side: usize) {}
         fn step_end(&mut self, _m: &mut Match, _s: &mut Search) {}
         fn rollout_read(&mut self, _m: &mut Match, _side: usize) {}

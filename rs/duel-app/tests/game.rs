@@ -84,7 +84,7 @@ fn cine_draw_per_rendered_frame() {
 fn unported_surfaces_on_page() {
     let mut g = Game::new(data(), inputs());
     let mut out = FrameOut::default();
-    (g.start, g.dev) = (Some(Start { p1: Character::Kenpachi, p2: Character::Hisagi, cpu: Difficulty::Normal }), true);
+    g.start = Some(Start { p1: Character::Kenpachi, p2: Character::Hisagi, cpu: Difficulty::Normal });
     let mut stop = None;
     for f in 1..=3600 {
         if !g.frame(&mut out, flow::raw_dt(f)) {
@@ -102,17 +102,17 @@ fn unported_surfaces_on_page() {
     assert_eq!((g.stopped, &out.ui), (Some(why), &ui), "stopped stays, the frame is kept");
 }
 
-/// The rematch on the real path: a VS CPU match on a 3 s timer runs to TIME-UP's cinematic and GO-RESULTS, the dev line says "K.O. -
-/// Enter to rematch", an Enter before 2.5 s of RESULTS does nothing (RESULTS' masher guard), one after plays the same pairing again
-/// from its intro with a new seed.
+/// The rematch on the real path: a VS CPU match on a 3 s timer runs to TIME-UP's cinematic and GO-RESULTS, an Enter before 2.5 s of
+/// RESULTS does nothing (RESULTS' masher guard), one after plays the same pairing again from its intro with a new seed (REMATCH).
 #[test]
 fn rematch_after_the_match_ends() {
-    use duel_app::input::CONFIRM;
     use duel_sim::components::Flow;
+    use duel_sim::screens::sc;
     let mut g = Game::new(data(), inputs());
     let mut out = FrameOut::default();
     std::sync::Arc::make_mut(&mut g.m.knobs).match_seconds = 3;
-    (g.start, g.dev, g.now_ms) = (Some(Start::default()), true, 1000.0);
+    g.start = Some(Start::default());
+    g.kb.keys.now_ms = 1000.0;
     let mut f = 0;
     while g.m.flow != Flow::Results {
         f += 1;
@@ -120,19 +120,21 @@ fn rematch_after_the_match_ends() {
         assert!(f < 60 * 60, "never reached RESULTS");
     }
     assert_eq!(g.m.match_seed, 1000);
-    let ui = out.ui.len();
-    g.kb.set(0, CONFIRM);
+    let enter = |g: &mut Game, f: i64, out: &mut FrameOut| {
+        g.key(sc::RETURN, true);
+        let ok = g.frame(out, flow::raw_dt(f));
+        g.key(sc::RETURN, false);
+        ok
+    };
     f += 1;
-    g.frame(&mut out, flow::raw_dt(f));
+    enter(&mut g, f, &mut out);
     assert_eq!(g.m.flow, Flow::Results, "an Enter at once does nothing");
-    assert!(ui > 0 && out.ui.len() >= ui, "the dev line and its K.O. line drawn");
     while g.m.ft <= 2.5 {
         f += 1;
         g.frame(&mut out, flow::raw_dt(f));
     }
-    (g.now_ms, f) = (77777.0, f + 1);
-    g.kb.set(0, CONFIRM);
-    assert!(g.frame(&mut out, flow::raw_dt(f)));
+    (g.kb.keys.now_ms, f) = (77777.0, f + 1);
+    assert!(enter(&mut g, f, &mut out));
     assert_eq!((g.m.flow, g.m.match_seed, g.m.picks), (Flow::Intro, 77777, [Character::Kenpachi, Character::Ichigo]));
 }
 
@@ -144,13 +146,13 @@ fn rematch_after_the_match_ends() {
 /// mutation, checked and reverted) only the first of the 54 reads still shows W (the live vpad's copy) and the test fails.
 #[test]
 fn rollout_reads_the_held_keys() {
-    use duel_app::input::Key;
     use duel_sim::flow::PilotInput;
     struct Counting {
         kb: Keyboard,
         reads: u64,
         held_seen: u64,
     }
+    impl duel_sim::screens::ScreenInput for Counting {}
     impl PilotInput for Counting {
         fn read(&mut self, m: &mut Match, side: usize) {
             self.kb.read(m, side);
@@ -172,7 +174,7 @@ fn rollout_reads_the_held_keys() {
     flow::go_title(&mut m);
     m.cmds.extend([2501, 2105]);
     let mut kb = Counting { kb: Keyboard::default(), reads: 0, held_seen: 0 };
-    kb.kb.set(Key::W.bit(), 0);
+    kb.kb.keys.key(duel_sim::screens::sc::W, true);
     let mut f = 0;
     while s.mc_stats[1] == 0 && f < 8000 {
         f += 1;

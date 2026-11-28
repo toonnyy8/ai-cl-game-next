@@ -1,5 +1,5 @@
-//! port: duel/lisp/control.lisp — its pure helpers. Not sim (skipped): the bindings, SETTINGS, the PRACTICE dummy
-//! (`dummy-*`), ONE-HAND's device read (`one-hand-on-p`).
+//! port: duel/lisp/control.lisp — its pure helpers, CONTROLS' live bindings (`Bindings`: REBIND, RESET-BINDINGS, BIND-CODE) and
+//! ONE-HAND-ON-P. Not here: the PRACTICE dummy (`dummy-*`, M5), the bindings' load from the page (Task 8).
 use crate::cl::max_f32;
 use crate::components::State;
 use crate::knobs::Knobs;
@@ -42,4 +42,106 @@ pub fn konpaku_step(k: i64, dir: i64, kmax: i64) -> i64 {
 // port: control.lisp KONPAKU-AT-STAKE
 pub fn konpaku_at_stake(kn: &Knobs, konpaku: i64, count: i64) -> i64 {
     crate::rules::kikon_result(kn, konpaku, count, false).1
+}
+
+/// port: control.lisp ONE-HAND-ON-P — is a VS CPU / PRACTICE match one-handed, for ONE-HAND MODE option CHOICE (0 AUTO, 1 ON, 2 OFF), a
+/// touch-first device (COARSE) and a PORTRAIT window?
+pub fn one_hand_on_p(choice: u8, coarse: bool, portrait: bool) -> bool {
+    (coarse || portrait) && match choice {
+        0 => coarse && portrait,
+        1 => true,
+        _ => false,
+    }
+}
+
+/// `*bind-actions*`' count: the CONTROLS rows (up down left right quick step mod awaken).
+pub const BIND_N: usize = 8;
+
+/// A device of a binding (REBIND's DEVICE).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dev {
+    Key,
+    Pad,
+}
+
+/// port: control.lisp `*bind-pair*` — both players' live CONTROLS bindings: per side and `*bind-actions*` row, the place of its key in
+/// `*bind-keys*` and of its pad button in `*bind-pads*` (each action's first one-name input of that device; the other inputs of the
+/// default plists, Player 1's second awaken button and the touch inputs, are not CONTROLS' and stay as they are). `sc` is each key's
+/// SDL scancode (`*scancodes*`), what the vpad reads. Plain data: the page saves it as BIND-CODEs (Task 8).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Bindings {
+    pub key: [[u8; BIND_N]; 2],
+    pub pad: [[u8; BIND_N]; 2],
+    pub sc: [[u16; BIND_N]; 2],
+}
+
+fn names<'a>(d: &'a duel_data::Data, k: &str) -> Vec<&'a str> {
+    d.tuning[k].as_array().unwrap_or_else(|| panic!("tuning {k}")).iter().map(|v| v.as_str().expect("a name")).collect()
+}
+
+/// port: platform.lisp `*scancodes*` — the SDL scancode of key NAME.
+pub fn scancode(d: &duel_data::Data, name: &str) -> u16 {
+    d.tuning["*SCANCODES*"][name].as_u64().unwrap_or_else(|| panic!("*scancodes*: no {name}")) as u16
+}
+
+impl Bindings {
+    /// port: control.lisp `*p1-default-bindings*` / `*p2-default-bindings*`' CONTROLS inputs (each row's first :key / :pad name).
+    pub fn defaults(d: &duel_data::Data) -> Bindings {
+        let (keys, pads, acts) = (names(d, "*BIND-KEYS*"), names(d, "*BIND-PADS*"), names(d, "*BIND-ACTIONS*"));
+        assert_eq!(acts.len(), BIND_N, "*bind-actions*");
+        let mut b = Bindings { key: [[0; BIND_N]; 2], pad: [[0; BIND_N]; 2], sc: [[0; BIND_N]; 2] };
+        for side in 0..2 {
+            let pl = d.tuning[if side == 0 { "*P1-DEFAULT-BINDINGS*" } else { "*P2-DEFAULT-BINDINGS*" }].as_array().expect("bindings");
+            for (i, a) in acts.iter().enumerate() {
+                let ins = pl.chunks(2).find(|kv| kv[0].as_str() == Some(a)).and_then(|kv| kv[1].as_array()).expect("a bound action");
+                let first = |dev: &str| {
+                    ins.iter().filter_map(|x| x.as_array()).find(|x| x.len() == 2 && x[0].as_str() == Some(dev)).and_then(|x| x[1].as_str())
+                };
+                let (k, p) = (first("key").expect("a key"), first("pad").expect("a pad button"));
+                b.key[side][i] = keys.iter().position(|x| *x == k).expect("a CONTROLS key") as u8;
+                b.pad[side][i] = pads.iter().position(|x| *x == p).expect("a CONTROLS pad button") as u8;
+                b.sc[side][i] = scancode(d, k);
+            }
+        }
+        b
+    }
+
+    /// port: control.lisp REBIND — SIDE's row I on DEV becomes the name at place N (of `*bind-keys*` / `*bind-pads*`). A row already
+    /// on it takes row I's old one (a swap): on the keyboard over both players' rows, on a pad over this player's. True when it changed.
+    pub fn rebind(&mut self, d: &duel_data::Data, side: usize, i: usize, dev: Dev, n: u8) -> bool {
+        let tab = |b: &mut Bindings| if dev == Dev::Key { b.key } else { b.pad };
+        let old = tab(self)[side][i];
+        if old == n {
+            return false;
+        }
+        let sides: &[usize] = if dev == Dev::Key { &[0, 1] } else { std::slice::from_ref(&side) };
+        for &s in sides {
+            for a in 0..BIND_N {
+                if tab(self)[s][a] == n && !(s == side && a == i) {
+                    self.set(d, s, a, dev, old);
+                }
+            }
+        }
+        self.set(d, side, i, dev, n);
+        true
+    }
+
+    fn set(&mut self, d: &duel_data::Data, side: usize, i: usize, dev: Dev, n: u8) {
+        match dev {
+            Dev::Key => {
+                self.key[side][i] = n;
+                self.sc[side][i] = scancode(d, d.tuning["*BIND-KEYS*"][n as usize].as_str().expect("a key"));
+            }
+            Dev::Pad => self.pad[side][i] = n,
+        }
+    }
+
+    /// port: control.lisp BIND-CODE — what the page saves for SIDE's row I on DEV: 0 = the default, else 1 + the name's place.
+    pub fn code(&self, dflt: &Bindings, side: usize, i: usize, dev: Dev) -> i64 {
+        let (n, d0) = match dev {
+            Dev::Key => (self.key[side][i], dflt.key[side][i]),
+            Dev::Pad => (self.pad[side][i], dflt.pad[side][i]),
+        };
+        if n == d0 { 0 } else { 1 + n as i64 }
+    }
 }

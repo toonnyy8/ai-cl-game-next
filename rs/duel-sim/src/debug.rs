@@ -3,7 +3,7 @@
 //! scenario helpers a trial trace's E lines apply (tools/port/oracle/trace.lisp TR-APPLY-EVENT): ENSURE-BATTLE, PLACE, FORCE-FORM,
 //! FULL-GAUGES!, and the fields an `E set` line names.
 use crate::cl::Num;
-use crate::components::Character::{Ichigo, Kenpachi};
+use crate::components::Character::{Hisagi, Ichigo, Kenpachi};
 use crate::components::{Burst, Character, Difficulty, Flow, Form, State};
 use crate::ecs::Entity;
 use crate::gate::{start_cvc, start_pair_gate};
@@ -22,6 +22,7 @@ pub fn debug_command(m: &mut Match, s: &mut Search, c: i64) {
     match c {
         2000..=2099 => start_cvc(m, s, c - 2000, None),
         2209 => match_over_scene(m, s),
+        2401..=2404 => lm_results_scene(m, s, c - 2401),
         2200..=2299 => force_cine(m, s, c - 2200),
         10000..=19999 => cine_at(m, s, (c - 10000) / 1000, c % 1000),
         35000..=35999 => cine_at(m, s, 9 + (c - 35000) / 1000, c % 1000),
@@ -176,6 +177,30 @@ fn match_over_scene(m: &mut Match, s: &mut Search) {
     place(m, 3.0);
     let p1 = m.p1;
     crate::flow::match_over(m, Some(p1));
+}
+
+/// port: debug.lisp LM-RESULTS-SCENE (2401+k) — a K.O. now into RESULTS for the menus' review: human Ichigo (P1) vs Kenpachi (P2), VS
+/// CPU, P1 Konpaku 6 / best combo 12 / 2 Kikons / 3 perfect Hohos, P2 4 / 7 / 1 / 0, then K 0 P1 wins, 1 P2 wins, 2 a draw (the K.O.
+/// cinematic plays, RESULTS follows); K 3 SELECT with P1 Hisagi and P2 Ichigo (VS CPU).
+fn lm_results_scene(m: &mut Match, s: &mut Search, k: i64) {
+    if k == 3 {
+        (m.picks, m.mode) = ([Hisagi, Ichigo], Mode::VsCpu);
+        crate::screens::go_select(m);
+        return;
+    }
+    m.cine_hold = false;
+    ensure_battle(m, s, Ichigo, Kenpachi, false);
+    place(m, 3.0);
+    for (e, (kon, best, kik, per)) in [(m.p1, (6, 12, 2, 3)), (m.p2, (4, 7, 1, 0))] {
+        let g = m.gauges.get_mut(e).expect("gauges");
+        (g.konpaku, g.best_combo, g.kikons, g.perfects) = (kon, best, kik, per);
+    }
+    let w = match k {
+        0 => Some(m.p1),
+        1 => Some(m.p2),
+        _ => None,
+    };
+    crate::flow::match_over(m, w);
 }
 
 /// port: debug.lisp FORCE-CINE (2200+k): cinematic K of `*cine-names*` now, held at its `:hold` frame.

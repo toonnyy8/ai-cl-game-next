@@ -108,11 +108,12 @@ fn page_dt_scenes_match() {
     }
 }
 
-/// M3b Task 3 (Task 1 review I-2): a scene that needs a driver no task has built yet (scripted devices, page values, a viewport change,
-/// a focus loss, a script's steps) is refused with exit 2, never run silently without it.
+/// M3b Task 3 (Task 1 review I-2): a scene that needs a driver no task has built yet (touches, the pad, page values other than the saved
+/// SETTINGS, a viewport change) is refused with exit 2, never run silently without it. (Keys, a focus loss and the saved SETTINGS are
+/// driven since Task 5.)
 #[test]
 fn undriven_scenes_are_refused() {
-    for scene in ["pause", "touch-fight", "rotate", "reduced"] {
+    for scene in ["touch-fight", "rotate", "reduced", "pad"] {
         let file = format!("{}/draw/{scene}.bin", oracle());
         assert!(std::path::Path::new(&file).exists(), "{file}: missing (set ORACLE)");
         let o = Command::new(env!("CARGO_BIN_EXE_duel-tools")).args(["draw", "--check", &file]).output().unwrap();

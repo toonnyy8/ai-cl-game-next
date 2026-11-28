@@ -113,6 +113,8 @@ impl Injector {
     }
 }
 
+/// (no screen press: a headless replay)
+impl duel_sim::screens::ScreenInput for Injector {}
 impl PilotInput for Injector {
     fn read(&mut self, m: &mut Match, side: usize) {
         let e = if side == 0 { m.p1 } else { m.p2 };
@@ -471,6 +473,8 @@ impl<I: Iterator<Item = Result<Item, String>>> Replayer<I> {
     }
 }
 
+/// (no screen press: a headless replay)
+impl<I: Iterator<Item = Result<Item, String>>> duel_sim::screens::ScreenInput for Replayer<I> {}
 impl<I: Iterator<Item = Result<Item, String>>> PilotInput for Replayer<I> {
     fn read(&mut self, m: &mut Match, side: usize) {
         if self.out.is_some() {
@@ -816,6 +820,8 @@ pub struct BenchInput {
     pub steps: usize,
 }
 
+/// (no screen press: a headless replay)
+impl duel_sim::screens::ScreenInput for BenchInput {}
 impl PilotInput for BenchInput {
     fn read(&mut self, m: &mut Match, side: usize) {
         if !self.live {
@@ -1505,6 +1511,7 @@ mod tests {
             let s = &mut Search::new();
             // (the match right after the first battle step's BRAIN-SYSTEM, when no style stopped it: the run stops after that step)
             struct Tick1(Option<Box<Match>>);
+            impl duel_sim::screens::ScreenInput for Tick1 {}
             impl PilotInput for Tick1 {
                 fn read(&mut self, _m: &mut Match, _side: usize) {}
                 fn step_end(&mut self, _m: &mut Match, _s: &mut Search) {}
