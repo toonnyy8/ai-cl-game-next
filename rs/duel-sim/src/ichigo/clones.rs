@@ -38,6 +38,7 @@ impl IccState {
 pub enum Src {
     NsA,
     NsB,
+    Debug,
 }
 
 impl Src {
@@ -45,6 +46,7 @@ impl Src {
         match self {
             Src::NsA => "NS-A",
             Src::NsB => "NS-B",
+            Src::Debug => "DEBUG",
         }
     }
 }
@@ -291,7 +293,7 @@ pub fn clone_spawn(m: &mut Match, e: Entity, x: f32, z: f32, src: Src) -> usize 
 
 /// port: ICHIGO-NS-CLONE-P: one of NS3's clones (it stays after a string, until its life is out)?
 pub fn ns_clone_p(c: &Icc) -> bool {
-    c.src.is_some()
+    matches!(c.src, Some(Src::NsA | Src::NsB)) // ((member (icc-src c) '(:ns-a :ns-b)): debug's are not)
 }
 
 /// port: ICHIGO-NS-SLOT: values x z of an NS3 clone's place at fighter-frame (PX PZ YAW): 0.5 m ahead and 1.1 m to SIDE (1 his right, -1

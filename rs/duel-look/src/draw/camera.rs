@@ -291,12 +291,14 @@ pub struct View {
     pub safe_bottom: f32,
 }
 
-/// onehand.lisp DECK-UPDATE's portrait frame: `*band*` [0 1] (the frame under P2's HUD block down to `*pt-frame-bottom*`) and
-/// `*pcam*` [1] (the lens's lift, NDC).
+/// onehand.lisp DECK-UPDATE's portrait frame: `*band*` [0 1] (the frame under P2's HUD block down to `*pt-frame-bottom*`), [2 3]
+/// (the blocks' edges, HB and PT: debug's frame probe reads them) and `*pcam*` [1] (the lens's lift, NDC).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Band {
     pub top: f32,
     pub bottom: f32,
+    pub hb: f32,
+    pub pt: f32,
     pub lift: f32,
 }
 
@@ -318,19 +320,28 @@ pub fn band(kn: &CamKnobs, v: &View) -> Band {
     let hud_bottom = (v.safe_top * d + (2 * s) as f32) + block;
     let p1_top = (h as f32 - max_f32(8.0, v.safe_bottom + 4.0) * d) - block;
     let (hb, pt) = (hud_bottom / h as f32, p1_top / h as f32);
-    Band { top: hb + 0.03, bottom: f_min(kn.pt_frame_bottom, pt - 0.03), lift: (2.0 * kn.pt_center_lift * d) / h.max(1) as f32 }
+    Band { top: hb + 0.03, bottom: f_min(kn.pt_frame_bottom, pt - 0.03), hb, pt, lift: (2.0 * kn.pt_center_lift * d) / h.max(1) as f32 }
 }
 
-/// port: camera.lisp %PORTRAIT-CAMERA — `*cam-eye*` / `*cam-at*` and the lens for the portrait camera behind P1 toward P2 (SNAP: no
-/// smoothing); then DUEL-CAMERA's tail (`*cam-cut*` cleared, the up vector, the camera placed and updated).
+/// port: camera.lisp DUEL-CAMERA's portrait branch — the punch-in's clock, %PORTRAIT-CAMERA (snap: SNAP or `*cam-cut*`), then its tail
+/// (`*cam-cut*` cleared, the up vector, the camera placed and updated).
 pub fn duel_camera_portrait(st: &mut CamState, cam: &mut Camera, kn: &CamKnobs, pr: &Pair, rdt: f32, snap: bool, v: &View) {
     st.punch_t = max_f32(0.0, st.punch_t - rdt);
     let snap = snap || st.cut;
+    portrait_camera(st, cam, kn, pr.p, pr.q, pr.behind_yaw, rdt, snap, v);
+    st.cut = false;
+    cam.up = [0.0, 1.0, 0.0];
+    (cam.pos, cam.target) = (st.eye, st.at);
+    cam.update(v.w as f32 / v.h.max(1) as f32);
+}
+
+/// port: camera.lisp %PORTRAIT-CAMERA — `*cam-eye*` / `*cam-at*` and the lens (the camera's FOV and shift) for the portrait camera
+/// behind P1 (at P) toward P2 (at Q), the sim's `*behind-yaw*` SIM (SNAP: no smoothing). Debug 2704 calls it alone, 100 times.
+#[allow(clippy::too_many_arguments)]
+pub fn portrait_camera(st: &mut CamState, cam: &mut Camera, kn: &CamKnobs, p: [f32; 3], q: [f32; 3], sim: f32, rdt: f32, snap: bool, v: &View) {
     let bd = band(kn, v);
-    let (p, q) = (pr.p, pr.q);
     let (dx, dz) = (q[0] - p[0], q[2] - p[2]);
     let sep = f_sqrt(dx * dx + dz * dz);
-    let sim = pr.behind_yaw;
     let lim = 0.017453292 * kn.pt_lead;
     let clamp = |x: f32, lo: f32, hi: f32| f_min(f_max(x, lo), hi);
     let wrap = crate::anim::f_wrap;
@@ -394,10 +405,6 @@ pub fn duel_camera_portrait(st: &mut CamState, cam: &mut Camera, kn: &CamKnobs, 
     if cam.shift_y != sh {
         cam.shift_y = sh;
     }
-    st.cut = false;
-    cam.up = [0.0, 1.0, 0.0];
-    (cam.pos, cam.target) = (st.eye, st.at);
-    cam.update(asp);
 }
 
 /// port: camera.lisp %POW2: `(expt x 2)` of a single float as ECL computes it (C powf).

@@ -128,6 +128,16 @@ pub enum Msg {
     FqReset,
     /// Ruling M3b-R1: `duel: NAME is not ported yet (M4|M5)`.
     Refused { name: &'static str, milestone: &'static str },
+    /// debug.lisp FRAME-PROBE-LINE (debug 2700 with the probe on): the window W x H and its CSS size, `*band*` [2] [3], the probe's
+    /// samples, P1 in, P2 in, both in, and the text floor `(ceiling (* 11 (pixel-density)) 7)`. (`*text-min*` is always 1000 / NIL
+    /// here: only debug-hud's words note a glyph size, and the port draws none of them.)
+    FrameLine { w: u32, h: u32, css: [i64; 2], band: [f32; 2], counts: [i64; 4], floor: i64 },
+    /// debug.lisp PORTRAIT-TEST 0's `duel frame boxes (css)` line: each fighter's FIGHTER-SCREEN-BOX over the density (zeros when a
+    /// corner is behind the camera), the camera's FOV in degrees and lens shift, `*cam-eye*`, `*cam-at*`.
+    FrameBoxes { boxes: [[f32; 4]; 2], fov: f32, shift: f32, eye: [f32; 3], at: [f32; 3] },
+    /// debug.lisp PORTRAIT-TEST 4's `portrait consing` line. The port's calls allocate nothing, so its bytes are 0 (ECL's boxing made
+    /// the frozen page's 312 / 808 B: DIVERGENCES §2).
+    PortraitConsing,
 }
 
 fn mode_name(m: Mode) -> &'static str {
@@ -169,6 +179,24 @@ impl fmt::Display for Msg {
                 f.write_str(")")
             }
             Msg::Refused { name, milestone } => write!(f, "duel: {name} is not ported yet ({milestone})"),
+            Msg::FrameLine { w, h, css, band, counts: [n, a, b, ab], floor } => {
+                let fx = crate::cl::fmt_fixed_f32;
+                let pct = (100.0 * ab as f32) / n.max(1) as f32; // ((/ (* 100.0 both) (max 1 samples)))
+                write!(
+                    f,
+                    "duel frame {w}x{h} (css {}x{}) band {}-{}: p1 {a}/{n} p2 {b}/{n} both {ab}/{n} ({} %); text min 1000 px in NIL, floor {floor} px",
+                    css[0], css[1], fx(band[0], 3), fx(band[1], 3), fx(pct, 1)
+                )
+            }
+            Msg::FrameBoxes { boxes, fov, shift, eye, at } => {
+                let j = |v: &[f32], d: u32| v.iter().map(|&x| crate::cl::fmt_fixed_f32(x, d)).collect::<Vec<_>>().join(" ");
+                write!(
+                    f,
+                    "duel frame boxes (css): p1 {} p2 {} fov {} shift {} eye {} at {}",
+                    j(&boxes[0], 0), j(&boxes[1], 0), crate::cl::fmt_fixed_f32(fov, 1), crate::cl::fmt_fixed_f32(shift, 3), j(&eye, 2), j(&at, 2)
+                )
+            }
+            Msg::PortraitConsing => f.write_str("portrait consing: 100 x camera 0 B, 100 x dolly 0 B"),
         }
     }
 }

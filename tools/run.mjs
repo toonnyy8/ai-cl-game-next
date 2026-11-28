@@ -8,7 +8,8 @@
 //   clock that advances exactly MS per animation frame; "at" and --secs are then VIRTUAL seconds: before each
 //   step the page is held at that time (no frame runs), the step is applied, then it resumes. The same binary
 //   and script give byte-identical screenshots; --timeout SEC (default 900) bounds the wall time. The clock starts with the
-//   first frame after the page's GPU device exists (Module.preinitializedWebGPUDevice, engine/web/shell.html).
+//   first frame after the page's GPU device exists (Module.preinitializedWebGPUDevice, engine/web/shell.html). cancelAnimationFrame is
+//   wrapped with it: a cancel reaches a callback the hold re-queued.
 // --mobile [--dpr N]: a phone: device pixel ratio N (default 3), mobile viewport, touch emulation ((pointer: coarse)),
 //   kept through "size" steps. Touch steps: {"at":1,"touch":"start","x":100,"y":700,"id":0} (CSS px; "move", "end",
 //   "cancel" likewise; several ids = several fingers) -> Input.dispatchTouchEvent (the page sees touch pointer events).
@@ -67,25 +68,31 @@ if (mobile) await send('Emulation.setTouchEmulationEnabled', { enabled: true, ma
 await send('Emulation.setFocusEmulationEnabled', { enabled: true });   // parallel headless runs must not lose focus (the games pause)
 // virtual clock: rAF callbacks advance it by DT; __hold(t) stops it at t (the frame loop idles, nothing is drawn)
 if (fixed) await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
-  const DT = ${fixed}, raf = window.requestAnimationFrame.bind(window), d0 = 1.75e12; let vt = 0, hold = 0, last = -1, idle = 0, held = true, busy = false;
+  const DT = ${fixed}, raf = window.requestAnimationFrame.bind(window), caf = window.cancelAnimationFrame.bind(window), d0 = 1.75e12;
+  let vt = 0, hold = 0, last = -1, idle = 0, held = true, busy = false, nh = 0;
+  const live = new Map();   // our handle -> the browser's id of its pending callback (re-queued while the clock is held)
   performance.now = () => vt; Date.now = () => d0 + Math.round(vt);
   window.__settle = async () => {   // the GPU finished every submitted frame, then 2 more browser frames
     const d = window.Module && Module.preinitializedWebGPUDevice; if (d) await d.queue.onSubmittedWorkDone();
     for (let i = 0; i < 2; i++) await new Promise(r => raf(r));
   };
   window.__vt = () => vt; window.__hold = t => { if (t * 1000 !== hold) idle = 0; hold = t * 1000; return vt + DT > hold + 1e-6 && idle >= 3; };
-  window.requestAnimationFrame = cb => raf(function tick(ts) {   // one step per browser frame, shared by every rAF user
+  window.requestAnimationFrame = cb => { const h = ++nh; live.set(h, raf(function tick(ts) {   // one step per browser frame, shared by every rAF user
     // a frame waits until the GPU finished the previous one: SDL skips drawing a frame whose swapchain
     // texture is not ready, and the canvas would then show an older frame than the state
     // no frame runs (and the clock stays) until the page's GPU device exists: the device arrives after a wall-time race, and
     // the frames main.c waited for it shifted the whole game against the script's virtual times (R0, REFACTOR_2026-11 §10.2)
     const nodev = !(window.Module && Module.preinitializedWebGPUDevice);
     if (ts !== last) { last = ts; held = nodev || busy || vt + DT > hold + 1e-6; if (held) idle += !busy && !nodev; else vt += DT; }
-    if (held) { raf(tick); return; }
+    if (held) { live.set(h, raf(tick)); return; }
+    live.delete(h);
     cb(vt);
     const d = window.Module && Module.preinitializedWebGPUDevice;
     if (d && !busy) { busy = true; d.queue.onSubmittedWorkDone().then(() => { busy = false; }); }
-  });
+  })); return h; };
+  // a cancel reaches the callback however often the hold re-queued it (winit cancels and re-requests its frame on an event: without
+  // this its stale callback lived on, one more Bevy update per frame per script step; M3A_NOTES §11). The frozen page never cancels.
+  window.cancelAnimationFrame = h => { if (live.has(h)) { caf(live.get(h)); live.delete(h); } };
 })();` });
 // RUN_STORAGE=FILE: a JSON object of localStorage items put in place before the page's own scripts run (a run started from another
 // run's saved data; each run's profile and origin are fresh); an item the page has set since is kept

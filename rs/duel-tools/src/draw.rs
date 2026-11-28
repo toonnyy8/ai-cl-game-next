@@ -20,6 +20,7 @@
 //! When the key has `<scene>.au`, the scene's sound is replayed too (M3B_NOTES §6: the bank, the Player draining each frame's
 //! `Scene.sounds`, the mixer run by the audio rule) and every keyed `.au` frame is compared, calls and PCM bit for bit; without
 //! `--frames`, a run that stops before the `.au`'s last keyed frame fails.
+//! `--log`: after the result, every LOG-MSG line the frames made (`Scene.msgs`: `duel -> …`, the probes' lines), one `log F: LINE` each.
 //! With `DRAW_DUMP` set in the environment, the first mismatch also prints its whole record / vertex, ours and the key's (stderr); when
 //! its value ends in `.bin`, our whole mismatching array is also written there (f32 LE).
 use duel_data::Data;
@@ -33,7 +34,7 @@ use duel_sim::state::Match;
 use std::collections::BTreeMap;
 use std::process::ExitCode;
 
-pub const USAGE: &str = "duel-tools draw --check FILE.bin [--arrays fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng] [--frames A-B] [--exact] [--data DIR]";
+pub const USAGE: &str = "duel-tools draw --check FILE.bin [--arrays fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng] [--frames A-B] [--exact] [--log] [--data DIR]";
 const ARRAYS: [&str; 9] = ["fu", "p", "dq", "fxa", "fxb", "ui", "ft", "hb", "hk"];
 
 /// One keyed frame of the key: its number, `*tick*`, the RNG state and the nine arrays.
@@ -85,10 +86,12 @@ struct Opts {
     data: Option<String>,
     /// `--exact`: every float bit for bit (no tolerance).
     exact: bool,
+    /// `--log`: print the frames' LOG-MSG lines after the result.
+    log: bool,
 }
 
 fn parse_args(a: &[String]) -> Result<Opts, String> {
-    let mut o = Opts { file: String::new(), arrays: "fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng".split(',').map(String::from).collect(), frames: None, data: None, exact: false };
+    let mut o = Opts { file: String::new(), arrays: "fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng".split(',').map(String::from).collect(), frames: None, data: None, exact: false, log: false };
     let mut it = a.iter();
     let list = |v: Option<&String>| -> Result<Vec<String>, String> { Ok(v.ok_or("a flag without its value")?.split(',').filter(|s| !s.is_empty()).map(String::from).collect()) };
     while let Some(x) = it.next() {
@@ -97,6 +100,7 @@ fn parse_args(a: &[String]) -> Result<Opts, String> {
             "--arrays" => o.arrays = list(it.next())?,
             "--data" => o.data = Some(it.next().ok_or("--data without DIR")?.clone()),
             "--exact" => o.exact = true,
+            "--log" => o.log = true,
             "--frames" => {
                 let v = it.next().ok_or("--frames without A-B")?;
                 let (a, b) = v.split_once('-').ok_or("--frames A-B")?;
@@ -377,6 +381,7 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     // (without --frames, run to the later of the .bin's and the .au's last keyed frames)
     let last = if o.frames.is_none() { snd.as_ref().and_then(|sn| sn.key.frames.last()).map_or(last, |k| last.max(k.frame)) } else { last };
     let mut ns_prev = 0u64; // (the previous pump's clock, SDL's ns: a finger event's stamp)
+    let mut logs: Vec<String> = Vec::new();
     for f in 0..=last {
         let has_cmd = cmds.iter().any(|c| c.0 == f);
         m.cmds.extend(cmds.iter().filter(|c| c.0 == f).map(|c| c.1));
@@ -425,6 +430,9 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
         if has_cmd {
             m.log_on = false; // (the commands turn the combat log on; its lines are the log's allocations, not the frame's)
             m.log.clear(); // (and its lines are dropped: a CPU snapshot clones `Match.log`, new lines would allocate in the next steps)
+        }
+        if o.log {
+            logs.extend(sc.msgs.iter().map(|l| format!("log {f}: {l}"))); // (after the frame's allocation count)
         }
         if let Some(u) = m.unported.or(sc.unported) {
             println!("draw UNPORTED {name} frame {f}: {u}");
@@ -519,16 +527,20 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     let vp = vkey.map_or(String::new(), |k| format!("; vpad: {} reads equal (byte for byte)", k.i));
     let au = format!("{au}{vp}");
     let tail = format!("largest error: {}; {} floats{mask}{au}; allocs {allocs} in {counted} frames after frame 0 ({per:.2} per frame; commandless frames), draw_frame allocs {draw_allocs} in {last} frames from frame 1", worst.join(", "), cmp.floats);
-    match cmp.first {
+    let code = match cmp.first {
         Some(e) => {
             println!("draw MISMATCH {e}");
             println!("{tail}");
-            Ok(1)
+            1
         }
         None => {
             println!("draw OK {name} {compared} [{}]", o.arrays.join(","));
             println!("{tail}");
-            Ok(0)
+            0
         }
+    };
+    for l in &logs {
+        println!("{l}");
     }
+    Ok(code)
 }

@@ -208,6 +208,8 @@ pub struct Scene<'d> {
     pub page: crate::touch::PageValues,
     /// The open pads this frame (bit P: pad P; the driver's, `Pads::mask`): WEBHUD-PROMPT's PAD-CONNECTED-P.
     pub pads: u8,
+    /// debug.lisp's portrait frame probe (debug 2700).
+    pub probe: crate::draw::probe::FrameProbe,
 }
 
 impl<'d> Scene<'d> {
@@ -235,6 +237,7 @@ impl<'d> Scene<'d> {
             elapsed: 0.0,
             page: crate::touch::PageValues::default(),
             pads: 0,
+            probe: crate::draw::probe::FrameProbe::default(),
         }
     }
 
@@ -384,11 +387,18 @@ impl<'d> Scene<'d> {
                     // (SET-SETTING's APPLY-SETTINGS, before its log line: the master volume)
                     push_sound(&mut self.sounds, SoundReq::Volume(crate::audio::play::settings_volume(m)));
                 }
-                if self.msgs.len() < MSGS_MAX {
-                    self.msgs.push(msg);
-                }
+                self.push_msg(msg);
             }
+            LookEvent::PortraitProbe => crate::draw::probe::portrait_probe(self, m),
+            LookEvent::PortraitConsing { p, q, behind_yaw } => crate::draw::probe::portrait_consing(self, p, q, behind_yaw),
             LookEvent::Emit(_) => {}                                     // (the second pass)
+        }
+    }
+
+    /// A LOG-MSG line for the page (the frame's few; past `MSGS_MAX` dropped: the buffer never grows in a frame).
+    pub(crate) fn push_msg(&mut self, msg: duel_sim::screens::Msg) {
+        if self.msgs.len() < MSGS_MAX {
+            self.msgs.push(msg);
         }
     }
 

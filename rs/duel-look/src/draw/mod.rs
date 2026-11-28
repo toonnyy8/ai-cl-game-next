@@ -5,6 +5,7 @@ pub mod fighter;
 pub mod frame;
 pub mod ichigo;
 pub mod ken;
+pub mod probe;
 pub mod queue;
 pub mod slow;
 pub mod stage;
@@ -187,6 +188,9 @@ pub fn draw_frame(sc: &mut Scene, m: &mut Match, rdt: f32, out: &mut FrameOut) {
             sc.draw.post.grade_desat = g; // (draw.lisp zeroed it this frame: not a cinematic)
         }
         sc.hud.menu_draw(out); // (LHUD-MENU-DRAW, after LHUD-DRAW's frame)
+    }
+    if sc.probe.on {
+        probe::step(sc, m); // (FRAME-PROBE-STEP, inside SLOW-DRAW: the drawn places)
     }
     slow::end(sc, m);
     end_frame(sc, out);
