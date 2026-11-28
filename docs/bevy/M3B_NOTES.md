@@ -898,7 +898,10 @@ prompt after the rebind), so a host test pins it.
   run.mjs's virtual clock then times out on manual.html, which has no GPU device to start it).
 - Gates: workspace 348 passed / 0 failed / 3 ignored; replay 22 OK, `--live` 20 OK, `cvc --check` 88 lines; `draw --check --exact` 61
   of 61 scenes (insets to 68, touch-menus to 801, kessa-getsuga at the 1e-5 tolerance as before); page-smoke 5/5 (startup 105.6-106.5
-  MB, peak 106.8 MB, under the 110 gate); page-log-check rows 1, 2, 4, 5 PASS.
+  MB, peak 106.8 MB, under the 110 gate); page-log-check rows 1, 2, 4, 5 PASS. Row 3 timed out on wall time (run.mjs `--timeout
+  1400`) twice, its lines equal as far as it got (ticks 1618, 1363 of 2099; empty diffs), on a machine at load average 30-60 from
+  another user's training job; Task 7's dist (`dist/rs-m3b-t7-fix`, before this task) run the same way at the same time timed out too
+  (tick 1449, empty diff), so the timeout is the load's, not this task's. To rerun on a quiet machine.
 
 ### Left
 
