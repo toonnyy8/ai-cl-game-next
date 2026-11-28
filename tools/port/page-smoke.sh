@@ -89,8 +89,8 @@ fi
 if want 7; then
 # 7. the ready watchdog counts only seconds in which the browser drew a frame (M3A_NOTES §11's re-review minor): wall clock, the page's
 # requestAnimationFrame stubbed at 0.3 s (before the wasm is up: no frame ever runs, as in a hidden tab or a throttled iframe), so the
-# renderer is never ready and raf_frames never moves (no startup: line); at 38 s (30 s past the wasm's start) no overlay is shown. Not
-# driven (no test code in the page): the watchdog firing after 30 s of frames, and its keeping an earlier overlay
+# renderer is never ready and raf_frames never moves (no startup: line); at 38 s (30 s past the wasm's start) no overlay is shown. Rows
+# 10 and 11 drive its firing and its keeping an earlier overlay
 cat > "$tmp/watch.json" <<'JSON'
 [{"at":0.3,"eval":"window.requestAnimationFrame = () => 0, 'stubbed'"},{"at":38.0,"eval":"document.getElementById('fatal').style.display"}]
 JSON
@@ -126,6 +126,48 @@ RUN_QUERY='?stills&log' run early --size 640x360 --fixed-dt 16.666667 --timeout 
 echo "  frames done at 0.06 s: $(grep '^\[eval\]' "$tmp/early.log" | tail -1); $(grep -m1 '^duel hash' "$tmp/early.log" | cut -c1-40)"
 [ $e = 0 ] && clean early && grep -qx '\[eval\] 0' "$tmp/early.log" && grep -m1 '^duel hash' "$tmp/early.log" | grep -q '^duel hash t=1 '
 row "?stills: commands before the renderer is ready apply at their arrival frames" $?
+fi
+
+if want 10; then
+# 10. the watchdog fires after 30 seconds of browser frames with the renderer never ready (M3A_NOTES §11; the review's I2): wall clock,
+# at 0.3 s requestAnimationFrame passes only index.html's `tick` (the browser-frame counter moves; winit's callback, wasm-bindgen's
+# `real`, never runs, so Bevy never updates and the renderer is never ready); by 38 s the overlay says so
+cat > "$tmp/wfire.json" <<'JSON'
+[{"at":0.3,"eval":"(() => { const o = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => cb.name === 'tick' ? o(cb) : 0; return 'stubbed'; })()"},{"at":38.0,"eval":"[document.getElementById('fatal').textContent, Module._raf_frames() > 100].join(' | ')"}]
+JSON
+run wfire --size 640x360 --script "$tmp/wfire.json" --secs 38.5; e=$?
+echo "  overlay at 38 s: $(grep '^\[eval\]' "$tmp/wfire.log" | tail -1)"
+[ $e = 0 ] && grep -qx '\[eval\] "stubbed"' "$tmp/wfire.log" && ! grep -q '^startup:' "$tmp/wfire.log" \
+  && [ "$(grep '^\[eval\]' "$tmp/wfire.log" | tail -1)" = '[eval] "Cannot start: the renderer did not start in 30 s | true"' ]
+row "the ready watchdog fires after 30 s of browser frames without the renderer" $?
+fi
+
+if want 11; then
+# 11. the watchdog keeps an earlier overlay (M3A_NOTES §11; the review's I2): as row 10, and at 1.0 s a rendering error logged through the
+# page's console (row 5's probe); at 38 s the overlay still shows the error, not the watchdog's line
+cat > "$tmp/wkeep.json" <<'JSON'
+[{"at":0.3,"eval":"(() => { const o = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => cb.name === 'tick' ? o(cb) : 0; return 'stubbed'; })()"},{"at":1.0,"eval":"console.error('Caught rendering error: Validation Error (probe)'), 'probed'"},{"at":38.0,"eval":"[document.getElementById('fatal').textContent, Module._raf_frames() > 100].join(' | ')"}]
+JSON
+run wkeep --size 640x360 --script "$tmp/wkeep.json" --secs 38.5; e=$?
+echo "  overlay at 38 s: $(grep '^\[eval\]' "$tmp/wkeep.log" | tail -1)"
+[ $e = 0 ] && grep -qx '\[eval\] "probed"' "$tmp/wkeep.log" && ! grep -q '^startup:' "$tmp/wkeep.log" \
+  && [ "$(grep '^\[eval\]' "$tmp/wkeep.log" | tail -1)" = '[eval] "Cannot start: Caught rendering error: Validation Error (probe) | true"' ]
+row "the ready watchdog keeps an earlier overlay" $?
+fi
+
+if want 12; then
+# 12. the plain default page (no query; the lead's ruling, Task 9b fix round 1): it boots to the title and its first ready update runs
+# one frame (no catch-up of the frames before the renderer was ready: `page: first frame at browser frame N: 1 frame(s)`), then 2005
+# at virtual 2.0 s plays (no stop, the GPU finishes frames between 3 s and 6 s)
+cat > "$tmp/plain.json" <<'JSON'
+[{"at":2.0,"eval":"Module._debug_cmd(2005)"},{"at":3.0,"eval":"Module._frames_done()"},{"at":6.0,"eval":"Module._frames_done()"}]
+JSON
+run plain --size 640x360 --fixed-dt 16.666667 --timeout 600 --script "$tmp/plain.json" --secs 6.2; e=$?
+f3=$(grep '^\[eval\]' "$tmp/plain.log" | sed -n 2p | tr -dc 0-9); f6=$(grep '^\[eval\]' "$tmp/plain.log" | sed -n 3p | tr -dc 0-9)
+echo "  $(grep -m1 '^page: first frame' "$tmp/plain.log"); frames done 3 s / 6 s: ${f3:-?} / ${f6:-?}"
+[ $e = 0 ] && clean plain && grep -qE '^page: first frame at browser frame [0-9]+: 1 frame\(s\)$' "$tmp/plain.log" && grep -qx 'duel -> TITLE' "$tmp/plain.log" \
+  && grep -qx 'debug 2005' "$tmp/plain.log" && ! grep -q '^duel: stopped' "$tmp/plain.log" && [ "${f6:-0}" -ge $(( ${f3:-0} + 150 )) ]
+row "the default page: the title, one frame at the first ready update, then a fight" $?
 fi
 
 [ $fails = 0 ] && echo "page-smoke: all rows pass ($tmp)" || echo "page-smoke: $fails row(s) failed ($tmp)"

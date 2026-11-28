@@ -1610,7 +1610,10 @@ The final review found the page's driver wrong in three ways, all from Task 9's 
   browser frame (the virtual clock stands still within a frame, so main.c's STARTUP_FRAME_MS budget never runs out) and its title
   starts with its clock; Bevy's renderer is ready some 15 browser frames after its clock starts (tests/page_clock.rs's model). The title frames carry the fx clock
   into the fight the stills' debug command starts: without them `tests/page_clock.rs` (the frozen page's negative impact frame at 452)
-  fails, the beat a frame off. The default page boots into the intro and never gets it.
+  fails, the beat a frame off. The default page boots into the intro and never gets it. (M3b-R5 then booted the default page to the
+  title and, through `title_catch_up = params.start.is_none()`, onto the catch-up too: a burst of up to 900 frames after a live page's
+  load. Since M3b Task 9b's fix round 1 only `?stills` runs it again; the default page's first ready frame starts the clock: M3B_NOTES
+  §9b.)
   (Since 2026-11-29, M3B_NOTES §10: the catch-up runs one frame fewer than the browser's, the first with the second browser frame's 16 ms: the frozen page's title starts the
   frame after its startup's, not with its clock.)
 - **Debug commands** apply at the next frame run (the grid's frame stamps and the rebase are gone).
@@ -1718,7 +1721,8 @@ The ledger's deferred minors still true (checked against the code at this task's
   title where no step runs; under run.mjs its whole startup is one browser frame, so that dt is one frame's. The Rust page's first
   frame has dt 0 by R32 (no load backlog), the intro's first frame on the default page (pinned by the page scenes and the 452 test).
   Closed for the stills boot 2026-11-29 (M3B_NOTES §10): `?stills` runs the page's title frames on `PageClock::after_startup` (first dt 16 ms) and the page scenes are re-recorded so;
-  the default page keeps dt 0.
+  the default page keeps dt 0 (and since M3b Task 9b's fix round 1 its ELAPSED-TIME starts at that frame, `PageClock::after_startup`
+  at its page time: M3B_NOTES §9b).
 
 Closed by now (not carried): Task 1's dt wording; Task 4's `slow_was` reserve (MAX_ENTITIES), the Scene pose tests (Task 5's draw),
 the commit subject; Task 2's POSE_N assert (in `fk_matches_key`); Task 5's `fu[71]` and the mask lanes (no mask since Task 7), the

@@ -251,10 +251,11 @@ impl Game {
     /// most `TITLE_CATCH_UP`). The frozen page's whole startup runs inside one browser frame under run.mjs (its virtual clock stands still
     /// within a frame, so main.c's STARTUP_FRAME_MS budget never runs out) and its title starts with the next; Bevy's renderer is ready
     /// some 15 browser frames after its clock starts. The title frames carry the fx clock into the fight a debug command starts (the
-    /// looks' beats: tests/page_clock.rs), so the stills scripts replay the frames the frozen page ran. The default page boots to the
-    /// title too (M3b-R5: main.rs sets `title_catch_up` unless the dev shortcut `?p1=..` starts a match), so it runs the same catch-up;
-    /// only the dev shortcut's first frame is a plain one. The model (the startup in the clock's first browser frame, `now_ms / raf` a
-    /// browser frame) is run.mjs's: on a live page `now_ms` counts from navigation and `raf` from the rAF loop's start (M3B_NOTES §9b).
+    /// looks' beats: tests/page_clock.rs), so the stills scripts replay the frames the frozen page ran. The model (the startup in the
+    /// clock's first browser frame, `now_ms / raf` a browser frame) is run.mjs's, so only `?stills` runs it (main.rs; the lead's ruling,
+    /// Task 9b fix round 1): on a live page `now_ms` counts from navigation and `raf` from the rAF loop's start, and the catch-up was a
+    /// burst of up to `TITLE_CATCH_UP` frames after a slow load. The default page and the dev shortcut run one frame, at dt 0, with the
+    /// clock (ELAPSED-TIME) starting there.
     ///
     /// NOW_MS, the update's page time, guards one case: two Bevy updates in one refresh with the counter's tick between them, which
     /// would see the counter moved at the same page time and run a second frame with dt 0. run.mjs made it before M3b: it re-queued a
@@ -271,7 +272,12 @@ impl Game {
                 self.clock = flow::PageClock::after_startup(now_ms / raf as f64);
                 (raf - 1).min(TITLE_CATCH_UP) as i64
             }
-            None => 1,
+            None => {
+                // the default page and the dev shortcut (the lead's ruling, Task 9b fix round 1): the first ready frame starts the
+                // clock, at dt 0 and ELAPSED-TIME 0 (no backlog of the load, R32)
+                self.clock = flow::PageClock::after_startup(now_ms);
+                1
+            }
             Some(r) => (r != raf && now_ms != self.last_ms) as i64,
         };
         if n > 0 {
@@ -361,10 +367,12 @@ mod tests {
         let ms = |n: u64| (n * 1_000_000) as f32 * 1e-9f32;
         assert_eq!(g.refresh(40, 6500.0), 1); // the renderer ready at browser frame 40, 6.5 s into the page: one frame, dt 0
         assert_eq!(g.rdt_of(6500.0, 1, 1), 0.0);
+        assert_eq!(g.clock.elapsed(), 0.0, "the default page's clock (ELAPSED-TIME) starts at its first ready frame, not at navigation");
         assert_eq!(g.refresh(40, 6500.0), 0, "a second update in the same refresh runs nothing");
         assert_eq!(g.refresh(41, 6500.0), 0, "nor one after the counter's tick at the same page time (run.mjs's re-queued callback)");
         assert_eq!(g.refresh(41, 6500.0 + 16.666667), 1);
         assert_eq!(g.rdt_of(6500.0 + 16.666667, 1, 1), ms(17)); // (6500 -> 6516.67, rounded 6517)
+        assert_eq!(g.clock.elapsed(), ms(17));
         assert_eq!(g.refresh(43, 6500.0 + 16.666667 * 3.0), 1, "two refreshes since the last update: one frame");
         assert_eq!(g.rdt_of(6500.0 + 16.666667 * 3.0, 1, 1), ms(33)); // (the whole gap, 6517 -> 6550)
         assert!(g.frame(&mut out, 0.0));

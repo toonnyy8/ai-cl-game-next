@@ -1,4 +1,4 @@
-//! The page boots to the title (ruling M3b-R5; `?stills` is an alias) and the menus lead to every mode, played on the keyboard and drawn
+//! The page boots to the title (ruling M3b-R5; `?stills` too, with the harness's title catch-up: page.rs `Params`) and the menus lead to every mode, played on the keyboard and drawn
 //! by `render::RenderPlugin` from the game loop's `FrameOut` (game.rs); the URL's `?p1=..&p2=..&cpu=..` (page.rs `Params`) is a dev
 //! shortcut that starts a VS CPU match from the title on frame 1.
 use bevy::prelude::*;
@@ -38,7 +38,9 @@ fn main() {
         .insert_non_send({
             let mut g = Game::on_page(data, inputs(640, 360, 1.0));
             (g.log, g.start) = (params.log, params.start);
-            g.title_catch_up = params.start.is_none(); // (the title boot, M3b-R5; the dev shortcut's match starts at once)
+            // the title catch-up only under ?stills (run.mjs's frames; the lead's ruling, Task 9b fix round 1): the default page's first
+            // ready frame starts the clock, no backlog of the load (R32); the dev shortcut's match starts at once
+            g.title_catch_up = params.stills && params.start.is_none();
             g.kb.hash_log = params.log;
             g
         })
@@ -115,8 +117,12 @@ fn drive(
         g.drop_presses();
         return; // (stopped: logged once and drawn, on the frame that stopped; the page keeps drawing that frame)
     }
-    let now = now_ms();
-    let n = g.refresh(raf_frames() as u64, now);
+    let (now, raf) = (now_ms(), raf_frames());
+    let first = g.frames == 0;
+    let n = g.refresh(raf as u64, now);
+    if first && n > 0 {
+        say(&format!("page: first frame at browser frame {raf}: {n} frame(s)")); // (once: the catch-up's size, page-smoke row 10)
+    }
     g.kb.deck.keys.now_ms = now;
     for i in 1..=n {
         let rdt = g.rdt_of(now, i, n);

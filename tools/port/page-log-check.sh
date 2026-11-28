@@ -4,7 +4,8 @@
 # (every row at --fixed-dt 16.666667 but row 4's 8.333333: run's DT)
 # 1. Both pages under `run.mjs --fixed-dt 16.666667 --size 640x360`, Module._debug_cmd(2005) at virtual 1.0 s, SECS virtual seconds:
 #    the combat log (`[tick] ...`) and HASH-LOG's state hash lines (`duel hash t=...`) are the same, line for line, up to the last tick
-#    both reached (the run's end can split a frame). The Rust page runs with `?stills&log` (the title boot the script expects, the
+#    both reached (the run's end can split a frame). The Rust page runs with `?stills&log` (the title boot with the frozen page's title
+#    frames: run.mjs's alignment, the default page runs none since Task 9b's fix round 1;
 #    combat log and hash lines printed); the frozen page prints both after any debug command. At least 300 combat lines and 4 hash
 #    lines must be compared.
 # 2. Review Focus 5: the Rust page started as Kenpachi vs Hisagi (`?p2=hisagi`: M4's) stops with its reason, logged exactly once
@@ -39,7 +40,7 @@ run() { local n=$1 dist=$2; shift 2; timeout 1500 node "$root/tools/run.mjs" "$d
 want() { [ -z "${ROWS:-}" ] || [[ " $ROWS " == *" $1 "* ]]; }
 # both pages at once on one script (each wait is on its own PID), then their combat log and hash lines below the last tick both reached,
 # and their LOG-MSG lines `duel -> ...` / `duel match seed ...` (M3b-R2) whole. The two are compared as two streams: within one frame
-# the Rust page prints the frame's LOG-MSG lines before its combat lines, the frozen page in the order they were made (DIVERGENCES §2)
+# the Rust page prints the frame's LOG-MSG lines before its combat lines, the frozen page in the order they were made (DIVERGENCES §4)
 pair() {   # NAME SCRIPT SECS [run.mjs args]: sets ef er d nc nh np nm
   local n=$1 sc=$2 se=$3; shift 3
   run "$n-frozen" "$frozen" --script "$sc" --secs "$se" "$@" & local pf=$!
@@ -145,7 +146,7 @@ for key, gap in [("Enter", 0.4)] + [("ArrowDown", 0.25)] * 4 + [("Enter", 0.35),
 s.append({"at": round(t + 0.2, 2), "eval": "JSON.stringify(Object.keys(localStorage).filter(k => k.startsWith(\"soulduel.\")).sort().map(k => [k, localStorage.getItem(k)]))"})
 print(json.dumps(s))' > "$tmp/save.json"
 run save-frozen "$frozen" --script "$tmp/save.json" --secs 10 & pf=$!
-run save-rust "$rust" --script "$tmp/save.json" --secs 10 & pr=$!
+RUN_QUERY='?stills' run save-rust "$rust" --script "$tmp/save.json" --secs 10 & pr=$!   # (?stills: run.mjs's frames, as the frozen page's)
 wait $pf; ef=$?; wait $pr; er=$?
 for f in frozen rust; do grep '^\[eval\]' "$tmp/save-$f.log" | tail -1 > "$tmp/save-$f.store"; done
 echo "  frozen storage: $(grep -o "soulduel\.[a-z.0-9]*" "$tmp/save-frozen.store" | wc -l) soulduel.* items"
@@ -170,7 +171,7 @@ tap(12.0, "Escape")
 for t in [12.4, 12.7, 13.0, 13.3]: tap(t, "ArrowDown")
 tap(13.7, "Enter")
 print(json.dumps(sorted(s, key=lambda x: x["at"])))' > "$tmp/saved.json"
-RUN_STORAGE="$tmp/storage.json" RUN_QUERY='?log' run saved-rust "$rust" --script "$tmp/saved.json" --secs 14.5; e3=$?
+RUN_STORAGE="$tmp/storage.json" RUN_QUERY='?stills&log' run saved-rust "$rust" --script "$tmp/saved.json" --secs 14.5; e3=$?
 moves() { sed -n "/$1/,/$2/p" "$tmp/saved-rust.log" | grep -cE '^\[ *[0-9]+\] P1 move'; }
 nj=$(moves '^duel -> BATTLE' '^\[eval\] "J done"'); nk=$(moves '^\[eval\] "J done"' '^\[eval\] "K done"')
 echo "  rust storage equal: $(cmp -s "$tmp/save-frozen.store" "$tmp/save-rust.store" && echo yes || echo NO); from the frozen storage: $(grep '^duel page:' "$tmp/saved-rust.log"); P1 moves by J $nj, by K $nk; $(grep '^duel camera' "$tmp/saved-rust.log")"
@@ -183,7 +184,7 @@ fi
 # 6-8. the shell's own scripts (M3b-R2): tests/scripts/duel-flow.json (the menus by keyboard), duel-mobile.json and duel-touch.json
 # (--mobile at 390x844, DPR 1: touch emulation, (pointer: coarse), ONE-HAND), on both pages; their shots dropped (no file written). Each
 # script's picks of Hisagi are moved to Kenpachi (ruling M3b-R1 refuses Hisagi on the Rust page; the frozen page would play him): flow's
-# KeyD on SELECT (Ichigo -> Hisagi) becomes KeyA (Ichigo -> Kenpachi); the touch scripts' SELECT taps (written at 195,600 for the HTML
+# KeyD at 10.6 s on SELECT (P1: Ichigo -> Hisagi) becomes KeyA (Ichigo -> Kenpachi; the KeyD at 22.4 s, HARD, stays); the touch scripts' SELECT taps (written at 195,600 for the HTML
 # menus, Hisagi's card on the Lisp menus; duel-mobile's MODE tap at 195,451 lands on SELECT's Hisagi card too) move to 195,230,
 # Kenpachi's card, as the draw key's touch scenes do (draw-scenes.json touch_xy). duel-touch also gets the touch scenes' 2505 (VS CPU
 # one-handed, Ichigo vs Kenpachi) at 11.9 s and 2105 at 11.92 s: the taps leave SELECT at READY. Flow gets a 2106 at 1.0 s (nothing on
@@ -198,7 +199,8 @@ def move(steps, times):   # the taps at TIMES (start and end) to Kenpachi's card
         if "touch" in s and any(abs(s["at"] - t) < 0.06 for t in times): s["x"], s["y"] = 195, 230
     return steps
 if name == "flow":
-    st = [dict(s, key="KeyA") if s.get("key") == "KeyD" else s for s in load("duel-flow.json")] + [{"at": 1.0, "eval": "Module._debug_cmd(2106)"}]
+    # (only the KeyD at 10.6 s, SELECT's P1 pick; the one at 22.4 s is the second match's difficulty, NORMAL -> HARD)
+    st = [dict(s, key="KeyA") if s.get("key") == "KeyD" and s["at"] < 11 else s for s in load("duel-flow.json")] + [{"at": 1.0, "eval": "Module._debug_cmd(2106)"}]
 elif name == "mobile":
     st = move(load("duel-mobile.json"), [10.0, 11.0, 12.0, 13.0])
 else:
@@ -209,7 +211,7 @@ PY
 if want 6; then
 shell_script flow
 pair flow "$tmp/flow.json" 30
-[ $? = 0 ] && [ $d = 0 ] && [ "$nm" -ge 14 ] && [ "$nc" -ge 10 ]
+[ $? = 0 ] && [ $d = 0 ] && [ "$nm" -ge 14 ] && [ "$nc" -ge 10 ] && grep -qx 'duel match seed [0-9]* VS-CPU KENPACHI vs KENPACHI HARD' "$tmp/flow-frozen.msgs"
 row "duel-flow (the menus by keyboard): LOG-MSG lines, combat log and hash lines equal to the frozen page's" $?
 fi
 if want 7; then

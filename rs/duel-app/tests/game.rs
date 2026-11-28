@@ -245,6 +245,18 @@ fn row_9_runs_rollouts() {
     if let Ok(f) = std::env::var("ROW9_LOG") {
         std::fs::write(f, lines.iter().filter(|l| l.starts_with('[') || l.starts_with("duel hash t=")).map(|l| format!("{l}\n")).collect::<String>()).unwrap();
     }
+    // the frozen page's lines of the same script (page-log-check row 9, M3B_NOTES §9b): its 390 combat and hash lines to tick 3535
+    // (the replay's to tick 3541 are those, the same count) and its 5 hash lines, pinned
+    let page_hashes = [
+        "duel hash t=600 | -4 0 -309 178 DOWN BASE r949 k9 f260 g100 w17 m0 n2 s0 p1 | -191 0 -269 -136 MOVE BASE r1300 k9 f175 g100 w12 m0 n2 s20 p1 | cd 0.0.0.0.0.0.0 0.0.0.0.0.0.0 | haz 0",
+        "duel hash t=1200 | -484 0 147 68 WAKEUP BASE r545 k9 f300 g100 w37 m0 n2 s0 p1 | -526 0 218 7 MOVE BASE r1300 k9 f96 g100 w26 m0 n2 s0 p3 | cd 0.0.0.0.0.0.0 0.0.0.0.0.0.0 | haz 0",
+        "duel hash t=1800 | 216 0 337 57 IDLE BASE r1300 k8 f260 g100 w60 m0 n2 s20 p1 | -216 0 -337 -257 IDLE BASE r1274 k9 f181 g100 w36 m0 n1 s20 p1 | cd 0.0.0.0.0.0.0 0.0.0.0.0.0.0 | haz 0",
+        "duel hash t=2400 | 2 0 629 -159 IDLE BASE r991 k8 f300 g100 w76 m0 n2 s20 p1 | 85 0 630 156 IDLE BASE r1274 k9 f57 g100 w47 m0 n1 s40 p3 | cd 0.0.0.0.0.0.0 0.0.0.0.0.0.0 | haz 0",
+        "duel hash t=3000 | 46 0 -10 51 MOVE BASE r1300 k7 f239 g100 w92 m0 n2 s0 p1 | 6 0 -83 -257 MOVE BASE r1259 k9 f181 g100 w52 m0 n1 s25 p1 | cd 0.0.0.0.0.0.0 0.0.0.0.0.0.0 | haz 0",
+    ];
+    let mine: Vec<&String> = lines.iter().filter(|l| l.starts_with("duel hash t=")).collect();
+    assert_eq!(mine, page_hashes, "the replay's hash lines are the frozen page's");
+    assert_eq!(lines.iter().filter(|l| l.starts_with('[') || l.starts_with("duel hash t=")).count(), 390, "the frozen page's 390 lines");
     let s = &g.s;
     println!("row 9: first rollout at match tick {first:?}; by tick {}: {} jobs, {} rollouts; strategy layer {} decisions, {} rollouts", g.m.match_tick, s.mc_stats[0], s.mc_stats[1], s.strat_stats[0], s.strat_stats[1]);
     assert!(first.is_some_and(|t| t < 3000), "a rollout runs below the page row's cut (tick ~3500)");

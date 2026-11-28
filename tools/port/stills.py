@@ -10,7 +10,8 @@ $ORACLE/frozen-dist, ORACLE defaulting to build/oracle) and the Rust dist (--rus
 16.666667` at the looks gate's size (640x360; mobile 390x844 with its own `--mobile --dpr 1`), from the same script, key and touch
 steps kept on both sides (since M3b Task 10: both pages have the keyboard and the deck; M3a's table was made without the keys). The
 stills that show Hisagi or Yamamoto (M4) are marked so in stills.tsv's note column. The
-Rust page runs with `?stills` (RUN_QUERY): the title boot, the default since M3b-R5 (M3A_NOTES §10). Output in build/port/stills/: lisp/ and rust/ (the
+Rust page runs with `?stills` (RUN_QUERY): the title boot with the frozen page's title frames (run.mjs's alignment; the default page
+runs no catch-up since Task 9b's fix round 1, M3B_NOTES §9b). Output in build/port/stills/: lisp/ and rust/ (the
 stills and logs), one sheet per still (<scene>-<still>.png: Lisp | Rust | diff x4, the SSIM on top) and stills.tsv (scene, still,
 SSIM, max channel diff, pixels that differ, note). --reuse-lisp keeps the frozen side's stills from an earlier run; --twice renders the
 Rust side a second time into rust2/ and checks every still byte for byte (the page's determinism). --out: another output directory
@@ -52,7 +53,7 @@ def render(dist, name, steps, secs, extra, tag):
     log = os.path.join(d, f"{name}.log")
     args = ["node", os.path.join(ROOT, "tools/run.mjs"), dist, "--secs", str(secs), "--script", sp,
             "--size", "390x844" if "--mobile" in extra else "640x360", "--fixed-dt", "16.666667", "--timeout", "3000", *extra]
-    # `?stills`: the title boot the looks gate's scripts expect (their debug command starts the fight); the default since M3b-R5
+    # `?stills`: the title boot the looks gate's scripts expect (their debug command starts the fight), with the catch-up of title frames
     env = dict(os.environ, RUN_QUERY="?stills") if tag.startswith("rust") else None
     return subprocess.Popen(args, stdout=open(log, "w"), stderr=subprocess.STDOUT, env=env), log
 

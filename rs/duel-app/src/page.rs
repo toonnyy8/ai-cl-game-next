@@ -102,13 +102,16 @@ pub fn query() -> String {
 
 /// The page's start parameters (M3A_NOTES §10, ruling M3b-R5): the page boots to the title; `?p1=ken&p2=ichigo&cpu=normal` is a dev
 /// shortcut, a VS CPU match from the title on frame 1 (any of the three; the others default to human Kenpachi vs a NORMAL Ichigo);
-/// `?stills` is an alias of the default (the looks gate's scripts start their own fight with a debug command: tools/port/stills.py,
-/// page-log-check.sh); `?log` prints the combat log and the 600-tick hash lines as the frozen page does after a debug command (they
+/// `?stills` is the harness's boot (run.mjs `--fixed-dt`: tools/port/stills.py, page-log-check.sh, page-smoke.sh): the title too, but its
+/// first ready update runs the title frames the frozen page ran since the clock started (`Game::refresh`; the lead's ruling, Task 9b
+/// fix round 1: never on the default page, whose first ready frame starts the clock); `?log` prints the combat log and the 600-tick hash lines as the frozen page does after a debug command (they
 /// allocate: a diagnostic).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Params {
     pub start: Option<crate::game::Start>,
     pub log: bool,
+    /// `?stills`: the title catch-up (`Game::title_catch_up`).
+    pub stills: bool,
     /// Values no name matched (`p2=renji`): logged, the default kept.
     pub bad: Vec<String>,
 }
@@ -127,12 +130,12 @@ impl Params {
     pub fn parse(q: &str) -> Params {
         use duel_sim::components::Difficulty;
         let mut st = crate::game::Start::default();
-        let (mut shortcut, mut log, mut bad) = (false, false, Vec::new());
+        let (mut shortcut, mut log, mut stills, mut bad) = (false, false, false, Vec::new());
         for kv in q.trim_start_matches('?').split('&').filter(|s| !s.is_empty()) {
             let (k, v) = kv.split_once('=').unwrap_or((kv, ""));
             let v = v.to_ascii_lowercase();
             match k {
-                "stills" => {} // (M3b-R5's alias: the title boot)
+                "stills" => stills = true,
                 "log" => log = true,
                 "p1" | "p2" | "cpu" => shortcut = true,
                 _ => {}
@@ -150,7 +153,7 @@ impl Params {
                 _ => {}
             }
         }
-        Params { start: shortcut.then_some(st), log, bad }
+        Params { start: shortcut.then_some(st), log, stills, bad }
     }
 }
 
@@ -236,12 +239,13 @@ mod tests {
 
     #[test]
     fn params() {
-        assert_eq!(Params::parse(""), Params { start: None, log: false, bad: vec![] }, "the title boot");
+        assert_eq!(Params::parse(""), Params { start: None, log: false, stills: false, bad: vec![] }, "the title boot");
         assert_eq!(Params::parse("?cpu=normal").start, Some(Start::default()));
         assert_eq!(Start::default(), Start { p1: Kenpachi, p2: Ichigo, cpu: Normal });
         let p = Params::parse("?p1=ichigo&p2=hisagi&cpu=HARD&log");
         assert_eq!((p.start, p.log), (Some(Start { p1: Ichigo, p2: Hisagi, cpu: Hard }), true));
-        assert_eq!(Params::parse("?stills&log").start, None);
+        let p = Params::parse("?stills&log");
+        assert_eq!((p.start, p.log, p.stills), (None, true, true));
         assert_eq!(Params::parse("?p2=renji&cpu=max").bad, ["p2=renji", "cpu=max"]);
     }
 }
