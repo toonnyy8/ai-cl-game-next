@@ -107,7 +107,9 @@ impl Game {
         kb.deck.page.coarse = duel_sim::cpu::fq::page_get(&s, duel_sim::settings::PG_COARSE) > 0;
         kb.deck.init(&mut m);
         let line = duel_sim::settings::init(&mut m, &mut s);
-        crate::page::say(&line.to_string());
+        if page {
+            crate::page::say(&line.to_string()); // (the page's console line; the tests and tools stay quiet)
+        }
         m.looks.clear(); // (APPLY-SETTINGS' camera cut: before the first frame, as duel-tools draw's)
         flow::go_title(&mut m);
         Game {
