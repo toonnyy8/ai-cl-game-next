@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Bevy port M3a Task 10 (+ Task 11's row 3): the Rust page's console against the frozen page's (docs/bevy/M3A_NOTES.md §10, §11).
 #   tools/port/page-log-check.sh [RUST_DIST] [FROZEN_DIST] [SECS] [KEY_SECS]   (dist/rs-m3a, build/oracle/frozen-dist, 60, 36)
-# (rows 1-3 at --fixed-dt 16.666667, row 4 at 8.333333: run's DT)
+# (every row at --fixed-dt 16.666667 but row 4's 8.333333: run's DT)
 # 1. Both pages under `run.mjs --fixed-dt 16.666667 --size 640x360`, Module._debug_cmd(2005) at virtual 1.0 s, SECS virtual seconds:
 #    the combat log (`[tick] ...`) and HASH-LOG's state hash lines (`duel hash t=...`) are the same, line for line, up to the last tick
 #    both reached (the run's end can split a frame). The Rust page runs with `?stills&log` (the title boot the script expects, the
@@ -18,6 +18,11 @@
 #    localStorage, read back at the end, holds the same keys and values. Then the Rust page started from the frozen run's storage
 #    (run.mjs RUN_STORAGE) boots with them (ONEHAND-INIT's `duel page:` line), plays them: J (unbound now) makes no P1 move, K does,
 #    and the pause's CAMERA row flips the saved SIDE to BEHIND (`duel camera CAMERA  BEHIND`).
+# 6-8. M3b Task 9b (M3B_NOTES §9b): the shell's scripts on both pages, tests/scripts/duel-flow.json (the menus by keyboard), duel-mobile
+#    and duel-touch (--mobile at 390x844, DPR 1), Hisagi's picks moved to Kenpachi (below); the combat log and hash lines (cut as row 1)
+#    and the LOG-MSG lines `duel -> ...` / `duel match seed ...` (whole) equal (M3b-R2).
+# 9. Ruling R31: row 3's play for 60 s, past the NORMAL Ichigo's full-sim rollouts (the first at tick 377), equal.
+# ROWS="6 9" runs only those rows (a rerun of a row that timed out under load).
 # The frozen dist must be the frozen browser build (index.wasm sha256 e35032a7..., as tools/port/stills.py and oracle/gen.py check).
 # Both runs are bounded (timeout); logs stay in the tmp dir. Exit 0 = every row passes.
 set -uo pipefail
@@ -28,36 +33,50 @@ sha=$(sha256sum "$frozen/index.wasm" 2>/dev/null | cut -c1-8)
 mkdir -p /tmp/claude-1000; tmp=$(mktemp -d /tmp/claude-1000/page-log.XXXXXX); fails=0
 row() { if [ "$2" = 0 ]; then echo "PASS $1"; else echo "FAIL $1 (logs: $tmp)"; fails=$((fails + 1)); fi; }
 clean() { ! grep -qE 'DeviceLost|Caught rendering error|engine fatal:|panicked' "$tmp/$1.log"; }
-run() { local n=$1 dist=$2; shift 2; timeout 1500 node "$root/tools/run.mjs" "$dist" --size 640x360 --fixed-dt "${DT:-16.666667}" --timeout 1400 "$@" > "$tmp/$n.log" 2>&1; }
+run() { local n=$1 dist=$2; shift 2; timeout 1500 node "$root/tools/run.mjs" "$dist" --size "${SIZE:-640x360}" --fixed-dt "${DT:-16.666667}" --timeout 1400 "$@" > "$tmp/$n.log" 2>&1; }
 
-# both pages at once on one script (each wait is on its own PID), then their combat log and hash lines below the last tick both reached
-pair() {   # NAME SCRIPT SECS: sets ef er d nc nh np
-  local n=$1
-  run "$n-frozen" "$frozen" --script "$2" --secs "$3" & local pf=$!
-  RUN_QUERY='?stills&log' run "$n-rust" "$rust" --script "$2" --secs "$3" & local pr=$!
+# ROWS="6 8": only those rows (a rerun of a row that timed out under load); all by default
+want() { [ -z "${ROWS:-}" ] || [[ " $ROWS " == *" $1 "* ]]; }
+# both pages at once on one script (each wait is on its own PID), then their combat log and hash lines below the last tick both reached,
+# and their LOG-MSG lines `duel -> ...` / `duel match seed ...` (M3b-R2) whole. The two are compared as two streams: within one frame
+# the Rust page prints the frame's LOG-MSG lines before its combat lines, the frozen page in the order they were made (DIVERGENCES §2)
+pair() {   # NAME SCRIPT SECS [run.mjs args]: sets ef er d nc nh np nm
+  local n=$1 sc=$2 se=$3; shift 3
+  run "$n-frozen" "$frozen" --script "$sc" --secs "$se" "$@" & local pf=$!
+  RUN_QUERY='?stills&log' run "$n-rust" "$rust" --script "$sc" --secs "$se" "$@" & local pr=$!
   wait $pf; ef=$?; wait $pr; er=$?
   local f lf lr cut
   for f in frozen rust; do grep -E '^\[ *[0-9]+\] |^duel hash t=' "$tmp/$n-$f.log" > "$tmp/$n-$f.lines"; done
   # the last tick both reached: a combat line's [tick], a hash line's t=
   last() { sed -nE 's/^\[ *([0-9]+)\].*/\1/p; s/^duel hash t=([0-9]+).*/\1/p' "$tmp/$1.lines" | tail -1; }
   lf=$(last "$n-frozen"); lr=$(last "$n-rust"); cut=$(( ${lf:-0} < ${lr:-0} ? ${lf:-0} : ${lr:-0} ))
+  # (only the last match's lines are cut: a script that plays several matches restarts the tick at each, so an earlier match's lines
+  # are whole on both pages; the last match begins after the last line whose tick is lower than the line before's)
   for f in frozen rust; do
-    awk -v c="$cut" '{ t = $0; if (t ~ /^duel hash t=/) { sub(/^duel hash t=/, "", t) } else { sub(/^\[ */, "", t) } ; split(t, a, /[^0-9]/); if (a[1] + 0 < c) print }' "$tmp/$n-$f.lines" > "$tmp/$n-$f.cut"
+    awk -v c="$cut" 'function tick(l) { if (l ~ /^duel hash t=/) sub(/^duel hash t=/, "", l); else sub(/^\[ */, "", l); split(l, a, /[^0-9]/); return a[1] + 0 }
+      NR == FNR { t = tick($0); if (FNR > 1 && t < p) seg = FNR; p = t; next }
+      { if (FNR < seg || tick($0) < c) print }' "$tmp/$n-$f.lines" "$tmp/$n-$f.lines" > "$tmp/$n-$f.cut"
   done
   nc=$(grep -c '^\[' "$tmp/$n-frozen.cut"); nh=$(grep -c '^duel hash' "$tmp/$n-frozen.cut"); np=$(grep -cE '^\[ *[0-9]+\] P1 (move|step|hoho|roll)' "$tmp/$n-frozen.cut")
   echo "  frozen: $(wc -l < "$tmp/$n-frozen.lines") lines to tick $lf; rust: $(wc -l < "$tmp/$n-rust.lines") lines to tick $lr; compared below tick $cut: $nc combat ($np P1 moves, steps, Hoho and rolls), $nh hash"
-  diff "$tmp/$n-frozen.cut" "$tmp/$n-rust.cut" > "$tmp/$n-diff.txt"; d=$?
-  [ $d != 0 ] && head -6 "$tmp/$n-diff.txt" | sed 's/^/  /'
+  for f in frozen rust; do grep -E '^duel (->|match seed) ' "$tmp/$n-$f.log" > "$tmp/$n-$f.msgs"; done
+  nm=$(wc -l < "$tmp/$n-frozen.msgs")
+  echo "  LOG-MSG lines: frozen $nm, rust $(wc -l < "$tmp/$n-rust.msgs")"
+  { diff "$tmp/$n-frozen.cut" "$tmp/$n-rust.cut"; diff "$tmp/$n-frozen.msgs" "$tmp/$n-rust.msgs"; } > "$tmp/$n-diff.txt"; d=$?
+  [ -s "$tmp/$n-diff.txt" ] && d=1 && head -6 "$tmp/$n-diff.txt" | sed 's/^/  /'
   # a run that timed out fails the row (run.mjs exits 1 on its TIMEOUT), whatever its lines
   [ $ef = 0 ] && [ $er = 0 ] && clean "$n-rust" && ! grep -q '^duel: stopped' "$tmp/$n-rust.log"
 }
 
+if want 1; then
 # 1. the logs
 printf '[{"at":1.0,"eval":"Module._debug_cmd(2005)"}]' > "$tmp/fight.json"
 pair fight "$tmp/fight.json" "$secs"
 [ $? = 0 ] && [ $d = 0 ] && [ "$nc" -ge 300 ] && [ "$nh" -ge 4 ]
 row "2005 for $secs s: combat log and hash lines equal to the frozen page's" $?
+fi
 
+if want 2; then
 # 2. an unported pick stops the page once, drawn, not frozen
 printf '[{"at":4.0,"eval":"Module._frames_done()"},{"at":6.0,"eval":"Module._frames_done()"}]' > "$tmp/stop.json"
 RUN_QUERY='?p2=hisagi' run hisagi "$rust" --script "$tmp/stop.json" --secs 6.5 --shot "$tmp/hisagi.png"; e=$?
@@ -65,16 +84,19 @@ d4=$(grep '^\[eval\]' "$tmp/hisagi.log" | sed -n 1p | tr -dc 0-9); d6=$(grep '^\
 echo "  $(grep '^duel: stopped' "$tmp/hisagi.log" | head -1); frames done at 4 s / 6 s: ${d4:-none} / ${d6:-none}"
 [ $e = 0 ] && clean hisagi && [ "$(grep -c '^duel: stopped: unported ' "$tmp/hisagi.log")" = 1 ] && [ "${d6:-0}" -gt "${d4:-0}" ]
 row "?p2=hisagi: stopped once with its reason, the page draws on" $?
+fi
 
+if want 3; then
 # 3. the keyboard end to end (ruling R28): a human Kenpachi (P1, run.mjs's key steps) against a thinking NORMAL Ichigo: 2501 (human
 # Kenpachi vs an idle Ichigo, seed 1, cinematics skipped) then 2105 (the CPU's brain on). Four 8 s rounds of W held 3 s with two J, Shift+J
-# (the SP), A held 2 s, Space. It proves the keyboard path's parity on the page; no full-sim rollout runs before tick 2099, so the held
-# keys inside rollouts are proven natively (duel-app tests/game.rs rollout_reads_the_held_keys, vs-cpu-ichigo's live trace; DIVERGENCES
-# §1), and a page run long enough for one waits for M3b's run.mjs cancelAnimationFrame fix (ruling R31). The same
+# (the SP), A held 2 s, Space. It proves the keyboard path's parity on the page. (M3a read "no full-sim rollout before tick 2099" from
+# the log, which names no job; row 9's native replay counts them: Ichigo's first rollout runs at tick 377, inside this row too. The held
+# keys inside rollouts are also proven natively: duel-app tests/game.rs rollout_reads_the_held_keys, vs-cpu-ichigo's live trace,
+# DIVERGENCES §1; row 9 plays the same rounds for 60 s, ruling R31.) The same
 # lines as row 1, below the last tick both reached, with at least 5 P1 moves, steps or wake-up rolls among them (a roll is a direction
 # held as he gets up; Ichigo's strings eat most presses: 7 below the cut in the frozen run).
-# Few steps on purpose: under run.mjs every step leaves the Bevy page one more update per frame (M3A_NOTES §11), so the run's wall time grows with
-# steps x frames; 58 steps over 36 s take about 12 minutes.
+# (Its 58 steps over 36 s were cut from 182 when every run.mjs step left the Bevy page one more update per frame, M3A_NOTES §11; since
+# run.mjs wraps cancelAnimationFrame the page keeps one update per frame and row 9 plays 7 rounds for 60 s in about 5-6 minutes.)
 python3 -c '
 import json
 s = [{"at": 1.0, "eval": "Module._debug_cmd(2501)"}, {"at": 1.2, "eval": "Module._debug_cmd(2105)"}]
@@ -91,7 +113,9 @@ pair keys "$tmp/keys.json" "$ksecs"
 # when the script, KEY_SECS or the frozen build changes; then re-count from the frozen log)
 [ $? = 0 ] && [ $d = 0 ] && [ "$np" -ge 5 ] && [ "$nh" -ge 2 ]
 row "keyboard VS CPU for $ksecs s: combat log and hash lines equal to the frozen page's" $?
+fi
 
+if want 4; then
 # 4. ruling R32 (the final review's I2): one game frame per browser frame, checked where the frame rate changes the sim. A played
 # cinematic's DURING forms run once per drawn frame (DIVERGENCES §1): KEN-Z-KIKON1's victim looks round over cinematic frames 108-122
 # and keeps the last drawn frame's yaw after it. At 120 Hz the frozen page draws every cinematic frame; a page on a 60 Hz grid draws two
@@ -102,7 +126,9 @@ printf '[{"at":1.0588,"eval":"Module._debug_cmd(84000)"},{"at":9.0,"eval":"Modul
 DT=8.333333 pair r120 "$tmp/r120.json" 22
 [ $? = 0 ] && [ $d = 0 ] && [ "$nh" -ge 1 ] && grep -q '^duel hash t=600 ' "$tmp/r120-frozen.cut"
 row "120 Hz: a Kikon's DURING yaw, combat log and hash lines equal to the frozen page's" $?
+fi
 
+if want 5; then
 # 5. the saved data (see the header)
 python3 -c '
 import json
@@ -152,6 +178,73 @@ echo "  rust storage equal: $(cmp -s "$tmp/save-frozen.store" "$tmp/save-rust.st
   && grep -qx 'duel page: coarse NIL hand LEFT settings (0 0 2 2 1 0 0 0 0 0 0)' "$tmp/saved-rust.log" && [ "$nj" = 0 ] && [ "${nk:-0}" -ge 1 ] \
   && grep -qx 'duel camera CAMERA  BEHIND' "$tmp/saved-rust.log"
 row "saved data: the same soulduel.* storage as the frozen page's, and the Rust page plays the frozen page's saved camera and binding" $?
+fi
+
+# 6-8. the shell's own scripts (M3b-R2): tests/scripts/duel-flow.json (the menus by keyboard), duel-mobile.json and duel-touch.json
+# (--mobile at 390x844, DPR 1: touch emulation, (pointer: coarse), ONE-HAND), on both pages; their shots dropped (no file written). Each
+# script's picks of Hisagi are moved to Kenpachi (ruling M3b-R1 refuses Hisagi on the Rust page; the frozen page would play him): flow's
+# KeyD on SELECT (Ichigo -> Hisagi) becomes KeyA (Ichigo -> Kenpachi); the touch scripts' SELECT taps (written at 195,600 for the HTML
+# menus, Hisagi's card on the Lisp menus; duel-mobile's MODE tap at 195,451 lands on SELECT's Hisagi card too) move to 195,230,
+# Kenpachi's card, as the draw key's touch scenes do (draw-scenes.json touch_xy). duel-touch also gets the touch scenes' 2505 (VS CPU
+# one-handed, Ichigo vs Kenpachi) at 11.9 s and 2105 at 11.92 s: the taps leave SELECT at READY. Flow gets a 2106 at 1.0 s (nothing on
+# the Rust page: DIVERGENCES §2; the frozen page prints its combat log after any debug command).
+shell_script() {   # NAME: writes $tmp/NAME.json
+  python3 - "$root/tests/scripts" "$tmp" "$1" <<'PY'
+import json, sys
+src, tmp, name = sys.argv[1:]
+def load(n): return [s for s in json.load(open(f"{src}/{n}")) if "shot" not in s]
+def move(steps, times):   # the taps at TIMES (start and end) to Kenpachi's card
+    for s in steps:
+        if "touch" in s and any(abs(s["at"] - t) < 0.06 for t in times): s["x"], s["y"] = 195, 230
+    return steps
+if name == "flow":
+    st = [dict(s, key="KeyA") if s.get("key") == "KeyD" else s for s in load("duel-flow.json")] + [{"at": 1.0, "eval": "Module._debug_cmd(2106)"}]
+elif name == "mobile":
+    st = move(load("duel-mobile.json"), [10.0, 11.0, 12.0, 13.0])
+else:
+    st = move(load("duel-touch.json"), [9.0, 10.0, 11.0]) + [{"at": 11.9, "eval": "Module._debug_cmd(2505)"}, {"at": 11.92, "eval": "Module._debug_cmd(2105)"}]
+json.dump(sorted(st, key=lambda s: s["at"]), open(f"{tmp}/{name}.json", "w"))
+PY
+}
+if want 6; then
+shell_script flow
+pair flow "$tmp/flow.json" 30
+[ $? = 0 ] && [ $d = 0 ] && [ "$nm" -ge 14 ] && [ "$nc" -ge 10 ]
+row "duel-flow (the menus by keyboard): LOG-MSG lines, combat log and hash lines equal to the frozen page's" $?
+fi
+if want 7; then
+shell_script mobile
+SIZE=390x844 pair mobile "$tmp/mobile.json" 48 --mobile --dpr 1
+[ $? = 0 ] && [ $d = 0 ] && [ "$nm" -ge 15 ] && [ "$nc" -ge 20 ]
+row "duel-mobile (touch, ONE-HAND): LOG-MSG lines, combat log and hash lines equal to the frozen page's" $?
+fi
+if want 8; then
+shell_script touch
+SIZE=390x844 pair touch "$tmp/touch.json" 40 --mobile --dpr 1
+[ $? = 0 ] && [ $d = 0 ] && [ "$nm" -ge 6 ] && [ "$np" -ge 12 ] && [ "$nh" -ge 3 ]
+row "duel-touch (the thumb deck's gestures): LOG-MSG lines, combat log and hash lines equal to the frozen page's" $?
+fi
+
+# 9. ruling R31's page-side check: row 3's play run past the CPU's first full-sim rollouts. Row 3's 8 s rounds, 7 of them, for 60 s
+# (run.mjs's cancelAnimationFrame wrap keeps the Bevy page at one update per frame: about 5-6 minutes of wall time). The NORMAL
+# Ichigo's MCTS jobs and their rollouts (in which the stand-in brain reads the human's held keys: DIVERGENCES §1) fall below the cut:
+# duel-app tests/game.rs `row_9_runs_rollouts` replays this script natively through `Game` and counts them.
+if want 9; then
+python3 -c '
+import json
+s = [{"at": 1.0, "eval": "Module._debug_cmd(2501)"}, {"at": 1.2, "eval": "Module._debug_cmd(2105)"}]
+k = lambda t, key, d: s.append({"at": round(t, 3), "key": key, "down": d})
+def tap(t, key): k(t, key, True); k(t + 0.05, key, False)
+for c in range(7):
+    b = 2 + 8 * c
+    k(b, "KeyW", True); tap(b + 1.0, "KeyJ"); tap(b + 1.6, "KeyJ"); k(b + 3.0, "KeyW", False)
+    k(b + 3.2, "ShiftLeft", True); tap(b + 3.3, "KeyJ"); k(b + 3.6, "ShiftLeft", False)
+    k(b + 4.0, "KeyA", True); k(b + 6.0, "KeyA", False); tap(b + 6.3, "Space")
+print(json.dumps(sorted(s, key=lambda x: x["at"])))' > "$tmp/roll.json"
+pair roll "$tmp/roll.json" 60
+[ $? = 0 ] && [ $d = 0 ] && [ "$np" -ge 12 ] && [ "$nh" -ge 5 ] && [ "$nc" -ge 370 ]
+row "keyboard VS CPU for 60 s, past the CPU's rollouts: combat log and hash lines equal to the frozen page's" $?
+fi
 
 [ $fails = 0 ] && echo "page-log-check: all rows pass ($tmp)" || echo "page-log-check: $fails row(s) failed ($tmp)"
 exit $((fails > 0))

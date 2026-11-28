@@ -31,7 +31,9 @@ fn main() {
             ..default()
         }))
         .add_plugins((PagePlugin, RenderPlugin { font }))
-        .insert_resource(bevy::winit::WinitSettings::game())
+        // game()'s focused pacing (an update per refresh) unfocused too: its 1/60 s timer would fold a 120 / 144 Hz screen's refreshes
+        // into one frame (the frozen page's emscripten loop runs a RUN-FRAME per refresh, focused or not; M3A_NOTES §11)
+        .insert_resource(bevy::winit::WinitSettings { focused_mode: bevy::winit::UpdateMode::Continuous, unfocused_mode: bevy::winit::UpdateMode::Continuous })
         .insert_resource(MeshSrc(Arc::new(Meshes::build(data))))
         .insert_non_send({
             let mut g = Game::on_page(data, inputs(640, 360, 1.0));
@@ -65,7 +67,7 @@ fn drive(
     mut touches: MessageReader<bevy::input::touch::TouchInput>,
 ) {
     let g = &mut *g;
-    take_debug(|n| g.queue_cmd(n as i64));
+    take_debug(|n, t| g.queue_cmd_at(n as i64, t)); // (`?stills`' catch-up applies each at its arrival frame: Game::rdt_of)
     g.sc.inputs = inputs(win.physical_width(), win.physical_height(), win.scale_factor());
     // the menus' pointer (window px, as the hot boxes) and platform.c's FOCUS_LOST (every key released, FOCUS-LOST-P for the frame)
     if let Some(c) = win.cursor_position() {

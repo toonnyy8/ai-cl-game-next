@@ -61,8 +61,10 @@ pub struct Game {
     last_ms: f64,
     /// The first update runs the title frames since the page's clock started (`refresh`; off under the dev shortcut's match).
     pub title_catch_up: bool,
-    /// Debug commands that arrived since the last frame (reserved; a run.mjs script sends a few).
-    pending: Vec<i64>,
+    /// Debug commands that arrived since the last frame, with their page times (ms; reserved: a run.mjs script sends a few).
+    pending: Vec<(i64, f64)>,
+    /// The frame about to run applies the commands that arrived before this page time (`rdt_of`).
+    cmd_cut: f64,
     /// A match to start at the next frame (the page's start parameters).
     pub start: Option<Start>,
     /// Why the fight stopped (an unported path), logged once and drawn on the page.
@@ -122,6 +124,7 @@ impl Game {
             last_ms: f64::NAN,
             title_catch_up: false,
             pending: Vec::with_capacity(64),
+            cmd_cut: f64::INFINITY,
             start: None,
             stopped: None,
             log: false,
@@ -155,7 +158,13 @@ impl Game {
 
     /// A debug command: it applies at the start of the next frame run, as main.c's queue hands it to the next RUN-FRAME.
     pub fn queue_cmd(&mut self, c: i64) {
-        self.pending.push(c);
+        self.queue_cmd_at(c, f64::NEG_INFINITY);
+    }
+
+    /// A debug command that arrived at page time T_MS: the same, but in `?stills`' catch-up (several frames in one update) it waits
+    /// for the frame of its arrival, the first one past T_MS.
+    pub fn queue_cmd_at(&mut self, c: i64, t_ms: f64) {
+        self.pending.push((c, t_ms));
     }
 
     /// A key event of this update (SC an SDL scancode). While no frame can run (the renderer not ready, the fight stopped) the presses
@@ -201,7 +210,9 @@ impl Game {
             let seed = (self.kb.deck.keys.now_ms.max(0.0).floor() as i64) % 100000;
             duel_sim::debug::vs_start(&mut self.m, &mut self.s, st.p1, st.p2, st.cpu, seed);
         }
-        self.m.cmds.extend(self.pending.drain(..));
+        let due = self.pending.iter().take_while(|c| c.1 < self.cmd_cut).count(); // (in arrival order)
+        self.m.cmds.extend(self.pending.drain(..due).map(|c| c.0));
+        self.cmd_cut = f64::INFINITY; // (the next frame's `rdt_of` sets it again)
         self.sc.elapsed = self.clock.elapsed();
         self.kb.deck.touch_now = 1000.0 * self.sc.elapsed;
         let key = INPUT_KEYS.iter().any(|&k| self.kb.deck.keys.key_pressed(k));
@@ -240,13 +251,16 @@ impl Game {
     /// `TITLE_CATCH_UP`). The frozen page's whole startup runs inside one browser frame under run.mjs (its virtual clock stands still
     /// within a frame, so main.c's STARTUP_FRAME_MS budget never runs out) and its title starts with the clock; Bevy's renderer is ready
     /// some 15 browser frames after its clock starts. The title frames carry the fx clock into the fight a debug command starts (the
-    /// looks' beats: tests/page_clock.rs), so the stills scripts replay the frames the frozen page ran. Players never get it: the default
-    /// page boots into the intro.
+    /// looks' beats: tests/page_clock.rs), so the stills scripts replay the frames the frozen page ran. The default page boots to the
+    /// title too (M3b-R5: main.rs sets `title_catch_up` unless the dev shortcut `?p1=..` starts a match), so it runs the same catch-up;
+    /// only the dev shortcut's first frame is a plain one. The model (the startup in the clock's first browser frame, `now_ms / raf` a
+    /// browser frame) is run.mjs's: on a live page `now_ms` counts from navigation and `raf` from the rAF loop's start (M3B_NOTES §9b).
     ///
-    /// NOW_MS, the update's page time, guards one case: two Bevy updates in one refresh with the counter's tick between them. run.mjs
-    /// re-queues a held callback that winit's cancel cannot reach, so after a key step a refresh can run [winit's stale callback, the
-    /// tick, winit's new one]; the second update sees the counter moved at the same virtual time and would run a second frame with dt
-    /// 0. A live page cancels for real (one winit callback a refresh), and its clock never repeats, so the guard is inert there.
+    /// NOW_MS, the update's page time, guards one case: two Bevy updates in one refresh with the counter's tick between them, which
+    /// would see the counter moved at the same page time and run a second frame with dt 0. run.mjs made it before M3b: it re-queued a
+    /// held callback winit's cancel could not reach, so after a key step a refresh could run [winit's stale callback, the tick, winit's
+    /// new one]. Since run.mjs wraps cancelAnimationFrame (M3B_NOTES §9a) the cancel reaches it, as on a live page (one winit callback
+    /// a refresh, a clock that never repeats); the guard stays, inert, for any driver that re-queues.
     pub fn refresh(&mut self, raf: u64, now_ms: f64) -> i64 {
         let n = match self.raf {
             None if self.title_catch_up => raf.clamp(1, TITLE_CATCH_UP) as i64,
@@ -262,7 +276,13 @@ impl Game {
     /// Frame I (1..=N) of this update's N frames: its dt, the page clock reading NOW_MS: the frozen page's RUN-FRAME dt
     /// (`duel_sim::flow::PageClock`: whole-ms Date.now through SDL's gettimeofday fallback, the first frame 0, clamped to 0.1 s; N > 1
     /// only for `?stills`' first update, its frames spread evenly from the page's start; M3A_NOTES §9).
+    ///
+    /// It also sets which commands frame I applies: one frame an update applies all that arrived; in `?stills`' catch-up, frame I (a
+    /// browser frame apart from the next, the last at NOW_MS) those that arrived at least half a browser frame before it, i.e. by the
+    /// frame before it, where run.mjs held the clock to send them (M3A_NOTES §11's re-review minor).
     pub fn rdt_of(&mut self, now_ms: f64, i: i64, n: i64) -> f32 {
+        let step = now_ms / self.raf.unwrap_or(1).max(1) as f64; // (the catch-up's browser frame: its update is the first)
+        self.cmd_cut = if n > 1 { now_ms - (n - i) as f64 * step - 0.5 * step } else { f64::INFINITY };
         self.clock.rdt(now_ms, i, n)
     }
 }
@@ -393,6 +413,32 @@ mod tests {
             let (_, _, after) = frame(&mut g, 16.666667);
             assert!(after <= 2, "the frame after the stall plays on at 60 Hz");
         }
+    }
+
+    /// M3A_NOTES §11's re-review minor: under `?stills` a command that arrived before the renderer was ready applies in the title frame
+    /// of its arrival (the first one past it, as main.c's queue hands it to the next RUN-FRAME), not in the catch-up's first frame. The
+    /// catch-up's frames stand a browser frame apart, the last at the update's page time.
+    #[test]
+    fn an_early_command_applies_at_its_arrival_frame() {
+        use duel_sim::components::Flow;
+        let mut g = Game::new(data(), inputs());
+        g.title_catch_up = true;
+        let mut out = FrameOut::default();
+        g.queue_cmd_at(2005, 100.0); // (run.mjs held the clock at browser frame 6, 100 ms, and sent it)
+        let (raf, now) = (15u64, 250.0);
+        let n = g.refresh(raf, now);
+        let step = now / raf as f64;
+        let want = (1..=n).find(|&i| now - (n - i) as f64 * step > 100.0 + step / 2.0).unwrap();
+        let mut at = None;
+        for i in 1..=n {
+            let rdt = g.rdt_of(now, i, n);
+            assert!(g.frame(&mut out, rdt));
+            if at.is_none() && g.m.flow != Flow::Title {
+                at = Some(i);
+            }
+        }
+        assert_eq!(at, Some(want), "2005 at its arrival frame (of {n})");
+        assert!(want > 1 && g.pending.is_empty());
     }
 
     /// Review F3: an Enter pressed while the page loads (no frame runs) is dropped, so the first frame plays the intro.

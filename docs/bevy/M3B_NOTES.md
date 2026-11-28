@@ -915,7 +915,7 @@ prompt after the rebind), so a host test pins it.
 
 ## 9a. The page's parity, part 1: the debug commands and run.mjs (Task 9a)
 
-Task 9's Steps 1 and 2. Steps 3-5 (page-log-check rows 5-8, the page's carries in index.html / main.rs, the startup measure) are Task
+Task 9's Steps 1 and 2. Steps 3-5 (page-log-check rows 6-9, the page's carries in index.html / main.rs, the startup measure) are Task
 9b's, after Task 8.
 
 ### The commands (`rs/duel-sim/src/debug.rs`; the in-scope scripts' set recomputed at c547453b)
@@ -962,10 +962,14 @@ Every one now has one:
 - **Debug 2509, 2518, 2519** (the paint shapes' card, the HUD's still mode, its consing line): no in-scope script sends them; left
   unported (a `debug N` stop) for whoever needs them.
 - **fx-a's 2440-2447**: ported (above). fx-a is a looks-gate scenario, not a draw-key scene; its stills come with Task 9b's page runs.
+
+### Carried
+
 - **The title orbit's clock origin** (§5 "Carries"): the draw tool feeds ELAPSED-TIME from the stub's clock (`flow::raw_elapsed`), and
   every keyed scene with title frames (menus, controls, settings-saved, insets, touch-menus, touch-fight, reduced, rotate) is equal
   bit for bit, so no keyed scene shows a drift. The drift is the page's (`Game`'s `PageClock` origin against platform.c's `pf_init`):
-  index.html / main.rs, Task 9b's files. Not touched here.
+  index.html / main.rs, Task 9b's files. Not touched here. (Its `?stills` part is fixed on branch bevy-m3b-rng, `PageClock::
+  after_startup`; the default page's: §9b.)
 
 ### run.mjs (Step 2)
 
@@ -984,7 +988,7 @@ Every one now has one:
   - old run.mjs: the `perf:` windows climb 63.5 → 244.5 → 692 → … → 3,844.5 "fps" (11 windows), and the run times out at virtual 22.4
     s after 1,400 s of wall time; its 168 combat and hash lines are a prefix of the frozen page's.
   - new run.mjs: all 29 windows at 60.0 fps, virtual 60 s in 323 s of wall time; 464 combat and hash lines to tick 3512, equal to the
-    frozen page's run of the same script line for line. (Whether a CPU rollout runs inside it is row 8's to show: Task 9b.)
+    frozen page's run of the same script line for line. (Whether a CPU rollout runs inside it is row 9's to show: Task 9b, §9b.)
 - **The page rows with the new run.mjs.** page-log-check rows 1-4 pass (row 1: 410 combat + 5 hash lines to tick 3212; row 3: 268 + 3 to
   2099; row 4: 2 + 1 to 1200). page-smoke: rows 2-5 pass; row 1 (wall clock, 8 s, at least 2 `perf:` lines) failed three times on a
   machine at load 27-50 (other agents' headless Chromes: frames at 7-10 fps, so only one 2 s window fits after a 4-5 s startup); the old
@@ -996,6 +1000,106 @@ Every one now has one:
 - `ORACLE=… cargo test --release --workspace`: 352 passed, 0 failed, 3 ignored.
 - `tools/port/replay-gate.sh` 22 OK; `--live` 20 OK; `duel-tools cvc --check cvc-tag.txt`: 88 lines equal.
 - `draw --check --exact` on every keyed scene: 60 OK (cine-ic-kessa-getsuga at the tolerance, as before), `pad` refused (Task 8).
+
+## 9b. The page's parity, part 2: the page rows, the page's carries, the startup (Task 9b)
+
+Task 9's Steps 3-5, on Task 8's page bridge and Task 9a's run.mjs. The plan's rows 5-8 are **rows 6-9** (the lead's ruling: Task 8
+took row 5, the saved data). Release dist `dist/rs-m3b-t9b`; frozen dist `build/oracle/frozen-dist` (e35032a7).
+
+### page-log-check rows 6-9 (`tools/port/page-log-check.sh`)
+
+Both pages, `--fixed-dt 16.666667`, the Rust page with `?stills&log`. The combat log and hash lines are compared below the last tick
+both reached (only the last match's lines are cut: a script that plays several matches restarts the tick), and the LOG-MSG lines
+`duel -> ...` / `duel match seed ...` whole (M3b-R2), as **two streams**: within one frame the Rust page prints the frame's LOG-MSG
+lines before its combat lines, the frozen page in the order they were made (DIVERGENCES §2's new row; rows 1-5 now check the LOG-MSG
+stream too, and pass). `ROWS="6 9"` runs only those rows.
+
+| row | script | compared, equal |
+|---|---|---|
+| 6 | duel-flow.json (640x360), KeyD -> KeyA on SELECT (Ichigo -> Kenpachi, not Hisagi), a 2106 at 1.0 s (the frozen page prints its combat log after any command) | 14 LOG-MSG lines (two matches through the menus, seeds 11400 and 23200), 11 combat lines |
+| 7 | duel-mobile.json (`--mobile`, 390x844, DPR 1), the taps at 10-13 s (195,451 / 195,600: SELECT's Hisagi card on the Lisp menus) moved to 195,230, Kenpachi's card | 15 LOG-MSG lines (three matches, a RESULTS), 22 combat + 1 hash |
+| 8 | duel-touch.json (the same), the SELECT taps at 9-11 s moved to 195,230, and the draw key's 2505 / 2105 at 11.9 / 11.92 s (draw-scenes.json touch-fight) | 6 LOG-MSG lines, 128 combat (14 P1 moves, steps, Hoho) + 4 hash to tick 1664 |
+| 9 | row 3's play (2501, 2105, W / J / Shift+J / A / Space) for 7 rounds, 60 s | 382 combat (14 P1) + 5 hash to tick 3535; about 5-6 minutes of wall time |
+
+- **The scripts' Hisagi.** As written, flow and mobile pick Hisagi on the frozen page; the Rust page refuses him (M3b-R1), so the logs
+  part at SELECT. The rows move those picks to Kenpachi, as the draw key's touch scenes do. A SELECT montage (stills at 9.6-14.3 s on
+  both pages, the final taps) shows the same screen at every still: mobile's CPU 1 / CPU 2 / READY at the same times, touch's P1 / CPU /
+  READY and the fight.
+- **A page stop found and fixed.** duel-flow as written stopped the Rust page at MODE: Hisagi's card up on SELECT, then Esc. The plaza
+  keeps the last cursor's fighter on MODE and TITLE, and DRAW-FIGHTER's M3b-R1 rule ("not drawn on SELECT") stopped on any other
+  screen. `draw/fighter.rs` now leaves him undrawn on every menu screen (TITLE, MODE, SETTINGS, CONTROLS, SELECT); duel-app
+  `tests/game.rs` `hisagi_on_the_plaza_after_select_is_not_a_stop` (RED at the base: `stopped: a Yamamoto / Hisagi fighter's look
+  (M4) (flow Mode)`). DIVERGENCES §2's DRAW-FIGHTER row says so.
+- **Touch and the mouse (the lead's ruling 5).** The frozen page's SDL may make a mouse click of each tap (SDL_HINT_TOUCH_MOUSE_EVENTS);
+  the Rust page makes none. Whether or not it does, rows 7 and 8 (every tap a touch under touch emulation) are equal, and the SELECT
+  montage shows the same screens: nothing these scripts reach acts on such a click. Nothing ported (DIVERGENCES §2's pointer row).
+  Rows 7 and 8 run at DPR 1 (as the looks gate's mobile); the draw key's touch-fight-dpr covers DPR 2.625.
+- **Row 9's rollouts.** The log names no MCTS job, so duel-app `tests/game.rs` `row_9_runs_rollouts` replays row 9's script natively
+  through `Game` as run.mjs drives the page (a step at virtual t in the frame after the last one not past t, the renderer ready at
+  browser frame 15). Its combat and hash lines equal the page's, 390 of 390, and it counts Ichigo's full-sim rollouts: the first at
+  match tick 377, 14 rollouts in 7 jobs by tick 3541 (no strategy-layer rollout). So the row plays past them, the held keys read inside
+  them included (DIVERGENCES §1). **M3a's "no rollout inside row 3" was wrong**: row 3's 36 s are row 9's first rounds, past tick 377.
+
+### The page's carries (Step 4), each with a page-smoke row
+
+page-smoke rows 6-9 (`tools/port/page-smoke.sh`; `ROWS=` as above), each RED on the base build and green after:
+
+| carry | change | row, base -> now |
+|---|---|---|
+| the wasm magic | index.html uses a non-gzip `index.gzip.wasm` body only if it starts `00 61 73 6d`; otherwise index.wasm | 6, a dist copy whose index.gzip.wasm is an HTML page: `engine fatal: CompileError: ... expected magic word 00 61 73 6d, found 3c 21 64 6f` -> one `startup:`, no fatal |
+| the ready watchdog | counts only seconds in which `raf_frames()` moved; stops if an overlay is already shown | 7, wall clock, `requestAnimationFrame` stubbed at 0.3 s (no frame ever runs, no `startup:`): the overlay at 38 s `block` ("did not start in 30 s") -> none |
+| unfocused pacing | `WinitSettings { focused_mode: Continuous, unfocused_mode: Continuous }` (main.rs; `game()`'s unfocused 1/60 s timer folded refreshes) | 8, `--fixed-dt 8.333333`, the canvas blurred at 2 s: frames done 297 -> 476 over 360 browser frames (half) -> 354 -> 714 over 360 |
+| `?stills`' early commands | `debug_cmd` stamps its arrival (`now_ms`; index.html's queue before the wasm is up, `debug_cmd_at`); `Game::rdt_of` sets which commands frame I of the catch-up applies (those that arrived half a browser frame before it), `Game::frame` applies only those | 9, 2005 at 0.02 s and 2107 at 0.06 s, both before the renderer is ready (frames done 0): 2107's hash line `t=0` -> `t=1`, the frozen page's line |
+
+- Not driven by row 7 (no test code in the page): the watchdog firing after 30 s of frames, and its keeping an earlier overlay.
+- Host test `game::tests::an_early_command_applies_at_its_arrival_frame` (RED with the cut off: 2005 at frame 1 of 15). The catch-up
+  frame times it assumes, `now - (n - i) * now / raf`, hold for bevy-m3b-rng's `PageClock::after_startup` catch-up too (n = raf - 1,
+  the same spacing); rerun page-smoke row 9 after that merge.
+
+### The title orbit and the default page (the lead's ruling 4 and note)
+
+The `?stills` part is bevy-m3b-rng's (`PageClock::after_startup`). The default page (no query) takes the same catch-up: main.rs sets
+`title_catch_up` unless the dev shortcut `?p1=..` starts a match. Shown: duel-flow (the KeyA version) shot at 3.0 s (title) and 26.0 s
+(the intro) on the frozen page, the Rust page with `?stills` and the Rust page with no query: the two Rust pages' stills are
+byte-identical, and both meet the frozen page's at SSIM 0.9987 (title: the 17 ms orbit offset) and 0.9995 (intro). So the default page
+carries the same extra dt-0 first frame and ELAPSED-TIME origin, and the rng branch's fix covers it unchanged; only the dev shortcut's
+first frame is a plain dt-0 one. The catch-up's model (the startup inside the clock's first browser frame, `now_ms / raf` a browser
+frame) is run.mjs's: on a live page `now_ms` counts from navigation and `raf` from the rAF loop's start (after the download and the
+compile), so the catch-up's frame times there are a spread, not the frozen page's frames. For the lead.
+
+### The mobile stills (the lead's ruling 6)
+
+`stills.py mobile` on the base build of this task (Task 8's bridge in): hud-0 0.9996, hud-3 0.9988, hud-4 0.9996, hud-6 0.9992,
+ichigo-clones 0.9995, deck-ichigo 0.9994 (0.7837-0.8054 in §10). The other 8 unchanged (mode 0.9972, select 1.0000, cine 0.9980,
+results 0.9999; the 4 M4 stills as before). Sheets: build/port/stills-9b/.
+
+### Startup to the first battle frame (Step 5)
+
+Wall clock (no `--fixed-dt`; run.mjs, 640x360, SwiftShader), Enter every 0.25 s from 0.5 s: TITLE, MODE's VS CPU, SELECT's picks and
+START (Ichigo vs Kenpachi NORMAL), Enter again skips the intro. Seconds after navigation, three runs each, sequential, load average
+15-17:
+
+| page | `startup:` line | `duel -> INTRO` | `duel -> BATTLE` |
+|---|---|---|---|
+| frozen | 2.44, 2.45, 2.50 | 4.01, 4.01, 4.02 | 4.26, 4.26, 4.27 |
+| Rust | 2.11, 2.14, 2.33 | 3.27, 3.28, 3.54 | 3.51, 3.51, 3.76 |
+
+The frozen page's `startup:` line ends its startup steps (the title is the next frame); the Rust page's follows its first game frame.
+The menu walk includes the Enter cadence's wait (up to 0.25 s a screen).
+
+### Stale text fixed
+
+game.rs `Game::refresh`'s NOW_MS paragraph (run.mjs's uncancellable callback is gone) and its "players never get it" sentence (the
+default page boots to the title since M3b-R5); page-log-check row 3's "few steps on purpose" and "no rollout before tick 2099"
+comments; DIVERGENCES §1's rollout row (the page-side check is row 9); §9a's title orbit moved from "Carries closed" to "Carried".
+
+### Gates
+
+- `ORACLE=… cargo test --release --workspace`: 361 passed, 0 failed, 3 ignored (358 + `an_early_command_applies_at_its_arrival_frame`,
+  `row_9_runs_rollouts`, `hisagi_on_the_plaza_after_select_is_not_a_stop`).
+- replay-gate 22 OK; `--live` 20 OK; `cvc --check`: 88 lines equal.
+- `draw --check --exact` on all 61 keyed scenes: 61 OK (cine-ic-kessa-getsuga at the tolerance, as before).
+- page-smoke 9/9 (startup heap 105.6-106.8 MB, under 110); page-log-check rows 1-9 PASS (load average 17-27 during the runs).
 
 ## 10. The stills sheet (Task 10)
 

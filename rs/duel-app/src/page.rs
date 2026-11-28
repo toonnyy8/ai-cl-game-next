@@ -10,20 +10,27 @@ pub use crate::render::camera::camera_bundle;
 
 /// Commands from JS between frames: the exported function cannot reach the World, so the driver (main.rs) takes them each update
 /// (`take_debug`) into the Match's command queue.
-static PENDING: Mutex<VecDeque<i32>> = Mutex::new(VecDeque::new());
+static PENDING: Mutex<VecDeque<(i32, f64)>> = Mutex::new(VecDeque::new());
 
-/// The debug commands that arrived since the last call, in order (each logged `debug N`, as M0's drain did).
-pub fn take_debug(mut f: impl FnMut(i32)) {
-    for n in PENDING.lock().unwrap().drain(..) {
+/// The debug commands that arrived since the last call, in order, with their arrival page times (ms; each logged `debug N`, as M0's
+/// drain did).
+pub fn take_debug(mut f: impl FnMut(i32, f64)) {
+    for (n, t) in PENDING.lock().unwrap().drain(..) {
         say(&format!("debug {n}"));
-        f(n);
+        f(n, t);
     }
 }
 
-/// `Module._debug_cmd(n)` (index.html: `window.Module._debug_cmd = n => wasm.debug_cmd(n)`).
+/// `Module._debug_cmd(n)` (index.html: `window.Module._debug_cmd = n => wasm.debug_cmd(n)`), arriving now.
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn debug_cmd(n: i32) {
-    PENDING.lock().unwrap().push_back(n);
+    debug_cmd_at(n, now_ms());
+}
+
+/// A command index.html queued before the wasm was up, with the page time it arrived at (ms).
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn debug_cmd_at(n: i32, t_ms: f64) {
+    PENDING.lock().unwrap().push_back((n, t_ms));
 }
 
 /// Platform log: the browser console on wasm (plain text, no tracing prefix: run.mjs matches line starts), stdout natively.

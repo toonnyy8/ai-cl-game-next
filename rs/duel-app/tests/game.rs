@@ -186,3 +186,101 @@ fn rollout_reads_the_held_keys() {
     assert!(m.mode == duel_sim::state::Mode::VsCpu && kb.reads > 0, "the human's device was read inside the rollouts");
     assert_eq!(kb.held_seen, kb.reads, "every P1 read inside a rollout left the held W on the vpad");
 }
+
+/// tools/port/page-log-check.sh row 9 (ruling R31's page-side check): its script (debug 2501 at virtual 1.0 s, 2105 at 1.2 s, then 7
+/// rounds of W held with two J, Shift+J, A held, Space) replayed natively through `Game` as run.mjs drives the page (`--fixed-dt
+/// 16.666667`: a step at virtual t applies in the frame after the last one not past t; the renderer ready at browser frame 15 under
+/// `?stills`). The NORMAL Ichigo's full-sim rollouts (`Search::mc_stats[1]`) run inside the row's compared window, so the page row
+/// shows the rollouts' play, the human's held keys read inside them (DIVERGENCES §1), equal on both pages. ROW9_LOG=FILE writes the
+/// combat log and hash lines (the page row's `.lines`) for a comparison by hand.
+#[test]
+fn row_9_runs_rollouts() {
+    use duel_sim::screens::sc;
+    const SHIFT: u16 = 225; // (SDL_SCANCODE_LSHIFT: input.rs)
+    let mut ev: Vec<(f64, u16, bool)> = Vec::new(); // (virtual s, scancode, down); scancode 0 = the commands
+    let mut tap = |ev: &mut Vec<(f64, u16, bool)>, t: f64, k| ev.extend([(t, k, true), (t + 0.05, k, false)]);
+    for c in 0..7 {
+        let b = 2.0 + 8.0 * c as f64;
+        ev.push((b, sc::W, true));
+        tap(&mut ev, b + 1.0, sc::J);
+        tap(&mut ev, b + 1.6, sc::J);
+        ev.push((b + 3.0, sc::W, false));
+        ev.push((b + 3.2, SHIFT, true));
+        tap(&mut ev, b + 3.3, sc::J);
+        ev.push((b + 3.6, SHIFT, false));
+        ev.push((b + 4.0, sc::A, true));
+        ev.push((b + 6.0, sc::A, false));
+        tap(&mut ev, b + 6.3, sc::SPACE);
+    }
+    ev.sort_by(|a, b| a.0.total_cmp(&b.0)); // (run.mjs's stable sort by time)
+    let mut g = Game::new(data(), inputs());
+    (g.title_catch_up, g.log, g.kb.hash_log) = (true, true, true);
+    let mut out = FrameOut::default();
+    let dt = 16.666667f64;
+    let due = |t: f64, frame: i64| ((t * 1000.0 + 1e-6) / dt).floor() as i64 == frame - 1;
+    let (mut vt, mut lines, mut first) = (0.0f64, Vec::new(), None);
+    for frame in 1..=3600i64 {
+        vt += dt;
+        if frame < 15 {
+            continue;
+        }
+        for (t, c) in [(1.0, 2501), (1.2, 2105)] {
+            if due(t, frame) {
+                g.queue_cmd(c);
+            }
+        }
+        for &(t, k, d) in ev.iter().filter(|e| due(e.0, frame)) {
+            g.key(k, d);
+        }
+        let n = g.refresh(frame as u64, vt);
+        for i in 1..=n {
+            let rdt = g.rdt_of(vt, i, n);
+            assert!(g.frame(&mut out, rdt), "{:?}", g.stopped);
+            lines.extend(g.m.log.drain(..));
+        }
+        if first.is_none() && g.s.mc_stats[1] > 0 {
+            first = Some(g.m.match_tick);
+        }
+    }
+    if let Ok(f) = std::env::var("ROW9_LOG") {
+        std::fs::write(f, lines.iter().filter(|l| l.starts_with('[') || l.starts_with("duel hash t=")).map(|l| format!("{l}\n")).collect::<String>()).unwrap();
+    }
+    let s = &g.s;
+    println!("row 9: first rollout at match tick {first:?}; by tick {}: {} jobs, {} rollouts; strategy layer {} decisions, {} rollouts", g.m.match_tick, s.mc_stats[0], s.mc_stats[1], s.strat_stats[0], s.strat_stats[1]);
+    assert!(first.is_some_and(|t| t < 3000), "a rollout runs below the page row's cut (tick ~3500)");
+}
+
+/// Ruling M3b-R1 on the menus (duel-flow.json's path, Task 9b): Hisagi's card on SELECT (KeyD from Ichigo), then Esc back to MODE and
+/// TITLE. The plaza keeps the last cursor's fighter, Hisagi, whose body is M4's: not drawn on any menu screen, as on SELECT; the page
+/// goes on (it stopped at MODE's first frame with `a Yamamoto / Hisagi fighter's look (M4)`).
+#[test]
+fn hisagi_on_the_plaza_after_select_is_not_a_stop() {
+    use duel_sim::components::{Character, Flow};
+    use duel_sim::screens::sc;
+    let mut g = Game::new(data(), inputs());
+    let mut out = FrameOut::default();
+    let mut run = |g: &mut Game, n: usize| {
+        for _ in 0..n {
+            assert!(g.frame(&mut out, 1.0 / 60.0), "stopped: {:?} (flow {:?})", g.stopped, g.m.flow);
+        }
+    };
+    let tap = |g: &mut Game, k: u16| {
+        g.key(k, true);
+        g.frame(&mut FrameOut::default(), 1.0 / 60.0);
+        g.key(k, false);
+    };
+    run(&mut g, 60);
+    for k in [sc::RETURN, sc::RETURN] {
+        tap(&mut g, k); // TITLE -> MODE -> SELECT (VS CPU, row 0)
+        run(&mut g, 40);
+    }
+    assert_eq!(g.m.flow, Flow::Select);
+    tap(&mut g, sc::D);
+    run(&mut g, 20);
+    assert_eq!(g.m.fighter.get(g.m.p1).and_then(|f| f.character), Some(Character::Hisagi), "the cursor on Hisagi");
+    for (k, want) in [(sc::ESCAPE, Flow::Mode), (sc::ESCAPE, Flow::Title)] {
+        tap(&mut g, k);
+        run(&mut g, 40);
+        assert_eq!(g.m.flow, want);
+    }
+}
