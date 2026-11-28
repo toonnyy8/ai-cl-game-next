@@ -581,7 +581,7 @@ equals the key's PCM bit for bit, and the game's frames make the key's call stre
 | `rs/duel-look/src/audio/key.rs` | the shell key's `.au` reader (stubs-draw.c's format), `same_calls`, the audio rule's frame count |
 | `rs/duel-look/src/scene.rs`, `fx/feedback.rs` | `SoundReq::At` carries its listener (`ear`), `SoundReq::Volume` (SET-SETTING's APPLY-SETTINGS, from `Msg::Setting`) |
 | `rs/duel-app/src/bridge.rs` | the page's mixer (a static: the export cannot reach the World), `audio_fill(frames) -> *const f32`, `audio_memory()`, `frames_mixed()` |
-| `rs/duel-app/src/{game,main,page}.rs`, `web/index.html` | the bank one sound per update before the first frame (`Game::audio_step`), each frame's sounds after it (`Game::play_sounds`), the `perf:` line's `au-frames-mixed`; the ScriptProcessorNode, the silence timer and the unlock listeners |
+| `rs/duel-app/src/{game,main,page}.rs`, `web/index.html` | the bank before the first frame, sounds while they fit in 25 ms of an update (`Game::audio_step`, main.c STARTUP_FRAME_MS), `startup:` after the first game frame (`page::mark_started`), each frame's sounds after it (`Game::play_sounds`), the `perf:` line's `au-frames-mixed`; the ScriptProcessorNode, the silence timer and the unlock listeners |
 | `rs/duel-tools/src/draw.rs` | `duel-tools draw` also replays the scene's sound and compares each keyed frame of `<scene>.au` (calls and PCM, bit for bit) |
 | `rs/duel-look/tests/audio.rs` | the four tests below |
 
@@ -632,9 +632,12 @@ stream (the mixer's output is the same 48 kHz either way).
   - `play_calls_match_key`: the game's frames for `sound` and `menus` (keys and commands, the stub's clock, the Player draining each
     frame, the audio rule) make each keyed frame's calls and PCM, bit for bit. menus keys every 3rd frame and drops the calls of the
     others, so its PCM can only come from the game, not from a replay of its `.au`.
-  - `suspended_context_does_not_queue` (Review Focus 3): 10 s of battle sounds (a positional sfx and a step every frame: voices stolen)
-    with SDL's suspended pulls (2048 frames per buffer's time, output dropped), then the resume: at most `AU_NV` voices, none past its
-    sound's end, the same voices and frames mixed as a running context's, and the first buffer after the resume equal to it.
+  - `suspended_context_does_not_queue` (Review Focus 3; fix round 1): 10 s of a battle's sounds (a positional sfx every 4th frame,
+    the music looping) asked for at 60 Hz while SDL's silence timer pulls 2048 frames every buffer's time (output dropped), then the
+    resume. Each one-shot is followed by its clock age (samples of page time since it was asked for): one still playing must stand
+    at `age x step` (within the one buffer the pulls lag the clock), one whose age is past its end must be gone; at most `AU_NV` voices.
+    The mutation, no pulls while suspended (a page that would queue the voices and burst them on the unlock), must fail it, and does
+    (a voice alive 470,400 samples after its play, past its 72,000).
 - `duel-tools draw --check <scene>.bin` compares the scene's `.au` too: **53 drivable scenes, their sound equal** (calls and PCM bit for
   bit on every keyed `.au` frame: 8,279 frames, 513 plays); the run goes on to the `.au`'s last keyed frame, and a run that misses one
   fails. The 8 scenes refused for touch / pad / viewport / page values are Tasks 7 / 8's. 0 allocations in 39,226 counted frames, the
@@ -644,16 +647,29 @@ stream (the mixer's output is the same 48 kHz either way).
 
 ### The page
 
-`tools/port/build-web.sh duel-app dist/rs-m3b-t6` from the final code: page-smoke 5/5 (alone on the machine; a first run beside
-page-log-check, the replay gates and cargo had its wall row's startup at 5.4 s and only one `perf:` line in 8 s), page-log-check 4/4.
-The `perf:` line's `au-frames-mixed` rises with the page's callbacks; no audio error (Chrome warns that ScriptProcessorNode is
-deprecated, as on the frozen page).
+`tools/port/build-web.sh duel-app dist/rs-m3b-t6` from the final code: page-smoke 5/5 (1,007 frames done at virtual 16.9 s, as
+M3a's), page-log-check 4/4. The `perf:` line's `au-frames-mixed` rises with the page's callbacks; no audio error (Chrome warns that
+ScriptProcessorNode is deprecated, as on the frozen page).
 
-- **Memory.** `startup:` heap 90.7 MB (M3a's release: 89.5 MB; the line is taken 12 frames in, before the bank is done). The peak
-  wasm memory is now ~118 MB (M3a: ~89.6 MB all run long): the music loops' synthesis buffers (four 21.7 s buffers, the reverb's wet
-  copy) grow the memory once, and wasm memory never shrinks. The frozen page's peak is 128.0 MB (M3A_NOTES §11).
-- **The first frame** waits for the bank: at least 51 updates after the load, overlapping the renderer's pipeline compile (the wall
-  row's startup stays 2.2 s); the wall run's longest frame, 315 ms under SwiftShader, is most likely the music loop's step (not measured on its own).
+- **Startup (fix round 1).** The bank runs in main.c's budget: sounds while they fit in `STARTUP_FRAME_MS` (25 ms) of an update, at
+  least one (main.rs `drive`); under run.mjs's virtual clock, which stands still within a frame, the whole bank runs in one update, as
+  the frozen page's whole startup does. `startup:` is printed once startup is done: the renderer ready, the bank loaded, the first game
+  frame run (`page::mark_started`), the point main.c's `m_heap_log` prints it (its init steps done: the last DEFSOUND, then START);
+  M3a's 12-update `WARM_FRAMES` is gone. Wall-clock startup (run.mjs `startup done`): **2.6 s** after navigation (the frozen page:
+  3.25 s).
+- **The startup heap** (the controller's ruling: the frozen page's `startup:` heap against the Rust page's at the same point):
+
+  | | `startup: heap` | its wasm memory |
+  |---|---|---|
+  | frozen dist (e35032a7) | **76.0 MB** (ECL's GC heap) | 128.0 MB |
+  | Rust dist, wall clock (3 runs) | **106.4 MB** (the wasm memory: Rust has no separate heap figure) | 106.4 MB |
+  | Rust dist, `--fixed-dt` | 105.5 MB | 105.5 MB |
+
+  The Rust figure is above the frozen one, so the gate stays at run.mjs's 110 MB (a concern, reported). First measured at 118.1 MB:
+  the music loops held every scratch buffer to their end and AU-FOLD / AU-REVERB! made a second buffer of the sound's length. Now
+  each scratch buffer is made at its first use and freed after its last, AU-FOLD folds in place and AU-REVERB! runs its combs and
+  allpasses in one pass per sample (the same float operations in the same order: all 51 sounds still bit for bit). M3a's figure, 89.5
+  MB, was taken 12 updates in, before any of this.
 - **A known difference, not compared:** SDL3 opens the device paused (`SDL_OpenAudioDeviceStream`, SDL_audio.h) and audio.c resumes it
   only in AUDIO-INIT-END, so the frozen page's `au_frames_mixed` starts after the bank; the Rust page's callbacks mix silence from
   `startAudio` on.
