@@ -22,7 +22,9 @@ use duel_data::Data;
 use duel_look::{draw_frame, FrameOut, Scene, SceneInputs};
 use duel_sim::cpu::Search;
 use duel_sim::flow;
+use duel_look::hud::menu::{MenuInput, INPUT_KEYS};
 use duel_sim::keys::Keys;
+use duel_sim::screens::ScreenInput;
 use duel_sim::state::Match;
 use std::collections::BTreeMap;
 use std::process::ExitCode;
@@ -315,6 +317,18 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     let (mut clock, mut vt) = (flow::PageClock::default(), 0.0f64); // (a page-dt scene's clock: pump F + 1 at vt (F + 1) x 16.666667)
     let paths = data.mesh_ids();
     let mesh_path = |id: f32| paths.iter().find(|r| r.0 == id as u32).map_or("?", |r| r.1.as_str());
+    // ruling M3b-R1 (the masking ruling): on SELECT the port leaves Hisagi's and Yamamoto's bodies and weapons undrawn (M4), so the
+    // key's draw records of those meshes (named by their owner: the kits' :body / :weapon / :intro-weapon) are dropped before the compare
+    let unported: Vec<String> = data.kits.kits.iter().filter(|(c, _)| *c == "hisagi" || *c == "yamamoto")
+        .flat_map(|(_, forms)| forms.values())
+        .flat_map(|k| {
+            let iw = k.intro_weapon.as_ref().and_then(|v| v.first()).and_then(|d| d.as_str()).map(str::to_string);
+            [Some(k.body.clone()), Some(k.weapon.clone()), iw].into_iter().flatten()
+        })
+        .map(|n| format!("{{:{}}}", n.to_uppercase()))
+        .collect();
+    let masked = |id: f32| unported.iter().any(|n| mesh_path(id).contains(n.as_str()));
+    let (mut masked_n, mut want_buf, mut fx_masked) = (0usize, Vec::<f32>::new(), 0u32);
     for f in 0..=last {
         let has_cmd = cmds.iter().any(|c| c.0 == f);
         m.cmds.extend(cmds.iter().filter(|c| c.0 == f).map(|c| c.1));
@@ -335,6 +349,7 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
         }
         keys.now_ms = (f + 1) as f64 * (50.0 / 3.0);
         sc.elapsed = if page_dt { clock.elapsed() } else { flow::raw_elapsed(m.frame_n + 1) };
+        sc.hud.mn.input = MenuInput { key: INPUT_KEYS.iter().any(|&k| keys.key_pressed(k)), ..MenuInput::default() };
         flow::frame(&mut m, &mut s, &mut keys, &mut sc, rdt);
         let d0 = crate::alloc_count::count();
         draw_frame(&mut sc, &mut m, rdt, &mut out);
@@ -373,7 +388,22 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
         if want("dq") {
             got_dq.clear();
             got_dq.extend(out.dq.iter().flatten());
-            let want_dq = &k.arrays[2];
+            let mut want_dq = &k.arrays[2];
+            if m.flow == duel_sim::components::Flow::Select {
+                // (and the unported fighter's own ink shadow: the *SHADOW-MESH* record DRAW-SHADOW makes right after one of his)
+                want_buf.clear();
+                let mut prev = false;
+                for r in want_dq.as_chunks::<32>().0 {
+                    let drop = masked(r[23]) || (prev && mesh_path(r[23]) == "*SHADOW-MESH*");
+                    prev = masked(r[23]);
+                    if drop {
+                        masked_n += 1;
+                    } else {
+                        want_buf.extend_from_slice(r);
+                    }
+                }
+                want_dq = &want_buf;
+            }
             if got_dq.len() != want_dq.len() {
                 cmp.fail(format!("{name} frame {f} dq: {} records, key {}", got_dq.len() / 32, want_dq.len() / 32));
             }
@@ -385,8 +415,14 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
             }
             cmp.floats(&name, f, "dq", &got_dq, want_dq);
         }
+        // (M3b-R1: on SELECT an unported fighter's look is M4's whole: his body's FX and flame records too, which no record names an
+        // owner of, so those streams of a frame with one on the plaza are not compared; the in-scope fighters' SELECT FX and flames are,
+        // in every other scene)
+        let unported_on = m.flow == duel_sim::components::Flow::Select
+            && [m.p1, m.p2].iter().any(|&e| m.fighter.get(e).and_then(|f| f.character).is_some_and(|c| !duel_sim::screens::ported(c)));
+        fx_masked += unported_on as u32;
         for (i, arr, v) in [(3, "fxa", &out.fxa), (4, "fxb", &out.fxb), (5, "ui", &out.ui), (6, "ft", &out.ft), (7, "hb", &out.hb), (8, "hk", &out.hk)] {
-            if want(arr) {
+            if want(arr) && !(unported_on && matches!(arr, "fxa" | "fxb" | "ft")) {
                 cmp.floats(&name, f, arr, v, &k.arrays[i]);
             }
         }
@@ -397,7 +433,12 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     }
     let worst: Vec<String> = cmp.worst.iter().map(|(a, e)| format!("{a} {e:.2e} ({} floats)", cmp.count[a])).collect();
     let per = if counted > 0 { allocs as f64 / counted as f64 } else { 0.0 };
-    let tail = format!("largest error: {}; {} floats; allocs {allocs} in {counted} frames after frame 0 ({per:.2} per frame; commandless frames), draw_frame allocs {draw_allocs} in {last} frames from frame 1", worst.join(", "), cmp.floats);
+    let mask = if masked_n > 0 {
+        format!("; {masked_n} SELECT dq records of Hisagi's / Yamamoto's meshes masked, fxa / fxb / ft not compared on {fx_masked} frames (M3b-R1)")
+    } else {
+        String::new()
+    };
+    let tail = format!("largest error: {}; {} floats{mask}; allocs {allocs} in {counted} frames after frame 0 ({per:.2} per frame; commandless frames), draw_frame allocs {draw_allocs} in {last} frames from frame 1", worst.join(", "), cmp.floats);
     match cmp.first {
         Some(e) => {
             println!("draw MISMATCH {e}");

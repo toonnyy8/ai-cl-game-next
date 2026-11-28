@@ -18,6 +18,8 @@
 //! frame after the renderer is ready has dt 0 (no backlog of the load is played); a stall is one frame with a big dt, which RUN-FRAME's
 //! 0.1 s clamp and RUN-FIXED-STEPS's 6-step cap bound. No `FixedUpdate`.
 use crate::input::Keyboard;
+use duel_look::hud::menu::{MenuInput, INPUT_KEYS};
+use duel_sim::screens::ScreenInput;
 use duel_data::Data;
 use duel_look::canvas::{ui_scale, ui_verts};
 use duel_look::{draw_frame, FrameOut, Scene, SceneInputs};
@@ -128,6 +130,8 @@ impl Game {
         }
         self.m.cmds.extend(self.pending.drain(..));
         self.sc.elapsed = self.clock.elapsed();
+        let key = INPUT_KEYS.iter().any(|&k| self.kb.keys.key_pressed(k));
+        self.sc.hud.mn.input = MenuInput { key, ..MenuInput::default() };
         flow::frame(&mut self.m, &mut self.s, &mut self.kb, &mut self.sc, rdt);
         draw_frame(&mut self.sc, &mut self.m, rdt, out);
         flow::frame_end(&mut self.m, &mut self.s);

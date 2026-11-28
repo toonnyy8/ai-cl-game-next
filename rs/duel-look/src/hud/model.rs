@@ -135,12 +135,12 @@ pub fn model_update<'d>(hd: &HudData<'d>, m: &HudModel, sides: &mut [Side<'d>; 2
 
 // ---------------------------------------------------------------- the look: colours and named animations (tuning.json)
 
-fn col(d: &Data, k: &str) -> [f32; 4] {
+pub(crate) fn col(d: &Data, k: &str) -> [f32; 4] {
     let v = d.tuning.get(k).and_then(|v| v.as_array()).unwrap_or_else(|| panic!("tuning {k}: a colour"));
     std::array::from_fn(|i| v[i].as_f64().unwrap() as f32)
 }
 
-fn f32s(d: &Data, k: &str) -> Vec<f32> {
+pub(crate) fn f32s(d: &Data, k: &str) -> Vec<f32> {
     d.tuning.get(k).and_then(|v| v.as_array()).unwrap_or_else(|| panic!("tuning {k}: a vector")).iter().map(|x| x.as_f64().unwrap() as f32).collect()
 }
 

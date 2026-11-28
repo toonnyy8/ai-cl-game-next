@@ -83,6 +83,10 @@ pub struct Hud<'d> {
     pub(crate) pz_m: [f32; 60],
     /// The first view path not ported yet this frame (the deck: Task 7).
     pub unported: Option<&'static str>,
+    /// The menus (lhud-menu*.lisp): their state, their tables (shared, so a view holds them while it draws) and their model.
+    pub mn: super::menu::Menu,
+    pub md: std::rc::Rc<super::menu_data::MenuData<'d>>,
+    pub ui: super::webui::Ui,
 }
 
 impl<'d> Hud<'d> {
@@ -140,6 +144,9 @@ impl<'d> Hud<'d> {
             pz_tr: Transitions::new(20, 0.0),
             pz_m: [0.0; 60],
             unported: None,
+            mn: super::menu::Menu::default(),
+            md: std::rc::Rc::new(super::menu_data::MenuData::new(d)),
+            ui: super::webui::Ui::default(),
         }
     }
 
@@ -212,11 +219,6 @@ impl<'d> Hud<'d> {
             self.ready(out);
             self.pause(out);
         }
-    }
-
-    /// port: lhud-menu-select.lisp LM-SELECT-SPOT for MENU-CAMERA (task 5: the menus' layout; until then the window's centre).
-    pub fn select_spot(&mut self) -> [i64; 2] {
-        [500, 500]
     }
 
     /// port: lhud-fx.lisp LHUD-CANVAS-GRADE! — the paused scene's desaturation for the composite (`*grade-desat*`), in a battle and

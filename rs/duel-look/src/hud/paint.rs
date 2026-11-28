@@ -258,6 +258,12 @@ impl Paint {
         r
     }
 
+    /// WITH-PAINT-BACK's flag set to ON for a caller whose scope spans its own methods (SELECT's back layer, menu_select.rs); the
+    /// flag before, which the caller puts back at the scope's end.
+    pub(crate) fn set_back(&mut self, on: bool) -> bool {
+        std::mem::replace(&mut self.back, on)
+    }
+
     /// port: paint.lisp PAINT-CLOCK-ADVANCE — the UI clock by this frame's unclamped dt (`*input*` [11]).
     pub fn clock_advance(&mut self, dt: f32) {
         self.ui_clock += dt;

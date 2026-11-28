@@ -36,8 +36,9 @@ pub struct Web<'d> {
     seen: [i64; 8],
     /// `*web-callout*`: the callout string last seen per side.
     callout: [Option<&'static str>; 2],
-    /// `*web-paused*`.
+    /// `*web-paused*`, and the screens' pause rows serial last written (`*pause-dirty*`).
     paused: bool,
+    pause_seen: u32,
     /// `*web-caption*`: the last title of a cinematic whose 2D layer is the HUD's.
     pub caption: Option<Bcap<'d>>,
     /// KEY-PROMPT's texts per side on the keyboard (:sp-keys :p-key :awaken-keys) from the default bindings (Task 8: the live ones).
@@ -65,7 +66,7 @@ impl<'d> Web<'d> {
             let n = |a: &str| bind_label(d, side, a);
             [format!("{} + {}", n("mod"), n("quick")), n("awaken"), format!("{} + {}", n("mod"), n("awaken"))]
         });
-        Web { refused: [0; 2], brk: [0; 2], seen: [0; 8], callout: [None; 2], paused: false, caption: None, keys }
+        Web { refused: [0; 2], brk: [0; 2], seen: [0; 8], callout: [None; 2], paused: false, pause_seen: 0, caption: None, keys }
     }
 
     /// port: WEBHUD-REFUSED! — SIDE's SP press was refused (feedback's :refused): bump its serial.
@@ -148,14 +149,19 @@ impl<'d> Web<'d> {
                 _ => 2,
             };
             if paused {
-                // port: WEBHUD-PAUSE — the rows (S10 + i, V18 of them, a new V19 serial) when the pause opens or a row changed, the
-                // cursor V17 (`*menu*`). task 5: flow.lisp PAUSE-ITEMS / `*pause-dirty*` / `*menu*` (the screens); until then the pause
-                // shows no rows and the cursor on the first.
-                if !self.paused {
-                    md.v[18] = 0;
+                // port: WEBHUD-PAUSE — the rows (S10 + i: flow.lisp PAUSE-ITEMS, V18 of them, a new V19 serial) when the pause opens or
+                // a row changed (`*pause-dirty*`: the screens' rows serial moved), the cursor V17 (`*menu*`)
+                if !self.paused || self.pause_seen != m.scr.pause_rows {
+                    self.pause_seen = m.scr.pause_rows;
+                    let mut keys = [duel_sim::screens::PauseKey::Resume; 5];
+                    let n = duel_sim::screens::pause_keys(m, &mut keys);
+                    for (i, &k) in keys[..n].iter().enumerate() {
+                        md.put_str(10 + i, duel_sim::screens::pause_label(m, k));
+                    }
+                    md.v[18] = n.min(20) as i64;
                     md.v[19] = (md.v[19] + 1) & 1023;
                 }
-                md.v[17] = 0;
+                md.v[17] = m.scr.menu;
             }
         }
         self.paused = paused;

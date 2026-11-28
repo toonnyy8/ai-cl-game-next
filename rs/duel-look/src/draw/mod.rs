@@ -174,8 +174,8 @@ pub fn draw_frame(sc: &mut Scene, m: &mut Match, rdt: f32, out: &mut FrameOut) {
         let pq = (alive(m.p1) && alive(m.p2)).then(|| (sc.drawn_pos(m, m.p1), sc.drawn_pos(m, m.p2)));
         crate::fx::vfx::aura_cap_update(&mut sc.fx.aura_cap, pq);
         sc.hud_canvas(m, out, cdt); // (the canvas part of HUD-DRAW: its HUD-DT is CINE-DT's)
-        // PAINT-CLOCK-ADVANCE (the frame's unclamped dt: `*input*` [11]), LHUD-DRAW (its LHUD-FRAME first), LHUD-CANVAS-GRADE!
-        // (LHUD-MENU-DRAW: the menus, Task 5)
+        // PAINT-CLOCK-ADVANCE (the frame's unclamped dt: `*input*` [11]), LHUD-DRAW (its LHUD-FRAME first), LHUD-CANVAS-GRADE!,
+        // LHUD-MENU-DRAW
         sc.hud.p.clock_advance(rdt);
         let i = sc.inputs;
         sc.hud.frame(i.width, i.height, i.density, i.safe_top, i.safe_bottom);
@@ -186,6 +186,7 @@ pub fn draw_frame(sc: &mut Scene, m: &mut Match, rdt: f32, out: &mut FrameOut) {
         if let Some(g) = sc.hud.canvas_grade(m.cine.is_some()) {
             sc.draw.post.grade_desat = g; // (draw.lisp zeroed it this frame: not a cinematic)
         }
+        sc.hud.menu_draw(out); // (LHUD-MENU-DRAW, after LHUD-DRAW's frame)
     }
     slow::end(sc, m);
     end_frame(sc, out);

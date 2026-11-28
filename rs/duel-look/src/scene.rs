@@ -415,11 +415,23 @@ impl LookSink for Scene<'_> {
         crate::fx::screen::screen_fx_update(&mut self.draw, &mut self.sounds, dt, self.cine.grade);
     }
 
-    /// port: flow.lisp FLOW-UPDATE's WEBHUD-SYNC — the battle HUD's model from the match (webhud.lisp), every frame.
+    /// port: flow.lisp FLOW-UPDATE's WEBUI-SYNC and WEBHUD-SYNC — the menus' and the battle HUD's models from the match (webui.lisp,
+    /// webhud.lisp), every frame.
     fn flow_sync(&mut self, m: &Match) {
         let portrait = self.inputs.height > self.inputs.width;
+        self.hud.ui.sync(m, portrait);
         if let Some(u) = self.hud.web.sync(&mut self.hud.model, m, self.cine.caption, portrait) {
             self.unported.get_or_insert(u);
+        }
+    }
+
+    /// port: flow.lisp FLOW-UPDATE's WEBUI-COMMANDS (the menus' queue, drained by its rule) and WEBHUD-COMMANDS (the pause rows'
+    /// pointer, LHUD-PAUSE-POINTER on last frame's hot boxes while the pause is up).
+    fn ui_commands(&mut self, m: &Match, out: &mut duel_sim::screens::UiCmds) {
+        self.hud.ui.take(crate::hud::webui::screen(m.flow), out);
+        if m.paused && m.flow == duel_sim::components::Flow::Battle {
+            let i = self.hud.mn.input;
+            out.n_pause = self.hud.pause_pointer(i.mouse, i.click, i.tap, &mut out.pause);
         }
     }
 

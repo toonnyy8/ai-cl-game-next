@@ -173,6 +173,7 @@ pub fn flow_update(m: &mut Match, s: &mut Search, input: &dyn crate::screens::Sc
     look.ui_commands(m, &mut c);
     crate::screens::ui_commands(m, s, &c);
     crate::screens::flow_screens(m, s, input);
+    look.frame(m); // (the screens' immediate looks, a cinematic's start among them, applied before the syncs read them: the Lisp makes them at once)
     look.flow_sync(m);
     m.scr.ui_press = 0;
 }
