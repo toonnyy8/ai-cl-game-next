@@ -184,6 +184,8 @@ pub struct Scene<'d> {
     /// brush.lisp `*glyphs*` (BRUSH-INIT) and hud.lisp `*words*` (the big words, newest first).
     pub glyphs: crate::canvas::Glyphs,
     pub words: Vec<crate::canvas::Word<'d>>,
+    /// The battle HUD (lhud-*.lisp) and its model (webhud.lisp).
+    pub hud: crate::hud::Hud<'d>,
     /// `look_unported`: the first look path this port does not have yet (the page stops the fight and shows it).
     pub unported: Option<&'static str>,
     /// The cameras not ported yet (the menus': M3b), kept apart from `unported` so a frame that reaches
@@ -210,6 +212,7 @@ impl<'d> Scene<'d> {
             cine_knobs: crate::cine::CineCamKnobs::new(data),
             glyphs: crate::canvas::Glyphs::new(data),
             words: Vec::with_capacity(crate::canvas::WORDS_MAX),
+            hud: crate::hud::Hud::new(data),
             unported: None,
             unported_camera: None,
         }
@@ -394,6 +397,14 @@ impl LookSink for Scene<'_> {
         self.apply_calls(m); // (the frame's debug commands' calls: made before GAME-FRAME in the Lisp)
         let dt = if m.paused || crate::draw::cine_held_p(m) { 0.0 } else { rdt };
         crate::fx::screen::screen_fx_update(&mut self.draw, &mut self.sounds, dt, self.cine.grade);
+    }
+
+    /// port: flow.lisp FLOW-UPDATE's WEBHUD-SYNC — the battle HUD's model from the match (webhud.lisp), every frame.
+    fn flow_sync(&mut self, m: &Match) {
+        let portrait = self.inputs.height > self.inputs.width;
+        if let Some(u) = self.hud.web.sync(&mut self.hud.model, m, self.cine.caption, portrait) {
+            self.unported.get_or_insert(u);
+        }
     }
 
     fn frame(&mut self, m: &mut Match) {

@@ -1,14 +1,25 @@
 //! The paint stream's engine layer (docs/duel/DUEL_LISP_HUD.md §4): what the Lisp HUD draws through, ported from engine/lisp/
 //! paint.lisp, paint-shapes.lisp, text.lisp, layout.lisp, tween.lisp and hot.lisp. `Paint` writes `FrameOut.hb` (or `hk` under
 //! `Paint::back`); `FrameOut::begin` empties both each frame (BEGIN-FRAME), `Paint::reset` is PAINT-RESET. Pure data, no clock: the
-//! UI clock, the density and reduced motion are the caller's inputs.
+//! UI clock, the density and reduced motion are the caller's inputs. On it, the battle HUD (lhud-*.lisp, webhud.lisp: `Hud`,
+//! battle.rs) and its model (`webhud::Web::sync`, called at FLOW-UPDATE's end).
+pub mod battle;
+pub mod clock;
+pub mod data;
+pub mod fx;
+pub mod geom;
 pub mod hot;
 pub mod layout;
+pub mod model;
+pub mod overlay;
+pub mod plate;
 pub mod paint;
 pub mod shapes;
 pub mod text;
 pub mod tween;
+pub mod webhud;
 
+pub use battle::Hud;
 pub use hot::Hot;
 pub use layout::Lay;
 pub use paint::{rgba, Font, Paint, Pen};

@@ -179,8 +179,8 @@ pub struct Paint {
     pub pat: [f32; 6],
     /// `*paint-opt*`: [0..3] the gradient axis, [4] the cut's AA mask, [5] 1 = fan from [6] [7].
     pub opt: [f32; 8],
-    /// WITH-PAINT-BACK: the emitters draw into `hk` (the back layer) instead of `hb`.
-    pub back: bool,
+    /// WITH-PAINT-BACK: the emitters draw into `hk` (the back layer) instead of `hb`; set only inside `with_back`.
+    back: bool,
     /// `pf_density()`: the device pixel ratio (the small-text weight is in device px). The caller sets it each frame.
     pub density: f32,
     /// paint.lisp `*ui-clock*`: seconds of real frame time (PAINT-CLOCK-ADVANCE).
@@ -246,6 +246,16 @@ impl Paint {
         };
         p.reset();
         p
+    }
+
+    /// port: paint-shapes.lisp WITH-PAINT-BACK — F's emitters draw into `hk` (the back layer); the stream is put back after,
+    /// whatever F did (a scope, as the Lisp's, so a forgotten reset cannot send the rest of a frame to `hk`).
+    pub fn with_back<R>(&mut self, f: impl FnOnce(&mut Paint) -> R) -> R {
+        let was = self.back;
+        self.back = true;
+        let r = f(self);
+        self.back = was;
+        r
     }
 
     /// port: paint.lisp PAINT-CLOCK-ADVANCE — the UI clock by this frame's unclamped dt (`*input*` [11]).

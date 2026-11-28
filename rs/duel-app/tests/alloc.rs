@@ -137,3 +137,64 @@ fn paint_engine_allocates_nothing() {
     assert_eq!(count() - n0, 0, "a paint frame allocated");
     assert!(!out.hb.is_empty());
 }
+
+/// M3b Task 3: the battle HUD (webhud's model, the HUD's systems and views) allocates nothing a frame, on debug 2519's busiest frame
+/// and more, forced into the model every frame after the sync (the model / view split): P1's combo with a new serial (the stamp
+/// restarts: mid-stamp every frame), P1's move name with a new serial and a scaled-SP mark, the Kikon prompt with its ring and a key
+/// cap, the intro card's name column restarted (phases 1 / 2 in turn), the finish, the pause with five rows (a new rows serial: split
+/// again) and its cursor moving, the paused grade. A VS CPU fight (debug 2505, human P1), 1280 x 720, frames 2-300 counted (the
+/// forcing starts at 60, its first frame not counted).
+#[test]
+fn hud_frames_allocate_nothing() {
+    use duel_look::{draw_frame, Scene};
+    use duel_sim::flow::{self, NoInput};
+    let data: &'static Data = Box::leak(Box::new(Data::embedded()));
+    let inputs = SceneInputs { width: 1280, height: 720, density: 1.0, msaa: 1, render_scale: 1.0, pixel_lights: 8, coarse: false, scene_scale_cap: 1.0, safe_top: 0.0, safe_bottom: 0.0 };
+    let mut m = duel_sim::state::Match::new(data);
+    flow::go_title(&mut m);
+    let mut s = duel_sim::cpu::Search::new();
+    let mut sc = Scene::new(data, inputs);
+    let mut out = FrameOut::default();
+    const ROWS: [&str; 5] = ["RESUME", "RESTART", "CHARACTER SELECT", "TITLE", "CAMERA  BEHIND"];
+    m.cmds.push_back(2505);
+    let (mut n, mut frames, mut grade) = (0u64, 0u64, 0.0f32);
+    for f in 1..=300u64 {
+        let a0 = count();
+        let rdt = flow::raw_dt(m.frame_n + 1);
+        assert!(flow::frame(&mut m, &mut s, &mut NoInput, &mut sc, rdt), "stopped: {:?}", m.unported);
+        if f >= 60 {
+            let md = &mut sc.hud.model;
+            let ser = (f % 1000) as i64 + 1;
+            (md.v[60], md.v[61], md.v[62], md.v[63]) = (12, 345, 850, ser);
+            md.put_str(2, "GETSUGA TENSHO");
+            (md.v[64], md.v[78]) = (ser, 700);
+            (md.v[2], md.v[3]) = (1, 30);
+            md.put_str(8, "SHIFT + J");
+            md.v[0] |= 4 | 32;
+            md.v[14] = 1 + (f % 2) as i64;
+            md.put_str(30, "KUROSAKI ICHIGO");
+            md.put_str(31, "ZANGETSU");
+            (md.v[15], md.v[16]) = (1, 0);
+            (md.v[17], md.v[18], md.v[19]) = ((f % 5) as i64, 5, ser);
+            for (i, r) in ROWS.iter().enumerate() {
+                md.put_str(10 + i, r);
+            }
+        }
+        draw_frame(&mut sc, &mut m, rdt, &mut out);
+        flow::frame_end(&mut m, &mut s);
+        assert!(sc.unported.is_none(), "{:?}", sc.unported);
+        if f == 1 {
+            m.log_on = false;
+            m.log.clear();
+        }
+        if f > 1 && f != 60 {
+            n += count() - a0;
+            frames += 1;
+        }
+        grade = out.p[8];
+    }
+    println!("hud frames: {n} allocations in {frames} frames, {} hb floats on the last, the paused grade {grade}", out.hb.len());
+    assert!(out.hb.len() > 16 * 2000, "the busiest frame drew");
+    assert!((grade - 0.9).abs() < 1e-6, "p[8]: the paused grade (grayscale .9 at the .5 s ease-out's end)");
+    assert_eq!(n, 0);
+}

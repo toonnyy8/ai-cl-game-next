@@ -108,6 +108,7 @@ pub fn frame(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput, look: &m
     // look: screen-fx-update (LookSink::frame_begin), onehand-frame (frame time: the drawer's, before the steps; not queued)
     look.frame_begin(m, rdt);
     flow_update(m, rdt);
+    look.flow_sync(m); // (FLOW-UPDATE's WEBUI-SYNC / WEBHUD-SYNC: the screens, Task 5's, run before it)
     crate::gate::gate_update(m, s);
     if sim_running_p(m) {
         advance_sim(m, s, rdt, input, look);

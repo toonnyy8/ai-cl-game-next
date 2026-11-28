@@ -269,3 +269,98 @@ units, clamp, anchors, splits, stacks, WRAP-LINES with kinsoku), `tween.rs` (twe
   `f_min(f_max(x, lo), hi)` with musl's fminf / fmaxf; `%paint-px` is the C `1 / sqrtf(fmaxf(fabsf(ad - bc), 1e-12f))`; the radial fan's
   cos / sin are doubles narrowed; every n-ary `+` / `*` folds left as written.
 - `duel_sim::math::atan2_d` (CL ATAN of two doubles) is new; nothing in the sim calls it.
+
+## 3. The battle HUD (Task 3)
+
+`rs/duel-look/src/hud/`: the Lisp battle HUD on Task 2's paint engine, ported by hand, each function naming its source. `data.rs`
+(lhud-data.lisp: the tables, read from tuning.json's `*LHUD-…*`, and their lookups), `model.rs` (lhud-model.lisp: the model, the per-side
+derived strings, the palette `Pal` and the named animations `Tweens` from tuning.json's `+C-…+` / `*LH…*`, the helpers), `geom.rs`
+(lhud-geom.lisp), `plate.rs`, `clock.rs`, `fx.rs` (the layer fades, the combo, the move name, the prompt, the touch ink), `overlay.rs` (the
+dimmed scene, the intro card, READY / 斬, the finish, the pause and its pointer), `battle.rs` (`Hud`: the state, LHUD-FRAME, LHUD-SYSTEMS,
+LHUD-DRAW, LHUD-CANVAS-GRADE!), `webhud.rs` (webhud.lisp's model writer, with the kits' HUD hooks). Host checks `rs/duel-look/tests/lhud.rs`;
+0 allocations: duel-app `tests/alloc.rs` `hud_frames_allocate_nothing`.
+
+### How a frame reaches the HUD
+
+- **The model is written at FLOW-UPDATE's end, read at HUD-DRAW.** WEBHUD-SYNC is FLOW-UPDATE's last form, before GATE-UPDATE and the
+  steps, every frame (turbo too). It is the new `LookSink::flow_sync(&Match)` hook (`duel-sim` look.rs, called by `flow::frame` right
+  after `flow_update`; default no-op, so the tools and the sim are unchanged). `Scene` implements it: `hud.web.sync(&mut hud.model, m,
+  cine.caption, portrait)`. Task 5 puts the screens (FLOW-SCREENS) before it, inside `flow_update`.
+- **WEBHUD-REFUSED! / WEBHUD-BREAK!** run in the sink's feedback pass (`fx/feedback.rs`, `:refused` with an SP command and `:sp-break`).
+- **HUD-DRAW's order in `draw_frame`** (unless turbo): AURA-CAP-UPDATE, the canvas part (`hud_canvas`), `Paint::clock_advance(rdt)` (the
+  frame's unclamped dt), `Hud::frame` (LHUD-FRAME: the layout, the density, the hot boxes), `Hud::draw` (LHUD-DRAW), then
+  LHUD-CANVAS-GRADE! into `post.grade_desat` (`p[8]`, the M3a carry: the paused scene's grayscale .9 on a .5 s ease-out, outside a
+  cinematic; checked by the alloc test, which ends on `p[8]` = 0.9). LHUD-MENU-DRAW is Task 5's.
+- The UI clock starts at 0 on frame 0 (startup runs no HUD-DRAW), as the key's.
+
+### Interfaces (what Tasks 4 / 5 / 7 call)
+
+- `Scene.hud: hud::Hud<'d>`: `p: Paint` (the engine), `hot: Hot`, `lay: Lay`, `model: HudModel` (`v: [i64; 200]` = `*hud-sent*`,
+  `s: [String; 64]` = `*hud-strs*`, `put_str`), `web: Web` (webhud's state; `sync`, `refused`, `brk`), `sides` (the derived strings),
+  `reduced` (`*reduced-motion*`: page get 7) and `insets_lr` (page get 5 / 6): **Task 7 sets these two** from its page values (LHUD-FRAME
+  asks the page only when the window size changed); `mouse` (Task 5's pointer).
+- `Hud::frame(w, h, dpr, safe_top, safe_bot)`, `Hud::draw(&mut FrameOut)`, `Hud::canvas_grade(cine) -> Option<f32>`. The brief's
+  `battle_draw(&mut Paint, &Match, &HudModel, &View)` became these methods: the views read only the model and their own state (never
+  `Match`), and need `&mut FrameOut` and the HUD's state.
+- `Hud::pause_pointer(mouse, pressed, tap, &mut [(cmd, arg); 5]) -> n`: LHUD-PAUSE-POINTER's commands (1 the cursor to a row, 2 confirm)
+  for **Task 5** to apply as WEBHUD-PAUSE-CMD / UI-PRESS-CMD, before the screens.
+- `Hud::touch_ink(&mut FrameOut)` (LHUD-FX) and `Hud::fx_update`'s ink adds are ported; **Task 7** draws the deck (lhud-deck.lisp: LHUD-DECK,
+  LHUD-DIAL, LHUD-RING, LHUD-PLATE-LINE, the clock tab, LHUD-DECK-UPDATE in the systems where `battle.rs` marks it) and WEBHUD-DECK. Until
+  then a deck frame (`*one-hand*` in portrait) reports `look_unported` ("the phone's deck"), and `sync` with `*one-hand*` reports the
+  deck's model.
+- **Task 5**: WEBHUD-PAUSE's rows come from flow.lisp PAUSE-ITEMS, `*pause-dirty*` and `*menu*` (V17), which the screens own. Until then
+  `sync` writes zero rows (a new V19 serial when the pause opens) and the cursor 0: the page's Esc pause shows 止 and the empty strip
+  instead of stopping (DIVERGENCES §2, temporary).
+- **Task 8**: the prompt's key cap reads `*P1-DEFAULT-BINDINGS*` / `*P2-…*` through BIND-LABEL (`Web::new`); the live bindings and
+  PAD-CONNECTED-P (no pads yet: the keyboard's labels) replace them.
+- `Paint::with_back(|p| …)` is WITH-PAINT-BACK's scope (`Paint::back` is private now); the hb / hk caps are `hud::paint::HB_FLOATS` /
+  `HK_FLOATS`, used by `FrameOut::default` too.
+
+### Kit hooks
+
+`webhud.rs` `webhud_tag`: ICHIGO-HUD-TAG (BUNSHIN x0..x3 by his live clones, counted over `m.hazard` without a list), ICHIGO-HUD-LABEL
+("BUNSHIN"), KEN-HUD-LABEL (the current kit's own meter name: KAIHO in the Shikai; the Bankai forms have none, so no tag). Kit meters inherit
+the base form's when empty (an empty `Meter` is NIL). Hisagi's / Yamamoto's hooks (HS-HUD-TAG, HS-BK-HUD-TAG, YAMA-BK-TAG, their meter
+labels) and Yamamoto's heat strip (LHUD-HEAT) report `look_unported` (M4). AT-STAKE's old-kit branch (KIKON-WORTH) is not ported: every
+kit in kits.json has `:core`.
+
+### Checks
+
+- **`duel-tools draw --check` on all 44 M3a scenes: equal, `hb` / `hk` included, bit for bit** (largest error 0 in every array;
+  52,143,984 `hb` floats; `hk` is empty in every one of them, as in the key). 0 allocations in every commandless frame and in `draw_frame`
+  on every frame from 1 (battle-2005's 7,124 frames and battle-2006's KESSA awakening and clone counts included).
+- **Host checks**: lhud-geom.lisp's 58 and lhud-charset.lisp's 5 (`tests/lhud.rs`; the charset test reads the frozen `duel/lisp/lhud-*.lisp`
+  tag forms, the port's own string literals in `src/hud/*.rs` instead of webhud / webui.lisp's, and the kits' texts from duel-data), plus one
+  check that an extracted animation is MAKE-TWEEN's output bit for bit.
+- **`hud_frames_allocate_nothing`**: debug 2519's busiest frame and more, forced into the model every frame after the sync: 0 allocations
+  in 298 frames.
+
+### Scenes: checked here and left
+
+- `duel-tools draw` now reads INDEX `all_cmds` and the scene's own `inputs_read`, and **refuses (exit 2) a scene with `devices`, `page`,
+  `view`, `focus` or `from_*`** (Task 1 review I-2). Every one of the 17 shell scenes has one of these, so none is checked here (no
+  frame-prefix exception):
+
+| Scene | Needs | Left for |
+|---|---|---|
+| `menus`, `controls`, `pause`, `results-0` / `-1` / `-2`, `sound` | keys (and the menus, the cut, the pause rows) | Task 5 |
+| `focus` | a key and a focus loss | Task 5 |
+| `settings-saved` | keys and saved settings | Tasks 5 / 8 |
+| `pad` | the pad | Task 8 |
+| `touch-menus`, `touch-fight`, `touch-fight-dpr`, `touch-hold`, `insets`, `rotate`, `reduced` | touches, page values, a viewport change, reduced motion | Task 7 |
+
+- What no key checks yet: `hk` (0 floats in every keyed scene: only the paint shapes' test card and the transparent scene fill it), the
+  pause view, `p[8]`, `with_back`, the touch ink and every portrait-with-deck path.
+
+### Findings
+
+- Everything matched on the first run, which says the engine layer (Task 2) is exact: no float trap of §2 fired.
+- **The model's strings are compared by content, not EQ** (`put_str` writes only when they differ; `model_update` remakes the derived
+  strings when the label, tag, roster or callout text changed). The derived strings are pure functions of them, so the views are the same.
+  One edge differs in principle: WEBHUD-SIDE re-sends a callout when the string object changed even with fewer frames left; two different
+  callout literals with equal text in a row would re-send in the Lisp and not here (no data does this).
+- The derived strings and the pause rows are written into `String`s reserved at load (64-96 bytes): a longer text grows one once.
+  The vertical name column keeps at most 24 words per line (`ov_w`), the tag at most 7 segments (`Segs`), as the Lisp's data needs.
+- `lhud-shapes.lisp` (debug 2509's shapes card), the card and its phase-1c rows (2518) and 2519's flame A/B are debug views: not ported.
+  `lhud-charset.lisp` is the bake's data (no runtime part): its check is `tests/lhud.rs`, there is no `charset.rs`.
+- `duel_sim::math::f_atan2` (atan2f) and `f_floor` (floorf) are new (the deck's angle, the touch ink's, F-FLOOR+).

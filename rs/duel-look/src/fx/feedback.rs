@@ -213,8 +213,13 @@ impl<'d> Scene<'d> {
                 impact_frame(&mut self.draw, "negative", 1.0);
                 self.announce("PARRY", None, [1.0, 0.55, 0.2, 1.0], 0.7, true, None);
             }
-            Event::Refused { e, .. } => self.sfx_on(m, "clang", e, 0.35, 1.6), // M3b: WEBHUD-REFUSED!
-            Event::SpBreak { .. } => {}                                          // M3b: WEBHUD-BREAK!
+            Event::Refused { e, cmd } => {
+                self.sfx_on(m, "clang", e, 0.35, 1.6);
+                if cmd == duel_sim::fighter::Cmd::Sp {
+                    self.hud.web.refused(m.fighter.get(e).expect("a fighter").side as usize); // (WEBHUD-REFUSED!: the HUD's cue)
+                }
+            }
+            Event::SpBreak { def, .. } => self.hud.web.brk(m.fighter.get(def).expect("a fighter").side as usize), // (WEBHUD-BREAK!)
             Event::Absorbed { def, x, y, z } => {
                 vfx_hit(&mut self.em(), x, y, z, "guard", 0.0, -1.0);
                 self.sfx_at("cut", x, y, z, 0.7, 1.0);

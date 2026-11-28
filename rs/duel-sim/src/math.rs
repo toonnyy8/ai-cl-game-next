@@ -118,6 +118,14 @@ pub fn pow_d(x: f64, y: f64) -> f64 {
 pub fn f_tan(a: f32) -> f32 {
     libm::tanf(a)
 }
+/// floorf (the look's `(ffi:c-inline (x) (:float) :float "floorf(#0)")`: lhud-model.lisp F-FLOOR+).
+pub fn f_floor(a: f32) -> f32 {
+    libm::floorf(a)
+}
+/// port: engine/lisp/package.lisp F-ATAN2 (atan2f).
+pub fn f_atan2(y: f32, x: f32) -> f32 {
+    libm::atan2f(y, x)
+}
 /// port: engine/lisp/package.lisp F-MOD (fmodf).
 pub fn f_mod(x: f32, y: f32) -> f32 {
     libm::fmodf(x, y)

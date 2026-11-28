@@ -273,10 +273,11 @@ fn font_and_stream_rule() {
     let white = [1.0; 4];
     p.rect(&mut out, 0.0, 0.0, 10.0, 10.0, white, None);
     assert_eq!(out.hb.len(), 4 * 3 * 16, "a rect: 4 fan triangles");
-    p.back = true;
-    p.rbox(&mut out, 5.0, 5.0, 4.0, 4.0, 1.0, 1.0, 0.0, white);
+    p.with_back(|p| p.rbox(&mut out, 5.0, 5.0, 4.0, 4.0, 1.0, 1.0, 0.0, white));
     assert_eq!(out.hk.len(), 6 * 16, "WITH-PAINT-BACK: the back layer");
-    p.back = false;
+    p.rect(&mut out, 0.0, 0.0, 10.0, 10.0, white, None);
+    assert_eq!((out.hk.len(), out.hb.len()), (6 * 16, 2 * 4 * 3 * 16), "after WITH-PAINT-BACK: the front stream again");
+    out.hb.truncate(4 * 3 * 16);
     // STREAM-ROOM-P: a shape that does not fit whole is skipped; one that fits exactly fills the stream
     out.hb.resize(HB_FLOATS - 5 * 16, 0.0);
     p.rbox(&mut out, 5.0, 5.0, 4.0, 4.0, 1.0, 1.0, 0.0, white);

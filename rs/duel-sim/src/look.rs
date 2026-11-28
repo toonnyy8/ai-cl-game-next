@@ -216,6 +216,9 @@ pub trait LookSink: CineLook {
     /// set already holds here, and the immediate calls they queued were made before it: a sink applies them first). RDT the frame's
     /// real seconds. The default does nothing.
     fn frame_begin(&mut self, _m: &mut Match, _rdt: f32) {}
+    /// FLOW-UPDATE's end (flow.lisp: WEBUI-SYNC, WEBHUD-SYNC, after the screens): the look side reads the match into its model (the
+    /// battle HUD's), every frame, turbo included, before GATE-UPDATE and the steps. The default does nothing.
+    fn flow_sync(&mut self, _m: &Match) {}
     /// Before the draw, after the frame's steps: the immediate calls still queued (a debug command's, a frame that ran no step: the
     /// Lisp made them at once, before this frame's draw) applied and removed; the EMITs stay for the next step's FEEDBACK-SYSTEM. The
     /// default drops the calls.

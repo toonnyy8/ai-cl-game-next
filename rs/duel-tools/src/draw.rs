@@ -5,8 +5,11 @@
 //! frame is the game loop's three calls: `flow::frame` (dt `raw_dt` of the next pump), `duel_look::draw_frame`, `flow::frame_end`.
 //! Key frame F is pump F + 1. dt: `raw_dt` of the pump, or for a scene whose INDEX entry says `"dt": "page"` the frozen page's clock
 //! (`flow::PageClock` at vt = (F + 1) x 16.666667 ms, as stubs-draw.c DRAW_DT=page feeds the native image). The menus' camera
-//! (M3b) on an unkeyed frame (a page-dt scene's title) is not a stop. `--arrays`: the arrays compared (default `fu,p,dq,fxa,fxb,ui,ft,rng`; `hb` / `hk` are M3b's and never
-//! compared here). Nothing is masked: every float of a compared array is compared (Task 7 removed the last test-only mask).
+//! (M3b) on an unkeyed frame (a page-dt scene's title) is not a stop. `--arrays`: the arrays compared (default every one:
+//! `fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng`). Nothing is masked: every float of a compared array is compared (Task 7 removed the last
+//! test-only mask). The commands are INDEX `all_cmds` (a script's too), the fixed inputs the scene's own `inputs_read`; a scene that
+//! needs a device, page values, a focus loss, a viewport change or a script/looks source (`devices`, `page`, `view`, `focus`,
+//! `from_*`) is refused (exit 2) until the task that drives it (M3B_NOTES §3).
 //! Tolerance: `|a - b| <= 1e-5 max(1, |b|)` per float (`--exact`: bit for bit); a record count, a stream length, a mesh id and the RNG
 //! state exactly.
 //! Prints `draw OK <scene> <frames>` (exit 0) or the first mismatch (scene, frame, array, index, both values; exit 1), a line with
@@ -23,7 +26,7 @@ use duel_sim::state::Match;
 use std::collections::BTreeMap;
 use std::process::ExitCode;
 
-pub const USAGE: &str = "duel-tools draw --check FILE.bin [--arrays fu,p,dq,fxa,fxb,ui,ft,rng] [--frames A-B] [--exact] [--data DIR]";
+pub const USAGE: &str = "duel-tools draw --check FILE.bin [--arrays fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng] [--frames A-B] [--exact] [--data DIR]";
 const ARRAYS: [&str; 9] = ["fu", "p", "dq", "fxa", "fxb", "ui", "ft", "hb", "hk"];
 
 /// One keyed frame of the key: its number, `*tick*`, the RNG state and the nine arrays.
@@ -78,7 +81,7 @@ struct Opts {
 }
 
 fn parse_args(a: &[String]) -> Result<Opts, String> {
-    let mut o = Opts { file: String::new(), arrays: "fu,p,dq,fxa,fxb,ui,ft,rng".split(',').map(String::from).collect(), frames: None, data: None, exact: false };
+    let mut o = Opts { file: String::new(), arrays: "fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng".split(',').map(String::from).collect(), frames: None, data: None, exact: false };
     let mut it = a.iter();
     let list = |v: Option<&String>| -> Result<Vec<String>, String> { Ok(v.ok_or("a flag without its value")?.split(',').filter(|s| !s.is_empty()).map(String::from).collect()) };
     while let Some(x) = it.next() {
@@ -99,8 +102,8 @@ fn parse_args(a: &[String]) -> Result<Opts, String> {
         return Err("--check FILE is required".into());
     }
     for x in &o.arrays {
-        if !(ARRAYS[..7].contains(&x.as_str()) || x == "rng") {
-            return Err(format!("--arrays: {x} (one of fu p dq fxa fxb ui ft rng; hb / hk are M3b's)"));
+        if !(ARRAYS.contains(&x.as_str()) || x == "rng") {
+            return Err(format!("--arrays: {x} (one of fu p dq fxa fxb ui ft hb hk rng)"));
         }
     }
     Ok(o)
@@ -110,45 +113,61 @@ fn parse_args(a: &[String]) -> Result<Opts, String> {
 /// the stub's `raw_dt`, or (`"dt": "page"`, stubs-draw.c DRAW_DT=page) the frozen page's whole-ms clock (`flow::PageClock`).
 type SceneEntry = (String, Vec<(u32, i64)>, SceneInputs, bool, bool);
 
-/// The scene's INDEX.json entry.
-fn scene_entry(file: &str) -> Result<SceneEntry, String> {
+/// Why a scene cannot be driven yet (exit 2): the INDEX fields that need a driver no task has built (M3B_NOTES §3).
+const UNDRIVEN: [(&str, &str); 6] = [
+    ("devices", "scripted devices (keys: Task 5, touch: Task 7, pad: Task 8)"),
+    ("page", "page values (Task 7 / 8)"),
+    ("view", "a viewport change (Task 7)"),
+    ("focus", "a focus loss (Task 5)"),
+    ("from_script", "a run.mjs script's steps (Tasks 5 / 7)"),
+    ("from_looks", "the looks gate's steps (Task 5)"),
+];
+
+/// The scene's INDEX.json entry. Err(Ok(msg)): a scene this tool cannot drive yet (exit 2); Err(Err(msg)): a bad key.
+fn scene_entry(file: &str) -> Result<SceneEntry, Result<String, String>> {
     let p = std::path::Path::new(file);
-    let name = p.file_stem().and_then(|s| s.to_str()).ok_or("FILE has no name")?.to_string();
+    let name = p.file_stem().and_then(|s| s.to_str()).ok_or(Err("FILE has no name".to_string()))?.to_string();
     let ix = p.with_file_name("INDEX.json");
-    let j: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&ix).map_err(|e| format!("{}: {e}", ix.display()))?).map_err(|e| e.to_string())?;
-    let sc = j["scenes"].as_array().and_then(|v| v.iter().find(|s| s["name"] == name.as_str())).ok_or(format!("INDEX.json: no scene {name}"))?;
-    let cmds = sc["cmds"]
+    let j: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&ix).map_err(|e| Err(format!("{}: {e}", ix.display())))?).map_err(|e| Err(e.to_string()))?;
+    let sc = j["scenes"].as_array().and_then(|v| v.iter().find(|s| s["name"] == name.as_str())).ok_or(Err(format!("INDEX.json: no scene {name}")))?;
+    let bad = |s: &str| Err(format!("INDEX.json {name}: {s}"));
+    for (k, why) in UNDRIVEN {
+        if sc.get(k).is_some_and(|v| !v.is_null()) {
+            return Err(Ok(format!("{name}: needs {why}; no driver yet (INDEX `{k}`)")));
+        }
+    }
+    let cmds = sc["all_cmds"]
         .as_array()
-        .ok_or("cmds")?
+        .ok_or(bad("all_cmds"))?
         .iter()
-        .map(|c| match c.as_array() {
-            Some(fc) => (fc[0].as_u64().unwrap() as u32, fc[1].as_i64().unwrap()),
-            None => (0, c.as_i64().unwrap()),
-        })
-        .collect();
+        .map(|c| Some((c.get(0)?.as_u64()? as u32, c.get(1)?.as_i64()?)))
+        .collect::<Option<Vec<_>>>()
+        .ok_or(bad("all_cmds: [frame, command] pairs"))?;
     let vp = &sc["viewport"];
-    let read = j["fixed_inputs"]["read_from_image"][0].as_str().ok_or("INDEX.json fixed_inputs.read_from_image")?;
+    let read = sc["inputs_read"].get(0).and_then(|v| v.as_str()).ok_or(bad("inputs_read"))?;
     let w: Vec<&str> = read.split(' ').collect(); // "render-scale 1.0 pixel-lights 8 scene-scale-cap 1.0 msaa 1 coarse NIL one-hand NIL"
-    let val = |k: &str| w.iter().position(|x| *x == k).map(|i| w[i + 1]).ok_or(format!("fixed input {k}"));
+    let val = |k: &str| w.iter().position(|x| *x == k).map(|i| w[i + 1]).ok_or(bad(&format!("inputs_read: {k}")));
+    let num = |k: &str| -> Result<f32, Result<String, String>> { val(k)?.parse().map_err(|_| bad(&format!("inputs_read: {k}"))) };
     let inputs = SceneInputs {
-        width: vp[0].as_u64().ok_or("viewport")? as u32,
-        height: vp[1].as_u64().ok_or("viewport")? as u32,
-        density: vp[2].as_f64().ok_or("viewport")? as f32,
-        msaa: val("msaa")?.parse().map_err(|_| "msaa")?,
-        render_scale: val("render-scale")?.parse().map_err(|_| "render-scale")?,
-        pixel_lights: val("pixel-lights")?.parse().map_err(|_| "pixel-lights")?,
-        coarse: val("coarse")? != "NIL", // (read by nothing in M3a, as density: the touch deck's, M3b)
-        scene_scale_cap: val("scene-scale-cap")?.parse().map_err(|_| "scene-scale-cap")?,
-        // INDEX fixed_inputs.page: "pf_page_get 0 for every key", so the safe-area insets (+PG-SAFE-TOP+ / -BOTTOM+) are 0
-        safe_top: if j["fixed_inputs"]["page"].as_str().is_some_and(|s| s.starts_with("pf_page_get 0")) { 0.0 } else { return Err("INDEX fixed_inputs.page: not pf_page_get 0".into()) },
+        width: vp[0].as_u64().ok_or(bad("viewport"))? as u32,
+        height: vp[1].as_u64().ok_or(bad("viewport"))? as u32,
+        density: vp[2].as_f64().ok_or(bad("viewport"))? as f32,
+        msaa: num("msaa")? as u32,
+        render_scale: num("render-scale")?,
+        pixel_lights: num("pixel-lights")? as u32,
+        coarse: val("coarse")? != "NIL",
+        scene_scale_cap: num("scene-scale-cap")?,
+        // no `page`: pf_page_get answers 0 (INDEX fixed_inputs.page), so the safe-area insets (+PG-SAFE-TOP+ / -BOTTOM+) are 0
+        safe_top: 0.0,
         safe_bottom: 0.0,
     };
     let page_dt = match sc["dt"].as_str() {
         None | Some("raw") => false,
         Some("page") => true,
-        Some(x) => return Err(format!("INDEX.json {name}: dt {x} (raw or page)")),
+        Some(x) => return Err(bad(&format!("dt {x} (raw or page)"))),
     };
-    Ok((name, cmds, inputs, val("one-hand")? != "NIL", page_dt))
+    let one_hand = val("one-hand")? != "NIL";
+    Ok((name, cmds, inputs, one_hand, page_dt))
 }
 
 fn close(a: f32, b: f32, exact: bool) -> (bool, f64) {
@@ -187,7 +206,7 @@ impl Cmp {
                 }
                 if std::env::var_os("DRAW_DUMP").is_some() {
                     // (debugging: the whole record / vertex around the first mismatch, ours then the key's)
-                    let st = match arr { "dq" => 32, "fu" | "p" => 16, "ui" => 8, _ => 9 };
+                    let st = match arr { "dq" => 32, "fu" | "p" | "hb" | "hk" => 16, "ui" => 8, _ => 9 };
                     let o = i / st * st;
                     eprintln!("{arr} [{o}..]: {:?}\n   key: {:?}", &got[o..(o + st).min(got.len())], &want[o..(o + st).min(want.len())]);
                 }
@@ -225,7 +244,14 @@ pub fn draw_cmd(args: &[String]) -> ExitCode {
 }
 
 fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
-    let (name, cmds, inputs, one_hand, page_dt) = scene_entry(&o.file)?;
+    let (name, cmds, inputs, one_hand, page_dt) = match scene_entry(&o.file) {
+        Ok(e) => e,
+        Err(Ok(why)) => {
+            println!("draw REFUSED {why}");
+            return Ok(2);
+        }
+        Err(Err(e)) => return Err(e),
+    };
     let (w, h, key) = read_key(&o.file)?;
     if (w, h) != (inputs.width, inputs.height) {
         return Err(format!("{name}: the key's viewport {w}x{h} is not INDEX's {}x{}", inputs.width, inputs.height));
@@ -308,7 +334,7 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
             }
             cmp.floats(&name, f, "dq", &got_dq, want_dq);
         }
-        for (i, arr, v) in [(3, "fxa", &out.fxa), (4, "fxb", &out.fxb), (5, "ui", &out.ui), (6, "ft", &out.ft)] {
+        for (i, arr, v) in [(3, "fxa", &out.fxa), (4, "fxb", &out.fxb), (5, "ui", &out.ui), (6, "ft", &out.ft), (7, "hb", &out.hb), (8, "hk", &out.hk)] {
             if want(arr) {
                 cmp.floats(&name, f, arr, v, &k.arrays[i]);
             }

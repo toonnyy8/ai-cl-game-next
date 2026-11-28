@@ -1,14 +1,15 @@
 //! The picture against the draw key (docs/bevy/M3A_NOTES.md §5-§8): `duel-tools draw --check` on the quiet, slowmo, forms, portrait
-//! cinematic and battle scenes, every array but `hb` / `hk` (M3b), the cosmetic RNG's state on every keyed frame. Each fails when the key is
-//! missing (`$ORACLE`, else `build/oracle`); none skips.
+//! cinematic and battle scenes, every array (`hb` / `hk`, the battle HUD, since M3b Task 3), the cosmetic RNG's state on every keyed
+//! frame. Each fails when the key is missing (`$ORACLE`, else `build/oracle`); none skips.
 use std::process::Command;
 
 fn oracle() -> String {
     std::env::var("ORACLE").unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../build/oracle").into())
 }
 
-/// The arrays every scene here compares (R11's `cosrng_draw_order`: `rng`; `ui`, the canvas words, since Task 8).
-const ARRAYS: &str = "fu,p,dq,fxa,fxb,ui,ft,rng";
+/// The arrays every scene here compares (R11's `cosrng_draw_order`: `rng`; `ui`, the canvas words, since Task 8; `hb` / `hk`, the
+/// battle HUD, since M3b Task 3).
+const ARRAYS: &str = "fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng";
 
 /// Runs `draw --check` on SCENE (bit for bit but one scene: below); asserts `draw OK` and 0 allocations a frame after frame 0.
 fn check(scene: &str) {
@@ -104,5 +105,19 @@ fn battles_match() {
 fn page_dt_scenes_match() {
     for s in ["page-nozarashi", "page-ko", "page-turbo-ik"] {
         check(s);
+    }
+}
+
+/// M3b Task 3 (Task 1 review I-2): a scene that needs a driver no task has built yet (scripted devices, page values, a viewport change,
+/// a focus loss, a script's steps) is refused with exit 2, never run silently without it.
+#[test]
+fn undriven_scenes_are_refused() {
+    for scene in ["pause", "touch-fight", "rotate", "reduced"] {
+        let file = format!("{}/draw/{scene}.bin", oracle());
+        assert!(std::path::Path::new(&file).exists(), "{file}: missing (set ORACLE)");
+        let o = Command::new(env!("CARGO_BIN_EXE_duel-tools")).args(["draw", "--check", &file]).output().unwrap();
+        let out = String::from_utf8_lossy(&o.stdout);
+        assert_eq!(o.status.code(), Some(2), "{scene}: {out}");
+        assert!(out.starts_with(&format!("draw REFUSED {scene}: needs ")), "{scene}: {out}");
     }
 }

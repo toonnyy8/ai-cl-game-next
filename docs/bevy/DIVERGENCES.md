@@ -38,6 +38,7 @@ trace reaches today. Fix each before the milestone that reaches it.
 | `core_sim::core_next_as` | any length of `:as-by-press` | widens on the stack, up to 16 entries, and panics past that | a kit with more than 16 |
 | `components::Few` (a runtime HITWIN's volumes / flags, an ICC's queued presses / replays, the clone lists; M2 Task 10) | lists of any length | inline, panics past 2 volumes, 4 flags, 4 presses, 16 clones, 16 queued replays. The Lisp's own bounds: the data has <= 1 volume and <= 3 flags after ECHO-HITWIN; `*clone-max*` is 3, about 8 clone hazards with the charging and fading ones; `rq` <= lag + 1 = 9; `queued` is never pushed | a data window with more volumes or flags; more than 16 clones of one fighter; more than 16 queued replays (a `*clone-replay-lags*` entry above 15); the gate's most: 3 clones, 1 queued replay |
 | `fighter/moves.rs` `HookFn::Cine` | a cinematic name in a hook slot | `unreachable!` | none in the data |
+| `hud/webhud.rs` WEBHUD-PAUSE (M3b Task 3; **temporary**, Task 5 removes it) | the pause rows are flow.lisp PAUSE-ITEMS, re-sent on `*pause-dirty*`, the cursor `*menu*` | zero rows (a new V19 serial when the pause opens), the cursor 0: the Esc pause shows 止 and an empty strip | the page's Esc pause; no draw-key scene before Task 5 |
 
 ## 3. The native key against the frozen wasm page
 
