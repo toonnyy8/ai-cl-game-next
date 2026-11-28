@@ -4,7 +4,7 @@
 //! The scene's commands, viewport and fixed inputs come from FILE's INDEX.json (same directory, entry named by FILE's stem). Each
 //! frame is the game loop's three calls: `flow::frame` (dt `raw_dt` of the next pump), `duel_look::draw_frame`, `flow::frame_end`.
 //! Key frame F is pump F + 1. dt: `raw_dt` of the pump, or for a scene whose INDEX entry says `"dt": "page"` the frozen page's clock
-//! (`flow::PageClock` at vt = (F + 1) x 16.666667 ms, as stubs-draw.c DRAW_DT=page feeds the native image). `--arrays`: the arrays compared (default every one:
+//! (`flow::PageClock::after_startup` at vt = (F + 2) x 16.666667 ms, as stubs-draw.c DRAW_DT=page feeds the native image). `--arrays`: the arrays compared (default every one:
 //! `fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng`). Nothing is masked: every float of a compared array is compared (Task 7 removed the last
 //! test-only mask). The commands are INDEX `all_cmds` (a script's too), the fixed inputs the scene's own `inputs_read` (each entry: the
 //! fixed ones must agree, and the run's own start and end readings must be INDEX's); the devices (keys, fingers, focus losses, page
@@ -362,7 +362,8 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     let mut cmp = Cmp { first: None, worst: BTreeMap::new(), floats: 0, count: BTreeMap::new(), exact: o.exact, masked_fx: 0 };
     let (mut allocs, mut counted, mut compared, mut ki, mut draw_allocs) = (0u64, 0u64, 0u32, 0usize, 0u64);
     let mut got_dq: Vec<f32> = Vec::new();
-    let (mut clock, mut vt) = (flow::PageClock::default(), 0.0f64); // (a page-dt scene's clock: pump F + 1 at vt (F + 1) x 16.666667)
+    // (a page-dt scene's clock: the page's startup takes the clock's first browser frame, so key frame F is at vt (F + 2) x 16.666667)
+    let (mut clock, mut vt) = (flow::PageClock::after_startup(flow::PAGE_FRAME_MS), flow::PAGE_FRAME_MS);
     let paths = data.mesh_ids();
     let mesh_path = |id: f32| paths.iter().find(|r| r.0 == id as u32).map_or("?", |r| r.1.as_str());
     // ruling M3b-R1 (the masking ruling): on SELECT the port leaves Hisagi's and Yamamoto's bodies and weapons undrawn (M4), so the

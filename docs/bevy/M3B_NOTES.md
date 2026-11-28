@@ -1160,7 +1160,8 @@ Under 0.98:
   coarse) is equal bit for bit (§9a), so the deck itself is ported.
 - Not chased: the bridge is Task 8's file.
 
-**The cosmetic RNG's content: a new finding (frozen page against the native key; the Rust page equals the key).**
+**The cosmetic RNG's content: a new finding (frozen page against the native key; the Rust page equals the key).** Resolved 2026-11-29, below ("The chase"): the key's page clock
+started one frame early; the text here is the finding as first written.
 - What differs:
   - the speed lines (a different radial pattern, not a rotated one);
   - the debris rocks and sparks;
@@ -1207,9 +1208,56 @@ Under 0.98:
   scene recorded at MSAA 4.
 - Carried to the lead: no Rust change, since the port agrees with its key.
 
+**The chase (2026-11-29): two causes, both fixed.** Evidence in `.superpowers/sdd/2026-11-28-m3b-shell/task-10-rng-chase.md`.
+
+1. **The page clock started one frame early (the RNG, the shake, nozarashi-026's pose, the title orbit).**
+   - Under run.mjs the frozen page's whole startup, `pf_init` with it (platform.c: `pf_t0 = pf_tprev = now`), runs in the virtual
+     clock's first browser frame. Its first RUN-FRAME is the second browser frame's: dt 16 ms, ELAPSED-TIME from `pf_t0`. A step at
+     virtual T s lands in frame `floor(T x 1000 / 16.666667) - 1`: cine-ken's 4.0 s command in frame 238.
+   - The key's page scenes (stubs-draw.c `DRAW_DT=page`) and the `?stills` boot ran a title frame more, the first at dt 0, and the
+     command in frame 239. That frame takes draws from the cosmetic stream, so every later `rnd01` value was another one; the
+     cinematics sat a frame apart (DIVERGENCES §3's nozarashi-026) and the title's orbit 17 ms (Task 9b's carry).
+   - Measured with an instrumented scratch copy of the frozen page (a log line per RUN-FRAME; its stills byte-identical to the
+     frozen ones): the native image on the page's schedule equals the page's (tick, dt, `rng_state`) at 661 of 661 frames (cine-ken)
+     and 491 of 491 (cvc-ik, keys and turbo). MSAA, a page-only `rnd01` caller (there is none) and native-vs-wasm floats in an
+     emission count are ruled out by that equality.
+   - Fixed: `PageClock::after_startup` (flow.rs), `Game::refresh`'s catch-up (`raf - 1` frames), and **the three page scenes
+     re-recorded on the page's schedule** (stubs-draw.c's `DRAW_DT=page`: first pump at vt 33.33, `prev` and the ELAPSED-TIME origin
+     at 17 ms; draw-scenes.json: commands and keyed frames one earlier; gen.py's `au_expected`; `duel-tools draw`'s clock). A full
+     `gen.py draw` with the new stub: the other 58 scenes' `.bin` / `.au` / `.vpad` and meshes.json byte-identical, pins updated
+     (docs/bevy/oracle-index.json `page_clock_note`). The new page-nozarashi key holds the instrumented frozen page's `rng_state` at
+     92 of 92 keyed frames (0 of 92 before).
+2. **CL `MOD` of singles: x87 in the key, wasm on the page (the shard spikes after a few hits).**
+   - With the RNG equal, four w stills still differed (cvc-ik w1-0 0.949, w2-0 0.916, w3-0 0.877, cvc-ii w1-0 0.981). A hash of
+     each array per frame on both pages: `fu`, `p`, `dq` and `fxa` equal at 496 of 496 frames, `ft` different in 53. At the first
+     (frame 385) one block of 408 vertices differs: a hit stamp's fan, its seed lane 3.8600006 on the frozen page and 3.8600016 on
+     the Rust page and in the key.
+   - STAMP's seed is `(mod (+ seed 7.31) 40.0)`. ECL's `ecl_floor2` returns `p*n - q*n`: the native libecl (x87) keeps both
+     products in the 64-bit mantissa and rounds once, the wasm libecl rounds each to a single first. They part at the first wrap
+     past 40, the 6th stamp; the two forms give the two observed seeds exactly, and the next two (11.17, 18.48) too. The spikes are
+     hashed from the seed, so they are other spikes.
+   - Fixed: `cl::mod_f32` takes the page's form in a wasm build and the key's in a native one (DIVERGENCES §3, ruling R26: the
+     page is the truth; the host ECL cannot record the wasm form). Its callers are looks only (the stamps' and splashes' seeds,
+     KEN-FOREST's petals).
+
+SSIM, Task 10 → after both (release build, `stills.py cvc-ii cvc-ik cine-ken cine-ko cine-ichigo fx-a menus --twice`: 47 stills,
+all byte-identical twice, **every one at the ~2,008 px edge residue** but menus select-1 / select-2, M4):
+
+| still | Task 10 | now |
+|---|---|---|
+| cvc-ii w0-0, w1-0, w1-1, w2-0, w3-0 | 0.3789, 0.2441, 0.9468, 0.3625, 0.8867 | 0.9996, 0.9987, 0.9995, 0.9998, 0.9995 |
+| cvc-ik w0-0, w1-0, w1-1, w2-0, w3-0 | 0.4228, 0.2426, 0.8665, 0.3923, 0.2446 | 0.9996, 0.9998, 0.9994, 0.9989, 0.9990 |
+| cine-ken ken-nozarashi-026, ken-bankai-080 | 0.8277, 0.9593 | 0.9992, 0.9999 |
+| cine-ichigo ichigo-awaken-110 | 0.9520 | 0.9998 |
+| fx-a smear-a, smear-b, meteor, guard-break, sig, sp2 | 0.8641, 0.9718, 0.9920, 0.9822, 0.9839, 0.9848 | 0.9992-0.9995 |
+| menus title, mode, settings, controls | 0.9982-0.9991 | 1.0000 |
+| cine-ko (5 stills) | 0.9993-0.9999 | 0.9998-1.0000 |
+
+Not re-rendered: mobile (Task 8's coarse pointer and M4).
+
 **Left for others:**
 - Task 8: the coarse pointer (6 mobile stills); the prompt's key caps are equal in every still here.
-- Task 9b: the title orbit's clock origin (menus 0.998).
+- Task 9b: the title orbit's clock origin (menus 0.998). Closed by the chase above (ELAPSED-TIME from `pf_t0`: menus 1.0000).
 - M4: 6 stills, and 3 scenarios skipped.
 
 The sheets are in build/port/stills/ (`<scene>-<still>.png`: Lisp | Rust | diff x4; stills.tsv).
