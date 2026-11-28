@@ -94,7 +94,7 @@ impl Mixer {
             let mut live = true;
             let gl = v.gl * self.vol[1 + v.bus];
             let gr = v.gr * self.vol[1 + v.bus];
-            for o in out.chunks_exact_mut(2) {
+            for o in out.as_chunks_mut::<2>().0 {
                 if pos >= n as f64 {
                     if !v.looped {
                         live = false;
@@ -128,7 +128,7 @@ impl Mixer {
             }
         }
         // master gain + peak limiter: instant attack to 0.9, ~100 ms release
-        for o in out.chunks_exact_mut(2) {
+        for o in out.as_chunks_mut::<2>().0 {
             let (l, r) = (o[0] * self.vol[0], o[1] * self.vol[0]);
             let pk = l.abs().max(r.abs()) * self.lim;
             if pk > 0.9 {
@@ -189,7 +189,7 @@ impl Mixer {
             bus,
             id: (((self.serial & 0xFFFFF) << 5) | k as u32) as i32,
             pos: 0.0,
-            step: (if pitch < 0.05 { 0.05 } else if pitch > 8.0 { 8.0 } else { pitch }) as f64,
+            step: pitch.clamp(0.05, 8.0) as f64,
             g: gain,
             gl: gain * if pan > 0.0 { 1.0 - pan } else { 1.0 },
             gr: gain * if pan < 0.0 { 1.0 + pan } else { 1.0 },

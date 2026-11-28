@@ -2,6 +2,7 @@
 //! `au_rand`. Every function is the Lisp's float order: multi-argument `*` / `+` fold left, CL evaluates arguments left to right
 //! (so the noise draws keep their order), and the C math is musl's (`duel_sim::cl::expf` / `musl_powf`: the `libm` crate's differ;
 //! `sinf` / `tanf` / `tanhf` / `floorf` are the crate's, equal to musl's). Buffers are `Vec<f32>` (AU-BUF's f32vec).
+#![allow(clippy::approx_constant)] // (the Lisp's literals: 6.2831855, 3.1415927)
 use duel_sim::cl::{expf, musl_powf, round_f32};
 use duel_sim::math::{f_abs, f_max, f_min};
 
@@ -407,6 +408,7 @@ pub fn shaku(r: &mut AuRng, b: &mut [f32], at: f32, dur: f32, freq: f32, gain: f
     mix(b, &tone, at, gain);
 }
 
+#[allow(clippy::too_many_arguments)] // (AU-SAWS!'s own)
 /// AU-SAWS!: a detuned saw pad over FREQS (A 0.3, R 0.6 by default).
 pub fn saws(r: &mut AuRng, b: &mut [f32], at: f32, dur: f32, freqs: &[f32], gain: f32, a: f32, rel: f32) {
     let (d, g) = (dur, gain / freqs.len() as f32);

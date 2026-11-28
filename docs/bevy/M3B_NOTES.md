@@ -575,6 +575,7 @@ equals the key's PCM bit for bit, and the game's frames make the key's call stre
 |---|---|
 | `rs/duel-look/src/audio/synth.rs` | audio.lisp's toolkit: engine.h `au_rand` (`AuRng`, seeded 0x9E3779B9), the oscillators, envelopes, AU-RENDER, AU-SVF! / -ONEPOLE! / -DRIVE! / -DELAY! / -REVERB! / -FOLD, the elements (noise, whoosh, ping, thump, taiko, gong, shaku, saws), AU-SANITIZE! / -FINISH! |
 | `rs/duel-look/src/audio/bank.rs` | the 51 DEFSOUND bodies in slot order (sounds.lisp's 45, then ichigo-look.lisp's 6: duel/MANIFEST's order), `Bank::step` = AUDIO-INIT-SOUND (body, sanitize, finish unless it loops, normalize to its peak) |
+| `rs/duel-look/src/audio/music.rs` | sounds.lisp's two music loops (slots 43, 44), apart from bank.rs for its size |
 | `rs/duel-look/src/audio/mix.rs` | audio.c: `Mixer` (`play` / `stop` / `alive` / `gain` / `set_volume` / `mix`, `fill` = au_cb's 256-frame chunks), the optional call recorder (`Call`, the `.au` ops) |
 | `rs/duel-look/src/audio/play.rs` | `Player`: PLAY-SFX, PLAY-SFX-AT, START-LOOP / STOP-LOOP, the volumes, MUSIC-PLAY / -STOP / -PLAYING-P, flow.lisp PLAY-MUSIC's `*music*`, feedback.lisp's `*hums*`, cinema.lisp SILENCE / SILENCE-END, APPLY-SETTINGS' volume (`settings_volume`); `drain` plays a frame's `Scene.sounds` |
 | `rs/duel-look/src/audio/key.rs` | the shell key's `.au` reader (stubs-draw.c's format), `same_calls`, the audio rule's frame count |
