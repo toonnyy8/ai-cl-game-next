@@ -57,6 +57,39 @@ fn page_cpu_half_allocates_nothing() {
     assert_eq!(n, 0);
 }
 
+/// M3b Task 6: the sound path. A CPU fight's frames (debug 2005, the title's music then the fight's) with the bank loaded: each frame's
+/// requests played (`Game::play_sounds`: PLAY-SFX's jitter, the positional gain and pan, the steals, the music's switch) and the
+/// page's audio callback (`bridge::audio_fill`, 2048 frames, au_cb's 256-frame chunks) on the page's mixer, allocate nothing.
+#[test]
+fn sound_path_allocates_nothing() {
+    use duel_app::bridge::{audio_fill, with_mixer, AUDIO_FRAMES};
+    let data: &'static Data = Box::leak(Box::new(Data::embedded()));
+    let inputs = SceneInputs { width: 640, height: 360, density: 1.0, msaa: 4, render_scale: 1.0, pixel_lights: 8, coarse: false, scene_scale_cap: 1.0, safe_top: 0.0, safe_bottom: 0.0 };
+    let mut g = Game::new(data, inputs);
+    while !with_mixer(|mx| g.audio_step(mx)) {} // (startup: the 51 sounds, one a step)
+    let mut out = FrameOut::default();
+    g.queue_cmd(2005);
+    let (mut n, mut frames, mut owed) = (0u64, 0u64, 0usize);
+    for f in 1..=3600 {
+        assert!(g.frame(&mut out, duel_sim::flow::raw_dt(f)), "stopped: {:?}", g.stopped);
+        let a0 = count();
+        with_mixer(|mx| g.play_sounds(mx));
+        owed += 800;
+        while owed >= AUDIO_FRAMES {
+            assert!(!audio_fill(AUDIO_FRAMES as u32).is_null());
+            owed -= AUDIO_FRAMES;
+        }
+        if f > 1 {
+            n += count() - a0;
+            frames += 1;
+        }
+    }
+    let mixed = duel_app::bridge::frames_mixed();
+    println!("sound path: {n} allocations in {frames} frames; {mixed} frames mixed");
+    assert!(g.m.match_tick > 0 && mixed as usize >= 3500 * 800 / AUDIO_FRAMES * AUDIO_FRAMES, "the fight ran, the callback pulled");
+    assert_eq!(n, 0);
+}
+
 /// M3a Task 10: the same over the page's dev shortcut's game, a VS CPU match (human Kenpachi on the keyboard vs a NORMAL Ichigo, whose
 /// MCTS jobs roll out with the human's held keys read again: `Keyboard::rollout_read`), with the keyboard read (scripted key events
 /// through `Game::key`, as main.rs's update, from the battle on: J and Space are CONFIRM-P too and would skip the intro) and the HUD

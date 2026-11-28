@@ -562,3 +562,80 @@ the cvc scenarios). Every Rust still is byte-identical over its two renders.
 - **The prompt's key cap** reads the default bindings (Task 3's `Web::new`); after a CONTROLS rebind the vpad follows, the label not
   yet (Task 8, with the pads' labels). No keyed frame shows it (controls is equal).
 - **The title's orbit** (above): ELAPSED-TIME's origin on the page, Task 9.
+
+## 6. Sound (Task 6)
+
+engine/lisp/audio.lisp's toolkit and play API, duel/lisp/sounds.lisp's bank and engine/c/audio.c's mixer, ported into
+`rs/duel-look/src/audio/`, and the page's audio device into index.html. Every sound equals the key bit for bit, the mixer's output
+equals the key's PCM bit for bit, and the game's frames make the key's call stream.
+
+### Files
+
+| Path | What |
+|---|---|
+| `rs/duel-look/src/audio/synth.rs` | audio.lisp's toolkit: engine.h `au_rand` (`AuRng`, seeded 0x9E3779B9), the oscillators, envelopes, AU-RENDER, AU-SVF! / -ONEPOLE! / -DRIVE! / -DELAY! / -REVERB! / -FOLD, the elements (noise, whoosh, ping, thump, taiko, gong, shaku, saws), AU-SANITIZE! / -FINISH! |
+| `rs/duel-look/src/audio/bank.rs` | the 51 DEFSOUND bodies in slot order (sounds.lisp's 45, then ichigo-look.lisp's 6: duel/MANIFEST's order), `Bank::step` = AUDIO-INIT-SOUND (body, sanitize, finish unless it loops, normalize to its peak) |
+| `rs/duel-look/src/audio/mix.rs` | audio.c: `Mixer` (`play` / `stop` / `alive` / `gain` / `set_volume` / `mix`, `fill` = au_cb's 256-frame chunks), the optional call recorder (`Call`, the `.au` ops) |
+| `rs/duel-look/src/audio/play.rs` | `Player`: PLAY-SFX, PLAY-SFX-AT, START-LOOP / STOP-LOOP, the volumes, MUSIC-PLAY / -STOP / -PLAYING-P, flow.lisp PLAY-MUSIC's `*music*`, feedback.lisp's `*hums*`, cinema.lisp SILENCE / SILENCE-END, APPLY-SETTINGS' volume (`settings_volume`); `drain` plays a frame's `Scene.sounds` |
+| `rs/duel-look/src/audio/key.rs` | the shell key's `.au` reader (stubs-draw.c's format), `same_calls`, the audio rule's frame count |
+| `rs/duel-look/src/scene.rs`, `fx/feedback.rs` | `SoundReq::At` carries its listener (`ear`), `SoundReq::Volume` (SET-SETTING's APPLY-SETTINGS, from `Msg::Setting`) |
+| `rs/duel-app/src/bridge.rs` | the page's mixer (a static: the export cannot reach the World), `audio_fill(frames) -> *const f32`, `audio_memory()`, `frames_mixed()` |
+| `rs/duel-app/src/{game,main,page}.rs`, `web/index.html` | the bank one sound per update before the first frame (`Game::audio_step`), each frame's sounds after it (`Game::play_sounds`), the `perf:` line's `au-frames-mixed`; the ScriptProcessorNode, the silence timer and the unlock listeners |
+| `rs/duel-tools/src/draw.rs` | `duel-tools draw` also replays the scene's sound and compares each keyed frame of `<scene>.au` (calls and PCM, bit for bit) |
+| `rs/duel-look/tests/audio.rs` | the four tests below |
+
+### Float order and the C math (findings)
+
+- **The noise stream is one.** `au_rng` feeds the 51 syntheses in slot order and then PLAY-SFX's pitch jitter, so the Player takes the
+  bank's final state (`sound.au` frame 60's first jitter, 1.0439612865447998, is the stream's first draw after the bank).
+- **CL's argument order is kept** wherever a draw sits in an argument (`(au-mix! b (au-fnoise .. (au-rrange ..)) (au-rrange ..) ..)`:
+  the noise samples come between the two rranges); multi-argument `*` / `+` fold left.
+- **powf(x, 0)**: AU-SWEEP, a glide and a swept AU-SVF! call powf with y = 0 on their first sample. `cl::musl_powf` leaves musl's
+  `zeroinfnan(y)` branch out; `synth::powf` adds y = 0 → 1 (also ECL's EXPT of a zero exponent, `expt_zero`, for AU-MIDI's A4).
+- `expf` is `cl::expf` (musl's; the `libm` crate's differs); `sinf`, `tanf`, `tanhf`, `floorf`, `sqrtf` are the `libm` crate's, equal to
+  musl's on all 51 sounds. AU-MIDI's EXPT of two positive singles is powf (expt.d `ecl_expt_float`).
+- **The listener is the camera when the sound is asked for.** SFX-AT reads `*camera*` (its position and forward, the last drawing's)
+  during the step; the Player plays after the draw, when the camera has moved. So the request carries `ear` = (x, z, CL ATAN of
+  (−fx, −fz): a double atan2 rounded to single). Zeroing it fails `sound` at frame 601, the fight's first positional sound.
+- **The volume calls.** APPLY-SETTINGS calls SET-MASTER-VOLUME at boot (after the loads, before the title's music: `Player::boot`) and on
+  every SET-SETTING, whatever the row; `Msg::Setting` marks the latter in the look stream, so duel-sim is untouched. The value is the
+  VOLUME row's fifth column (`settings_volume`, `m.settings`: Task 8's saved settings land there).
+- `*au-ok*` gates PLAY-SFX: before the bank is loaded nothing plays and nothing draws from the stream. The page runs no frame before
+  (the frozen page's startup steps all precede START).
+
+### The SDL3 emscripten device (Step 3)
+
+Read from `vendor/sdl3-webgpu/lib/libSDL3.a`'s EM_ASM strings (SDL_emscriptenaudio.c) and measured on the frozen page
+(`build/oracle/frozen-dist`, sha256 e35032a7, run.mjs eval of `Module.SDL3`):
+
+| | The frozen page |
+|---|---|
+| Node | `audioContext.createScriptProcessor(frames, 0, channels)`, connected to the destination; each `onaudioprocess` runs the device's iteration (au_cb pulls `frames` from the 48 kHz stream, `au_mix` in 256-frame chunks) |
+| Buffer | **2048 frames** (`scriptProcessorNode.bufferSize`; SDL's `SDL_GetDefaultSampleFramesFromFreq(48000) * 2`) |
+| Rate | **48000 Hz** (`audioContext.sampleRate` on the test machine; SDL opens the context at the device's rate and resamples the 48 kHz stream) |
+| Suspended (autoplay) | if the context is suspended when the device opens, a `setInterval` of `frames / sampleRate` s (42.7 ms) runs the callback into a silence buffer: the mixer mixes, the output is thrown away, nothing is queued; the timer calls `audioContext.resume()` once `navigator.userActivation.hasBeenActive`; the first `onaudioprocess` clears it |
+| Unlock | audio.c `au_install_unlock`: `keydown`, `pointerdown`, `touchend` (capture) resume a context that is not running |
+| A hidden tab | the browser throttles the timer (and stops rAF, so no frame asks for sounds): the mixer falls behind the clock, no queue grows |
+
+The Rust page (index.html `startAudio`, after the wasm is up) is that device: a ScriptProcessorNode(2048, 0, 2) pulling
+`wasm.audio_fill(2048)` (a pointer into `wasm.audio_memory()`, de-interleaved into the two channels), the same silence timer and the
+same unlock listeners. **Deviation:** the context is created with `{ sampleRate: 48000 }`, so the browser resamples instead of SDL's
+stream (the mixer's output is the same 48 kHz either way).
+
+### Checks
+
+- `cargo test --release -p duel-look --test audio` (needs `$ORACLE`):
+  - `bank_matches_key`: the 51 sounds against `sound/<key>.f32`, bit for bit, from one stream.
+  - `mixer_matches_key`: `sound.au` (every frame of 0-2100 keyed, the whole stream) replayed into the Mixer: each play returns the
+    recorded voice id, each frame's 800 mixed frames equal the key's PCM bit for bit.
+  - `play_calls_match_key`: the game's frames for `sound` and `menus` (keys and commands, the stub's clock, the Player draining each
+    frame, the audio rule) make each keyed frame's calls and PCM, bit for bit. menus keys every 3rd frame and drops the calls of the
+    others, so its PCM can only come from the game, not from a replay of its `.au`.
+  - `suspended_context_does_not_queue` (Review Focus 3): 10 s of battle sounds (a positional sfx and a step every frame: voices stolen)
+    with SDL's suspended pulls (2048 frames per buffer's time, output dropped), then the resume: at most `AU_NV` voices, none past its
+    sound's end, the same voices and frames mixed as a running context's, and the first buffer after the resume equal to it.
+- `duel-tools draw --check <scene>.bin` compares the scene's `.au` too: **53 drivable scenes, their sound equal** (calls and PCM bit for
+  bit on every keyed `.au` frame, 511 plays among them); the 8 scenes refused for touch / pad / viewport / page values are Tasks 7 / 8's.
+  0 allocations in 39,146 counted frames, the Player's drain and the mix included.
+- `rs/duel-app/tests/alloc.rs` `sound_path_allocates_nothing`: a CPU fight's frames, each frame's sounds played and the page's
+  callback (`audio_fill`, 2048 frames) on the page's mixer: 0 allocations.

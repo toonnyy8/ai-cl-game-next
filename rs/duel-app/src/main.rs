@@ -86,7 +86,8 @@ fn drive(
             g.key(sc, false);
         }
     }
-    let ready = render::ready();
+    let sound = duel_app::bridge::with_mixer(|mx| g.audio_step(mx)); // (the bank, one sound per update, before the first frame)
+    let ready = render::ready() && sound;
     if !ready || g.stopped.is_some() {
         g.drop_presses();
         return; // (stopped: logged once and drawn, on the frame that stopped; the page keeps drawing that frame)
@@ -97,6 +98,7 @@ fn drive(
     for i in 1..=n {
         let rdt = g.rdt_of(now, i, n);
         let ok = g.frame(&mut out.0, rdt);
+        duel_app::bridge::with_mixer(|mx| g.play_sounds(mx));
         for msg in g.sc.msgs.iter() {
             say(&msg.to_string());
             if *msg == duel_sim::screens::Msg::Manual {

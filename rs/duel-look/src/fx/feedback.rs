@@ -28,10 +28,12 @@ impl<'d> Scene<'d> {
     /// port: feedback.lisp SFX-ON — KEY at E's chest (pos + 1 m).
     fn sfx_on(&mut self, m: &Match, key: &'static str, e: Entity, gain: f32, pitch: f32) {
         let p = pos_of(m, e);
-        push_sound(&mut self.sounds, SoundReq::At { key, p: [p[0], p[1] + 1.0, p[2]], gain, pitch });
+        self.sfx_at(key, p[0], p[1] + 1.0, p[2], gain, pitch);
     }
+    /// port: audio.lisp SFX-AT — KEY at (X Y Z), heard from the camera as it stands now (the last drawing's).
     fn sfx_at(&mut self, key: &'static str, x: f32, y: f32, z: f32, gain: f32, pitch: f32) {
-        push_sound(&mut self.sounds, SoundReq::At { key, p: [x, y, z], gain, pitch });
+        let ear = crate::audio::play::ear(self.draw.camera.pos, self.draw.camera.forward);
+        push_sound(&mut self.sounds, SoundReq::At { key, p: [x, y, z], ear, gain, pitch });
     }
     fn play(&mut self, key: &'static str, gain: f32) {
         push_sound(&mut self.sounds, SoundReq::Play { key, gain, pitch: 1.0 });

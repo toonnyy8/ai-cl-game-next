@@ -203,10 +203,11 @@ fn perf(mut p: ResMut<Perf>) {
         let avg = p.win_sum / p.win_n as f64;
         say(&format!(
             "perf: startup {st:.0} ms | frame {avg:.1} ms avg ({:.1} fps) max {:.1} | render-scale 1.00 pixel-lights 0 | draws 0 tris 0 \
-             | wasm memory {:.1} MB",
+             | wasm memory {:.1} MB | au-frames-mixed {}",
             1000.0 / avg,
             p.win_max,
-            heap_mb() // (wasm memory never shrinks: the last line's is the run's peak; M3A_NOTES §11)
+            heap_mb(), // (wasm memory never shrinks: the last line's is the run's peak; M3A_NOTES §11)
+            crate::bridge::frames_mixed() // (audio.c au_frames_mixed: the page's audio callbacks are pulling; M3B_NOTES §6)
         ));
         (p.win_t0, p.win_n, p.win_sum, p.win_max) = (now, 0, 0.0, 0.0);
     }

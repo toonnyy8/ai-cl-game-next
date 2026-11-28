@@ -22,6 +22,7 @@ use duel_look::hud::menu::{MenuInput, INPUT_KEYS};
 use duel_sim::screens::ScreenInput;
 use duel_data::Data;
 use duel_look::canvas::{ui_scale, ui_verts};
+use duel_look::audio::{Bank, Mixer, Player};
 use duel_look::{draw_frame, FrameOut, Scene, SceneInputs};
 use duel_sim::components::{Character, Difficulty};
 use duel_sim::cpu::Search;
@@ -75,6 +76,9 @@ pub struct Game {
     pub pointer: MenuInput,
     /// The frozen page's clock (its RUN-FRAME dt).
     clock: flow::PageClock,
+    /// The sound bank's builder (one sound per startup step: `audio_step`) and the play API (M3B_NOTES §6).
+    pub bank: Bank,
+    pub player: Player,
 }
 
 impl Game {
@@ -98,7 +102,27 @@ impl Game {
             pointer: MenuInput::default(),
             text: String::with_capacity(256),
             clock: flow::PageClock::default(),
+            bank: Bank::default(),
+            player: Player::new(Default::default()),
         }
+    }
+
+    /// One startup step of the sound (app.lisp: one DEFSOUND per step) into MX: the next sound synthesized and loaded; after the last,
+    /// the player booted with the SETTINGS volume (ONEHAND-INIT's APPLY-SETTINGS; Task 8's saved settings are in `m.settings` by
+    /// then). True once the bank is loaded: the frozen page runs no frame before (`*au-ok*` precedes START).
+    pub fn audio_step(&mut self, mx: &mut Mixer) -> bool {
+        if let Some((i, b)) = self.bank.step(&mut self.player.rng) {
+            mx.load(i, b);
+            if self.bank.done() {
+                self.player.boot(mx, duel_look::audio::play::settings_volume(&self.m));
+            }
+        }
+        self.player.ok
+    }
+
+    /// The last frame's sound requests played into MX, in the order the looks made them (M3a's carry: once a game frame, after it).
+    pub fn play_sounds(&mut self, mx: &mut Mixer) {
+        self.player.drain(mx, &self.sc.sounds);
     }
 
     /// A debug command: it applies at the start of the next frame run, as main.c's queue hands it to the next RUN-FRAME.

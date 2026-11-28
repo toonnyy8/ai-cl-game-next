@@ -40,8 +40,8 @@ pub struct SceneInputs {
 /// (`LookSink::frame_begin`) clears them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum SoundReq {
-    /// A positional sound KEY at P.
-    At { key: &'static str, p: [f32; 3], gain: f32, pitch: f32 },
+    /// A positional sound KEY at P, heard from EAR (SFX-AT's `*camera*` when it was asked for: `audio::play::ear`).
+    At { key: &'static str, p: [f32; 3], ear: crate::audio::play::Ear, gain: f32, pitch: f32 },
     /// PLAY-SFX: KEY unplaced.
     Play { key: &'static str, gain: f32, pitch: f32 },
     /// The side's Breaker hum starts (`:breaker-hum`) / stops (0.1 s).
@@ -56,6 +56,9 @@ pub enum SoundReq {
     Music { key: &'static str, fade: f32 },
     /// MUSIC-STOP over FADE s (`*music*` forgotten).
     MusicStop { fade: f32 },
+    /// onehand.lisp APPLY-SETTINGS' SET-MASTER-VOLUME (SET-SETTING runs it on every row: the value is `audio::play::settings_volume`
+    /// when the row was set).
+    Volume(f32),
 }
 
 /// `Scene.sounds`' bound: a frame's requests past it are dropped (a frame makes a few dozen at most).
@@ -371,6 +374,10 @@ impl<'d> Scene<'d> {
             LookEvent::UiFlash { r, g, b, a, fade } => self.fx.ui_flash = [r, g, b, a, fade],
             LookEvent::Sfx(key) => push_sound(&mut self.sounds, SoundReq::Play { key, gain: 1.0, pitch: 1.0 }),
             LookEvent::Log(msg) => {
+                if let duel_sim::screens::Msg::Setting { .. } = msg {
+                    // (SET-SETTING's APPLY-SETTINGS, before its log line: the master volume)
+                    push_sound(&mut self.sounds, SoundReq::Volume(crate::audio::play::settings_volume(m)));
+                }
                 if self.msgs.len() < MSGS_MAX {
                     self.msgs.push(msg);
                 }

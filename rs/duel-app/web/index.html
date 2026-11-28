@@ -36,6 +36,34 @@ function fatal(msg) {
   const d = document.getElementById('fatal'); d.textContent = 'Cannot start: ' + msg; d.style.display = 'block';
 }
 import init, * as wasm from './index.js';
+// Sound (docs/bevy/M3B_NOTES.md §6): the frozen page's SDL3 emscripten audio device, as it is. A ScriptProcessorNode of 2048 frames,
+// 0 inputs, 2 outputs pulls the mixer (wasm.audio_fill: au_cb, interleaved L R) each buffer. While the AudioContext is suspended
+// (autoplay), SDL's silence timer pulls the mixer every buffer's time into nothing and resumes the context once the page has had a
+// user activation; the first onaudioprocess stops it. So the mixer always runs at the clock and nothing piles up for the unlock.
+// audio.c au_install_unlock: a key, a pointer or a touch end resumes the context from inside the gesture. One deviation: the context
+// is asked for 48 kHz (SDL opens it at the device's rate and resamples the 48 kHz stream itself).
+function startAudio() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  let ctx;
+  try { ctx = new AC({ sampleRate: 48000 }); } catch (e) { console.log('audio: no context: ' + e); return; }
+  const BUF = 2048, node = ctx.createScriptProcessor(BUF, 0, 2);
+  const pull = out => {
+    const f = new Float32Array(wasm.audio_memory().buffer, wasm.audio_fill(BUF), 2 * BUF);
+    if (!out) return;
+    const l = out.getChannelData(0), r = out.getChannelData(1);
+    for (let j = 0; j < BUF; j++) { l[j] = f[2 * j]; r[j] = f[2 * j + 1]; }
+  };
+  let timer;
+  node.onaudioprocess = e => { if (timer !== undefined) { clearInterval(timer); timer = undefined; } pull(e.outputBuffer); };
+  node.connect(ctx.destination);
+  if (ctx.state === 'suspended') timer = setInterval(() => {
+    if (navigator.userActivation && navigator.userActivation.hasBeenActive) ctx.resume();
+    pull(null);
+  }, BUF / ctx.sampleRate * 1000);
+  for (const ev of ['keydown', 'pointerdown', 'touchend'])
+    addEventListener(ev, () => { if (ctx.state !== 'running') ctx.resume(); }, true);
+}
 // Anything that breaks after the start shows too, not a black or frozen canvas: errors, rejected promises, and the log lines of a
 // panic, a lost device (Bevy's `Caught DeviceLost error`), a wgpu validation or out-of-memory error (Bevy's `Caught rendering error`,
 // then `Quitting the application due to ...` as it stops rendering: bevy_render error_handler.rs) and a pipeline the renderer could not
@@ -72,6 +100,7 @@ for (const k of ['log', 'info', 'warn', 'error']) {
   Module._frames_done = () => wasm.frames_done(); Module._frames_submitted = () => wasm.frames_submitted();
   Module._raf_frames = () => wasm.raf_frames();
   for (const n of early.splice(0)) wasm.debug_cmd(n);
+  startAudio();
   // one count per browser frame, from here on (not during the download and compile: under run.mjs --fixed-dt a rAF user moves the
   // virtual clock, so a loop started earlier would put a wall-time-long load into the page's time)
   const tick = () => { wasm.raf_tick(); requestAnimationFrame(tick); };

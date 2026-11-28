@@ -1,5 +1,6 @@
 //! Look data and pure presentation math (no Bevy).
 pub mod anim;
+pub mod audio;
 pub mod canvas;
 pub mod cine;
 pub mod draw;

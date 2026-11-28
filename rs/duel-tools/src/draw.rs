@@ -203,6 +203,53 @@ fn scene_entry(file: &str) -> Result<SceneEntry, Result<String, String>> {
     Ok((name, cmds, inputs, one_hand, page_dt, dev))
 }
 
+/// The scene's sound (docs/bevy/M3B_NOTES.md §6): the bank in a recording mixer, the Player draining each frame's `Scene.sounds`, the
+/// mixer run by the audio rule; each keyed frame of `<scene>.au` (when the key has one) compared, calls and PCM bit for bit. The
+/// call buffer is reserved once (the frame's allocation count includes this).
+struct Sound {
+    key: duel_look::audio::key::Au,
+    mx: duel_look::audio::Mixer,
+    pl: duel_look::audio::Player,
+    pcm: Vec<f32>,
+    ki: usize,
+    plays: usize,
+}
+
+impl Sound {
+    fn new(file: &str, m: &Match) -> Result<Option<Sound>, String> {
+        let p = std::path::Path::new(file).with_extension("au");
+        if !p.exists() {
+            return Ok(None);
+        }
+        let key = duel_look::audio::key::read_au(&p.to_string_lossy())?;
+        let (mut bank, mut rng, mut mx) = (duel_look::audio::Bank::default(), duel_look::audio::AuRng::default(), duel_look::audio::Mixer::default());
+        mx.calls = Some(Vec::with_capacity(4096));
+        while let Some((i, b)) = bank.step(&mut rng) {
+            mx.load(i, b);
+        }
+        let mut pl = duel_look::audio::Player::new(rng);
+        pl.boot(&mut mx, duel_look::audio::play::settings_volume(m));
+        Ok(Some(Sound { key, mx, pl, pcm: vec![0.0; 2 * 4096], ki: 0, plays: 0 }))
+    }
+    fn frame(&mut self, name: &str, f: u32, sc: &Scene, rdt: f32, cmp: &mut Cmp) {
+        use duel_look::audio::{key, Call};
+        self.pl.drain(&mut self.mx, &sc.sounds);
+        let n = key::rule_frames(rdt);
+        self.mx.fill(&mut self.pcm, n);
+        let calls = self.mx.calls.as_mut().unwrap();
+        if let Some(k) = self.key.frames.get(self.ki).filter(|k| k.frame == f) {
+            self.ki += 1;
+            self.plays += calls.iter().filter(|c| matches!(c, Call::Play { .. })).count();
+            if !key::same_calls(calls, &k.calls) {
+                cmp.fail(format!("{name} frame {f} sound calls: {calls:?} key {:?}", k.calls));
+            } else if let Some(j) = self.pcm[..2 * n].iter().zip(&k.pcm).position(|(a, b)| a.to_bits() != b.to_bits()).or((k.pcm.len() != 2 * n).then_some(0)) {
+                cmp.fail(format!("{name} frame {f} sound pcm[{j}]: {:?} key {:?} ({} frames, key {})", self.pcm[j], k.pcm.get(j), n, k.pcm.len() / 2));
+            }
+        }
+        calls.clear();
+    }
+}
+
 fn close(a: f32, b: f32, exact: bool) -> (bool, f64) {
     let e = (a as f64 - b as f64).abs() / f64::max(1.0, (b as f64).abs());
     (if exact { a.to_bits() == b.to_bits() } else { e <= 1e-5 } || (a.is_nan() && b.is_nan()), e)
@@ -347,6 +394,7 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
         .collect();
     let masked = |id: f32| unported.iter().any(|n| mesh_path(id).contains(n.as_str()));
     let (mut masked_n, mut want_buf, mut fx_masked) = (0usize, Vec::<f32>::new(), 0u32);
+    let mut snd = Sound::new(&o.file, &m)?;
     for f in 0..=last {
         let has_cmd = cmds.iter().any(|c| c.0 == f);
         m.cmds.extend(cmds.iter().filter(|c| c.0 == f).map(|c| c.1));
@@ -377,6 +425,9 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
         }
         flow::frame_end(&mut m, &mut s);
         keys.end_frame();
+        if let Some(sn) = snd.as_mut() {
+            sn.frame(&name, f, &sc, rdt, &mut cmp);
+        }
         let has_cmd = has_cmd || has_key; // (a press changes the screen: its spawns and log lines are the press's, not a frame's)
         if f > 0 && !has_cmd {
             (allocs, counted) = (allocs + crate::alloc_count::count() - a0, counted + 1);
@@ -459,7 +510,8 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     } else {
         String::new()
     };
-    let tail = format!("largest error: {}; {} floats{mask}; allocs {allocs} in {counted} frames after frame 0 ({per:.2} per frame; commandless frames), draw_frame allocs {draw_allocs} in {last} frames from frame 1", worst.join(", "), cmp.floats);
+    let au = snd.map_or(String::new(), |sn| format!("; sound: {} .au frames, {} plays equal (calls and PCM bit for bit)", sn.ki, sn.plays));
+    let tail = format!("largest error: {}; {} floats{mask}{au}; allocs {allocs} in {counted} frames after frame 0 ({per:.2} per frame; commandless frames), draw_frame allocs {draw_allocs} in {last} frames from frame 1", worst.join(", "), cmp.floats);
     match cmp.first {
         Some(e) => {
             println!("draw MISMATCH {e}");
