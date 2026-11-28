@@ -69,6 +69,11 @@ pub struct PageClock {
 }
 
 impl PageClock {
+    /// ELAPSED-TIME on the page (platform.c's `f[10]`: the last frame's `page_ns` in seconds, as an f32).
+    pub fn elapsed(&self) -> f32 {
+        self.last.map_or(0, |c| c.1) as f32 * 1e-9f32
+    }
+
     /// Frame I (1..=N) of an update of N frames, the page reading NOW_MS: pf_pump's dt over the frame's whole-ms share of the clock
     /// since the last update (the last frame at NOW exactly, so one frame an update is pf_pump's bit for bit). The first frame ever has
     /// dt 0 (the page's first frame; stubs-draw.c's first pump under DRAW_DT=page).
@@ -87,6 +92,11 @@ impl PageClock {
         #[allow(clippy::manual_clamp)] // (CL MIN / MAX, in their order)
         f32::min(0.1, f32::max(0.0, raw))
     }
+}
+
+/// The headless platform's ELAPSED-TIME after pump K (stubs.c `f[10]`: the virtual nanoseconds as an f32, times 1e-9).
+pub fn raw_elapsed(k: i64) -> f32 {
+    (((k as f64 * (50.0 / 3.0)) * 1e6) as u64) as f32 * 1e-9f32
 }
 
 /// run.mjs --fixed-dt's virtual frame (ms): `vt += 16.666667` per browser frame.
@@ -118,7 +128,11 @@ pub fn frame(m: &mut Match, s: &mut Search, input: &mut dyn FrameInput, look: &m
         advance_sim(m, s, rdt, input, look);
     } else {
         m.time.step_acc = 0.0;
-        // look: the menus' idle clips (GAME-FRAME's ANIM-ADVANCE by RDT unless paused: the drawer's, `duel_look::draw_frame`)
+        if !m.paused && m.ents.alive(m.p1) {
+            for e in [m.p1, m.p2] {
+                m.look(LookEvent::AnimAdvance { e, dt: rdt }); // look: the menus' fighters idle on real time (ANIM-ADVANCE by RDT)
+            }
+        }
     }
     // look: slow-draw (it puts back what it moves), the fx clock, the camera (frame time: the drawer's; not queued)
     look.frame(m); // (the immediate calls queued outside a step, before the draw)

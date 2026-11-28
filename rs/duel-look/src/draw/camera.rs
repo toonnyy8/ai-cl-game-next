@@ -3,7 +3,7 @@
 //! of the fighter axis is the sim's VIEW-STEP, read from `Match`) and engine/lisp/fx.lisp SHAKE-UPDATE.
 use duel_data::tuning::knob;
 use duel_sim::cl::{expf, max_f32};
-use duel_sim::math::{angle_wrap, deg, dir_yaw, f_cos, f_hypot, f_max, f_min, f_sin, f_sqrt, f_tan};
+use duel_sim::math::{angle_wrap, deg, dir_yaw, f_cos, f_hypot, f_max, f_min, f_sin, f_sqrt, f_tan, fwd_x, fwd_z};
 
 pub type M4 = [f32; 16];
 const IDENTITY: M4 = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0];
@@ -487,4 +487,51 @@ pub fn shake_update(st: &mut CamState, cam: &mut Camera, kn: &CamKnobs, cos: &mu
     }
     let a = if s[1] > 0.0 { s[0] * (s[2] / s[1]) } else { 0.0 };
     cam.shake = [a * s[4], a * s[5], a * s[6]];
+}
+
+/// MENU-CAMERA's subject: the title's orbit (ELAPSED-TIME), RESULTS' winner, SELECT's fighter being picked (with the focused card's
+/// model spot, permille of the window: the menus' LM-SELECT-SPOT).
+#[derive(Clone, Copy, Debug)]
+pub enum MenuShot {
+    Orbit { t: f32 },
+    Results { p: [f32; 3], yaw: f32, portrait: bool },
+    Select { p: [f32; 3], yaw: f32, spot: [i64; 2], portrait: bool },
+}
+
+/// port: engine/lisp/render.lisp CAMERA-LOOK-AT's placing (its UPDATE-CAMERA is the caller's: `draw_frame` updates once).
+fn look_at(cam: &mut Camera, p: [f32; 3], t: [f32; 3]) {
+    (cam.pos, cam.target) = (p, t);
+}
+
+/// port: camera.lisp MENU-CAMERA — LANDSCAPE-LENS, then the title's slow orbit of the plaza (MODE, SETTINGS, CONTROLS too), RESULTS'
+/// winner from his front-right (portrait: from his front, PORTRAIT-LENS 60 .5), or SELECT's fighter from his front, put at the
+/// focused card's spot by the lens shift.
+pub fn menu_camera(st: &mut CamState, cam: &mut Camera, shot: MenuShot) {
+    if st.pt_lens {
+        (st.pt_lens, cam.shift_y, cam.fov) = (false, 0.0, deg(60.0)); // (LANDSCAPE-LENS)
+    }
+    match shot {
+        MenuShot::Orbit { t } => {
+            let a = 0.05 * t;
+            look_at(cam, [11.0 * f_sin(a), 3.2, 11.0 * f_cos(a)], [0.0, 1.4, 0.0]);
+        }
+        MenuShot::Results { p, yaw, portrait } => {
+            let (fx, fz) = (fwd_x(yaw), fwd_z(yaw));
+            let (rx, rz) = (-fz, fx);
+            if portrait {
+                look_at(cam, [p[0] + 5.2 * fx + 1.2 * rx, 1.6, p[2] + 5.2 * fz + 1.2 * rz], [p[0], 1.0, p[2]]);
+                (cam.fov, cam.shift_y, st.pt_lens) = (deg(60.0), 0.5, true); // (PORTRAIT-LENS 60 0.5)
+            } else {
+                look_at(cam, [p[0] + 3.6 * fx + 2.4 * rx, 1.7, p[2] + 3.6 * fz + 2.4 * rz], [p[0] + 0.9 * rx, 1.15, p[2] + 0.9 * rz]);
+            }
+        }
+        MenuShot::Select { p, yaw, spot, portrait } => {
+            let (fx, fz) = (fwd_x(yaw), fwd_z(yaw));
+            let sx = spot[0].max(1) as f32 / 1000.0;
+            let sy = spot[1].max(1) as f32 / 1000.0;
+            let d = if portrait { 4.2 } else { 3.9 };
+            look_at(cam, [p[0] + d * fx, 1.25, p[2] + d * fz], [p[0], 0.95, p[2]]);
+            (cam.fov, cam.shift_x, cam.shift_y, st.pt_lens) = (deg(60.0), 2.0 * sx - 1.0, 1.0 - 2.0 * sy, true);
+        }
+    }
 }

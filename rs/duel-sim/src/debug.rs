@@ -37,6 +37,12 @@ pub fn debug_command(m: &mut Match, s: &mut Search, c: i64) {
         2102 => m.turbo = !m.turbo,
         // (do-entities (e (b brain)) (setf (brain-off b) (not (brain-off b)))): only a CPU side has a brain (SPAWN-FIGHTER); after
         // 2501 it turns the idle Ichigo into a thinking one (the keyboard parity check, tools/port/page-log-check.sh row 3)
+        2107 => {
+            if m.ents.alive(m.p1) {
+                let l = crate::hashline::state_hash_line(m); // log-msg: the state hash line
+                m.log.push(l);
+            }
+        }
         2105 => {
             for e in [m.p1, m.p2] {
                 if let Some(b) = m.fighter.get_mut(e).and_then(|f| f.brain.as_mut()) {

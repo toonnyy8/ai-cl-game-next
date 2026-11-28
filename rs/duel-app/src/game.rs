@@ -127,6 +127,7 @@ impl Game {
             duel_sim::debug::vs_start(&mut self.m, &mut self.s, st.p1, st.p2, st.cpu, seed);
         }
         self.m.cmds.extend(self.pending.drain(..));
+        self.sc.elapsed = self.clock.elapsed();
         flow::frame(&mut self.m, &mut self.s, &mut self.kb, &mut self.sc, rdt);
         draw_frame(&mut self.sc, &mut self.m, rdt, out);
         flow::frame_end(&mut self.m, &mut self.s);

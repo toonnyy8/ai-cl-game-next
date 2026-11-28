@@ -214,6 +214,11 @@ impl<'d> Hud<'d> {
         }
     }
 
+    /// port: lhud-menu-select.lisp LM-SELECT-SPOT for MENU-CAMERA (task 5: the menus' layout; until then the window's centre).
+    pub fn select_spot(&mut self) -> [i64; 2] {
+        [500, 500]
+    }
+
     /// port: lhud-fx.lisp LHUD-CANVAS-GRADE! — the paused scene's desaturation for the composite (`*grade-desat*`), in a battle and
     /// outside a cinematic (which owns the grade); None: leave it.
     pub fn canvas_grade(&self, cine: bool) -> Option<f32> {

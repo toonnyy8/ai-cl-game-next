@@ -334,6 +334,7 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
             keys.key(k, down);
         }
         keys.now_ms = (f + 1) as f64 * (50.0 / 3.0);
+        sc.elapsed = if page_dt { clock.elapsed() } else { flow::raw_elapsed(m.frame_n + 1) };
         flow::frame(&mut m, &mut s, &mut keys, &mut sc, rdt);
         let d0 = crate::alloc_count::count();
         draw_frame(&mut sc, &mut m, rdt, &mut out);
@@ -349,10 +350,6 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
         if has_cmd {
             m.log_on = false; // (the commands turn the combat log on; its lines are the log's allocations, not the frame's)
             m.log.clear(); // (and its lines are dropped: a CPU snapshot clones `Match.log`, new lines would allocate in the next steps)
-        }
-        // the menus' camera (M3b) on a frame that is not keyed (a page-dt scene's title before its command) is not a stop, as on the page
-        if !key.iter().any(|k| k.frame == f) && sc.unported_camera.is_some_and(|u| u.starts_with("the menus' camera")) {
-            sc.unported_camera = None;
         }
         if let Some(u) = m.unported.or(sc.unported).or(sc.unported_camera) {
             println!("draw UNPORTED {name} frame {f}: {u}");
