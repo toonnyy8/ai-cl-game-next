@@ -953,6 +953,13 @@ Under 0.98:
     239 in both.
   - That run's renderer was ready at browser frame 7, not 15. A native replay of the same script through `Game` (page_clock.rs's
     model, ready at 15) gives the same 92 states. The title catch-up's spread does not move the stream.
+  - **At a still that differs:** the same scratch build ran cvc-ik with its keys removed. Its commands applied at
+    `page-turbo-ik`'s frames (2005 at 239; 2102 at 383, 386, 395, 403, 430, 446, 455), and its state equals that key's at all 21
+    keyed frames 440-460.
+    - w2-0 is shot after frame 451, inside that window. Its picture is byte-identical to the uninstrumented no-keys render, which
+      the frozen page's w2-0 meets at SSIM 0.36.
+    - At w2-0 the Rust page therefore holds the key's cosmetic state and the key's draw arrays, and the frozen page draws something
+      else.
   - Given equal states and draw arrays equal to the key (`draw --check --exact`), the Rust page draws the key's picture. The
     difference is therefore between the frozen wasm page and the native key that records it.
   - This is DIVERGENCES §3's class: the key equals the port, the frozen page differs.
@@ -960,9 +967,11 @@ Under 0.98:
   - no reseeding of `rng_state` outside `rng_seed`; the duel calls only SIM-RND-SEED;
   - no C caller of `rng_float` but engine.h;
   - no `rnd01` in the sounds, the HUD (`lhud-*`, webui), onehand or main;
-  - the key's "startup draws nothing" holds for the same Lisp.
+  - the key's "startup draws nothing" holds for the same Lisp;
+  - the page's `gamePage` codes: the key's page-nozarashi.log prints the frozen page's own `duel page: coarse NIL hand RIGHT settings
+    (0 1 2 2 0 0 0 0 0 0 5)`.
 - **Candidates not checked:**
-  - a page input the key lacks: MSAA 4 on the page, 1 in the key; the page's `gamePage` codes;
+  - a page input the key lacks: MSAA 4 on the page, 1 in the key;
   - an `rnd01` consumer on a page-only branch;
   - a native-vs-wasm float difference in a function whose result decides how many `rnd01` draws a frame makes (an emission count:
     `n-of`, M3A_NOTES §4).
