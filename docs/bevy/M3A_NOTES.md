@@ -1173,6 +1173,9 @@ CINE-DT from another source) would match the key and still drift on the page. A 
   | `page-ko` | 239: 16030, 335: 16090, 422: 18012, 500: 18060 | 490-496, 565-571 (ko-012 at 493, ko-060 at 568) | yes |
   | `page-turbo-ik` | 239: 2005, then 2102 at 383 386 395 403 430 446 455 | 440-460 (w2-0 at 451) | yes |
 
+  (Since 2026-11-29, M3B_NOTES §10: the tool feeds frame F `PageClock::after_startup`'s clock at vt = (F + 2) x 16.666667, and every command, keyed frame and
+  still frame of this table is one earlier: 238: 11026, 238-329 with the still at 323, and so on; `stubs_sha1` 7b08f4aa.)
+
   Pinned in docs/bevy/oracle-index.json (`dt: page`, `stubs_sha1` 4175bab7, `generated_page_dt`) and M0_NOTES §4's row. The draw suite
   checks them (`rs/duel-tools/tests/draw.rs` `page_dt_scenes_match`).
 - **Provenance.** `gen.py draw` regenerated all 44 scenes with the new recorder image. The 41 earlier scenes are byte-identical to their

@@ -250,13 +250,21 @@ pub fn f32_bits(x: f32) -> u32 {
 /// the page, 3.8600016 in the key; the shapes hashed from it are other shapes: M3B_NOTES §10's shard spikes). A wasm build takes the
 /// page's form, a native one the key's. Every caller is a look (duel-look: the stamps' and splashes' seeds, KEN-FOREST's petals).
 pub fn mod_f32(x: f32, y: f32) -> f32 {
-    let p = x / y;
-    let q = libm::floorf(p);
     if cfg!(target_arch = "wasm32") {
-        p * y - q * y
+        mod_f32_wasm(x, y)
     } else {
-        (p - q) * y
+        mod_f32_x87(x, y)
     }
+}
+/// `mod_f32` as the native (x87) libecl computes it: the key's form.
+pub fn mod_f32_x87(x: f32, y: f32) -> f32 {
+    let p = x / y;
+    (p - libm::floorf(p)) * y
+}
+/// `mod_f32` as the wasm libecl computes it: the frozen page's form.
+pub fn mod_f32_wasm(x: f32, y: f32) -> f32 {
+    let p = x / y;
+    p * y - libm::floorf(p) * y
 }
 /// port: ECL src/c/numbers/minmax.d MIN of two singles: the first unless the second is strictly lower (or the first is a NaN).
 pub fn min_f32(a: f32, b: f32) -> f32 {
@@ -589,6 +597,22 @@ pub(crate) mod vectors {
 mod tests {
     use super::vectors::{all, rows};
     use super::*;
+
+    /// STAMP's seed `(mod (+ seed 7.31) 40.0)` from 0: the two libecls part at the first wrap past 40, the 6th stamp. The key's
+    /// seeds (the native image's `ft` seed lane) and the frozen page's (its `ft` dumped at cvc-ik's frame 385), to the bit, 6th to
+    /// 8th; `cfg!` hides the wasm form from a native test run, so both are called by name. (M3B_NOTES §10, DIVERGENCES §3.)
+    #[test]
+    fn mod_f32_both_libecls_on_the_stamp_seed() {
+        let chain = |f: fn(f32, f32) -> f32| {
+            let mut s = 0.0f32;
+            (1..=8).map(|_| { s = f(s + 7.31, 40.0); s.to_bits() }).collect::<Vec<u32>>()
+        };
+        let (x87, wasm) = (chain(mod_f32_x87), chain(mod_f32_wasm));
+        assert_eq!(x87[..5], wasm[..5], "equal before the first wrap");
+        assert_eq!(x87[5..], [3.860001564025879f32, 11.170001983642578, 18.48000144958496].map(f32::to_bits));
+        assert_eq!(wasm[5..], [3.8600006103515625f32, 11.170000076293945, 18.479999542236328].map(f32::to_bits));
+        assert_eq!(mod_f32(47.17, 40.0), if cfg!(target_arch = "wasm32") { mod_f32_wasm(47.17, 40.0) } else { mod_f32_x87(47.17, 40.0) });
+    }
 
     /// Reishi as a float, the native image's answers (host ECL on build/simgate/duel.fas: DEAL-DAMAGE, HEAL!, BURN on P2's
     /// GAUGES-REISHI set to a float; STATE-HASH-LINE's `r300.0`).
