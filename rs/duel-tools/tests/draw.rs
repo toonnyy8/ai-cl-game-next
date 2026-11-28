@@ -136,6 +136,25 @@ fn undriven_scenes_are_refused() {
     }
 }
 
+/// M3b Task 9: the portrait probes' lines (debug 2700: FRAME-PROBE-LINE and the boxes line; 2704: the consing line) through insets'
+/// whole script equal to the key's insets.log, line for line: the probe's counts every 30th battle frame, the band, the boxes on the
+/// camera as it stood, and 2704's 100 portrait-camera / dolly calls moving `*cam-eye*` / `*cam-at*` (its next boxes line). The
+/// consing line's bytes are ECL's boxing (312 / 808 B) and the port's 0 (DIVERGENCES §2).
+#[test]
+fn portrait_probe_lines_match_key() {
+    let out = check_with("insets", &["--log"]);
+    let ours: Vec<&str> = out.lines().filter_map(|l| l.split_once(": ").map(|x| x.1).filter(|_| l.starts_with("log "))).collect();
+    let probe = |l: &&str| l.starts_with("duel frame") || l.starts_with("portrait consing");
+    let key = std::fs::read_to_string(format!("{}/draw/insets.log", oracle())).unwrap();
+    let mut want: Vec<String> = key.lines().filter(probe).map(String::from).collect();
+    for l in want.iter_mut().filter(|l| l.starts_with("portrait consing")) {
+        *l = "portrait consing: 100 x camera 0 B, 100 x dolly 0 B".into();
+    }
+    let ours: Vec<&str> = ours.into_iter().filter(probe).collect();
+    assert_eq!(want.len(), 14, "the key's probe lines");
+    assert_eq!(ours, want);
+}
+
 /// Runs `draw --check --exact` on SCENE with EXTRA arguments; asserts `draw OK`, 0 allocations a frame, and returns the output.
 fn check_with(scene: &str, extra: &[&str]) -> String {
     let file = format!("{}/draw/{scene}.bin", oracle());
@@ -163,7 +182,7 @@ fn all_vpad_equal(scene: &str, out: &str) {
 /// M3b Task 7: the human vpad per step against the key, byte for byte (frame, `*match-tick*`, side, every button, the stick's bits),
 /// rollouts' reads included, through the whole of each touch scene that reaches its fight: touch-hold, rotate, touch-fight (DPR 1 and
 /// 2.625: menus by taps, taps, flicks, rests, drags, Hoho, 爆, the pause chip), and the keyboard's reduced; every array, every frame.
-/// (touch-menus stops at debug 2100 and insets at debug 2700, both Task 9's: `phone_values_scenes_match`.)
+/// (insets and touch-menus: `phone_values_scenes_match`.)
 #[test]
 fn touch_vpad_matches_key() {
     for scene in ["touch-hold", "rotate", "reduced", "touch-fight", "touch-fight-dpr"] {
@@ -203,14 +222,15 @@ fn rotate_mid_match_relayouts() {
     all_vpad_equal("rotate", &out);
 }
 
-/// The phone's values: reduced motion (code 7) through the title, the intro and a Kikon; the safe-area insets (codes 3-6) until
-/// insets' first page probe (debug 2700, Task 9's); touch-menus (a coarse pointer) until debug 2100 (Task 9's). Every array.
+/// The phone's values: reduced motion (code 7) through the title, the intro and a Kikon; the safe-area insets (codes 3-6) through
+/// duel-mobile-insets' whole script (the portrait probes 2700-2704, the string test, the cinematics released by 2100 x 2, the K.O.);
+/// touch-menus (a coarse pointer) through the looks gate's whole `mobile` scenario (2100, the HUD's states 2440+k, KESSA's clones 74007,
+/// the K.O. into RESULTS). Every array, every frame, every vpad read (M3b Task 9).
 #[test]
 fn phone_values_scenes_match() {
     check_with("reduced", &[]);
-    check_with("insets", &["--frames", "0-68"]);
-    // the looks gate's mobile taps through the menus (SELECT on Kenpachi's card), the intro skipped by a tap, the fight: every array and
-    // every vpad read to frame 801, the last keyed frame before debug 2100 (Task 9's) at 804
-    let out = check_with("touch-menus", &["--frames", "0-801"]);
-    assert!(out.contains("; vpad: 81 reads equal (byte for byte)"), "touch-menus' fight reads: {out}");
+    for scene in ["insets", "touch-menus"] {
+        let out = check_with(scene, &[]);
+        all_vpad_equal(scene, &out);
+    }
 }

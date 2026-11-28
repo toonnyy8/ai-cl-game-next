@@ -377,24 +377,30 @@ pub fn try_command(m: &mut Match, e: Entity, cmd: Cmd, button: Option<Button>) -
             None => false,
         },
         Cmd::Sp => crate::core_sim::core_sp_start(m, e),
-        Cmd::Q => {
-            if let Some(h) = kit_hook_sym(m, e, "command") {
-                crate::unported!(m, h, false) // (KIT-COMMAND-MOVE with E: the :command hook, Hisagi's, M4)
-            }
-            let kit = kit_of(m, e);
-            let Some(mvd) = crate::kit::kit_command_move(m.data, kit, "q") else { return false };
-            if !kit_command_ok_p(m, e, "q", None) {
-                return false;
-            }
-            if mvd.cooldown > 0 {
-                fighter_mut(m, e).cd[0] = mvd.cooldown as i64; // ((position :q *kit-commands*))
-            }
-            // ((eq cmd :kikon): KIKON-N fixed now; :kikon is not in *commands*)
-            let id = id_of(m, mvd);
-            start_move(m, e, id, button);
-            true
-        }
+        Cmd::Q => try_kit_command(m, e, "q", button),
     }
+}
+
+/// port: TRY-COMMAND's T clause for kit command CMD (`q`, `sig`, `sp1`, … of `*kit-commands*`): the form's move for it, under
+/// KIT-COMMAND-OK-P, its cooldown set, started with BUTTON. (`*commands*` maps a press only to :q; debug's FORCE-CMD names the rest.)
+pub fn try_kit_command(m: &mut Match, e: Entity, cmd: &str, button: Option<Button>) -> bool {
+    if let Some(h) = kit_hook_sym(m, e, "command") {
+        crate::unported!(m, h, false) // (KIT-COMMAND-MOVE with E: the :command hook, Hisagi's, M4)
+    }
+    let kit = kit_of(m, e);
+    let Some(mvd) = crate::kit::kit_command_move(m.data, kit, cmd) else { return false };
+    if !kit_command_ok_p(m, e, cmd, None) {
+        return false;
+    }
+    if mvd.cooldown > 0
+        && let Some(i) = kit_cd_index(cmd)
+    {
+        fighter_mut(m, e).cd[i] = mvd.cooldown as i64; // ((position cmd *kit-commands*))
+    }
+    // ((eq cmd :kikon): KIKON-N fixed now; neither *commands* nor FORCE-CMD names :kikon)
+    let id = id_of(m, mvd);
+    start_move(m, e, id, button);
+    true
 }
 
 /// port: kit.lisp `*kit-commands*`: a kit command's FIGHTER-CD slot.

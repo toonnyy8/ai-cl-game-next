@@ -206,6 +206,8 @@ pub struct Scene<'d> {
     pub elapsed: f32,
     /// The page's values this frame (the driver's): the HUD asks them when the window's size changes (LHUD-FRAME).
     pub page: crate::touch::PageValues,
+    /// debug.lisp's portrait frame probe (debug 2700).
+    pub probe: crate::draw::probe::FrameProbe,
 }
 
 impl<'d> Scene<'d> {
@@ -232,6 +234,7 @@ impl<'d> Scene<'d> {
             unported: None,
             elapsed: 0.0,
             page: crate::touch::PageValues::default(),
+            probe: crate::draw::probe::FrameProbe::default(),
         }
     }
 
@@ -381,11 +384,18 @@ impl<'d> Scene<'d> {
                     // (SET-SETTING's APPLY-SETTINGS, before its log line: the master volume)
                     push_sound(&mut self.sounds, SoundReq::Volume(crate::audio::play::settings_volume(m)));
                 }
-                if self.msgs.len() < MSGS_MAX {
-                    self.msgs.push(msg);
-                }
+                self.push_msg(msg);
             }
+            LookEvent::PortraitProbe => crate::draw::probe::portrait_probe(self, m),
+            LookEvent::PortraitConsing { p, q, behind_yaw } => crate::draw::probe::portrait_consing(self, p, q, behind_yaw),
             LookEvent::Emit(_) => {}                                     // (the second pass)
+        }
+    }
+
+    /// A LOG-MSG line for the page (the frame's few; past `MSGS_MAX` dropped: the buffer never grows in a frame).
+    pub(crate) fn push_msg(&mut self, msg: duel_sim::screens::Msg) {
+        if self.msgs.len() < MSGS_MAX {
+            self.msgs.push(msg);
         }
     }
 

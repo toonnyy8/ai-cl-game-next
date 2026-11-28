@@ -170,3 +170,21 @@ fn unported_pick_is_refused() {
     }
     assert_eq!(r.m.flow, Flow::Intro);
 }
+
+/// Debug 2404 (LM-RESULTS-SCENE 3; the plan's "2403", one off: 2401-2403 are the three outcomes): SELECT with P1 Hisagi and P2 Ichigo.
+/// Ruling M3b-R1 refuses at the confirm, as a pick by keys is: `:back`, one log line, SELECT stays; nothing stops.
+#[test]
+fn results_scene_hisagi_refused() {
+    let mut r = Rig::new();
+    r.frames(2);
+    r.m.cmds.push_back(2404);
+    r.frame(&[]);
+    assert_eq!((r.m.flow, r.m.picks), (Flow::Select, [Character::Hisagi, Character::Ichigo]));
+    r.look = Cap::default();
+    r.frame(&[sc::RETURN]);
+    assert_eq!((r.m.flow, r.m.scr.select_phase), (Flow::Select, 0));
+    assert_eq!(r.look.msgs, [Msg::Refused { name: "HISAGI", milestone: "M4" }]);
+    assert_eq!(r.look.sfx, ["back"]);
+    r.frames(5);
+    assert!(r.m.unported.is_none() && r.look.msgs.len() == 1, "logged once, nothing stopped");
+}

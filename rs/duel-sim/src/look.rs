@@ -156,6 +156,13 @@ pub enum LookEvent {
     Sfx(&'static str),
     /// A LOG-MSG line (the page prints it).
     Log(crate::screens::Msg),
+    // ---- debug.lisp PORTRAIT-TEST's look half (debug 2700 / 2704: the camera and the probe are the drawer's)
+    /// k 0: the frame probe on (`duel frame …`, FRAME-PROBE-LINE, when it already was), then the `duel frame boxes` line of the
+    /// camera as it stands.
+    PortraitProbe,
+    /// k 4: 100 x %PORTRAIT-CAMERA of P at Q with `*behind-yaw*` (the sim's places then; dt 0.016, no snap) and 100 x
+    /// %PORTRAIT-DOLLY on the live camera, then the `portrait consing` line.
+    PortraitConsing { p: [f32; 3], q: [f32; 3], behind_yaw: f32 },
     // ---- EMIT
     Emit(Event),
 }

@@ -666,7 +666,7 @@ impl Scene<'_> {
 
     /// port: camera.lisp %PORTRAIT-DOLLY — a portrait shot's lens at least `*pt-cine-fov*`, no shift, the eye backed off the target to
     /// hold a landscape frame's middle (a close-up keeps the script's lens and eye), kept inside the arena ring.
-    fn portrait_dolly(&mut self, aspect: f32) {
+    pub(crate) fn portrait_dolly(&mut self, aspect: f32) {
         let kn = self.cine_knobs;
         let rr = self.draw.knobs.max_r;
         let (lens, close) = (self.cine.lens_fov, self.cine.close);
