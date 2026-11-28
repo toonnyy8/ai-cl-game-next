@@ -797,8 +797,9 @@ Task 9's Steps 1 and 2. Steps 3-5 (page-log-check rows 5-8, the page's carries i
 
 ### The commands (`rs/duel-sim/src/debug.rs`; the in-scope scripts' set recomputed at c547453b)
 
-`looks_scenarios()` and `tests/scripts/{duel-flow,duel-mobile,duel-mobile-insets,duel-touch,duel-touch-left}.json` send 46 distinct
-commands; at the base 14 of them had no arm. Every one now has one:
+`looks_scenarios()` and `tests/scripts/{duel-flow,duel-mobile,duel-mobile-insets,duel-touch,duel-touch-left}.json` send 45 distinct
+commands; at the base 16 of them had no arm (2100, 2305, 2306, 2308-2310, 2440, 2443, 2444, 2446, 2447, 2700-2702, 2704, 74007).
+Every one now has one:
 
 | Command | Lisp | Covered by |
 |---|---|---|
