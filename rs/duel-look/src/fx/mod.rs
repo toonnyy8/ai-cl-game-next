@@ -170,7 +170,7 @@ impl<'d> Ctx<'_, 'd> {
             Mode::Add => &mut self.out.fxb,
             Mode::Toon => &mut self.out.ft,
         };
-        if s.len() + 9 * nv <= FX_STREAM_FLOATS {
+        if crate::draw::frame::stream_room(s.len(), nv, 9, FX_STREAM_FLOATS) {
             Some(s)
         } else {
             self.out.fx_dropped += 1;

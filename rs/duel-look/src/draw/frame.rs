@@ -75,6 +75,13 @@ impl FrameOut {
     }
 }
 
+/// port: render.lisp STREAM-ROOM-P — NVERTS more vertices of STRIDE floats fit a stream of CAP floats now holding LEN (a shape
+/// that does not fit is skipped whole). Every stream's reservation goes through it: fx, ui, the paint stream.
+#[inline]
+pub fn stream_room(len: usize, nverts: usize, stride: usize, cap: usize) -> bool {
+    len + nverts * stride <= cap
+}
+
 /// port: render.lisp SRGB->LIN: `powf(fmaxf(c, 0), 2.2f)` (musl's powf).
 pub fn srgb_lin(c: f32) -> f32 {
     musl_powf(f_max(c, 0.0), 2.2)

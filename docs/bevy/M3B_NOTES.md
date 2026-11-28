@@ -205,3 +205,65 @@ when stale. Nothing was thinned: the brief's every-2nd / every-3rd rates are kep
   to 360.
 - **The menu seeds** (M3b-R2: `floor(now-ms) mod 100000` on the stub's clock): menus 13016 / 20183, results-0 4683, controls 10350,
   settings-saved 3683, pad 6016. The page's seeds are Task 9's question.
+
+## 2. The paint engine (Task 2)
+
+`rs/duel-look/src/hud/`: the engine layer the Lisp HUD draws through, ported by hand, each function naming its source. `paint.rs`
+(engine/lisp/paint.lisp: the vertex, the pen, PAINT-FONT-INIT, GLYPH-FIND, the glyph quad, the runs, the UI clock), `shapes.rs`
+(paint-shapes.lisp: the state stack, polygons with the cut and the analytic AA fan, boxes, ellipses, strokes, radial fans, patterns,
+PATH-POINTS), `text.rs` (text.lisp: aligned runs, tabular digits, paragraphs, vertical columns), `layout.rs` (layout.lisp: the frame's
+units, clamp, anchors, splits, stacks, WRAP-LINES with kinsoku), `tween.rs` (tween.lisp), `hot.rs` (hot.lisp). Host checks:
+`rs/duel-look/tests/hud_engine.rs`; 0 allocations: duel-app `tests/alloc.rs` `paint_engine_allocates_nothing`.
+
+### The interfaces Task 3 calls
+
+- **`Paint::new(&Data)`**: the font from `duel_data::HUD_METRICS` (new: `hud-font/metrics.bin`, `include_bytes!`, outside the checksum),
+  the kinsoku strings and `*TEXT-SMALL-CSS/BOLD/SOFT*` from tuning.json, `*paint-cs*` (doubles from `pi`), then PAINT-RESET.
+- **The streams**: every emitter takes `&mut FrameOut` and writes `hb`, or `hk` while `Paint::back` is set (WITH-PAINT-BACK).
+  `FrameOut::begin` empties both (BEGIN-FRAME); there is no `Paint::clear`. The drop rule is `draw::frame::stream_room` (STREAM-ROOM-P,
+  now shared by the fx, ui and paint streams; caps 16 x 32768 and 16 x 8192 floats); a shape that does not fit is skipped whole, with
+  no count (WITH-HUD-VERTS keeps none).
+- **The caller's inputs**: `Paint::density` (`pf_density()`, the small-text weight) each frame; `Paint::clock_advance(dt)` with the
+  frame's unclamped dt, read back as `Paint::ui_clock`; reduced motion as the last argument (`rm`) of every tween call.
+- **State**: `reset`, `push`, `pop`, `xform` (PAINT-XFORM!), `transform(ox, oy, Xf { .. })` (PAINT-TRANSFORM!'s keywords), `opacity`,
+  `scissor`, `dots`, `stripes`, `pattern_off`, `clip(x0, y0, x1, y1, gy0, gy1, aa)`, `grad`, `centre`. `xf`, `sc`, `pat`, `pen` are pub.
+- **Shapes**: `rect`, `poly(pts, c0, c1)`, `rbox` (PAINT-BOX!: `box` is a Rust keyword), `ellipse(.., Ell { thick, feather, frac, ccw })`,
+  `stroke(pts, width, col, frac, round)`, `radial(cx, cy, rx, ry, stops)`, `path_points(d, segs)` (init time; it allocates).
+- **Text**: `pen(x, y, size)` returns `&mut Pen` with the keyword defaults set (`.spacing() .edge() .soft() .skew() .outline()`); `text`,
+  `measure` (into `pen.width`), `int`, `measure_int`, `int_tab`, `measure_int_tab`, `text_aligned(.., Align)`, `paragraph(.., width,
+  lh, Align)`, `measure_paragraph -> lines`, `vertical`, `measure_vertical`, `line_baseline`, `tab_cell`; `font.ascent / descent / find`.
+  Measuring takes no stream.
+- **Layout**: `Lay::frame(w, h, dpr, st, sb, sl, sr)` is a value (the `*lay*` vector) with `u css vw vh inset safe portrait menu_form`;
+  `css_clamp`, `lay_anchor`, `lay_mirror`, `lay_split`, `lay_stack`, `wrap_lines`, `wide_char_p`, `fl_floor`, `fl_round`.
+- **Tween**: `ease`, `make_tween(keys, TweenOpts)` (load time), `tween_progress`, `tween_value`, `TweenSlots` (`watch`, `restart`),
+  `Transitions` (`value`, `to`). **Hot**: `Hot::begin_frame`, `add(id, x0, y0, x1, y1, &paint.xf)`, `hit`, `focus_step`.
+
+### Checks
+
+- The Lisp files run **121 + 9 checks** (`hud-engine-test: 121 checks, ALL PASS`; `paint-shapes-test: ALL PASS`, 9). The plan's "74" counts
+  something else: the file has 89 `(check` forms, and its `curve` macrolet expands 11 of them into 33. All 130 are ported with the same
+  values and tolerances in 7 tests (each asserts its section's count: 30 + 11 + 33 + 25 + 9 + 13, and 9), plus one test of the real font,
+  the vertex counts, the back layer and the drop rule at the cap. No check needs Task 3: nothing is `#[ignore]`d.
+- **The emitters against the frozen Lisp, bit for bit** (a scratch harness, not committed): the six engine files loaded as source on the
+  host ECL, with CL stand-ins for their C inlines (`f-min` / `f-max` as musl's, `f-sqrt`, `f-sin`, `f-cos`, `i->f`, `f->i`,
+  `%paint-px`, `with-small-text`'s `pf_density()`, a STREAM-BUFFER struct), drew one scene through every emitter (a gradient rect, a
+  cut polygon with an AA mask, a star under a skewed rotated transform with stripes and opacity, a box and a ring arc under PAINT-XFORM!,
+  round and butt strokes with a fraction, two radial fans, skewed outlined dotted text, the display tier, a scissored run, integers,
+  tabular digits, a centred wrapped paragraph, a vertical column, an end-aligned run, the back layer); the Rust port drew the same:
+  **15,264 `hb` floats, 96 `hk` floats and the pen equal bit for bit**. The glyph table (8,343 floats), the face metrics, the tab cells,
+  two paragraphs' breaks and widths and the SOUL path are bit-equal too.
+
+### Findings
+
+- **The paragraph cache is gone.** TEXT-LAYOUT caches breaks per string (EQ) / face / width / spacing; they are a pure function of those,
+  and no caller changes a string in place (`paint-paragraph` / `paint-measure-paragraph` in `duel/lisp/lhud-*.lisp` take constants and
+  model strings). So `Paint` lays a paragraph out again each call into preallocated scratch: the same lines, 0 B in steady state (the
+  scratch grows only past the longest paragraph seen). `*TEXT-CACHE-MAX*` is unread.
+- **PATH-POINTS' arc is double** by contagion from `pi`, and the native key's `pi` is an 80-bit long-float: a rotated, scaled arc
+  (`M2 3A10 6 30 1 0 30 4`) differs from the host ECL by one float in ten (29.9769 vs 29.976902), as DIVERGENCES §3's long-float `pi` row
+  (the port agrees with wasm). The SOUL path's arc (no rotation) is bit-equal. Lines and cubics are single-float; numbers are read as
+  doubles, then narrowed.
+- **The float traps** to check first if Task 3's `hb` drifts: `fl-round` is `floorf(x + 0.5)` (not ECL ROUND); `f-clamp` is
+  `f_min(f_max(x, lo), hi)` with musl's fminf / fmaxf; `%paint-px` is the C `1 / sqrtf(fmaxf(fabsf(ad - bc), 1e-12f))`; the radial fan's
+  cos / sin are doubles narrowed; every n-ary `+` / `*` folds left as written.
+- `duel_sim::math::atan2_d` (CL ATAN of two doubles) is new; nothing in the sim calls it.

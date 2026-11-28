@@ -95,3 +95,45 @@ fn page_vs_cpu_keys_and_dev_line_allocate_nothing() {
     assert!(frames >= 1500 && g.m.match_tick > 3000 && !out.ui.is_empty(), "the fight ran, the dev line drawn");
     assert_eq!(n, 0);
 }
+
+/// The paint engine (M3b Task 2, `duel_look::hud`): every emitter, the text runs, a wrapped paragraph and a vertical column, drawn a
+/// second time with the same state, allocate nothing (the paragraph's line-break scratch reaches its size on the first pass).
+#[test]
+fn paint_engine_allocates_nothing() {
+    use duel_look::hud::{rgba, Align, Ell, Paint, Xf};
+    let data = Data::embedded();
+    let mut p = Paint::new(&data);
+    let mut out = FrameOut::default();
+    let (c0, c1) = (rgba(0xE8D9B0, 0.9), rgba(0x203040, 0.5));
+    let frame = |p: &mut Paint, o: &mut FrameOut| {
+        o.begin();
+        p.reset();
+        p.rect(o, 10.0, 20.0, 100.0, 50.0, c0, Some(c1));
+        p.push();
+        p.transform(100.0, 100.0, Xf { rot: 0.3, skew: 0.2, ..Xf::default() });
+        p.stripes(0.0, 0.0, 0.6, 0.8, 6.0, 2.0);
+        p.clip(0.0, 0.0, 50.0, 50.0, 0.0, 50.0, 15);
+        p.poly(o, &[-10.0, 10.0, 30.0, -5.0, 70.0, 20.0, 40.0, 70.0, 0.0, 60.0], c0, c1);
+        p.pop();
+        p.rbox(o, 200.0, 50.0, 40.0, 20.0, 6.0, 2.0, 3.0, c0);
+        p.ellipse(o, 220.0, 60.0, 30.0, 18.0, c1, Ell { thick: 4.0, ..Ell::default() });
+        p.stroke(o, &[10.0, 300.0, 60.0, 320.0, 90.0, 280.0], 3.0, c0, 0.8, true);
+        p.radial(o, 300.0, 300.0, 50.0, 40.0, &[0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0]);
+        p.pen(50.0, 400.0, 18.0).skew(0.2);
+        p.text(o, "Hello 魂 SOUL", 0, c0);
+        p.pen(10.0, 550.0, 14.0);
+        p.int(o, 9087, 1, c0);
+        p.int_tab(o, 42, 1, c0, 3);
+        p.pen(10.0, 600.0, 16.0);
+        p.paragraph(o, "在出招中，手指停下來的時候 the quick brown fox jumps", 3, c0, 120.0, 1.6, Align::Center);
+        p.measure_paragraph("一二三四五六七八", 3, 64.0);
+        p.pen(400.0, 100.0, 22.0);
+        p.vertical(o, "魂の決闘 ab1", 2, c0);
+        p.text_aligned(o, "END", 0, c0, Align::End);
+    };
+    frame(&mut p, &mut out);
+    let n0 = count();
+    frame(&mut p, &mut out);
+    assert_eq!(count() - n0, 0, "a paint frame allocated");
+    assert!(!out.hb.is_empty());
+}

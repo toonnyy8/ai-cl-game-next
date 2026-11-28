@@ -19,7 +19,7 @@ pub const WHITE_V: f32 = (5.0 * 8.0 + 4.0) / 48.0;
 
 /// port: ui.lisp WITH-UI-VERTS' reservation: the batch when NV vertices fit (STREAM-ROOM-P), else nothing (the shape is skipped).
 pub fn ui_verts(ui: &mut Vec<f32>, nv: usize) -> Option<&mut Vec<f32>> {
-    (ui.len() + 8 * nv <= UI_STREAM_FLOATS).then_some(ui)
+    crate::draw::frame::stream_room(ui.len(), nv, 8, UI_STREAM_FLOATS).then_some(ui)
 }
 
 /// WITH-UI-VERTS' UVTX on the white cell.

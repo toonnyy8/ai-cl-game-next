@@ -38,6 +38,9 @@ pub const FILES: [&str; 11] = [
 macro_rules! embed {
     ($($f:literal),*) => { [$(($f, include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/", $f)) as &'static [u8])),*] };
 }
+/// `hud-font/metrics.bin`: tools/sdf-bake.py's glyph table (paint.lisp PAINT-FONT-INIT reads it; outside the checksum).
+pub static HUD_METRICS: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/hud-font/metrics.bin"));
+
 static EMBEDDED: [(&str, &[u8]); 12] = embed!(
     "bodies.json", "clips.json", "debug_ranges.json", "glyphs.json", "kits.json", "moves.json", "poses.json", "rig.json",
     "tables.json", "tuning.json", "weapons.json", "manifest.json"

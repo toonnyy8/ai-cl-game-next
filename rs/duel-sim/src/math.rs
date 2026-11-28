@@ -106,6 +106,10 @@ pub fn sin_d(a: f64) -> f64 {
 pub fn cos_d(a: f64) -> f64 {
     libm::cos(a)
 }
+/// CL ATAN of two doubles / long-floats (see `sin_d`): musl's atan2, as libecl's ecl_atan2.
+pub fn atan2_d(y: f64, x: f64) -> f64 {
+    libm::atan2(y, x)
+}
 /// CL EXPT of a double / long-float base (see `sin_d`; a single exponent is made a double first): musl's pow, as libecl's.
 pub fn pow_d(x: f64, y: f64) -> f64 {
     libm::pow(x, y)
