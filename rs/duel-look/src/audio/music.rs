@@ -8,7 +8,7 @@ pub fn music(r: &mut AuRng) -> Vec<f32> {
     let step = 0.15f32;
     let n = round_f32(128.0 * step * RATE as f32) as usize;
     let len = 21.7;
-    let (mut b, mut bass, mut lead, mut kick) = (buf(len), buf(len), buf(len), buf(0.5));
+    let (mut b, mut bass, mut kick) = (buf(len), buf(len), buf(0.5));
     let hat = fzd(r, 0.06, Hp, 7000.0, 0.012);
     let mut rim = fzq(r, 0.05, Bp, 2500.0, 2.0, 0.008);
     let roots = [38, 39, 38, 36]; // D2 Eb2 D2 C2, two bars each
@@ -49,6 +49,9 @@ pub fn music(r: &mut AuRng) -> Vec<f32> {
     }
     normalize(&mut bass, 1.0);
     mix(&mut b, &bass, 0.0, 0.6);
+    // (each scratch buffer made at its first use and freed after its last: the bank's peak memory; no draw in between, the same bits)
+    drop((bass, kick, hat, rim));
+    let mut lead = buf(len);
     // shakuhachi lead: (step length-in-steps midi)
     let notes = [
         (0, 6, 62), (6, 2, 63), (8, 8, 65), (20, 4, 67), (24, 8, 65), (32, 4, 63), (36, 4, 62), (40, 14, 62),
@@ -61,14 +64,15 @@ pub fn music(r: &mut AuRng) -> Vec<f32> {
     reverb(&mut lead, 0.5, 1.3, 0.3, 0.82);
     normalize(&mut lead, 1.0);
     mix(&mut b, &lead, 0.0, 0.45);
-    fold(&b, n, false)
+    drop(lead);
+    fold(b, n, false)
 }
 pub fn music_title(r: &mut AuRng) -> Vec<f32> {
     // 60 BPM, 4 bars = 16 s: gong swells, koto-ish plucks over a soft pad, a slow shakuhachi line
     let beat = 1.0f32;
     let n = (16 * RATE) as usize;
     let len = 18.5;
-    let (mut b, mut pad, mut pluck, mut lead) = (buf(len), buf(len), buf(len), buf(len));
+    let (mut b, mut pad) = (buf(len), buf(len)); // (pluck and lead made after the buffer before them is freed: the peak memory)
     gong(r, &mut b, 0.0, 73.0, 0.6, 1.3);
     gong(r, &mut b, 8.0, 82.0, 0.45, 1.2);
     taiko(r, &mut b, 0.0, 0.5, 60.0);
@@ -78,6 +82,8 @@ pub fn music_title(r: &mut AuRng) -> Vec<f32> {
     svf1(&mut pad, Lp, 900.0, 0.9);
     normalize(&mut pad, 1.0);
     mix(&mut b, &pad, 0.0, 0.35);
+    drop(pad);
+    let mut pluck = buf(len);
     // koto-ish: a bright decaying saw pluck, (beat midi) in D minor pentatonic
     let plucks = [
         (0.0, 62), (0.5, 69), (1.0, 74), (2.0, 72), (2.5, 69), (3.0, 67), (4.0, 62), (4.5, 65), (5.0, 69), (6.0, 67), (7.0, 65),
@@ -95,11 +101,14 @@ pub fn music_title(r: &mut AuRng) -> Vec<f32> {
     }
     super::synth::delay(&mut pluck, 0.75, 0.3, 0.3);
     mix(&mut b, &pluck, 0.0, 0.6);
+    drop(pluck);
+    let mut lead = buf(len);
     for (bt, l, m) in [(1.0, 3.0, 74), (4.0, 2.0, 72), (6.0, 2.0, 69), (8.5, 3.0, 67), (12.0, 1.5, 69), (13.5, 2.0, 62)] {
         shaku(r, &mut lead, bt * beat, l * beat, midi(m), 0.5, 0.018);
     }
     reverb(&mut lead, 0.55, 1.4, 0.3, 0.84);
     normalize(&mut lead, 1.0);
     mix(&mut b, &lead, 0.0, 0.4);
-    fold(&b, n, false)
+    drop(lead);
+    fold(b, n, false)
 }

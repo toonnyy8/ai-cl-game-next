@@ -147,8 +147,14 @@ impl Params {
     }
 }
 
-/// Frames drawn before `startup:` (M0a: the pipelines compile during load).
-const WARM_FRAMES: u32 = 12;
+/// Startup is done: the renderer ready, the sound bank loaded, the first game frame run (`mark_started`, main.rs's driver). The
+/// `startup:` line follows, as main.c's `m_heap_log` once its init steps are done (the last DEFSOUND, then START).
+static STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Startup is done (main.rs, after the first game frame): the next `perf` prints `startup:`.
+pub fn mark_started() {
+    STARTED.store(true, std::sync::atomic::Ordering::Relaxed);
+}
 
 pub struct PagePlugin;
 
@@ -168,7 +174,6 @@ fn no_light_clustering(mut s: ResMut<GlobalClusterSettings>) {
 
 #[derive(Resource, Default)]
 struct Perf {
-    frames: u32,
     started: Option<f64>,
     win_t0: f64,
     win_n: u32,
@@ -177,11 +182,14 @@ struct Perf {
     last: f64,
 }
 
-/// The frozen build's console lines: `startup: heap ..` once after the warm-up, `perf: ..` every 2 s (render.c r_timing's format).
+/// The frozen build's console lines: `startup: heap ..` once startup is done (`mark_started`: the pipelines compiled, the bank
+/// loaded, the first game frame run), `perf: ..` every 2 s (render.c r_timing's format).
 fn perf(mut p: ResMut<Perf>) {
     let now = now_ms();
-    p.frames += 1;
-    if p.frames == WARM_FRAMES {
+    if p.started.is_none() {
+        if !STARTED.load(std::sync::atomic::Ordering::Relaxed) {
+            return;
+        }
         let h = heap_mb();
         say(&format!("startup: heap {h:.1} MB, wasm memory {h:.1} MB"));
         p.started = Some(now);

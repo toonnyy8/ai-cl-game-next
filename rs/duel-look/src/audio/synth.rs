@@ -217,60 +217,62 @@ pub fn delay(b: &mut [f32], secs: f32, fb: f32, wet: f32) {
     }
 }
 
-/// AU-REVERB!: four damped combs into two allpasses, added at MIX (SIZE 1.0, DAMP 0.3, FB 0.8 by default).
+/// AU-REVERB!: four damped combs into two allpasses, added at MIX (SIZE 1.0, DAMP 0.3, FB 0.8 by default). The Lisp runs each comb
+/// over the whole buffer into a WET copy, then each allpass over WET, then AU-MIX!es WET in. Every one of them is causal and reads
+/// the buffer only at the sample it writes, so here they run in one pass, per sample in the same order (the combs summed into a wet
+/// sample from 0.0, 1214 / 1293 / 1389 / 1475, then the 605 and 480 allpasses, then `b + mix * wet`): the same bits, no second
+/// buffer of the sound's length (the bank's peak memory).
 pub fn reverb(b: &mut [f32], wet_mix: f32, size: f32, damp: f32, fb: f32) {
-    let n = b.len();
-    let mut wet = vec![0.0f32; n];
-    for len in [1214, 1293, 1389, 1475] {
-        let l = round_f32(len as f32 * size).max(1) as usize;
-        let (mut j, mut store) = (0usize, 0.0f32);
-        let mut line = vec![0.0f32; l];
-        for i in 0..n {
-            let y = line[j];
-            store = y * (1.0 - damp) + store * damp;
-            line[j] = b[i] + store * fb;
-            wet[i] += 0.25 * y;
-            j += 1;
-            if j >= l {
-                j = 0;
+    let line = |len: i32| vec![0.0f32; round_f32(len as f32 * size).max(1) as usize];
+    let mut combs = [line(1214), line(1293), line(1389), line(1475)];
+    let mut aps = [line(605), line(480)];
+    let (mut cj, mut store, mut aj) = ([0usize; 4], [0.0f32; 4], [0usize; 2]);
+    for x in b.iter_mut() {
+        let mut wet = 0.0f32;
+        for k in 0..4 {
+            let l = &mut combs[k];
+            let y = l[cj[k]];
+            store[k] = y * (1.0 - damp) + store[k] * damp;
+            l[cj[k]] = *x + store[k] * fb;
+            wet += 0.25 * y;
+            cj[k] += 1;
+            if cj[k] >= l.len() {
+                cj[k] = 0;
             }
         }
-    }
-    for len in [605, 480] {
-        let l = round_f32(len as f32 * size).max(1) as usize;
-        let mut j = 0usize;
-        let mut line = vec![0.0f32; l];
-        for w in wet.iter_mut() {
-            let (x, y) = (*w, line[j]);
-            line[j] = x + 0.5 * y;
-            *w = y - x;
-            j += 1;
-            if j >= l {
-                j = 0;
+        for k in 0..2 {
+            let l = &mut aps[k];
+            let y = l[aj[k]];
+            l[aj[k]] = wet + 0.5 * y;
+            wet = y - wet;
+            aj[k] += 1;
+            if aj[k] >= l.len() {
+                aj[k] = 0;
             }
         }
+        *x += wet_mix * wet;
     }
-    mix(b, &wet, 0.0, wet_mix);
 }
 /// AU-REVERB! with its defaults but MIX.
 pub fn reverb1(b: &mut [f32], wet_mix: f32) {
     reverb(b, wet_mix, 1.0, 0.3, 0.8);
 }
 
-/// AU-FOLD: a seamless loop of N samples (the tail added onto the head, or with XFADE equal-power crossfaded).
-pub fn fold(b: &[f32], n: usize, xfade: bool) -> Vec<f32> {
-    let mut out = b[..n].to_vec();
+/// AU-FOLD: a seamless loop of N samples (the tail added onto the head, or with XFADE equal-power crossfaded). In place: the head's
+/// samples are read before they are written, as AU-FOLD's SUBSEQ copy reads them (the same bits, no second buffer at its peak).
+pub fn fold(mut b: Vec<f32>, n: usize, xfade: bool) -> Vec<f32> {
     let tl = b.len() - n;
     for i in 0..tl.min(n) {
         let x = b[n + i];
-        out[i] = if xfade {
+        b[i] = if xfade {
             let u = i as f32 / tl as f32;
-            libm::sqrtf(u) * out[i] + libm::sqrtf(1.0 - u) * x
+            libm::sqrtf(u) * b[i] + libm::sqrtf(1.0 - u) * x
         } else {
-            out[i] + x
+            b[i] + x
         };
     }
-    out
+    b.truncate(n);
+    b
 }
 
 // ---------------------------------------------------------------- sound elements

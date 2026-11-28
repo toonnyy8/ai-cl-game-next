@@ -28,6 +28,17 @@ struct Voice {
     rel: f32,
 }
 
+/// A playing voice, read-only (`Mixer::voices`): its id, play position and step (samples), its sound's length, looped, fading out.
+#[derive(Clone, Copy, Debug)]
+pub struct VoiceView {
+    pub id: i32,
+    pub pos: f64,
+    pub step: f64,
+    pub n: i32,
+    pub looped: bool,
+    pub fading: bool,
+}
+
 /// One recorded mixer call, as the shell key's `.au` stream (stubs-draw.c: op 1-5; `play`'s returned id included).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Call {
@@ -242,8 +253,8 @@ impl Mixer {
         std::mem::take(&mut self.peak)
     }
 
-    /// Each playing voice's (id, position, length) (tests: a voice that should have ended is gone).
-    pub fn voices(&self) -> impl Iterator<Item = (i32, f64, i32)> + '_ {
-        self.v.iter().filter(|v| v.slot.is_some()).map(|v| (v.id, v.pos, v.n))
+    /// Each playing voice as the tests read it (a voice that should have ended is gone; one still playing is where its age puts it).
+    pub fn voices(&self) -> impl Iterator<Item = VoiceView> + '_ {
+        self.v.iter().filter(|v| v.slot.is_some()).map(|v| VoiceView { id: v.id, pos: v.pos, step: v.step, n: v.n, looped: v.looped, fading: v.rel > 0.0 })
     }
 }

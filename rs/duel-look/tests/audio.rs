@@ -176,48 +176,66 @@ fn play_calls_match_key() {
     game_matches_key("menus", inputs(1280, 720));
 }
 
+/// One 10 s suspension (Review Focus 3): a battle's sounds (a positional sfx every 4th frame, the music looping) asked for at 60 Hz
+/// while SDL's silence timer pulls the device every buffer's time (PULL; false is the mutation: no pulls while suspended), then the
+/// resume. Each one-shot is followed from its play by its clock age (samples of the page's time since it was asked for): one still
+/// playing must stand where its age puts it (within the one buffer the pulls lag the clock), and one whose age is past its end must
+/// be gone, not waiting to burst out on the resume. Ok(one-shots still playing that were checked), Err(the first violation).
+fn suspended_run(pull: bool) -> Result<usize, String> {
+    const BUF: usize = 2048; // (the device's buffer: M3B_NOTES §6)
+    let (mut mx, rng) = loaded(false);
+    let mut pl = Player::new(rng);
+    pl.boot(&mut mx, 1.0);
+    pl.drain(&mut mx, &[SoundReq::Music { key: "music", fade: 0.2 }]);
+    let (mut out, mut owed) = (vec![0.0f32; 2 * BUF], 0usize);
+    let sfx = ["cut", "clang", "whoosh-heavy", "explode", "guard-break", "awaken-boom", "konpaku-shatter", "step", "select"];
+    let mut plays: Vec<(i32, usize, f64, i32)> = Vec::new(); // (voice id, clock at the play, step, length)
+    let mut clock = 0usize; // (samples of page time)
+    for f in 0..600 {
+        if f % 4 == 0 {
+            let p = [(f % 5) as f32 - 2.0, 1.0, 0.0];
+            let id = pl.play_sfx_at(&mut mx, sfx[(f / 4) % sfx.len()], p, [0.0, 6.0, 0.0], 1.0, 1.0);
+            let v = mx.voices().find(|v| v.id == id).ok_or(format!("frame {f}: no voice for a play"))?;
+            plays.push((id, clock, v.step, v.n));
+        }
+        clock += 800; // (a 60 Hz frame of 48 kHz)
+        owed += 800;
+        while pull && owed >= BUF {
+            mx.fill(&mut out, BUF); // (into SDL's silence buffer: dropped)
+            owed -= BUF;
+        }
+    }
+    // the resume: the voices as the first onaudioprocess finds them
+    if mx.active() > AU_NV {
+        return Err(format!("{} voices", mx.active()));
+    }
+    let lag = BUF as f64; // (the pulls run whole buffers: the mix stands at most one buffer behind the clock)
+    let mut checked = 0;
+    for &(id, at, step, n) in &plays {
+        let age = (clock - at) as f64;
+        let alive = mx.alive(id);
+        if age * step >= n as f64 + lag * step && alive {
+            return Err(format!("voice {id}: alive {age} samples after its play, past its end ({n} samples at step {step})"));
+        }
+        if let Some(v) = mx.voices().find(|v| v.id == id && !v.looped && !v.fading) {
+            if (v.pos - age * step).abs() > lag * step + 1e-6 {
+                return Err(format!("voice {id}: at {} on the resume, its age puts it at {} (step {step})", v.pos, age * step));
+            }
+            checked += 1;
+        }
+    }
+    Ok(checked)
+}
+
 /// Review Focus 3: the AudioContext starts suspended. SDL3's emscripten backend (vendor libSDL3.a, M3B_NOTES §6) then pulls the
-/// device from a `setInterval` every buffer's time and plays the result into a silence buffer: the mixer keeps mixing, the output
-/// is thrown away, nothing is queued. 10 s of battle sounds (a positional sfx and a step every frame, so voices are stolen) while
-/// suspended, then the resume: the mixer holds at most AU_NV voices, none past its sound's end, and its state is the one a running
-/// context would have left (the same calls and pulls, the output kept), so the first buffer after the resume is equal: no burst.
+/// device from a `setInterval` every buffer's time into a silence buffer: the mixer keeps mixing, the output is thrown away. After
+/// 10 s of a battle's sounds so suspended and a resume, the mixer holds at most AU_NV voices, every one-shot still playing has
+/// advanced by its age, and every one that ended meanwhile is gone. The mutation (no pulls while suspended: a page that queued the
+/// voices) fails it.
 #[test]
 fn suspended_context_does_not_queue() {
-    const BUF: usize = 2048; // (the device's buffer: M3B_NOTES §6)
-    let run = |discard: bool| -> (Mixer, Vec<f32>) {
-        let (mut mx, rng) = loaded(false);
-        let mut pl = Player::new(rng);
-        pl.boot(&mut mx, 1.0);
-        pl.drain(&mut mx, &[SoundReq::Music { key: "music", fade: 0.2 }]);
-        let (mut out, mut owed) = (vec![0.0f32; 2 * BUF], 0usize);
-        let sfx = ["cut", "clang", "whoosh-heavy", "explode", "guard-break", "awaken-boom", "konpaku-shatter"];
-        for f in 0..600 {
-            let p = [(f % 5) as f32 - 2.0, 1.0, 0.0];
-            let reqs = [
-                SoundReq::At { key: sfx[f % sfx.len()], p, ear: [0.0, 6.0, 0.0], gain: 1.0, pitch: 1.0 },
-                SoundReq::Play { key: "step", gain: 0.7, pitch: 1.0 },
-            ];
-            pl.drain(&mut mx, &reqs);
-            owed += 800; // (a 60 Hz frame of 48 kHz: the interval's pulls keep up with the clock)
-            while owed >= BUF {
-                mx.fill(&mut out, BUF); // (suspended: into the silence buffer, dropped; running: played)
-                if discard {
-                    out.fill(0.0);
-                }
-                owed -= BUF;
-            }
-        }
-        assert!(mx.active() <= AU_NV, "{} voices", mx.active());
-        for (id, pos, n) in mx.voices() {
-            // (a one-shot is freed at the first sample past its end: at most one step, <= 8 samples, over)
-            assert!(pos < n as f64 + 8.0, "voice {id} past its end ({pos} of {n})");
-        }
-        mx.fill(&mut out, BUF); // (the resume: the first onaudioprocess)
-        (mx, out)
-    };
-    let ((sus, first), (live, want)) = (run(true), run(false));
-    assert_eq!(sus.active(), live.active());
-    assert_eq!(sus.frames, live.frames, "the suspended context pulled as many frames as a running one");
-    assert!(first_diff(&first, &want).is_none(), "the first buffer after the resume is a running context's");
-    assert!(first.iter().all(|x| x.abs() <= 0.9 + 1e-6), "the limiter holds the first buffer");
+    let checked = suspended_run(true).unwrap_or_else(|e| panic!("{e}"));
+    assert!(checked >= 5, "{checked} one-shots still playing at the resume were checked");
+    let e = suspended_run(false).expect_err("with no pulls while suspended the voices pile up: the check must fail");
+    println!("the mutation fails as it must: {e}");
 }

@@ -5,7 +5,7 @@ use bevy::prelude::*;
 use duel_app::camera_bundle;
 use duel_app::game::Game;
 use duel_app::input::scancode;
-use duel_app::page::{now_ms, query, raf_frames, say, take_debug, PagePlugin, Params};
+use duel_app::page::{mark_started, now_ms, query, raf_frames, say, take_debug, PagePlugin, Params};
 use duel_app::render::{self, FrameRes, MeshSrc, RenderPlugin, SCENE_MSAA};
 use duel_data::Data;
 use duel_look::mesh::Meshes;
@@ -86,7 +86,14 @@ fn drive(
             g.key(sc, false);
         }
     }
-    let sound = duel_app::bridge::with_mixer(|mx| g.audio_step(mx)); // (the bank, one sound per update, before the first frame)
+    // the bank before the first frame: sounds while they fit in main.c's STARTUP_FRAME_MS of this update (at least one)
+    let t0 = now_ms();
+    let sound = loop {
+        let done = duel_app::bridge::with_mixer(|mx| g.audio_step(mx));
+        if done || now_ms() - t0 >= STARTUP_FRAME_MS {
+            break done;
+        }
+    };
     let ready = render::ready() && sound;
     if !ready || g.stopped.is_some() {
         g.drop_presses();
@@ -113,7 +120,13 @@ fn drive(
             break;
         }
     }
+    if n > 0 {
+        mark_started(); // (startup done: the `startup:` line follows)
+    }
 }
+
+/// main.c STARTUP_FRAME_MS: the startup steps one update runs while they fit (the sound bank's, here).
+const STARTUP_FRAME_MS: f64 = 25.0;
 
 /// onehand.lisp OPEN-MANUAL's page set 1: the page opens manual.html in this window (pwa.js); natively nothing.
 fn open_manual() {

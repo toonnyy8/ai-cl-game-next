@@ -206,7 +206,7 @@ fn breaker_hum(r: &mut AuRng) -> Vec<f32> {
     let mut n = noise(r, 1.4, 0.002, 1.4, 1.0);
     svf1(&mut n, Bp, 3000.0, 2.0);
     mix(&mut b, &n, 0.0, 0.05);
-    fold(&b, round_f32(RATE as f32) as usize, true)
+    fold(b, round_f32(RATE as f32) as usize, true)
 }
 fn clash(r: &mut AuRng) -> Vec<f32> {
     let mut b = buf(1.4);
