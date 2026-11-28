@@ -147,7 +147,7 @@ impl fmt::Display for Msg {
                     Some(Winner::Side(_)) => "P2",
                     _ => "DRAW",
                 };
-                write!(f, "duel -> RESULTS winner {w} konpaku {k1}-{k2} ticks {ticks} secs {:.1}", ticks as f32 / 60.0)
+                write!(f, "duel -> RESULTS winner {w} konpaku {k1}-{k2} ticks {ticks} secs {}", crate::cl::fmt_fixed_f32(ticks as f32 / 60.0, 1))
             }
             Msg::Setting { key, opt } => write!(f, "duel setting {} {opt}", key.to_ascii_uppercase()),
             Msg::Camera { behind } => write!(f, "duel camera {}", camera_label(behind)),

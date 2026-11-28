@@ -216,11 +216,30 @@ struct Cmp {
     /// Floats compared per array.
     count: BTreeMap<&'static str, u64>,
     exact: bool,
+    /// Floats of the FX / flame streams left out as an unported fighter's run (M3b-R1).
+    masked_fx: u64,
 }
 
 impl Cmp {
     fn fail(&mut self, msg: String) {
         self.first.get_or_insert(msg);
+    }
+    /// GOT against WANT less one contiguous run (an unported fighter's records, M3b-R1): the longest common prefix and suffix must cover
+    /// GOT; both are compared float by float; the run's length is counted in `masked_fx`.
+    fn floats_but_one_run(&mut self, scene: &str, frame: u32, arr: &'static str, got: &[f32], want: &[f32]) {
+        if got.len() > want.len() {
+            return self.fail(format!("{scene} frame {frame} {arr}: {} floats, more than the key's {}", got.len(), want.len()));
+        }
+        let same = |a: f32, b: f32| close(a, b, self.exact).0;
+        let pre = got.iter().zip(want).take_while(|(a, b)| same(**a, **b)).count();
+        let suf = got[pre..].iter().rev().zip(want.iter().rev()).take_while(|(a, b)| same(**a, **b)).count();
+        if pre + suf != got.len() {
+            return self.fail(format!("{scene} frame {frame} {arr}: not the key less one contiguous run (prefix {pre}, suffix {suf} of {} floats; key {})", got.len(), want.len()));
+        }
+        let n = want.len() - got.len();
+        self.floats(scene, frame, arr, &got[..pre], &want[..pre]);
+        self.floats(scene, frame, arr, &got[pre..], &want[want.len() - suf..]);
+        self.masked_fx += n as u64;
     }
     fn floats(&mut self, scene: &str, frame: u32, arr: &'static str, got: &[f32], want: &[f32]) {
         if got.len() != want.len() {
@@ -310,7 +329,7 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     let mut s = Search::new();
     let mut sc = Scene::new(data, inputs);
     let mut out = FrameOut::default();
-    let mut cmp = Cmp { first: None, worst: BTreeMap::new(), floats: 0, count: BTreeMap::new(), exact: o.exact };
+    let mut cmp = Cmp { first: None, worst: BTreeMap::new(), floats: 0, count: BTreeMap::new(), exact: o.exact, masked_fx: 0 };
     let (mut allocs, mut counted, mut compared, mut ki, mut draw_allocs) = (0u64, 0u64, 0u32, 0usize, 0u64);
     let mut got_dq: Vec<f32> = Vec::new();
     let (mut clock, mut vt) = (flow::PageClock::default(), 0.0f64); // (a page-dt scene's clock: pump F + 1 at vt (F + 1) x 16.666667)
@@ -414,14 +433,16 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
             }
             cmp.floats(&name, f, "dq", &got_dq, want_dq);
         }
-        // (M3b-R1: on SELECT an unported fighter's look is M4's whole: his body's FX and flame records too, which no record names an
-        // owner of, so those streams of a frame with one on the plaza are not compared; the in-scope fighters' SELECT FX and flames are,
-        // in every other scene)
+        // (M3b-R1: on SELECT an unported fighter's look is M4's whole: his body's FX and flame records too, which carry no owner. They
+        // are drawn with his body, in fighter order, so on a frame with one on the plaza ours must be the key with exactly one
+        // contiguous run removed (the longest common prefix and suffix cover ours); the run's floats are counted)
         let unported_on = m.flow == duel_sim::components::Flow::Select
             && [m.p1, m.p2].iter().any(|&e| m.fighter.get(e).and_then(|f| f.character).is_some_and(|c| !duel_sim::screens::ported(c)));
         fx_masked += unported_on as u32;
         for (i, arr, v) in [(3, "fxa", &out.fxa), (4, "fxb", &out.fxb), (5, "ui", &out.ui), (6, "ft", &out.ft), (7, "hb", &out.hb), (8, "hk", &out.hk)] {
-            if want(arr) && !(unported_on && matches!(arr, "fxa" | "fxb" | "ft")) {
+            if want(arr) && unported_on && matches!(arr, "fxa" | "fxb" | "ft") {
+                cmp.floats_but_one_run(&name, f, arr, v, &k.arrays[i]);
+            } else if want(arr) {
                 cmp.floats(&name, f, arr, v, &k.arrays[i]);
             }
         }
@@ -433,7 +454,7 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     let worst: Vec<String> = cmp.worst.iter().map(|(a, e)| format!("{a} {e:.2e} ({} floats)", cmp.count[a])).collect();
     let per = if counted > 0 { allocs as f64 / counted as f64 } else { 0.0 };
     let mask = if masked_n > 0 {
-        format!("; {masked_n} SELECT dq records of Hisagi's / Yamamoto's meshes masked, fxa / fxb / ft not compared on {fx_masked} frames (M3b-R1)")
+        format!("; {masked_n} SELECT dq records of Hisagi's / Yamamoto's meshes masked, and on {fx_masked} frames one contiguous run of {} fxa / fxb / ft floats (M3b-R1)", cmp.masked_fx)
     } else {
         String::new()
     };

@@ -98,12 +98,12 @@ fn queue_order_matches_sites() {
         hit.3
     );
     // the K.O. (tick 20918): the last soul's cinematic's last frame (CINE-STEP: its look forms run inline, R9; both actors' clips
-    // advance), its end (END-CINE's, CINE-END's looks, the actors' REFRESH-LOOK), then its AFTER, MATCH-OVER, starts KO-CINE
-    // (START-CINE, CINE-BEGIN, frame 0's look forms queued after its sim forms)
+    // advance), its end (END-CINE's, CINE-END's looks, the actors' REFRESH-LOOK), then its AFTER, MATCH-OVER: SET-FLOW :finish's LOG-MSG
+    // line (M3b Task 5), KO-CINE started (START-CINE, CINE-BEGIN, frame 0's look forms queued after its sim forms)
     let ko = at(&|(_, f, k, _)| *f == Flow::Finish && k.iter().any(|k| k == "CineStart"));
     assert_eq!(
         ko.2,
-        ["CineActorStep", "CineActorStep", "CineStop", "CineEndLook", "RefreshLook", "RefreshLook", "CineStart", "CineBegin", "CineAt"],
+        ["CineActorStep", "CineActorStep", "CineStop", "CineEndLook", "RefreshLook", "RefreshLook", "Log", "CineStart", "CineBegin", "CineAt"],
         "K.O. at tick {}: {:?}",
         ko.0,
         ko.3
