@@ -499,6 +499,10 @@ defaults to no press: the headless tools are unchanged (the gates below).
 - **The title's ash is stepped and never drawn** (`*lm-ash*` has no reader): ported as state, with its LCG.
 - **`*scene-transparent*`** is SELECT's (WEBUI-SYNC): no stage draw, the canvas keeps its alpha (`p[22]`); without it the cosmetic RNG
   ran the stage's ash and diverged.
+- **A rollout's LOG-MSG lines** are muted on both sides: rollout.lisp WITH-ROLLOUT binds `*log-mute*`, and the port's lines are looks,
+  which a rollout never pushes.
+- **The music** goes out as `SoundReq::Music { key, fade }` / `MusicStop { fade }` in `Scene.sounds` for Task 6 (PLAY-MUSIC's FADE: 0.3
+  by default, START-MATCH's 0.2; GO-RESULTS' MUSIC-STOP 1.0); the player keeps `*music*` and MUSIC-PLAYING-P.
 - Debug 2107 (a state hash line into the log) and 2401-2404 (LM-RESULTS-SCENE: the K.O. into RESULTS, 2404 SELECT with Hisagi) are
   ported; the shell scenes send them.
 
@@ -558,4 +562,3 @@ the cvc scenarios). Every Rust still is byte-identical over its two renders.
 - **The prompt's key cap** reads the default bindings (Task 3's `Web::new`); after a CONTROLS rebind the vpad follows, the label not
   yet (Task 8, with the pads' labels). No keyed frame shows it (controls is equal).
 - **The title's orbit** (above): ELAPSED-TIME's origin on the page, Task 9.
-- **The page's console lines** of a CPU rollout's SET-FLOW are not printed (DIVERGENCES §2).

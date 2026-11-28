@@ -366,6 +366,7 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
             keys.key(k, down);
         }
         keys.now_ms = (f + 1) as f64 * (50.0 / 3.0);
+        keys.portrait = inputs.height > inputs.width; // (PORTRAIT-P: the stub's window, DRAW_W x DRAW_H)
         sc.elapsed = if page_dt { clock.elapsed() } else { flow::raw_elapsed(m.frame_n + 1) };
         sc.hud.mn.input = MenuInput { key: INPUT_KEYS.iter().any(|&k| keys.key_pressed(k)), ..MenuInput::default() };
         flow::frame(&mut m, &mut s, &mut keys, &mut sc, rdt);

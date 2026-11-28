@@ -14,14 +14,19 @@ fn data() -> &'static Data {
     D.get_or_init(Data::embedded)
 }
 
-/// A sink that keeps the screens' sounds and log lines (the immediate calls of a frame) and drops the rest.
+/// A sink that keeps the screens' sounds and log lines (the immediate calls of a frame) and drops the rest, and what each frame's
+/// `frame_begin` (SCREEN-FX-UPDATE's place: the screen effects' timers run out by RDT, or by 0 while paused) saw.
 #[derive(Default)]
 struct Cap {
     sfx: Vec<&'static str>,
     msgs: Vec<Msg>,
+    begins: Vec<(bool, f32)>,
 }
 impl CineLook for Cap {}
 impl LookSink for Cap {
+    fn frame_begin(&mut self, m: &mut Match, rdt: f32) {
+        self.begins.push((m.paused, rdt));
+    }
     fn step(&mut self, m: &mut Match) {
         self.frame(m);
         m.looks.clear();
@@ -89,9 +94,17 @@ fn screens_run_in_flow_screens_slot() {
     r.frame(&[sc::ESCAPE]);
     let ft1 = r.m.ft;
     assert!(r.m.paused && ft1 > ft0, "the press's frame ran its (incf *ft* rdt) before the pause");
-    r.frames(3);
+    // the screen effects' timers (SCREEN-FX-UPDATE at GAME-FRAME's start, before FLOW-UPDATE): the press's frame still ran them by
+    // its rdt; they stop (dt 0: paused) from the frame after
+    let b = r.look.begins.len();
+    assert!(!r.look.begins[b - 1].0 && r.look.begins[b - 1].1 > 0.0, "the press's frame: SCREEN-FX-UPDATE by rdt, not paused yet");
+    r.frame(&[]);
+    assert!(r.look.begins[b].0, "the frame after the press: SCREEN-FX-UPDATE sees the pause (its timers stop)");
+    r.frames(2);
     assert_eq!(r.m.ft, ft1, "paused: *ft* stands from the frame after the press");
     r.frame(&[sc::ESCAPE]);
+    let b = r.look.begins.len();
+    assert!(r.look.begins[b - 1].0, "the resume's frame: SCREEN-FX-UPDATE still paused (the screens unpause after it)");
     assert!(!r.m.paused && r.m.ft == ft1, "the resume's frame: FLOW-UPDATE's increment came before the screens unpaused");
     r.frame(&[]);
     assert!(r.m.ft > ft1);

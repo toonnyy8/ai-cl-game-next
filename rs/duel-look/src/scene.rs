@@ -51,6 +51,11 @@ pub enum SoundReq {
     Silence,
     /// cinema.lisp SILENCE-END: the music and the sfx bus back to their levels.
     SilenceEnd,
+    /// flow.lisp PLAY-MUSIC: loop KEY, the music before it faded out over FADE s (nothing if KEY is already the one playing: the player's
+    /// `*music*` and MUSIC-PLAYING-P, Task 6).
+    Music { key: &'static str, fade: f32 },
+    /// MUSIC-STOP over FADE s (`*music*` forgotten).
+    MusicStop { fade: f32 },
 }
 
 /// `Scene.sounds`' bound: a frame's requests past it are dropped (a frame makes a few dozen at most).
@@ -358,7 +363,8 @@ impl<'d> Scene<'d> {
                     (md.flash, md.sup) = (0.0, 0.0);
                 }
             }
-            LookEvent::Music { .. } | LookEvent::MusicStop { .. } => {} // M3b: sound
+            LookEvent::Music { track, fade } => push_sound(&mut self.sounds, SoundReq::Music { key: track, fade }),
+            LookEvent::MusicStop { fade } => push_sound(&mut self.sounds, SoundReq::MusicStop { fade }),
             LookEvent::ClearWords => self.words.clear(),
             LookEvent::FxClear => self.fx_clear(),
             LookEvent::StageClearCracks => self.fx.stage.clear_cracks(),

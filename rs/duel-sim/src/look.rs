@@ -131,8 +131,9 @@ pub enum LookEvent {
     /// `(setf *cam-cut* t)` (CINE-STAGE, SET-CAM-BEHIND).
     CamCut,
     // ---- the flow (flow.lisp)
-    /// PLAY-MUSIC of TRACK (its keyword name) at GAIN.
-    Music { track: &'static str, gain: f32 },
+    /// PLAY-MUSIC of TRACK (its keyword name) with FADE (its optional argument, 0.3 by default: the music before it fades out over
+    /// it); the look side keeps `*music*` and asks MUSIC-PLAYING-P (Task 6's mixer).
+    Music { track: &'static str, fade: f32 },
     /// MUSIC-STOP over FADE seconds (`*music*` NIL).
     MusicStop { fade: f32 },
     /// CLEAR-WORDS (START-MATCH).

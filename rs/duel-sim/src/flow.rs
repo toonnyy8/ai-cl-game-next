@@ -393,7 +393,7 @@ pub fn go_title(m: &mut Match) {
     for e in [m.p1, m.p2] {
         m.fighter.get_mut(e).unwrap().state = State::Intro;
     }
-    m.look(LookEvent::Music { track: "music-title", gain: 1.0 }); // look: (play-music :music-title)
+    m.look(LookEvent::Music { track: "music-title", fade: 0.3 }); // look: (play-music :music-title) (FADE's default)
     set_flow(m, Flow::Title);
 }
 
@@ -427,7 +427,7 @@ pub fn start_match(m: &mut Match, s: &mut Search) {
     if m.mode == Mode::Practice {
         crate::unported!(m, "practice")
     }
-    m.look(LookEvent::Music { track: "music", gain: 0.2 }); // look: (play-music :music 0.2)
+    m.look(LookEvent::Music { track: "music", fade: 0.2 }); // look: (play-music :music 0.2)
     let (seed, mode, [p1, p2], dif) = (m.match_seed, m.mode, m.picks, m.difficulty);
     m.look(LookEvent::Log(crate::screens::Msg::MatchSeed { seed, mode, p1, p2, dif })); // log-msg (debug-knobs-line: no knob command ported)
     set_flow(m, Flow::Intro);

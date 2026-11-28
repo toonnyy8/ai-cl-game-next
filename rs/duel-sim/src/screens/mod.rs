@@ -275,7 +275,7 @@ pub fn go_select(m: &mut Match) {
     m.scr.select_phase = 0;
     crate::cine::abort_cine(m);
     select_respawn(m);
-    m.look(LookEvent::Music { track: "music-title", gain: 1.0 }); // look: (play-music :music-title)
+    m.look(LookEvent::Music { track: "music-title", fade: 0.3 }); // look: (play-music :music-title) (FADE's default)
     set_flow(m, Flow::Select);
 }
 
