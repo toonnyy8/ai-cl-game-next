@@ -86,7 +86,7 @@ impl<'d> Hud<'d> {
     /// port: LHUD-NAME-ROW — name, kanji and tag on one baseline (X, Y the row's top, W its width, the sizes NM KZ TZ, U); MIR
     /// row-reverse; TAG-AUTO the tag at the far end, else 1.2u after the kanji.
     #[allow(clippy::too_many_arguments)]
-    fn name_row(&mut self, out: &mut FrameOut, side: usize, mir: bool, tag_auto: bool, x: f32, y: f32, w: f32, nm: f32, kz: f32, tz: f32, u: f32) {
+    pub(crate) fn name_row(&mut self, out: &mut FrameOut, side: usize, mir: bool, tag_auto: bool, x: f32, y: f32, w: f32, nm: f32, kz: f32, tz: f32, u: f32) {
         let dpr = self.lay.dpr();
         let (_, amax) = self.p.row_h(&[(F_DISPLAY, nm, 0.9), (F_KANJI, kz, 1.0), (F_MONO, tz, 1.0)]);
         let base = y + amax;
@@ -131,7 +131,7 @@ impl<'d> Hud<'d> {
     /// port: LHUD-BAR — the Reishi bar (BX BY BW BH, the background's and the line's alphas): the blood ghost beyond the fill, the fill
     /// (low: pulsing blood), the fixed grid, the inset line.
     #[allow(clippy::too_many_arguments)]
-    fn bar(&mut self, out: &mut FrameOut, side: usize, mir: bool, bx: f32, by: f32, bw: f32, bh: f32, bga: f32, lna: f32) {
+    pub(crate) fn bar(&mut self, out: &mut FrameOut, side: usize, mir: bool, bx: f32, by: f32, bw: f32, bh: f32, bga: f32, lna: f32) {
         let (now, dpr, o) = (self.now(), self.lay.dpr(), side_o(side));
         let (gv, r) = (self.trv(side, 0), self.trv(side, 1));
         let low = self.model.hv(o + 2) == 1;
@@ -186,7 +186,7 @@ impl<'d> Hud<'d> {
 
     /// port: LHUD-SOULS — the nine soul flames from the start edge X0 (MIR: the right, row-reverse), Y0 the row's top: the baked SDF
     /// glyph, paper with an ink outline; at stake a blood outline 2.4 (bobbing while low); spent: faded to a stone dot.
-    fn souls(&mut self, out: &mut FrameOut, side: usize, mir: bool, x0: f32, y0: f32, u: f32) {
+    pub(crate) fn souls(&mut self, out: &mut FrameOut, side: usize, mir: bool, x0: f32, y0: f32, u: f32) {
         let (now, rm, o, dpr) = (self.now(), self.reduced, side_o(side), self.lay.dpr());
         let kon = self.model.hv(o + 3).max(0);
         let stake = self.model.hv(o + 4).max(0);
@@ -341,7 +341,7 @@ impl<'d> Hud<'d> {
     /// port: LHUD-SEAL — one pointer seal at (CX CY), SZ, on-ness ON; LOCK a sealed pointer (opacity .35, a dashed border); BG a
     /// background colour. The caller sets the transform.
     #[allow(clippy::too_many_arguments)]
-    fn seal(&mut self, out: &mut FrameOut, glyph: &str, lock: bool, bg: Option<[f32; 4]>, cx: f32, cy: f32, sz: f32, on: f32) {
+    pub(crate) fn seal(&mut self, out: &mut FrameOut, glyph: &str, lock: bool, bg: Option<[f32; 4]>, cx: f32, cy: f32, sz: f32, on: f32) {
         let dpr = self.lay.dpr();
         let (hs, fz) = (0.5 * sz, 0.5909 * sz);
         let (p, c) = (&mut self.p, &self.c);
@@ -378,7 +378,7 @@ impl<'d> Hud<'d> {
     }
 
     /// port: LHUD-MARKS-AT — Yamamoto's Bankai marks next to the pointer (nothing for any other kit).
-    fn marks_at(&mut self, out: &mut FrameOut, side: usize, mut x: f32, cy: f32, u: f32, mir: bool) {
+    pub(crate) fn marks_at(&mut self, out: &mut FrameOut, side: usize, mut x: f32, cy: f32, u: f32, mir: bool) {
         let (kz, gap, dpr) = (0.8 * u, 0.25 * u, self.lay.dpr());
         let (marks, n) = (self.sides[side].marks, self.sides[side].nmarks);
         if n == 0 {
@@ -436,7 +436,7 @@ impl<'d> Hud<'d> {
 
     /// port: LHUD-KIT — Kenpachi's kit strip from X0 (MIR: the right) centred on CY: KAIHO (解, three pips, L n / MAX) or UDE (腕, four
     /// claw pips). Yamamoto's heat (kinds 4 / 5, LHUD-HEAT): M4.
-    fn kit(&mut self, out: &mut FrameOut, side: usize, mir: bool, x0: f32, cy: f32, u: f32) {
+    pub(crate) fn kit(&mut self, out: &mut FrameOut, side: usize, mir: bool, x0: f32, cy: f32, u: f32) {
         let kind = self.sides[side].kind;
         if kind == 4 || kind == 5 {
             self.unported.get_or_insert("Yamamoto's heat strip (lhud-plate.lisp LHUD-HEAT: M4)");

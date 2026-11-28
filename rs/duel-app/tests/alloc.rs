@@ -153,6 +153,83 @@ fn page_vs_cpu_keys_allocate_nothing() {
     assert_eq!(n, 0);
 }
 
+/// M3b Task 7: a one-handed battle on a phone (390x844, a coarse pointer: debug 2505 one-handed) driven by the thumb through the page's
+/// path (`Keyboard::touch`: SDL's finger events, platform.c's slots, the deck's poll and P1's reads): taps in both zones, flicks, a rest,
+/// a drag past the run ring, 爆's chip, the pause chip and RESUME by Esc. From the frame after the command frame every frame (the deck,
+/// the dial, the stance ring, the touch ink and the floating stick drawn) allocates nothing.
+#[test]
+fn touch_battle_frames_allocate_nothing() {
+    use duel_look::touch::Phase::{End, Move, Start};
+    let data: &'static Data = Box::leak(Box::new(Data::embedded()));
+    let inputs = SceneInputs { width: 390, height: 844, density: 1.0, msaa: 4, render_scale: 1.0, pixel_lights: 8, coarse: true, scene_scale_cap: 1.0, safe_top: 0.0, safe_bottom: 0.0 };
+    let mut g = Game::new(data, inputs);
+    g.kb.deck.page.coarse = true;
+    g.kb.deck.init(&mut g.m); // (ONEHAND-INIT on a phone)
+    g.queue_cmd(2505);
+    let mut out = FrameOut::default();
+    let mut mir = Mirror::default();
+    let css = (390.0, 844.0);
+    let (mut n, mut frames, mut deck, mut moves, mut paused, mut glyphs) = (0u64, 0u64, 0u64, 0u64, 0u64, 0u64);
+    let mut glyph_t = g.m.thumb.glyph_t;
+    for f in 1..=1800i64 {
+        let now = f as f64 * 16.666667;
+        let a0 = count();
+        // a gesture every 60 frames, by its phase in the cycle (the pad spans y 384-794; its SP zone above the slanted line)
+        let rv = (g.kb.deck.deck.deck[4 + 21], g.kb.deck.deck.deck[5 + 21]); // 爆 (chip 7)
+        let mut t = |id: u64, ph, x: f32, y: f32| g.kb.touch(id, ph, x, y, css, now - 16.666667);
+        match (f % 360, f / 360 % 2) {
+            (10, _) => t(0, Start, 150.0, 760.0),          // a tap low: the attack
+            (13, _) => t(0, End, 150.0, 760.0),
+            (70, _) => t(0, Start, 300.0, 450.0),          // a tap high: SP
+            (73, _) => t(0, End, 300.0, 450.0),
+            (130, _) => t(0, Start, 150.0, 700.0),         // a flick down / sideways
+            (132, 0) => t(0, Move, 150.0, 760.0),
+            (132, _) => t(0, Move, 220.0, 700.0),
+            (134, _) => t(0, End, 220.0, 760.0),
+            (190, _) => t(0, Start, 150.0, 700.0),         // a rest, then a drag past the run ring and back
+            (220, _) => t(0, Move, 200.0, 700.0),
+            (225, _) => t(0, Move, 260.0, 700.0),
+            (250, _) => t(0, Move, 160.0, 700.0),
+            (260, _) => t(0, End, 160.0, 700.0),
+            (300, _) => t(1, Start, rv.0, rv.1),
+            (305, _) => t(1, End, rv.0, rv.1),
+            _ => {}
+        }
+        if f == 1000 {
+            let (cx, cy) = (g.kb.deck.deck.deck[4 + 18], g.kb.deck.deck.deck[5 + 18]); // the pause chip (the clock tab)
+            g.kb.touch(2, Start, cx, cy, css, now - 16.666667);
+        }
+        if f == 1003 {
+            let (cx, cy) = (g.kb.deck.deck.deck[4 + 18], g.kb.deck.deck.deck[5 + 18]);
+            g.kb.touch(2, End, cx, cy, css, now - 16.666667);
+        }
+        if f == 1040 {
+            g.key(duel_sim::screens::sc::ESCAPE, true);
+            g.key(duel_sim::screens::sc::ESCAPE, false);
+        }
+        let rdt = g.rdt_of(now, 1, 1);
+        assert!(g.frame(&mut out, rdt), "stopped: {:?}", g.stopped);
+        copy_frame(&out, &mut mir);
+        if f > 1 {
+            let k = count() - a0;
+            if k > 0 {
+                println!("frame {f}: {k} allocations (flow {}, paused {})", g.m.flow, g.m.paused);
+            }
+            n += k;
+            frames += 1;
+            deck += (g.sc.hud.model.deck_p() && !out.hb.is_empty()) as u64;
+            moves += (duel_sim::fighter::state_of(&g.m, g.m.p1) == Some(duel_sim::components::State::Move)) as u64;
+            paused += g.m.paused as u64;
+            glyphs += (g.m.thumb.glyph_t != glyph_t) as u64;
+            glyph_t = g.m.thumb.glyph_t;
+        }
+    }
+    println!("touch battle frames: {n} allocations in {frames} frames ({deck} with the deck drawn, {glyphs} gestures, {moves} frames in a move, {paused} paused); match tick {}", g.m.match_tick);
+    assert!(g.m.settings.one_hand && g.m.match_tick > 1000 && deck > 1000, "the one-handed fight ran, the deck drawn");
+    assert!(glyphs >= 10 && moves > 0 && (30..45).contains(&paused), "the thumb played: gestures, moves, the pause chip's pause until Esc");
+    assert_eq!(n, 0);
+}
+
 /// The paint engine (M3b Task 2, `duel_look::hud`): every emitter, the text runs, a wrapped paragraph and a vertical column, drawn a
 /// second time with the same state, allocate nothing (the paragraph's line-break scratch reaches its size on the first pass).
 #[test]

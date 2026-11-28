@@ -178,7 +178,7 @@ pub fn draw_frame(sc: &mut Scene, m: &mut Match, rdt: f32, out: &mut FrameOut) {
         // LHUD-MENU-DRAW
         sc.hud.p.clock_advance(rdt);
         let i = sc.inputs;
-        sc.hud.frame(i.width, i.height, i.density, i.safe_top, i.safe_bottom);
+        sc.hud.frame(i.width, i.height, i.density, i.safe_top, i.safe_bottom, &sc.page);
         sc.hud.draw(out);
         if let Some(u) = sc.hud.unported.take() {
             sc.unported.get_or_insert(u);

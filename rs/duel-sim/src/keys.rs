@@ -57,14 +57,15 @@ impl Keys {
     /// so a press with the modifier in the same step is modified), then the stick from the direction keys (VPAD-STICK!; no analog
     /// stick). The flash / sig / guard / breaker / kikon actions are bound to nothing.
     pub fn read_vpad(&self, b: &Bindings, side: usize, vp: &mut Vpad) {
+        self.read_vpad_with(b, side, vp, 0.0, 0.0, |_| false);
+    }
+
+    /// `read_vpad` with more inputs: OTHER (action name) ORed after the key (P1's thumb deck: TOUCH-BUTTON, the `(:touch …)` bindings)
+    /// and the analog stick AX AY (P1-READER's `(+ (pad-lx 0) (touch-sx *touch*))`).
+    pub fn read_vpad_with(&self, b: &Bindings, side: usize, vp: &mut Vpad, ax: f32, ay: f32, mut other: impl FnMut(&str) -> bool) {
         const ROWS: [(&str, usize); 4] = [("quick", 4), ("step", 5), ("mod", 6), ("awaken", 7)];
-        for i in 0..vp.actions.len() {
-            let a = vp.actions[i].as_str();
-            let down = ROWS.iter().any(|&(n, r)| n == a && self.is_down(b.sc[side][r]));
-            vp.set(i, down);
-        }
-        let k = |r: usize| if self.is_down(b.sc[side][r]) { 1.0f32 } else { 0.0 };
-        vp.stick(0.0 + (k(3) - k(2)), 0.0 + (k(0) - k(1)));
+        let k = |r: usize| self.is_down(b.sc[side][r]);
+        vp.read(|a| ROWS.iter().any(|&(n, r)| n == a && k(r)) || other(a), ax, ay, [k(3), k(2), k(0), k(1)]);
     }
 }
 

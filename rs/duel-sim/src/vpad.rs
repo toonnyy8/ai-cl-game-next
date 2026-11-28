@@ -113,6 +113,17 @@ impl Vpad {
         }
     }
 
+    /// port: vpad-read! — every button from DOWN (asked by action name, in the vpad's order, so `:mod` first), then the stick from the
+    /// analog AX AY plus the direction inputs DIRS (right left up down).
+    pub fn read(&mut self, mut down: impl FnMut(&str) -> bool, ax: f32, ay: f32, dirs: [bool; 4]) {
+        for i in 0..self.actions.len() {
+            let d = down(&self.actions[i]);
+            self.set(i, d);
+        }
+        let dir = |p: bool, n: bool| (if p { 1.0f32 } else { 0.0 }) - (if n { 1.0 } else { 0.0 });
+        self.stick(ax + dir(dirs[0], dirs[1]), ay + dir(dirs[2], dirs[3]));
+    }
+
     /// port: vpad-stick! (clamped to unit length).
     pub fn stick(&mut self, x: f32, y: f32) {
         let m2 = x * x + y * y;
@@ -197,7 +208,7 @@ impl Vpad {
     }
 }
 
-/// tests/input-test.lisp, the same checks and values (26 of its 33: the device-read section's 7 are the app's, M2).
+/// tests/input-test.lisp, the same checks and values (all 33; the device-read section's 7 in `device_read_is_injection`).
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -311,6 +322,54 @@ mod tests {
         assert!((vp.sx - 0.6).abs() < 1e-4 && (vp.sy - 0.8).abs() < 1e-4);
         vp.stick(0.3, 0.0);
         assert_eq!(vp.sx, 0.3);
+    }
+
+    /// input.lisp INPUTS-DOWN-P: is any input of INPUTS down (an input a chord of (device name), every name down)?
+    fn inputs_down_p(inputs: &[&[(&str, &str)]], held: &[(&str, &str)]) -> bool {
+        inputs.iter().any(|chord| chord.iter().all(|x| held.contains(x)))
+    }
+
+    /// input-test's device section: a read through bindings (chords, directions, analog) equals direct injection, step by step.
+    #[test]
+    fn device_read_is_injection() {
+        type B<'a> = &'a [&'a [(&'a str, &'a str)]];
+        let bind = |a: &str| -> B<'static> {
+            match a {
+                "shift" => &[&[("key", "lshift")]],
+                "attack" => &[&[("key", "j")], &[("pad", "x")]],
+                "jump" => &[&[("key", "space")]],
+                "guard" => &[&[("pad", "lb"), ("pad", "rb")]],
+                "up" => &[&[("key", "w")]],
+                "down" => &[&[("key", "s")]],
+                "left" => &[&[("key", "a")]],
+                "right" => &[&[("key", "d")]],
+                _ => &[],
+            }
+        };
+        let (mut dev, mut inj) = (pad(10), pad(10));
+        let frames: [&[(&str, &str)]; 5] = [
+            &[("key", "j")],
+            &[],
+            &[("key", "lshift"), ("pad", "x")],
+            &[("pad", "lb")],
+            &[("key", "w"), ("key", "d"), ("pad", "lb"), ("pad", "rb")],
+        ];
+        let mut checks = 0;
+        for held in frames {
+            let d = |a: &str| inputs_down_p(bind(a), held);
+            dev.begin_step();
+            dev.read(d, 0.0, 0.0, [d("right"), d("left"), d("up"), d("down")]);
+            inj.begin_step();
+            for (a, i) in [("guard", GUARD), ("jump", JUMP), ("attack", ATTACK), ("shift", SHIFT)] {
+                inj.set(i, d(a)); // (any order)
+            }
+            assert!(dev.downs == inj.downs && dev.press == inj.press && dev.modded == inj.modded, "held {held:?}");
+            checks += 1;
+        }
+        assert!(dev.down(GUARD) && dev.pressed(GUARD, None)); // the LB+RB chord
+        let r2 = std::f32::consts::FRAC_1_SQRT_2; // (the Lisp checks 0.7071 within 1e-3)
+        assert!((dev.sx - r2).abs() < 1e-3 && (dev.sy - r2).abs() < 1e-3);
+        assert_eq!(checks + 2, 7);
     }
 
     #[test]

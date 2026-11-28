@@ -34,10 +34,12 @@ pub struct Hud<'d> {
     pub model: HudModel,
     pub web: Web<'d>,
     pub sides: [Side<'d>; 2],
-    /// `*reduced-motion*` (page get 7, Task 7's page values; false on a desktop window with nothing saved).
+    /// `*reduced-motion*` (page get 7; false on a desktop window with nothing saved).
     pub reduced: bool,
-    /// The left / right safe-area insets, CSS px (page get 5 / 6: Task 7's; 0 here).
+    /// The left / right safe-area insets, CSS px (page get 5 / 6).
     pub insets_lr: [f32; 2],
+    /// LHUD-FRAME's key: the window size the page was last asked at.
+    page_wh: (u32, u32),
     /// The mouse (LHUD-PAUSE-UPDATE keeps where it was when the pause opened; the pointer is Task 5's).
     pub mouse: [f32; 2],
     /// `*lhud-v0*`: V0 at the last draw (its battle bit off: the next frame is fresh).
@@ -69,6 +71,12 @@ pub struct Hud<'d> {
     pub(crate) fx_f: [f32; 6 * FX_N],
     pub(crate) fx_i: [i64; 4 + 2 * FX_N],
     pub(crate) fx_ring: [f32; 3],
+    // the deck (lhud-deck.lisp): `*lhud-dk-tr*`, `*lhud-dk-t*`, `*lhud-dk-i*`, `*lhud-circ*` and its placed copy
+    pub(crate) dk_tr: Transitions,
+    pub(crate) dk_t: [f32; 8],
+    pub(crate) dk_i: [i64; 5],
+    pub(crate) circ: [f32; 96],
+    pub(crate) circ_p: [f32; 96],
     // the overlays (lhud-overlay.lisp)
     pub(crate) ov_t: [f32; 9],
     pub(crate) ov_i: [i64; 10],
@@ -81,7 +89,7 @@ pub struct Hud<'d> {
     pub(crate) pz: [(String, String, bool, Option<&'d str>); 20],
     pub(crate) pz_tr: Transitions,
     pub(crate) pz_m: [f32; 60],
-    /// The first view path not ported yet this frame (the deck: Task 7).
+    /// The first view path not ported yet this frame (a Hisagi / Yamamoto hook: M4).
     pub unported: Option<&'static str>,
     /// The menus (lhud-menu*.lisp): their state, their tables (shared, so a view holds them while it draws) and their model.
     pub mn: super::menu::Menu,
@@ -112,6 +120,7 @@ impl<'d> Hud<'d> {
             d: hd,
             reduced: false,
             insets_lr: [0.0; 2],
+            page_wh: (0, 0),
             mouse: [0.0; 2],
             v0: 0,
             lay_tr: Transitions::new(4, 1.0),
@@ -135,6 +144,11 @@ impl<'d> Hud<'d> {
             fx_f: [-1e30; 6 * FX_N],
             fx_i: [0; 4 + 2 * FX_N],
             fx_ring: [0.0; 3],
+            dk_tr: Transitions::new(10, 0.0),
+            dk_t: [-1e30; 8],
+            dk_i: [-1; 5],
+            circ: super::deck::unit_circle(),
+            circ_p: [0.0; 96],
             ov_t: [-1e30; 9],
             ov_i,
             ov_s: std::array::from_fn(|_| String::with_capacity(96)),
@@ -163,9 +177,13 @@ impl<'d> Hud<'d> {
     }
 
     /// port: LHUD-FRAME — this frame's layout from the window W x H, the density, the four safe-area insets (top / bottom as
-    /// DECK-UPDATE keeps them, CSS px) and the hot boxes started over. (The page is asked for the left / right insets and reduced
-    /// motion only when the window's size changed: `insets_lr` / `reduced` are those answers, the caller's.)
-    pub fn frame(&mut self, w: u32, h: u32, dpr: f32, safe_top: f32, safe_bot: f32) {
+    /// DECK-UPDATE keeps them, CSS px) and the hot boxes started over. The page is asked for the left / right insets and reduced motion
+    /// (PAGE's codes 5 / 6 / 7) only when the window's size changed.
+    pub fn frame(&mut self, w: u32, h: u32, dpr: f32, safe_top: f32, safe_bot: f32, page: &crate::touch::PageValues) {
+        if self.page_wh != (w, h) {
+            self.page_wh = (w, h);
+            (self.insets_lr, self.reduced) = ([page.insets[2], page.insets[3]], page.reduced_motion);
+        }
         self.p.density = dpr;
         self.lay = Lay::frame(w as f32, h as f32, dpr, safe_top, safe_bot, self.insets_lr[0], self.insets_lr[1]);
         self.hot.begin_frame();
@@ -182,7 +200,7 @@ impl<'d> Hud<'d> {
         self.callout_update(0);
         self.callout_update(1);
         self.prompt_update();
-        // (LHUD-DECK-UPDATE: the phone's deck, Task 7; its state is read by the deck's views only)
+        self.deck_update();
         self.clock_update();
         self.fx_update();
         self.intro_update(fresh);
@@ -201,11 +219,14 @@ impl<'d> Hud<'d> {
             self.systems(fresh);
             self.dim(out);
             if deck {
-                self.unported.get_or_insert("the phone's deck (lhud-deck.lisp: Task 7)");
-                return;
+                self.deck(out);
             }
             if self.layer_op(0) > 0.002 {
-                self.plate(out, 0);
+                if deck {
+                    self.plate_line(out);
+                } else {
+                    self.plate(out, 0);
+                }
                 self.plate(out, 1);
             }
             self.clock(out);
@@ -214,6 +235,11 @@ impl<'d> Hud<'d> {
             self.combo(out, 0);
             self.combo(out, 1);
             self.prompt(out);
+            if deck {
+                self.dial(out);
+                self.ring(out);
+                self.touch_ink(out);
+            }
             self.intro(out);
             self.finish(out);
             self.ready(out);

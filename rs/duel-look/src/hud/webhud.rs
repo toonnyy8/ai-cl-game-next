@@ -43,6 +43,10 @@ pub struct Web<'d> {
     pub caption: Option<Bcap<'d>>,
     /// KEY-PROMPT's texts per side on the keyboard (:sp-keys :p-key :awaken-keys) from the default bindings (Task 8: the live ones).
     keys: [[String; 3]; 2],
+    /// `*web-seen-f*`: [0] TOUCH-GLYPH-T last published, [1] its serial (a float count).
+    seen_f: [f32; 2],
+    /// The HAND row's place in the SETTINGS (`*hand*` :left = option 0).
+    hand_row: usize,
 }
 
 /// port: control.lisp BIND-LABEL of BINDING-NAME — how SIDE's ACTION on the keyboard reads, from the defaults in tuning.json.
@@ -66,7 +70,9 @@ impl<'d> Web<'d> {
             let n = |a: &str| bind_label(d, side, a);
             [format!("{} + {}", n("mod"), n("quick")), n("awaken"), format!("{} + {}", n("mod"), n("awaken"))]
         });
-        Web { refused: [0; 2], brk: [0; 2], seen: [0; 8], callout: [None; 2], paused: false, pause_seen: 0, caption: None, keys }
+        let rows = d.tuning["*SETTINGS*"].as_array().expect("*SETTINGS*");
+        let hand_row = rows.iter().position(|r| r[0] == "hand").expect("the HAND row");
+        Web { refused: [0; 2], brk: [0; 2], seen: [0; 8], callout: [None; 2], paused: false, pause_seen: 0, caption: None, keys, seen_f: [0.0; 2], hand_row }
     }
 
     /// port: WEBHUD-REFUSED! — SIDE's SP press was refused (feedback's :refused): bump its serial.
@@ -78,9 +84,10 @@ impl<'d> Web<'d> {
         self.brk[side] = (self.brk[side] + 1) & 1023;
     }
 
-    /// port: WEBHUD-SYNC — this frame's battle into MODEL. CAPTION: the cinematic's title now (`*caption*`), PORTRAIT the window's.
-    /// Some(name): a path not ported yet (the deck: Task 7; a Hisagi / Yamamoto HUD hook: M4).
-    pub fn sync(&mut self, md: &mut HudModel, m: &Match, caption: Option<Bcap<'d>>, portrait: bool) -> Option<&'static str> {
+    /// port: WEBHUD-SYNC — this frame's battle into MODEL. CAPTION: the cinematic's title now (`*caption*`), WIN the window (px).
+    /// Some(name): a path not ported yet (a Hisagi / Yamamoto HUD hook: M4).
+    pub fn sync(&mut self, md: &mut HudModel, m: &Match, caption: Option<Bcap<'d>>, win: (u32, u32)) -> Option<&'static str> {
+        let portrait = win.1 > win.0;
         let mut unported = None;
         let alive = |e: Entity| m.ents.alive(e) && m.fighter.get(e).is_some();
         let battle = duel_sim::flow::battle_p(m) && alive(m.p1) && alive(m.p2);
@@ -125,7 +132,7 @@ impl<'d> Web<'d> {
                 _ => md.v[2] = 0,
             }
             if one {
-                unported.get_or_insert("the deck's model (webhud.lisp WEBHUD-DECK: Task 7)");
+                self.deck(md, m, win);
             }
             md.v[14] = match m.cine.as_ref() {
                 Some(c) if c.name == CineName::Intro => match c.cf {
@@ -166,6 +173,49 @@ impl<'d> Web<'d> {
         }
         self.paused = paused;
         unported
+    }
+
+    /// port: WEBHUD-DECK — the deck's spots in permille of the window W x H (V30-V43: the deck rect, the line's ends, 爆 and 止, the hand,
+    /// the pad's top), the last recognised gesture as an event (V5 serial, V6 kind, V7-V8 where, V9-V10 its stroke; not the rest), the
+    /// Kikon hold ring under a thumb held in the SP zone during an NS / AS (V11-V13), 爆's state bits (V4).
+    fn deck(&mut self, md: &mut HudModel, m: &Match, win: (u32, u32)) {
+        let (wf, hf) = (win.0.max(1) as f32, win.1.max(1) as f32);
+        let t = &m.thumb;
+        let (dk, dr) = (&t.deck, &t.rect);
+        let px = |x: f32| hround((1000.0 * x) / wf);
+        let py = |y: f32| hround((1000.0 * y) / hf);
+        let v = &mut md.v;
+        (v[30], v[31], v[32], v[33]) = (px(dr[0]), py(dr[1]), px(dr[2]), py(dr[3]));
+        (v[34], v[35]) = (hround(1000.0 * t.split_at[0]), hround(1000.0 * t.split_at[1]));
+        (v[36], v[37], v[38]) = (px(dk[4 + 21]), py(dk[5 + 21]), px(dk[6 + 21])); // chip 7
+        (v[39], v[40], v[41]) = (px(dk[4 + 18]), py(dk[5 + 18]), px(dk[6 + 18])); // chip 6
+        v[42] = (m.settings.ix[self.hand_row] == 0) as i64;
+        v[43] = py(dk[1]); // the pad's top: the deck's paper is drawn up to it
+        let sf = &mut self.seen_f;
+        if t.glyph_t != sf[0] && t.glyph != 5 {
+            sf[1] = if sf[1] > 1000.0 { 1.0 } else { 1.0 + sf[1] };
+            (v[6], v[7], v[8], v[9], v[10]) = (t.glyph, px(t.glyph_x), py(t.glyph_y), px(t.fx), py(t.fy));
+            v[5] = hround(sf[1]);
+        }
+        sf[0] = t.glyph_t;
+        let p1 = m.ents.alive(m.p1).then(|| m.fighter.get(m.p1)).flatten();
+        let ring = p1.is_some_and(|f| duel_sim::core_sim::core_touch_sp_p(m) && f.state == State::Move && matches!(f.cls, Some(Cls::Ns | Cls::As)));
+        v[11] = ring as i64;
+        if ring {
+            (v[12], v[13]) = (px(t.ox), py(t.oy));
+        }
+        let alive = m.ents.alive(m.p1);
+        let burst = if alive { m.gauges.get(m.p1).and_then(|g| g.burst) } else { None };
+        v[4] = (crate::touch::onehand::rv_ready_p(m) as i64)
+            | if t.rv_slot && t.rv_hold && !t.rv_down { 2 } else { 0 }
+            | if t.rv_slot { 4 } else { 0 }
+            | if alive && duel_sim::gauges::burst_ok_p(m, m.p1).is_some() { 8 } else { 0 }
+            | match burst {
+                Some(Burst::White) => 16,
+                Some(Burst::Blue) => 32,
+                Some(Burst::Orange) => 64,
+                _ => 0,
+            };
     }
 
     /// port: WEBHUD-SIDE — side E's plate values at offset O.
@@ -282,7 +332,7 @@ impl<'d> Web<'d> {
         if let Some(x) = mvd
             && is_move
             && f.phase == Some(Phase::Follow)
-            && f.sp_held
+            && f.sp_held == duel_sim::components::SpHeld::Held
             && f.hold <= duel_sim::core_sim::core_confirm_frames(m, f, x)
         {
             return (1, duel_sim::core_sim::core_confirm_frames(m, f, x) - f.hold, key(0), None);
@@ -338,7 +388,7 @@ fn webhud_tag<'a>(m: &'a Match, e: Entity, kit: &'a duel_data::Kit, meter: Optio
 }
 
 /// port: ichigo.lisp ICHIGO-HUD-TAG's count: E's live clones (CLONE-COUNT without its list).
-fn ichigo_clones_live(m: &Match, e: Entity) -> usize {
+pub(crate) fn ichigo_clones_live(m: &Match, e: Entity) -> usize {
     m.hazard
         .iter()
         .filter(|(h, hz)| {

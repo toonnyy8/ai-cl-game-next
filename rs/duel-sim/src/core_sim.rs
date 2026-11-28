@@ -2,7 +2,7 @@
 //! applied, the SP pointer, the Kikon hold and its cancel. Pure rules are core.rs'. Every function of core-sim.lisp, same names
 //! snake-cased; the phone's (`*one-hand*`) branches are M2's (CORE-TOUCH-P is NIL in the sim: no thumb pad).
 use crate::cl::fmt_fixed_f32;
-use crate::components::{Button, Cls, Contact, Fighter, HazardKind, KikonUndo, MoveId, Phase, Queued, State};
+use crate::components::{Button, Cls, Contact, Fighter, HazardKind, KikonUndo, MoveId, Phase, Queued, SpHeld, State};
 use crate::core::{
     core_as_pointer, core_as_sa_out_p, core_cancel_land_sf, core_cancelled_p, core_kikon_count, core_kikon_ptr, core_sa_open_p,
     core_seg_dead_p, core_soul_break_count, core_turn_armor_verdict, core_verdict, core_xch_as_p, Verdict,
@@ -42,11 +42,10 @@ pub fn core_note_start(m: &mut Match, e: Entity, id: MoveId, old: Option<MoveId>
     let cls = class_of(m, e, Some(mvd));
     let old_ns = old.is_some_and(|o| class_of(m, e, Some(mv(m, o))) == Some(Cls::Ns));
     let tick = m.match_tick;
+    let held = if core_touch_p(m, e) { SpHeld::Rearm } else { SpHeld::Held }; // (a phone's SP fired on its lift: CORE-HOLD-STEP)
     let f = fighter_mut(m, e);
     (f.cls, f.cls_t) = (cls, tick);
-    // port: touch stub (core-sim.lisp 14): SP-HELD's :rearm (a phone tap, CORE-TOUCH-P) never: no `*one-hand*` in the sim yet.
-    // Carry to the touch deck (M3); needs its own test: no trace has touch input, the gate cannot see it (M1_NOTES §10).
-    f.sp_held = matches!(cls, Some(Cls::Ns | Cls::As));
+    f.sp_held = if matches!(cls, Some(Cls::Ns | Cls::As)) { held } else { SpHeld::No };
     f.charge_mult = match mvd.params.charge_mult {
         Some(c) => c, // a charged SA arms it; its string keeps it
         None if old.is_some() && matches!(cls, Some(Cls::Na | Cls::As)) => f.charge_mult,
@@ -628,34 +627,40 @@ pub fn core_kikon_p(m: &Match, e: Entity, mvd: Option<&Move>) -> bool {
     mvd.is_some_and(|x| matches!(class_of(m, e, Some(x)), Some(Cls::Ns | Cls::As)) && !x.params.no_kikon)
 }
 
-/// port: CORE-HOLD-STEP: inside an NS / AS segment a let-go of the SP button clears the hold. Its value: T only for a phone's :rearm
-/// (none in the sim), so always NIL here.
+/// port: CORE-HOLD-STEP: inside an NS / AS segment a let-go of the SP button clears the hold; on the phone a segment starts :REARM and
+/// a new touch in the SP zone holds it. Its value: T only when a :REARM is held this step (the caller's OR stops there).
 pub fn core_hold_step(m: &mut Match, e: Entity) -> bool {
-    // port: touch stub (core-sim.lisp 418-423): the :rearm arm (a new SP touch re-arms the hold) is missing;
-    // touch deck (M3), needs its own test: no trace has touch input, the gate cannot see it (M1_NOTES §10).
-    if fighter(m, e).sp_held && !core_held_p(m, e) {
-        fighter_mut(m, e).sp_held = false;
+    match fighter(m, e).sp_held {
+        SpHeld::No => false,
+        SpHeld::Rearm => {
+            let on = core_touch_sp_p(m);
+            if on {
+                fighter_mut(m, e).sp_held = SpHeld::Held;
+            }
+            on
+        }
+        SpHeld::Held => {
+            if !core_held_p(m, e) {
+                fighter_mut(m, e).sp_held = SpHeld::No;
+            }
+            false
+        }
     }
-    false
 }
 
-/// port: CORE-TOUCH-P: is F P1 on the phone's thumb pad (`*one-hand*`)? NIL: the sim has no thumb pad (M3).
-pub fn core_touch_p(_m: &Match, _e: Entity) -> bool {
-    // port: touch stub (core-sim.lisp 423-425, `*one-hand*` P1): a constant NIL;
-    // touch deck (M3), needs its own test: no trace has touch input, the gate cannot see it (M1_NOTES §10).
-    false
+/// port: CORE-TOUCH-P: is E P1 on the phone's thumb pad (`*one-hand*`), whose SP is a tap?
+pub fn core_touch_p(m: &Match, e: Entity) -> bool {
+    m.settings.one_hand && e == m.p1 && m.fighter.get(e).is_some()
 }
 
-/// port: CORE-TOUCH-SP-P: a contact down in the pad's SP zone. NIL without a thumb pad (M3).
-pub fn core_touch_sp_p(_m: &Match) -> bool {
-    // port: touch stub (core-sim.lisp 427-431, the thumb pad's SP zone): a constant NIL;
-    // touch deck (M3), needs its own test: no trace has touch input, the gate cannot see it (M1_NOTES §10).
-    false
+/// port: CORE-TOUCH-SP-P: is a contact down in the pad's SP zone (where it went down)? The thumb deck's frame value (`Match.thumb`).
+pub fn core_touch_sp_p(m: &Match) -> bool {
+    m.thumb.sp
 }
 
 /// port: CORE-HELD-P: is ATT still holding the SP button (the attack button) this step?
 pub fn core_held_p(m: &Match, att: Entity) -> bool {
-    m.pilot.get(att).expect("a pilot").vpad.down(Button::Quick as usize) || (core_touch_p(m, att) && core_touch_sp_p(m))
+    m.pilot.get(att).expect("a pilot").vpad.down(Button::Quick as usize) || (m.settings.one_hand && att == m.p1 && core_touch_sp_p(m))
 }
 
 /// port: CORE-KIKON-CINE: the cinematic of ATT's Kikon by the pointer of the SP that struck.
@@ -684,11 +689,14 @@ pub fn core_set_kikon_n(m: &mut Match, att: Entity, red: bool) {
     fighter_mut(m, att).kikon_n = n;
 }
 
-/// port: CORE-CONFIRM-FRAMES: frames of the dash-in the hold is judged on (*CORE-KIKON-CONFIRM*; the phone's, M3).
-pub fn core_confirm_frames(m: &Match, _f: &Fighter, _mvd: &Move) -> i64 {
-    // port: touch stub (core-sim.lisp 463): `*core-kikon-confirm-touch*` (and its :dash) for a CORE-TOUCH-P fighter is missing; touch
-    // deck (M3), needs its own test: no trace has touch input, the gate cannot see it (M1_NOTES §10).
-    m.knobs.core_kikon_confirm
+/// port: CORE-CONFIRM-FRAMES: frames of F's dash-in the hold is judged on: *CORE-KIKON-CONFIRM*, on the phone
+/// *CORE-KIKON-CONFIRM-TOUCH* (:DASH = all of KIKON-FOLLOW-WAIT).
+pub fn core_confirm_frames(m: &Match, f: &Fighter, mvd: &Move) -> i64 {
+    if m.settings.one_hand && f.side == 0 && m.fighter.get(m.p1).is_some() { // (CORE-TOUCH-P: F is P1's)
+        m.knobs.core_kikon_confirm_touch.0.unwrap_or_else(|| kikon_follow_wait(&m.knobs, mvd.s as i64))
+    } else {
+        m.knobs.core_kikon_confirm
+    }
 }
 
 /// port: CORE-KIKON-DEFER: frames after the hitstop a core SP's held hit waits before the knockback (0 for an old-style rush).
@@ -770,7 +778,7 @@ pub fn core_kikon_undo(m: &mut Match, e: Entity) {
 pub fn core_wave_strike(m: &Match, att: Entity, hz: Option<Entity>) -> Option<MoveId> {
     let f = fighter(m, att);
     let from = hz.and_then(|h| m.hazard_of(h)).and_then(|h| h.sp_mv)?;
-    if !(f.sp_held && ((f.state == State::Move && f.mv == Some(from)) || f.state == State::Idle)) {
+    if !(f.sp_held == SpHeld::Held && ((f.state == State::Move && f.mv == Some(from)) || f.state == State::Idle)) {
         return None;
     }
     let name = mv(m, from).params.kikon_strike.as_deref()?;

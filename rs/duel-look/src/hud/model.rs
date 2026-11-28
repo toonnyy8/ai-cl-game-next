@@ -165,6 +165,10 @@ table!(Pal, [f32; 4], col,
     scale_mark = "+C-SCALE-MARK+", ringbg = "+C-RINGBG+", hkey = "+C-HKEY+", trail0 = "+C-TRAIL0+", word_shadow = "+C-WORD-SHADOW+",
     black = "+C-BLACK+", shade5 = "+C-SHADE5+", shade45 = "+C-SHADE45+", fin0 = "+C-FIN0+", fin1 = "+C-FIN1+", pz_ey = "+C-PZ-EY+",
     pz_no = "+C-PZ-NO+", pz_rule = "+C-PZ-RULE+", blot = "+C-BLOT+", dim = "+C-DIM+",
+    deck0 = "+C-DECK0+", deck1 = "+C-DECK1+", deck2 = "+C-DECK2+", deckdot = "+C-DECKDOT+", zl = "+C-ZL+", zlk = "+C-ZLK+",
+    sp_empty = "+C-SP-EMPTY+", sp_short = "+C-SP-SHORT+", rv_rim = "+C-RV-RIM+", rv_ring1 = "+C-RV-RING1+", lvl0 = "+C-LVL0+",
+    lvl1 = "+C-LVL1+", lvlw1 = "+C-LVLW1+", tick = "+C-TICK+", tick_in = "+C-TICK-IN+", trk = "+C-TRK+", readyglow = "+C-READYGLOW+",
+    night = "+C-NIGHT+", burst_w = "+C-BURST-W+", seal_bg = "+C-SEAL-BG+",
 );
 
 table!(Tweens, Vec<f32>, f32s,
@@ -173,6 +177,7 @@ table!(Tweens, Vec<f32>, f32s,
     fade_side = "*LH-FADE-SIDE*", fade_vs = "*LH-FADE-VS*", ready_r = "*LH-READY-R*", ready_k = "*LH-READY-K*", slash = "*LH-SLASH*",
     brush_kk = "*LH-BRUSH-KK*", splat = "*LH-SPLAT*", fade_ko = "*LH-FADE-KO*", rise = "*LH-RISE*", strip = "*LH-STRIP*",
     fromtab = "*LH-FROMTAB*", pool = "*LHUD-POOL*", blot = "*LHUD-BLOT*", splat_pts = "*LHUD-SPLAT-PTS*",
+    arm = "*LHUD-ARM*", deny = "*LHUD-DENY*", dip = "*LHUD-DIP*", kak = "*LHUD-KAK*",
 );
 
 /// `*lhud-flame*`'s three hd-flame tweens (by nth-child).

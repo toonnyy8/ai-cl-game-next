@@ -7,6 +7,7 @@
 pub mod battle;
 pub mod clock;
 pub mod data;
+pub mod deck;
 pub mod fx;
 pub mod geom;
 pub mod hot;

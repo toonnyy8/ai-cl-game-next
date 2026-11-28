@@ -59,7 +59,20 @@ pub fn debug_command(m: &mut Match, s: &mut Search, c: i64) {
         200000..=209999 => start_pair_gate(m, s, c / 100 % 10, c / 10 % 10),
         2394..=2397 => string_test(m, s, (c - 2394) as usize),
         2500..=2503 => debug_vs_idle(m, s, (c - 2500) as usize),
-        2505 => lhud_scene(m, s),
+        2505 => lhud_scene(m, s, false),
+        2495 => lhud_scene(m, s, true),
+        2106 => {} // (`*perf-log*`'s toggle: the page's stats lines, no state the sim or the draw reads; its line is Task 9's)
+        2393 if m.fighter.get(m.p1).is_some() && m.fighter.get(m.p2).is_some() => {
+            // port: debug.lisp 2393 — P1 and P2 2.2 m apart, each vpad cleared and a switched-off CPU's held press let go (a guard).
+            // (Without fighters the Lisp's PLACE signals an error; never sent so in a frozen scene, refused below as unported.)
+            place(m, 2.2);
+            for e in [m.p1, m.p2] {
+                m.pilot.get_mut(e).expect("a pilot").vpad.clear();
+                if let Some(b) = m.fighter.get_mut(e).and_then(|f| f.brain.as_mut()) {
+                    b.press_left = 0;
+                }
+            }
+        }
         2508 => lhud_p2_form(m),
         2513 => m.time.slowmo(m.knobs.core_clash_slowmo_scale, 3.0, false),
         84000 | 84001 | 84004 | 84005 => ken_core_scene(m, s, c),
@@ -73,6 +86,7 @@ pub fn debug_command(m: &mut Match, s: &mut Search, c: i64) {
 /// `*one-hand*` is ONE-HAND-EFFECTIVE-P, NIL headless: the touch deck's branches are M3's.)
 fn debug_vs_learner(m: &mut Match, s: &mut Search) {
     (m.picks, m.mode, m.difficulty) = ([Kenpachi, Ichigo], Mode::VsCpu, crate::components::Difficulty::Hard);
+    m.settings.one_hand = m.settings.one_hand_effective_p();
     s.learn_debug_off = false;
     s.fq_tables.clear();
     let skip = std::mem::replace(&mut m.skip_cines, true); // (let ((*skip-cines* t)) …)
@@ -82,22 +96,24 @@ fn debug_vs_learner(m: &mut Match, s: &mut Search) {
 
 /// port: debug 2500+k — human P1 vs an idle CPU P2 (its brain off), VS CPU, `*match-seed*` 1, the match started with its cinematics
 /// skipped: K 0 Ichigo vs Kenpachi, 1 Kenpachi vs Ichigo, 2 Ichigo vs Ichigo, 3 Kenpachi vs Kenpachi. (`*probe*` is never set here;
-/// `*one-hand*` is ONE-HAND-EFFECTIVE-P: the page's, `Match.settings.one_hand`.)
+/// `*one-hand*` is ONE-HAND-EFFECTIVE-P.)
 fn debug_vs_idle(m: &mut Match, s: &mut Search, k: usize) {
     m.picks = [[Ichigo, Kenpachi], [Kenpachi, Ichigo], [Ichigo, Ichigo], [Kenpachi, Kenpachi]][k];
     (m.mode, m.match_seed) = (Mode::VsCpu, 1);
+    m.settings.one_hand = m.settings.one_hand_effective_p();
     let skip = std::mem::replace(&mut m.skip_cines, true); // (let ((*skip-cines* t)) …)
     crate::flow::start_match(m, s);
     m.skip_cines = skip;
     brain_off(m, m.p2, true);
 }
 
-/// port: debug.lisp LHUD-SCENE (2505: PRACTICE nil, no intro, the default picks) — human Ichigo (P1) vs Kenpachi with his CPU off, VS
-/// CPU, `*match-seed*` 1, cinematics skipped. (`*probe*` NIL: never set by a ported command. `*one-hand*` is ONE-HAND-EFFECTIVE-P: the
-/// page's, `Match.settings.one_hand`, left as the caller set it.)
-fn lhud_scene(m: &mut Match, s: &mut Search) {
+/// port: debug.lisp LHUD-SCENE (2505 / 2495: PRACTICE nil, the default picks; 2495 plays the intro) — human Ichigo (P1) vs Kenpachi
+/// with his CPU off, VS CPU, `*match-seed*` 1, one-handed where it is in effect (ONE-HAND-EFFECTIVE-P), cinematics skipped unless
+/// INTRO. (`*probe*` NIL: never set by a ported command.)
+fn lhud_scene(m: &mut Match, s: &mut Search, intro: bool) {
     (m.picks, m.mode, m.match_seed) = ([Ichigo, Kenpachi], Mode::VsCpu, 1);
-    let skip = std::mem::replace(&mut m.skip_cines, true); // (let ((*skip-cines* (not intro))) …)
+    m.settings.one_hand = m.settings.one_hand_effective_p();
+    let skip = std::mem::replace(&mut m.skip_cines, !intro); // (let ((*skip-cines* (not intro))) …)
     crate::flow::start_match(m, s);
     m.skip_cines = skip;
     brain_off(m, m.p2, true);

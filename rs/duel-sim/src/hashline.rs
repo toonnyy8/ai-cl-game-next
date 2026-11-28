@@ -152,6 +152,17 @@ macro_rules! slots {
     }};
 }
 
+impl Enc for crate::components::SpHeld {
+    fn enc(&self, _: &Data, s: &mut String) {
+        use crate::components::SpHeld;
+        s.push_str(match self {
+            SpHeld::No => "NIL",
+            SpHeld::Rearm => ":REARM",
+            SpHeld::Held => "T",
+        });
+    }
+}
+
 impl Enc for KikonUndo {
     fn enc(&self, d: &Data, s: &mut String) {
         s.push('(');

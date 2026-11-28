@@ -46,7 +46,7 @@ fn cine_draw_per_rendered_frame() {
             let mut m = Match::new(data());
             flow::go_title(&mut m);
             m.cmds.push_back(84096);
-            Hand { m, s: Search::new(), kb: Keyboard::default(), draws }
+            Hand { m, s: Search::new(), kb: Keyboard::new(data()), draws }
         }
         fn frame(&mut self, rdt: f32) {
             assert!(flow::frame(&mut self.m, &mut self.s, &mut self.kb, &mut NoLook, rdt));
@@ -112,7 +112,7 @@ fn rematch_after_the_match_ends() {
     let mut out = FrameOut::default();
     std::sync::Arc::make_mut(&mut g.m.knobs).match_seconds = 3;
     g.start = Some(Start::default());
-    g.kb.keys.now_ms = 1000.0;
+    g.kb.deck.keys.now_ms = 1000.0;
     let mut f = 0;
     while g.m.flow != Flow::Results {
         f += 1;
@@ -133,7 +133,7 @@ fn rematch_after_the_match_ends() {
         f += 1;
         g.frame(&mut out, flow::raw_dt(f));
     }
-    (g.kb.keys.now_ms, f) = (77777.0, f + 1);
+    (g.kb.deck.keys.now_ms, f) = (77777.0, f + 1);
     assert!(enter(&mut g, f, &mut out));
     assert_eq!((g.m.flow, g.m.match_seed, g.m.picks), (Flow::Intro, 77777, [Character::Kenpachi, Character::Ichigo]));
 }
@@ -173,8 +173,8 @@ fn rollout_reads_the_held_keys() {
     let mut s = Search::new();
     flow::go_title(&mut m);
     m.cmds.extend([2501, 2105]);
-    let mut kb = Counting { kb: Keyboard::default(), reads: 0, held_seen: 0 };
-    kb.kb.keys.key(duel_sim::screens::sc::W, true);
+    let mut kb = Counting { kb: Keyboard::new(data()), reads: 0, held_seen: 0 };
+    kb.kb.deck.keys.key(duel_sim::screens::sc::W, true);
     let mut f = 0;
     while s.mc_stats[1] == 0 && f < 8000 {
         f += 1;

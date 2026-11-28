@@ -147,6 +147,8 @@ pub struct Match {
     pub scr: crate::screens::Screens,
     /// control.lisp `*bind-pair*`: both players' live CONTROLS bindings (the keyboard's vpad reads them).
     pub binds: crate::control::Bindings,
+    /// The thumb deck as the game sees it (onehand.lisp's `*touch*` / `*deck*`), the touch device's to write: thumb.rs.
+    pub thumb: crate::thumb::Thumb,
 }
 
 /// The page's SETTINGS line (control.lisp `*setting-ix*`: each row's chosen option index, in `*settings*`' order; onehand.lisp
@@ -160,6 +162,9 @@ pub struct Settings {
     pub one_hand: bool,
     /// `*coarse*` (page get 0: a touch-first device; ONE-HAND-OFFERED-P, ONE-HAND-EFFECTIVE-P).
     pub coarse: bool,
+    /// PORTRAIT-P: the window is taller than wide (the driver's, before each frame; `ScreenInput::portrait` answers the same). The
+    /// debug commands' ONE-HAND-EFFECTIVE-P reads it.
+    pub portrait: bool,
 }
 
 /// `*settings*`' rows (the page saves them by place).
@@ -175,11 +180,16 @@ impl Settings {
             ix[i] = r[3].as_u64().expect("a setting's default index") as u8;
         }
         let camera = rows.iter().position(|r| r[0] == "camera").expect("the CAMERA row");
-        Settings { ix, camera, one_hand: false, coarse: false }
+        Settings { ix, camera, one_hand: false, coarse: false, portrait: false }
     }
     /// port: onehand.lisp APPLY-SETTINGS' `(zerop (setting :camera))`: `*cam-behind*`.
     pub fn cam_behind(&self) -> bool {
         self.ix[self.camera] == 0
+    }
+    /// port: onehand.lisp ONE-HAND-EFFECTIVE-P — would VS CPU / PRACTICE be one-handed here and now (ONE-HAND MODE, a touch-first
+    /// device, a portrait window)?
+    pub fn one_hand_effective_p(&self) -> bool {
+        crate::control::one_hand_on_p(self.ix[0], self.coarse, self.portrait)
     }
 }
 
@@ -217,7 +227,7 @@ match_clone!(
     cine_placed, log_on, log, skip_cines, cine_hold, turbo, cine_placed_e, cine_serial, frame_n, ft, paused, mode, picks, match_seed, cmds, gate,
     gate_results, gate_busy, gate_seed0, gate_seeds, knobs, data, kits, mirror_rim, pending, kikons, soul_breaks, hz_keep, hz_dead, iccs,
     pacing_log, unported, mc_plan, mc_next, difficulty, gate_difficulty, stubs, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
-    view_behind, settings, fq_end, looks, scr, binds,
+    view_behind, settings, fq_end, looks, scr, binds, thumb,
 );
 
 impl Match {
@@ -298,6 +308,7 @@ impl Match {
             looks: crate::look::LookQueue::with_reserve(),
             scr: Default::default(),
             binds: crate::control::Bindings::defaults(data),
+            thumb: crate::thumb::Thumb::default(),
         }
     }
 

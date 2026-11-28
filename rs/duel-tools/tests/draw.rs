@@ -121,12 +121,12 @@ fn shell_keys_scenes_match() {
     }
 }
 
-/// M3b Task 3 (Task 1 review I-2): a scene that needs a driver no task has built yet (touches, the pad, page values other than the saved
-/// SETTINGS, a viewport change) is refused with exit 2, never run silently without it. (Keys, a focus loss and the saved SETTINGS are
-/// driven since Task 5.)
+/// M3b Task 3 (Task 1 review I-2): a scene that needs a driver no task has built yet (the pad: Task 8) is refused with exit 2, never run
+/// silently without it. (Keys, a focus loss and the saved SETTINGS are driven since Task 5; fingers, page values and viewport changes
+/// since Task 7.)
 #[test]
 fn undriven_scenes_are_refused() {
-    for scene in ["touch-fight", "rotate", "reduced", "pad"] {
+    for scene in ["pad"] {
         let file = format!("{}/draw/{scene}.bin", oracle());
         assert!(std::path::Path::new(&file).exists(), "{file}: missing (set ORACLE)");
         let o = Command::new(env!("CARGO_BIN_EXE_duel-tools")).args(["draw", "--check", &file]).output().unwrap();
@@ -134,4 +134,88 @@ fn undriven_scenes_are_refused() {
         assert_eq!(o.status.code(), Some(2), "{scene}: {out}");
         assert!(out.starts_with(&format!("draw REFUSED {scene}: needs ")), "{scene}: {out}");
     }
+}
+
+/// Runs `draw --check --exact` on SCENE with EXTRA arguments; asserts `draw OK`, 0 allocations a frame, and returns the output.
+fn check_with(scene: &str, extra: &[&str]) -> String {
+    let file = format!("{}/draw/{scene}.bin", oracle());
+    assert!(std::path::Path::new(&file).exists(), "{file}: missing (set ORACLE)");
+    let o = Command::new(env!("CARGO_BIN_EXE_duel-tools")).args(["draw", "--check", &file, "--exact"]).args(extra).output().unwrap();
+    let out = String::from_utf8_lossy(&o.stdout).to_string();
+    println!("{out}");
+    assert!(o.status.success() && out.starts_with(&format!("draw OK {scene} ")), "{scene} {extra:?}: {out}{}", String::from_utf8_lossy(&o.stderr));
+    assert!(out.contains("; allocs 0 in ") && out.contains("draw_frame allocs 0 in "), "{scene}: allocations in steady state: {out}");
+    out
+}
+
+/// The key's human vpad reads of SCENE (`<scene>.vpad`: 24-byte records after the 8-byte header).
+fn vpad_key(scene: &str) -> Vec<[u8; 24]> {
+    let b = std::fs::read(format!("{}/draw/{scene}.vpad", oracle())).expect("the scene's .vpad");
+    b[8..].as_chunks::<24>().0.to_vec()
+}
+
+/// Asserts OUT reports every one of SCENE's key vpad reads equal (draw compares each record byte for byte as it is made).
+fn all_vpad_equal(scene: &str, out: &str) {
+    let n = vpad_key(scene).len();
+    assert!(n > 0 && out.contains(&format!("; vpad: {n} reads equal (byte for byte)")), "{scene}: not all {n} vpad reads compared: {out}");
+}
+
+/// M3b Task 7: the human vpad per step against the key, byte for byte (frame, `*match-tick*`, side, every button, the stick's bits),
+/// rollouts' reads included, through the whole of each touch scene that reaches its fight: touch-hold, rotate, touch-fight (DPR 1 and
+/// 2.625: taps, flicks, rests, drags, Hoho, 爆, the pause chip), and the keyboard's reduced. (touch-menus' match never starts here and
+/// insets stops at debug 2700: M3B_NOTES §7.)
+#[test]
+fn touch_vpad_matches_key() {
+    for scene in ["touch-hold", "rotate", "reduced"] {
+        let out = check_with(scene, &[]);
+        all_vpad_equal(scene, &out);
+    }
+    for scene in ["touch-fight", "touch-fight-dpr"] {
+        // frames 249-380: ruling M3b-R1 (the script's second SELECT tap confirms Hisagi: the Lisp starts his pick, the port refuses it with
+        // `:back`; 2505 at 360 starts the fight in both). After the window the cosmetic stream and the FX it spawned differ (fxa, fxb, ft,
+        // rng), so those are compared before it only (the run below); the sim's picture, the HUD, the sound and every vpad read after it
+        let out = check_with(scene, &["--skip", "249-380", "--arrays", "fu,p,dq,ui,hb,hk"]);
+        all_vpad_equal(scene, &out);
+        check_with(scene, &["--frames", "0-248"]);
+    }
+}
+
+/// Review Focus 2: a finger held on the pad (a drag: the stick and Step) through Esc's pause and RESUME, a second finger, a lift, a
+/// finger down again and dragged through the K.O. cinematic and the match's end, moved out of the deck and lifted there (touch-hold):
+/// every array and every vpad read equal to the key, and the key's (so ours) reads after each lift hold nothing (no stuck direction,
+/// Step or SP).
+#[test]
+fn touch_released_across_pause_and_cine() {
+    let out = check_with("touch-hold", &[]);
+    all_vpad_equal("touch-hold", &out);
+    let w = |r: &[u8; 24], i: usize| u32::from_le_bytes(r[4 * i..4 * i + 4].try_into().unwrap());
+    let recs = vpad_key("touch-hold");
+    let held = |r: &[u8; 24]| w(r, 3) != 0 || f32::from_bits(w(r, 4)) != 0.0 || f32::from_bits(w(r, 5)) != 0.0;
+    // the drag before the pause holds Step and the stick (the vpad was live), as does the second drag
+    assert!(recs.iter().any(|r| (73..90).contains(&w(r, 0)) && held(r)) && recs.iter().any(|r| (223..240).contains(&w(r, 0)) && held(r)));
+    // finger 0 lifted at 190: nothing held until it is down again at 210
+    let free = |a: u32, b: u32| recs.iter().filter(|r| (a..b).contains(&w(r, 0))).all(|r| !held(r));
+    assert!(recs.iter().any(|r| (191..210).contains(&w(r, 0))) && free(191, 210), "a stuck input after the lift at 190");
+    // lifted outside the deck at 303 after a flick out of it at 300: no button from the lift on; the flick's direction stays the stick
+    // for its FLICK-READS (10) reads, as a buffered Step's (touch.lisp TOUCH-SX), then neutral to the end
+    let after = |a: u32| recs.iter().filter(move |r| w(r, 0) >= a);
+    assert!(after(303).all(|r| w(r, 3) == 0), "a button held after the lift at 303");
+    assert!(after(310).all(|r| !held(r)) && after(310).count() > 50, "a stuck stick after the flick's reads");
+}
+
+/// Review Focus 5: one-hand portrait, the view turned to 844x390 at 400 (ROTATE TO PORTRAIT pauses: the deck and its pad gone, the HUD
+/// laid out for landscape) and back at 700 (the deck laid out again), Esc resumes: every array and vpad read equal to the key.
+#[test]
+fn rotate_mid_match_relayouts() {
+    let out = check_with("rotate", &[]);
+    all_vpad_equal("rotate", &out);
+}
+
+/// The phone's values without the deck's gestures: reduced motion (code 7) through the title, the intro and a Kikon, and the
+/// safe-area insets (codes 3-6) until insets' first page probe (debug 2700, Task 9's), every array.
+#[test]
+fn phone_values_scenes_match() {
+    check_with("reduced", &[]);
+    check_with("insets", &["--frames", "0-68"]);
+    check_with("touch-menus", &["--frames", "0-243"]); // (then the M3b-R1 refusal of Hisagi's pick: its match never starts here)
 }

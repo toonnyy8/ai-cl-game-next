@@ -204,6 +204,8 @@ pub struct Scene<'d> {
     pub unported: Option<&'static str>,
     /// ELAPSED-TIME (platform.c `f[10]`: seconds since the platform started, an f32), the driver's each frame: the title's orbit.
     pub elapsed: f32,
+    /// The page's values this frame (the driver's): the HUD asks them when the window's size changes (LHUD-FRAME).
+    pub page: crate::touch::PageValues,
 }
 
 impl<'d> Scene<'d> {
@@ -229,6 +231,7 @@ impl<'d> Scene<'d> {
             hud: crate::hud::Hud::new(data),
             unported: None,
             elapsed: 0.0,
+            page: crate::touch::PageValues::default(),
         }
     }
 
@@ -430,7 +433,7 @@ impl LookSink for Scene<'_> {
     fn flow_sync(&mut self, m: &Match) {
         let portrait = self.inputs.height > self.inputs.width;
         self.hud.ui.sync(m, portrait);
-        if let Some(u) = self.hud.web.sync(&mut self.hud.model, m, self.cine.caption, portrait) {
+        if let Some(u) = self.hud.web.sync(&mut self.hud.model, m, self.cine.caption, (self.inputs.width, self.inputs.height)) {
             self.unported.get_or_insert(u);
         }
     }
@@ -438,6 +441,9 @@ impl LookSink for Scene<'_> {
     /// port: flow.lisp FLOW-UPDATE's WEBUI-COMMANDS (the menus' queue, drained by its rule) and WEBHUD-COMMANDS (the pause rows'
     /// pointer, LHUD-PAUSE-POINTER on last frame's hot boxes while the pause is up).
     fn ui_commands(&mut self, m: &Match, out: &mut duel_sim::screens::UiCmds) {
+        if m.thumb.tap.is_some() {
+            self.hud.mn.input.tap = m.thumb.tap; // (TAP-P at TOUCH-TAP-X / -Y: this frame's tap, the thumb deck's poll)
+        }
         self.hud.ui.take(crate::hud::webui::screen(m.flow), out);
         if m.paused && m.flow == duel_sim::components::Flow::Battle {
             let i = self.hud.mn.input;

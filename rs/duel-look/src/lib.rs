@@ -10,6 +10,7 @@ pub mod mesh;
 pub mod rig;
 pub mod rng;
 pub mod scene;
+pub mod touch;
 
 pub use draw::{draw_frame, FrameOut};
 pub use rng::CosRng;

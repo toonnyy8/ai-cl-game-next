@@ -31,6 +31,7 @@ pub mod round;
 pub mod rules;
 pub mod screens;
 pub mod state;
+pub mod thumb;
 pub mod time;
 pub mod vpad;
 

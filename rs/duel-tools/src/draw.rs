@@ -6,9 +6,11 @@
 //! Key frame F is pump F + 1. dt: `raw_dt` of the pump, or for a scene whose INDEX entry says `"dt": "page"` the frozen page's clock
 //! (`flow::PageClock` at vt = (F + 1) x 16.666667 ms, as stubs-draw.c DRAW_DT=page feeds the native image). `--arrays`: the arrays compared (default every one:
 //! `fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng`). Nothing is masked: every float of a compared array is compared (Task 7 removed the last
-//! test-only mask). The commands are INDEX `all_cmds` (a script's too), the fixed inputs the scene's own `inputs_read`; a scene that
-//! needs a device, page values, a focus loss, a viewport change or a script/looks source (`devices`, `page`, `view`, `focus`,
-//! `from_*`) is refused (exit 2) until the task that drives it (M3B_NOTES §3).
+//! test-only mask). The commands are INDEX `all_cmds` (a script's too), the fixed inputs the scene's own `inputs_read` (each entry: the
+//! fixed ones must agree, and the run's own start and end readings must be INDEX's); the devices (keys, fingers, focus losses, page
+//! values, viewport changes: draw_dev.rs) as the stub's pump applies them. A scene that needs a driver no task has built (the pad, page
+//! codes past 20, a `from_*` source INDEX does not resolve, a script step it could not) is refused (exit 2). When the key has
+//! `<scene>.vpad`, every read of a human vpad (rollouts included) is compared with it, byte for byte.
 //! Tolerance: `|a - b| <= 1e-5 max(1, |b|)` per float (`--exact`: bit for bit); a record count, a stream length, a mesh id and the RNG
 //! state exactly.
 //! Prints `draw OK <scene> <frames>` (exit 0) or the first mismatch (scene, frame, array, index, both values; exit 1), a line with
@@ -25,13 +27,13 @@ use duel_look::{draw_frame, FrameOut, Scene, SceneInputs};
 use duel_sim::cpu::Search;
 use duel_sim::flow;
 use duel_look::hud::menu::{MenuInput, INPUT_KEYS};
-use duel_sim::keys::Keys;
+use duel_look::touch::TouchDeck;
 use duel_sim::screens::ScreenInput;
 use duel_sim::state::Match;
 use std::collections::BTreeMap;
 use std::process::ExitCode;
 
-pub const USAGE: &str = "duel-tools draw --check FILE.bin [--arrays fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng] [--frames A-B] [--exact] [--data DIR]";
+pub const USAGE: &str = "duel-tools draw --check FILE.bin [--arrays fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng] [--frames A-B] [--skip A-B] [--exact] [--data DIR]";
 const ARRAYS: [&str; 9] = ["fu", "p", "dq", "fxa", "fxb", "ui", "ft", "hb", "hk"];
 
 /// One keyed frame of the key: its number, `*tick*`, the RNG state and the nine arrays.
@@ -80,13 +82,16 @@ struct Opts {
     file: String,
     arrays: Vec<String>,
     frames: Option<(u32, u32)>,
+    /// `--skip A-B`: frames A..=B run but compared in nothing (their arrays, their `.au` frames): a window a ruling makes differ (M3b-R1:
+    /// an unported pick refused on SELECT), named in the report; the vpad reads are still compared.
+    skip: Option<(u32, u32)>,
     data: Option<String>,
     /// `--exact`: every float bit for bit (no tolerance).
     exact: bool,
 }
 
 fn parse_args(a: &[String]) -> Result<Opts, String> {
-    let mut o = Opts { file: String::new(), arrays: "fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng".split(',').map(String::from).collect(), frames: None, data: None, exact: false };
+    let mut o = Opts { file: String::new(), arrays: "fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng".split(',').map(String::from).collect(), frames: None, skip: None, data: None, exact: false };
     let mut it = a.iter();
     let list = |v: Option<&String>| -> Result<Vec<String>, String> { Ok(v.ok_or("a flag without its value")?.split(',').filter(|s| !s.is_empty()).map(String::from).collect()) };
     while let Some(x) = it.next() {
@@ -95,6 +100,11 @@ fn parse_args(a: &[String]) -> Result<Opts, String> {
             "--arrays" => o.arrays = list(it.next())?,
             "--data" => o.data = Some(it.next().ok_or("--data without DIR")?.clone()),
             "--exact" => o.exact = true,
+            "--skip" => {
+                let v = it.next().ok_or("--skip without A-B")?;
+                let (a, b) = v.split_once('-').ok_or("--skip A-B")?;
+                o.skip = Some((a.parse().map_err(|_| "--skip A-B")?, b.parse().map_err(|_| "--skip A-B")?));
+            }
             "--frames" => {
                 let v = it.next().ok_or("--frames without A-B")?;
                 let (a, b) = v.split_once('-').ok_or("--frames A-B")?;
@@ -114,24 +124,23 @@ fn parse_args(a: &[String]) -> Result<Opts, String> {
     Ok(o)
 }
 
-/// A scene's name, its commands (frame, command), its fixed inputs, `*one-hand*` (the sim's: `Match.settings.one_hand`), its dt (the
-/// stub's `raw_dt`, or for `"dt": "page"`, stubs-draw.c DRAW_DT=page, the frozen page's whole-ms clock: `flow::PageClock`) and its
-/// scripted devices.
-type SceneEntry = (String, Vec<(u32, i64)>, SceneInputs, bool, bool, Devices);
-
-/// A scene's scripted devices (stubs-draw.c's header): the keys (frame, SDL scancode, down), the frames whose pump loses the focus,
-/// and the saved SETTINGS the page answers (page codes 10-20: ONEHAND-INIT's SETTING-FROM-PAGE at boot).
-#[derive(Default)]
-pub struct Devices {
-    pub keys: Vec<(u32, u16, bool)>,
-    pub focus: Vec<u32>,
-    pub settings: Vec<(usize, i64)>,
+/// A scene's INDEX entry: its name, commands (frame, command), fixed inputs (its starting viewport), its dt (the stub's `raw_dt`, or for
+/// `"dt": "page"`, stubs-draw.c DRAW_DT=page, the frozen page's whole-ms clock: `flow::PageClock`), its scripted devices and its
+/// `inputs_read` lines (the image's fixed-input readings at its start and end, a sorted set).
+struct SceneEntry {
+    name: String,
+    cmds: Vec<(u32, i64)>,
+    inputs: SceneInputs,
+    page_dt: bool,
+    dev: crate::draw_dev::Devices,
+    reads: Vec<String>,
 }
 
-/// Why a scene cannot be driven yet (exit 2): the INDEX fields that need a driver no task has built (M3B_NOTES §3). Keys, a focus loss
-/// and saved SETTINGS (page codes 10-20) are driven (Task 5); a script's or the looks gate's steps only as INDEX resolved them into
-/// keys and commands.
-const UNDRIVEN: [(&str, &str); 1] = [("view", "a viewport change (Task 7)")];
+/// The fixed-input reading draw.lisp prints (`draw inputs start|end …`) for the run's state now.
+fn reading(i: &SceneInputs, one_hand: bool) -> String {
+    let b = |x: bool| if x { "T" } else { "NIL" };
+    format!("render-scale {:?} pixel-lights {} scene-scale-cap {:?} msaa {} coarse {} one-hand {}", i.render_scale, i.pixel_lights, i.scene_scale_cap, i.msaa, b(i.coarse), b(one_hand))
+}
 
 /// The scene's INDEX.json entry. Err(Ok(msg)): a scene this tool cannot drive yet (exit 2); Err(Err(msg)): a bad key.
 fn scene_entry(file: &str) -> Result<SceneEntry, Result<String, String>> {
@@ -141,37 +150,7 @@ fn scene_entry(file: &str) -> Result<SceneEntry, Result<String, String>> {
     let j: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&ix).map_err(|e| Err(format!("{}: {e}", ix.display())))?).map_err(|e| Err(e.to_string()))?;
     let sc = j["scenes"].as_array().and_then(|v| v.iter().find(|s| s["name"] == name.as_str())).ok_or(Err(format!("INDEX.json: no scene {name}")))?;
     let bad = |s: &str| Err(format!("INDEX.json {name}: {s}"));
-    for (k, why) in UNDRIVEN {
-        if sc.get(k).is_some_and(|v| !v.is_null()) {
-            return Err(Ok(format!("{name}: needs {why}; no driver yet (INDEX `{k}`)")));
-        }
-    }
-    let mut dev = Devices::default();
-    if let Some(d) = sc.get("devices").filter(|v| !v.is_null()) {
-        for (k, why) in [("touch", "touches (Task 7)"), ("pad", "the pad (Task 8)")] {
-            if d.get(k).is_some() {
-                return Err(Ok(format!("{name}: needs {why}; no driver yet (INDEX `devices.{k}`)")));
-            }
-        }
-        let map = &j["key_map"];
-        for e in d["keys"].as_array().into_iter().flatten() {
-            let (f, code, ud) = (e[0].as_u64(), e[1].as_str(), e[2].as_str());
-            let sc = code.and_then(|c| map[c].as_u64()).ok_or(bad("devices.keys: a key not in key_map"))?;
-            dev.keys.push((f.ok_or(bad("devices.keys"))? as u32, sc as u16, ud == Some("down")));
-        }
-        if d.get("dropped_steps").is_some_and(|v| v.as_array().is_some_and(|a| !a.is_empty())) {
-            return Err(Ok(format!("{name}: its script has steps INDEX could not resolve (`devices.dropped_steps`)")));
-        }
-    }
-    dev.focus = sc["focus"].as_array().into_iter().flatten().filter_map(|v| v.as_u64()).map(|f| f as u32).collect();
-    if let Some(pg) = sc.get("page").and_then(|v| v.as_object()) {
-        for (k, v) in pg {
-            match k.parse::<usize>() {
-                Ok(c @ 10..=20) => dev.settings.push((c - 10, v.as_i64().ok_or(bad("page"))?)),
-                _ => return Err(Ok(format!("{name}: needs page value {k} (Task 7 / 8); no driver yet (INDEX `page`)"))),
-            }
-        }
-    }
+    let dev = crate::draw_dev::parse(&name, sc, &j)?;
     let cmds = sc["all_cmds"]
         .as_array()
         .ok_or(bad("all_cmds"))?
@@ -180,8 +159,15 @@ fn scene_entry(file: &str) -> Result<SceneEntry, Result<String, String>> {
         .collect::<Option<Vec<_>>>()
         .ok_or(bad("all_cmds: [frame, command] pairs"))?;
     let vp = &sc["viewport"];
-    let read = sc["inputs_read"].get(0).and_then(|v| v.as_str()).ok_or(bad("inputs_read"))?;
-    let w: Vec<&str> = read.split(' ').collect(); // "render-scale 1.0 pixel-lights 8 scene-scale-cap 1.0 msaa 1 coarse NIL one-hand NIL"
+    let reads: Vec<String> = sc["inputs_read"].as_array().ok_or(bad("inputs_read"))?.iter().filter_map(|v| v.as_str().map(String::from)).collect();
+    // every reading: "render-scale 1.0 pixel-lights 8 scene-scale-cap 1.0 msaa 1 coarse NIL one-hand NIL"; the fixed ones (all but the
+    // scale cap and one-hand, which DECK-UPDATE and the screens move) must agree between the start and the end
+    let fixed = |r: &str| r.split(' ').collect::<Vec<_>>().chunks(2).filter(|kv| kv[0] != "scene-scale-cap" && kv[0] != "one-hand").map(|kv| kv.join(" ")).collect::<Vec<_>>();
+    let first = reads.first().ok_or(bad("inputs_read: none"))?;
+    if reads.iter().any(|r| fixed(r) != fixed(first)) {
+        return Err(bad(&format!("inputs_read: the fixed inputs differ between the readings {reads:?}")));
+    }
+    let w: Vec<&str> = first.split(' ').collect();
     let val = |k: &str| w.iter().position(|x| *x == k).map(|i| w[i + 1]).ok_or(bad(&format!("inputs_read: {k}")));
     let num = |k: &str| -> Result<f32, Result<String, String>> { val(k)?.parse().map_err(|_| bad(&format!("inputs_read: {k}"))) };
     let inputs = SceneInputs {
@@ -192,18 +178,19 @@ fn scene_entry(file: &str) -> Result<SceneEntry, Result<String, String>> {
         render_scale: num("render-scale")?,
         pixel_lights: num("pixel-lights")? as u32,
         coarse: val("coarse")? != "NIL",
-        scene_scale_cap: num("scene-scale-cap")?,
-        // no `page`: pf_page_get answers 0 (INDEX fixed_inputs.page), so the safe-area insets (+PG-SAFE-TOP+ / -BOTTOM+) are 0
-        safe_top: 0.0,
-        safe_bottom: 0.0,
+        scene_scale_cap: 1.0, // (`*scene-scale-cap*` before the first DECK-UPDATE; the deck's afterwards)
+        safe_top: dev.page.insets[0],
+        safe_bottom: dev.page.insets[1],
     };
+    if inputs.coarse != dev.page.coarse {
+        return Err(bad("inputs_read's coarse is not the page's code 0"));
+    }
     let page_dt = match sc["dt"].as_str() {
         None | Some("raw") => false,
         Some("page") => true,
         Some(x) => return Err(bad(&format!("dt {x} (raw or page)"))),
     };
-    let one_hand = val("one-hand")? != "NIL";
-    Ok((name, cmds, inputs, one_hand, page_dt, dev))
+    Ok(SceneEntry { name, cmds, inputs, page_dt, dev, reads })
 }
 
 /// The scene's sound (docs/bevy/M3B_NOTES.md §6): the bank in a recording mixer, the Player draining each frame's `Scene.sounds`, the
@@ -234,7 +221,7 @@ impl Sound {
         pl.boot(&mut mx, duel_look::audio::play::settings_volume(m));
         Ok(Some(Sound { key, mx, pl, pcm: vec![0.0; 2 * 4096], ki: 0, plays: 0 }))
     }
-    fn frame(&mut self, name: &str, f: u32, sc: &Scene, rdt: f32, cmp: &mut Cmp) {
+    fn frame(&mut self, name: &str, f: u32, sc: &Scene, rdt: f32, cmp: &mut Cmp, skip: bool) {
         use duel_look::audio::{key, Call};
         self.pl.drain(&mut self.mx, &sc.sounds);
         let n = key::rule_frames(rdt);
@@ -243,7 +230,8 @@ impl Sound {
         if let Some(k) = self.key.frames.get(self.ki).filter(|k| k.frame == f) {
             self.ki += 1;
             self.plays += calls.iter().filter(|c| matches!(c, Call::Play { .. })).count();
-            if !key::same_calls(calls, &k.calls) {
+            if skip {
+            } else if !key::same_calls(calls, &k.calls) {
                 cmp.fail(format!("{name} frame {f} sound calls: {calls:?} key {:?}", k.calls));
             } else if let Some(j) = self.pcm[..2 * n].iter().zip(&k.pcm).position(|(a, b)| a.to_bits() != b.to_bits()).or((k.pcm.len() != 2 * n).then_some(0)) {
                 cmp.fail(format!("{name} frame {f} sound pcm[{j}]: {:?} key {:?} ({} frames, key {})", self.pcm[j], k.pcm.get(j), n, k.pcm.len() / 2));
@@ -346,7 +334,7 @@ pub fn draw_cmd(args: &[String]) -> ExitCode {
 }
 
 fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
-    let (name, cmds, inputs, one_hand, page_dt, dev) = match scene_entry(&o.file) {
+    let SceneEntry { name, cmds, inputs, page_dt, dev, reads } = match scene_entry(&o.file) {
         Ok(e) => e,
         Err(Ok(why)) => {
             println!("draw REFUSED {why}");
@@ -363,7 +351,12 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     let want = |a: &str| o.arrays.iter().any(|x| x == a);
 
     let mut m = Match::new(data);
-    m.settings.one_hand = one_hand; // (the key's `*one-hand*`: its one holder)
+    let mut deck = TouchDeck::new(data);
+    deck.page = dev.page;
+    deck.init(&mut m); // (ONEHAND-INIT: `*coarse*` from the page, then the saved SETTINGS)
+    let mut view = crate::draw_dev::View::start(inputs.width, inputs.height, inputs.density, dev.css);
+    let mut vkey = crate::draw_dev::VpadKey::read(&std::path::Path::new(&o.file).with_extension("vpad"))?;
+    let mut our_reads = vec![reading(&inputs, m.settings.one_hand)]; // (draw.lisp's `draw inputs start`, after SG-INIT)
     for &(i, v) in &dev.settings {
         // port: onehand.lisp ONEHAND-INIT's SETTING-FROM-PAGE (a value naming no option: the row's default), then APPLY-SETTINGS
         let n = duel_sim::screens::setting_opts(&m, i).len() as i64;
@@ -375,7 +368,6 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     duel_sim::screens::set_cam_behind(&mut m, on);
     m.looks.clear(); // (START-GAME's: before the first frame)
     flow::go_title(&mut m);
-    let mut keys = Keys::default();
     let mut s = Search::new();
     let mut sc = Scene::new(data, inputs);
     let mut out = FrameOut::default();
@@ -400,38 +392,48 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     let mut snd = Sound::new(&o.file, &m)?;
     // (without --frames, run to the later of the .bin's and the .au's last keyed frames)
     let last = if o.frames.is_none() { snd.as_ref().and_then(|sn| sn.key.frames.last()).map_or(last, |k| last.max(k.frame)) } else { last };
+    let mut ns_prev = 0u64; // (the previous pump's clock, SDL's ns: a finger event's stamp)
     for f in 0..=last {
         let has_cmd = cmds.iter().any(|c| c.0 == f);
         m.cmds.extend(cmds.iter().filter(|c| c.0 == f).map(|c| c.1));
         let a0 = crate::alloc_count::count();
-        let rdt = if page_dt {
+        let (rdt, ns_now) = if page_dt {
             vt += flow::PAGE_FRAME_MS;
-            clock.rdt(vt, 1, 1)
+            (clock.rdt(vt, 1, 1), flow::page_ns(vt))
         } else {
-            flow::raw_dt(m.frame_n + 1)
+            (flow::raw_dt(m.frame_n + 1), ((m.frame_n + 1) as f64 * (50.0 / 3.0) * 1e6) as u64)
         };
-        // the pump's devices (stubs-draw.c): a focus loss first, then the frame's key events; the page clock NEW-SEED reads
-        if dev.focus.contains(&f) {
-            keys.lose_focus();
-        }
-        let has_key = dev.keys.iter().any(|k| k.0 == f);
-        for &(_, k, down) in dev.keys.iter().filter(|k| k.0 == f) {
-            keys.key(k, down);
-        }
-        keys.now_ms = (f + 1) as f64 * (50.0 / 3.0);
-        keys.portrait = inputs.height > inputs.width; // (PORTRAIT-P: the stub's window, DRAW_W x DRAW_H)
+        // the pump's devices (stubs-draw.c): the view, a focus loss, the frame's key events, its fingers; the page clock NEW-SEED reads
+        dev.pump(f, &mut view, &mut deck, ns_prev, ns_now);
+        ns_prev = ns_now;
+        let has_key = dev.any_at(f);
+        deck.keys.now_ms = (f + 1) as f64 * (50.0 / 3.0);
         sc.elapsed = if page_dt { clock.elapsed() } else { flow::raw_elapsed(m.frame_n + 1) };
-        sc.hud.mn.input = MenuInput { key: INPUT_KEYS.iter().any(|&k| keys.key_pressed(k)), ..MenuInput::default() };
-        flow::frame(&mut m, &mut s, &mut keys, &mut sc, rdt);
+        deck.touch_now = 1000.0 * sc.elapsed; // (TOUCH-NOW: (* 1000f0 (aref *input* 10)))
+        m.settings.portrait = view.h > view.w; // (PORTRAIT-P: the stub's window)
+        let i = &mut sc.inputs;
+        (i.width, i.height, i.density, i.coarse) = (view.w, view.h, view.dpr, deck.page.coarse);
+        (i.safe_top, i.safe_bottom) = (deck.page.insets[0], deck.page.insets[1]);
+        sc.page = deck.page;
+        sc.hud.mn.input = MenuInput { key: INPUT_KEYS.iter().any(|&k| deck.keys.key_pressed(k)), ..MenuInput::default() };
+        let mut input = crate::draw_dev::Rec { dev: &mut deck, key: vkey.as_mut(), frame: f };
+        flow::frame(&mut m, &mut s, &mut input, &mut sc, rdt);
+        sc.inputs.scene_scale_cap = deck.scene_scale_cap(); // (DECK-UPDATE's `*scene-scale-cap*`, read by the draw)
+        deck.after_steps(&mut m);
         let d0 = crate::alloc_count::count();
         draw_frame(&mut sc, &mut m, rdt, &mut out);
         if f > 0 {
             draw_allocs += crate::alloc_count::count() - d0; // (draw_frame alone, every frame from 1, command frames too)
         }
         flow::frame_end(&mut m, &mut s);
-        keys.end_frame();
+        deck.end_frame();
+        let skipped = o.skip.is_some_and(|(a, b)| a <= f && f <= b);
         if let Some(sn) = snd.as_mut() {
-            sn.frame(&name, f, &sc, rdt, &mut cmp);
+            sn.frame(&name, f, &sc, rdt, &mut cmp, skipped);
+        }
+        if let Some(e) = vkey.as_mut().and_then(|k| k.first.take()) {
+            cmp.fail(format!("{name} {e}"));
+            break;
         }
         let has_cmd = has_cmd || has_key; // (a press changes the screen: its spawns and log lines are the press's, not a frame's)
         if f > 0 && !has_cmd {
@@ -446,6 +448,15 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
             return Ok(3);
         }
         if ki >= key.len() || key[ki].frame != f {
+            continue;
+        }
+        if skipped {
+            if o.skip.is_some_and(|(_, b)| b == f) {
+                // (the cosmetic stream as the key has it at the window's end: the ruling's frames drew differently; without it the camera
+                // shake's draws move `fu` by an ulp later in the fight)
+                sc.cos.set_state(key[ki].rng);
+            }
+            ki += 1;
             continue;
         }
         let k = key[ki];
@@ -519,6 +530,21 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
         cmp.fail(format!("{name} sound: {} of {} .au frames reached (the run ended at frame {last})", sn.ki, sn.key.frames.len()));
     }
     let au = snd.map_or(String::new(), |sn| format!("; sound: {} .au frames, {} plays equal (calls and PCM bit for bit)", sn.ki, sn.plays));
+    if o.frames.is_none() && cmp.first.is_none() {
+        // the whole run: every vpad read of the key made, and the image's start / end readings of the fixed inputs (a sorted set) ours
+        if let Some(k) = vkey.as_ref().filter(|k| k.i != k.recs.len()) {
+            cmp.fail(format!("{name} vpad: {} reads, the key's {}", k.i, k.recs.len()));
+        }
+        our_reads.push(reading(&sc.inputs, m.settings.one_hand));
+        our_reads.sort();
+        our_reads.dedup();
+        if our_reads != reads {
+            cmp.fail(format!("{name} inputs_read: ours {our_reads:?}, the key's {reads:?}"));
+        }
+    }
+    let vp = vkey.map_or(String::new(), |k| format!("; vpad: {} reads equal (byte for byte)", k.i));
+    let sk = o.skip.map_or(String::new(), |(a, b)| format!("; frames {a}-{b} not compared (--skip)"));
+    let au = format!("{au}{vp}{sk}");
     let tail = format!("largest error: {}; {} floats{mask}{au}; allocs {allocs} in {counted} frames after frame 0 ({per:.2} per frame; commandless frames), draw_frame allocs {draw_allocs} in {last} frames from frame 1", worst.join(", "), cmp.floats);
     match cmp.first {
         Some(e) => {

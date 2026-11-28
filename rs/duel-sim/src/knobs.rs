@@ -265,6 +265,7 @@ knobs! {
     core_clash_slowmo_seconds: f32, // tuning.lisp
     core_xch_as_delay: i64, // tuning.lisp
     core_kikon_confirm: i64, // tuning.lisp
+    core_kikon_confirm_touch: OrDash, // tuning.lisp
     kikon_air_hold: i64, // tuning.lisp
     core_damage: f32, // tuning.lisp
     core_pointer_max: i64, // tuning.lisp
@@ -549,6 +550,21 @@ knobs! {
     ikw_gap_watch: i64,
     ikw_gap_off_n: i64,
     ikw_stale: i64,
+}
+
+/// An integer knob that may be the keyword :DASH instead (`*core-kikon-confirm-touch*`): None = :DASH.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct OrDash(pub Option<i64>);
+
+impl duel_data::tuning::Knob for OrDash {
+    const KIND: &'static str = "an integer token or \"dash\" (:DASH)";
+    fn from_value(v: &duel_data::tuning::Value) -> Option<OrDash> {
+        match v.as_str() {
+            Some("dash") => Some(OrDash(None)),
+            Some(_) => None,
+            None => v.as_i64().map(|n| OrDash(Some(n))),
+        }
+    }
 }
 
 /// A keyword -> number plist knob whose values keep their token's type (`*kso-stale*` `(:easy 900 …)` integers, a chance plist's

@@ -68,6 +68,9 @@ pub struct HudData<'d> {
     pub ey_pause: &'d str,
     pub ey_rotate: &'d str,
     pub soul_glyph: &'d str,
+    /// lhud-deck.lisp: `*fs-burst*` / `*fs-max*` (爆 armed from one burst cell) and `*lhud-seal-angles*` (the stance ring).
+    pub fs_burst: f32,
+    pub seal_angles: [f32; 4],
 }
 
 impl<'d> HudData<'d> {
@@ -102,6 +105,8 @@ impl<'d> HudData<'d> {
             ey_pause: s("*LHUD-EY-PAUSE*"),
             ey_rotate: s("*LHUD-EY-ROTATE*"),
             soul_glyph: s("+SOUL-GLYPH+"),
+            fs_burst: (t("*FS-BURST*").as_f64().unwrap() as f32) / (t("*FS-MAX*").as_f64().unwrap() as f32),
+            seal_angles: std::array::from_fn(|i| t("*LHUD-SEAL-ANGLES*")[i].as_f64().unwrap() as f32),
         }
     }
 

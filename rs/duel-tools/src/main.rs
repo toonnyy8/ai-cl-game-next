@@ -16,6 +16,7 @@
 //! `draw --check FILE.bin [--arrays …] [--mask …] [--frames A-B]`: a draw-key scene replayed and its frames compared (draw.rs).
 mod cvc;
 mod draw;
+mod draw_dev;
 mod replay;
 #[allow(dead_code)]
 mod trace;

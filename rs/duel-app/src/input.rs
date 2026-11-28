@@ -1,23 +1,38 @@
-//! The keyboard as the page's device: Bevy's key state turned into SDL scancodes (`scancode`: the physical keys, as SDL3's emscripten
-//! backend reads `KeyboardEvent.code`) in `duel_sim::keys::Keys`, which the screens (`ScreenInput`) and the human pilots' vpads
-//! (`PilotInput`, CONTROLS' live bindings) both read; and HASH-LOG's console line at the step's end. The pads and touch are M3b's
-//! Tasks 7 / 8.
+//! The page's devices: Bevy's key state turned into SDL scancodes (`scancode`: the physical keys, as SDL3's emscripten backend reads
+//! `KeyboardEvent.code`) and its touches turned into SDL's finger events (`touch`), both into `duel_look::touch::TouchDeck` (the keyboard
+//! `Keys` plus the one-hand thumb deck), which the screens (`ScreenInput`) and the human pilots' vpads (`PilotInput`, CONTROLS' live
+//! bindings and the deck's buttons) read; and HASH-LOG's console line at the step's end. The pads are M3b's Task 8; the page's values
+//! (coarse pointer, back gesture, insets, reduced motion) come through Task 8's bridge into `TouchDeck.page`.
 //!
 //! The page copies Bevy's key state in once per update (`Game::keys`); the sim reads it from inside its steps (PILOT-SYSTEM's reader),
 //! so every step of one update sees the same keys, as every step of one frame does in the Lisp (SDL's state is pumped once a frame).
 //! A rollout reads them again (`rollout_read`): the human's keys are still down while the CPU searches (DIVERGENCES §1's leak, kept).
 use bevy::input::keyboard::KeyCode;
+use duel_data::Data;
+use duel_look::touch::{normalized, Phase, TouchDeck};
 use duel_sim::cpu::Search;
 use duel_sim::flow::PilotInput;
-use duel_sim::keys::Keys;
 use duel_sim::screens::ScreenInput;
 use duel_sim::state::Match;
 
-#[derive(Default)]
 pub struct Keyboard {
-    pub keys: Keys,
+    /// The keys and the thumb deck.
+    pub deck: TouchDeck,
     /// HASH-LOG's 600-tick state hash line into `Match.log` (the page's `?log`: the line allocates).
     pub hash_log: bool,
+}
+
+impl Keyboard {
+    pub fn new(d: &'static Data) -> Keyboard {
+        Keyboard { deck: TouchDeck::new(d), hash_log: false }
+    }
+
+    /// A touch pointer event of finger ID at CSS (X Y) in a CSS_W x CSS_H window, at the page clock NOW_MS: SDL's finger events
+    /// (normalized over the client size, stamped in SDL's ns) into the deck's queue for the next frame.
+    pub fn touch(&mut self, id: u64, ph: Phase, x: f32, y: f32, css: (f64, f64), now_ms: f64) {
+        let ns = duel_sim::flow::page_ns(now_ms);
+        self.deck.fingers.pointer(id, ph, normalized(x, css.0), normalized(y, css.1), ns);
+    }
 }
 
 /// The SDL scancode of a physical key (SDL_scancode.h: the USB HID usage ids, what the draw key's `key_map` lists); None for a key the
@@ -86,8 +101,11 @@ pub fn scancode(k: KeyCode) -> Option<u16> {
 }
 
 impl PilotInput for Keyboard {
+    fn poll(&mut self, m: &mut Match) {
+        self.deck.poll(m);
+    }
     fn read(&mut self, m: &mut Match, side: usize) {
-        self.keys.read(m, side);
+        self.deck.read(m, side);
     }
 
     /// port: HASH-LOG's state hash line (gate.lisp: every 600 battle ticks, a LOG-MSG), when the page asks for it.
@@ -99,22 +117,31 @@ impl PilotInput for Keyboard {
     }
 
     fn rollout_read(&mut self, m: &mut Match, side: usize) {
-        self.keys.rollout_read(m, side);
+        self.deck.rollout_read(m, side);
     }
 }
 
 impl ScreenInput for Keyboard {
     fn key_pressed(&self, sc: u16) -> bool {
-        self.keys.key_pressed(sc)
+        self.deck.key_pressed(sc)
+    }
+    fn back_press(&self) -> bool {
+        self.deck.back_press()
+    }
+    fn tap(&self) -> bool {
+        self.deck.tap()
     }
     fn focus_lost(&self) -> bool {
-        self.keys.focus_lost()
+        self.deck.focus_lost()
+    }
+    fn touch_pause(&self) -> bool {
+        self.deck.touch_pause()
     }
     fn portrait(&self) -> bool {
-        self.keys.portrait()
+        self.deck.portrait()
     }
     fn now_ms(&self) -> f64 {
-        self.keys.now_ms()
+        self.deck.now_ms()
     }
 }
 

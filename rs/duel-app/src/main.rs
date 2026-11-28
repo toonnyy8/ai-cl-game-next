@@ -62,6 +62,7 @@ fn drive(
     keys: Res<ButtonInput<KeyCode>>,
     mouse: Res<ButtonInput<MouseButton>>,
     mut focus: MessageReader<bevy::window::WindowFocused>,
+    mut touches: MessageReader<bevy::input::touch::TouchInput>,
 ) {
     let g = &mut *g;
     take_debug(|n| g.queue_cmd(n as i64));
@@ -74,7 +75,20 @@ fn drive(
     }
     g.pointer.click |= mouse.just_pressed(MouseButton::Left);
     if focus.read().any(|f| !f.focused) {
-        g.kb.keys.lose_focus();
+        g.kb.deck.keys.lose_focus();
+        g.kb.deck.fingers.focus_lost(duel_sim::flow::page_ns(now_ms())); // (platform.c's FOCUS_LOST: the touch slots cleared too)
+    }
+    // the fingers (SDL3 emscripten's touch events: CSS px over the window's client size), stamped at the page clock
+    let css = (win.width() as f64, win.height() as f64);
+    for t in touches.read() {
+        use bevy::input::touch::TouchPhase as P;
+        let ph = match t.phase {
+            P::Started => duel_look::touch::Phase::Start,
+            P::Moved => duel_look::touch::Phase::Move,
+            P::Ended => duel_look::touch::Phase::End,
+            P::Canceled => duel_look::touch::Phase::Cancel,
+        };
+        g.kb.touch(t.id, ph, t.position.x, t.position.y, css, now_ms());
     }
     for &k in keys.get_just_pressed() {
         if let Some(sc) = scancode(k) {
@@ -101,7 +115,7 @@ fn drive(
     }
     let now = now_ms();
     let n = g.refresh(raf_frames() as u64, now);
-    g.kb.keys.now_ms = now;
+    g.kb.deck.keys.now_ms = now;
     for i in 1..=n {
         let rdt = g.rdt_of(now, i, n);
         let ok = g.frame(&mut out.0, rdt);

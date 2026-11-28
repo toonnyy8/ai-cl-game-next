@@ -85,12 +85,14 @@ impl Game {
     /// The page at the title (START-GAME's GO-TITLE), no match queued.
     pub fn new(data: &'static Data, inputs: SceneInputs) -> Game {
         let mut m = Match::new(data);
+        let mut kb = Keyboard::new(data);
+        kb.deck.init(&mut m); // (ONEHAND-INIT: the page's coarse pointer; its saved SETTINGS are Task 8's bridge)
         flow::go_title(&mut m);
         Game {
             m,
             s: Search::new(),
             sc: Scene::new(data, inputs),
-            kb: Keyboard::default(),
+            kb,
             frames: 0,
             raf: None,
             last_ms: f64::NAN,
@@ -134,12 +136,12 @@ impl Game {
     /// are dropped after the update (`drop_presses`): KEY-PRESSED sees only the presses of the frame it runs in, so an Enter during the
     /// load must not skip the intro on the first frame (the held keys are still taken).
     pub fn key(&mut self, sc: u16, down: bool) {
-        self.kb.keys.key(sc, down);
+        self.kb.deck.keys.key(sc, down);
     }
 
-    /// The presses of an update that runs no frame, dropped.
+    /// The presses of an update that runs no frame, dropped (the keys' and the fingers').
     pub fn drop_presses(&mut self) {
-        self.kb.keys.end_frame();
+        self.kb.deck.end_frame();
         (self.pointer.click, self.pointer.moved) = (false, false);
     }
 
@@ -150,22 +152,32 @@ impl Game {
             return false;
         }
         self.frames += 1;
-        self.kb.keys.portrait = self.sc.inputs.height > self.sc.inputs.width;
+        // the pump: the window, the page's values and the clock the thumb deck reads (TOUCH-NOW, ms); PORTRAIT-P for the commands
+        let (i, d) = (self.sc.inputs, &mut self.kb.deck);
+        d.win = duel_look::touch::onehand::Win { w: i.width, h: i.height, dpr: i.density };
+        d.keys.portrait = i.height > i.width;
+        self.m.settings.portrait = d.keys.portrait;
+        self.sc.inputs.coarse = d.page.coarse;
+        (self.sc.inputs.safe_top, self.sc.inputs.safe_bottom) = (d.page.insets[0], d.page.insets[1]);
+        self.sc.page = d.page;
         if let Some(st) = self.start.take() {
             // port: SELECT-UPDATE's START (MODE set *mode* :vs-cpu; SELECT the picks and *difficulty*): NEW-SEED, START-MATCH
-            let seed = (self.kb.keys.now_ms.max(0.0).floor() as i64) % 100000;
+            let seed = (self.kb.deck.keys.now_ms.max(0.0).floor() as i64) % 100000;
             duel_sim::debug::vs_start(&mut self.m, &mut self.s, st.p1, st.p2, st.cpu, seed);
         }
         self.m.cmds.extend(self.pending.drain(..));
         self.sc.elapsed = self.clock.elapsed();
-        let key = INPUT_KEYS.iter().any(|&k| self.kb.keys.key_pressed(k));
+        self.kb.deck.touch_now = 1000.0 * self.sc.elapsed;
+        let key = INPUT_KEYS.iter().any(|&k| self.kb.deck.keys.key_pressed(k));
         self.sc.hud.mn.input = MenuInput { key, ..self.pointer };
         self.pointer.moved = false;
         self.pointer.click = false;
         flow::frame(&mut self.m, &mut self.s, &mut self.kb, &mut self.sc, rdt);
+        self.sc.inputs.scene_scale_cap = self.kb.deck.scene_scale_cap(); // (DECK-UPDATE's, read by the draw)
+        self.kb.deck.after_steps(&mut self.m);
         draw_frame(&mut self.sc, &mut self.m, rdt, out);
         flow::frame_end(&mut self.m, &mut self.s);
-        self.kb.keys.end_frame();
+        self.kb.deck.end_frame();
         if !self.log {
             self.m.log_on = false; // (a command turns the combat log on; its lines allocate: the page keeps it off unless asked)
             self.m.log.clear(); // (and drops the command frame's lines: never read here, and a CPU snapshot would clone them each step)
@@ -364,7 +376,7 @@ mod tests {
         let mut g = Game::new(data(), inputs());
         let mut out = FrameOut::default();
         g.start = Some(Start::default());
-        g.kb.keys.now_ms = 123456.7;
+        g.kb.deck.keys.now_ms = 123456.7;
         assert!(g.frame(&mut out, 1.0 / 60.0));
         assert_eq!((g.m.mode, g.m.picks, g.m.difficulty, g.m.match_seed), (duel_sim::state::Mode::VsCpu, [Character::Kenpachi, Character::Ichigo], Difficulty::Normal, 23456));
         assert!(g.m.fighter.get(g.m.p1).unwrap().brain.is_none() && g.m.fighter.get(g.m.p2).unwrap().brain.is_some());
@@ -390,7 +402,7 @@ mod tests {
         // at RESULTS (forced here), Enter after 2.5 s plays the same match again with a new seed
         g.m.flow = Flow::Results;
         g.m.ft = 3.0;
-        g.kb.keys.now_ms = 500.0;
+        g.kb.deck.keys.now_ms = 500.0;
         tap(&mut g, sc::RETURN, &mut out);
         assert_eq!((g.m.flow, g.m.match_seed, g.m.picks), (Flow::Intro, 500, [Character::Kenpachi, Character::Ichigo]));
     }

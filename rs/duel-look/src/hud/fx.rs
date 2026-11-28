@@ -416,7 +416,7 @@ impl<'d> Hud<'d> {
 
     /// port: LHUD-FX-ADD — start an ink in the next slot of the ring (the oldest is reused).
     #[allow(clippy::too_many_arguments)]
-    fn fx_add(&mut self, kind: i64, word: i64, x: f32, y: f32, len: f32, ang: f32) {
+    pub(crate) fn fx_add(&mut self, kind: i64, word: i64, x: f32, y: f32, len: f32, ang: f32) {
         let n = self.fx_i[2 * FX_N] as usize;
         let o = 6 * n;
         (self.fx_i[2 * n], self.fx_i[2 * n + 1]) = (kind, word);

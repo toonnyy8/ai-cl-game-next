@@ -14,6 +14,9 @@ use crate::time::STEP;
 /// without it), `step_end` is `*step-hook*`, `after_brain` the recorder's `*oracle-brain-hook*` (right after BRAIN-SYSTEM, on a
 /// sim frame only).
 pub trait PilotInput {
+    /// The device's frame work in GAME-FRAME before FLOW-UPDATE (after the frame's commands and SCREEN-FX-UPDATE): onehand.lisp
+    /// ONEHAND-FRAME (the page's back gesture, the deck, this frame's fingers). Once a frame, never in a rollout; none by default.
+    fn poll(&mut self, _m: &mut Match) {}
     fn read(&mut self, m: &mut Match, side: usize);
     fn step_end(&mut self, m: &mut Match, s: &mut Search);
     fn after_brain(&mut self, _m: &mut Match, _s: &mut Search) {}
@@ -120,8 +123,10 @@ pub fn frame(m: &mut Match, s: &mut Search, input: &mut dyn FrameInput, look: &m
     while let Some(c) = m.cmds.pop_front() {
         crate::debug::debug_command(m, s, c);
     }
-    // look: screen-fx-update (LookSink::frame_begin), onehand-frame (frame time: the drawer's, before the steps; not queued)
+    // look: screen-fx-update (LookSink::frame_begin; frame time: the drawer's, before the steps; not queued), then onehand-frame (the
+    // device's poll)
     look.frame_begin(m, rdt);
+    input.poll(m);
     flow_update(m, s, &*input, look, rdt);
     crate::gate::gate_update(m, s);
     if sim_running_p(m) {

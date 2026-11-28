@@ -673,3 +673,114 @@ ScriptProcessorNode is deprecated, as on the frozen page).
 - **A known difference, not compared:** SDL3 opens the device paused (`SDL_OpenAudioDeviceStream`, SDL_audio.h) and audio.c resumes it
   only in AUDIO-INIT-END, so the frozen page's `au_frames_mixed` starts after the bank; the Rust page's callbacks mix silence from
   `startAudio` on.
+
+## 7. The touch deck and the phone values (Task 7)
+
+The one-thumb controls (engine/lisp/touch.lisp, duel/lisp/onehand.lisp, lhud-deck.lisp, webhud.lisp WEBHUD-DECK, HUD-STICK), the core
+system's touch branches (core-sim.lisp's five `// port: touch stub` sites) and the page values a phone reports, driven in `duel-tools
+draw` by the key's fingers, page codes and viewport changes, and on the page by Bevy's touches.
+
+### Files
+
+| Path | What |
+|---|---|
+| `rs/duel-look/src/touch/touch.rs` | touch.lisp: the recogniser (`Touch`, `GestureConfig`), plain data and pure steps |
+| `rs/duel-look/src/touch/onehand.rs` | onehand.lisp: DECK-LAYOUT / DECK-UPDATE (`Deck`, `*scene-scale-cap*`), APPLY-SETTINGS' recogniser part, ONEHAND-FRAME's recogniser part, TOUCH-READ-BEGIN, TOUCH-BUTTON, SWITCH-FLICK-P, RV-READY-P |
+| `rs/duel-look/src/touch/mod.rs` | `PageValues`; `Fingers` (SDL3 emscripten's finger events and platform.c's slots and queue, shared by the page and the tool); `TouchDeck`, the frame's device (`Keys` + the deck): `PilotInput` (ONEHAND-FRAME as `poll`, P1-READER) and `ScreenInput` (TAP-P, TOUCH-PAUSE-P, `*back-press*`) |
+| `rs/duel-sim/src/thumb.rs` | `Match.thumb`: what the sim and the look read of the deck, written only by the device |
+| `rs/duel-look/src/hud/deck.rs` | lhud-deck.lisp (LHUD-DECK-UPDATE, LHUD-DECK, LHUD-FACE, LHUD-DIAL, LHUD-RING) and lhud-plate.lisp LHUD-PLATE-LINE |
+| `rs/duel-look/src/hud/clock.rs` | LHUD-CLOCK's clock tab (the pause chip) |
+| `rs/duel-look/src/hud/webhud.rs` | WEBHUD-DECK (V4-V13, V30-V43) |
+| `rs/duel-look/src/canvas.rs` | HUD-STICK (ui.lisp %RING) and ichigo.lisp ICHIGO-DECK (KESSA's dots); Hisagi's :deck hook is `look_unported` (M4) |
+| `rs/duel-tools/src/draw_dev.rs` | the tool's devices (keys, fingers, focus, page codes 0 / 1 / 3-7 / 10-20, `view`, `css`) and the human vpad recorder |
+
+### How a frame reads the thumb
+
+- **The slot.** The Lisp runs ONEHAND-FRAME in GAME-FRAME after the frame's debug commands and SCREEN-FX-UPDATE, before FLOW-UPDATE.
+  `PilotInput::poll` (default: nothing) is called there in `flow::frame`. TouchDeck's poll: the back gesture (code 1), DECK-UPDATE (its
+  key: the window, the density, the hand, the mode, codes 3 / 4 and UI-SCALE with `*ui-min-css*`), the recogniser's flags from P1's
+  state (rest-up-ok, up-hoho with PERFECT-UP-P, press-tap), 爆's hold, TOUCH-POLL, TOUCH-TAKE! outside a running match, the gesture's
+  combat log line, then `Match.thumb`.
+- **`Match.thumb`** carries CORE-TOUCH-SP-P (`sp`) to the sim and the deck's snapshot (rect, line, chips, glyph, origin, chip 7) to the
+  look (WEBHUD-DECK at the frame's sync, HUD-STICK after the steps, the menus' tap). TOUCH-ACTIVE-P, the origin and the line move only in
+  the poll, so `sp` is the Lisp's live recogniser in every step and rollout of the frame. P1's read rewrites it (a Burst spends the
+  contact: the stick's resting ring).
+- **P1's read** (P1-READER): TOUCH-READ-BEGIN, then VPAD-READ! with the keyboard's inputs ORed with TOUCH-BUTTON's (in the vpad's
+  order) and the stick `(0 + touch-sx) + dir`, as `(+ (pad-lx 0) (touch-sx *touch*))` makes it (a `-0.0` from `touch-sy` becomes
+  `+0.0` there, and the `.vpad` compare would see it). TOUCH-BUTTON only reads, so its four answers are taken before the vpad is lent
+  out (`Vpad::read`, input.lisp VPAD-READ!, is generic now; `Keys::read_vpad_with` passes the extra inputs).
+- **Rollouts.** The stand-in brain calls P1-READER in a rollout (DIVERGENCES §1's leak), so `rollout_read` is the whole read,
+  TOUCH-TAKE! included: a rollout read takes the live recogniser's pulses, as the Lisp's does.
+- **FIGHTER-SP-HELD** is `SpHeld { No, Rearm, Held }` (NIL, :REARM, T; the trace's B line prints them so). CORE-NOTE-START! starts an
+  NS / AS segment :REARM for P1 on the thumb pad; CORE-HOLD-STEP holds it on a new SP-zone touch and returns T that step (fighter.lisp's
+  OR stops there); CORE-CONFIRM-FRAMES is `*core-kikon-confirm-touch*` (:DASH = KIKON-FOLLOW-WAIT: knob `OrDash`) for P1 one-handed.
+- **ONE-HAND-EFFECTIVE-P** in the debug commands (2500-2505, 2495, 2504) reads `Settings.portrait`, the window's shape the driver writes
+  before each frame. On the tools' 640x360 / 1280x720 windows with no coarse pointer it is NIL, as before.
+- **The page values**: code 0 at ONEHAND-INIT (`TouchDeck::init`), code 1 each frame (one-shot: `end_frame` zeroes it), codes 3 / 4
+  in DECK-UPDATE and the scene's safe insets, codes 5 / 6 / 7 by the HUD when the window's size changes (LHUD-FRAME's cache:
+  `Hud::frame`'s `PageValues`). `*scene-scale-cap*` is DECK-UPDATE's (`min(1, sqrtf(1.6e6 / (w h)))` with a coarse pointer or one hand:
+  0.8397019 at 1024x2216, the key's `inputs_read`); the driver puts it in `SceneInputs` before the draw.
+
+### The tool
+
+- `draw --check` drives fingers (`devices.env`'s DRAW_TOUCH strings, checked against `devices.touch`), page codes 0, 1, 3-7 and 10-20,
+  `view` and `css`, in the stub's pump order (the view, a focus loss, the keys, the fingers stamped with the previous pump's clock;
+  TOUCH-NOW the pump's `f[10]` x 1000).
+- Refused (exit 2): the pad (Task 8), page codes past 20 (the bindings: Task 8), a `from_*` key other than `from_script` /
+  `from_looks` (review M2), a dropped script step other than insets' `gamePage.testInsets` (its values are the page codes 3-6 from the
+  start).
+- `inputs_read` (review M3): every entry is read; the fixed inputs must agree between them, and the run's own start and end readings
+  (the scale cap and one-hand live) must be the key's set.
+- **The human vpad**: when the key has `<scene>.vpad`, every read of a human side (P1-READER / P2-READER, rollouts included) is
+  compared as it is made, record by record, byte for byte (frame, `*match-tick*`, side, the buttons' bits, the stick's bits), and the
+  whole run must make every one of the key's reads. All 56 scenes with a `.vpad` are compared.
+- A frame after a finger event is left out of the allocation count too: the menus queue a tap's press at the draw and the screens take
+  it the next frame (a SELECT entry, a card's respawn).
+- `--skip A-B`: frames A..=B run but are compared in nothing (arrays, `.au` frames), the vpad still compared; at B the cosmetic
+  stream is taken from the key (`CosRng::set_state`: without it the camera shake's draws move `fu[1]` by an ulp at touch-fight's frame
+  564). For a window a ruling makes differ (below). This widens M3b-R1's mask (a 132-frame window, a reseeded look stream, the FX
+  arrays left out after it): the lead's to rule on; the alternative is a touch-fight key whose script never taps Hisagi's card.
+
+### Scenes (`duel-tools draw --check --exact`)
+
+| Scene | Result |
+|---|---|
+| `touch-hold` | equal, every array and 328 vpad reads (Review Focus 2) |
+| `rotate` | equal, every array and 479 vpad reads (Review Focus 5: ROTATE TO PORTRAIT, the relayout both ways) |
+| `reduced` | equal, every array and 660 vpad reads (code 7: the HUD's transitions at their ends) |
+| `touch-fight`, `touch-fight-dpr` | frames 0-248 equal, every array. Frames 249-380: ruling M3b-R1 (the script's second SELECT tap confirms Hisagi; the Lisp takes him, the port refuses with `:back`; 2505 at 360 starts the fight in both). Frames 381-2040: `fu p dq ui hb hk` equal, the sound (1,021 `.au` frames, 35 plays) bit for bit, all 1,680 vpad reads equal; `fxa fxb ft rng` not compared after the window (the cosmetic stream and the FX it spawned, the stage's ash among them, carry the window's difference) |
+| `touch-menus` | frames 0-243 equal, every array; then M3b-R1 (Hisagi's pick refused, so its match never starts here: its vpad is not reached) |
+| `insets` | frames 0-68 equal, every array; debug 2700 (a page probe, Task 9) at 69 |
+| `pad` | refused (Task 8) |
+| the other 56 | equal, as before, now with their `.vpad` compared |
+
+0 allocations in every compared scene's commandless, pressless frames and in `draw_frame` from frame 1. The portrait band and the
+scene scale at a real DPR (M3a's carry) are proven by touch-fight-dpr (1024x2216 at 2.625: `fu` and `dq` equal): camera.rs needed no
+change.
+
+### Debug commands
+
+2495 (LHUD-SCENE with the intro: `reduced`), 2106 (`*perf-log*`'s toggle: no state the sim or the draw reads) and 2393 (P1 and P2
+2.2 m apart, the vpads cleared; refused as unported without fighters) are ported here, ahead of Task 9's list, because the touch
+scenes send them before their fights.
+
+### Checks
+
+- `rs/duel-look/tests/touch.rs`: tests/touch-test.lisp's 95 check forms, same rows and values (100 checks run: the routes' form six
+  times, as the Lisp prints).
+- duel-sim `vpad::tests::device_read_is_injection`: input-test's device section (7 checks; the file's 33 all ported now).
+- duel-tools `draw_dev::tests::unresolved_sources_are_refused` (review M2: a `from_*` INDEX does not resolve, a dropped step, the pad,
+  a binding code: exit 2); duel-look `touch::tests::fingers_as_sdl_and_platform` (SDL's and platform.c's finger rules).
+- `rs/duel-tools/tests/draw.rs`: `touch_vpad_matches_key`, `touch_released_across_pause_and_cine`, `rotate_mid_match_relayouts`,
+  `phone_values_scenes_match`; `undriven_scenes_are_refused` keeps `pad`.
+- duel-app `tests/alloc.rs` `touch_battle_frames_allocate_nothing`: a one-handed fight at 390x844 with a coarse pointer through the
+  page's path (taps in both zones, flicks, a rest and a drag, 爆, the pause chip, Esc): 0 allocations in 1,799 frames with the deck drawn.
+- Sim gates: replay 22 OK, `--live` 20 OK, `cvc --check` 88 lines equal.
+
+### Left
+
+- The page's touches go through `Keyboard::touch` (Bevy's `TouchInput`, CSS px over the window's client size, stamped at the page
+  clock); the page values stay the defaults until Task 8's bridge (pwa.js's `gamePage`) fills `TouchDeck.page`, and the wake lock
+  (`TouchDeck.wake`) is its to send. Whether the frozen page's SDL also synthesizes a mouse click from a touch (SDL_HINT_TOUCH_MOUSE_EVENTS)
+  is Task 9's page parity to see (duel-touch's row).
+- `*auto-render-scale*` (a coarse pointer turns it on; r_timing's GPU-time ladder): not ported, the render scale stays 1 (the key's).
