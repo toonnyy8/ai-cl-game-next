@@ -24,10 +24,6 @@ impl CosRng {
     pub fn rnd01(&mut self) -> f32 {
         self.0.rnd01()
     }
-    /// The state set (`duel-tools draw --skip`: the stream taken from the key at the end of a window a ruling makes differ).
-    pub fn set_state(&mut self, s: u32) {
-        self.0.set_state(s);
-    }
     /// port: RND-STATE (the draw key records it per keyed frame).
     pub fn state(&self) -> u32 {
         self.0.state()

@@ -33,7 +33,7 @@ use duel_sim::state::Match;
 use std::collections::BTreeMap;
 use std::process::ExitCode;
 
-pub const USAGE: &str = "duel-tools draw --check FILE.bin [--arrays fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng] [--frames A-B] [--skip A-B] [--exact] [--data DIR]";
+pub const USAGE: &str = "duel-tools draw --check FILE.bin [--arrays fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng] [--frames A-B] [--exact] [--data DIR]";
 const ARRAYS: [&str; 9] = ["fu", "p", "dq", "fxa", "fxb", "ui", "ft", "hb", "hk"];
 
 /// One keyed frame of the key: its number, `*tick*`, the RNG state and the nine arrays.
@@ -82,16 +82,13 @@ struct Opts {
     file: String,
     arrays: Vec<String>,
     frames: Option<(u32, u32)>,
-    /// `--skip A-B`: frames A..=B run but compared in nothing (their arrays, their `.au` frames): a window a ruling makes differ (M3b-R1:
-    /// an unported pick refused on SELECT), named in the report; the vpad reads are still compared.
-    skip: Option<(u32, u32)>,
     data: Option<String>,
     /// `--exact`: every float bit for bit (no tolerance).
     exact: bool,
 }
 
 fn parse_args(a: &[String]) -> Result<Opts, String> {
-    let mut o = Opts { file: String::new(), arrays: "fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng".split(',').map(String::from).collect(), frames: None, skip: None, data: None, exact: false };
+    let mut o = Opts { file: String::new(), arrays: "fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng".split(',').map(String::from).collect(), frames: None, data: None, exact: false };
     let mut it = a.iter();
     let list = |v: Option<&String>| -> Result<Vec<String>, String> { Ok(v.ok_or("a flag without its value")?.split(',').filter(|s| !s.is_empty()).map(String::from).collect()) };
     while let Some(x) = it.next() {
@@ -100,11 +97,6 @@ fn parse_args(a: &[String]) -> Result<Opts, String> {
             "--arrays" => o.arrays = list(it.next())?,
             "--data" => o.data = Some(it.next().ok_or("--data without DIR")?.clone()),
             "--exact" => o.exact = true,
-            "--skip" => {
-                let v = it.next().ok_or("--skip without A-B")?;
-                let (a, b) = v.split_once('-').ok_or("--skip A-B")?;
-                o.skip = Some((a.parse().map_err(|_| "--skip A-B")?, b.parse().map_err(|_| "--skip A-B")?));
-            }
             "--frames" => {
                 let v = it.next().ok_or("--frames without A-B")?;
                 let (a, b) = v.split_once('-').ok_or("--frames A-B")?;
@@ -221,7 +213,7 @@ impl Sound {
         pl.boot(&mut mx, duel_look::audio::play::settings_volume(m));
         Ok(Some(Sound { key, mx, pl, pcm: vec![0.0; 2 * 4096], ki: 0, plays: 0 }))
     }
-    fn frame(&mut self, name: &str, f: u32, sc: &Scene, rdt: f32, cmp: &mut Cmp, skip: bool) {
+    fn frame(&mut self, name: &str, f: u32, sc: &Scene, rdt: f32, cmp: &mut Cmp) {
         use duel_look::audio::{key, Call};
         self.pl.drain(&mut self.mx, &sc.sounds);
         let n = key::rule_frames(rdt);
@@ -230,8 +222,7 @@ impl Sound {
         if let Some(k) = self.key.frames.get(self.ki).filter(|k| k.frame == f) {
             self.ki += 1;
             self.plays += calls.iter().filter(|c| matches!(c, Call::Play { .. })).count();
-            if skip {
-            } else if !key::same_calls(calls, &k.calls) {
+            if !key::same_calls(calls, &k.calls) {
                 cmp.fail(format!("{name} frame {f} sound calls: {calls:?} key {:?}", k.calls));
             } else if let Some(j) = self.pcm[..2 * n].iter().zip(&k.pcm).position(|(a, b)| a.to_bits() != b.to_bits()).or((k.pcm.len() != 2 * n).then_some(0)) {
                 cmp.fail(format!("{name} frame {f} sound pcm[{j}]: {:?} key {:?} ({} frames, key {})", self.pcm[j], k.pcm.get(j), n, k.pcm.len() / 2));
@@ -427,9 +418,8 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
         }
         flow::frame_end(&mut m, &mut s);
         deck.end_frame();
-        let skipped = o.skip.is_some_and(|(a, b)| a <= f && f <= b);
         if let Some(sn) = snd.as_mut() {
-            sn.frame(&name, f, &sc, rdt, &mut cmp, skipped);
+            sn.frame(&name, f, &sc, rdt, &mut cmp);
         }
         if let Some(e) = vkey.as_mut().and_then(|k| k.first.take()) {
             cmp.fail(format!("{name} {e}"));
@@ -448,15 +438,6 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
             return Ok(3);
         }
         if ki >= key.len() || key[ki].frame != f {
-            continue;
-        }
-        if skipped {
-            if o.skip.is_some_and(|(_, b)| b == f) {
-                // (the cosmetic stream as the key has it at the window's end: the ruling's frames drew differently; without it the camera
-                // shake's draws move `fu` by an ulp later in the fight)
-                sc.cos.set_state(key[ki].rng);
-            }
-            ki += 1;
             continue;
         }
         let k = key[ki];
@@ -543,8 +524,7 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
         }
     }
     let vp = vkey.map_or(String::new(), |k| format!("; vpad: {} reads equal (byte for byte)", k.i));
-    let sk = o.skip.map_or(String::new(), |(a, b)| format!("; frames {a}-{b} not compared (--skip)"));
-    let au = format!("{au}{vp}{sk}");
+    let au = format!("{au}{vp}");
     let tail = format!("largest error: {}; {} floats{mask}{au}; allocs {allocs} in {counted} frames after frame 0 ({per:.2} per frame; commandless frames), draw_frame allocs {draw_allocs} in {last} frames from frame 1", worst.join(", "), cmp.floats);
     match cmp.first {
         Some(e) => {

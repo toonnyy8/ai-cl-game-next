@@ -1409,7 +1409,7 @@
   {
    "name": "touch-menus",
    "group": "touch",
-   "about": "390x844 DPR 1, coarse (0=1): the looks gate's mobile steps (title / MODE / SELECT taps, the intro skipped by a tap, 2105, 2393, the pause chip and RESUME, 11060 held then released, 2440+k HUD states, 74007, a finger held on the pad, 2209 into RESULTS)",
+   "about": "390x844 DPR 1, coarse (0=1): the looks gate's mobile steps (title / MODE / SELECT taps, the intro skipped by a tap, 2105, 2393, the pause chip and RESUME, 11060 held then released, 2440+k HUD states, 74007, a finger held on the pad, 2209 into RESULTS); its three SELECT taps (written at 195,600 for the HTML menus, where the Lisp menus put Hisagi's card) moved to 195,230, Kenpachi's card (touch_xy: M3b-R1 refuses Hisagi)",
    "viewport": [
     390,
     844,
@@ -1419,12 +1419,32 @@
     "0": 1
    },
    "from_looks": "mobile",
-   "frames": "0-1500/3"
+   "frames": "0-1500/3",
+   "touch_xy": [
+    [
+     180,
+     183,
+     195,
+     230
+    ],
+    [
+     240,
+     243,
+     195,
+     230
+    ],
+    [
+     300,
+     303,
+     195,
+     230
+    ]
+   ]
   },
   {
    "name": "touch-fight",
    "group": "touch",
-   "about": "390x844 DPR 1, coarse: tests/scripts/duel-touch.json (ONE-HAND by touch: menus by taps, the J J K string, the O chip, rest, flicks, a drag, Hoho, the pause chip; 2105 / 2393 / 2107); the script's SELECT taps (written for the HTML menus) pick the card under the finger on the frozen Lisp menus and never start a match (as the looks gate's mobile-intro still shows), so 2505 at 360 (VS CPU one-handed, Ichigo vs Kenpachi) and 2105 at 361 (his CPU on, so the script's 2105 at 13.0 s idles it as written) start the fight",
+   "about": "390x844 DPR 1, coarse: tests/scripts/duel-touch.json (ONE-HAND by touch: menus by taps, the J J K string, the O chip, rest, flicks, a drag, Hoho, the pause chip; 2105 / 2393 / 2107); the script's three SELECT taps (written at 195,600 for the HTML menus, where the Lisp menus put Hisagi's card) moved to 195,230, Kenpachi's card (touch_xy: M3b-R1 refuses Hisagi): P1 picks Kenpachi, confirms him, P2 confirms his own; 2505 at 360 (VS CPU one-handed, Ichigo vs Kenpachi) and 2105 at 361 (his CPU on, so the script's 2105 at 13.0 s idles it as written) start the fight",
    "viewport": [
     390,
     844,
@@ -1444,12 +1464,32 @@
      361,
      2105
     ]
+   ],
+   "touch_xy": [
+    [
+     186,
+     189,
+     195,
+     230
+    ],
+    [
+     246,
+     249,
+     195,
+     230
+    ],
+    [
+     306,
+     309,
+     195,
+     230
+    ]
    ]
   },
   {
    "name": "touch-fight-dpr",
    "group": "touch",
-   "about": "touch-fight at 390x844 CSS, DPR 2.625 (1024x2216 px); the script's SELECT taps (written for the HTML menus) pick the card under the finger on the frozen Lisp menus and never start a match (as the looks gate's mobile-intro still shows), so 2505 at 360 (VS CPU one-handed, Ichigo vs Kenpachi) and 2105 at 361 (his CPU on, so the script's 2105 at 13.0 s idles it as written) start the fight",
+   "about": "touch-fight at 390x844 CSS, DPR 2.625 (1024x2216 px); the script's three SELECT taps (written at 195,600 for the HTML menus, where the Lisp menus put Hisagi's card) moved to 195,230, Kenpachi's card (touch_xy: M3b-R1 refuses Hisagi): P1 picks Kenpachi, confirms him, P2 confirms his own; 2505 at 360 (VS CPU one-handed, Ichigo vs Kenpachi) and 2105 at 361 (his CPU on, so the script's 2105 at 13.0 s idles it as written) start the fight",
    "viewport": [
     1024,
     2216,
@@ -1472,6 +1512,26 @@
     [
      361,
      2105
+    ]
+   ],
+   "touch_xy": [
+    [
+     186,
+     189,
+     195,
+     230
+    ],
+    [
+     246,
+     249,
+     195,
+     230
+    ],
+    [
+     306,
+     309,
+     195,
+     230
     ]
    ]
   },
@@ -1856,6 +1916,7 @@
   "view": "[F, css w, css h, dpr]: the viewport from frame F on (pf_width = lroundf(css w * dpr), as SDL3 emscripten)",
   "css": "[w, h]: the window's CSS size when viewport w / dpr does not give it (DPR 2.625: 1024 / 2.625 is not 390)",
   "au_frames": "the frames keyed into the .au (default: frames)",
-  "from_looks / from_script": "the run.mjs steps of tests/style-gates.py looks_scenarios()[name] / a tests/scripts/*.json (read only): a step at virtual second t acts in frame script_frame0 (default 60) + floor(60 t) - floor(60 t0), t0 the first step's; key / touch steps become keys / touch, Module._debug_cmd(n) evals commands, shots and other evals are dropped (INDEX devices.dropped_steps)"
+  "from_looks / from_script": "the run.mjs steps of tests/style-gates.py looks_scenarios()[name] / a tests/scripts/*.json (read only): a step at virtual second t acts in frame script_frame0 (default 60) + floor(60 t) - floor(60 t0), t0 the first step's; key / touch steps become keys / touch, Module._debug_cmd(n) evals commands, shots and other evals are dropped (INDEX devices.dropped_steps)",
+  "touch_xy": "[F0, F1, x, y]: the script's touch events in frames F0..F1 at x y CSS px instead (its SELECT taps moved onto a ported fighter's card: ruling M3b-R1 refuses Hisagi / Yamamoto, so a key that taps them cannot be compared whole)"
  }
 }

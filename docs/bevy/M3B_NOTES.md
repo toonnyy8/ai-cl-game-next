@@ -132,8 +132,8 @@ still `0x9e3779b9` everywhere. Startup still takes ~2.5 s.
 | `controls` | 1280x720 | MODE's CONTROLS, ATTACK row, P1 KEY: Enter then K (`duel bind P1 QUICK KEY K`, the 32 binding page-sets, 20004 = 11), Esc; VS CPU from the menus, the intro skipped; K presses attack (the vpad's quick bit), J no longer does | every 3rd of 0-960 |
 | `settings-saved` | 1280x720; 11=1 14=2 16=1 20=3 | HAND LEFT, CAMERA SIDE, PERFECT HINT OFF, VOLUME 2 (master 0.25) as saved (onehand-init's `duel page … settings (0 0 2 2 1 0 0 0 0 0 2)`); VS CPU from the menus, the fight | every 3rd of 0-900 |
 | `focus` | 1280x720 | 2505, 2105 (P2's CPU on); D held 250-400; the focus lost at 300 (paused there: `*match-tick*` stops at 299; D released by the focus loss), Esc at 360 resumes | every 2nd of 0-480 |
-| `touch-menus` | 390x844, 0=1 | the looks gate's `mobile` steps as they are, taps and commands (2105, 2393, 11060, 2100 ×2, 2440 / 2443 / 2444 / 2446, 74007, 2209 → RESULTS) | every 3rd of 0-1500 |
-| `touch-fight` | 390x844, 0=1 | `tests/scripts/duel-touch.json` (82 touch events), plus 2505 at 360 and 2105 at 361 (below): 20 gestures, 9 moves of the one-handed deck in a fight | every 2nd of 0-2040 |
+| `touch-menus` | 390x844, 0=1 | the looks gate's `mobile` steps (since Task 7's pre-review fix its three SELECT taps on Kenpachi's card, §7), taps and commands (2105, 2393, 11060, 2100 ×2, 2440 / 2443 / 2444 / 2446, 74007, 2209 → RESULTS) | every 3rd of 0-1500 |
+| `touch-fight` | 390x844, 0=1 | `tests/scripts/duel-touch.json` (82 touch events; since Task 7's pre-review fix its three SELECT taps on Kenpachi's card, §7), plus 2505 at 360 and 2105 at 361 (below): 20 gestures, 9 moves of the one-handed deck in a fight | every 2nd of 0-2040 |
 | `touch-fight-dpr` | 1024x2216 DPR 2.625 (CSS 390x844), 0=1 | the same; the same gestures and moves, its own `.bin` and `.vpad` | every 2nd of 0-2040 |
 | `touch-hold` | 390x844, 0=1 | 2505 one-handed; finger 0 down on the pad at 60 and dragged 80 px right by 72 (the vpad: step held, stick x 1), held through Esc's pause (90) and RESUME (150); finger 1 on the pad's high half 170-180 (a second finger), finger 0 lifted at 190; finger 0 down again at 210 and dragged right by 222 (the vpad live again); 2209 at 240 (the K.O. cinematic and the match end with finger 0 down and dragged); during KO-CINE finger 0 moved out of the deck and lifted there (300 / 303); RESULTS (Review Focus 2; fix round 1: the second finger used to come after RESUME and release everything, so no live read reached the cinematic) | every 2nd of 0-560 |
 | `insets` | 390x844, 0=1 3=47 4=34 5=0 6=0 | `tests/scripts/duel-mobile-insets.json` as it is: its 2700 probes and 2701 / 2702, 2395, cinematics 11030 / 11100 / 35030 / 16010 released by 2100 ×2, 2209 → RESULTS, 2704 | every 3rd of 0-2460 |
@@ -736,10 +736,13 @@ draw` by the key's fingers, page codes and viewport changes, and on the page by 
   whole run must make every one of the key's reads. All 56 scenes with a `.vpad` are compared.
 - A frame after a finger event is left out of the allocation count too: the menus queue a tap's press at the draw and the screens take
   it the next frame (a SELECT entry, a card's respawn).
-- `--skip A-B`: frames A..=B run but are compared in nothing (arrays, `.au` frames), the vpad still compared; at B the cosmetic
-  stream is taken from the key (`CosRng::set_state`: without it the camera shake's draws move `fu[1]` by an ulp at touch-fight's frame
-  564). For a window a ruling makes differ (below). This widens M3b-R1's mask (a 132-frame window, a reseeded look stream, the FX
-  arrays left out after it): the lead's to rule on; the alternative is a touch-fight key whose script never taps Hisagi's card.
+- **The touch scenes' SELECT taps** (the lead's ruling on M3b-R1, pre-review): `duel-touch.json` and the looks gate's `mobile` tap
+  195,600 on SELECT, where the Lisp menus put Hisagi's card, and M3b-R1 refuses his confirm, so those keys could not be compared whole.
+  gen.py's new scene key `touch_xy` ([F0, F1, x, y]: the script's touch events in frames F0..F1 at x y instead) moves the three SELECT
+  taps of touch-fight, touch-fight-dpr and touch-menus to 195,230, Kenpachi's card: P1 picks Kenpachi, confirms him, P2 confirms his
+  own. Those three scenes were re-keyed from the frozen image (`gen.py draw touch-menus touch-fight touch-fight-dpr`); every other key
+  file is byte-identical (`.bin` / `.au` / `.vpad` / meshes.json sha1s compared before and after), and the three `.vpad`s are too.
+  touch-menus' match now starts from SELECT (`duel match seed 1 VS-CPU KENPACHI vs ICHIGO NORMAL`).
 
 ### Scenes (`duel-tools draw --check --exact`)
 
@@ -748,9 +751,9 @@ draw` by the key's fingers, page codes and viewport changes, and on the page by 
 | `touch-hold` | equal, every array and 328 vpad reads (Review Focus 2) |
 | `rotate` | equal, every array and 479 vpad reads (Review Focus 5: ROTATE TO PORTRAIT, the relayout both ways) |
 | `reduced` | equal, every array and 660 vpad reads (code 7: the HUD's transitions at their ends) |
-| `touch-fight`, `touch-fight-dpr` | frames 0-248 equal, every array. Frames 249-380: ruling M3b-R1 (the script's second SELECT tap confirms Hisagi; the Lisp takes him, the port refuses with `:back`; 2505 at 360 starts the fight in both). Frames 381-2040: `fu p dq ui hb hk` equal, the sound (1,021 `.au` frames, 35 plays) bit for bit, all 1,680 vpad reads equal; `fxa fxb ft rng` not compared after the window (the cosmetic stream and the FX it spawned, the stage's ash among them, carry the window's difference) |
-| `touch-menus` | frames 0-243 equal, every array; then M3b-R1 (Hisagi's pick refused, so its match never starts here: its vpad is not reached) |
-| `insets` | frames 0-68 equal, every array; debug 2700 (a page probe, Task 9) at 69 |
+| `touch-fight`, `touch-fight-dpr` | equal, every array, every frame (1,021 keyed frames), the sound (1,021 `.au` frames, 35 plays) and all 1,680 vpad reads |
+| `touch-menus` | equal, every array and the 81 vpad reads, to frame 801 (268 keyed frames: the taps through the menus, SELECT on Kenpachi, the intro skipped by a tap, the fight); debug 2100 at 804 is Task 9's (carried) |
+| `insets` | frames 0-68 equal, every array; debug 2700 (a page probe) at 69 is Task 9's (carried) |
 | `pad` | refused (Task 8) |
 | the other 56 | equal, as before, now with their `.vpad` compared |
 
@@ -784,3 +787,5 @@ scenes send them before their fights.
   (`TouchDeck.wake`) is its to send. Whether the frozen page's SDL also synthesizes a mouse click from a touch (SDL_HINT_TOUCH_MOUSE_EVENTS)
   is Task 9's page parity to see (duel-touch's row).
 - `*auto-render-scale*` (a coarse pointer turns it on; r_timing's GPU-time ladder): not ported, the render scale stays 1 (the key's).
+- **Carried to Task 9:** debug 2700 (insets is compared to frame 68) and debug 2100 (touch-menus is compared to frame 801), both on
+  Task 9's list; once they land, those two scenes can be compared whole.

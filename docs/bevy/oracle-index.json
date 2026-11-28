@@ -2332,7 +2332,7 @@
   "format": "tools/port/oracle/stubs-draw.c (header)",
   "meshes_json_sha1": "ed3d3fec2de6cd1c2e9e0fb1d2f5df055b9ffb95",
   "stubs_sha1": "d25b11b0f992c02417315301b4e29a57f73daf21",
-  "total_bytes": 1703913398,
+  "total_bytes": 1704429470,
   "scenes": {
    "quiet-2500": {
     "sha1": "760d9a34124288e35585af300075035dff230d5b",
@@ -2798,28 +2798,28 @@
     "vpad_bytes": 10064
    },
    "touch-menus": {
-    "sha1": "2d4836f8783e349b3d0e8f90e490e034b32d7ff5",
+    "sha1": "2697bce2139f3d0849e8023ee18d01f4bea919bf",
     "frames": 501,
-    "bytes": 84810320,
-    "au_sha1": "2d08596ade1113d71b2f22179b537051e856708d",
+    "bytes": 85494872,
+    "au_sha1": "cc8f089f81f5881ac009d3af4fbfad86d7c93f64",
     "au_bytes": 3213609,
     "vpad_sha1": "19fc383eab75da0e0bce00f00d52663d14e17bb4",
     "vpad_bytes": 17264
    },
    "touch-fight": {
-    "sha1": "c6076c7698654dbc48a1c4d8661f0adaad03162d",
+    "sha1": "d0c3fb425b903f31e0b3aeeef24a81be0083551a",
     "frames": 1021,
-    "bytes": 158408696,
-    "au_sha1": "dd3f05836e3020344d971124d157d5423427762e",
+    "bytes": 158325416,
+    "au_sha1": "c965c09c916225c017776a3571c75be7df4b6b4e",
     "au_bytes": 6548585,
     "vpad_sha1": "aba64c292d140f4a1d3495b31118d5a494a0b82d",
     "vpad_bytes": 40328
    },
    "touch-fight-dpr": {
-    "sha1": "4107d0adbf0f4c8170b9ae5cbb4571b282c72b0c",
+    "sha1": "ae628174f23053f2b392f6ead61e320b16a4fd22",
     "frames": 1021,
-    "bytes": 158412152,
-    "au_sha1": "dd3f05836e3020344d971124d157d5423427762e",
+    "bytes": 158326952,
+    "au_sha1": "c965c09c916225c017776a3571c75be7df4b6b4e",
     "au_bytes": 6548585,
     "vpad_sha1": "1ae050587c8b51b1b31f7aca724c35ba814b53d5",
     "vpad_bytes": 40328

@@ -436,6 +436,8 @@ def script_steps(sc):
 def draw_devices(sc):
     """Scene SC's devices, page values and view changes -> (env {name: value}, resolved {name: list}) (stubs-draw.c's header)."""
     keys, touch, cmds, dropped = script_steps(sc)
+    for f0, f1, x, y in sc.get('touch_xy', []):   # (a script's touch events in frames F0..F1 moved to X Y: SELECT taps on a ported card)
+        touch = [[f, i, ph, x, y] if f0 <= f <= f1 else [f, i, ph, tx, ty] for f, i, ph, tx, ty in touch]
     keys = keys + [list(k) for k in sc.get('keys', [])]
     for f, k in sc.get('press', []):
         keys += [[f, k, 'down'], [f + PRESS, k, 'up']]
@@ -734,9 +736,7 @@ def draw(names=()):
                 errors.append(f'mesh {mid}: {merged[mid]} vs {v} in {j["name"]}')
         if 'meshes_made' in j and any(k not in merged for k in range(j['meshes_made'])):
             errors.append(f'{j["name"]}: a mesh with no name ("?")')
-    inputs = sorted({i for j in done for i in j.pop('_inputs', []) if 'devices' not in j})   # (a scene with page values reads its own)
-    if len(inputs) > 1:
-        errors.append(f'the fixed inputs differ between scenes or over a scene: {inputs}')
+    inputs = {i for j in done for i in j.pop('_inputs', []) if 'devices' not in j}   # (a scene with page values reads its own)
     with open(mpath, 'w') as f:
         json.dump({'about': "mesh id (r_mesh_new's order in the native image) -> what made it: the shortest path to its MESH struct from a "
                             'DUEL / ENGINE special variable (draw.lisp DW-NAME-MESHES), and its vertex count',
@@ -745,6 +745,10 @@ def draw(names=()):
     freeze, same = provenance()
     ipath = os.path.join(DRAW, 'INDEX.json')
     new = ({s['name']: s for s in json.load(open(ipath))['scenes']} if names and os.path.exists(ipath) else {}) | {j['name']: j for j in done}
+    # (a partial run keeps the other scenes' readings: their INDEX inputs_read)
+    inputs = sorted(inputs | {i for s in new.values() if 'devices' not in s for i in s.get('inputs_read', [])})
+    if len(inputs) > 1:
+        errors.append(f'the fixed inputs differ between scenes or over a scene: {inputs}')
     index = {'generated': str(datetime.date.today()), 'commit': head, 'lisp_freeze': freeze, 'sources_equal_tag': same,
              'format': 'tools/port/oracle/stubs-draw.c (header)', 'scenes_file': 'tools/port/oracle/draw-scenes.json',
              'image': os.path.relpath(DRAW_FAS, ROOT), 'image_sha1': hashlib.sha1(open(DRAW_FAS, 'rb').read()).hexdigest(),

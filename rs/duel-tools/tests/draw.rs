@@ -162,21 +162,13 @@ fn all_vpad_equal(scene: &str, out: &str) {
 
 /// M3b Task 7: the human vpad per step against the key, byte for byte (frame, `*match-tick*`, side, every button, the stick's bits),
 /// rollouts' reads included, through the whole of each touch scene that reaches its fight: touch-hold, rotate, touch-fight (DPR 1 and
-/// 2.625: taps, flicks, rests, drags, Hoho, 爆, the pause chip), and the keyboard's reduced. (touch-menus' match never starts here and
-/// insets stops at debug 2700: M3B_NOTES §7.)
+/// 2.625: menus by taps, taps, flicks, rests, drags, Hoho, 爆, the pause chip), and the keyboard's reduced; every array, every frame.
+/// (touch-menus stops at debug 2100 and insets at debug 2700, both Task 9's: `phone_values_scenes_match`.)
 #[test]
 fn touch_vpad_matches_key() {
-    for scene in ["touch-hold", "rotate", "reduced"] {
+    for scene in ["touch-hold", "rotate", "reduced", "touch-fight", "touch-fight-dpr"] {
         let out = check_with(scene, &[]);
         all_vpad_equal(scene, &out);
-    }
-    for scene in ["touch-fight", "touch-fight-dpr"] {
-        // frames 249-380: ruling M3b-R1 (the script's second SELECT tap confirms Hisagi: the Lisp starts his pick, the port refuses it with
-        // `:back`; 2505 at 360 starts the fight in both). After the window the cosmetic stream and the FX it spawned differ (fxa, fxb, ft,
-        // rng), so those are compared before it only (the run below); the sim's picture, the HUD, the sound and every vpad read after it
-        let out = check_with(scene, &["--skip", "249-380", "--arrays", "fu,p,dq,ui,hb,hk"]);
-        all_vpad_equal(scene, &out);
-        check_with(scene, &["--frames", "0-248"]);
     }
 }
 
@@ -211,11 +203,14 @@ fn rotate_mid_match_relayouts() {
     all_vpad_equal("rotate", &out);
 }
 
-/// The phone's values without the deck's gestures: reduced motion (code 7) through the title, the intro and a Kikon, and the
-/// safe-area insets (codes 3-6) until insets' first page probe (debug 2700, Task 9's), every array.
+/// The phone's values: reduced motion (code 7) through the title, the intro and a Kikon; the safe-area insets (codes 3-6) until
+/// insets' first page probe (debug 2700, Task 9's); touch-menus (a coarse pointer) until debug 2100 (Task 9's). Every array.
 #[test]
 fn phone_values_scenes_match() {
     check_with("reduced", &[]);
     check_with("insets", &["--frames", "0-68"]);
-    check_with("touch-menus", &["--frames", "0-243"]); // (then the M3b-R1 refusal of Hisagi's pick: its match never starts here)
+    // the looks gate's mobile taps through the menus (SELECT on Kenpachi's card), the intro skipped by a tap, the fight: every array and
+    // every vpad read to frame 801, the last keyed frame before debug 2100 (Task 9's) at 804
+    let out = check_with("touch-menus", &["--frames", "0-801"]);
+    assert!(out.contains("; vpad: 81 reads equal (byte for byte)"), "touch-menus' fight reads: {out}");
 }
