@@ -54,20 +54,7 @@ R26): where the two disagree, the wasm page is the truth.
 | Where | Native key | Frozen wasm page | Port | Status |
 |---|---|---|---|---|
 | The long-float `pi` in looks (VFX-IC-C-CUT's `(sin (* pi u))` in cine-ic-kessa-getsuga, IC-MIST, VFX-IC-CHAIN-BIND; M3A_NOTES §7, §8) | `pi` is an 80-bit long-float (sinl, powl) | `pi` is a double on wasm32 (AGENTS.md "Gotchas"; BEVY_PORT §5.3) | doubles | **The port agrees with wasm.** The 2.05e-7 gap against the key is the native key's own artifact. No re-key. |
-| ken-nozarashi-026's held pose (debug 11026: ken-nozarashi-cine held at 26; the looks gate's cine-ken script; M3A_NOTES §9) | `page-nozarashi`, fed the page's own dt, title frames and command frame, holds Kenpachi's sword arm raised up-left from cine-frame 26 on (key frames 264 onward) | holds it low-left from page frame 266 on. Through frame 264 it is the same as the port to the noise floor (mean grey difference 0.23, the HUD's) | equals the native key bit for bit (`--exact`) | **Open, cause not found** (Task 9 fix round 3, one bounded round). |
+| ken-nozarashi-026's held pose (debug 11026: ken-nozarashi-cine held at 26; the looks gate's cine-ken script; M3A_NOTES §9) | until 2026-11-29 `page-nozarashi` ran 239 title frames, the first at dt 0, and the command in frame 239 | runs 238 title frames (its startup takes the clock's first browser frame), the first at 16 ms, and the command in frame 238: the cinematic is one frame apart | followed the key, now the page | **Closed 2026-11-29: not native-vs-wasm. The key's page clock started one frame early** (M3B_NOTES §10). The three page scenes are re-recorded on the page's schedule and the stills boot follows it: nozarashi-026 0.8277 → 0.9992. |
+| CL `MOD` of two singles in looks (STAMP's seed `(mod (+ seed 7.31) 40.0)`, the splashes' seeds; M3B_NOTES §10) | libecl is x87: `p*n - q*n` in the 64-bit mantissa, rounded once (the 6th stamp's seed 3.8600016) | libecl is wasm: both products rounded to singles first (3.8600006); every shape hashed from the seed is another shape (the hit stamps' spikes) | `cl::mod_f32`: the key's form in a native build, the page's in a wasm build | **The page agrees with wasm, the tools with the key.** No re-key (the host ECL cannot record the wasm form). `duel-tools draw` built for wasm would differ from the key in the stamps' seeds. |
 
-What was ruled out for the nozarashi pose, and how:
-
-- **The clip time.** In a native replay, a held pose moves continuously with the clip time: ±1e-6 s moves records by about 2e-5, and
-  ±1/60 s by 0.2–0.3. There is no flip in time.
-- **The cosmetic RNG.** Resetting it at the command changes no draw record (only the camera's shake, in fu).
-- **The command's frame.** Moving the command between frames 1, 240, 241 and 243 changes 6 records, none of them the arm.
-- **The x87 MOD.** A strict-single `mod_f32` re-rendered on the page left nozarashi-026 at SSIM 0.8277; MOD is not on the pose's path.
-- **The dt.** The page-dt key settles it.
-
-The frozen page's arm at frame 266 continues smoothly from its frame 264. The port's has swung up by its cine-frame-26 clip time.
-
-Candidates not yet checked:
-- a pose hook or placement that reads the long-float `pi` and hits a discrete branch, such as an angle wrap or a facing decision;
-- a hash-table iteration order that differs between native and wasm;
-- a page input the key does not model. MSAA (4 on the page, 1 in the key) is one, though nothing seen reads it outside the toon fx cut.
+The nozarashi pose, closed (2026-11-29). An instrumented copy of the frozen page logged its dt and cosmetic RNG per frame: the page runs its startup, `pf_init` with it, in the virtual clock's first browser frame, so its title has one frame fewer than the key's page scenes had and its first dt is 16 ms, not 0. The native image on that schedule equals the page at 661 of 661 frames of the cine-ken script (M3B_NOTES §10). The earlier round's checks all kept the extra frame: the command was moved between frames 1, 240, 241 and 243, never to 238 with the first frame's dt.
