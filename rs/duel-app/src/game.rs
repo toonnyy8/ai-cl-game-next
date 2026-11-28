@@ -71,6 +71,8 @@ pub struct Game {
     pub log: bool,
     /// The stop's text, reserved once.
     text: String,
+    /// The mouse as the menus' pointer reads it (window px, its motion and a left click since the last frame: `MenuInput`'s).
+    pub pointer: MenuInput,
     /// The frozen page's clock (its RUN-FRAME dt).
     clock: flow::PageClock,
 }
@@ -93,6 +95,7 @@ impl Game {
             start: None,
             stopped: None,
             log: false,
+            pointer: MenuInput::default(),
             text: String::with_capacity(256),
             clock: flow::PageClock::default(),
         }
@@ -113,6 +116,7 @@ impl Game {
     /// The presses of an update that runs no frame, dropped.
     pub fn drop_presses(&mut self) {
         self.kb.keys.end_frame();
+        (self.pointer.click, self.pointer.moved) = (false, false);
     }
 
     /// One frame: the commands due and the dev shortcut's start, then the loop's three calls; the frame's presses end with it. False
@@ -131,7 +135,9 @@ impl Game {
         self.m.cmds.extend(self.pending.drain(..));
         self.sc.elapsed = self.clock.elapsed();
         let key = INPUT_KEYS.iter().any(|&k| self.kb.keys.key_pressed(k));
-        self.sc.hud.mn.input = MenuInput { key, ..MenuInput::default() };
+        self.sc.hud.mn.input = MenuInput { key, ..self.pointer };
+        self.pointer.moved = false;
+        self.pointer.click = false;
         flow::frame(&mut self.m, &mut self.s, &mut self.kb, &mut self.sc, rdt);
         draw_frame(&mut self.sc, &mut self.m, rdt, out);
         flow::frame_end(&mut self.m, &mut self.s);

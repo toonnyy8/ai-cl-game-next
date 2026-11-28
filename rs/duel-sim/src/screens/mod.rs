@@ -4,12 +4,18 @@
 //! presses (`ScreenInput`); never in a rollout. Their sounds and LOG-MSG lines go out as looks (`LookEvent::Sfx`, `LookEvent::Log`).
 //! Ruling M3b-R1: a pick of an unported fighter (Hisagi, Yamamoto: M4) or PRACTICE (M5) is refused (`:back`, a log line), never stopped.
 use crate::components::{Character, Difficulty, Flow};
-use crate::control::{Bindings, Dev, BIND_N};
+use crate::control::Dev;
 use crate::cpu::Search;
 use crate::flow::{go_title, set_flow, spawn_pair, start_match};
 use crate::look::LookEvent;
 use crate::state::{Match, Mode, Winner};
 use std::fmt;
+
+mod select;
+mod set;
+use select::select_update;
+use set::{controls_update, settings_screen};
+pub use set::{set_setting, setting_opts, settings_shown};
 
 /// SDL scancodes of the keys the screens read (platform.lisp `*scancodes*`; `scancodes_are_the_tables` pins them).
 pub mod sc {
@@ -157,12 +163,12 @@ impl fmt::Display for Msg {
     }
 }
 
-fn log(m: &mut Match, msg: Msg) {
+pub(super) fn log(m: &mut Match, msg: Msg) {
     m.look(LookEvent::Log(msg));
 }
 
 /// port: PLAY-SFX (a menu sound: the look side plays it).
-fn sfx(m: &mut Match, key: &'static str) {
+pub(super) fn sfx(m: &mut Match, key: &'static str) {
     m.look(LookEvent::Sfx(key));
 }
 
@@ -183,35 +189,35 @@ pub fn ported(c: Character) -> bool {
 
 // ---------------------------------------------------------------- the presses (flow.lisp's predicates)
 
-fn any_pad(i: &dyn ScreenInput, b: u8) -> bool {
+pub(super) fn any_pad(i: &dyn ScreenInput, b: u8) -> bool {
     (0..4).any(|k| i.pad_pressed(b, k))
 }
-fn ui(m: &Match, bit: u8) -> bool {
+pub(super) fn ui(m: &Match, bit: u8) -> bool {
     m.scr.ui_press & bit != 0
 }
-fn up_p(m: &Match, i: &dyn ScreenInput) -> bool {
+pub(super) fn up_p(m: &Match, i: &dyn ScreenInput) -> bool {
     i.key_pressed(sc::W) || i.key_pressed(sc::UP) || any_pad(i, pad::DPAD_UP) || ui(m, 1)
 }
-fn down_p(m: &Match, i: &dyn ScreenInput) -> bool {
+pub(super) fn down_p(m: &Match, i: &dyn ScreenInput) -> bool {
     i.key_pressed(sc::S) || i.key_pressed(sc::DOWN) || any_pad(i, pad::DPAD_DOWN) || ui(m, 2)
 }
-fn left_p(m: &Match, i: &dyn ScreenInput) -> bool {
+pub(super) fn left_p(m: &Match, i: &dyn ScreenInput) -> bool {
     i.key_pressed(sc::A) || i.key_pressed(sc::LEFT) || any_pad(i, pad::DPAD_LEFT) || ui(m, 4)
 }
-fn right_p(m: &Match, i: &dyn ScreenInput) -> bool {
+pub(super) fn right_p(m: &Match, i: &dyn ScreenInput) -> bool {
     i.key_pressed(sc::D) || i.key_pressed(sc::RIGHT) || any_pad(i, pad::DPAD_RIGHT) || ui(m, 8)
 }
-fn confirm_p(m: &Match, i: &dyn ScreenInput) -> bool {
+pub(super) fn confirm_p(m: &Match, i: &dyn ScreenInput) -> bool {
     [sc::RETURN, sc::J, sc::KP1, sc::KP_ENTER].iter().any(|&k| i.key_pressed(k)) || any_pad(i, pad::A) || ui(m, 16)
 }
-fn back_p(m: &Match, i: &dyn ScreenInput) -> bool {
+pub(super) fn back_p(m: &Match, i: &dyn ScreenInput) -> bool {
     [sc::ESCAPE, sc::K, sc::KP2].iter().any(|&k| i.key_pressed(k)) || any_pad(i, pad::B) || i.back_press() || ui(m, 32)
 }
 fn pause_p(i: &dyn ScreenInput) -> bool {
     i.key_pressed(sc::ESCAPE) || any_pad(i, pad::START) || i.back_press()
 }
 /// OPTION-DIR: left / right this frame.
-fn option_dir(m: &Match, i: &dyn ScreenInput) -> Option<i64> {
+pub(super) fn option_dir(m: &Match, i: &dyn ScreenInput) -> Option<i64> {
     if left_p(m, i) {
         Some(-1)
     } else if right_p(m, i) {
@@ -222,7 +228,7 @@ fn option_dir(m: &Match, i: &dyn ScreenInput) -> Option<i64> {
 }
 
 /// port: MENU-NAV — up / down move the cursor over N items; the index on confirm.
-fn menu_nav(m: &mut Match, i: &dyn ScreenInput, n: i64) -> Option<i64> {
+pub(super) fn menu_nav(m: &mut Match, i: &dyn ScreenInput, n: i64) -> Option<i64> {
     if up_p(m, i) {
         m.scr.menu = (m.scr.menu - 1).rem_euclid(n);
         sfx(m, "select");
@@ -238,7 +244,7 @@ fn menu_nav(m: &mut Match, i: &dyn ScreenInput, n: i64) -> Option<i64> {
 }
 
 /// port: CYCLE — the element DIR places after ITEM in LIST (a wrap); ITEM not in LIST: the first.
-fn cycle<T: Copy + PartialEq>(item: T, list: &[T], dir: i64) -> T {
+pub(super) fn cycle<T: Copy + PartialEq>(item: T, list: &[T], dir: i64) -> T {
     let p = list.iter().position(|&x| x == item).map_or(if dir > 0 { -1 } else { 0 }, |p| p as i64);
     list[(p + dir).rem_euclid(list.len() as i64) as usize]
 }
@@ -282,7 +288,7 @@ pub fn select_respawn(m: &mut Match) {
 }
 
 /// port: NEW-SEED — a match seed from the page clock: `(mod (floor (now-ms)) 100000)`.
-fn new_seed(m: &mut Match, i: &dyn ScreenInput) {
+pub(super) fn new_seed(m: &mut Match, i: &dyn ScreenInput) {
     m.match_seed = (i.now_ms().floor() as i64).rem_euclid(100000);
 }
 
@@ -290,39 +296,8 @@ fn new_seed(m: &mut Match, i: &dyn ScreenInput) {
 fn mode_rows(m: &Match) -> &'static [duel_data::tuning::Value] {
     m.data.tuning["*MODE-ROWS*"].as_array().expect("*mode-rows*")
 }
-fn mode_row(m: &Match, key: &str) -> i64 {
+pub(super) fn mode_row(m: &Match, key: &str) -> i64 {
     mode_rows(m).iter().position(|r| r[0].as_str() == Some(key)).expect("a MODE row") as i64
-}
-
-/// port: SETTINGS-SHOWN — the shown SETTINGS rows' places in `*settings*`, into OUT; their count.
-pub fn settings_shown(m: &Match, out: &mut [usize; crate::state::SETTINGS_N]) -> usize {
-    let t = &m.data.tuning;
-    let hidden = t["*SETTINGS-HIDDEN*"].as_array().expect("*settings-hidden*");
-    let mut n = 0;
-    for (i, r) in t["*SETTINGS*"].as_array().expect("*settings*").iter().enumerate() {
-        if !hidden.contains(&r[0]) {
-            out[n] = i;
-            n += 1;
-        }
-    }
-    n
-}
-
-/// SETTINGS row POS's option labels (`*settings*`' third column).
-pub fn setting_opts(m: &Match, pos: usize) -> &'static [duel_data::tuning::Value] {
-    m.data.tuning["*SETTINGS*"][pos][2].as_array().expect("a setting's options")
-}
-
-/// port: onehand.lisp SET-SETTING — row POS to option I: in force now (APPLY-SETTINGS' CAMERA: SET-CAM-BEHIND), saved on the page
-/// (10 + POS := I + 1), logged. (APPLY-SETTINGS' HAND, tap split, flick and VOLUME are the look side's: Tasks 6 / 7.)
-pub fn set_setting(m: &mut Match, s: &mut Search, pos: usize, i: usize) {
-    m.settings.ix[pos] = i as u8;
-    let on = m.settings.cam_behind();
-    set_cam_behind(m, on);
-    crate::cpu::fq::page_set(s, 10 + pos as i64, 1 + i as i64);
-    let row = &m.data.tuning["*SETTINGS*"][pos];
-    let (key, opt) = (row[0].as_str().expect("a key"), row[2][i].as_str().expect("an option"));
-    log(m, Msg::Setting { key, opt });
 }
 
 /// port: flow.lisp SET-CAM-BEHIND — humans steer by the behind view only in VS CPU / PRACTICE, always behind one-handed.
@@ -332,37 +307,16 @@ pub fn set_cam_behind(m: &mut Match, on: bool) {
 }
 
 /// port: TOGGLE-CAM — the CAMERA option flips (saved as the setting).
-fn toggle_cam(m: &mut Match, s: &mut Search) {
+pub(super) fn toggle_cam(m: &mut Match, s: &mut Search) {
     let pos = m.data.tuning["*SETTINGS*"].as_array().unwrap().iter().position(|r| r[0] == "camera").expect("CAMERA");
     let to = if m.settings.cam_behind() { 1 } else { 0 };
     set_setting(m, s, pos, to);
     log(m, Msg::Camera { behind: m.settings.cam_behind() });
 }
 
-/// port: SETTINGS-STEP — shown row I's option moved by DIR (a wrap).
-fn settings_step(m: &mut Match, s: &mut Search, i: usize, dir: i64) {
-    let mut shown = [0; crate::state::SETTINGS_N];
-    settings_shown(m, &mut shown);
-    let pos = shown[i];
-    let n = setting_opts(m, pos).len() as i64;
-    set_setting(m, s, pos, (m.settings.ix[pos] as i64 + dir).rem_euclid(n) as usize);
-}
-
 /// port: ONE-HAND-EFFECTIVE-P.
 fn one_hand_effective_p(m: &Match, i: &dyn ScreenInput) -> bool {
     crate::control::one_hand_on_p(m.settings.ix[0], m.settings.coarse, i.portrait())
-}
-
-/// port: onehand.lisp SAVE-BINDINGS — every binding of both players to the page (0 where it is the default).
-fn save_bindings(m: &Match, s: &mut Search) {
-    let d = Bindings::defaults(m.data);
-    for side in 0..2 {
-        for i in 0..BIND_N {
-            for (dev, o) in [(Dev::Key, 0), (Dev::Pad, 50)] {
-                crate::cpu::fq::page_set(s, 20000 + 100 * side as i64 + i as i64 + o, m.binds.code(&d, side, i, dev));
-            }
-        }
-    }
 }
 
 /// port: PAUSE-KEYS — the pause rows (PRACTICE's are M5's: refused at MODE, M3b-R1).
@@ -446,11 +400,9 @@ fn webui_command(m: &mut Match, s: &mut Search, cmd: i64, arg: i64) {
                 set_setting(m, s, shown[r], o);
             }
         }
-        8 => {
-            if arg < 4 && !m.scr.capture {
-                m.scr.bind_col = arg;
-                sfx(m, "select");
-            }
+        8 if arg < 4 && !m.scr.capture => {
+            m.scr.bind_col = arg;
+            sfx(m, "select");
         }
         _ => {}
     }
@@ -549,179 +501,6 @@ fn mode_screen(m: &mut Match, i: &dyn ScreenInput) {
     }
 }
 
-fn settings_screen(m: &mut Match, s: &mut Search, i: &dyn ScreenInput) {
-    let mut shown = [0; crate::state::SETTINGS_N];
-    let n = settings_shown(m, &mut shown) as i64;
-    let nav = menu_nav(m, i, n + 2);
-    let d = option_dir(m, i);
-    match nav {
-        Some(k) if k == n + 1 => go_mode(m, mode_row(m, "settings")),
-        Some(k) if k == n => {
-            crate::cpu::fq::fq_reset_all(m, s);
-            log(m, Msg::FqReset);
-            sfx(m, "confirm");
-        }
-        Some(k) => settings_step(m, s, k as usize, 1),
-        None => {
-            if let Some(d) = d
-                && m.scr.menu < n
-            {
-                sfx(m, "select");
-                settings_step(m, s, m.scr.menu as usize, d);
-            }
-        }
-    }
-    if back_p(m, i) {
-        sfx(m, "back");
-        go_mode(m, mode_row(m, "settings"));
-    }
-}
-
-/// port: CONTROLS-UPDATE (the keyboard's and the pads' rebinding; the page codes are SAVE-BINDINGS').
-fn controls_update(m: &mut Match, s: &mut Search, i: &dyn ScreenInput) {
-    let n = BIND_N as i64;
-    let action = |m: &Match| m.data.tuning["*BIND-ACTIONS*"][m.scr.menu as usize].as_str().expect("an action");
-    if m.scr.capture {
-        let side = m.scr.bind_col.div_euclid(2) as usize;
-        let dev = if m.scr.bind_col % 2 == 0 { Dev::Key } else { Dev::Pad };
-        if i.key_pressed(sc::ESCAPE) || any_pad(i, pad::START) || i.back_press() {
-            m.scr.capture = false;
-            sfx(m, "back");
-            return;
-        }
-        let t = &m.data.tuning;
-        let list = t[if dev == Dev::Key { "*BIND-KEYS*" } else { "*BIND-PADS*" }].as_array().expect("the bindable names");
-        let hit = list.iter().position(|v| {
-            let name = v.as_str().expect("a name");
-            match dev {
-                Dev::Key => i.key_pressed(crate::control::scancode(m.data, name)),
-                Dev::Pad => i.pad_pressed(pad_button(name), side),
-            }
-        });
-        if let Some(k) = hit {
-            m.scr.capture = false;
-            let row = m.scr.menu as usize;
-            m.binds.rebind(m.data, side, row, dev, k as u8);
-            save_bindings(m, s);
-            sfx(m, "confirm");
-            let name = list[k].as_str().unwrap();
-            log(m, Msg::Bind { side, action: action(m), dev, name });
-        }
-        return;
-    }
-    let nav = menu_nav(m, i, n + 2);
-    if m.scr.menu < n && (left_p(m, i) || right_p(m, i)) {
-        m.scr.bind_col = (m.scr.bind_col + if left_p(m, i) { -1 } else { 1 }).rem_euclid(4);
-        sfx(m, "select");
-    }
-    match nav {
-        Some(k) if k == n + 1 => go_mode(m, mode_row(m, "controls")),
-        Some(k) if k == n => {
-            m.binds = Bindings::defaults(m.data); // RESET-BINDINGS
-            save_bindings(m, s);
-            log(m, Msg::BindReset);
-        }
-        Some(_) => m.scr.capture = true,
-        None => {}
-    }
-    if back_p(m, i) {
-        sfx(m, "back");
-        go_mode(m, mode_row(m, "controls"));
-    }
-}
-
-/// An SDL gamepad button of a `*bind-pads*` name (the draw key's `pad_map`).
-fn pad_button(name: &str) -> u8 {
-    match name {
-        "a" => 0,
-        "b" => 1,
-        "x" => 2,
-        "y" => 3,
-        "back" => 4,
-        "ls" => 7,
-        "rs" => 8,
-        "lb" => 9,
-        "rb" => 10,
-        "dpad-up" => 11,
-        "dpad-down" => 12,
-        "dpad-left" => 13,
-        "dpad-right" => 14,
-        "lt" => 16,
-        "rt" => 17,
-        _ => 255,
-    }
-}
-
-/// port: SELECT-ROWS — the last page's rows: the difficulty, VS CPU's camera (two hands).
-fn select_rows(m: &Match) -> (bool, bool) {
-    (true, vs_cpu_p(m) && !m.settings.one_hand)
-}
-
-/// port: SELECT-UPDATE — P1 picks, then P2 / the CPU, then the difficulty (and the camera); ruling M3b-R1 refuses an unported pick.
-fn select_update(m: &mut Match, s: &mut Search, i: &dyn ScreenInput) {
-    let side = m.scr.select_phase.min(1) as usize;
-    match m.scr.select_phase {
-        0 | 1 => {
-            if left_p(m, i) || right_p(m, i) {
-                let mut pr = [Character::Kenpachi; 8];
-                let n = playable_roster(m, &mut pr);
-                m.picks[side] = cycle(m.picks[side], &pr[..n], if left_p(m, i) { -1 } else { 1 });
-                sfx(m, "select");
-                select_respawn(m);
-            }
-            if confirm_p(m, i) {
-                let c = m.picks[side];
-                if !ported(c) {
-                    sfx(m, "back");
-                    log(m, Msg::Refused { name: c.name(), milestone: "M4" });
-                } else {
-                    sfx(m, "confirm");
-                    let e = if side == 0 { m.p1 } else { m.p2 };
-                    let kit = crate::fighter::kit_of(m, e);
-                    let clip = if kit.intro.is_empty() { kit.stance.as_str() } else { kit.intro.as_str() };
-                    crate::fighter::play_clip(m, e, clip, 4.0);
-                    m.scr.select_phase = if m.scr.select_phase == 1 && m.mode == Mode::VsPlayer { 3 } else { m.scr.select_phase + 1 };
-                    m.scr.menu = 0;
-                }
-            }
-        }
-        2 => {
-            let (_, cam) = select_rows(m);
-            let n = 1 + cam as i64;
-            let (row, dir) = (m.scr.menu.rem_euclid(n), if left_p(m, i) { -1 } else { 1 }); // (bound before the cursor moves)
-            if n > 1 && up_p(m, i) {
-                m.scr.menu = (m.scr.menu - 1).rem_euclid(n);
-                sfx(m, "select");
-            }
-            if n > 1 && down_p(m, i) {
-                m.scr.menu = (m.scr.menu + 1).rem_euclid(n);
-                sfx(m, "select");
-            }
-            if left_p(m, i) || right_p(m, i) {
-                if row == 1 {
-                    toggle_cam(m, s);
-                } else {
-                    m.difficulty = cycle(m.difficulty, Difficulty::ALL, dir);
-                }
-                sfx(m, "select");
-            }
-            if confirm_p(m, i) {
-                sfx(m, "confirm");
-                m.scr.select_phase = 3;
-            }
-        }
-        _ => {}
-    }
-    if m.scr.select_phase >= 3 {
-        new_seed(m, i);
-        start_match(m, s);
-    }
-    if back_p(m, i) {
-        sfx(m, "back");
-        if m.scr.select_phase == 0 { go_mode(m, 0) } else { m.scr.select_phase -= 1 }
-    }
-}
-
 fn battle_screen(m: &mut Match, s: &mut Search, i: &dyn ScreenInput) {
     if m.paused {
         if pause_p(i) {
@@ -752,6 +531,7 @@ fn battle_screen(m: &mut Match, s: &mut Search, i: &dyn ScreenInput) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::control::Bindings;
 
     #[test]
     fn scancodes_are_the_tables() {

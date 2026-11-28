@@ -5,7 +5,7 @@ use super::model::{col, f32s};
 use duel_data::tuning::Value;
 use duel_data::Data;
 
-fn s<'d>(v: &'d Value) -> &'d str {
+fn s(v: &Value) -> &str {
     v.as_str().unwrap_or("")
 }
 fn arr<'d>(d: &'d Data, k: &str) -> &'d [Value] {

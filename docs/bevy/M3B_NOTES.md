@@ -443,3 +443,103 @@ pre-split build of step 1, which reproduced those numbers exactly):
 - What no scene checks: **the hk draw**. RP_HUD and RP_COMP_AO both build (READY waits on every DEFS pipeline, and page-smoke passes),
   but hk is empty in every keyed scene (§3) and no still has a transparent frame. So hk drawn into the cleared swapchain, with the scene
   blended premultiplied over it, has run nowhere. It follows render.c line for line; the first scene with a transparent frame checks it.
+
+## 5. The screens and the menus (Task 5)
+
+The game's screen flow moves into duel-sim, in FLOW-SCREENS' slot (ruling R30's hook). The menus are drawn by the Lisp menus' port in
+duel-look, so the page boots to the title (ruling M3b-R5) and the menus lead to every mode.
+
+### Files
+
+| Path | What |
+|---|---|
+| `rs/duel-sim/src/screens.rs` | flow.lisp's screens: FLOW-SCREENS (TITLE, MODE, SETTINGS, CONTROLS, SELECT, the battle's pause, RESULTS, an intro / finish skip), MENU-NAV, CYCLE, SELECT-UPDATE, CONTROLS-UPDATE, PAUSE-KEYS / -LABEL / -DO (no PRACTICE rows: M5), SETTINGS-STEP, onehand.lisp SET-SETTING / SAVE-BINDINGS, webui.lisp WEBUI-COMMAND / UI-PRESS-CMD; the `ScreenInput` trait, `Screens` (the screens' state on `Match.scr`), `UiCmds`, `Msg` (the LOG-MSG lines) |
+| `rs/duel-sim/src/keys.rs` | `Keys`: the keyboard by SDL scancode (down, pressed this frame, the focus loss, the window's shape, the page clock), read by the screens (`ScreenInput`) and the human pilots' vpads (`PilotInput`, VPAD-READ! over `Match.binds`) |
+| `rs/duel-sim/src/control.rs` | `Bindings` (`*bind-pair*`: REBIND's swap rule, BIND-CODE), ONE-HAND-ON-P |
+| `rs/duel-sim/src/flow.rs` | FLOW-UPDATE's order; `FrameInput` (`PilotInput + ScreenInput`); SET-FLOW's cursor and log line; GAME-FRAME's idle clips; `raw_elapsed`, `PageClock::elapsed` (ELAPSED-TIME) |
+| `rs/duel-look/src/hud/menu.rs` | lhud-menu.lisp: `Menu` (the state), the systems, the pointer, the wash / world, the shared devices (key cap, shape glyphs, brush, seal, torn paper, slab), the rails, the cut, LM-ZOOM!, `Hud::menu_draw` (LHUD-MENU-DRAW) |
+| `rs/duel-look/src/hud/menu_front.rs`, `menu_set.rs`, `menu_select.rs` | lhud-menu-front / -set / -select.lisp: TITLE, MODE, RESULTS and the rows; SETTINGS, CONTROLS; SELECT (the back layer, the front, `select_spot`) |
+| `rs/duel-look/src/hud/menu_geom.rs`, `menu_data.rs`, `webui.rs` | lhud-menu-geom.lisp (pure), lhud-menu-data.lisp's tables with the menus' palette, animations and paths (tuning.json), webui.lisp's model (`Ui`: V k, the queue, WEBUI-SYNC) |
+| `rs/duel-look/src/draw/camera.rs` | MENU-CAMERA (`menu_camera`, `MenuShot`) |
+| `rs/duel-tools/src/draw.rs` | drives a scene's keys, focus losses and saved SETTINGS; ruling M3b-R1's mask |
+| `rs/duel-app/src/{game,input,main,page}.rs` | the title boot, the keyboard by scancode (`input::scancode`), the mouse and the focus loss, the LOG-MSG lines, OPEN-MANUAL |
+| `rs/duel-look/tests/lhud_menu.rs`, `rs/duel-sim/tests/screens.rs` | the host checks (below) |
+
+### FLOW-UPDATE's order and the two hooks
+
+`flow::flow_update` runs, once a frame and never in a rollout:
+1. `(incf *ft* rdt)` unless paused;
+2. WEBUI-COMMANDS / WEBHUD-COMMANDS: `LookSink::ui_commands(&Match, &mut UiCmds)`, the new hook (default: none). `Scene` drains the menus'
+   queue (`Ui::take`, WEBUI-COMMANDS' rule: commands of another screen dropped, one press a frame) and runs LHUD-PAUSE-POINTER while the
+   pause is up. The screens apply them (`screens::ui_commands`): the look side only reads the match;
+3. FLOW-SCREENS on the frame's `ScreenInput`;
+4. the screens' immediate looks applied (`LookSink::frame`), then WEBUI-SYNC / WEBHUD-SYNC (`LookSink::flow_sync`);
+5. `*ui-press*` cleared.
+
+Task 3's carry M1 is solved by a serial: PAUSE-DO bumps `Match.scr.pause_rows`, and `Web::sync` writes the rows again when it moved or
+the pause opened (WEBHUD-PAUSE's `*pause-dirty*`, which flow_sync's `&Match` cannot clear). The rows are PAUSE-ITEMS', the cursor V17 is
+`*menu*`: DIVERGENCES §2's temporary pause row is closed.
+
+`ScreenInput` is the devices, not the brief's predicates: `key_pressed(scancode)`, `pad_pressed(button, pad)`, `back_press`, `tap`,
+`focus_lost`, `touch_pause`, `portrait`, `now_ms`. The screens compute CONFIRM-P, BACK-P, PAUSE-P, MENU-UP-P ... from them as flow.lisp
+does, so the touch deck and the pads (Tasks 7 / 8) only supply devices, and CONTROLS' capture walks `*bind-keys*` in order. Every method
+defaults to no press: the headless tools are unchanged (the gates below).
+
+### Findings
+
+- **A screen's looks are immediate.** A START-MATCH from SELECT or RESULTS starts the intro cinematic inside FLOW-UPDATE. Its caption must
+  be the Scene's before WEBHUD-SYNC reads it, or the intro's name column copies the last caption (the first intro after a menu drew its
+  reading one 1.5u column off: hb[384] in results-0, controls, settings-saved). So `flow_update` applies the queued immediate calls
+  before the syncs, as the Lisp makes them at once.
+- **The idle clips are decided before the steps.** GAME-FRAME advances the fighters' clips by RDT when `(sim-running-p)` is false *before*
+  ADVANCE-SIM. Deciding it in the drawer (after the frame's steps) advanced them on the frame a K.O.'s skip reached RESULTS (dq at
+  results-0 frame 60). They are `LookEvent::AnimAdvance` calls from `flow::frame`'s no-step branch.
+- **SELECT's first frame:** the card weights are still 0, so LM-SELECT-GEOM! divides 0 by 0 and the spot is NaN; FL-ROUND of it is 0 in
+  Rust, INT_MIN in the native key, and `(max 1 …)` makes both 1. Equal (pause frame 140, results-1 frame 280).
+- **The title's ash is stepped and never drawn** (`*lm-ash*` has no reader): ported as state, with its LCG.
+- **`*scene-transparent*`** is SELECT's (WEBUI-SYNC): no stage draw, the canvas keeps its alpha (`p[22]`); without it the cosmetic RNG
+  ran the stage's ash and diverged.
+- Debug 2107 (a state hash line into the log) and 2401-2404 (LM-RESULTS-SCENE: the K.O. into RESULTS, 2404 SELECT with Hisagi) are
+  ported; the shell scenes send them.
+
+### Scenes: `duel-tools draw --check --exact`, every array
+
+| Scene | Frames | Result |
+|---|---|---|
+| `menus` | 701 | equal; 1,116 dq records of Hisagi's / Yamamoto's meshes masked and fxa / fxb / ft not compared on 24 SELECT frames (M3b-R1) |
+| `pause`, `results-0`, `results-1`, `results-2` | 121, 211 x 3 | equal (the pause rows, RESULTS' three outcomes, REMATCH / SELECT / TITLE) |
+| `controls`, `settings-saved`, `focus` | 321, 301, 241 | equal (K rebound and fought with; saved SETTINGS; the focus loss's pause) |
+| `sound` | 71 | equal (its draw frames; the mixer is Task 6's) |
+| `page-nozarashi`, `page-ko`, `page-turbo-ik` | 92, 14, 21 | equal, now with their title frames' menus in hb |
+| the 44 M3a scenes | | equal, as before |
+
+0 allocations in every commandless, pressless frame of every scene, and in `draw_frame` from frame 1. Left for later tasks: `touch-*`,
+`insets`, `rotate`, `reduced` (Task 7), `pad` (Task 8): `undriven_scenes_are_refused`.
+
+**The hk path** (WITH-PAINT-BACK, `p[22]`, RP_COMP_AO): SELECT's back layer is the first keyed `hk`. It is equal, bit for bit, in
+`pause`, `results-1`, `controls`, `settings-saved` (Ichigo and Kenpachi on the plaza) and `menus` (1,058,496 hk floats there).
+
+### Checks
+
+- `rs/duel-look/tests/lhud_menu.rs`: tests/duel-rules/lhud-menu.lisp's 51 check forms (57 checks: its fit loop runs three window sizes),
+  same values and tolerance (0.2 CSS px).
+- `rs/duel-sim/tests/screens.rs`: `screens_run_in_flow_screens_slot` (Review Focus 1: a command on the press's frame acts first; the
+  pause stops `*ft*` from the frame after the press; RESULTS confirms on exactly the first frame past 2.5 s; `*ft*` is 0 after a rematch
+  and after an intro skip), `unported_pick_is_refused` (M3b-R1: PRACTICE on MODE, Hisagi on SELECT: `:back`, the screen stays, one line).
+- duel-sim `screens::tests` (the scancodes are tuning.json's, CYCLE, REBIND's swap), `keys::tests` (VPAD-READ!, presses, the focus loss).
+- duel-app `tests/alloc.rs` `menu_frames_allocate_nothing`: TITLE, MODE, SETTINGS (a row stepped), CONTROLS, SELECT cycled (its back
+  layer drawn), the fight, the pause's TITLE: 0 allocations in 1,466 pressless frames, the cut included.
+
+### Stills (`stills.py menus cine-ko --keys --twice`, release build, against the frozen dist)
+
+`--keys` is new: the looks gate's `menus` scenario walks the menus by keys (stills.py drops key steps by default, Task 9's choice for
+the cvc scenarios). Every Rust still is byte-identical over its two renders.
+
+| still | SSIM | max | px | what is left |
+|---|---|---|---|---|
+| menus select-0 (Ichigo) | **1.0000** | 39 | 2008 | the image's edge residue only (M4 §4): **the hk draw** (SELECT's back layer into the cleared swapchain, the transparent scene premultiplied over it, RP_COMP_AO) matches the frozen page |
+| menus select-3 (Kenpachi) | **1.0000** | 66 | 2013 | the same |
+| menus select-1 (Hisagi), select-2 (Yamamoto) | 0.9748, 0.9645 | 207, 225 | 8795, 10946 | their bodies are not drawn (M3b-R1, M4) |
+| menus title, mode, settings, controls | 0.9982-0.9991 | 46-222 | 5229-6058 | the menus are pixel-equal; the 3D plaza behind them is not: the title's orbit reads ELAPSED-TIME, which is platform.c's seconds since `pf_init` on the frozen page and the page clock's since load on the Rust page, so the orbit stands at a slightly other angle (edges of the moon, the ruins and the fighters). The page clock's origin is Task 9's (as ruling M3b-R2's seed) |
+| cine-ko results | 0.4086 → **0.9999** | 60 | 2033 | closed: RESULTS is drawn |
+| cine-ko soul-break / ko | 0.9993-0.9999 | | ~2,010 | unchanged (the edge residue) |

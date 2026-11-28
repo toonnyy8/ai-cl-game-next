@@ -194,8 +194,6 @@ pub struct Scene<'d> {
     pub hud: crate::hud::Hud<'d>,
     /// `look_unported`: the first look path this port does not have yet (the page stops the fight and shows it).
     pub unported: Option<&'static str>,
-    /// The cameras not ported yet, kept apart from `unported` so a frame that reaches one still reports any other look it misses.
-    pub unported_camera: Option<&'static str>,
     /// ELAPSED-TIME (platform.c `f[10]`: seconds since the platform started, an f32), the driver's each frame: the title's orbit.
     pub elapsed: f32,
 }
@@ -222,7 +220,6 @@ impl<'d> Scene<'d> {
             words: Vec::with_capacity(crate::canvas::WORDS_MAX),
             hud: crate::hud::Hud::new(data),
             unported: None,
-            unported_camera: None,
             elapsed: 0.0,
         }
     }

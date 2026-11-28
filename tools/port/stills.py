@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """tools/port/stills.py — Lisp | Rust stills sheets (docs/bevy/M3A_NOTES.md §9; the M3a plan's Task 9).
 
-  python3 tools/port/stills.py [SCENE...] [--rust DIST] [--lisp DIST] [--out DIR] [--reuse-lisp] [--twice] [--jobs N]
+  python3 tools/port/stills.py [SCENE...] [--rust DIST] [--lisp DIST] [--out DIR] [--reuse-lisp] [--twice] [--keys] [--jobs N]
 
 SCENE: a scenario of the looks gate (tests/style-gates.py looks_scenarios(), read, never edited): cvc-ik (alias 2005), cvc-ii
 (alias 2006), cine-ken, cine-ichigo, cine-ko; default all five. Each is rendered from the frozen dist (--lisp, default
 build/oracle/frozen-dist) and the Rust dist (--rust, default dist/rs-m3a) under `run.mjs --fixed-dt 16.666667 --size 640x360`
 (the looks gate's size), from the same script with its key steps removed on both sides (Task 9's choice, from before the page had a
 keyboard; kept so the SSIM table stays comparable: with the keys, the cvc scenarios' Enter would skip the intro on both sides). The
-Rust page runs with `?stills` (RUN_QUERY): the title boot, no dev line (M3A_NOTES §10). Output in build/port/stills/: lisp/ and rust/ (the
+Rust page runs with `?stills` (RUN_QUERY): the title boot, the default since M3b-R5 (M3A_NOTES §10). Output in build/port/stills/: lisp/ and rust/ (the
 stills and logs), one sheet per still (<scene>-<still>.png: Lisp | Rust | diff x4, the SSIM on top) and stills.tsv (scene, still,
 SSIM, max channel diff, pixels that differ). --reuse-lisp keeps the frozen side's stills from an earlier run; --twice renders the
 Rust side a second time into rust2/ and checks every still byte for byte (the page's determinism). --out: another output directory
-(default build/port/stills; --reuse-lisp then reads the frozen stills from it).
+(default build/port/stills; --reuse-lisp then reads the frozen stills from it). --keys keeps the scripts' key steps on both sides
+(M3b Task 5: the menus scenario walks the menus by keys; both pages have the keyboard since M3a).
 
 SSIM: Wang et al. 2004 on the luma (BT.601), an 11 x 11 Gaussian window (sigma 1.5), K1 0.01, K2 0.03, L 255, the mean over the
 image (numpy only: skimage is not installed and no pip dependency is added).
@@ -36,16 +37,18 @@ def scenarios():
     return m.looks_scenarios()
 
 
+KEYS = False
+
+
 def render(dist, name, steps, secs, tag):
     """Start run.mjs for one scenario; returns (Popen, log path). Stills go to OUT/TAG/NAME-<still>.png."""
     d = os.path.join(OUT, tag); os.makedirs(d, exist_ok=True)
-    st = [dict(e, shot=f"{d}/{name}-{e['shot']}.png") if "shot" in e else e for e in steps if "key" not in e]
+    st = [dict(e, shot=f"{d}/{name}-{e['shot']}.png") if "shot" in e else e for e in steps if KEYS or "key" not in e]
     sp = os.path.join(d, f"{name}.json"); json.dump(st, open(sp, "w"))
     log = os.path.join(d, f"{name}.log")
     args = ["node", os.path.join(ROOT, "tools/run.mjs"), dist, "--secs", str(secs), "--script", sp, "--size", "640x360",
             "--fixed-dt", "16.666667", "--timeout", "3000"]
-    # the Rust page boots into a VS CPU fight with its dev text line (M3A_NOTES §10); `?stills` keeps the title boot the looks gate's
-    # scripts expect (their debug command starts the fight) and draws no dev line
+    # `?stills`: the title boot the looks gate's scripts expect (their debug command starts the fight); the default since M3b-R5
     env = dict(os.environ, RUN_QUERY="?stills") if tag.startswith("rust") else None
     return subprocess.Popen(args, stdout=open(log, "w"), stderr=subprocess.STDOUT, env=env), log
 
@@ -86,8 +89,9 @@ def sheet(name, still, lp, rp):
 
 
 def main():
-    global OUT
+    global OUT, KEYS
     a = sys.argv[1:]
+    KEYS = "--keys" in a
     opt = lambda k, dflt: a[a.index(k) + 1] if k in a else dflt
     OUT = os.path.abspath(opt("--out", OUT))
     rust = os.path.abspath(opt("--rust", os.path.join(ROOT, "dist/rs-m3a")))

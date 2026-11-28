@@ -4,8 +4,7 @@
 //! The scene's commands, viewport and fixed inputs come from FILE's INDEX.json (same directory, entry named by FILE's stem). Each
 //! frame is the game loop's three calls: `flow::frame` (dt `raw_dt` of the next pump), `duel_look::draw_frame`, `flow::frame_end`.
 //! Key frame F is pump F + 1. dt: `raw_dt` of the pump, or for a scene whose INDEX entry says `"dt": "page"` the frozen page's clock
-//! (`flow::PageClock` at vt = (F + 1) x 16.666667 ms, as stubs-draw.c DRAW_DT=page feeds the native image). The menus' camera
-//! (M3b) on an unkeyed frame (a page-dt scene's title) is not a stop. `--arrays`: the arrays compared (default every one:
+//! (`flow::PageClock` at vt = (F + 1) x 16.666667 ms, as stubs-draw.c DRAW_DT=page feeds the native image). `--arrays`: the arrays compared (default every one:
 //! `fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng`). Nothing is masked: every float of a compared array is compared (Task 7 removed the last
 //! test-only mask). The commands are INDEX `all_cmds` (a script's too), the fixed inputs the scene's own `inputs_read`; a scene that
 //! needs a device, page values, a focus loss, a viewport change or a script/looks source (`devices`, `page`, `view`, `focus`,
@@ -366,7 +365,7 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
             m.log_on = false; // (the commands turn the combat log on; its lines are the log's allocations, not the frame's)
             m.log.clear(); // (and its lines are dropped: a CPU snapshot clones `Match.log`, new lines would allocate in the next steps)
         }
-        if let Some(u) = m.unported.or(sc.unported).or(sc.unported_camera) {
+        if let Some(u) = m.unported.or(sc.unported) {
             println!("draw UNPORTED {name} frame {f}: {u}");
             return Ok(3);
         }

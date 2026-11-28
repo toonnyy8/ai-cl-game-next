@@ -222,3 +222,57 @@ fn hud_frames_allocate_nothing() {
     assert!((grade - 0.9).abs() < 1e-6, "p[8]: the paused grade (grayscale .9 at the .5 s ease-out's end)");
     assert_eq!(n, 0);
 }
+
+/// M3b Task 5: the menus on the page's path (`Game::frame` with the keyboard, `copy_frame`): TITLE, MODE, SETTINGS (a row stepped),
+/// CONTROLS, SELECT (cards cycled: the back layer under the transparent scene, the camera's spot), its last page, then the fight and
+/// back to RESULTS-less TITLE through the pause. Every screen's view, SELECT's back layer and the cut run on frames with no key press;
+/// those frames allocate nothing (a press's frame spawns the plaza or logs a line: not counted, as `duel-tools draw` counts).
+#[test]
+fn menu_frames_allocate_nothing() {
+    use duel_sim::components::Flow;
+    use duel_sim::screens::sc;
+    let data: &'static Data = Box::leak(Box::new(Data::embedded()));
+    let inputs = SceneInputs { width: 1280, height: 720, density: 1.0, msaa: 4, render_scale: 1.0, pixel_lights: 8, coarse: false, scene_scale_cap: 1.0, safe_top: 0.0, safe_bottom: 0.0 };
+    let mut g = Game::new(data, inputs);
+    let mut out = FrameOut::default();
+    let mut mir = Mirror::default();
+    // (frame, key) presses: title -> MODE -> SETTINGS (down x4, a row stepped right, back) -> CONTROLS (back) -> VS CPU -> SELECT (right x3,
+    // left x3, P1, the CPU, the difficulty: the fight) -> the pause -> TITLE
+    let script: &[(i64, u16)] = &[
+        (60, sc::RETURN), (100, sc::DOWN), (110, sc::DOWN), (120, sc::DOWN), (130, sc::DOWN), (140, sc::RETURN), (180, sc::DOWN), (190, sc::RIGHT),
+        (230, sc::ESCAPE), (270, sc::DOWN), (300, sc::RETURN), (340, sc::ESCAPE), (380, sc::UP), (390, sc::UP), (400, sc::UP), (410, sc::UP),
+        (420, sc::UP), (430, sc::RETURN), (480, sc::RIGHT), (520, sc::RIGHT), (560, sc::RIGHT), (600, sc::LEFT), (640, sc::LEFT), (680, sc::LEFT),
+        (720, sc::RETURN), (760, sc::RETURN), (800, sc::RETURN), (900, sc::RETURN), (1300, sc::ESCAPE), (1340, sc::DOWN), (1350, sc::DOWN),
+        (1360, sc::DOWN), (1380, sc::RETURN),
+    ];
+    let (mut n, mut frames) = (0u64, 0u64);
+    let mut seen = std::collections::BTreeSet::new();
+    let (mut back, mut cut) = (false, false);
+    for f in 1..=1500i64 {
+        let press: Vec<u16> = script.iter().filter(|p| p.0 == f).map(|p| p.1).collect();
+        for &k in &press {
+            g.key(k, true);
+            g.key(k, false);
+        }
+        let a0 = count();
+        assert!(g.frame(&mut out, duel_sim::flow::raw_dt(f)), "stopped: {:?}", g.stopped);
+        copy_frame(&out, &mut mir);
+        let k = count() - a0;
+        seen.insert(g.m.flow.name());
+        back |= g.m.flow == Flow::Select && !out.hk.is_empty();
+        cut |= g.sc.hud.ui.v[0] > 0 && g.sc.hud.p.ui_clock - g.sc.hud.mn_cut_start() < 0.4;
+        if f > 1 && press.is_empty() {
+            if k > 0 {
+                println!("frame {f}: {k} allocations ({})", g.m.flow);
+            }
+            (n, frames) = (n + k, frames + 1);
+        }
+    }
+    println!("menu frames: {n} allocations in {frames} frames; screens {seen:?}");
+    for s in ["TITLE", "MODE", "SETTINGS", "CONTROLS", "SELECT", "INTRO", "BATTLE"] {
+        assert!(seen.contains(s), "{s} never shown");
+    }
+    assert!(back && cut, "SELECT's back layer and the cut drawn");
+    assert_eq!(g.m.flow, Flow::Title, "back at the title through the pause");
+    assert_eq!(n, 0);
+}

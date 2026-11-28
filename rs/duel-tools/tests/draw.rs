@@ -100,10 +100,23 @@ fn battles_match() {
 
 /// The page clock (M3A_NOTES §9, Task 9 fix round 2): the looks gate's cine-ken, cine-ko and cvc-ik scripts as the page runs them (their
 /// title frames, the commands' frames), the native image fed the frozen page's whole-ms dt (stubs-draw.c DRAW_DT=page) and the port
-/// `flow::PageClock`: ken-nozarashi through its hold, the K.O. stills, a turbo window's impact frame. Every array but hb / hk, bit for bit.
+/// `flow::PageClock`: ken-nozarashi through its hold, the K.O. stills, a turbo window's impact frame. Every array (the title's frames'
+/// menus in hb since M3b Task 5), bit for bit.
 #[test]
 fn page_dt_scenes_match() {
     for s in ["page-nozarashi", "page-ko", "page-turbo-ik"] {
+        check(s);
+    }
+}
+
+/// M3b Task 5: the shell scenes driven by keys (M3B_NOTES §5): the menus (TITLE, MODE, SETTINGS stepped, CONTROLS, SELECT cycling
+/// all four cards, VS PLAYER and CPU VS CPU through the pause's TITLE), the pause rows, RESULTS' three outcomes and rows, CONTROLS'
+/// rebinding and the fight with K, the saved SETTINGS, the focus loss's pause, the sound scene's draw frames: every array, bit for
+/// bit, 0 allocations in steady state. On SELECT frames with Hisagi or Yamamoto on the plaza their meshes' records are masked and the
+/// FX streams not compared (ruling M3b-R1; `menus` only).
+#[test]
+fn shell_keys_scenes_match() {
+    for s in ["menus", "pause", "results-0", "results-1", "results-2", "controls", "settings-saved", "focus", "sound"] {
         check(s);
     }
 }

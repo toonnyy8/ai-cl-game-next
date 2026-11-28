@@ -15,6 +15,7 @@ pub mod menu;
 pub mod menu_data;
 pub mod menu_front;
 pub mod menu_geom;
+pub mod menu_parts;
 pub mod menu_select;
 pub mod menu_set;
 pub mod model;

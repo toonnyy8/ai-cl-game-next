@@ -55,10 +55,27 @@ fn inputs(w: u32, h: u32, density: f32) -> SceneInputs {
 
 /// The game's update: the debug commands that arrived, the window's size, the keys, then one frame if a browser frame went by since
 /// the last one (ruling R32: `Game::refresh`, game.rs's header).
-fn drive(mut g: NonSendMut<Game>, mut out: ResMut<FrameRes>, win: Single<&Window>, keys: Res<ButtonInput<KeyCode>>) {
+fn drive(
+    mut g: NonSendMut<Game>,
+    mut out: ResMut<FrameRes>,
+    win: Single<&Window>,
+    keys: Res<ButtonInput<KeyCode>>,
+    mouse: Res<ButtonInput<MouseButton>>,
+    mut focus: MessageReader<bevy::window::WindowFocused>,
+) {
     let g = &mut *g;
     take_debug(|n| g.queue_cmd(n as i64));
     g.sc.inputs = inputs(win.physical_width(), win.physical_height(), win.scale_factor());
+    // the menus' pointer (window px, as the hot boxes) and platform.c's FOCUS_LOST (every key released, FOCUS-LOST-P for the frame)
+    if let Some(c) = win.cursor_position() {
+        let p = [c.x * win.scale_factor(), c.y * win.scale_factor()];
+        g.pointer.moved |= p != g.pointer.mouse;
+        g.pointer.mouse = p;
+    }
+    g.pointer.click |= mouse.just_pressed(MouseButton::Left);
+    if focus.read().any(|f| !f.focused) {
+        g.kb.keys.lose_focus();
+    }
     for &k in keys.get_just_pressed() {
         if let Some(sc) = scancode(k) {
             g.key(sc, true);
