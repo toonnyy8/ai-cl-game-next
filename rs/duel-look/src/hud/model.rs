@@ -109,8 +109,10 @@ pub fn model_update<'d>(hd: &HudData<'d>, m: &HudModel, sides: &mut [Side<'d>; 2
         if c.fresh || c.label != label || c.tag != tag || c.roster != r {
             let entry = hd.fighter(r);
             c.fresh = false;
-            (c.label.clear(), c.tag.clear());
-            (c.label.push_str(label), c.tag.push_str(tag));
+            c.label.clear();
+            c.tag.clear();
+            c.label.push_str(label);
+            c.tag.push_str(tag);
             c.roster = r;
             c.entry = entry;
             match entry {

@@ -211,7 +211,7 @@ pub fn mark_tag_p(tag: &str) -> bool {
 }
 
 /// port: LHUD-MARKS — the marks drawn by the pointer ("MARK 13" -> 東 南): into OUT, their count.
-pub fn marks<'a>(tag: &str, out: &mut [&'a str; 3]) -> usize {
+pub fn marks(tag: &str, out: &mut [&str; 3]) -> usize {
     const K: [&str; 3] = ["東", "西", "南"];
     let mut n = 0;
     if mark_tag_p(tag) {

@@ -102,6 +102,7 @@ pub fn stage_mark(c: &mut Em, crack: bool, x: f32, z: f32, r: f32) {
 }
 
 /// port: stage.lisp STAGE-DEBRIS — N chips thrown up from (x z) at SPEED x 2.5-4.5 m/s.
+#[allow(clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
 pub fn stage_debris(c: &mut Em, x: f32, z: f32, n: usize, speed: f32) {
     for _ in 0..n {
         let o = c.fx.stage.chip_i * CHIP_STRIDE;

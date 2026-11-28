@@ -428,6 +428,7 @@ impl<'d> Scene<'d> {
 
 /// port: ken-art.lisp VFX-KEN-BK-BURST — CHIGIRI: 28 white and BLOOD shards round (x z), a white ring; else (TATE-GOTO) 12 and a
 /// DUST ring; a light.
+#[allow(clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
 pub fn vfx_ken_bk_burst(c: &mut Em, x: f32, z: f32, chigiri: bool) {
     let n = if chigiri { 28 } else { 12 };
     for i in 0..n {
@@ -447,6 +448,7 @@ pub fn vfx_ken_bk_burst(c: &mut Em, x: f32, z: f32, chigiri: bool) {
 }
 
 /// port: ken-art.lisp VFX-KEN-TATEGOTO-CUT — the heavy white hit, the INK gash stood up from the floor, 14 shards, a light.
+#[allow(clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
 pub fn vfx_ken_tategoto_cut(c: &mut Em, x: f32, z: f32) {
     vfx_hit(c, x, 1.2, z, "heavy", 0.0, -1.0);
     stamp(c, Kind::Gash, x, 0.2, z, 0.0, 1.0, 0.0, 5.5, 0.0);

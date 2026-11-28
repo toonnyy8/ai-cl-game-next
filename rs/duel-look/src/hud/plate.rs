@@ -241,6 +241,7 @@ impl<'d> Hud<'d> {
     }
 
     /// port: LHUD-METERS — the flash step's three cells and the awakening bar (X Y W U), the awakening's label beside them.
+    #[allow(clippy::too_many_arguments, clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
     fn meters(&mut self, out: &mut FrameOut, side: usize, mir: bool, x: f32, y: f32, w: f32, u: f32) {
         let (now, o, dpr) = (self.now(), side_o(side), self.lay.dpr());
         let hv = |k: usize| self.model.hv(k);
@@ -403,6 +404,7 @@ impl<'d> Hud<'d> {
     }
 
     /// port: LHUD-SEAL-ROW — the pointer seals in a row from X0 (MIR: the right) centred on CY, SZ each, and the live one's name.
+    #[allow(clippy::too_many_arguments)]
     fn seal_row(&mut self, out: &mut FrameOut, side: usize, mir: bool, x0: f32, cy: f32, sz: f32, u: f32) {
         let o = side_o(side);
         let n = self.model.hv(o + 9);

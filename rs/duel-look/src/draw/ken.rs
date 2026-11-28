@@ -124,6 +124,7 @@ fn wind(c: &mut Ctx, shake: &mut Shake, kn: &Knobs, st: &[f32], d: usize, v: &[f
 
 /// port: ken-look.lisp %KE-TORNADO — the wind funnel round (PX PZ) at TM frames into it, presence K: four rings of three arcs widening
 /// upward, each turning faster than the one below; a dust ring on the floor.
+#[allow(clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
 pub(crate) fn tornado(c: &mut Ctx, px: f32, pz: f32, tm: f32, k: f32, seed: f32) {
     for lv in 0..4 {
         let fl = lv as f32;

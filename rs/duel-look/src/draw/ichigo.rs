@@ -186,6 +186,7 @@ fn spring(st: &mut [f32], i: usize, tgt: f32, dt: f32, h: &[f32; 5]) {
 
 /// port: hem-spring.lisp %YA-HEM-STEP — step the hem spring at O by DT effect seconds (substeps of <= 1/60 s): it trails the obi's
 /// travel and lags the pelvis's turn; a jump over 1.5 m re-primes it.
+#[allow(clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
 fn hem_step(st: &mut [f32], o: usize, dt: f32, h: &[f32; 5]) {
     if dt <= 0.0 {
         return;
@@ -448,6 +449,7 @@ fn chain_rest(c: &mut Ctx, f: &duel_sim::components::Fighter, md: &Model, kn: &K
 
 /// port: ichigo-look.lisp ICHIGO-RED-WISPS — red flame tongues at KESSA's wrists, ankles and neck (the neck's spread out while he stands,
 /// trailing back as he moves); V his motion's velocity.
+#[allow(clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
 fn red_wisps(c: &mut Ctx, md: &Model, kn: &Knobs, v: [f32; 3]) {
     let tm = c.clock;
     let spd = f_sqrt(v[0] * v[0] + v[2] * v[2]);

@@ -290,6 +290,7 @@ impl Brush<'_> {
     }
 
     /// port: brush.lisp %GLYPH-TRIS-CLIP — each triangle clipped to the kept side of the cut (0-2 triangles), slid by the half's offset.
+    #[allow(clippy::type_complexity)] // the two cut cases' closures take the triangle sink as a dyn FnMut
     fn tris_clip(&mut self, tv: &[f32], gx: f32, gy: f32, gs: f32, col: [f32; 4]) {
         let [sg, nx, ny, cc, ox, oy] = self.clip;
         let nt = tv.len() / 6;

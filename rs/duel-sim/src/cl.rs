@@ -602,6 +602,7 @@ mod tests {
     /// seeds (the native image's `ft` seed lane) and the frozen page's (its `ft` dumped at cvc-ik's frame 385), to the bit, 6th to
     /// 8th; `cfg!` hides the wasm form from a native test run, so both are called by name. (M3B_NOTES §10, DIVERGENCES §3.)
     #[test]
+    #[allow(clippy::excessive_precision)] // the key's and the page's floats as printed, to the bit
     fn mod_f32_both_libecls_on_the_stamp_seed() {
         let chain = |f: fn(f32, f32) -> f32| {
             let mut s = 0.0f32;

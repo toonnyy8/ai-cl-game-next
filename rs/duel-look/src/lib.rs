@@ -1,4 +1,5 @@
 //! Look data and pure presentation math (no Bevy).
+#![forbid(unsafe_code)]
 pub mod anim;
 pub mod audio;
 pub mod canvas;

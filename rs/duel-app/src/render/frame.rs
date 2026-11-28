@@ -75,7 +75,7 @@ const CLEAR0: LoadOp<wgpu::Color> = LoadOp::Clear(wgpu::Color::TRANSPARENT);
 fn fs_pass(enc: &mut CommandEncoder, dst: &TextureView, pipe: &RenderPipeline, g: &Gpu, tex: &BindGroup, u: &BindGroup) {
     let mut rp = enc.begin_render_pass(&RenderPassDescriptor {
         label: Some("duel post"),
-        color_attachments: &[color(&**dst, None, CLEAR0, StoreOp::Store)],
+        color_attachments: &[color(dst, None, CLEAR0, StoreOp::Store)],
         depth_stencil_attachment: None,
         timestamp_writes: None,
         occlusion_query_set: None,

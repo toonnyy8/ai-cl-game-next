@@ -165,7 +165,7 @@ impl<'d> Scene<'d> {
 
     /// port: camera.lisp CAMERA-SIDE — for a SHOT-PAIR from A (None: P1) to the other, the side the duel camera is on.
     pub(crate) fn camera_side(m: &Match, a: Option<Entity>) -> f32 {
-        let vs = m.view_side as f32;
+        let vs = m.view_side;
         match a.and_then(|a| m.fighter.get(a)) {
             Some(f) if f.side == 1 => -vs,
             _ => vs,

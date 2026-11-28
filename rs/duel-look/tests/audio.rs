@@ -98,8 +98,10 @@ fn mixer_matches_key() {
     assert_eq!(key.frames.len(), 2101);
 }
 
+type Devices = (Vec<(u32, u16, bool)>, Vec<(u32, i64)>);
+
 /// A scene's keys from INDEX (frame, SDL scancode, down) and its commands.
-fn scene_devices(name: &str) -> (Vec<(u32, u16, bool)>, Vec<(u32, i64)>) {
+fn scene_devices(name: &str) -> Devices {
     let p = format!("{}/draw/INDEX.json", oracle());
     let j: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{p}: {e}"))).unwrap();
     let sc = j["scenes"].as_array().unwrap().iter().find(|s| s["name"] == name).expect("the scene");

@@ -243,7 +243,7 @@ pub fn sector_verts(c: &mut Ctx, mode: Mode, segs: usize, x: f32, y: f32, z: f32
 }
 
 /// port: fx-shapes.lisp FX-STAR (%FX-STAR).
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
 pub fn fx_star(c: &mut Ctx, x: f32, y: f32, z: f32, r0: f32, r1: f32, n: usize, rot: f32, dx: f32, dy: f32, wob: f32, seed: f32, pal: f32, k: f32, push: f32) {
     let (pk, rt, up) = (toon_a_fan(pal, k), c.cam.right, c.cam.upv);
     let n = n.max(3);
@@ -316,7 +316,7 @@ pub fn fx_shard(c: &mut Ctx, x: f32, y: f32, z: f32, dx: f32, dy: f32, dz: f32, 
 }
 
 /// port: fx-shapes.lisp FX-CRESCENT (%FX-CRESCENT): COMET 1 the comet profile, else the lens.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
 pub fn fx_crescent(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], bc: [f32; 3], w: f32, comet: bool, wob: f32, seed: f32, pal: f32, kk: f32, push: f32) {
     let ([x0, y0, z0], [x1, y1, z1], [bx, by, bz]) = (p0, p1, bc);
     let (seed, pk, e) = (-1.0 - f_abs(seed), toon_a(pal, kk), c.cam.eye);

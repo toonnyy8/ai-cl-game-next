@@ -1,4 +1,5 @@
 //! The deterministic sim (no Bevy): port of the Lisp core, fixed 60 Hz steps.
+#![forbid(unsafe_code)]
 pub mod cine;
 pub mod cl;
 pub mod combat;

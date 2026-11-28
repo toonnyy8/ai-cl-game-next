@@ -337,7 +337,7 @@ pub fn duel_camera_portrait(st: &mut CamState, cam: &mut Camera, kn: &CamKnobs, 
 
 /// port: camera.lisp %PORTRAIT-CAMERA — `*cam-eye*` / `*cam-at*` and the lens (the camera's FOV and shift) for the portrait camera
 /// behind P1 (at P) toward P2 (at Q), the sim's `*behind-yaw*` SIM (SNAP: no smoothing). Debug 2704 calls it alone, 100 times.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::excessive_precision)] // (the Lisp's 0.0087266462, as written)
 pub fn portrait_camera(st: &mut CamState, cam: &mut Camera, kn: &CamKnobs, p: [f32; 3], q: [f32; 3], sim: f32, rdt: f32, snap: bool, v: &View) {
     let bd = band(kn, v);
     let (dx, dz) = (q[0] - p[0], q[2] - p[2]);

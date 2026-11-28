@@ -61,6 +61,7 @@ pub struct Def {
     pub kind: Kind,
 }
 
+#[allow(clippy::too_many_arguments)]
 const fn d(slot: usize, vs: &'static str, ve: &'static str, fs: &'static str, fe: &'static str, layout: u32, target: u8, depth: u8, blend: u8, cull: u8, kind: Kind) -> Def {
     Def { slot, vs, ve, fs, fe, layout, target, depth, blend, cull, kind }
 }
@@ -173,6 +174,7 @@ pub struct Layouts {
 }
 
 impl Layouts {
+    #[allow(clippy::new_without_default)] // built once, by Gpu's setup
     pub fn new() -> Layouts {
         let vf = ShaderStages::VERTEX_FRAGMENT;
         let tex = |n: u32| {

@@ -159,8 +159,8 @@ impl<'d> Web<'d> {
             md.v[14] = match m.cine.as_ref() {
                 Some(c) if c.name == CineName::Intro => match c.cf {
                     ..120 => 1,
-                    ..225 => 2,
-                    ..250 => 3,
+                    120..225 => 2,
+                    225..250 => 3,
                     _ => 4,
                 },
                 _ => 0,
@@ -371,9 +371,8 @@ impl<'d> Web<'d> {
             let as_ = kit_core_move(m.data, kit, Role::As, n);
             return (2, n, key(0), as_.and_then(|a| a.callout.as_deref()));
         }
-        match duel_sim::gauges::burst_ok_p(m, e) {
-            Some(b @ (Burst::Blue | Burst::Orange)) => return (3, if b == Burst::Orange { 2 } else { 1 }, key(1), None),
-            _ => {}
+        if let Some(b @ (Burst::Blue | Burst::Orange)) = duel_sim::gauges::burst_ok_p(m, e) {
+            return (3, if b == Burst::Orange { 2 } else { 1 }, key(1), None);
         }
         if duel_sim::fighter::awaken_ready_p(m, e) {
             return (4, 0, key(2), None);

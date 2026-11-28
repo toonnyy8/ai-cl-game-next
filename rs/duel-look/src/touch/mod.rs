@@ -4,6 +4,7 @@
 //! pads (`Pads`) and the thumb deck, read by the screens (`ScreenInput`) and the human pilots' vpads (`PilotInput`). It writes
 //! `Match.thumb` (what the sim and the look read of the deck) and nothing else of the match.
 pub mod onehand;
+#[allow(clippy::module_inception)] // touch::touch is engine/lisp/touch.lisp's port, named after it
 pub mod touch;
 
 use duel_data::Data;

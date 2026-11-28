@@ -1,5 +1,6 @@
 //! Plain data tables (kits, moves, clips, bodies, tuning ...) loaded bit-exact from the extractor's JSON (rs/duel-data/data,
 //! tools/port/extract). Every typed struct denies unknown fields, so a schema drift fails the load. No Bevy, ever.
+#![forbid(unsafe_code)]
 use serde::de::{self, Deserializer, MapAccess, SeqAccess, Visitor};
 use serde::Deserialize;
 use std::borrow::Cow;

@@ -304,6 +304,7 @@ impl Touch {
         if x1 > x0 {
             let (y0, h) = (s[1], s[3] - s[1]);
             let u = (x - x0) / (x1 - x0);
+            #[allow(clippy::manual_clamp)] // (the Lisp's compares, in their order)
             let u = if u < 0.0 { 0.0 } else if u > 1.0 { 1.0 } else { u };
             y < y0 + h * (s[4] + u * (s[5] - s[4]))
         } else {

@@ -232,6 +232,7 @@ fn st_hit(c: &mut Ctx, s: &S) -> bool {
 }
 
 /// port: duel/lisp/vfx-stamps.lisp %ST-GUARD.
+#[allow(clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
 fn st_guard(c: &mut Ctx, s: &S) -> bool {
     let a = hit_age(c, s.age);
     let (es, k, _, ph) = envelope(a, 0.0, 1.0, 4.0, 5.0, 0.0);
@@ -260,6 +261,7 @@ fn st_guard_break(c: &mut Ctx, s: &S) -> bool {
 }
 
 /// port: duel/lisp/vfx-stamps.lisp %ST-GUARD-CRUSH.
+#[allow(clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
 fn st_guard_crush(c: &mut Ctx, s: &S) -> bool {
     let a = hit_age(c, s.age);
     let (es, k, _, ph) = envelope(a, 0.0, 1.0, 3.0, 10.0, 0.0);
@@ -525,6 +527,7 @@ pub fn vfx_burst(c: &mut Em, x: f32, y: f32, z: f32) {
 }
 
 /// port: duel/lisp/vfx-stamps.lisp VFX-KONPAKU-SHATTER — N soul-glass Konpaku lost at (x y z): 3N SOUL shards, a SOUL star, a ring.
+#[allow(clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
 pub fn vfx_konpaku_shatter(c: &mut Em, x: f32, y: f32, z: f32, n: usize) {
     stamp(c, Kind::Konpaku, x, y, z, 0.0, 0.0, -1.0, 1.0, 0.0);
     for _ in 0..3 * n {
@@ -541,6 +544,7 @@ pub fn vfx_konpaku_shatter(c: &mut Em, x: f32, y: f32, z: f32, n: usize) {
 }
 
 /// port: duel/lisp/vfx-stamps.lisp VFX-KIKON-RUSH — a BLOOD ground ring and 5 DUST puffs at feet (x z).
+#[allow(clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
 pub fn vfx_kikon_rush(c: &mut Em, x: f32, z: f32) {
     stamp(c, Kind::Rush, x, 0.0, z, 0.0, 0.0, -1.0, 1.0, 0.0);
     for _ in 0..5 {
@@ -593,6 +597,7 @@ pub fn vfx_step_dust(c: &mut Em, x: f32, z: f32, dx: f32, dz: f32) {
 }
 
 /// port: duel/lisp/vfx-stamps.lisp VFX-SHOCKWAVE — a toon ground ring at (x z) to radius R in PAL (DUST: the :land stamp and 4 puffs).
+#[allow(clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
 pub fn vfx_shockwave(c: &mut Em, x: f32, z: f32, r: f32, pal: f32) {
     if pal == PAL_DUST {
         stamp(c, Kind::Land, x, 0.0, z, 0.0, 0.0, -1.0, r / 2.5, 0.0);
@@ -613,6 +618,7 @@ pub fn vfx_ember(c: &mut Em, x: f32, y: f32, z: f32, dx: f32, dz: f32, scale: f3
 }
 
 /// port: vfx-ember.lisp VFX-CHARGE — charging at the blade (x y z), K 0..1 (DRAW-FIGHTER's hold phase calls it).
+#[allow(clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
 pub fn vfx_charge(c: &mut Ctx, x: f32, y: f32, z: f32, k: f32, dt: f32) {
     let dr = f_mod(12.0 * c.clock, 64.0);
     let kq = 0.16667 * ffloor(6.0 * f_clamp(k, 0.0, 1.0));
