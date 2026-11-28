@@ -996,3 +996,116 @@ Every one now has one:
 - `ORACLE=… cargo test --release --workspace`: 352 passed, 0 failed, 3 ignored.
 - `tools/port/replay-gate.sh` 22 OK; `--live` 20 OK; `duel-tools cvc --check cvc-tag.txt`: 88 lines equal.
 - `draw --check --exact` on every keyed scene: 60 OK (cine-ic-kessa-getsuga at the tolerance, as before), `pad` refused (Task 8).
+
+## 10. The stills sheet (Task 10)
+
+`tools/port/stills.py` now renders M3b's eight scenarios by default: menus, cvc-ii, cvc-ik, cine-ken, cine-ko, cine-ichigo, fx-a and
+mobile. The script's key and touch steps are kept on both sides; `--keys` is gone, keys are always kept. mobile runs at 390x844 with
+the looks gate's own `--mobile --dpr 1`. cvc-kh, cvc-hk and cvc-yk are listed as skipped (M4, ruling M3b-R1). Stills that show Hisagi
+or Yamamoto carry `M4 (...)` in stills.tsv's new `note` column. The frozen dist defaults to `$ORACLE/frozen-dist`.
+
+```sh
+ORACLE=/media/8tsp/projects/ai-cl-game-next-bevy/build/oracle python3 tools/port/stills.py --twice   # release dist/rs-m3a at 158e1c6d
+```
+
+**The count:** 61 stills in 8 scenarios: menus 8, cvc-ii 7, cvc-ik 7, cine-ken 5, cine-ko 5, cine-ichigo 3, fx-a 12, mobile 14.
+cvc-ik has no `pause` still; it is cvc-kh's, the first seed.
+
+**The frozen side, checked:** the 61 frozen stills rendered here are byte-identical to `$ORACLE/stills`, 61 of 61. stills.py and the
+looks gate therefore run the same scripts, sizes and flags.
+
+**`--twice`:** all 61 Rust stills are byte-identical over two renders, fx-a and mobile included (they are new to the page).
+
+**The M4 marks, against the brief.** The brief says "select-2 / select-3". The frozen page's SELECT cycle is Ichigo, Hisagi, Yamamoto,
+Kenpachi, so the M4 stills are **select-1 (Hisagi) and select-2 (Yamamoto)**; select-3 is Kenpachi at 1.0000, as in §5's table.
+
+In mobile, the taps at (195, 600) pick HISAGI for P1 and for the CPU on the frozen page. Its intro, neutral, close and paused stills
+are SELECT / READY with Hisagi. The port refuses him (`duel: HISAGI is not ported yet (M4)`, three times in the Rust log), so those
+four are M4. Debug 11060 starts a Kenpachi-Ichigo match on both pages, and the later stills are not a cascade of the refusal: both logs
+read `duel match seed 1 VS-CPU KENPACHI vs ICHIGO NORMAL`.
+
+### SSIM (61 stills; 34 at 0.98 or above, 27 under)
+
+At 0.98 or above: menus title / mode / settings / controls 0.9982-0.9991 (the title orbit's clock origin, §5), select-0 / select-3
+1.0000; cvc intro / start 0.9991-0.9998; cine-ken nozarashi-096, bankai-030 and bankai-120 0.9987-0.9988; cine-ko 0.9993-0.9999;
+ichigo-awaken-020 / 060 1.0000 / 0.9981; fx-a hud-battle, hud-0/3/4/7 and ichigo-clones 0.9991-0.9994, meteor 0.9920, guard-break
+0.9822, sig 0.9839, sp2 0.9848; mobile mode 0.9972, select 1.0000, cine 0.9980, results 0.9999. Each is the edge residue of
+~2,000 px, or a few debris pieces (below).
+
+Under 0.98:
+
+| still | SSIM | cause |
+|---|---|---|
+| menus select-1, select-2 | 0.9748, 0.9645 | M4 (Hisagi, Yamamoto not drawn) |
+| mobile intro, neutral, close, paused | 0.9243, 0.6777, 0.5136, 0.5392 | M4 (P1 and CPU Hisagi on the frozen page; the port stays on SELECT) |
+| mobile hud-0, hud-3, hud-4, hud-6, ichigo-clones, deck-ichigo | 0.7837-0.8054 | **Task 8 (the page bridge's coarse pointer)**, below |
+| cine-ken ken-nozarashi-026 | 0.8277 | known: DIVERGENCES §3 (the held pose) |
+| cvc-ii w0-0, w1-0, w1-1, w2-0, w3-0 | 0.3789, 0.2441, 0.9468, 0.3625, 0.8867 | **the cosmetic RNG's content** (new finding, below) |
+| cvc-ik w0-0, w1-0, w1-1, w2-0, w3-0 | 0.4228, 0.2426, 0.8665, 0.3923, 0.2446 | the same |
+| cine-ken ken-bankai-080 | 0.9593 | the same (the debris over Kenpachi's head) |
+| cine-ichigo ichigo-awaken-110 | 0.9520 | the same (the camera shake's offset, the dust puffs) |
+| fx-a smear-a, smear-b | 0.8641, 0.9718 | the same (smear-a: the shake's offset over the whole stage and the debris; smear-b: the debris only) |
+
+**The mobile HUD stills: the coarse pointer (Task 8).**
+- The frozen page logs `duel page: coarse T hand RIGHT ...`: pwa.js's `gamePage` get 0, `(pointer: coarse)` under `--mobile`. With
+  it, ONE-HAND-ON-P (choice 0: coarse and portrait) turns the one-thumb deck on: SP / ATK, the 爆 button, the slanted P1 bar and the
+  PAUSE box.
+- The Rust page's `PageValues.coarse` stays false. main.rs's `SceneInputs` has `coarse: false`, and input.rs says the page values
+  come "through Task 8's bridge". So the Rust stills show the desktop HUD's flat bars over the same fight.
+- The top halves (the opponent's bar, the stage, both fighters) are equal. The native key's touch-menus scene (DRAW_PAGE 0=1,
+  coarse) is equal bit for bit (§9a), so the deck itself is ported.
+- Not chased: the bridge is Task 8's file.
+
+**The cosmetic RNG's content: a new finding (frozen page against the native key; the Rust page equals the key).**
+- What differs:
+  - the speed lines (a different radial pattern, not a rotated one);
+  - the debris rocks and sparks;
+  - the camera shake's offset.
+  
+  The HUD, the timers, the gauges and the fighters' poses are the same. M3a's table (M3A_NOTES §9) had the same speed lines at
+  0.24-0.28 and put them down to "the title state (M3b)". M3b's title is in now, and the stills did not move.
+- **The sim is the same.** cvc-ik on the Rust page with `?stills&log`: its 846 combat lines are the frozen page's, line for line,
+  and every still falls between the same two log lines on both pages.
+- **Not the keys.** cvc-ik and cvc-ii rendered with the key steps removed (M3a's way) on both pages give the same picture: w1-0
+  0.397 / 0.392, w2-0 0.360 / 0.310, w3-0 0.276 / 0.868. cine-ken, cine-ichigo and fx-a have no key steps at all.
+- **Not the title's frame count.** cvc-ik on the Rust page with every event moved by -2, -1, +1 and +2 frames (that many title frames
+  more or fewer) leaves the w stills at 0.13-0.48.
+- **The Rust page's cosmetic RNG equals the native key.**
+  - A scratch build logged `Scene.cos.state()` after every frame, cine-ken's script under `?stills`. Its state equals
+    `page-nozarashi`'s key (its `.bin`, `u32 rng_state` per keyed frame) at all 92 keyed frames 239-330. The command applies at frame
+    239 in both.
+  - That run's renderer was ready at browser frame 7, not 15. A native replay of the same script through `Game` (page_clock.rs's
+    model, ready at 15) gives the same 92 states. The title catch-up's spread does not move the stream.
+  - **At a still that differs:** the same scratch build ran cvc-ik with its keys removed. Its commands applied at
+    `page-turbo-ik`'s frames (2005 at 239; 2102 at 383, 386, 395, 403, 430, 446, 455), and its state equals that key's at all 21
+    keyed frames 440-460.
+    - w2-0 is shot after frame 451, inside that window. Its picture is byte-identical to the uninstrumented no-keys render, which
+      the frozen page's w2-0 meets at SSIM 0.36.
+    - At w2-0 the Rust page therefore holds the key's cosmetic state and the key's draw arrays, and the frozen page draws something
+      else.
+  - Given equal states and draw arrays equal to the key (`draw --check --exact`), the Rust page draws the key's picture. The
+    difference is therefore between the frozen wasm page and the native key that records it.
+  - This is DIVERGENCES §3's class: the key equals the port, the frozen page differs.
+- **Ruled out by reading:**
+  - no reseeding of `rng_state` outside `rng_seed`; the duel calls only SIM-RND-SEED;
+  - no C caller of `rng_float` but engine.h;
+  - no `rnd01` in the sounds, the HUD (`lhud-*`, webui), onehand or main;
+  - the key's "startup draws nothing" holds for the same Lisp;
+  - the page's `gamePage` codes: the key's page-nozarashi.log prints the frozen page's own `duel page: coarse NIL hand RIGHT settings
+    (0 1 2 2 0 0 0 0 0 0 5)`.
+- **Candidates not checked:**
+  - a page input the key lacks: MSAA 4 on the page, 1 in the key;
+  - an `rnd01` consumer on a page-only branch;
+  - a native-vs-wasm float difference in a function whose result decides how many `rnd01` draws a frame makes (an emission count:
+    `n-of`, M3A_NOTES §4).
+  
+  The frozen page's `rng_state` cannot be read without a new frozen build, which the freeze forbids. The next step would be a key
+  scene recorded at MSAA 4.
+- Carried to the lead: no Rust change, since the port agrees with its key.
+
+**Left for others:**
+- Task 8: the coarse pointer (6 mobile stills); the prompt's key caps are equal in every still here.
+- Task 9b: the title orbit's clock origin (menus 0.998).
+- M4: 6 stills, and 3 scenarios skipped.
+
+The sheets are in build/port/stills/ (`<scene>-<still>.png`: Lisp | Rust | diff x4; stills.tsv).
