@@ -36,7 +36,9 @@
      DRAW_PAGE    "K=V,...": pf_page_get(K) = V (pwa.js's codes: 0 coarse, 3-6 the insets, 7 reduced motion, 10+i SETTINGS row i as
                   saved, 20000+... a binding); every other code 0. pf_page_set(K, V) prints "draw: page-set F K V" and, for K in
                   10..20 (SETTINGS), 20000..20199 (bindings) and 30..69 (ENDLESS / DANGAI slots), stores V for later gets as pwa.js's
-                  localStorage would; pf_page_set_str prints "draw: page-set-str F K S". Code 1 (back gestures) is never served.
+                  localStorage would; pf_page_set_str prints "draw: page-set-str F K S". Code 1 (back gestures since the last ask) is
+                  one-shot as pwa.js's get(1): its value is answered once, then 0. A malformed item, a field over 31 characters or an
+                  item over 255 exits 7 (never a silent cut).
      DRAW_FOCUS   "F,...": frames whose pump loses the focus (platform.c's FOCUS_LOST: pf_focus_lost 1 for that frame, every key and
                   mouse button released, the touch slots cleared with a cancel-all event (type 4, slot -1, this pump's clock)),
                   applied before that frame's other device events.
@@ -170,7 +172,9 @@ static long dr_calls = 0;   /* r_frame calls so far = the current frame while it
 static int dr_split(const char *s, char sep, char out[][32], int max) {   /* one item's fields */
   int n = 0, k = 0;
   for (; *s && n < max; s++) {
-    if (*s == sep) { out[n][k] = 0; n++; k = 0; } else if (k < 31) out[n][k++] = *s;
+    if (*s == sep) { out[n][k] = 0; n++; k = 0; }
+    else if (k < 31) out[n][k++] = *s;
+    else { fprintf(stderr, "draw: a field over 31 characters\n"); exit(7); }
   }
   if (n < max) { out[n][k] = 0; n++; }
   return n;
@@ -184,6 +188,7 @@ static DrEv *dr_evs(const char *env, int nf, int *count) {
   while (*s) {
     char item[256]; int k = 0; char fl[8][32];
     while (*s && *s != ',' && k < 255) item[k++] = *s++;
+    if (*s && *s != ',') { fprintf(stderr, "draw: a %s item over 255 characters\n", env); exit(7); }
     item[k] = 0; if (*s == ',') s++;
     if (dr_split(item, (nf == 2 && strchr(item, '=')) ? '=' : ':', fl, 8) != nf) { fprintf(stderr, "draw: bad %s item '%s'\n", env, item); exit(7); }
     if (n == cap) { cap = cap * 2 + 64; v = realloc(v, cap * sizeof(DrEv)); if (!v) exit(5); }
@@ -342,7 +347,8 @@ float pf_pad_axis(int p, int a) { return p == 0 && a >= 0 && a < 6 ? dr_axes[a] 
 /* ---------------------------------------------------------------- page services (pwa.js's gamePage, from DRAW_PAGE) */
 int pf_page_get(int k) {
   dr_dev_init();
-  for (int i = dr_npage - 1; i >= 0; i--) if (dr_page_kv[i].a == k) return dr_page_kv[i].b;   /* (the last write wins) */
+  for (int i = dr_npage - 1; i >= 0; i--)   /* (the last write wins) */
+    if (dr_page_kv[i].a == k) { int v = dr_page_kv[i].b; if (k == 1) dr_page_kv[i].b = 0; return v; }   /* code 1: one-shot (pwa.js) */
   return 0;
 }
 void pf_page_set(int k, int v) {
@@ -419,7 +425,8 @@ void au_set_volume(int bus, float v) { dr_real_au_set_volume(bus, v); dr_cop(4);
 void au_load(int s, const float *src, int n) {
   dr_real_au_load(s, src, n);
   dr_cop(5); dr_ci(s); dr_ci(n);
-  if (dr_nloads < 512) { dr_loads[2 * dr_nloads] = s; dr_loads[2 * dr_nloads + 1] = n; dr_nloads++; }
+  if (dr_nloads >= 512) { fprintf(stderr, "draw: more than 512 au_load calls\n"); exit(7); }
+  dr_loads[2 * dr_nloads] = s; dr_loads[2 * dr_nloads + 1] = n; dr_nloads++;
 }
 
 /* ---------------------------------------------------------------- the keys (.bin and .au) */

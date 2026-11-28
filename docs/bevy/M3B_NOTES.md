@@ -82,7 +82,10 @@ is the scene's own list only, and a script scene has none.
 - **Page values.** `DRAW_PAGE` `K=V` serves `pf_page_get`. Every other code answers 0.
   - `pf_page_set` prints `draw: page-set F K V` into the log (INDEX `page_sets` counts them).
   - A set of a SETTINGS code (10-20), a binding (20000-20199) or a slot (30-69) is read back, as pwa.js's localStorage would be.
-  - The learning tables (100+, 40000+) are not stored. Code 1 (back gestures) is never served.
+  - The learning tables (100+, 40000+) are not stored. Code 1 (back gestures since the last ask) is one-shot, as pwa.js's `get(1)`:
+    its value is answered once, then 0 (fix round 1; no scene sets it yet).
+  - A malformed list, a field over 31 characters, an item over 255 or a 513th `au_load` exits 7: the stub never cuts silently (fix
+    round 1).
 - **Focus.** `DRAW_FOCUS` `F`: platform.c's FOCUS_LOST. `pf_focus_lost` is 1 for that frame, every key is released, and the touch slots
   are cleared with a cancel-all event (type 4, slot −1, this pump's clock). SDL's own finger list is kept, as the browser's is.
 - **Viewport.** `DRAW_VIEW` `F:CSSW:CSSH:DPR`: `pf_width = lroundf(CSSW · DPR)`, as SDL3 emscripten's
@@ -132,7 +135,7 @@ still `0x9e3779b9` everywhere. Startup still takes ~2.5 s.
 | `touch-menus` | 390x844, 0=1 | the looks gate's `mobile` steps as they are, taps and commands (2105, 2393, 11060, 2100 ×2, 2440 / 2443 / 2444 / 2446, 74007, 2209 → RESULTS) | every 3rd of 0-1500 |
 | `touch-fight` | 390x844, 0=1 | `tests/scripts/duel-touch.json` (82 touch events), plus 2505 at 360 and 2105 at 361 (below): 20 gestures, 9 moves of the one-handed deck in a fight | every 2nd of 0-2040 |
 | `touch-fight-dpr` | 1024x2216 DPR 2.625 (CSS 390x844), 0=1 | the same; the same gestures and moves, its own `.bin` and `.vpad` | every 2nd of 0-2040 |
-| `touch-hold` | 390x844, 0=1 | 2505 one-handed; finger 0 down on the pad at 60 and dragged 80 px right by 72 (the vpad: step held, stick x 1), held through Esc's pause (90) and RESUME (150); finger 1 on the pad's high half 180-200 (from 180 the vpad is all released); 2209 at 230 (the K.O. with finger 0 down); finger 0 moved out of the deck and lifted there (300 / 303); RESULTS at 379 (Review Focus 2) | every 2nd of 0-560 |
+| `touch-hold` | 390x844, 0=1 | 2505 one-handed; finger 0 down on the pad at 60 and dragged 80 px right by 72 (the vpad: step held, stick x 1), held through Esc's pause (90) and RESUME (150); finger 1 on the pad's high half 170-180 (a second finger), finger 0 lifted at 190; finger 0 down again at 210 and dragged right by 222 (the vpad live again); 2209 at 240 (the K.O. cinematic and the match end with finger 0 down and dragged); during KO-CINE finger 0 moved out of the deck and lifted there (300 / 303); RESULTS (Review Focus 2; fix round 1: the second finger used to come after RESUME and release everything, so no live read reached the cinematic) | every 2nd of 0-560 |
 | `insets` | 390x844, 0=1 3=47 4=34 5=0 6=0 | `tests/scripts/duel-mobile-insets.json` as it is: its 2700 probes and 2701 / 2702, 2395, cinematics 11030 / 11100 / 35030 / 16010 released by 2100 ×2, 2209 → RESULTS, 2704 | every 3rd of 0-2460 |
 | `reduced` | 1280x720, 7=1 | Enter (MODE), Esc (title), 2495 at 180 (the intro played: the card, READY / 斬; BATTLE at 480), 84094 at 600 (KAITENZAN played through) | every 3rd of 0-840 |
 | `rotate` | 390x844, 0=1 | 2505 one-handed; the view to 844x390 at 400 (ROTATE TO PORTRAIT pauses: `*match-tick*` stops at 399) and back at 700; Esc at 760 resumes (Review Focus 5) | every 2nd of 0-840 |

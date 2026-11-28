@@ -518,6 +518,10 @@ def draw_scene(sc):
         a, b = out[:-4] + ext, out2[:-4] + ext
         if os.path.exists(a) != os.path.exists(b) or (os.path.exists(a) and open(a, 'rb').read() != open(b, 'rb').read()):
             same.append(ext)
+            if os.path.exists(b):   # (kept for the diagnosis beside run 1's: <scene>.run2.bin / .au / .vpad, and run 2's log)
+                shutil.copy2(b, out[:-4] + '.run2' + ext)
+                with open(out[:-4] + '.run2.log', 'w') as f:
+                    f.write(o2)
         if os.path.exists(b):
             os.remove(b)
         if ext != '.bin' and os.path.exists(a):

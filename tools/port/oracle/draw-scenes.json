@@ -1478,7 +1478,7 @@
   {
    "name": "touch-hold",
    "group": "touch",
-   "about": "390x844 DPR 1, coarse, 2505 one-handed: finger 0 down on the pad at 60 and dragged 80 px right (a held stick: the run) by 72, held through Esc's pause (90) and RESUME (150); finger 1 down on the pad's high half 180-200 (a second finger); 2209 at 230 (the K.O. cinematic and the match end with finger 0 still down); finger 0 moved out of the deck and lifted there (300 / 303); RESULTS (Review Focus 2)",
+   "about": "390x844 DPR 1, coarse, 2505 one-handed: finger 0 down on the pad at 60 and dragged 80 px right by 72 (a held stick and Step), held through Esc's pause (90) and RESUME (150); finger 1 down on the pad's high half 170-180 (a second finger), finger 0 lifted at 190; finger 0 down again at 210 and dragged right by 222 (the vpad live again); 2209 at 240 (the K.O. cinematic and the match end with finger 0 still down and dragged); during the K.O. cinematic finger 0 moved out of the deck and lifted there (300 / 303); RESULTS (Review Focus 2)",
    "viewport": [
     390,
     844,
@@ -1490,7 +1490,7 @@
    "cmds": [
     2505,
     [
-     230,
+     240,
      2209
     ]
    ],
@@ -1541,18 +1541,60 @@
      697
     ],
     [
-     180,
+     170,
      1,
      "start",
      146,
      530
     ],
     [
-     200,
+     180,
      1,
      "end",
      146,
      530
+    ],
+    [
+     190,
+     0,
+     "end",
+     226,
+     697
+    ],
+    [
+     210,
+     0,
+     "start",
+     146,
+     697
+    ],
+    [
+     213,
+     0,
+     "move",
+     166,
+     697
+    ],
+    [
+     216,
+     0,
+     "move",
+     186,
+     697
+    ],
+    [
+     219,
+     0,
+     "move",
+     206,
+     697
+    ],
+    [
+     222,
+     0,
+     "move",
+     226,
+     697
     ],
     [
      300,
