@@ -244,9 +244,19 @@ pub fn f32_bits(x: f32) -> u32 {
 /// extended mantissa before that one rounding; that equals `(p - q) * y` here, p - q being exact (p's fraction) and the single product
 /// rounded once. The key agrees wherever it reaches this (STAMP's seed in every battle stamp and cine-84096's star, the splashes' seeds,
 /// KEN-FOREST's petals): every scene is bit-exact through it. ((p - q) * n is the fixnum / bignum-by-single branches' own form.)
+///
+/// The frozen page's libecl is wasm: no extended mantissa, so both products are rounded to singles before the subtraction, and the
+/// remainder differs from the native one by a few ulps once q >= 1 (STAMP's seed from its 6th stamp, the first past 40: 3.8600006 on
+/// the page, 3.8600016 in the key; the shapes hashed from it are other shapes: M3B_NOTES §10's shard spikes). A wasm build takes the
+/// page's form, a native one the key's. Every caller is a look (duel-look: the stamps' and splashes' seeds, KEN-FOREST's petals).
 pub fn mod_f32(x: f32, y: f32) -> f32 {
     let p = x / y;
-    (p - libm::floorf(p)) * y
+    let q = libm::floorf(p);
+    if cfg!(target_arch = "wasm32") {
+        p * y - q * y
+    } else {
+        (p - q) * y
+    }
 }
 /// port: ECL src/c/numbers/minmax.d MIN of two singles: the first unless the second is strictly lower (or the first is a NaN).
 pub fn min_f32(a: f32, b: f32) -> f32 {
