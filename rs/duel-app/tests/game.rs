@@ -198,7 +198,7 @@ fn row_9_runs_rollouts() {
     use duel_sim::screens::sc;
     const SHIFT: u16 = 225; // (SDL_SCANCODE_LSHIFT: input.rs)
     let mut ev: Vec<(f64, u16, bool)> = Vec::new(); // (virtual s, scancode, down); scancode 0 = the commands
-    let mut tap = |ev: &mut Vec<(f64, u16, bool)>, t: f64, k| ev.extend([(t, k, true), (t + 0.05, k, false)]);
+    let tap = |ev: &mut Vec<(f64, u16, bool)>, t: f64, k| ev.extend([(t, k, true), (t + 0.05, k, false)]);
     for c in 0..7 {
         let b = 2.0 + 8.0 * c as f64;
         ev.push((b, sc::W, true));
@@ -229,14 +229,14 @@ fn row_9_runs_rollouts() {
                 g.queue_cmd(c);
             }
         }
-        for &(t, k, d) in ev.iter().filter(|e| due(e.0, frame)) {
+        for &(_, k, d) in ev.iter().filter(|e| due(e.0, frame)) {
             g.key(k, d);
         }
         let n = g.refresh(frame as u64, vt);
         for i in 1..=n {
             let rdt = g.rdt_of(vt, i, n);
             assert!(g.frame(&mut out, rdt), "{:?}", g.stopped);
-            lines.extend(g.m.log.drain(..));
+            lines.append(&mut g.m.log);
         }
         if first.is_none() && g.s.mc_stats[1] > 0 {
             first = Some(g.m.match_tick);
@@ -295,4 +295,38 @@ fn hisagi_on_the_plaza_after_select_is_not_a_stop() {
         run(&mut g, 40);
         assert_eq!(g.m.flow, want);
     }
+}
+
+/// M3b Task 11 (the finger stamp carry): a finger's stamp and TOUCH-NOW share the page clock's origin, as platform.c's do (both counted
+/// from `pf_t0`: the stamp `ts - pf_t0`, TOUCH-NOW `1000 * f[10]`). The default page starts its clock at its first ready frame, seconds
+/// after navigation (here 3 s); a thumb held still in the flow pad (debug 2505: a one-handed fight on a phone) rests TAP-MS (120 ms)
+/// after it went down, not never.
+#[test]
+fn touch_stamps_share_the_clocks_origin() {
+    use duel_look::touch::Phase::Start;
+    let inputs = SceneInputs { width: 390, height: 844, coarse: true, ..inputs() };
+    let mut g = Game::new(data(), inputs);
+    g.kb.deck.page.coarse = true;
+    g.kb.deck.init(&mut g.m); // (ONEHAND-INIT on a phone)
+    g.queue_cmd(2505);
+    let mut out = FrameOut::default();
+    let (t0, css) = (3000.0, (390.0, 844.0));
+    let (mut down, mut rest) = (None, None);
+    for f in 0..600i64 {
+        let now = t0 + f as f64 * 16.666667;
+        if f == 300 {
+            g.touch(0, Start, 150.0, 700.0, css, now - 8.0); // (between two frames, as a live event)
+            down = Some(now - 8.0);
+        }
+        let n = g.refresh(f as u64 + 1, now);
+        for i in 1..=n {
+            let rdt = g.rdt_of(now, i, n);
+            assert!(g.frame(&mut out, rdt), "{:?}", g.stopped);
+        }
+        if down.is_some() && rest.is_none() && g.m.thumb.resting {
+            rest = Some(now);
+        }
+    }
+    let ms = rest.expect("the still thumb rested") - down.unwrap();
+    assert!((120.0..=150.0).contains(&ms), "rested {ms} ms after the finger went down");
 }

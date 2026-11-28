@@ -89,6 +89,12 @@ impl PageClock {
         (self.last.map_or(0, |c| c.1) - self.origin) as f32 * 1e-9f32
     }
 
+    /// A page event at NOW_MS stamped on this clock: platform.c's `ts - pf_t0` (a finger event's stamp shares ELAPSED-TIME's origin,
+    /// which TOUCH-NOW reads). 0 before the clock starts: an event during the load counts from the first frame.
+    pub fn stamp_ns(&self, now_ms: f64) -> u64 {
+        if self.last.is_none() { 0 } else { page_ns(now_ms).saturating_sub(self.origin) }
+    }
+
     /// Frame I (1..=N) of an update of N frames, the page reading NOW_MS: pf_pump's dt over the frame's whole-ms share of the clock
     /// since the last update (the last frame at NOW exactly, so one frame an update is pf_pump's bit for bit). The first frame ever has
     /// dt 0 (`default`: the default page's first frame, no backlog of the load, R32; never `after_startup`'s).

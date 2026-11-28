@@ -4,7 +4,7 @@
 //! bindings and the deck's buttons) read; and HASH-LOG's console line at the step's end. The pads (`TouchDeck.pads`) and the page's
 //! values (coarse pointer, back gesture, insets, reduced motion: `TouchDeck.page`) come through the bridge (bridge.rs, `Game::frame`).
 //!
-//! The page copies Bevy's key state in once per update (`Game::keys`); the sim reads it from inside its steps (PILOT-SYSTEM's reader),
+//! The page hands Bevy's key presses and releases in as events (`Game::key`), applied before the frame; the sim reads it from inside its steps (PILOT-SYSTEM's reader),
 //! so every step of one update sees the same keys, as every step of one frame does in the Lisp (SDL's state is pumped once a frame).
 //! A rollout reads them again (`rollout_read`): the human's keys are still down while the CPU searches (DIVERGENCES §1's leak, kept).
 use bevy::input::keyboard::KeyCode;
@@ -27,10 +27,10 @@ impl Keyboard {
         Keyboard { deck: TouchDeck::new(d), hash_log: false }
     }
 
-    /// A touch pointer event of finger ID at CSS (X Y) in a CSS_W x CSS_H window, at the page clock NOW_MS: SDL's finger events
-    /// (normalized over the client size, stamped in SDL's ns) into the deck's queue for the next frame.
-    pub fn touch(&mut self, id: u64, ph: Phase, x: f32, y: f32, css: (f64, f64), now_ms: f64) {
-        let ns = duel_sim::flow::page_ns(now_ms);
+    /// A touch pointer event of finger ID at CSS (X Y) in a CSS_W x CSS_H window, stamped NS on the page clock (`Game::touch`: since
+    /// its origin, as platform.c's `ts - pf_t0`): SDL's finger events (normalized over the client size) into the deck's queue for the
+    /// next frame.
+    pub fn touch(&mut self, id: u64, ph: Phase, x: f32, y: f32, css: (f64, f64), ns: u64) {
         self.deck.fingers.pointer(id, ph, normalized(x, css.0), normalized(y, css.1), ns);
     }
 }

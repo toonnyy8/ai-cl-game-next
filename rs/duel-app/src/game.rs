@@ -241,6 +241,18 @@ impl Game {
         self.stopped.is_none()
     }
 
+    /// A page event at NOW_MS stamped on the page clock, since its origin (platform.c's `ts - pf_t0`): TOUCH-NOW counts from the same
+    /// origin (ELAPSED-TIME), which the default page puts at its first ready frame (M3B_NOTES §11, the finger stamp).
+    pub fn stamp_ns(&self, now_ms: f64) -> u64 {
+        self.clock.stamp_ns(now_ms)
+    }
+
+    /// A touch pointer event at the page time NOW_MS (`Keyboard::touch`, stamped by `stamp_ns`).
+    pub fn touch(&mut self, id: u64, ph: duel_look::touch::Phase, x: f32, y: f32, css: (f64, f64), now_ms: f64) {
+        let ns = self.stamp_ns(now_ms);
+        self.kb.touch(id, ph, x, y, css, ns);
+    }
+
     /// The frames this update runs, the browser-frame counter reading RAF: 1 on the first call (the renderer just became ready: no
     /// backlog of the load) and whenever the counter moved since the last frame, else 0. Several browser frames since the last update
     /// are one frame, with the whole gap as its dt: the frozen page would have run each, but a refresh with no Bevy update is a stall

@@ -176,7 +176,7 @@ fn touch_battle_frames_allocate_nothing() {
         let a0 = count();
         // a gesture every 60 frames, by its phase in the cycle (the pad spans y 384-794; its SP zone above the slanted line)
         let rv = (g.kb.deck.deck.deck[4 + 21], g.kb.deck.deck.deck[5 + 21]); // 爆 (chip 7)
-        let mut t = |id: u64, ph, x: f32, y: f32| g.kb.touch(id, ph, x, y, css, now - 16.666667);
+        let mut t = |id: u64, ph, x: f32, y: f32| g.touch(id, ph, x, y, css, now - 16.666667);
         match (f % 360, f / 360 % 2) {
             (10, _) => t(0, Start, 150.0, 760.0),          // a tap low: the attack
             (13, _) => t(0, End, 150.0, 760.0),
@@ -197,11 +197,11 @@ fn touch_battle_frames_allocate_nothing() {
         }
         if f == 1000 {
             let (cx, cy) = (g.kb.deck.deck.deck[4 + 18], g.kb.deck.deck.deck[5 + 18]); // the pause chip (the clock tab)
-            g.kb.touch(2, Start, cx, cy, css, now - 16.666667);
+            g.touch(2, Start, cx, cy, css, now - 16.666667);
         }
         if f == 1003 {
             let (cx, cy) = (g.kb.deck.deck.deck[4 + 18], g.kb.deck.deck.deck[5 + 18]);
-            g.kb.touch(2, End, cx, cy, css, now - 16.666667);
+            g.touch(2, End, cx, cy, css, now - 16.666667);
         }
         if f == 1040 {
             g.key(duel_sim::screens::sc::ESCAPE, true);

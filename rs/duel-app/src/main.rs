@@ -80,7 +80,7 @@ fn drive(
     g.pointer.click |= mouse.just_pressed(MouseButton::Left);
     if focus.read().any(|f| !f.focused) {
         g.kb.deck.keys.lose_focus();
-        g.kb.deck.fingers.focus_lost(duel_sim::flow::page_ns(now_ms())); // (platform.c's FOCUS_LOST: the touch slots cleared too)
+        g.kb.deck.fingers.focus_lost(g.stamp_ns(now_ms())); // (platform.c's FOCUS_LOST: the touch slots cleared too)
     }
     // the fingers (SDL3 emscripten's touch events: CSS px over the window's client size), stamped at the page clock
     let css = (win.width() as f64, win.height() as f64);
@@ -92,7 +92,7 @@ fn drive(
             P::Ended => duel_look::touch::Phase::End,
             P::Canceled => duel_look::touch::Phase::Cancel,
         };
-        g.kb.touch(t.id, ph, t.position.x, t.position.y, css, now_ms());
+        g.touch(t.id, ph, t.position.x, t.position.y, css, now_ms());
     }
     for &k in keys.get_just_pressed() {
         if let Some(sc) = scancode(k) {
