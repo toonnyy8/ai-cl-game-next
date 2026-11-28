@@ -424,7 +424,7 @@ pre-split build of step 1, which reproduced those numbers exactly):
 | cine-ko ko-060 | 0.8867 → **0.9993** | 194 | 2019 | closed |
 | cine-ko results | 0.4086 → 0.4086 | 242 | 230399 | RESULTS is LHUD-MENU-DRAW (Task 5): the frozen side shows the screen, Rust the fight |
 | fx-a hud-battle | (no M3a row) 0.9991 | 107 | 2027 | the edge residue |
-| fx-a hud-0, -3, -4, -7, smear-a, smear-b, meteor, guard-break, sig, sp2 | (no M3a row) 0.72-0.82 | 239-245 | 60k-217k | the scenario's debug 2440 is unported on the Rust side (`STOPPED: unported debug 2440`, the fight left where it was), so these frames show another scene; the HUD draws on both sides |
+| fx-a hud-0, -3, -4, -7, smear-a, smear-b, meteor, guard-break, sig, sp2 | (no M3a row) 0.72-0.82 | 239-245 | 60k-217k | the scenario's debug 2440 (the HUD's handheld states, 2440-2447: the plan's Task 9) is unported on the Rust side (`STOPPED: unported debug 2440`, the fight left where it was), so these frames show another scene; the HUD draws on both sides |
 | fx-a ichigo-clones | (no M3a row) 0.9203 | 233 | 15951 | not examined (after the stop above) |
 
 - **No cvc-ik still dropped**; every one rose.
@@ -440,5 +440,6 @@ pre-split build of step 1, which reproduced those numbers exactly):
 - `cargo test -p duel-app`: all pass. New: `pipes::slots_are_the_enum` now wants all 27 slots, the 64-byte layout, and
   `copy::hud_back_layer_only_through_a_transparent_scene`. `tests/alloc.rs` `page_cpu_half_allocates_nothing` now also asserts that the
   copy counted the paint stream: 0 allocations in 3,599 frames, all 3,599 with hb.
-- What no scene checks: **hk on the GPU**. It is empty in every keyed scene (§3), and the back-layer branch (a transparent scene with
-  hk) has no still. It follows render.c line for line; the first scene with a transparent frame checks it.
+- What no scene checks: **the hk draw**. RP_HUD and RP_COMP_AO both build (READY waits on every DEFS pipeline, and page-smoke passes),
+  but hk is empty in every keyed scene (§3) and no still has a transparent frame. So hk drawn into the cleared swapchain, with the scene
+  blended premultiplied over it, has run nowhere. It follows render.c line for line; the first scene with a transparent frame checks it.
