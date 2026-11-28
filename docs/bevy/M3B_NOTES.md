@@ -364,3 +364,81 @@ kit in kits.json has `:core`.
 - `lhud-shapes.lisp` (debug 2509's shapes card), the card and its phase-1c rows (2518) and 2519's flame A/B are debug views: not ported.
   `lhud-charset.lisp` is the bake's data (no runtime part): its check is `tests/lhud.rs`, there is no `charset.rs`.
 - `duel_sim::math::f_atan2` (atan2f) and `f_floor` (floorf) are new (the deck's angle, the touch ink's, F-FLOOR+).
+
+## 4. The HUD in the renderer (Task 4)
+
+`rs/duel-app/src/render/hud.rs` (new: render.c `r_hud_atlas_new` and r_frame's RP_HUD draws: the baked SDF atlas, the paint stream's two
+vertex buffers, their draw), `rs/duel-app/assets/shaders/hud.{vert,frag}.wgsl` (engine/shaders/' copied unchanged), `pipes.rs` (RP_HUD,
+RP_COMP_AO), `copy.rs` / `frame.rs` (the counts, the passes), `duel_data::HUD_ATLAS` (new: `hud-font/atlas.r8`, `include_bytes!` next
+to `HUD_METRICS`, outside the checksum; duel-data stays embedded, M3A_NOTES §9).
+
+### The split (step 1)
+
+M3a's 660-line `render/mod.rs` (the M3A_NOTES §11 carry) is now one job per file:
+
+| File | Job |
+|---|---|
+| `mod.rs` | the plugin, the resources, the page's counters (`ready`, `frames_done`, `count_frames`) |
+| `copy.rs` | render.c's copy pass: `extract_frame`, `copy_frame`, `Mirror` |
+| `gpu.rs` | r_init and r_targets: `Gpu`, `Targets`, `init_gpu`, `prepare` (the meshes' load, the pipelines, the targets, READY) |
+| `frame.rs` | r_frame's passes: `duel_frame`, `pipe_of`, the queue and batch draws, `fs_pass` |
+| `hud.rs` | the paint stream's atlas, buffers and draw |
+
+The split was a pure move, committed apart. A web-dev page built before it and one built after rendered `stills.py --twice cvc-ik
+cine-ko`: all 12 Rust stills are byte-identical between the two builds (`cmp`), and each build's two renders are byte-identical too.
+
+### The pass (render.c's order)
+
+- **RP_HUD** (slot 19, paint.lisp PAINT-INIT): hud.vert / hud.frag, layout `#x4444` (64-byte vertices), swapchain target, no depth,
+  alpha blend, no cull. Its groups are RP_UI's (`Kind::Ui`: 1 the size S, 2 an atlas and its sampler), but the atlas is sampled
+  **linear** (render.c binds `r_linear` for the SDF, `r_nearest` for ui.lisp's 5x7 font).
+- **RP_COMP_AO** (slot 20, paint-shapes.lisp PAINT-SHAPES-INIT): `fs_comp_a` with blend 4 (premultiplied over), the composite's 8
+  floats. DEFS now has every slot of render.c's enum (27).
+- **The atlas** uploads once in `init_gpu` (R8Unorm, metrics.bin's 1024 x 2048, asserted equal to the file's length).
+- **The copy**: `Mirror.nhb` / `nhk` in vertices, clamped to render.c's R_HUD_VERTS 32768 / R_HUDB_VERTS 8192; `nhk` is 0 unless the
+  scene is transparent (`p[22]`), as r_frame zeroes it before the upload.
+- **The composite pass**: with a back layer, hk draws first into the cleared swapchain, then the scene goes premultiplied over it
+  (RP_COMP_AO in place of RP_COMP_A). Then the UI, then hb. S is written whenever any of the three 2D streams is drawn (M3a wrote it
+  only with the UI).
+- A pipeline that fails to build logs `render: pipeline N failed: …` through `prepare`'s existing loop over DEFS (the overlay's hook).
+- `index.html` is unchanged: the HUD sizes from `p[6]` / `p[7]`, the window's physical size.
+
+### Stills (step 3)
+
+`stills.py cvc-ik fx-a cine-ko --twice`, web-dev build, against the frozen dist. cine-ko is added to the brief's two scenarios because
+the ko stills' shade is there. Every Rust still is byte-identical over its two renders (24 of 24). Before is M3A_NOTES §9 (and the
+pre-split build of step 1, which reproduced those numbers exactly):
+
+| still | SSIM before → after | max | px | what is left |
+|---|---|---|---|---|
+| cvc-ik intro | 0.7800 → **0.9998** | 103 | 2008 | M3a's ~2,000 px edge residue only |
+| cvc-ik start | 0.8204 → **0.9998** | 103 | 2008 | the same |
+| cvc-ik w0-0 | 0.8063 → **0.8917** | 236 | 84709 | the speed lines and sparks (the title state, Task 5) |
+| cvc-ik w1-0 | 0.2724 → **0.3969** | 245 | 117961 | the same; full-screen speed lines dominate |
+| cvc-ik w1-1 | 0.7800 → **0.9039** | 227 | 22040 | the title state |
+| cvc-ik w2-0 | 0.2779 → **0.3595** | 243 | 144024 | the impact frame's speed lines |
+| cvc-ik w3-0 | 0.2258 → **0.2765** | 246 | 157869 | speed lines |
+| cine-ko soul-break-030 | 0.9996 → 0.9996 | 180 | 2012 | the edge residue |
+| cine-ko soul-break-090 | 0.9993 → 0.9993 | 102 | 2024 | the edge residue |
+| cine-ko ko-012 | 0.9006 → **0.9999** | 63 | 2008 | closed: the K.O. shade and 決着 now draw |
+| cine-ko ko-060 | 0.8867 → **0.9993** | 194 | 2019 | closed |
+| cine-ko results | 0.4086 → 0.4086 | 242 | 230399 | RESULTS is LHUD-MENU-DRAW (Task 5): the frozen side shows the screen, Rust the fight |
+| fx-a hud-battle | (no M3a row) 0.9991 | 107 | 2027 | the edge residue |
+| fx-a hud-0, -3, -4, -7, smear-a, smear-b, meteor, guard-break, sig, sp2 | (no M3a row) 0.72-0.82 | 239-245 | 60k-217k | the scenario's debug 2440 is unported on the Rust side (`STOPPED: unported debug 2440`, the fight left where it was), so these frames show another scene; the HUD draws on both sides |
+| fx-a ichigo-clones | (no M3a row) 0.9203 | 233 | 15951 | not examined (after the stop above) |
+
+- **No cvc-ik still dropped**; every one rose.
+- **The HUD itself is pixel-equal.** In intro, start, w1-1, ko-012 and ko-060, the rows 0-109 (the HUD's band) differ in 864 px. Those
+  are the same pixels as the ~2,000 px residue of every M3a still (`soul-break-030` before this task too). That residue is the image's
+  one-pixel border (rows 0 and 359, columns 0 and 639: 1,996 px) plus 12 px in columns 1-2 / 637-638 next to the corners: the page's
+  edge, not the HUD. So the frozen hb, ported bit for bit
+  (§3), draws the same pixels through the same WGSL, and no anti-aliasing difference shows.
+- **The ko stills' darker floor (M3A_NOTES §9) is closed**: 0.90 / 0.89 → 0.9999 / 0.9993.
+
+### Checks
+
+- `cargo test -p duel-app`: all pass. New: `pipes::slots_are_the_enum` now wants all 27 slots, the 64-byte layout, and
+  `copy::hud_back_layer_only_through_a_transparent_scene`. `tests/alloc.rs` `page_cpu_half_allocates_nothing` now also asserts that the
+  copy counted the paint stream: 0 allocations in 3,599 frames, all 3,599 with hb.
+- What no scene checks: **hk on the GPU**. It is empty in every keyed scene (§3), and the back-layer branch (a transparent scene with
+  hk) has no still. It follows render.c line for line; the first scene with a transparent frame checks it.

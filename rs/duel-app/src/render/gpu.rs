@@ -1,7 +1,8 @@
 //! port: render.c r_init and r_targets: the GPU state the passes draw with (the samplers, the per-frame buffers, the post uniforms,
-//! the font atlas, the pipelines, the offscreen targets and their bind groups), and `prepare`, which makes it ready (the meshes'
-//! load, the pipelines once the swapchain's format is known, the targets at the frame's size, READY).
+//! the font atlas, the paint stream's (hud.rs), the pipelines, the offscreen targets and their bind groups), and `prepare`, which
+//! makes it ready (the meshes' load, the pipelines once the swapchain's format is known, the targets at the frame's size, READY).
 use super::copy::{Mirror, FX_VERTS, UI_VERTS};
+use super::hud::HudGpu;
 use super::meshes::MeshGpu;
 use super::pipes::*;
 use super::{FontBytes, Shaders, R_MAX_DRAWS, READY, SCENE_MSAA};
@@ -57,6 +58,7 @@ pub(super) struct Gpu {
     pub(super) g_u_s: BindGroup,
     pub(super) g_font: BindGroup,
     _font: Texture,
+    pub(super) hud: HudGpu,
     pub(super) linear: Sampler,
     pub(super) nearest: Sampler,
     pub(super) pipes: [Option<CachedRenderPipelineId>; RP_N],
@@ -66,11 +68,11 @@ pub(super) struct Gpu {
     pub(super) failed: bool,
 }
 
-fn buffer(dev: &RenderDevice, label: &'static str, size: u64, usage: BufferUsages) -> Buffer {
+pub(super) fn buffer(dev: &RenderDevice, label: &'static str, size: u64, usage: BufferUsages) -> Buffer {
     dev.create_buffer(&BufferDescriptor { label: Some(label), size, usage: usage | BufferUsages::COPY_DST, mapped_at_creation: false })
 }
 
-/// port: render.c r_init (+ ui.lisp's r_font_new): the samplers, the per-frame buffers, the font atlas.
+/// port: render.c r_init (+ ui.lisp's r_font_new, the game's r_hud_atlas_new): the samplers, the per-frame buffers, the atlases.
 pub(super) fn init_gpu(mut commands: Commands, dev: Res<RenderDevice>, queue: Res<RenderQueue>, cache: Res<PipelineCache>, font: Res<FontBytes>) {
     let layouts = Layouts::new();
     let sampler = |f: FilterMode| {
@@ -121,6 +123,7 @@ pub(super) fn init_gpu(mut commands: Commands, dev: Res<RenderDevice>, queue: Re
         g_u_s: ug(&u_s),
         g_font: dev.create_bind_group("duel font", &bgl(&layouts.tex[1]), &BindGroupEntries::sequential((&font_view, &nearest))),
         _font: tex,
+        hud: HudGpu::new(&dev, &queue, &bgl(&layouts.tex[1]), &linear),
         layouts,
         draws,
         fu,

@@ -8,12 +8,14 @@
 //! `count_frames` counts the submitted frames and, through the queue's work-done callback, the finished ones (the page's
 //! `Module._frames_done()`, which run.mjs's settle waits on: index.html).
 //!
-//! Files: copy.rs (the copy pass, `Mirror`), gpu.rs (r_init, r_targets, `prepare`), frame.rs (r_frame's passes), pipes.rs (the RP_*
-//! table, r_make_pipe), meshes.rs (the mesh chunks), ui.rs (ui.lisp's font atlas), camera.rs (the camera's render graph).
+//! Files: copy.rs (the copy pass, `Mirror`), gpu.rs (r_init, r_targets, `prepare`), frame.rs (r_frame's passes), hud.rs (the paint
+//! stream's atlas, buffers and draw), pipes.rs (the RP_* table, r_make_pipe), meshes.rs (the mesh chunks), ui.rs (ui.lisp's font
+//! atlas), camera.rs (the camera's render graph).
 pub mod camera;
 mod copy;
 mod frame;
 mod gpu;
+mod hud;
 pub mod meshes;
 pub mod pipes;
 pub mod ui;

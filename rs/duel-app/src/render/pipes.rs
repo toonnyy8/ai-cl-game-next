@@ -9,7 +9,7 @@ use bevy::render::render_resource::*;
 use bevy::shader::Shader;
 use std::borrow::Cow;
 
-/// render.c's enum RP_* (slots fixed: ui.lisp RP_UI = 10, paint.lisp RP_HUD = 19 and RP_COMP_AO = 20, M3b's).
+/// render.c's enum RP_* (slots fixed: ui.lisp RP_UI = 10, paint.lisp RP_HUD = 19, paint-shapes.lisp RP_COMP_AO = 20).
 pub const RP_LIT: usize = 0;
 pub const RP_LIT_T: usize = 2;
 pub const RP_SKY: usize = 4;
@@ -25,6 +25,8 @@ pub const RP_HULL: usize = 14;
 pub const RP_FXT: usize = 16;
 pub const RP_COMP_FX: usize = 17;
 pub const RP_COMP_A: usize = 18;
+pub const RP_HUD: usize = 19;
+pub const RP_COMP_AO: usize = 20;
 pub const RP_FXT_F: usize = 21;
 pub const RP_FXT_N: usize = 22;
 pub const RP_FXT_L: usize = 23;
@@ -34,7 +36,7 @@ pub const RP_FXT_FL: usize = 26;
 pub const RP_N: usize = 27;
 
 /// The bind groups a pipeline reads (its layout). `Scene`: the draw records (0), the Frame (1 and 3); `Tex(n, nearest)`: n textures
-/// at group 2 and the post uniform P at group 3; `Ui`: the size uniform S (1) and the font atlas (2).
+/// at group 2 and the post uniform P at group 3; `Ui`: the size uniform S (1) and a font atlas (2): RP_UI's and RP_HUD's.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
     Scene,
@@ -64,8 +66,9 @@ const fn d(slot: usize, vs: &'static str, ve: &'static str, fs: &'static str, fe
 }
 
 use Kind::*;
-/// port: render.lisp RENDER-INIT (slot vs entry fs entry layout target depth blend cull) and ui.lisp UI-INIT's RP_UI.
-pub const DEFS: [Def; 25] = [
+/// port: render.lisp RENDER-INIT (slot vs entry fs entry layout target depth blend cull), ui.lisp UI-INIT's RP_UI, paint.lisp
+/// PAINT-INIT's RP_HUD and paint-shapes.lisp PAINT-SHAPES-INIT's RP_COMP_AO.
+pub const DEFS: [Def; 27] = [
     d(0, "lit.vert", "vs_main", "lit.frag", "fs_main", 0x333, 0, 1, 0, 1, Scene), // RP_LIT
     d(1, "lit.vert", "vs_main", "lit.frag", "fs_main", 0x333, 0, 1, 0, 2, Scene), // RP_LIT_CW (mirrored)
     d(2, "lit.vert", "vs_main", "lit.frag", "fs_main", 0x333, 0, 2, 1, 1, Scene), // RP_LIT_T (alpha < 1)
@@ -85,6 +88,8 @@ pub const DEFS: [Def; 25] = [
     d(16, "fx-toon.vert", "vs_fx_toon", "fx-toon.frag", "fs_fx_toon", 0x324, 0, 1, 3, 0, Scene), // RP_FXT (A2C)
     d(17, "fullscreen.vert", "vs_tri", "composite-fx.frag", "fs_comp_fx", 0, 2, 0, 0, 0, Tex(3)), // RP_COMP_FX
     d(18, "fullscreen.vert", "vs_tri", "composite.frag", "fs_comp_a", 0, 2, 0, 0, 0, Tex(3)), // RP_COMP_A
+    d(19, "hud.vert", "vs_hud", "hud.frag", "fs_hud", 0x4444, 2, 0, 1, 0, Ui), // RP_HUD (paint.lisp: the paint stream)
+    d(20, "fullscreen.vert", "vs_tri", "composite.frag", "fs_comp_a", 0, 2, 0, 4, 0, Tex(3)), // RP_COMP_AO (premultiplied over hk)
     d(21, "fx-toon.vert", "vs_fx_toon_f", "fx-toon.frag", "fs_fx_toon_f", 0x324, 0, 2, 1, 0, Scene), // RP_FXT_F
     d(22, "fx-toon.vert", "vs_fx_toon_n", "fx-toon.frag", "fs_fx_toon", 0x324, 0, 1, 3, 0, Scene), // RP_FXT_N
     d(23, "fx-toon.vert", "vs_fx_toon_l", "fx-toon.frag", "fs_fx_toon_l", 0x324, 0, 1, 0, 0, Scene), // RP_FXT_L
@@ -96,7 +101,7 @@ pub const DEFS: [Def; 25] = [
 /// The shader files (each a program: includes resolved), embedded at compile time from rs/duel-app/assets/shaders/.
 /// ponytail: embedded, not loaded at run time with hot reload (BEVY_PORT §7.1): render.lisp's own `// #include` resolution has to
 /// run on the text before Bevy sees it; a loader that resolves includes on hot reload comes when someone edits shaders live.
-pub const FILES: [(&str, &str); 26] = [
+pub const FILES: [(&str, &str); 28] = [
     ("blur.frag", include_str!("../../assets/shaders/blur.frag.wgsl")),
     ("bright.frag", include_str!("../../assets/shaders/bright.frag.wgsl")),
     ("composite.frag", include_str!("../../assets/shaders/composite.frag.wgsl")),
@@ -112,6 +117,8 @@ pub const FILES: [(&str, &str); 26] = [
     ("fx-toon-pal", include_str!("../../assets/shaders/fx-toon-pal.wgsl")),
     ("fx-toon.vert", include_str!("../../assets/shaders/fx-toon.vert.wgsl")),
     ("fx.vert", include_str!("../../assets/shaders/fx.vert.wgsl")),
+    ("hud.frag", include_str!("../../assets/shaders/hud.frag.wgsl")),
+    ("hud.vert", include_str!("../../assets/shaders/hud.vert.wgsl")),
     ("lit.frag", include_str!("../../assets/shaders/lit.frag.wgsl")),
     ("lit-io", include_str!("../../assets/shaders/lit-io.wgsl")),
     ("lit.vert", include_str!("../../assets/shaders/lit.vert.wgsl")),
@@ -277,10 +284,10 @@ mod tests {
 
     #[test]
     fn slots_are_the_enum() {
-        // every slot of render.c's enum but RP_HUD (19) and RP_COMP_AO (20), M3b's, once
+        // every slot of render.c's enum, once
         let mut s: Vec<usize> = DEFS.iter().map(|d| d.slot).collect();
         s.sort();
-        assert_eq!(s, (0..RP_N).filter(|i| *i != 19 && *i != 20).collect::<Vec<_>>());
+        assert_eq!(s, (0..RP_N).collect::<Vec<_>>());
     }
 
     #[test]
@@ -297,6 +304,7 @@ mod tests {
     fn layouts_and_blends() {
         assert_eq!(vertex_layout(0x324)[0].array_stride, 36);
         assert_eq!(vertex_layout(0x224)[0].array_stride, 32);
+        assert_eq!(vertex_layout(0x4444)[0].array_stride, 64);
         assert!(vertex_layout(0).is_empty());
         let b = blend(4).unwrap();
         assert_eq!((b.color.src_factor, b.color.dst_factor), (BlendFactor::One, BlendFactor::OneMinusSrcAlpha));

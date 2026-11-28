@@ -40,6 +40,9 @@ macro_rules! embed {
 }
 /// `hud-font/metrics.bin`: tools/sdf-bake.py's glyph table (paint.lisp PAINT-FONT-INIT reads it; outside the checksum).
 pub static HUD_METRICS: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/hud-font/metrics.bin"));
+/// `hud-font/atlas.r8`: tools/sdf-bake.py's SDF atlas, one R8 texel per byte, metrics.bin's width x height (render.c r_hud_atlas_new
+/// uploads it; outside the checksum).
+pub static HUD_ATLAS: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/hud-font/atlas.r8"));
 
 static EMBEDDED: [(&str, &[u8]); 12] = embed!(
     "bodies.json", "clips.json", "debug_ranges.json", "glyphs.json", "kits.json", "moves.json", "poses.json", "rig.json",

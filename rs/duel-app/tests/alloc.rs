@@ -1,5 +1,6 @@
 //! 0 allocations per drawn frame on the CPU half of the page's path (M3a Task 9): the driver's frame (`Game::frame`: the commands
-//! due, the loop's three calls) and the render world's CPU copy (`render::copy_frame`: the draw records into the reserved mirror),
+//! due, the loop's three calls) and the render world's CPU copy (`render::copy_frame`: the draw records into the reserved mirror,
+//! the streams' counts, the paint stream's since M3b Task 4),
 //! counted by a global allocator over a CPU fight (debug 2005) after its command frame. Not counted (they need a GPU device):
 //! `extract_frame`'s `write_buffer` calls (wgpu's staging), `duel_frame` (its pass objects and the swapchain view's `create_view`), and
 //! `count_frames`' work-done callback box (M3A_NOTES §9).
@@ -39,7 +40,7 @@ fn page_cpu_half_allocates_nothing() {
     let mut out = FrameOut::default();
     let mut mir = Mirror::default();
     g.queue_cmd(2005);
-    let (mut n, mut frames) = (0u64, 0u64);
+    let (mut n, mut frames, mut hud) = (0u64, 0u64, 0u64);
     for f in 1..=3600 {
         let a0 = count();
         assert!(g.frame(&mut out, duel_sim::flow::raw_dt(f)), "stopped: {:?}", g.stopped);
@@ -47,10 +48,12 @@ fn page_cpu_half_allocates_nothing() {
         if f > 1 {
             n += count() - a0;
             frames += 1;
+            hud += !out.hb.is_empty() as u64;
         }
     }
-    println!("page frames: {n} allocations in {frames} frames after the command frame");
+    println!("page frames: {n} allocations in {frames} frames after the command frame ({hud} with the paint stream)");
     assert!(g.m.match_tick > 0, "the fight ran");
+    assert!(hud > 0, "the copy counted the paint stream (M3b Task 4)");
     assert_eq!(n, 0);
 }
 

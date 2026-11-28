@@ -1,5 +1,6 @@
-//! port: render.c r_frame's passes (the copy pass is copy.rs's): the scene, the flame layer, the bloom, the composite and the UI,
-//! encoded in render.c's order by `duel_frame`, the one system of the camera's render-graph schedule (`DuelGraph`).
+//! port: render.c r_frame's passes (the copy pass is copy.rs's): the scene, the flame layer, the bloom, the composite (over the paint
+//! stream's back layer), the UI and the paint stream, encoded in render.c's order by `duel_frame`, the one system of the camera's
+//! render-graph schedule (`DuelGraph`).
 use super::copy::Mirror;
 use super::gpu::Gpu;
 use super::pipes::*;
@@ -221,16 +222,21 @@ pub(super) fn duel_frame(view: ViewQuery<&ViewTarget>, gpu: Option<Res<Gpu>>, mi
     let cut = if cut_on { [(p[25] - 0.5 * p[6]) / wh, (p[26] - 0.5 * wh) / wh, p[27], p[29] / wh] } else { [0.0, 0.0, 0.0, -1.0] };
     let strength = if bloom { p[2] } else { 0.0 };
 
-    // composite to the swapchain, then the UI on top in the same pass (the paint stream hb / hk: M3b)
+    // composite to the swapchain, then the UI and the paint stream on top in the same pass; with a back layer (hk: a transparent
+    // scene only, copy.rs), it is drawn first into the cleared swapchain and the scene goes premultiplied over it (RP_COMP_AO)
+    let (nhb, nhk) = (mir.nhb, mir.nhk);
     let (pipe, u): (usize, [f32; 20]) = if p[11] != 0.0 && p[22] == 0.0 {
         let u = [strength, p[3], p[8], shear, p[11], p[12], p[13], p[14], p[15], p[16], p[17], p[21], p[18], p[19], p[20], 0.0, cut[0], cut[1], cut[2], cut[3]];
         (RP_COMP_FX, u)
     } else {
         let mut u = [0.0; 20];
         u[..8].copy_from_slice(&[strength, p[3], p[8], shear, cut[0], cut[1], cut[2], cut[3]]);
-        (if p[22] != 0.0 { RP_COMP_A } else { RP_COMP }, u)
+        (if nhk > 0 { RP_COMP_AO } else if p[22] != 0.0 { RP_COMP_A } else { RP_COMP }, u)
     };
     queue.write_buffer(&g.u_comp, 0, bytemuck::cast_slice(&u));
+    if nui > 0 || nhb > 0 || nhk > 0 {
+        queue.write_buffer(&g.u_s, 0, bytemuck::cast_slice(&[p[6], p[7], 0.0, 0.0]));
+    }
     let mut rp = enc.begin_render_pass(&RenderPassDescriptor {
         label: Some("duel composite"),
         color_attachments: &[color(&swap_view, None, CLEAR0, StoreOp::Store)],
@@ -239,6 +245,9 @@ pub(super) fn duel_frame(view: ViewQuery<&ViewTarget>, gpu: Option<Res<Gpu>>, mi
         occlusion_query_set: None,
         multiview_mask: None,
     });
+    if nhk > 0 {
+        g.hud.draw(&mut rp, pipes[RP_HUD].unwrap(), &g.g_empty, &g.g_u_s, true, nhk);
+    }
     rp.set_pipeline(pipes[pipe].unwrap());
     rp.set_bind_group(0, &*g.g_empty, &[]);
     rp.set_bind_group(1, &*g.g_empty, &[]);
@@ -246,13 +255,15 @@ pub(super) fn duel_frame(view: ViewQuery<&ViewTarget>, gpu: Option<Res<Gpu>>, mi
     rp.set_bind_group(3, &*g.g_u_comp, &[]);
     rp.draw(0..3, 0..1);
     if nui > 0 {
-        queue.write_buffer(&g.u_s, 0, bytemuck::cast_slice(&[p[6], p[7], 0.0, 0.0]));
         rp.set_pipeline(pipes[RP_UI].unwrap());
         rp.set_bind_group(1, &*g.g_u_s, &[]);
         rp.set_bind_group(2, &*g.g_font, &[]);
         rp.set_bind_group(3, &*g.g_empty, &[]);
         rp.set_vertex_buffer(0, (*g.ui).slice(..));
         rp.draw(0..nui, 0..1);
+    }
+    if nhb > 0 {
+        g.hud.draw(&mut rp, pipes[RP_HUD].unwrap(), &g.g_empty, &g.g_u_s, false, nhb);
     }
     drop(rp);
     DREW.store(true, Relaxed);
