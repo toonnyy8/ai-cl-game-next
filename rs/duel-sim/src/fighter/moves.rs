@@ -350,6 +350,21 @@ pub fn main_phase_step(m: &mut Match, e: Entity, id: MoveId) {
     }
 }
 
+/// port: fighter.lisp PULL-OPP-TO: ATT's opponent dragged toward him to D metres over FRAMES (his slide replaced, SET-SLIDE), with
+/// the chain's snap; T when he was farther than D.
+pub fn pull_opp_to(m: &mut Match, att: Entity, d: f32, frames: i64) -> bool {
+    let v = opp_of(m, att);
+    let (p, q) = (pos_of(m, att), pos_of(m, v));
+    let (dx, dz) = (p[0] - q[0], p[2] - q[2]);
+    let dist = crate::math::hypot(dx, dz);
+    if dist > d {
+        set_slide(m, v, dist - d, frames, dx, dz);
+        m.emit(Event::Sfx { key: "chain-snap", e: att }); // look: emit :sfx :chain-snap
+        return true;
+    }
+    false
+}
+
 /// port: PUSH-APART: push B DIST metres away from A over FRAMES; what the arena's edge leaves no room for pushes A back. (B's, A's).
 pub fn push_apart(m: &mut Match, a: Entity, b: Entity, dist: f32, frames: i64) -> (f32, f32) {
     let (p, q) = (pos_of(m, a), pos_of(m, b));

@@ -77,7 +77,7 @@ fn cine_draw(c: CineName, cf: i64, a: Entity, v: Entity, m: &mut Match) {
 }
 
 /// His registration (`kit::REGISTRY`).
-pub const REG: Reg = Reg {
+pub static REG: Reg = Reg {
     character: Character::Kenpachi,
     hooks: form_hooks,
     move_hooks: &MOVE_HOOKS,

@@ -99,9 +99,9 @@ fn kit<'d>(d: &'d Data, c: &str, f: &str) -> &'d duel_data::Kit {
 fn kit_sp_costs() {
     use duel_sim::kit::*;
     let d = Data::embedded();
-    // line 125: every NS / AS segment but a Kikon strike has a single-float cost, everything else none (Kenpachi / Ichigo kits;
-    // the Hisagi rows of *sp-table* are M4)
-    for c in ["kenpachi", "ichigo"] {
+    // line 125: every NS / AS segment but a Kikon strike has a single-float cost, everything else none (Kenpachi / Ichigo / Hisagi
+    // kits; Yamamoto's rows of *sp-table* are M4b)
+    for c in ["kenpachi", "ichigo", "hisagi"] {
         for k in d.kits.kits[c].values() {
             let by_id = |n: &str| d.moves.iter().find(|m| m.id == n);
             let strikes: Vec<&str> = k.cls.keys().filter_map(|n| by_id(n)?.params.kikon_strike.as_deref()).collect();
@@ -148,4 +148,35 @@ fn hit_px_sp_scale() {
     // lines 81-82 (line 78's row with 0.6d0 is a double: the sim's only caller passes singles)
     assert!(ap(duel_sim::rules::hit_px(k, 1.0, 0.0, 1.0, 0.5), 0.5));
     assert!(ap(duel_sim::rules::hit_px(k, 1.3, 0.0, 1.0, sp_scale(30.0, 60.0)), 1.3 * 0.75));
+}
+
+/// sp.lisp 114, 116, 119, 122: DUEL_SP §4's table from the kits' real move data (SP-KIT-COSTS: each route's cost the sum of its segments'
+/// KIT-SP-COST), every pointer pinned, the kit's :sp-cost-mult the doc's; the Kenpachi, Ichigo and Hisagi rows (Yamamoto's: M4b).
+#[test]
+fn sp_table() {
+    use duel_sim::kit::*;
+    let d = Data::embedded();
+    type Row<'a> = (&'a str, &'a str, f32, &'a [i32], &'a [i32]);
+    let table: [Row; 9] = [
+        ("kenpachi", "base", 0.76, &[55, 55, 60], &[25, 50, 75]),
+        ("kenpachi", "nozarashi", 0.68, &[100, 120], &[85, 110, 25, 25, 60, 60, 25]),
+        ("kenpachi", "bankai", 0.71, &[90], &[30, 55, 75, 95, 60]),
+        ("kenpachi", "bankai-2", 0.51, &[85], &[30, 50, 70, 90, 60]),
+        ("ichigo", "base", 1.0, &[85, 80, 70], &[20, 45, 90]),
+        ("ichigo", "kessa", 1.0, &[75, 80, 30], &[20, 45, 80]),
+        ("hisagi", "base", 1.0, &[75, 75, 25], &[25, 45, 80]),
+        ("hisagi", "bankai", 1.0, &[40, 80], &[15, 55, 35]),
+        ("hisagi", "bankai-bind", 1.0, &[65, 80], &[20, 50, 70]),
+    ];
+    for (c, f, mult, ns, as_) in table {
+        let k = kit(&d, c, f);
+        let route = |first: &str| -> f32 { core_segments(&d, first).iter().map(|n| kit_sp_cost(k, kit_move(&d, k, n)).unwrap_or(0.0)).sum() };
+        assert!((k.core.sp_cost_mult.unwrap_or(1.0) - mult).abs() < 1e-3, "{c} {f} mult"); // 114
+        for (want, have) in [(ns, k.core.ns.iter().map(|n| route(n)).collect::<Vec<_>>()), (as_, k.core.as_segs.iter().map(|n| route(n)).collect())] {
+            assert_eq!(want.len(), have.len(), "{c} {f}"); // 116
+            for (w, h) in want.iter().zip(&have) {
+                assert_eq!(*w as f32, *h, "SP-TABLE MISMATCH {c} {f}"); // 119 / 122
+            }
+        }
+    }
 }

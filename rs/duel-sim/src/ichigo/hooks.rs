@@ -8,7 +8,7 @@ use crate::fighter::{
     callout, fighter, fighter_mut, id_of, kit_command_ok_p, kit_of, mv, opp_of, pos_of, set_slide, side_name, start_move,
     turn_to_opp, yaw_of,
 };
-use crate::math::{dir_yaw, hypot};
+use crate::math::dir_yaw;
 use crate::rules::{contact_of, Res};
 use crate::state::Match;
 use crate::vpad::Mod;
@@ -18,19 +18,7 @@ pub fn move_param(m: &Match, e: Entity) -> &'static duel_data::moves::Params {
     &mv(m, fighter(m, e).mv.expect("a hook's move")).params
 }
 
-/// port: PULL-OPP-TO: ATT's opponent dragged toward him to D metres over FRAMES (his slide replaced); T when he was farther.
-pub fn pull_opp_to(m: &mut Match, att: Entity, d: f32, frames: i64) -> bool {
-    let v = opp_of(m, att);
-    let (p, q) = (pos_of(m, att), pos_of(m, v));
-    let (dx, dz) = (p[0] - q[0], p[2] - q[2]);
-    let dist = hypot(dx, dz);
-    if dist > d {
-        set_slide(m, v, dist - d, frames, dx, dz);
-        m.emit(crate::look::Event::Sfx { key: "chain-snap", e: att }); // look: emit :sfx :chain-snap
-        return true;
-    }
-    false
-}
+pub use crate::fighter::pull_opp_to; // (fighter.lisp's since REFACTOR_2026-11 R11)
 
 /// port: GG-SPEND!: E spends N of the guard gauge (the regen waits again; never guardless by it).
 fn gg_spend(m: &mut Match, e: Entity, n: f32) {

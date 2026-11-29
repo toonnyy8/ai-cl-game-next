@@ -30,7 +30,6 @@ trace reaches today. Fix each before the milestone that reaches it.
 
 | Where | Lisp | Port | Reached by |
 |---|---|---|---|
-| `kit::find_move` | FIND-MOVE returns the registry's move (`*moves*`) | the first name match in moves.json: the kit's copy (KE-Z-N2A hs 10 vs the registry's 8); 7 Yamamoto names have a `var/` entry first | M4 (Hisagi / Yamamoto); no M1 caller differs |
 | `ken/hooks.rs` `as_pick`'s `nth_as` | `(nth i as)` past the end is NIL, so the pointer's default AS | `expect` panics | a kit with a short `:as` (none) |
 | `ichigo/clones.rs` `flag_sym` | an echo window keeps any flag (a keyword) | panics on a flag outside its 19 | a new window flag |
 | `combat.rs` `HwRef::Perfect` | `*perfect-hw*` built once at load | read from the knobs live | a debug command changing knobs mid-run |

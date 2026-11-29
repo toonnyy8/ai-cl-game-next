@@ -31,7 +31,10 @@ pub fn apply_event(m: &mut Match, srch: &mut Search, words: &[String]) -> Result
             let (e, f) = (side(m, 1)?, Form::from_name(&kw(2)?).ok_or(format!("E {}: no form", words.join(" ")))?);
             debug::force_form(m, e, f)
         }
-        "hisagi-reset" => duel_sim::unported!(m, "hisagi-reset", Ok(())), // (Hisagi's: M4)
+        "hisagi-reset" => {
+            let e = side(m, 1)?;
+            duel_sim::hisagi::hooks::reset(m, e) // (HS-RESET)
+        }
         "vs-start" => {
             let dif = duel_sim::components::Difficulty::from_name(&kw(3)?).ok_or(format!("E {}: no difficulty", words.join(" ")))?;
             debug::vs_start(m, srch, ch(1)?, ch(2)?, dif, val(4)?.int()?)

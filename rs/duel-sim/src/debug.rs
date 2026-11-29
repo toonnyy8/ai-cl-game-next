@@ -91,6 +91,7 @@ pub fn debug_command(m: &mut Match, s: &mut Search, c: i64) {
         2508 => lhud_p2_form(m),
         2513 => m.time.slowmo(m.knobs.core_clash_slowmo_scale, 3.0, false),
         84000 | 84001 | 84004 | 84005 => ken_core_scene(m, s, c),
+        83000..=83999 => crate::hisagi::debug::hisagi_debug(m, s, c),
         // ponytail: leaked once per run, on the path that stops it
         _ => crate::unported!(m, Box::leak(format!("debug {c}").into_boxed_str())),
     }
@@ -164,18 +165,19 @@ fn string_test(m: &mut Match, s: &mut Search, k: usize) {
     place(m, 2.2);
 }
 
-/// port: debug.lisp FORCE-CMD — kit command CMD (`sp1`, `sp2`, `sig`, `breaker`) on E now, whatever the gauges say: E idle, then
-/// TRY-COMMAND with the button of `'(:sp1 :flash :sp2 :sig :sig :sig :breaker :breaker)`. (A form whose command maps to no move starts
-/// nothing: the Shikai's `sp1`, NIL in its :commands.)
-fn force_cmd(m: &mut Match, e: Entity, cmd: &'static str) {
+/// port: debug.lisp FORCE-CMD — kit command CMD (`q`, `f`, `sp1`, `sp2`, `sig`, `breaker`) on E now, whatever the gauges say: E idle,
+/// then TRY-COMMAND with the button of `'(:sp1 :flash :sp2 :sig :sig :sig :breaker :breaker)` (GETF: none for `q` / `f`). (A form whose
+/// command maps to no move starts nothing: the Shikai's `sp1`, NIL in its :commands.)
+pub(crate) fn force_cmd(m: &mut Match, e: Entity, cmd: &'static str) {
     use crate::components::Button;
     let button = match cmd {
-        "sp1" => Button::Flash,
-        "breaker" => Button::Breaker,
-        _ => Button::Sig, // (:sp2 :sig, :sig :sig)
+        "sp1" => Some(Button::Flash),
+        "sp2" | "sig" => Some(Button::Sig),
+        "breaker" => Some(Button::Breaker),
+        _ => None,
     };
     crate::fighter::to_idle(m, e, 0.0);
-    crate::fighter::try_kit_command(m, e, cmd, Some(button));
+    crate::fighter::try_kit_command(m, e, cmd, button);
 }
 
 /// port: debug.lisp FORCE-SPECIAL (2300+k) — Kenpachi's scenes (P1 Kenpachi vs an idle Ichigo, CPUs off): 5 his Shikai 7 m out told
@@ -489,7 +491,7 @@ fn ken_core_cine(m: &mut Match, s: &mut Search, c: i64) {
 }
 
 /// `(setf (brain-off (brain e)) off)` when E has a brain.
-fn brain_off(m: &mut Match, e: Entity, off: bool) {
+pub(crate) fn brain_off(m: &mut Match, e: Entity, off: bool) {
     if let Some(b) = m.fighter.get_mut(e).and_then(|f| f.brain.as_mut()) {
         b.off = off;
     }
@@ -608,7 +610,8 @@ impl LispValue {
 
 /// port: TR-APPLY-EVENT's `set`: SIDE None = a global (`*TR-GLOBALS*`), else that side's field (`*TR-SIDE-FIELDS*`), NAME as the
 /// trace prints it (upper case). A value of a type the slot never holds is an error (only Reishi takes an integer or a float: the
-/// trials' `:p2-reishi` writes `(f32 x)` into the fixnum slot), and so is a name outside those lists. `hss-*`: Hisagi's (M4).
+/// trials' `:p2-reishi` writes `(f32 x)` into the fixnum slot), and so is a name outside those lists. `HSS-*`: Hisagi's bind flags
+/// (`(hs e)` attaches his HSS).
 pub fn set_field(m: &mut Match, side: Option<usize>, name: &str, v: &LispValue) -> Result<(), String> {
     let Some(k) = side else {
         match name {
@@ -621,8 +624,15 @@ pub fn set_field(m: &mut Match, side: Option<usize>, name: &str, v: &LispValue) 
         return Ok(());
     };
     let e = if k == 0 { m.p1 } else { m.p2 };
-    if matches!(name, "HSS-BOUND" | "HSS-BIND-ARM" | "HSS-UNBIND") {
-        crate::unported!(m, "hss-* (E set)", Ok(()))
+    if let Some(slot) = name.strip_prefix("HSS-") {
+        let st = crate::hisagi::state::hs(m, e);
+        match slot {
+            "BOUND" => st.bound = v.bool()?,
+            "BIND-ARM" => st.bind_arm = v.bool()?,
+            "UNBIND" => st.unbind = v.bool()?,
+            _ => return Err(format!("set: no field {name}")),
+        }
+        return Ok(());
     }
     if let Some(slot) = name.strip_prefix("GAUGES-") {
         let g = m.gauges.get_mut(e).ok_or("set: no gauges")?;
@@ -898,6 +908,7 @@ mod tests {
         set_field(&mut m, None, "SIM-RND-STATE", &LispValue::Int(1779033703)).unwrap();
         assert_eq!((m.fighter.get(m.p2).unwrap().state, m.rng.state()), (State::Guard, 1779033703));
         assert_eq!(set_field(&mut m, Some(0), "HSS-BOUND", &LispValue::T), Ok(()));
-        assert_eq!(m.unported, Some("hss-* (E set)"));
+        assert!(m.hss.get(m.p1).unwrap().bound && m.unported.is_none()); // (Hisagi's bind flags: M4a Task 3)
+        assert!(set_field(&mut m, Some(0), "HSS-NOPE", &LispValue::T).is_err());
     }
 }

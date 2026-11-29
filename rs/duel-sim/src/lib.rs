@@ -13,6 +13,7 @@ pub mod debug;
 pub mod fighter;
 pub mod gauges;
 pub mod hazards;
+pub mod hisagi;
 pub mod gate;
 pub mod sp;
 pub mod ecs;

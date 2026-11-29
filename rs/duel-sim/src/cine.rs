@@ -17,6 +17,7 @@ pub enum CineName {
     // (a registered kit's cinematic: its own id type; every reader goes through `kit::Reg.cines`)
     Ken(crate::ken::cine::KenCine),
     Ichigo(crate::ichigo::cine::IcCine),
+    Hisagi(crate::hisagi::cine::HsCine),
 }
 
 impl CineName {

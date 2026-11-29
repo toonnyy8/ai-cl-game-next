@@ -58,16 +58,17 @@ fn awaken_command_without_p() {
     m.gauges.get_mut(a).unwrap().awaken = 0.0;
     assert!(!try_command(&mut m, a, Cmd::Awaken, None)); // 136
     assert_eq!(m.unported, None);
-    // the branch it skips: a form with a :p hook (sim.lisp's test binder; Hisagi's bind throw), here a kit not registered yet: its stub
-    // stops `unported!` with the symbol (a registered kit's table must match its data: `kit::check_hooks`)
+    // the branch it skips: a form with a :p hook (sim.lisp's test binder; Hisagi's bind throw), here a kit not registered yet
+    // (Yamamoto's, M4b; Hisagi's is registered since M4a Task 3): its stub stops `unported!` with the symbol (a registered kit's table
+    // must match its data: `kit::check_hooks`)
     let mut d = Data::embedded();
-    d.kits.kits.get_mut("hisagi").unwrap().get_mut("base").unwrap().hooks.insert("p".into(), "HS-TEST-P".into());
+    d.kits.kits.get_mut("yamamoto").unwrap().get_mut("base").unwrap().hooks.insert("p".into(), "YAMA-TEST-P".into());
     let mut m = Match::new(Box::leak(Box::new(d)));
-    m.picks = [Character::Hisagi, Character::Kenpachi];
+    m.picks = [Character::Yamamoto, Character::Kenpachi];
     duel_sim::flow::spawn_pair(&mut m, true, true);
     let a = m.p1;
     assert!(!try_command(&mut m, a, Cmd::Awaken, None));
-    assert_eq!(m.unported, Some("HS-TEST-P"));
+    assert_eq!(m.unported, Some("YAMA-TEST-P"));
 }
 
 /// sim.lisp 176, 178, 180: the Kikon lock holds while the rusher's follow-up is coming.
@@ -209,7 +210,8 @@ fn kikon_reel_cancel() {
 
 /// sim.lisp 210-212, 221, 230, 234: CORE-NOHIT!'s :cancel counts as landed for both (the defender only inside his classed window);
 /// it opens the exchange on both; a same-class tie bounces both after landing. (sim.lisp stubs CORE-CLASH! / CORE-BOUNCE!; here they
-/// run: Hisagi's :clash hook is M4, so `unported` is set and ignored; the bounce shows as both idle.)
+/// run: Hisagi's :clash hook, HS-CLASH in his ranged mode, turns his cancel unlock on (§29: `kin`, its tick), nothing unported; the
+/// bounce shows as both idle.)
 #[test]
 fn cancel_lands_for_both() {
     use duel_sim::components::{Cls, Form, KitId};
@@ -239,6 +241,8 @@ fn cancel_lands_for_both() {
     assert!(fb.contact == Some(Contact::Hit) && fb.land_sf == fj1 && fj1 > 5); // 211
     assert!(fa.state == State::Move && fb.state == State::Move); // 212 (cross-class: no bounce)
     assert!(fa.xch >= 0 && fa.xch == fb.xch); // 221 (222-226: hoho_refused_in_an_exchange)
+    let st = m.hss.get(b).expect("HS-CLASH attached his HSS");
+    assert!(st.kin && st.kin_t == m.match_tick && m.unported.is_none()); // (his :clash, M4a Task 3)
     let sa = { let mvd = mv(&m, j1); (mvd.s + mvd.a) as i64 };
     put(&mut m, a, ns, Cls::Ns, fns);
     put(&mut m, b, j1, Cls::Na, sa); // (he is in his recovery: no cancel for him)
