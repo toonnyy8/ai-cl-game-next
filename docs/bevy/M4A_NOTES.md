@@ -619,3 +619,26 @@ his clips' addresses, sorted at load.
   (Yamamoto's `ya-cane`, M4b) is still reported as not ported.
 - Hisagi's `hs-sealed` (70 frames): battle-2041 (Hisagi P1), battle-2012 (P2), battle-2018, battle-2004 and portrait-2041 equal on every array `--exact` over frames
   0-300 (the intro whole), 0 allocations; the run stops at frame 301 on `style HISAGI-OWN-STYLE` (his CPU, Task 5).
+
+### 7.6 The merged gate, part 2 (Task 5 merged): the battles and Step 5
+
+- **Up to his first own cinematic**, `--exact`, every array, sound bit for bit, 0 allocations: battle-2004 (frames 0-4541: 361 keyed,
+  16.7 M floats), battle-2012 (0-7507: 361), battle-2018 (0-6129: 404, Ichigo's IC-HEAVY-KIKON-CINE window 3251-3461 included),
+  battle-2041 (0-4945: 361), and portrait-2041 whole (61 frames, 0-1800). The keyed battle frames there are the intro and the Shikai
+  fight (every 10th frame to 3600, CPU vs CPU with his CPU); no drift was found in draw/hisagi/.
+- **Past his first own cinematic nothing compares yet**: `duel-tools draw --skip A-B` (new, repeatable: those keyed frames replayed, not
+  compared) over each HS-KARE / HS-KARI / HS-AWAKEN / HS-KAGI-GARI / HS-KUSARI-AME window still fails on the first keyed frame after
+  it (battle-2004 4722, -2012 7688, -2018 6298, -2041 5096): the sound's pitch jitter and voice ids (`id 9280` against the key's 9763:
+  the window's ~480 sound ids the key played) and the camera / fx state differ, because the windows' looks (AT / DURING sounds,
+  shots, effects) are Task 8's. So the Bankai in a match (the lashes, the bundle, the noose on a hit) and HS-TIP-FX's `:tip` / `:hs-tip`
+  are first keyed after Task 8; the Bankai idle / bind looks are keyed by quiet-83010 / -83012, deck-83010 and hud-hs (§7.4).
+- The full runs' "allocs 4-5" before a window's mismatch are the tool's own: the failing frame's `format!` of the mismatch message
+  (traced with a backtrace on the counting allocator, not committed); every frame before it, 0.
+- Step 5: duel-app `tests/alloc.rs` `hisagi_frames_allocate_nothing`: debug 83015 (a Hisagi mirror, CPU vs CPU, both awakened)
+  through `Game::frame` + `copy_frame`, 600 frames after a 300-frame warm-up: 0 allocations.
+- A Kenpachi vs Hisagi match no longer stops (his intro, draw and CPU all ported), so duel-app `tests/game.rs`
+  `unported_surfaces_on_page` and `tools/port/page-log-check.sh` row 2 take Yamamoto (`?p2=yamamoto`, M4b) as the pick that stops:
+  `stopped: unported a kit's :intro-weapon or weapon whose meshes are not built (Yamamoto's cane: M4b)`, logged once, the page draws on.
+- Old gates: draw --exact 60 of 61 (cine-ic-kessa-getsuga 2.05e-7), 0 allocations; page-smoke 13/13 (startup heap 105.4-109.7 MB
+  across its rows, under the 113.3 gate); page-log-check rows 1-9; cargo test --release --workspace 416 / 0 / 3; clippy 0 (also
+  --release, wasm32).

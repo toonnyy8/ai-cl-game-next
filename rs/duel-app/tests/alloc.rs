@@ -440,3 +440,35 @@ fn page_bridge_and_pads_allocate_nothing() {
     assert!(g.sc.pads == 1 && g.m.match_tick > 1000 && moves > 100 && (35..45).contains(&paused), "the pad played: moves, Start's pause");
     assert_eq!(n, 0);
 }
+
+/// M4a Task 7: Hisagi's looks on the page's path. A Hisagi mirror (debug 83015: CPU vs CPU, both awakened, the Bankai's ranged mode:
+/// the orbs, the curtains on the carousel, the lashes, the neck bundles, a bind's noose when one lands) drawn through `Game::frame`
+/// and `copy_frame` for 600 frames after a 300-frame warm-up allocates nothing.
+#[test]
+fn hisagi_frames_allocate_nothing() {
+    let data: &'static Data = Box::leak(Box::new(Data::embedded()));
+    let inputs = SceneInputs { width: 640, height: 360, density: 1.0, msaa: 4, render_scale: 1.0, pixel_lights: 8, coarse: false, scene_scale_cap: 1.0, safe_top: 0.0, safe_bottom: 0.0 };
+    let mut g = Game::new(data, inputs);
+    let mut out = FrameOut::default();
+    let mut mir = Mirror::default();
+    g.queue_cmd(83015);
+    let (mut n, mut frames, mut fxa) = (0u64, 0u64, 0usize);
+    for f in 1..=900 {
+        let a0 = count();
+        assert!(g.frame(&mut out, duel_sim::flow::raw_dt(f)), "stopped: {:?}", g.stopped);
+        copy_frame(&out, &mut mir);
+        if f == 1 {
+            g.m.log_on = false;
+            g.m.log.clear();
+        }
+        if f > 300 {
+            n += count() - a0;
+            frames += 1;
+            fxa = fxa.max(out.fxa.len());
+        }
+    }
+    println!("hisagi frames: {n} allocations in {frames} frames after the warm-up (the busiest fxa: {fxa} floats)");
+    assert!(g.m.match_tick > 600, "the mirror ran");
+    assert!(fxa > 40_000, "both Bankai curtains drew (one alone: about 32 000 fxa floats a frame, quiet-83010)");
+    assert_eq!(n, 0);
+}
