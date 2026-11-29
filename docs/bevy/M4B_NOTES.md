@@ -818,3 +818,43 @@ after a 300-frame warm-up from there: 0 allocations, both in the Bankai all 600 
 - Not ported, unreachable by any keyed path: yama-vfx.lisp's wrappers no live code calls (VFX-BLADE-EMBERS, -FIREBALL, -FIRE-CONE,
   -KYOKU-SLIT, -NISHI, -PARRY-UP, -GARB-FLARE, -SKELETON-DUST, -NADEGIRI); their stamps (17-22, 27, 29) and the old line cuts (:enjo
   :kyoku :south :kyokko, only debug 2328's consing rows, not ported) are ported but unkeyed. VFX-TENCHI-SLASH (UI) is Task 7's.
+
+### 6.8 Fix round 1 (the review's Important 1, the lead's Important 2)
+
+**The look constants (Global Constraint "data, never retyped").** yama-look.lisp's defconstants that copy a sim number are read from the
+data in `draw::yama::Knobs` (no extraction needed: every source is in tuning.json / moves.json already, the checksum unchanged):
+
+| constant | the port reads | art.lisp's check (now `tests/art.rs` `art_lisp_yamamoto_look_constants`) |
+|---|---|---|
+| +YA-WAVE-HALF+ 0.5 (spiral, lance, tornado, footprints) | `*wave-box*`'s second | = it |
+| +YA-SPIRAL-SPEED+ 14 / +YA-TORNADO-SPEED+ 10 | NS1a's / NS1c's :speed | = both forms' :speed |
+| +YA-DOME-NEAR+ 0 / -FAR+ 3, +YA-ARENA-IN+ 14.5 (YAMA-RING-CLOSE) | 爆炎 NS2b's :near / :far, `*arena-radius*` - 0.5 | = them |
+| +YA-RING-BAND+ 0.25 (the ring, the ring closing, footprints) | `*ya-ring-band*` | = it |
+| +YA-COL-DELAY+ 13 (the column's tell) | NS1b's :delay | = both forms' |
+| +YA-FIRE-H+ 2.4 (the column, ENNETSU) | `*ya-fire-h*` | = it |
+| +YA-TOWER-AHEAD+ / -H+ / -L2+, +YA-GARB-S1+ / S2+ | `*ya-tower-ahead*`, `*ya-tower-h*`, `*ya-tower-l2*`, `*ya-garb-size*` | = them; %YA-TOWER-HGT = the sim's YA-TOWER-HEIGHT (NSc's cut test) |
+| +YA-TOWER-RAISE2+ 114 | `*ya-tower-stand*` + NSb's (total - S) | = 114 |
+| YA-STANCE-TIER's cap 25 | `*ya-heat-ns*` | = 25 |
+
+The look's own literals (the Lisp writes them in the look code, no sim number exists) stay and are pinned by the same tests: the cone's
++YA-CONE-R1/R2+ / -SC1/SC2+ (art.lisp's x0.75 relations), +YA-TOWER-CUT+ 11 (NSc's cut by FK, `art_lisp_yamamoto_nsc_cut`), +YA-GARB-H+
+1.815 (1.1 x his hurt height, to 1e-6), YA-HEAT-TIER's 24.99 / 0.001 (the tier list 0 1 2 2 2), YAMA-SK-MOVES' reaches 2.4 / 3.2 / 1.6
+(= the moves' :reach). The others have no sim counterpart and art.lisp checks none: +YA-AS4-LIFE+ 66, +YA-BAND-AHEAD+ 1.9, +YA-CUT-SLIDE+ /
+-OPEN+ / -TILT+, and the looks' inline literals (heights, widths, seeds).
+
+**art.lisp's Yamamoto look checks** (Task 5's carry, M4B_NOTES §5.2), in `rs/duel-look/tests/art.rs`, with the Lisp's predicates:
+`art_lisp_yamamoto_flame_edge` (lines 146-163: 西's flame edge over the 13 charged swings, ±0.15 m), `_bankai_casts` (164-187, 11 rows),
+`_nsc_cut` (188-208, both levels), `_head_top` (209-215, 0.03 m), `_as4_frames_and_links` (216-231), `_shikai_casts_and_clips` (293-342:
+the Shikai's 20 casts, stance 3's loop, 19 + 5 clip-frame checks, 爆炎 NS2b / ENNETSU's casts and link), `_root_turns` (343-348, 45 deg),
+`_look_constants` (376-413). The source walk (349-374) has no Rust twin: a look takes `&Match`, so it cannot write heat, YSS or a hazard.
+
+**His hazard looks through the registry.** `kits::LOOKS` gains `Look::HzLook(HzLookFn)` rows for every kit's hazard look (Kenpachi's 3,
+Ichigo's 10, Yamamoto's 15) and `kits::hz_look(sym)`; HAZARD-DRAW (`fx/hazard.rs`) calls only that, and `HzBodies` moved from
+draw/ichigo.rs to fx/hazard.rs. The kit functions are in their modules (`draw::ken::hz_*`, `draw::ichigo::hz_*`, `draw::yama::hz_*`;
+Kenpachi's and Ichigo's drawings stay in fx/hazard.rs, called from there). `tests/kits.rs` `no_kit_arm_in_generic_looks` now covers
+fx/hazard.rs (a `crate::draw::yama::` line appended to it makes the test fail: checked, reverted).
+
+Fix round 1's runs: `cargo test -p duel-look --test art --test kits` 20 + 1 passed (8 new); the 15 Yamamoto scenes whole and the seven
+battle prefixes `--exact` again equal, 0 allocations; the 95 old scenes 94 exact (cine-ic-kessa-getsuga 3.73e-9, as before); `cargo test
+--release --workspace` 468 passed, 1 failed (`unported_surfaces_on_page`, §6.7), 3 ignored; clippy 0 (also --release, the four crates on
+wasm32).

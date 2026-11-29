@@ -502,13 +502,8 @@ pub fn aura_kessa(c: &mut Ctx, w: &mut AuraWorld, x: f32, z: f32, k: f32, dt: f3
 
 // ---------------------------------------------------------------- the hazards' posed-body looks (HAZARD-DRAW: (fn hazard rdt))
 
-/// What the clone / echo / flare looks reach besides the frame: the fighters' models (the flare reads its owner's joints), the
-/// fighters' draw state (the mesh ids, knobs, the clone poses, `*toon-body*`'s lane), the data.
-pub struct HzBodies<'a, 'd> {
-    pub models: &'a [Model<'d>],
-    pub fl: &'a mut super::fighter::FighterLooks<'d>,
-    pub data: &'d Data,
-}
+use crate::fx::hazard::{burst_look, ic_wave_k, renzan_look, vfx_ic_crescent, zanzo_look, HzBodies};
+use duel_sim::components::{Hazard, HzData};
 
 /// port: ichigo-look.lisp IC-MIST — grey-black mist rising off a phantom at (X Z): six soft wisps climbing past its head.
 fn ic_mist(c: &mut Ctx, x: f32, z: f32, alpha: f32, seed: f32) {
@@ -690,4 +685,93 @@ pub fn deck(ui: &mut Vec<f32>, m: &Match, e: Entity, cx: f32, cy: f32, d: f32) {
         let c = if i < n { [0.82, 0.06, 0.11, 1.0] } else { [0.3, 0.3, 0.32, 0.6] };
         crate::canvas::ui_rect(ui, x - 3.0 * d, y - 3.0 * d, 6.0 * d, 6.0 * d, c);
     }
+}
+
+// ---------------------------------------------------------------- his hazard looks, as `kits::LOOKS` binds them (`kits::HzLookFn`)
+
+/// Is the hazard's owner a live fighter in KESSA (the waves' look)?
+fn owner_kessa(m: &Match, hz: &Hazard) -> (Option<Entity>, bool) {
+    let owner = (m.ents.alive(hz.owner) && m.fighter.get(hz.owner).is_some()).then_some(hz.owner);
+    (owner, owner.is_some_and(|o| duel_sim::fighter::kit_of(m, o).form == "kessa"))
+}
+
+/// port: ichigo-look.lisp ICHIGO-GETSUGA-LOOK.
+pub fn hz_getsuga(c: &mut Ctx, _w: &mut HzBodies, _m: &Match, hz: &Hazard, _pos: &dyn Fn(Entity) -> [f32; 3], _rdt: f32) -> Option<&'static str> {
+    if hz.delay <= 0 {
+        vfx_ic_crescent(c, hz.x, 1.2, hz.z, hz.yaw, 2.0 * hz.size, ic_wave_k(hz), 0.9, 3);
+    }
+    None
+}
+
+/// port: ichigo-look.lisp ICHIGO-JUJI-LOOK.
+pub fn hz_juji(c: &mut Ctx, _w: &mut HzBodies, m: &Match, hz: &Hazard, _pos: &dyn Fn(Entity) -> [f32; 3], _rdt: f32) -> Option<&'static str> {
+    if hz.delay <= 0 {
+        let (k, w) = (ic_wave_k(hz), 2.0 * hz.size);
+        if owner_kessa(m, hz).1 {
+            vfx_ic_crescent(c, hz.x, 1.4, hz.z, hz.yaw, 0.9 * w, k, 1.0, 4);
+        } else {
+            vfx_ic_crescent(c, hz.x, 1.1, hz.z, hz.yaw, w, k, 0.8, 3);
+            vfx_ic_crescent(c, hz.x, 1.1, hz.z, hz.yaw, w, k, -0.8, 3);
+        }
+    }
+    None
+}
+
+/// port: ichigo-look.lisp ICHIGO-FORM-LOOK.
+pub fn hz_form(c: &mut Ctx, _w: &mut HzBodies, m: &Match, hz: &Hazard, _pos: &dyn Fn(Entity) -> [f32; 3], _rdt: f32) -> Option<&'static str> {
+    let w = hz.size * duel_sim::cl::min_f32(1.0, hz.age as f32 / 4.0);
+    vfx_ic_crescent(c, hz.x, 1.2, hz.z, hz.yaw, w, 0.9, 0.8, if owner_kessa(m, hz).1 { 4 } else { 3 });
+    None
+}
+
+/// port: ichigo-look.lisp ICHIGO-KX-LOOK.
+pub fn hz_kx(c: &mut Ctx, _w: &mut HzBodies, _m: &Match, hz: &Hazard, _pos: &dyn Fn(Entity) -> [f32; 3], _rdt: f32) -> Option<&'static str> {
+    let (k, w) = (duel_sim::cl::max_f32(0.02, 0.95 - 0.05 * hz.age as f32), 2.0 * hz.size);
+    vfx_ic_crescent(c, hz.x, 1.3, hz.z, hz.yaw, w, k, 0.9, 4);
+    vfx_ic_crescent(c, hz.x, 1.3, hz.z, hz.yaw, w, k, -0.9, 4);
+    None
+}
+
+/// port: ichigo-look.lisp ICHIGO-BURST-LOOK.
+pub fn hz_burst(c: &mut Ctx, _w: &mut HzBodies, _m: &Match, hz: &Hazard, _pos: &dyn Fn(Entity) -> [f32; 3], _rdt: f32) -> Option<&'static str> {
+    burst_look(c, hz);
+    None
+}
+
+/// port: ichigo-look.lisp ICHIGO-ZANZO-LOOK.
+pub fn hz_zanzo(c: &mut Ctx, _w: &mut HzBodies, m: &Match, hz: &Hazard, pos: &dyn Fn(Entity) -> [f32; 3], rdt: f32) -> Option<&'static str> {
+    if let Some(o) = owner_kessa(m, hz).0 {
+        zanzo_look(c, hz, pos(o), rdt);
+    }
+    None
+}
+
+/// port: ichigo-look.lisp ICHIGO-RENZAN-LOOK.
+pub fn hz_renzan(c: &mut Ctx, _w: &mut HzBodies, m: &Match, hz: &Hazard, pos: &dyn Fn(Entity) -> [f32; 3], _rdt: f32) -> Option<&'static str> {
+    renzan_look(c, hz, owner_kessa(m, hz).0.map(pos));
+    None
+}
+
+/// port: ichigo-look.lisp ICHIGO-CLONE-LOOK.
+pub fn hz_clone(c: &mut Ctx, w: &mut HzBodies, m: &Match, hz: &Hazard, _pos: &dyn Fn(Entity) -> [f32; 3], _rdt: f32) -> Option<&'static str> {
+    match hz.data {
+        HzData::Icc(i) => clone_look(c, w, m, hz, i),
+        _ => return Some("a clone look without its clone"),
+    }
+    None
+}
+
+/// port: ichigo-look.lisp ICHIGO-ECHO-LOOK.
+pub fn hz_echo(c: &mut Ctx, w: &mut HzBodies, m: &Match, hz: &Hazard, _pos: &dyn Fn(Entity) -> [f32; 3], _rdt: f32) -> Option<&'static str> {
+    match hz.data {
+        HzData::Ice { mv, sf, end } => echo_look(c, w, m, hz, mv, sf, end),
+        _ => return Some("an echo look without its echo"),
+    }
+    None
+}
+
+/// port: ichigo-look.lisp ICHIGO-FLARE-LOOK.
+pub fn hz_flare(c: &mut Ctx, w: &mut HzBodies, m: &Match, hz: &Hazard, pos: &dyn Fn(Entity) -> [f32; 3], _rdt: f32) -> Option<&'static str> {
+    flare_look(c, w, m, hz, pos(hz.owner));
+    None
 }

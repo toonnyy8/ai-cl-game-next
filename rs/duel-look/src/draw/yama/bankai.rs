@@ -179,28 +179,26 @@ pub fn swarm_look(c: &mut Ctx, fl: &mut FighterLooks, hz: &Hazard, rdt: f32) {
 
 // ---------------------------------------------------------------- 南's skeleton tower, its topple, the shatter
 
-/// +YA-TOWER-H+, +YA-TOWER-L2+, +YA-GARB-S1+ / S2+, +YA-TOWER-AHEAD+, +YA-CONE-R1/R2+, +YA-CONE-SC1/SC2+, +YA-TOWER-CUT+, +YA-TOWER-RAISE2+.
-const TOWER_H: f32 = 1.68;
-const TOWER_L2: f32 = 1.75;
-const TOWER_AHEAD: f32 = 1.5;
-const CONE_R1: f32 = 0.3;
-const CONE_R2: f32 = 0.39;
-const CONE_SC1: f32 = 0.75;
-const CONE_SC2: f32 = 0.9;
-const TOWER_CUT: i64 = 11;
-const TOWER_RAISE2: i64 = 114;
+/// The tower's look literals (yama-look.lisp defconstants with no sim number: +YA-CONE-R1/R2+, +YA-CONE-SC1/SC2+; +YA-TOWER-CUT+ checked
+/// against NSc's clip by FK): pinned by tests/yama_look.rs as art.lisp pins them. The sim's (+YA-TOWER-H+, -L2+, -AHEAD+, -RAISE2+,
+/// +YA-GARB-S1+ / S2+) are the Knobs' (read from the data).
+pub const CONE_R1: f32 = 0.3;
+pub const CONE_R2: f32 = 0.39;
+pub const CONE_SC1: f32 = 0.75;
+pub const CONE_SC2: f32 = 0.9;
+pub const TOWER_CUT: i64 = 11;
 
 /// %YA-GSZ: 西's garb size x of the garb level G.
-fn gsz(g: i64) -> f32 {
+fn gsz(kn: &Knobs, g: i64) -> f32 {
     match g {
-        1 => 1.2,
-        2 => 1.4,
+        1 => kn.garb_s[0],
+        2 => kn.garb_s[1],
         _ => 1.0,
     }
 }
 /// %YA-TOWER-HGT: the tower's height at level LV under garb level G.
-fn tower_hgt(lv: i64, g: i64) -> f32 {
-    TOWER_H * (if lv >= 2 { TOWER_L2 } else { 1.0 }) * gsz(g)
+pub fn tower_hgt(kn: &Knobs, lv: i64, g: i64) -> f32 {
+    kn.tower_h * (if lv >= 2 { kn.tower_l2 } else { 1.0 }) * gsz(kn, g)
 }
 
 /// port: yama-look.lisp %YA-CLIMBER — one of the dead climbing at P along the unit axis A, its arms spread along the unit tangent T:
@@ -428,15 +426,16 @@ fn level_garb(hz: &Hazard) -> (i64, i64) {
 pub fn tower_look(c: &mut Ctx, fl: &mut FighterLooks, m: &Match, hz: &Hazard, pos: &dyn Fn(Entity) -> [f32; 3], rdt: f32) {
     let (x, z, age, life) = (hz.x, hz.z, hz.age, hz.life);
     let (lv, g) = level_garb(hz);
-    let gs = gsz(g);
-    let since = if lv >= 2 { (TOWER_RAISE2 - (life - age)).max(0) } else { -1 };
+    let kn = &fl.kn.kits.ya;
+    let gs = gsz(kn, g);
+    let since = if lv >= 2 { (kn.tower_raise2 - (life - age)).max(0) } else { -1 };
     let u1 = f_min(1.0, (if since >= 0 { since } else { age }) as f32 / 16.0);
     let e1 = 1.0 - (1.0 - u1) * (1.0 - u1);
     let h = if since >= 0 {
-        let h0 = if since == age { 0.0 } else { tower_hgt(1, g) };
-        h0 + (tower_hgt(2, g) - h0) * e1
+        let h0 = if since == age { 0.0 } else { tower_hgt(kn, 1, g) };
+        h0 + (tower_hgt(kn, 2, g) - h0) * e1
     } else {
-        tower_hgt(1, g) * e1
+        tower_hgt(kn, 1, g) * e1
     };
     let big = lv >= 2;
     let (sc, r0) = (gs * if big { CONE_SC2 } else { CONE_SC1 }, gs * if big { CONE_R2 } else { CONE_R1 });
@@ -512,7 +511,7 @@ pub fn topple_look(c: &mut Ctx, fl: &mut FighterLooks, hz: &Hazard, rdt: f32) {
     let ll = 2.0 * half;
     let (bx, bz) = (x - half * fx, z - half * fz);
     let big = hz_get(hz, "level").max(1) >= 2;
-    let gs = gsz(hz_get(hz, "tower-garb"));
+    let gs = gsz(&fl.kn.kits.ya, hz_get(hz, "tower-garb"));
     let (sc, r0) = (gs * if big { CONE_SC2 } else { CONE_SC1 }, gs * if big { CONE_R2 } else { CONE_R1 });
     let seed = 2.0 * x + z + 70.0;
     let dr = drawing_no(c.clock, 12.0);
@@ -585,12 +584,12 @@ pub fn topple_look(c: &mut Ctx, fl: &mut FighterLooks, hz: &Hazard, rdt: f32) {
 
 /// port: yama-look.lisp YAMA-SHATTER-LOOK — 南's shatter (the SA's :fx): the heap bursting, its dead flung forward over the fan, streaks
 /// behind them, down by age 14, ash from 18 to 30.
-pub fn shatter_look(c: &mut Ctx, hz: &Hazard, rdt: f32) {
+pub fn shatter_look(c: &mut Ctx, kn: &Knobs, hz: &Hazard, rdt: f32) {
     let (x, z, sz, yaw, age) = (hz.x, hz.z, hz.size, hz.yaw, hz.age);
     let (fx, fz) = (-f_sin(yaw), -f_cos(yaw));
     let (ox, oz) = (x - sz * fx, z - sz * fz);
     let rng = 2.0 * sz;
-    let (bx, bz) = (ox + TOWER_AHEAD * fx, oz + TOWER_AHEAD * fz);
+    let (bx, bz) = (ox + kn.tower_ahead * fx, oz + kn.tower_ahead * fz);
     let seed = 5.0 * x + z + 90.0;
     let dr = drawing_no(c.clock, 12.0);
     let tt = f_min(1.0, (1 + age) as f32 / 7.0);
@@ -600,11 +599,11 @@ pub fn shatter_look(c: &mut Ctx, hz: &Hazard, rdt: f32) {
     let land = f_clamp((age - 8) as f32 / 6.0, 0.0, 1.0);
     let k = f_clamp(0.98 * ((30 - age) as f32 / 12.0), 0.0, 0.98);
     let (lv, g) = level_garb(hz);
-    let gs = gsz(g);
+    let gs = gsz(kn, g);
     if age < 4 {
         let u = 0.25 * age as f32;
         let (r0, sc) = (gs * if lv >= 2 { CONE_R2 } else { CONE_R1 }, gs * if lv >= 2 { CONE_SC2 } else { CONE_SC1 });
-        cone_draw(c, &Cone::new(bx, bz, fx, fz, 0.0, tower_hgt(lv, g) * (1.0 - u), r0, 0.98, 0.35 + 0.65 * u, sc, seed, 0.0, 1.0, 0.9 * dr));
+        cone_draw(c, &Cone::new(bx, bz, fx, fz, 0.0, tower_hgt(kn, lv, g) * (1.0 - u), r0, 0.98, 0.35 + 0.65 * u, sc, seed, 0.0, 1.0, 0.9 * dr));
     }
     for i in 0..24 {
         let fi = i as f32;
@@ -1208,7 +1207,7 @@ pub fn stance_look(c: &mut Ctx, kn: &Knobs, pos: [f32; 3], clip: Option<&Clip>) 
 
 /// port: yama-look.lisp YA-FLAME-OUT! — 西's flame edge for a striking point V (FK at the origin): ADD m further out from his axis, raised
 /// or lowered along the cut's lean from his chest, kept 0.1 m off the floor.
-fn flame_out(v: [f32; 3], add: f32) -> [f32; 3] {
+pub fn flame_out(v: [f32; 3], add: f32) -> [f32; 3] {
     let [vx, vy, vz] = v;
     let q = f_hypot(vx, vz);
     let (ux, uz) = if q > 0.05 { (vx / q, vz / q) } else { (0.0, -1.0) };

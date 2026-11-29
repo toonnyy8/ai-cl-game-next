@@ -1,12 +1,11 @@
 //! port: duel/lisp/hazards.lisp HAZARD-DRAW — every hazard's look this frame, at its drawn place (SLOW-DRAW's overlay): a :line's
-//! ground cut (vfx.lisp VFX-LINE-CUT, %CRACK), Yamamoto's fire (draw/yama/), Kenpachi's look hazards (ken-art.lisp KEN-CHIGIRI-LOOK,
-//! KEN-TATEGOTO-LOOK, KEN-TATEGOTO-WAVE), Ichigo's (ichigo-look.lisp VFX-IC-CRESCENT, the Getsuga / JUJI waves, the form / KX / burst /
-//! zanzo / RENZAN looks). The clones' and echoes' posed bodies (ICHIGO-CLONE-LOOK, -ECHO-LOOK: IC-GHOST) and the parry's chains
-//! (ICHIGO-FLARE-LOOK: IC-JOINT) are draw/ichigo.rs's (they draw bodies and read the fighters' posed joints).
+//! ground cut (vfx.lisp VFX-LINE-CUT, %CRACK); a kit's look hazards through the registry (`kits::hz_look`). The drawings of
+//! Kenpachi's (ken-art.lisp's chigiri / tategoto looks) and Ichigo's simpler ones (the crescent, the burst / zanzo / RENZAN looks) live
+//! here; their registry functions, and every other kit's hazard looks, are in the kits' modules.
 use super::shapes::*;
 use super::vfx::{n_of, t_blob};
 use super::{Ctx, Mode, P_T_SHARD};
-use duel_sim::components::{Hazard, HazardKind, HzData};
+use duel_sim::components::{Hazard, HazardKind};
 use duel_sim::math::{f_abs, f_cos, f_hypot, f_sin, fwd_x, fwd_z};
 use duel_sim::state::Match;
 
@@ -33,9 +32,18 @@ impl KenKnobs {
     }
 }
 
-/// port: hazards.lisp HAZARD-DRAW (RDT the frame's effect seconds); AT the drawn place of a hazard (SLOW-DRAW's, else its own).
-pub fn hazard_draw(c: &mut Ctx, m: &Match, kn: &KenKnobs, at: impl Fn(duel_sim::ecs::Entity) -> Option<[f32; 4]>, bodies: &mut crate::draw::ichigo::HzBodies,
-                   rdt: f32) -> Option<&'static str> {
+/// What a hazard's look reaches besides the frame: the fighters' models (Ichigo's flare reads its owner's joints), the fighters' draw
+/// state (the mesh ids, knobs, the kits' look state, `*toon-body*`'s lane: the posed bodies Ichigo's clones and Yamamoto's dead draw),
+/// the data.
+pub struct HzBodies<'a, 'd> {
+    pub models: &'a [crate::scene::Model<'d>],
+    pub fl: &'a mut crate::draw::fighter::FighterLooks<'d>,
+    pub data: &'d duel_data::Data,
+}
+
+/// port: hazards.lisp HAZARD-DRAW (RDT the frame's effect seconds); AT the drawn place of a hazard (SLOW-DRAW's, else its own). A look
+/// that names a function is a kit's: `kits::hz_look` (the registry) binds it; a keyword look on a :line hazard is VFX-LINE-CUT's.
+pub fn hazard_draw(c: &mut Ctx, m: &Match, at: impl Fn(duel_sim::ecs::Entity) -> Option<[f32; 4]>, bodies: &mut HzBodies, rdt: f32) -> Option<&'static str> {
     let mut un = None;
     for s in 0..m.ents.top {
         let Some(e) = m.ents.at(s) else { continue };
@@ -48,65 +56,11 @@ pub fn hazard_draw(c: &mut Ctx, m: &Match, kn: &KenKnobs, at: impl Fn(duel_sim::
         let look = hz.look.map(|l| l.0);
         let kw = look.and_then(|l| l.strip_prefix(':'));
         match look {
-            Some(l) if kw.is_none() && l.eq_ignore_ascii_case("KEN-CHIGIRI-LOOK") => chigiri_look(c, kn, &hz),
-            Some(l) if kw.is_none() && l.eq_ignore_ascii_case("KEN-TATEGOTO-LOOK") => tategoto_look(c, kn, &hz),
-            Some(l) if kw.is_none() && l.eq_ignore_ascii_case("KEN-TATEGOTO-WAVE") => tategoto_wave_at(c, hz.x, hz.z, hz.yaw, hz.age, kn.tategoto_wave_len),
             Some(l) if kw.is_none() => {
                 let pos = |e: duel_sim::ecs::Entity| at(e).map_or_else(|| duel_sim::fighter::pos_of(m, e), |a| [a[0], a[1], a[2]]);
-                let owner = (m.ents.alive(hz.owner) && m.fighter.get(hz.owner).is_some()).then_some(hz.owner);
-                let kessa = owner.is_some_and(|o| duel_sim::fighter::kit_of(m, o).form == "kessa");
-                // (the name's case as the data spells it, compared without allocating)
-                const LOOKS: [&str; 10] = [
-                    "ICHIGO-GETSUGA-LOOK", "ICHIGO-JUJI-LOOK", "ICHIGO-FORM-LOOK", "ICHIGO-KX-LOOK", "ICHIGO-BURST-LOOK", "ICHIGO-ZANZO-LOOK", "ICHIGO-RENZAN-LOOK",
-                    "ICHIGO-CLONE-LOOK", "ICHIGO-ECHO-LOOK", "ICHIGO-FLARE-LOOK",
-                ];
-                match LOOKS.iter().copied().find(|n| n.eq_ignore_ascii_case(l)).unwrap_or("") {
-                    "ICHIGO-GETSUGA-LOOK" => {
-                        if hz.delay <= 0 {
-                            vfx_ic_crescent(c, hz.x, 1.2, hz.z, hz.yaw, 2.0 * hz.size, ic_wave_k(&hz), 0.9, 3);
-                        }
-                    }
-                    "ICHIGO-JUJI-LOOK" => {
-                        if hz.delay <= 0 {
-                            let (k, w) = (ic_wave_k(&hz), 2.0 * hz.size);
-                            if kessa {
-                                vfx_ic_crescent(c, hz.x, 1.4, hz.z, hz.yaw, 0.9 * w, k, 1.0, 4);
-                            } else {
-                                vfx_ic_crescent(c, hz.x, 1.1, hz.z, hz.yaw, w, k, 0.8, 3);
-                                vfx_ic_crescent(c, hz.x, 1.1, hz.z, hz.yaw, w, k, -0.8, 3);
-                            }
-                        }
-                    }
-                    "ICHIGO-FORM-LOOK" => {
-                        let w = hz.size * duel_sim::cl::min_f32(1.0, hz.age as f32 / 4.0);
-                        vfx_ic_crescent(c, hz.x, 1.2, hz.z, hz.yaw, w, 0.9, 0.8, if kessa { 4 } else { 3 });
-                    }
-                    "ICHIGO-KX-LOOK" => {
-                        let (k, w) = (duel_sim::cl::max_f32(0.02, 0.95 - 0.05 * hz.age as f32), 2.0 * hz.size);
-                        vfx_ic_crescent(c, hz.x, 1.3, hz.z, hz.yaw, w, k, 0.9, 4);
-                        vfx_ic_crescent(c, hz.x, 1.3, hz.z, hz.yaw, w, k, -0.9, 4);
-                    }
-                    "ICHIGO-BURST-LOOK" => burst_look(c, &hz),
-                    "ICHIGO-ZANZO-LOOK" => {
-                        if let Some(o) = owner {
-                            zanzo_look(c, &hz, pos(o), rdt);
-                        }
-                    }
-                    "ICHIGO-RENZAN-LOOK" => renzan_look(c, &hz, owner.map(pos)),
-                    "ICHIGO-CLONE-LOOK" => match hz.data {
-                        HzData::Icc(i) => crate::draw::ichigo::clone_look(c, bodies, m, &hz, i),
-                        _ => un = un.or(Some("a clone look without its clone")),
-                    },
-                    "ICHIGO-ECHO-LOOK" => match hz.data {
-                        HzData::Ice { mv, sf, end } => crate::draw::ichigo::echo_look(c, bodies, m, &hz, mv, sf, end),
-                        _ => un = un.or(Some("an echo look without its echo")),
-                    },
-                    "ICHIGO-FLARE-LOOK" => crate::draw::ichigo::flare_look(c, bodies, m, &hz, pos(hz.owner)),
-                    _ => {
-                        if !crate::draw::yama::hz_look(c, bodies.fl, m, &hz, l, &pos, rdt) {
-                            un = un.or(Some("an unknown hazard look"));
-                        }
-                    }
+                match crate::kits::hz_look(l) {
+                    Some(f) => un = un.or(f(c, bodies, m, &hz, &pos, rdt)),
+                    None => un = un.or(Some("an unknown hazard look")),
                 }
             }
             _ => {
@@ -339,7 +293,7 @@ pub fn vfx_line_cut(c: &mut Ctx, x0: f32, z0: f32, x1: f32, z1: f32, age: f32, l
 
 /// port: ken-art.lisp KEN-CHIGIRI-LOOK — the draw's white ring for 3 frames, then the slits (KEN-CHIGIRI-CUTS).
 #[allow(clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
-fn chigiri_look(c: &mut Ctx, kn: &KenKnobs, hz: &Hazard) {
+pub(crate) fn chigiri_look(c: &mut Ctx, kn: &KenKnobs, hz: &Hazard) {
     let (age, x, z) = (hz.age, hz.x, hz.z);
     if age < 3 {
         for i in 0..4 {
@@ -386,7 +340,7 @@ pub fn chigiri_cuts(c: &mut Ctx, x: f32, z: f32, age: i64, n: i64, spread: f32, 
 }
 
 /// port: ken-art.lisp KEN-TATEGOTO-LOOK — the chop's chord, the rift trembling, the cut.
-fn tategoto_look(c: &mut Ctx, kn: &KenKnobs, hz: &Hazard) {
+pub(crate) fn tategoto_look(c: &mut Ctx, kn: &KenKnobs, hz: &Hazard) {
     let (age, x, z, dr) = (hz.age, hz.x, hz.z, drawing_no(c.clock, 12.0));
     let tr = 0.03 * (hash01(dr, 3.0) - 0.5);
     let xx = x + tr;
@@ -448,12 +402,12 @@ pub fn vfx_ic_crescent(c: &mut Ctx, x: f32, y: f32, z: f32, yaw: f32, w: f32, k:
 }
 
 /// port: ichigo-look.lisp IC-WAVE-K — a flying crescent's presence (eroding over its last 8 f).
-fn ic_wave_k(hz: &Hazard) -> f32 {
+pub(crate) fn ic_wave_k(hz: &Hazard) -> f32 {
     duel_sim::cl::min_f32(0.95, (hz.life - hz.age).max(0) as f32 / 8.0)
 }
 
 /// port: ichigo-look.lisp ICHIGO-BURST-LOOK — a clone bursting or puffing out.
-fn burst_look(c: &mut Ctx, hz: &Hazard) {
+pub(crate) fn burst_look(c: &mut Ctx, hz: &Hazard) {
     let (x, z, s, age) = (hz.x, hz.z, hz.size, hz.age);
     let k = duel_sim::cl::max_f32(0.02, 1.0 - age as f32 / 16.0);
     fx_disc(c, x, 1.0, z, s * (0.5 + 0.08 * age as f32), 0.2, 700.0 + x, PAL_INK, k, -1.0);
@@ -470,7 +424,7 @@ fn burst_look(c: &mut Ctx, hz: &Hazard) {
 }
 
 /// port: ichigo-look.lisp ICHIGO-ZANZO-LOOK — a pale ring round the owner's feet P, a white wisp now and then.
-fn zanzo_look(c: &mut Ctx, hz: &Hazard, p: [f32; 3], rdt: f32) {
+pub(crate) fn zanzo_look(c: &mut Ctx, hz: &Hazard, p: [f32; 3], rdt: f32) {
     let (x, z) = (p[0], p[2]);
     let k = 0.6 * duel_sim::cl::min_f32(1.0, (hz.life - hz.age) as f32 / 30.0);
     tring(c, x, 0.0, z, 0.7, 0.03, PAL_HIT, k, 5.0, 24);
@@ -485,7 +439,7 @@ fn zanzo_look(c: &mut Ctx, hz: &Hazard, p: [f32; 3], rdt: f32) {
 
 /// port: ichigo-look.lisp ICHIGO-RENZAN-LOOK — KAGE-RENZAN's cut N bursting on the body: a black-red slash, a white core, a light;
 /// the slash faces the owner at P.
-fn renzan_look(c: &mut Ctx, hz: &Hazard, owner: Option<[f32; 3]>) {
+pub(crate) fn renzan_look(c: &mut Ctx, hz: &Hazard, owner: Option<[f32; 3]>) {
     let n = match hz.data {
         duel_sim::components::HzData::Int(n) => n,
         _ => 0,

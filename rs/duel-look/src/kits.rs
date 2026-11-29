@@ -64,6 +64,9 @@ pub type DeckFn = fn(&mut Vec<f32>, &Match, Entity, f32, f32, f32);
 pub type HudTagFn = fn(&Match, Entity) -> &'static str;
 /// The meter's `:label` (WEBHUD-TAG): (g kit) -> the tag; every label reads the kit at most.
 pub type MeterLabelFn = fn(&Kit) -> &str;
+/// A hazard's `:look` function (hazards.lisp HAZARD-DRAW's funcall): (hazard rdt), with the frame's context, the posed-body access, the
+/// match and the drawn place of a fighter; Some: a look path not ported.
+pub type HzLookFn = fn(&mut Ctx, &mut crate::fx::hazard::HzBodies, &Match, &duel_sim::components::Hazard, &dyn Fn(Entity) -> [f32; 3], f32) -> Option<&'static str>;
 /// A kit's `:aura` function (vfx.lisp VFX-AURA's funcall): (x y z h dt k), K the presence before VFX-AURA's cap.
 pub type AuraFn = fn(&mut Ctx, &mut AuraWorld, f32, f32, f32, f32, f32, f32);
 
@@ -82,6 +85,7 @@ pub enum Look {
     HudTag(HudTagFn),
     MeterLabel(MeterLabelFn),
     Aura(AuraFn),
+    HzLook(HzLookFn),
 }
 
 /// The data's look symbols and their functions (the registry). A kit's rows sit together; a new kit adds its rows.
@@ -90,6 +94,9 @@ pub static LOOKS: &[(&str, Look)] = &[
     ("KEN-DRAW", Look::Draw(ken_draw)),
     ("KEN-BK-HIT-FX", Look::HitFx(ken::bk_hit_fx)),
     ("KEN-HUD-LABEL", Look::MeterLabel(ken::hud_label)),
+    ("KEN-CHIGIRI-LOOK", Look::HzLook(ken::hz_chigiri)),
+    ("KEN-TATEGOTO-LOOK", Look::HzLook(ken::hz_tategoto)),
+    ("KEN-TATEGOTO-WAVE", Look::HzLook(ken::hz_tategoto_wave)),
     // Ichigo (ichigo-look.lisp, ichigo.lisp)
     ("ICHIGO-DRAW", Look::Draw(ichigo_draw)),
     ("ICHIGO-CLOAK-POSE", Look::Pose(ichigo_pose)),
@@ -98,6 +105,16 @@ pub static LOOKS: &[(&str, Look)] = &[
     ("ICHIGO-DECK", Look::Deck(ichigo::deck)),
     ("ICHIGO-AURA-BASE", Look::Aura(ichigo_aura_base)),
     ("ICHIGO-AURA-KESSA", Look::Aura(ichigo_aura_kessa)),
+    ("ICHIGO-GETSUGA-LOOK", Look::HzLook(ichigo::hz_getsuga)),
+    ("ICHIGO-JUJI-LOOK", Look::HzLook(ichigo::hz_juji)),
+    ("ICHIGO-FORM-LOOK", Look::HzLook(ichigo::hz_form)),
+    ("ICHIGO-KX-LOOK", Look::HzLook(ichigo::hz_kx)),
+    ("ICHIGO-BURST-LOOK", Look::HzLook(ichigo::hz_burst)),
+    ("ICHIGO-ZANZO-LOOK", Look::HzLook(ichigo::hz_zanzo)),
+    ("ICHIGO-RENZAN-LOOK", Look::HzLook(ichigo::hz_renzan)),
+    ("ICHIGO-CLONE-LOOK", Look::HzLook(ichigo::hz_clone)),
+    ("ICHIGO-ECHO-LOOK", Look::HzLook(ichigo::hz_echo)),
+    ("ICHIGO-FLARE-LOOK", Look::HzLook(ichigo::hz_flare)),
     // Hisagi (hisagi-draw.lisp)
     ("HISAGI-DRAW", Look::Draw(hisagi::hisagi_draw)),
     ("HS-POSE", Look::Pose(hs_pose)),
@@ -113,6 +130,21 @@ pub static LOOKS: &[(&str, Look)] = &[
     ("YAMA-PLANTED", Look::Planted(yama_planted)),
     ("YAMA-ARMORED-FX", Look::ArmoredFx(yama::yama_armored_fx)),
     ("YAMA-VICTIM-LOOK", Look::VictimLook(yama_victim_look)),
+    ("YAMA-SPIRAL-LOOK", Look::HzLook(yama::hz_spiral)),
+    ("YAMA-LANCE-LOOK", Look::HzLook(yama::hz_lance)),
+    ("YAMA-COLUMN-LOOK", Look::HzLook(yama::hz_column)),
+    ("YAMA-TORNADO-LOOK", Look::HzLook(yama::hz_tornado)),
+    ("YAMA-RING-LOOK", Look::HzLook(yama::hz_ring)),
+    ("YAMA-DOME-LOOK", Look::HzLook(yama::hz_dome)),
+    ("YAMA-ENNETSU-LOOK", Look::HzLook(yama::hz_ennetsu)),
+    ("YAMA-HANDS-LOOK", Look::HzLook(yama::hz_hands)),
+    ("YAMA-SWARM-LOOK", Look::HzLook(yama::hz_swarm)),
+    ("YAMA-TOWER-LOOK", Look::HzLook(yama::hz_tower)),
+    ("YAMA-TOPPLE-LOOK", Look::HzLook(yama::hz_topple)),
+    ("YAMA-SHATTER-LOOK", Look::HzLook(yama::hz_shatter)),
+    ("YAMA-AS3B-LOOK", Look::HzLook(yama::hz_as3b)),
+    ("YAMA-PILE-LOOK", Look::HzLook(yama::hz_pile)),
+    ("YAMA-NADE-LOOK", Look::HzLook(yama::hz_nade)),
     // Yamamoto's HUD bits (yama.lisp)
     ("YAMA-HUD-LABEL", Look::MeterLabel(crate::hud::yama::hud_label)),
     ("YAMA-BK-TAG", Look::HudTag(crate::hud::yama::bk_tag)),
@@ -125,6 +157,14 @@ const LATER: [&str; 0] = [];
 /// A look symbol's function.
 pub fn look(sym: &str) -> Option<Look> {
     LOOKS.iter().find(|(s, _)| *s == sym).map(|&(_, l)| l)
+}
+
+/// A hazard's `:look` function by its symbol (the data's case, compared without allocating).
+pub fn hz_look(sym: &str) -> Option<HzLookFn> {
+    LOOKS.iter().find_map(|&(s, l)| match l {
+        Look::HzLook(f) if s.eq_ignore_ascii_case(sym) => Some(f),
+        _ => None,
+    })
 }
 
 // ---------------------------------------------------------------- one kit's table

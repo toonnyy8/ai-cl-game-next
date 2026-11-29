@@ -70,8 +70,28 @@ pub struct Knobs<'d> {
     pub skeleton: (&'d duel_data::Body, Proportions),
     pub bodies: Vec<(&'d str, Proportions)>,
     pub ji: YaJi,
-    /// 西's garb's height (+YA-GARB-H+, 1.1 x his hurt height).
+    /// 西's garb's height (+YA-GARB-H+, 1.1 x his hurt height: a look literal, pinned by tests/yama_look.rs).
     pub garb_h: f32,
+    /// The sim numbers the looks take as constants (yama-look.lisp's host-checked defconstants, read here from the data as art.lisp's
+    /// constants block checks them): +YA-WAVE-HALF+ (`*wave-box*`'s second), +YA-SPIRAL-SPEED+ / +YA-TORNADO-SPEED+ (NS1a's / NS1c's
+    /// :speed), +YA-DOME-NEAR+ / -FAR+ (爆炎 NS2b's :near / :far), +YA-ARENA-IN+ (`*arena-radius*` less 0.5), +YA-RING-BAND+, +YA-COL-DELAY+
+    /// (NS1b's :delay), +YA-FIRE-H+, +YA-TOWER-AHEAD+, +YA-TOWER-H+, +YA-TOWER-L2+, +YA-GARB-S1+ / S2+ (`*ya-garb-size*`), +YA-TOWER-RAISE2+
+    /// (`*ya-tower-stand*` + NSb's frames after its S), `*ya-heat-ns*` (YA-STANCE-TIER's cap).
+    pub wave_half: f32,
+    pub spiral_speed: f32,
+    pub tornado_speed: f32,
+    pub dome_near: f32,
+    pub dome_far: f32,
+    pub arena_in: f32,
+    pub ring_band: f32,
+    pub col_delay: f32,
+    pub fire_h: f32,
+    pub tower_ahead: f32,
+    pub tower_h: f32,
+    pub tower_l2: f32,
+    pub garb_s: [f32; 2],
+    pub tower_raise2: i64,
+    pub heat_ns: f32,
 }
 
 impl<'d> Knobs<'d> {
@@ -95,8 +115,12 @@ impl<'d> Knobs<'d> {
         let aj: Vec<usize> = t("*YA-ASH-JOINTS*").as_array().unwrap().iter().map(|v| v.as_i64().unwrap() as usize).collect();
         let cr: Vec<f32> = t("*YA-CHARGE-REACH*").as_array().unwrap().iter().map(x).collect();
         let gs: Vec<f32> = t("*YA-GARB-SIZES*").as_array().unwrap().iter().map(x).collect();
+        let gsz: Vec<f32> = t("*YA-GARB-SIZE*").as_array().unwrap().iter().map(x).collect();
         let clip = |n: &str| d.clips.get(n).unwrap_or_else(|| panic!("clip {n}"));
         let props = |n: &str| Proportions::of(&d.rig, &d.bodies[n]);
+        let f = |k: &str| duel_data::tuning::knob::<f32>(&d.tuning, k).unwrap();
+        let mv = |form: &str, n: &str| duel_sim::kit::kit_move(d, duel_sim::kit::find_kit(d, "yamamoto", form), n).unwrap_or_else(|| panic!("{form} {n}"));
+        let n3b = mv("bankai", "ya-e-n3b");
         let bodies = ["yamamoto", "yamamoto-bare", "yamamoto-tybw"].map(|n| (d.bodies.get_key_value(n).expect("his body").0.as_str(), props(n))).into_iter().collect();
         Knobs {
             hem: crate::draw::hem::knobs(d),
@@ -127,6 +151,21 @@ impl<'d> Knobs<'d> {
             bodies,
             ji: YaJi { weapon_r: j("weapon-r"), hand_r: j("hand-r"), lower_arm_r: j("lower-arm-r"), pelvis: j("pelvis") },
             garb_h: 1.815,
+            wave_half: x(&t("*WAVE-BOX*").as_array().unwrap()[1]),
+            spiral_speed: mv("base", "ya-n1a").params.speed.expect("NS1a :speed"),
+            tornado_speed: mv("base", "ya-n1c").params.speed.expect("NS1c :speed"),
+            dome_near: mv("blaze", "ya-b-n2b").params.near.expect("爆炎 NS2b :near"),
+            dome_far: mv("blaze", "ya-b-n2b").params.far.expect("爆炎 NS2b :far"),
+            arena_in: f("*ARENA-RADIUS*") - 0.5,
+            ring_band: f("*YA-RING-BAND*"),
+            col_delay: mv("base", "ya-n1b").params.delay.expect("NS1b :delay") as f32,
+            fire_h: f("*YA-FIRE-H*"),
+            tower_ahead: f("*YA-TOWER-AHEAD*"),
+            tower_h: f("*YA-TOWER-H*"),
+            tower_l2: f("*YA-TOWER-L2*"),
+            garb_s: gsz.try_into().unwrap(),
+            tower_raise2: duel_data::tuning::knob::<i64>(&d.tuning, "*YA-TOWER-STAND*").unwrap() + (duel_sim::kit::mv_total(n3b) - n3b.s as i64),
+            heat_ns: f("*YA-HEAT-NS*"),
         }
     }
 }
@@ -185,7 +224,7 @@ pub(crate) fn up(tier: i64) -> f32 {
     0.55 + 0.75 * hf(tier)
 }
 /// port: yama-look.lisp YA-HEAT-TIER — 2 in 爆炎 or for a full spend (25), 1 for part of it, 0 for none.
-pub(crate) fn heat_tier(paid: f32, blaze: bool) -> i64 {
+pub fn heat_tier(paid: f32, blaze: bool) -> i64 {
     if blaze || paid >= 24.99 {
         2
     } else if paid > 0.001 {
@@ -307,8 +346,8 @@ fn sk_tier(m: &Match, e: Entity, f: &Fighter, mv: Option<&Move>) -> i64 {
 }
 
 /// port: yama-look.lisp YA-STANCE-TIER — the heat his next NS segment would pay (up to 25); 2 in 爆炎.
-fn stance_tier(m: &Match, e: Entity, blaze: bool) -> i64 {
-    heat_tier(f_min(m.gauges.get(e).map_or(0.0, |g| g.meter), 25.0), blaze)
+fn stance_tier(m: &Match, kn: &Knobs, e: Entity, blaze: bool) -> i64 {
+    heat_tier(f_min(m.gauges.get(e).map_or(0.0, |g| g.meter), kn.heat_ns), blaze)
 }
 
 /// port: yama-look.lisp YAMA-LEAN-STEP — step side SIDE's garb spring to his pelvis at X Z after DT effect seconds; VT the velocity's
@@ -424,7 +463,7 @@ pub fn yama_draw(c: &mut Ctx, _shake: Shake, m: &Match, e: Entity, sides: &Sides
             let mode = (if blaze { 10 } else { 0 }) + if !strike { 0 } else if f.cls == Some(Cls::Ns) { 2 } else { 1 };
             shikai::blade_fire(c, tip, base, mode, ti, rdt);
             if mv.is_none() && (is(kn.clips.shiranui) || is(kn.clips.st_enjo)) {
-                shikai::stance_fire(c, tip, base, if is(kn.clips.shiranui) { 1 } else { 2 }, stance_tier(m, e, blaze));
+                shikai::stance_fire(c, tip, base, if is(kn.clips.shiranui) { 1 } else { 2 }, stance_tier(m, kn, e, blaze));
             }
             if main && mv.is_some_and(|mv| mv.name == "ya-blaze-in") {
                 blaze::blaze_in_look(c, tip, base, f.sf);
@@ -445,13 +484,13 @@ pub fn yama_draw(c: &mut Ctx, _shake: Shake, m: &Match, e: Entity, sides: &Sides
             }
             match mv.name.as_str() {
                 "ya-b-j3" if (9..=13).contains(&f.sf) => blaze::fist_fire(c, joint_point(&jm[kn.ji.hand_r], [0.0; 3]), yaw, f.sf),
-                "ya-b-n2b" if (12..=15).contains(&f.sf) => blaze::ring_close(c, m, e, sides, f.sf),
+                "ya-b-n2b" if (12..=15).contains(&f.sf) => blaze::ring_close(c, kn, m, e, sides, f.sf),
                 _ => {}
             }
         }
     }
     if di.ks.ya.footprints {
-        shikai::footprints(c, m, e);
+        shikai::footprints(c, kn, m, e);
     }
     if bankai && !md.weapon.is_empty() && md.alpha > 0.5 && planted.is_none() {
         let tp = crate::rig::body_weapon_point(&md.joints, d.weapons[md.weapon].len);
@@ -459,31 +498,83 @@ pub fn yama_draw(c: &mut Ctx, _shake: Shake, m: &Match, e: Entity, sides: &Sides
     }
 }
 
-/// His fire hazards' looks by the hazard's :look symbol (hazards.lisp HAZARD-DRAW's funcall); false: not one of his. POS the drawn place
-/// of a fighter.
-pub fn hz_look(c: &mut Ctx, fl: &mut crate::draw::fighter::FighterLooks, m: &Match, hz: &duel_sim::components::Hazard, look: &str, pos: &dyn Fn(Entity) -> [f32; 3], rdt: f32) -> bool {
-    const LOOKS: [&str; 15] = [
-        "YAMA-SPIRAL-LOOK", "YAMA-LANCE-LOOK", "YAMA-COLUMN-LOOK", "YAMA-TORNADO-LOOK", "YAMA-RING-LOOK", "YAMA-DOME-LOOK", "YAMA-ENNETSU-LOOK",
-        "YAMA-HANDS-LOOK", "YAMA-SWARM-LOOK", "YAMA-TOWER-LOOK", "YAMA-TOPPLE-LOOK", "YAMA-SHATTER-LOOK", "YAMA-AS3B-LOOK", "YAMA-PILE-LOOK",
-        "YAMA-NADE-LOOK",
-    ];
-    match LOOKS.iter().copied().find(|n| n.eq_ignore_ascii_case(look)).unwrap_or("") {
-        "YAMA-SPIRAL-LOOK" => shikai::spiral_look(c, m, hz),
-        "YAMA-LANCE-LOOK" => shikai::lance_look(c, m, hz, rdt),
-        "YAMA-COLUMN-LOOK" => shikai::column_look(c, m, hz),
-        "YAMA-TORNADO-LOOK" => shikai::tornado_look(c, m, hz, pos),
-        "YAMA-RING-LOOK" => shikai::ring_look(c, m, hz, rdt),
-        "YAMA-DOME-LOOK" => shikai::dome_look(c, m, hz, rdt),
-        "YAMA-ENNETSU-LOOK" => blaze::ennetsu_look(c, m, hz, rdt),
-        "YAMA-HANDS-LOOK" => bankai::hands_look(c, fl, hz, rdt),
-        "YAMA-SWARM-LOOK" => bankai::swarm_look(c, fl, hz, rdt),
-        "YAMA-TOWER-LOOK" => bankai::tower_look(c, fl, m, hz, pos, rdt),
-        "YAMA-TOPPLE-LOOK" => bankai::topple_look(c, fl, hz, rdt),
-        "YAMA-SHATTER-LOOK" => bankai::shatter_look(c, hz, rdt),
-        "YAMA-AS3B-LOOK" => bankai::as3b_look(c, hz, rdt),
-        "YAMA-PILE-LOOK" => bankai::pile_look(c, fl, hz, rdt),
-        "YAMA-NADE-LOOK" => {} // (yama-vfx.lisp YAMA-NADE-LOOK: nothing since art S1)
-        _ => return false,
-    }
-    true
+// ---------------------------------------------------------------- his hazard looks, as `kits::LOOKS` binds them (`kits::HzLookFn`)
+
+type Hb<'a, 'b, 'd> = &'a mut crate::fx::hazard::HzBodies<'b, 'd>;
+type Hz = duel_sim::components::Hazard;
+type Pos<'a> = &'a dyn Fn(Entity) -> [f32; 3];
+
+/// port: yama-look.lisp YAMA-SPIRAL-LOOK.
+pub fn hz_spiral(c: &mut Ctx, w: Hb, m: &Match, hz: &Hz, _pos: Pos, _rdt: f32) -> Option<&'static str> {
+    shikai::spiral_look(c, &w.fl.kn.kits.ya, m, hz);
+    None
+}
+/// port: yama-look.lisp YAMA-LANCE-LOOK.
+pub fn hz_lance(c: &mut Ctx, w: Hb, m: &Match, hz: &Hz, _pos: Pos, rdt: f32) -> Option<&'static str> {
+    shikai::lance_look(c, &w.fl.kn.kits.ya, m, hz, rdt);
+    None
+}
+/// port: yama-look.lisp YAMA-COLUMN-LOOK.
+pub fn hz_column(c: &mut Ctx, w: Hb, m: &Match, hz: &Hz, _pos: Pos, _rdt: f32) -> Option<&'static str> {
+    shikai::column_look(c, &w.fl.kn.kits.ya, m, hz);
+    None
+}
+/// port: yama-look.lisp YAMA-TORNADO-LOOK.
+pub fn hz_tornado(c: &mut Ctx, w: Hb, m: &Match, hz: &Hz, pos: Pos, _rdt: f32) -> Option<&'static str> {
+    shikai::tornado_look(c, &w.fl.kn.kits.ya, m, hz, pos);
+    None
+}
+/// port: yama-look.lisp YAMA-RING-LOOK.
+pub fn hz_ring(c: &mut Ctx, w: Hb, m: &Match, hz: &Hz, _pos: Pos, rdt: f32) -> Option<&'static str> {
+    shikai::ring_look(c, &w.fl.kn.kits.ya, m, hz, rdt);
+    None
+}
+/// port: yama-look.lisp YAMA-DOME-LOOK.
+pub fn hz_dome(c: &mut Ctx, _w: Hb, m: &Match, hz: &Hz, _pos: Pos, rdt: f32) -> Option<&'static str> {
+    shikai::dome_look(c, m, hz, rdt);
+    None
+}
+/// port: yama-look.lisp YAMA-ENNETSU-LOOK.
+pub fn hz_ennetsu(c: &mut Ctx, w: Hb, m: &Match, hz: &Hz, _pos: Pos, rdt: f32) -> Option<&'static str> {
+    blaze::ennetsu_look(c, &w.fl.kn.kits.ya, m, hz, rdt);
+    None
+}
+/// port: yama-look.lisp YAMA-HANDS-LOOK.
+pub fn hz_hands(c: &mut Ctx, w: Hb, _m: &Match, hz: &Hz, _pos: Pos, rdt: f32) -> Option<&'static str> {
+    bankai::hands_look(c, w.fl, hz, rdt);
+    None
+}
+/// port: yama-look.lisp YAMA-SWARM-LOOK.
+pub fn hz_swarm(c: &mut Ctx, w: Hb, _m: &Match, hz: &Hz, _pos: Pos, rdt: f32) -> Option<&'static str> {
+    bankai::swarm_look(c, w.fl, hz, rdt);
+    None
+}
+/// port: yama-look.lisp YAMA-TOWER-LOOK.
+pub fn hz_tower(c: &mut Ctx, w: Hb, m: &Match, hz: &Hz, pos: Pos, rdt: f32) -> Option<&'static str> {
+    bankai::tower_look(c, w.fl, m, hz, pos, rdt);
+    None
+}
+/// port: yama-look.lisp YAMA-TOPPLE-LOOK.
+pub fn hz_topple(c: &mut Ctx, w: Hb, _m: &Match, hz: &Hz, _pos: Pos, rdt: f32) -> Option<&'static str> {
+    bankai::topple_look(c, w.fl, hz, rdt);
+    None
+}
+/// port: yama-look.lisp YAMA-SHATTER-LOOK.
+pub fn hz_shatter(c: &mut Ctx, w: Hb, _m: &Match, hz: &Hz, _pos: Pos, rdt: f32) -> Option<&'static str> {
+    bankai::shatter_look(c, &w.fl.kn.kits.ya, hz, rdt);
+    None
+}
+/// port: yama-look.lisp YAMA-AS3B-LOOK.
+pub fn hz_as3b(c: &mut Ctx, _w: Hb, _m: &Match, hz: &Hz, _pos: Pos, rdt: f32) -> Option<&'static str> {
+    bankai::as3b_look(c, hz, rdt);
+    None
+}
+/// port: yama-look.lisp YAMA-PILE-LOOK.
+pub fn hz_pile(c: &mut Ctx, w: Hb, _m: &Match, hz: &Hz, _pos: Pos, rdt: f32) -> Option<&'static str> {
+    bankai::pile_look(c, w.fl, hz, rdt);
+    None
+}
+/// port: yama-vfx.lisp YAMA-NADE-LOOK (NADEGIRI's split entity): nothing since art S1.
+pub fn hz_nade(_c: &mut Ctx, _w: Hb, _m: &Match, _hz: &Hz, _pos: Pos, _rdt: f32) -> Option<&'static str> {
+    None
 }
