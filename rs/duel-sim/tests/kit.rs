@@ -483,7 +483,8 @@ fn kenpachi_ichigo_data_rules() {
     let k = &Knobs::from(&d).unwrap();
     let kb = kit(&d, "kenpachi", "base");
     let mb = |n: &str| kit_move(&d, kb, n).unwrap();
-    let live = || ["kenpachi", "ichigo"].into_iter().flat_map(|c| d.kits.kits[c].values());
+    // core.lisp's *FORMS*: every live kit's forms (Kenpachi, Ichigo, Hisagi; Yamamoto's M4b)
+    let live = || ["kenpachi", "ichigo", "hisagi"].into_iter().flat_map(|c| d.kits.kits[c].values());
     // core.lisp line 53
     assert!((find_move(&d, "ke-buttagiru").unwrap().params.melee_range.unwrap() - 2.6).abs() < 1e-3);
     // line 71
@@ -600,8 +601,8 @@ fn ichigo_segment_rules() {
             assert!(s.params.look.as_deref().is_some_and(|l| l.eq_ignore_ascii_case("flash-step")) && s.params.follow_cap.unwrap() >= 40.0, "{n}");
         }
     }
-    // line 194 (the Kenpachi / Ichigo forms of its list; the Hisagi forms are M4): a segment something follows never knocks down / launches
-    for (c, f) in [("ichigo", "base"), ("ichigo", "kessa"), ("kenpachi", "base")] {
+    // line 194 (its list: Ichigo's two forms, Kenpachi's base, Hisagi's three): a segment something follows never knocks down / launches
+    for (c, f) in [("ichigo", "base"), ("ichigo", "kessa"), ("kenpachi", "base"), ("hisagi", "base"), ("hisagi", "bankai"), ("hisagi", "bankai-bind")] {
         let k = kit(&d, c, f);
         for n in core_routes(&k.core) {
             for m in core_segments(&d, &n) {
@@ -617,8 +618,33 @@ fn ichigo_segment_rules() {
     }
     // line 196: KESSA's clone X staggers
     assert!(["ic-c-xa", "ic-c-xb"].iter().all(|n| find_move(&d, n).unwrap().hits[0].react.eq_ignore_ascii_case("stagger")));
-    // core.lisp line 199, its KESSA clause (its Hisagi clause is M4)
+    // core.lisp line 199: KESSA's ZANZO is an SP; the Bankai's ranged K1 (no SP command) is not
     assert!(sp_move_p(&d, kit(&d, "ichigo", "kessa"), find_move(&d, "ic-k-zanzo").unwrap()));
+    assert!(!sp_move_p(&d, kit(&d, "hisagi", "bankai"), find_move(&d, "hs-r-k1").unwrap()));
+}
+
+/// core.lisp line 203: Hisagi's Bankai ranged mode's :unscaled hook is HS-TIP-NOW-P; no other kit has the hook (in the data, and in
+/// the match's resolved table).
+#[test]
+fn unscaled_only_hisagi_bankai() {
+    use duel_sim::components::{Character, Form};
+    let d: &'static Data = Box::leak(Box::new(Data::embedded()));
+    assert_eq!(d.kits.kits["hisagi"]["bankai"].hooks.get("unscaled").map(String::as_str), Some("HS-TIP-NOW-P"));
+    for (c, forms) in &d.kits.kits {
+        for (f, k) in forms {
+            assert!(c == "hisagi" || !k.hooks.contains_key("unscaled"), "{c} {f}");
+        }
+    }
+    let mut t = duel_sim::fighter::KitTable::new(d);
+    let tip = t.row(Character::Hisagi, Form::Bankai).hooks.unscaled.unwrap();
+    assert!(std::ptr::fn_addr_eq(tip, duel_sim::hisagi::bankai::tip_now_p as fn(&mut duel_sim::state::Match, duel_sim::ecs::Entity) -> bool));
+    for &c in Character::ALL.iter().filter(|&&c| c != Character::Hisagi) {
+        for &f in Form::ALL.iter() {
+            if let Some(r) = t.row_mut(c, f) {
+                assert!(r.hooks.unscaled.is_none(), "{c} {f}");
+            }
+        }
+    }
 }
 
 #[test]

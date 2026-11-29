@@ -1036,12 +1036,13 @@ Each item of M1_NOTES §10 "M4" and its M4 minors, M2_NOTES §12 "Carries to M4"
 | `kit.rs` takes `&mut Match` only for Hisagi's `:seg-fn` | done: Task 2 / 3 (the `:seg-fn` resolves through `Reg.segs`) |
 | `Params` f32 keys holding integer tokens: audit each key when its reader is ported (M1 T3; also M4) | Hisagi: his 151 `*hs-*` and 9 `*hr-*` knobs are typed fields read from the data (constraints), and every row he plays is byte-identical; no separate audit was written: carried to M4b with Yamamoto's readers |
 
-**PORTED.md's other entries owed to Hisagi (M4):** art.lisp 99 / 100 over his forms: done (Task 6: `art_lisp_reach_matches_the_art`
-takes his three forms), PORTED.md's row still says M4 (stale); art.lisp 413 (`art_lisp_j_short_k_long`): still skips him (art.rs:146),
-carried to M4b; core.lisp 203 (his Bankai's `:unscaled` is HS-TIP-NOW-P): his kit row binds it (`hisagi/mod.rs` `unscaled:
-Some(bankai::tip_now_p)`) and `hook_tables_cover_the_data` requires every data hook key bound, but the check itself is not ported;
-core.lisp 86 / 137 / 658 (his forms), 199 (his clause) and triangle.lisp 183 / 194 (his forms): `tests/kit.rs`' loops still walk
-Kenpachi's and Ichigo's kits only: not extended in M4a, carried to M4b (with Yamamoto's forms). His rows replay bit for bit meanwhile.
+**PORTED.md's other entries owed to Hisagi (M4):** all done. art.lisp 99 / 100 over his forms: Task 6 (`art_lisp_reach_matches_the_art`
+takes his three forms). The final review's fix pass (I1): art.lisp 413 (`art_lisp_j_short_k_long` checks his base form, 9 links in
+all; his two Bankai forms computed, never checked, as the Lisp); core.lisp 203 (`tests/kit.rs` `unscaled_only_hisagi_bankai`: the data
+names HS-TIP-NOW-P, his Bankai row binds `bankai::tip_now_p`, no other kit has the hook); core.lisp 86 / 137 / 259 / 260 / 658 and
+systems.lisp 33 over his three forms (`tests/kit.rs`' `live` walks *FORMS*: Kenpachi, Ichigo, Hisagi; Yamamoto's M4b), 199's Hisagi
+clause, triangle.lisp 194 over his three forms (its list); triangle.lisp 183's list names Ichigo's forms only, as the Lisp. Each holds
+for him as in the Lisp; none needed an exemption.
 
 **M2_NOTES §12, carries to M4:** Hisagi's CPU done (Task 5: five styles, `cpu-hisagi-*` / `cpu-ih-*` / `cpu-hk-*`); Yamamoto's M4b.
 CAI-NEUTRAL's finish without E and STRAT-FEATS' `:q`: done (Task 5, `core_ai::cpu_q_move` at the Lisp's with-E sites). CAI-DSWITCH:
