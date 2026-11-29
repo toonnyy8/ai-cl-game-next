@@ -6,9 +6,11 @@
 pub mod bankai;
 pub mod chain;
 pub mod cine;
+pub mod cine_stills;
 pub mod debug;
 pub mod hooks;
 pub mod state;
+pub mod stills;
 
 use crate::cine::CineName;
 use crate::components::Character;

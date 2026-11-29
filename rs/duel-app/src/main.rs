@@ -138,6 +138,9 @@ fn drive(
                 duel_app::bridge::page_set(duel_sim::settings::PS_MANUAL, 1); // (OPEN-MANUAL: pwa.js opens manual.html in this window)
             }
         }
+        for l in g.sc.lines.iter() {
+            say(l); // (a kit probe's look-side lines)
+        }
         for l in g.m.log.drain(..) {
             say(&l);
         }

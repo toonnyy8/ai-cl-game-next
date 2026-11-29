@@ -133,6 +133,12 @@ impl Scene<'_> {
 /// The live match only: a CPU rollout never draws.
 pub fn draw_frame(sc: &mut Scene, m: &mut Match, rdt: f32, out: &mut FrameOut) {
     out.begin(); // (BEGIN-FRAME's queues; its UPDATE-CAMERA is redone below before anything reads the camera)
+    if let Some(mut pre) = sc.pre_out.take() {
+        out.adopt(&mut pre); // (a debug command's draws: made after BEGIN-FRAME in the Lisp)
+    }
+    if let Some((name, a, v, frames)) = sc.cine_cons.take() {
+        crate::kits::cine_cons(sc, m, name, a, v, &frames, out); // (a debug command's replayed looks: the command ran after BEGIN-FRAME)
+    }
     slow::begin(sc, m);
     let fdt = if fx_frozen_p(sc, m) { 0.0 } else if sc.cine_time_scale == 1.0 { rdt } else { rdt * sc.cine_time_scale };
     sc.draw.post.fx_clock += fdt; // (FX-CLOCK-ADVANCE)
