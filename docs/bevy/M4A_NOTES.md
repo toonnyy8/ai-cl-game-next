@@ -960,8 +960,13 @@ file, with what else names or runs each (test names found by grep, not traced):
   `hisagi_hk_style`, `hkk_step` (HISAGI-HK-STYLE: `:t0-kh-hisagi`'s arms do not name it), `hisagi_own.rs` `hb_ich`; host test: none.
   The style structs' `default` (5: `hisagi_hk.rs`, `hisagi_ih.rs`, `hisagi_own.rs`, `hisagi_range.rs` ×2) are trait impls the
   encoders never call.
-- **Shikai mechanics no live row reaches** (so no live match throws the sickle through `throw_out` / `sickle_in`; the cause not
-  traced): the windmill and the leap (`hooks.rs` `kaza_start`, `kaza_tick`,
+- **Shikai mechanics no live row reaches** (so no live match throws the sickle through `throw_out` / `sickle_in`). The cause (the
+  final review's M5, checked against hisagi.lisp and moves.json): HS-THROW-OUT, HS-SICKLE-IN, the windmill's HS-KAZA-START / -UP /
+  -TICK, HS-LEAP-TICK and HS-CHAIN-SEG are named only by moves of the old K / L / SP1 commands: `hs-kaza` / `hs-kaza-j` (L, L after a
+  J), `hs-raiden` (SP1), `hs-j2k` / `hs-j3k` (J after a K) and the `var/moves/` entries `hs-k2s`, `hs-k3h`, `hs-modoshi`, which no kit's
+  move list holds. The core system binds no device to K / L (control.lisp: `:flash nil :sig nil`) and no core route, segment SA or
+  Kikon strike of his three forms names one of them, so they are dormant in play, reached only by the debug scenes that force `:f` /
+  `:sig`, queue K / L or set the sickle out (83002-83004, 83006-83009, 83019). The functions: the windmill and the leap (`hooks.rs` `kaza_start`, `kaza_tick`,
   `kaza_k_free_p`, `leap_tick`; `state.rs` `kaza_release_p`, `leap_speed`), the throw's helpers `throw_out`, `sickle_in`, `cur_name`,
   `tick_brain`, `scaled` (hooks.rs), `out_next`, `charge_next`, `charge_scale`, `scaled_tip` (state.rs), `chain.rs` `chain_seg`,
   `foe_seg`, `hand_dist`. Named in `tests/hisagi.rs` (by a grep of the names, not traced call by call; its Shikai tests are
@@ -1026,7 +1031,7 @@ Each item of M1_NOTES §10 "M4" and its M4 minors, M2_NOTES §12 "Carries to M4"
 | the kit `:hash` hook and HSS / YSS in `hashline.rs` | HSS done (Task 4, HS-HASH through the `:hash` hook); YSS M4b |
 | `kit::find_move` returns the kit's copy; 7 Yamamoto names have a `var/` entry first | the registry rule done (Task 3: one pass, `var/moves/` first, else the kit's own entry); the 7 Yamamoto names are checked with his moves in M4b |
 | `E core-start`'s lower-case lookup for their moves | moot for Hisagi: no trace starts one of his moves through `core-start` (the Hisagi trials do not); trial-yamamoto-bankai does: M4b |
-| SIPHON-OF / BIND-OF no-ops until their hook keys exist | done: `gauges::siphon_of` / `bind_of` read the `:siphon` / `:bind` hooks (Task 2); his bind mode registers `:bind` (Task 4); no live kit has `:siphon` |
+| SIPHON-OF / BIND-OF no-ops until their hook keys exist | done: `gauges::siphon_of` / `bind_of` read the `:siphon` / `:bind` hooks (Task 2); no live kit registers `:bind` (his bind is his own HSS state: BIND-OF is NIL for every live kit, as the Lisp's "no :bind hook since §17's bookkeeping went") or `:siphon` |
 | PULL-OPP-TO moves to fighter | done (`fighter::pull_opp_to`; Ichigo's hooks re-export it, Hisagi's Bankai calls it) |
 | `trial-sp-costs` and `trial-sp-kits-*` join the gate | done: Task 4 (the default 47) |
 | M4 minors: `cd[0]` / `Some(2)` hard-coded, `refused_cue`'s `"q"` | done: Task 2 (`kit_command_index`, `KIT_COMMANDS[i]`) |
@@ -1093,7 +1098,7 @@ it; no key file holds it). Tidied here: shikai.rs:223, `geo()`'s note, cl.rs / �
 | `tools/port/replay-gate.sh --wasm` / `--wasm --live` | 47 OK / 48 OK | 47 OK / 48 OK |
 | `duel-tools cvc --check $ORACLE/cvc-tag.txt` | 88 lines equal | 88 lines equal |
 | `duel-tools cvc --pairs kh,hk,hi,ih,hh --check $ORACLE/cvc-tag-h.txt` | Task 1's 193 lines | 193 lines equal |
-| `ORACLE=… cargo test --release --workspace` | 0 failed; 365 + the new; 3 ignored | **429 passed, 0 failed, 3 ignored** (M3b's 365 + 64 M4a tests) |
+| `ORACLE=… cargo test --release --workspace` | 0 failed; 365 + the new; 3 ignored | **435 passed, 0 failed, 3 ignored** (M3b's 365 + 70 M4a tests: 429 at Task 12's close, 434 after Task 12b's five, 435 after the final review's fix pass, its one new test `unscaled_only_hisagi_bankai`) |
 | `tests/duel-rules/hisagi.lisp`'s 214 checks | ported, or in PORTED.md with a reason | **213 ported since Task 12b (below); at Task 12's close 193 ported; 21 in PORTED.md, of which 1 with a reason (400: `fboundp` of removed functions) and 20 named as owed by Tasks 7 / 6 (18 looks: 786-930, the drawn reaches, lashes, waves, let-outs, grips, reels; 2 HUD: 1007, 1110) that those tasks did not port.** Their reasons are stale: not ported, and not written up (checked over all of `rs/`, in-source `#[cfg(test)]` modules included: the
 nearest are `hud/hisagi.rs` `tags_and_deck_follow_his_state`, HS-HUD-TAG's strings but not LHUD-TAG-KIN / LHUD-SEALS, and
 `draw/hisagi/mod.rs` `clip_keyed_tables_resolve`, his tables' keys but not the lash masks, reaches, reels or grips). The looks they
@@ -1110,7 +1115,7 @@ window's `*hs-strike-reach*`), `hisagi_lisp_bind_clips` (836, 839, 846, 851, 866
 bind's clips on their frames, the reels, wraps, grips, sweeps and chain strikes) and `hisagi_lisp_k_string_clips` (923, 930: K1 NAGI on
 its x1.0 / x1.6 arc, K2 / K2J / K3 / AS1 on the victim's path); `rs/duel-look/src/hud/hisagi.rs` `hisagi_lisp_bunshin_labels` (1007),
 `hisagi_lisp_lhud_tag_kin` (1110). Like the Lisp, they read hisagi-art.lisp's raw tables (off tuning.json) and the test's own LASH-END
-(ported), no FK. The only non-test change: draw/ichigo.rs `BUNSHIN` `pub(crate)`.
+(ported), no FK. The only non-test change: draw/ichigo.rs `BUNSHIN` `pub(crate)`. Tests after it: 434 passed, 0 failed, 3 ignored.
 
 Counts that differ from the plan: page-smoke has 15 rows (row 14 the scrolled-out canvas, M4a-R11; row 15 the hidden-page latch, Task
 10's fix round), not 14; the startup-heap gate is 113.3 MB (M4a-R2); the HARD search is keyed (R7 flipped), not carried.

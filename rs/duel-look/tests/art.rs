@@ -138,9 +138,9 @@ fn art_lisp_reach_matches_the_art() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
-/// art.lisp line 413: J short, K long — every K link reaches at least 0.5 m further than any J link at the same position (reach
-/// + slide); over *FORMS* but Kenpachi's base / Shikai and the trace forms, the Bankai forms (Kenpachi's two, Hisagi's two: no K)
-/// computed, never checked: Ichigo's two forms and Hisagi's base.
+/// art.lisp line 413: J short, K long — every K link reaches at least 0.5 m further than any J link at the same position (its
+/// reach plus its slide); over *FORMS* but Kenpachi's base / Shikai and the trace forms, the Bankai forms (Kenpachi's two, Hisagi's
+/// two: no K) computed, never checked: Ichigo's two forms and Hisagi's base.
 #[test]
 fn art_lisp_j_short_k_long() {
     let d = Data::embedded();
