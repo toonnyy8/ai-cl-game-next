@@ -2,6 +2,7 @@
 ;;;; (docs/bevy/M3A_NOTES.md §1; gen.py draw runs it, twice per scene):
 ;;;;   env LD_PRELOAD=build/simgate/muslm.so DRAW_FRAMES=... DRAW_OUT=... [DRAW_W DRAW_H DRAW_DPR] \
 ;;;;     $ECL_HOST --norc --load tools/port/oracle/draw.lisp -- build/oracle/draw-img/duel.fas BUDGET CMD...
+;;;;   (or the CMDs in env DRAW_CMDS, space separated, and only BUDGET on argv: what gen.py does since M4a, *DW-CMDS*' comment)
 ;;;; Starts as the page does (SG-INIT), names every mesh made so far, then runs real frames (ENGINE::%FRAME: drawn, not turbo). A CMD is
 ;;;; "C" (debug command C, queued before frame 0: it runs at the first frame's start, from the title) or "F:C" (queued before frame F).
 ;;;; When the recorder has written its file (it sets DRAW_DONE=1) the meshes made since are named too and it exits 0. Exit 4: BUDGET
@@ -33,9 +34,16 @@
 (defparameter *dw-args* (rest cl-user::*sg-args*))
 (defparameter *dw-budget* (parse-integer (first *dw-args*)))
 (defparameter *dw-cmds*   ; ((frame . cmd) ...)
+  ;; (M4a Task 1) the CMDs from env DRAW_CMDS (space separated; gen.py passes them so), read here, after the fas is loaded; else from
+  ;; argv. Argv's strings are made before the fas loads, so their length moves the keyword symbols' addresses and with them the order
+  ;; of *WEAPONS*' EQ table, i.e. the startup's weapon mesh ids (69 commands on argv: mesh 1 was ZANKA's, not KAZESHINI's)
   (mapcar (lambda (s) (let ((i (position #\: s)))
                         (if i (cons (parse-integer s :end i) (parse-integer s :start (1+ i))) (cons 0 (parse-integer s)))))
-          (rest *dw-args*)))
+          (let ((env (ext:getenv "DRAW_CMDS")))
+            (if (and env (plusp (length env)))
+                (loop with at = 0 for sp = (position #\Space env :start at)
+                      for w = (subseq env at sp) when (plusp (length w)) collect w while sp do (setf at (1+ sp)))
+                (rest *dw-args*)))))
 
 ;;; ---------------------------------------------------------------- the meshes' names
 (defvar *dw-named* (make-hash-table) "mesh id -> T once its line is printed.")

@@ -449,6 +449,51 @@ knobs! {
     khf_bait_after: i64, // cpu-kh-ken.lisp
     kso_stale: KwNums, // cpu-kh-ken.lisp
     kso_lead: f32, // cpu-kh-ken.lisp
+    // Hisagi's styles (cpu-hisagi-range.lisp, cpu-ih-hisagi-ihr1b2a0.lisp, cpu-hk-hisagi.lisp, cpu-hisagi-own.lisp; M4a Task 5)
+    hr_p: KwNums,
+    hr_close: f32,
+    hr_near: f32,
+    hr_wa_pred: f32,
+    hr_taba_p: KwNums,
+    hr_taba_band: F2,
+    hr_edge: f32,
+    hr_home_p: KwNums,
+    hr_sa_band: F2,
+    ihx_p: KwNums,
+    ihx_margin: f32,
+    ihx_chase: f32,
+    ihx_reishi: f32,
+    hkw_p: KwNums,
+    hkw_margin: f32,
+    hkw_lead: i64,
+    hkw_guard_d: f32,
+    hkb_below: f32,
+    hkb_range: f32,
+    hkb_p: KwNums,
+    hkk_p: KwNums,
+    hkk_near: f32,
+    hkk_near_bankai: f32,
+    hkk_far: f32,
+    hkk_poke_min: f32,
+    hkk_poke_max: f32,
+    hkk_window: i64,
+    hb_off: KwBools,
+    hb_lo: f32,
+    hb_hi: f32,
+    hb_nagi_min: f32,
+    hb_nagi_max: f32,
+    hb_ns3_max: f32,
+    hb_ns2_max: f32,
+    hb_react_p: KwNums,
+    hb_step_p: KwNums,
+    hb_poke_p: KwNums,
+    hb_oki_at: i64,
+    hb_awaken_p: KwNums,
+    hb_jclash_p: KwNums,
+    hb_bind_gap: i64,
+    hb_ich_hoho: i64,
+    hb_ich_charge: Names,
+    hb_ich_wave: Names,
     cai_hoho_p: KwFloats, // core-ai.lisp (read by ICHIGO-KI-STYLE's neutral)
     // Ichigo's matchup styles (cpu-ki-ichigo.lisp, cpu-ki-ichigo-r2b2a1.lisp; M2 Task 7)
     iks_mix: Plist<KwFloats>,
@@ -550,6 +595,63 @@ knobs! {
     ikw_gap_watch: i64,
     ikw_gap_off_n: i64,
     ikw_stale: i64,
+    // hisagi.lisp: the Shikai's (M4a Task 3; his file's other knobs come with their readers)
+    hs_out_frames: i64,
+    hs_return_frames: i64,
+    hs_chain_max: f32,
+    hs_arena_in: f32,
+    hs_hand_ahead: f32,
+    hs_hand_up: f32,
+    hs_anchor_up: f32,
+    hs_seg_r: f32,
+    hs_kaza_min: i64,
+    hs_charge_step: f32,
+    hs_charge_max: i64,
+    hs_k_dead: f32,
+    hs_k1_arc: i64,
+    hs_kaza_k_from: i64,
+    hs_leap_max: f32,
+    hs_core_chain: f32,
+    hs_yose_to: f32,
+    hs_as1_hop_to: f32,
+    hs_as1_hop_frames: i64,
+    hs_zan_frames: i64,
+    hs_zan_bonus: i64,
+    hs_zan_hoden: f32,
+    hs_hoden_near: f32,
+    hs_hoden_near_x: f32,
+    hs_kin_dmg: f32,
+    hs_throws: Names,
+    hs_pulls: Names,
+    hs_at_foe: Names,
+    hs_k_string: Names,
+    hs_kazas: Names,
+    hs_leaps: Names,
+    hs_kari_cuts: Rows, // hisagi-cine.lisp (刈's flash-step cuts: frame, side, distance, clip, its start frame)
+    // hisagi.lisp: the Bankai's (M4a Task 4)
+    hs_r_tip: f32,
+    hs_r_tip_mult: f32,
+    hs_r_tip_sp_mult: f32,
+    hs_r_spread_sp_mult: f32,
+    hs_r_spread_moves: Names,
+    hs_b_close: f32,
+    hs_b_close_mult: f32,
+    hs_bind_even: f32,
+    hs_b_pull_to: f32,
+    hs_b_hook_reach: f32,
+    hs_kubi_yank: f32,
+    hs_kubi_yank_frames: i64,
+    hs_saharai_hit: f32,
+    hs_saharai_frames: i64,
+    hs_r_wa_push: f32,
+    hs_r_tataki_push: f32,
+    hs_r_j3_push: f32,
+    hs_ame_aim: i64,
+    hs_r_gather_swap: Pairs,
+    hs_step_min: f32,
+    hs_r_k_reach: f32,
+    hs_r_j_reach: f32,
+    hs_r_link_reach: f32,
 }
 
 /// An integer knob that may be the keyword :DASH instead (`*core-kikon-confirm-touch*`): None = :DASH.
@@ -705,6 +807,10 @@ impl Pairs {
     /// `(member (list a b) pairs :test #'equal)`.
     pub fn has(&self, a: &str, b: &str) -> bool {
         self.0.iter().any(|(x, y)| x.eq_ignore_ascii_case(a) && y.eq_ignore_ascii_case(b))
+    }
+    /// `(cdr (assoc a alist))` of a dotted-pair alist (`*hs-r-gather-swap*` `((:hs-r-j2 . :hs-r-j2s))`, the data's `[a, b]` rows).
+    pub fn assoc(&self, a: &str) -> Option<&str> {
+        self.0.iter().find(|(x, _)| x.eq_ignore_ascii_case(a)).map(|(_, y)| y.as_str())
     }
 }
 
@@ -874,5 +980,28 @@ impl duel_data::tuning::Knob for OptNames {
     fn from_value(v: &duel_data::tuning::Value) -> Option<OptNames> {
         let name = |x: &duel_data::tuning::Value| if x.is_null() { Some(None) } else { x.as_str().map(|s| Some(s.to_string())) };
         v.as_array()?.iter().map(name).collect::<Option<Vec<_>>>().map(OptNames)
+    }
+}
+
+/// A list knob of rows, each a list of numbers and symbols kept as the data's tokens (`*hs-kari-cuts*` `((26 1 2.5 :hs-kr-tan 13) …)`);
+/// the reader picks its columns.
+#[derive(Debug, Clone, Default)]
+pub struct Rows(pub Vec<Vec<duel_data::tuning::Value>>);
+
+impl Rows {
+    /// Row I's column J as an integer token.
+    pub fn int(&self, i: usize, j: usize) -> i64 {
+        self.0[i][j].as_i64().unwrap_or_else(|| panic!("row {i} column {j}: not an integer"))
+    }
+    /// Row I's column J as a single-float (an integer token made a single, CL contagion in its reader's arithmetic).
+    pub fn real(&self, i: usize, j: usize) -> f32 {
+        self.0[i][j].as_f64().unwrap_or_else(|| panic!("row {i} column {j}: not a number")) as f32
+    }
+}
+
+impl duel_data::tuning::Knob for Rows {
+    const KIND: &'static str = "a list of lists";
+    fn from_value(v: &duel_data::tuning::Value) -> Option<Rows> {
+        v.as_array()?.iter().map(|r| r.as_array().cloned()).collect::<Option<Vec<_>>>().map(Rows)
     }
 }

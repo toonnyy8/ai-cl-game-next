@@ -1294,6 +1294,17 @@ pub fn ken_ki_style(m: &mut Match, _: &mut Search, e: Entity, b: &mut Brain, s: 
     r
 }
 
+/// port: KEN-KI-STYLE run on a slot another style keeps (HISAGI-MERGED-STYLE's HMS-KEN, with BRAIN-STYLE bound to it): a fresh KKS
+/// on NIL or a later match's (`(or (null st) (< *match-tick* (kks-tick st)))`).
+pub(crate) fn ken_ki_on(m: &mut Match, e: Entity, b: &mut Brain, slot: &mut Option<Kks>, s: Snap, d: f32) -> bool {
+    let tick = m.match_tick;
+    let st = match slot {
+        Some(st) if tick >= st.tick => st,
+        _ => slot.insert(Kks::new()),
+    };
+    ken_ki(m, e, b, st, s, d, None, None)
+}
+
 // ---------------------------------------------------------------- cpu-kh-ken.lisp: the wake-up bait
 
 /// port: KHF-BAIT-CELLS-P — the arm's :KHF-BAIT-FS: the bait only while her flash-step is at least this (no key: always).

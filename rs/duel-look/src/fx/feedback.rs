@@ -8,6 +8,7 @@ use super::shapes::{PAL_BLOOD, PAL_DUST, PAL_HIT};
 use super::stamps::*;
 use super::{Em, P_T_SHARD};
 use crate::draw::fighter::{face_beat, hold_pose, smear, start_ghost};
+use crate::kits::Key;
 use crate::scene::{push_sound, Face, Scene, SoundReq};
 use duel_sim::components::Burst;
 use duel_sim::ecs::Entity;
@@ -17,7 +18,7 @@ use duel_sim::math::{f_cos, f_sin, fwd_x, fwd_z, hypot};
 use duel_sim::state::Match;
 
 /// port: feedback.lisp HIT-DIR — the unit direction from ATT to DEF.
-fn hit_dir(m: &Match, att: Entity, def: Entity) -> (f32, f32) {
+pub(crate) fn hit_dir(m: &Match, att: Entity, def: Entity) -> (f32, f32) {
     let (p, q) = (pos_of(m, att), pos_of(m, def));
     let (dx, dz) = (q[0] - p[0], q[2] - p[2]);
     let d = duel_sim::cl::max_f32(0.01, hypot(dx, dz));
@@ -26,12 +27,12 @@ fn hit_dir(m: &Match, att: Entity, def: Entity) -> (f32, f32) {
 
 impl<'d> Scene<'d> {
     /// port: feedback.lisp SFX-ON — KEY at E's chest (pos + 1 m).
-    fn sfx_on(&mut self, m: &Match, key: &'static str, e: Entity, gain: f32, pitch: f32) {
+    pub(crate) fn sfx_on(&mut self, m: &Match, key: &'static str, e: Entity, gain: f32, pitch: f32) {
         let p = pos_of(m, e);
         self.sfx_at(key, p[0], p[1] + 1.0, p[2], gain, pitch);
     }
     /// port: audio.lisp SFX-AT — KEY at (X Y Z), heard from the camera as it stands now (the last drawing's).
-    fn sfx_at(&mut self, key: &'static str, x: f32, y: f32, z: f32, gain: f32, pitch: f32) {
+    pub(crate) fn sfx_at(&mut self, key: &'static str, x: f32, y: f32, z: f32, gain: f32, pitch: f32) {
         let ear = crate::audio::play::ear(self.draw.camera.pos, self.draw.camera.forward);
         push_sound(&mut self.sounds, SoundReq::At { key, p: [x, y, z], ear, gain, pitch });
     }
@@ -173,15 +174,10 @@ impl<'d> Scene<'d> {
             }
             Event::Hit { att, def, x, y, z, hs, counter, dmg, kind } => {
                 self.show_hit(m, att, def, x, y, z, hs, counter, dmg, kind);
-                match kit_of(m, att).hooks.get("hit-fx").map(|h| h.as_str()) {
-                    Some("KEN-BK-HIT-FX") => {
-                        // port: ken.lisp KEN-BK-HIT-FX (the Bankai kits' :hit-fx: a sound)
-                        self.sfx_at("rift-cut", x, y, z, 0.55, 1.0);
-                        if dmg >= 80 || kind != "quick" {
-                            self.sfx_at("awaken-boom", x, y, z, 0.4, 1.0);
-                        }
-                    }
-                    Some(_) => {
+                let lh = *self.fl.looks.of(m, att);
+                match lh.hit_fx {
+                    Some(h) => h(self, m, att, def, x, y, z, hs, counter, dmg, kind),
+                    None if lh.unported(Key::HitFx) => {
                         self.unported.get_or_insert("a kit's :hit-fx (Hisagi's chain tip: M4)");
                     }
                     None => {}
@@ -196,10 +192,13 @@ impl<'d> Scene<'d> {
                 self.sfx_at("clang", x, y, z, 1.0, 1.0);
             }
             Event::Armored { def, x, y, z } => {
-                if kit_of(m, def).hooks.contains_key("armored-fx") {
-                    self.unported.get_or_insert("a kit's :armored-fx (Yamamoto's garb: M4)");
-                } else {
-                    vfx_hit(&mut self.em(), x, y, z, "reiatsu", 0.0, -1.0);
+                let lh = *self.fl.looks.of(m, def);
+                match lh.armored_fx {
+                    Some(h) => h(self, m, def, x, y, z),
+                    None if lh.unported(Key::ArmoredFx) => {
+                        self.unported.get_or_insert("a kit's :armored-fx (Yamamoto's garb: M4)");
+                    }
+                    None => vfx_hit(&mut self.em(), x, y, z, "reiatsu", 0.0, -1.0),
                 }
                 self.sfx_at("cut", x, y, z, 0.7, 1.0);
                 if let Some(k) = kit_of(m, def).absorb_sfx.as_deref() {

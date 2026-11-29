@@ -112,22 +112,25 @@ pub struct Params {
     pub log: bool,
     /// `?stills`: the title catch-up (`Game::title_catch_up`).
     pub stills: bool,
-    /// Values no name matched (`p2=renji`): logged, the default kept.
+    /// Values no name matched (`p2=renji`), or a roster name with no kit in the data (`p1=rukia`: a retired kit; the frozen page has
+    /// no URL start at all): logged, the default kept.
     pub bad: Vec<String>,
 }
 
-/// A fighter's URL name: the roster's (`kenpachi`, `ichigo`, `hisagi`, `yamamoto`, ...) or its short form (`ken`, `yama`).
-fn character(v: &str) -> Option<duel_sim::components::Character> {
+/// A fighter's URL name: the roster's (`kenpachi`, `ichigo`, `hisagi`, `yamamoto`, ...) or its short form (`ken`, `yama`), if DATA has
+/// its base kit (a retired kit's name has none: its match would panic in `KitTable::row`).
+fn character(v: &str, data: &duel_data::Data) -> Option<duel_sim::components::Character> {
     use duel_sim::components::Character;
-    match v {
+    let c = match v {
         "ken" => Some(Character::Kenpachi),
         "yama" => Some(Character::Yamamoto),
         _ => Character::from_name(v),
-    }
+    }?;
+    data.kits.kits.get(&c.name().to_lowercase()).is_some_and(|f| f.contains_key("base")).then_some(c)
 }
 
 impl Params {
-    pub fn parse(q: &str) -> Params {
+    pub fn parse(q: &str, data: &duel_data::Data) -> Params {
         use duel_sim::components::Difficulty;
         let mut st = crate::game::Start::default();
         let (mut shortcut, mut log, mut stills, mut bad) = (false, false, false, Vec::new());
@@ -141,7 +144,7 @@ impl Params {
                 _ => {}
             }
             match k {
-                "p1" | "p2" => match character(&v) {
+                "p1" | "p2" => match character(&v, data) {
                     Some(c) if k == "p1" => st.p1 = c,
                     Some(c) => st.p2 = c,
                     None => bad.push(kv.to_string()),
@@ -239,13 +242,19 @@ mod tests {
 
     #[test]
     fn params() {
-        assert_eq!(Params::parse(""), Params { start: None, log: false, stills: false, bad: vec![] }, "the title boot");
-        assert_eq!(Params::parse("?cpu=normal").start, Some(Start::default()));
+        let d = duel_data::Data::embedded();
+        assert_eq!(Params::parse("", &d), Params { start: None, log: false, stills: false, bad: vec![] }, "the title boot");
+        assert_eq!(Params::parse("?cpu=normal", &d).start, Some(Start::default()));
         assert_eq!(Start::default(), Start { p1: Kenpachi, p2: Ichigo, cpu: Normal });
-        let p = Params::parse("?p1=ichigo&p2=hisagi&cpu=HARD&log");
+        let p = Params::parse("?p1=ichigo&p2=hisagi&cpu=HARD&log", &d);
         assert_eq!((p.start, p.log), (Some(Start { p1: Ichigo, p2: Hisagi, cpu: Hard }), true));
-        let p = Params::parse("?stills&log");
+        let p = Params::parse("?stills&log", &d);
         assert_eq!((p.start, p.log, p.stills), (None, true, true));
-        assert_eq!(Params::parse("?p2=renji&cpu=max").bad, ["p2=renji", "cpu=max"]);
+        assert_eq!(Params::parse("?p2=renji&cpu=max", &d).bad, ["p2=renji", "cpu=max"]);
+        // a retired roster name (no kit in the data: `KitTable::row` would panic) is a bad value too; Yamamoto has kits (his
+        // unported hooks stop the match with the overlay)
+        let p = Params::parse("?p1=rukia&p2=senjumaru&p1=lille&p2=barro", &d);
+        assert_eq!((p.start, p.bad), (Some(Start::default()), vec!["p1=rukia".to_string(), "p2=senjumaru".into(), "p1=lille".into(), "p2=barro".into()]));
+        assert_eq!(Params::parse("?p2=yama", &d).start, Some(Start { p2: Yamamoto, ..Start::default() }));
     }
 }

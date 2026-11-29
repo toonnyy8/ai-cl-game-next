@@ -113,9 +113,9 @@ pub const RQ_MAX: usize = 16;
 /// A fighter's clone hazards (ICHIGO-CLONES' list), oldest first.
 pub type Clones = Few<Entity, CLONES_MAX>;
 
-const CLONE_HZ: &str = "ICHIGO-CLONE-HZ";
-const STRIKE_HZ: &str = "ICHIGO-STRIKE-HZ";
-const ECHO_HZ: &str = "ICHIGO-ECHO-HZ";
+pub(crate) const CLONE_HZ: &str = "ICHIGO-CLONE-HZ";
+pub(crate) const STRIKE_HZ: &str = "ICHIGO-STRIKE-HZ";
+pub(crate) const ECHO_HZ: &str = "ICHIGO-ECHO-HZ";
 const ECHO: Sym = Sym(":ECHO");
 
 fn icc(m: &Match, i: usize) -> &Icc {

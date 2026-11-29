@@ -3,6 +3,8 @@
 //! branch of DUEL-CAMERA, and the kits' scripts (`ken`, `ichigo`). The sim half (the director, the forms that move actors) is
 //! `duel_sim::cine`; it calls `CineLook::forms` right after a frame's sim forms (ruling R9): `Scene` in step mode (CINE-STEP's AT forms;
 //! START-CINE's frame 0 from the queue), `CineDraw` in draw mode (CINE-DRAW's DURING forms, into the frame's arrays).
+pub mod hisagi;
+pub mod hisagi_stills;
 pub mod ichigo;
 pub mod ken;
 
@@ -50,6 +52,8 @@ pub struct CineLooks<'d> {
     pub caption_out: Option<Bcap<'d>>,
     /// `*splash-args*`: the impact splash's cx cy r seed.
     pub splash: Option<[f32; 4]>,
+    /// `*silhouette*`: the actor drawn as a black silhouette (SILHOUETTE-BLACK), if any.
+    pub silhouette: Option<Entity>,
 }
 
 impl Default for CineLooks<'_> {
@@ -71,6 +75,7 @@ impl Default for CineLooks<'_> {
             caption: None,
             caption_out: None,
             splash: None,
+            silhouette: None,
         }
     }
 }
@@ -106,8 +111,7 @@ impl<'d> Scene<'d> {
     }
 
     /// port: cinema.lisp CINE-END's looks: a title still up slices out over what follows, the card, grade, dutch, lens, aura, subject,
-    /// draw scale and time scale reset, the camera's up, the UI flash, the screen punctuation, STAGE-ENV. (UNSILHOUETTE: no in-scope
-    /// script calls SILHOUETTE-BLACK.)
+    /// draw scale and time scale reset, the camera's up, the UI flash, UNSILHOUETTE, the screen punctuation, STAGE-ENV.
     pub(crate) fn cine_end_looks(&mut self) {
         let clock = self.draw.post.fx_clock;
         let c = &mut self.cine;
@@ -121,6 +125,7 @@ impl<'d> Scene<'d> {
         self.cine_time_scale = 1.0;
         self.draw.camera.up = [0.0, 1.0, 0.0];
         self.fx.ui_flash = [0.0; 5];
+        self.unsilhouette();
         crate::fx::screen::screen_fx_clear(&mut self.draw, &mut self.sounds);
         self.draw.env.stage_env();
     }
@@ -195,6 +200,24 @@ impl<'d> Scene<'d> {
                 (e.fog_density, e.vignette, e.sun_glow) = (0.0, 0.0, 0.0);
             }
             None => self.draw.env.stage_env(),
+        }
+    }
+
+    /// port: cinema.lisp SILHOUETTE-BLACK — E drawn as a solid black silhouette (a near-black MODEL-TINT) until UNSILHOUETTE.
+    pub(crate) fn silhouette_black(&mut self, e: Entity) {
+        self.unsilhouette();
+        self.cine.silhouette = Some(e);
+        if let Some(md) = self.model_mut(e) {
+            md.sil = true;
+        }
+    }
+
+    /// port: cinema.lisp UNSILHOUETTE.
+    pub(crate) fn unsilhouette(&mut self) {
+        if let Some(e) = self.cine.silhouette.take()
+            && let Some(md) = self.model_mut(e)
+        {
+            md.sil = false;
         }
     }
 
@@ -393,8 +416,7 @@ impl<'d> Scene<'d> {
             CineName::Intro => self.intro_at(m, cf, a, v),
             CineName::Ko => self.ko_at(m, cf, a, v),
             CineName::Time => self.time_at(cf),
-            CineName::Ken(k) => self.ken_at(m, k, cf, a, v),
-            CineName::Ichigo(k) => self.ichigo_at(m, k, cf, a, v),
+            kit => crate::kits::cine_at(self, m, kit, cf, a, v),
         }
     }
 
@@ -433,8 +455,7 @@ impl<'d> Scene<'d> {
                     self.shot_pair(m, a, v, Self::camera_side(m, Some(a)), 8.0 + u, 2.6);
                 }
             }
-            CineName::Ken(k) => self.ken_during(m, k, cf, a, v, out, dt),
-            CineName::Ichigo(k) => self.ichigo_during(m, k, cf, a, v, out, dt),
+            kit => crate::kits::cine_during(self, m, kit, cf, a, v, out, dt),
         }
     }
 
@@ -515,15 +536,20 @@ impl<'d> Scene<'d> {
         }
     }
 
-    /// port: cinema.lisp INTRO-WEAPON — the intro prop until the kit's hand-off frame (no in-scope kit has one: `unported`), then the
-    /// weapon.
-    fn intro_weapon(&mut self, m: &Match, e: Entity, _frame: i64) {
+    /// port: cinema.lisp INTRO-WEAPON — the intro prop (`:intro-weapon` (prop frames)) in hand on FRAME 0 .. frames - 1 of E's part,
+    /// then the kit's weapon. A prop whose meshes are not built (Yamamoto's cane: M4b) is reported as not ported.
+    fn intro_weapon(&mut self, m: &Match, e: Entity, frame: i64) {
         let kit = duel_sim::fighter::kit_of(m, e);
-        if kit.intro_weapon.is_some() {
-            self.unported.get_or_insert("a kit's :intro-weapon (Yamamoto's cane, Hisagi's sealed blade: M4)");
+        let prop = match kit.intro_weapon.as_deref() {
+            Some([w, n, ..]) => w.as_str().filter(|_| 0 <= frame && n.as_f32().is_some_and(|n| (frame as f32) < n)),
+            _ => None,
+        };
+        let w = prop.unwrap_or(&kit.weapon);
+        if !self.fl.ids.weapons.contains_key(w) {
+            self.unported.get_or_insert("a kit's :intro-weapon or weapon whose meshes are not built (Yamamoto's cane: M4b)");
             return;
         }
-        self.set_weapon(e, &kit.weapon);
+        self.set_weapon(e, w);
     }
 
     /// port: cinema.lisp KO-CINE's AT forms.

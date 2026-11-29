@@ -387,3 +387,77 @@ fn cpu_helpers_core_lisp() {
     assert_eq!(weighted_pick(0.1, &[('a', 0.0), ('b', 1.0)]), Some('b'));
     assert_eq!(weighted_pick(0.5, &[('a', 0.0)]), None);
 }
+
+/// M2_NOTES §12's carry: the CPU reads E's J1 through his form's :command hook where the Lisp passes E (KIT-COMMAND-MOVE with E):
+/// CAI-NEUTRAL's finish and the Hisagi styles (`cpu_q_move`), STRAT-FEATS (both sides) and MC-SIDE-SETUP (both sides). With
+/// Hisagi's sickle out they see HS-COMMAND's move (his OUT graph's HS-J1-1H), with it in the :commands entry (HS-J1).
+#[test]
+fn command_hook_reaches_the_cpu() {
+    use duel_sim::cpu::core_ai::cpu_q_move;
+    use duel_sim::hisagi::state::{hs, Sickle};
+    let mut m = Match::new(data());
+    duel_sim::flow::go_title(&mut m);
+    duel_sim::gate::start_cvc(&mut m, &mut Search::new(), 1, Some([Character::Hisagi, Character::Kenpachi]));
+    let (p1, p2) = (m.p1, m.p2);
+    let name = |m: &mut Match, e| cpu_q_move(m, e).map(|q| q.name.clone());
+    assert_eq!(name(&mut m, p1).as_deref(), Some("hs-j1"));
+    assert_eq!(name(&mut m, p2).as_deref(), Some("ke-z-j1"), "a kit without the hook: its :commands entry");
+    for st in [Sickle::Out, Sickle::Ret] {
+        hs(&mut m, p1).state = st;
+        assert_eq!(name(&mut m, p1).as_deref(), Some("hs-j1-1h"), "{st:?}: :q never holds");
+    }
+    // (MC-SIDE-SETUP: slot 0 of each side is that side's J1, Hisagi's the hook's; P2 searching sees him as side 1)
+    let j11h = duel_sim::kit::find_move(m.data, "hs-j1-1h").unwrap();
+    let kit = duel_sim::fighter::kit_of(&m, p1);
+    let rec = duel_sim::cpu::mcts_lite::mc_move_rec(&m.knobs, kit, j11h);
+    let snap = Snap { state: State::Idle, ..Snap::default() };
+    for (e, side) in [(p1, 0), (p2, 1)] {
+        let lite = duel_sim::cpu::mcts::mc_setup(&mut m, e, &snap, 3.0, Difficulty::Normal).expect("a light model");
+        assert_eq!(lite.slots[8 * side], Some(rec), "{side}");
+    }
+    // (STRAT-FEATS: :dj / :do over the hook's J1's reach + slide)
+    let r = duel_sim::cpu::glue::strat_reach(Some(j11h)).max(0.5);
+    let f1 = duel_sim::cpu::glue::strat_feats(&mut m, p1, &snap, 4.0);
+    let f2 = duel_sim::cpu::glue::strat_feats(&mut m, p2, &snap, 4.0);
+    assert_eq!(f1.as_slice()[0], ("dj", duel_sim::cl::Num::F(4.0 / r)));
+    assert_eq!(f2.as_slice()[2], ("do", duel_sim::cl::Num::F(4.0 / r)));
+}
+
+/// HISAGI-RANGE-SCENE (debug 83800-83810, cpu-hisagi-range.lisp): P1 a HARD CPU Hisagi, P2 a HARD CPU Kenpachi. 0-5 and 8 in the
+/// ranged mode (HS-AWAKEN-NOW!; DRIVE 60, 1: 20; pointer 1, 2: 2; 4 no strategy, 5 :h1-range under :DSWITCH 0), 6 / 7 / 9 / 10 in the
+/// Shikai at pointer 1, SUBLIMATION 60 (7: 20), NS1 started, :h1-range or the merged style with (9) / without (10) :SHIKAI-DSWITCH.
+/// Each scene's log line and setup, then 120 steps of both brains with no stop.
+#[test]
+fn range_scenes() {
+    use duel_sim::components::Form;
+    for k in 0..=10 {
+        let mut m = Match::new(data());
+        duel_sim::flow::go_title(&mut m);
+        let s = &mut Search::new();
+        duel_sim::debug::debug_command(&mut m, s, 83800 + k);
+        let shikai = matches!(k, 6 | 7 | 9 | 10);
+        let ptr = if k == 2 { 2 } else { 1 };
+        let id = match k {
+            4 => "NIL",
+            9 => "SCENE-SDSWITCH",
+            10 => "SCENE-NOSDSWITCH",
+            _ => "H1-RANGE",
+        };
+        let line = m.log.iter().rev().find(|l| l.starts_with("duel hrange")).cloned().unwrap_or_default();
+        let gauge = if shikai { format!(" sub {}.", if k == 7 { 20 } else { 60 }) } else { format!("ptr {ptr} drive {}. sub", if k == 1 { 20 } else { 60 }) };
+        assert!(line.starts_with(&format!("duel hrange scene {k} ptr {ptr} ")) && line.contains(&gauge) && line.ends_with(&format!(" strat {id}")), "{line}");
+        let (p1, p2) = (m.p1, m.p2);
+        let f1 = m.fighter.get(p1).unwrap();
+        assert_eq!((f1.form, f1.ptr), (if shikai { Form::Base } else { Form::Bankai }, ptr), "{k}");
+        if shikai {
+            assert_eq!(f1.state, State::Move, "{k}: NS1 started");
+        }
+        let (b1, b2) = (f1.brain.as_ref().unwrap(), m.fighter.get(p2).unwrap().brain.as_ref().unwrap());
+        assert_eq!((b1.difficulty, b1.off, b1.style, b1.strat.is_none(), b2.strat.is_none()), (Difficulty::Hard, false, None, k == 4, true), "{k}");
+        assert_eq!(b2.off, matches!(k, 0 | 1 | 4 | 5 | 6 | 7 | 9 | 10), "{k}");
+        for _ in 0..120 {
+            duel_sim::flow::sim_step(&mut m, s, &mut Null, &mut duel_sim::look::NoLook);
+        }
+        assert_eq!(m.unported, None, "{k}");
+    }
+}

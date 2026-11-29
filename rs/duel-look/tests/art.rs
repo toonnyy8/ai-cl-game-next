@@ -1,6 +1,7 @@
 //! The looks' host checks M1 left for M3 (rs/duel-sim/tests/PORTED.md): tests/duel-rules/art.lisp's reach against the art for
-//! the Kenpachi / Ichigo forms (its Hisagi / Yamamoto checks are M4), and the clip / look reads of triangle.lisp, core.lisp and
-//! ken.lisp. Each check names its Lisp line; expected values are the Lisp test's.
+//! the Kenpachi / Ichigo / Hisagi forms (its Yamamoto checks are M4b), and the clip / look reads of triangle.lisp, core.lisp and
+//! ken.lisp; hisagi.lisp's look checks (lines 786-930: his tables' drawn reaches, lashes, let-outs, reels, grips; M4a Task 12b). Each
+//! check names its Lisp line; expected values are the Lisp test's.
 use duel_data::{Data, Kit, Move};
 use duel_look::anim::{fighter_stance_clip, kit_move_clip, sample, Pose, POSE_N};
 use duel_look::rig::{joint_index, joint_point, pose_fk, Mat4, Proportions, NJ, WEAPON_R};
@@ -60,7 +61,8 @@ fn trace_form_p(d: &Data, k: &Kit) -> bool {
     kit_command_move(d, k, "q").expect("J1").hits.is_empty()
 }
 
-/// art.lisp lines 59, 99, 100 for the Kenpachi / Ichigo forms (key ease 0: the host load keeps the engine default), and line 413.
+/// art.lisp lines 59, 99, 100 for every form (key ease 0: the host load keeps the engine default): Hisagi's thrown sickle's drawn reach
+/// is `*hs-strike-reach*`'s (both ways), his J strings' tip the rod slid back by `*hs-grip*` (hisagi-art.lisp, read at line 46).
 #[test]
 fn art_lisp_reach_matches_the_art() {
     let d = Data::embedded();
@@ -71,9 +73,15 @@ fn art_lisp_reach_matches_the_art() {
     // line 59: the lunge stops outside two hurt cylinders' push-apart
     assert!(kn.lunge_stop > 2.0 * max_hurt);
     let (mut pose, mut jm): (Pose, [Mat4; NJ]) = ([0.0; POSE_N], [[0.0; 16]; NJ]);
-    let mut rows = 0;
     let mut bad = Vec::new();
-    for (c, f) in FORMS.iter().filter(|(c, _)| *c != "hisagi") {
+    // art.lisp line 46: *HS-STRIKE-REACH* (clip sickle|chain reach) and *HS-GRIP* (clip grip), from tuning.json; line 66's
+    // *HS-R-CLIP-STAND-INS* is empty since the art pass drew them (a stand-in clip would be skipped)
+    let table = |k: &str| d.tuning.get(k).and_then(|v| v.as_array()).unwrap_or_else(|| panic!("tuning {k}"));
+    let strike: Vec<(&str, f32)> = table("*HS-STRIKE-REACH*").iter().map(|r| (r[0].as_str().unwrap(), r[2].as_f64().unwrap() as f32)).collect();
+    let grips: Vec<(&str, f32)> = table("*HS-GRIP*").iter().map(|r| (r[0].as_str().unwrap(), r[1].as_f64().unwrap() as f32)).collect();
+    assert!(d.tuning.get("*HS-R-CLIP-STAND-INS*").is_none_or(|v| v.as_array().is_none_or(|a| a.is_empty())), "a stand-in clip: skip its moves");
+    let mut rows = 0;
+    for (c, f) in FORMS.iter() {
         let k = kit(&d, c, f);
         assert!(!trace_form_p(&d, k));
         let body = &d.bodies[&k.body];
@@ -96,18 +104,20 @@ fn art_lisp_reach_matches_the_art() {
             let clip_name = kit_move_clip(k, mclip);
             let clip = &d.clips[clip_name];
             let st = STRIKERS.iter().find(|s| s.0 == clip_name);
+            let thrown = strike.iter().find(|s| s.0 == clip_name).map(|s| s.1);
+            let grip = grips.iter().find(|g| g.0 == clip_name).map_or(0.0, |g| g.1);
             assert!(hw.from < hw.to, "{f} {}: an empty window", mv.name);
-            let art = (hw.from..hw.to)
+            let art = thrown.unwrap_or_else(|| (hw.from..hw.to)
                 .map(|sf| {
                     sample(clip, (sf as f32 * mv.clip_speed) / 60.0, 0, &mut pose);
                     pose_fk(&pose, &props, 0.0, 0.0, 0.0, 0.0, body.scale, body.hunch, &mut jm);
                     let v = match st {
                         Some((_, j, y)) => joint_point(&jm[joint_index(&d.rig, j)], [0.0, *y, 0.0]),
-                        None => joint_point(&jm[WEAPON_R], [0.0, 0.0, 0.0 - wlen]),
+                        None => joint_point(&jm[WEAPON_R], [0.0, 0.0, grip - wlen]),
                     };
                     if cap { -v[2] } else { (v[0] * v[0] + v[2] * v[2]).sqrt() }
                 })
-                .fold(f32::NEG_INFINITY, f32::max);
+                .fold(f32::NEG_INFINITY, f32::max));
             let dd = art - edge;
             println!("{c} {f} {} {clip_name} art {art:.4} edge {edge:.4} d {dd:+.4}", mv.name);
             rows += 1;
@@ -115,8 +125,10 @@ fn art_lisp_reach_matches_the_art() {
             if mv.kind == "quick" {
                 assert!(kn.lunge_stop.max(mv.reach - kn.chase_margin) <= (mv.reach + min_hurt) - 0.02, "{f} {}", mv.name);
             }
-            // line 100: within 0.15 m both ways, or short (never over) for the one-sided forms, the K (flash) and the Breaker
-            let ok = dd <= 0.15 && (dd >= -0.15 || REACH_ONE_SIDED.contains(&(c, f)) || mv.kind == "flash" || mv.kind == "breaker");
+            // line 100: within 0.15 m both ways, or short (never over) for the one-sided forms, the K (flash) and the Breaker; a thrown
+            // sickle's drawn reach both ways
+            let one_sided = thrown.is_none() && (REACH_ONE_SIDED.contains(&(c, f)) || mv.kind == "flash" || mv.kind == "breaker");
+            let ok = dd <= 0.15 && (dd >= -0.15 || one_sided);
             if !ok {
                 bad.push(format!("{f} {}: the volume ends {edge:.2} m, the art {art:.2} m", mv.name));
             }
@@ -126,13 +138,14 @@ fn art_lisp_reach_matches_the_art() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
-/// art.lisp line 413: J short, K long — every K link reaches at least 0.5 m further than any J link at the same position (reach
-/// + slide); the Kenpachi / Ichigo forms (Kenpachi's are all exempt, so Ichigo's two; Hisagi's base form is M4).
+/// art.lisp line 413: J short, K long — every K link reaches at least 0.5 m further than any J link at the same position (its
+/// reach plus its slide); over *FORMS* but Kenpachi's base / Shikai and the trace forms, the Bankai forms (Kenpachi's two, Hisagi's
+/// two: no K) computed, never checked: Ichigo's two forms and Hisagi's base.
 #[test]
 fn art_lisp_j_short_k_long() {
     let d = Data::embedded();
     let mut checked = 0;
-    for (c, f) in FORMS.iter().filter(|(c, f)| *c != "hisagi" && !(*c == "kenpachi" && (*f == "base" || *f == "nozarashi"))) {
+    for (c, f) in FORMS.iter().filter(|(c, f)| !(*c == "kenpachi" && (*f == "base" || *f == "nozarashi"))) {
         let k = kit(&d, c, f);
         if trace_form_p(&d, k) {
             continue;
@@ -140,7 +153,7 @@ fn art_lisp_j_short_k_long() {
         let lm = link_moves(&d, k);
         for n in 1..=3 {
             let at = |kind: &'static str| lm.iter().filter(move |(m, l)| *l == n && m.kind == kind).map(|(m, _)| m.reach + m.slide);
-            if *c == "kenpachi" && (*f == "bankai" || *f == "bankai-2") {
+            if matches!((*c, *f), ("kenpachi", "bankai") | ("kenpachi", "bankai-2") | ("hisagi", "bankai") | ("hisagi", "bankai-bind")) {
                 continue; // (no K: the Lisp computes, never checks)
             }
             let j = at("quick").reduce(f32::max).unwrap_or_else(|| panic!("{f} link {n}: no J (the Lisp's MAXIMIZE would be NIL)"));
@@ -149,7 +162,7 @@ fn art_lisp_j_short_k_long() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 6);
+    assert_eq!(checked, 9);
 }
 
 /// triangle.lisp lines 120, 121, 122, 124: FIGHTER-STANCE-CLIP by SP pointer; with no :stances, the kit's :stance.
@@ -274,4 +287,348 @@ fn ken_lisp_clip_speeds() {
     let k = kit(&d, "kenpachi", "base");
     let m = |n| kit_move(&d, k, n).unwrap_or_else(|| panic!("no move {n}"));
     assert!((m("ke-z-j1").clip_speed - 6.0f32 / 9.0).abs() < 1e-6 && (m("ke-z-as1").clip_speed - 0.75).abs() < 1e-6 && m("ke-z-j2").clip_speed == 1.0);
+}
+
+// ---------------------------------------------------------------- hisagi.lisp's look checks (lines 746-937, M4a Task 12b)
+// The Lisp reads hisagi-art.lisp's raw tables (*HS-LETOUT*, *HS-LASHES*, *HS-BK-CHAINS*, *HS-WAVES*, *HS-KB-GRIPS* / -REELS / -WRAPS,
+// *HS-FOE-PATHS*, *HS-STRIKE-REACH*), here off tuning.json as extracted; its `m` there is FIND-MOVE (line 381) and MV-CLIP the move's
+// own clip name. No FK: the drawn end is the tables' farthest (the FK reach is art.lisp's, `art_lisp_reach_matches_the_art`). The
+// angles mix rationals, single-floats and the double `pi` in the Lisp: f64 here.
+
+use duel_data::tuning::Value;
+use std::f64::consts::PI;
+
+/// A raw hisagi-art.lisp table (tuning.json), its rows.
+fn hs_table<'d>(d: &'d Data, k: &str) -> &'d [Value] {
+    d.tuning.get(k).and_then(Value::as_array).unwrap_or_else(|| panic!("tuning {k}"))
+}
+fn fnum(v: &Value) -> f64 {
+    v.as_f64().unwrap_or_else(|| panic!("a number: {v}"))
+}
+fn rows_of<'d>(t: &'d [Value], c: &str) -> impl Iterator<Item = &'d [Value]> + 'd {
+    let c = c.to_string();
+    t.iter().map(|r| r.as_array().unwrap().as_slice()).filter(move |r| r[0].as_str() == Some(c.as_str()))
+}
+/// `(cdr (assoc c table))` as integers (None: no row, or a non-integer).
+fn int_row(t: &[Value], c: &str) -> Option<Vec<i64>> {
+    rows_of(t, c).next().map(|r| r[1..].iter().map(|v| v.as_i64().expect("an integer")).collect())
+}
+/// `(round (* 60 x))`: single-float, CL ROUND (half to even).
+fn frames(x: f32) -> i32 {
+    (60.0f32 * x).round_ties_even() as i32
+}
+fn mark_s(d: &Data, c: &str) -> f32 {
+    *d.clips[c].marks.get("s").unwrap_or_else(|| panic!("{c}: no :s mark"))
+}
+/// core.lisp `~=`.
+fn near3(a: f64, b: f64) -> bool {
+    (a - b).abs() < 1e-3
+}
+/// CL `(mod x 360)`.
+fn wrap180(x: f64) -> f64 {
+    (x + 180.0).rem_euclid(360.0) - 180.0
+}
+/// An arc volume's half angle, degrees (`(/ (* (aref vol 2) 180) pi)`).
+fn half_deg(v: &[f32; 6]) -> f64 {
+    v[2] as f64 * 180.0 / PI
+}
+/// A let-out row's az swept from f1 to f2 (`(+ (second az) (* (/ (- f f1) (- f2 f1)) (- (third az) (second az))))`; a number: itself).
+fn swept(az: &Value, f: f64, f1: f64, f2: f64) -> f64 {
+    match az.as_array() {
+        Some(a) => fnum(&a[1]) + (f - f1) / (f2 - f1) * (fnum(&a[2]) - fnum(&a[1])),
+        None => fnum(az),
+    }
+}
+
+/// port: hisagi.lisp line 746's LASH-END — the farthest lash end of CLIP's `*hs-lashes*` rows at clip frame F (None: none out; CAP:
+/// along his facing), and the widest rank's |az| (deg).
+fn lash_end(lashes: &[Value], clip: &str, f: f64, cap: bool) -> (Option<f64>, f64) {
+    let (mut best, mut wide): (Option<f64>, f64) = (None, 0.0);
+    for x in rows_of(lashes, clip) {
+        let (mask, ds) = (x[1].as_i64().unwrap(), fnum(&x[2]));
+        let keys: Vec<&[Value]> = x[6..].iter().map(|k| k.as_array().unwrap().as_slice()).collect();
+        for k in 0..mask.count_ones() {
+            let ff = f - k as f64 * ds;
+            if !(fnum(&keys[0][0]) <= ff && ff <= fnum(&keys[keys.len() - 1][0])) {
+                continue;
+            }
+            let i = keys.iter().position(|y| fnum(&y[0]) > ff);
+            let ai = i.map_or(keys.len() - 1, |i| i.max(1) - 1);
+            let (a, b) = (keys[ai], i.map_or(keys[ai], |i| keys[i]));
+            let same = i.is_none() || ai == i.unwrap();
+            let x = if same { 0.0 } else { (ff - fnum(&a[0])) / (fnum(&b[0]) - fnum(&a[0])) };
+            let u = if fnum(&b[0]) - fnum(&a[0]) >= 4.0 { x * x * (3.0 - 2.0 * x) } else { x };
+            let r = fnum(&a[1]) + u * (fnum(&b[1]) - fnum(&a[1]));
+            let a0 = fnum(&a[3]) + k as f64 * fnum(&a[4]);
+            let a1 = fnum(&b[3]) + k as f64 * fnum(&b[4]);
+            let az = a0 + u * wrap180(a1 - a0);
+            let dd = if cap { r * (az * PI / 180.0).cos() } else { r };
+            best = Some(best.map_or(dd, |b: f64| b.max(dd)));
+            wide = wide.max(wrap180(az).abs());
+        }
+    }
+    (best, wide)
+}
+
+/// hisagi.lisp line 764's BK-MOVES.
+const HS_BK_MOVES: [&str; 47] = [
+    "hs-r-j1", "hs-r-l", "hs-r-sp1", "hs-r-sp2", "hs-r-kubikake", "hs-r-k1", "hs-r-k2s", "hs-r-k3", "hs-r-k2", "hs-r-k3g", "hs-r-j2", "hs-r-na3",
+    "hs-r-na4", "hs-r-j3", "hs-r-j2s", "hs-r-j3g", "hs-r-sa", "hs-r-sa-g", "hs-r-n1a", "hs-r-n1b", "hs-r-n1c", "hs-r-as1", "hs-r-n2a", "hs-r-n2b",
+    "hs-r-n2c", "hs-r-as2", "hs-r-as2b", "hs-r-as3", "hs-b-j2", "hs-b-k1", "hs-b-k2", "hs-b-k3", "hs-b-sp1", "hs-b-l", "hs-b-sp2", "hs-b-sj",
+    "hs-k1", "hs-j2k", "hs-j3k", "hs-n2a", "hs-n2b", "hs-n2c", "hs-as2", "hs-as2b", "hs-b-n1c", "hs-b-n2a", "hs-b-n2b",
+];
+/// The rest of BK-MOVES (lines 775-776).
+const HS_BK_MOVES_2: [&str; 3] = ["hs-b-as2", "hs-b-as2b", "hs-b-as3b"];
+
+/// hisagi.lisp lines 786 (§28.19: a wave bends only chains its clip lashes, its kind 1-3, its frames inside the clip), 795 (J2's two
+/// crescents out on every hit frame, inside the arc, crossing), 809 (§28.15 / §28.21: the J / SA copies at speed 1 on their S and
+/// length, every lash rank inside the arc), 817 (BK-MOVES on their own clips, no stand-in) and 830 (the drawn end of every BK-MOVE's
+/// windows within 0.15 m of the volume's far edge, the first window's on `*hs-strike-reach*`).
+#[test]
+fn hisagi_lisp_drawn_reach() {
+    let d = Data::embedded();
+    let fm = |n: &str| find_move(&d, n).unwrap_or_else(|| panic!("unknown move {n}"));
+    let (letout, lashes, chains) = (hs_table(&d, "*HS-LETOUT*"), hs_table(&d, "*HS-LASHES*"), hs_table(&d, "*HS-BK-CHAINS*"));
+    let strike = hs_table(&d, "*HS-STRIKE-REACH*");
+    // line 786
+    let waves = hs_table(&d, "*HS-WAVES*");
+    assert!(!waves.is_empty());
+    for w in waves {
+        let w = w.as_array().unwrap();
+        let c = w[0].as_str().unwrap();
+        let (mask, kind) = (w[1].as_i64().unwrap(), w[2].as_i64().unwrap());
+        let lashed = rows_of(lashes, c).fold(0, |o, r| o | r[1].as_i64().unwrap());
+        let fs: Vec<f64> = w[3..7].iter().map(fnum).collect();
+        let end = frames(d.clips[c].dur) as f64;
+        assert!(
+            mask == mask & lashed && (1..=3).contains(&kind) && 0.0 <= fs[0] && fs.windows(2).all(|p| p[0] <= p[1]) && fs[3] <= end,
+            "§28.19 wave {c}: mask {mask} not lashed ({lashed}), kind {kind} or frames {fs:?} off ({end})"
+        );
+    }
+    // line 795
+    {
+        let hw = &fm("hs-r-j2").hits[0];
+        let half = half_deg(&hw.vols[0]);
+        let rows: Vec<&[Value]> = rows_of(letout, "hs-k-kaeshi").collect();
+        let az_at = |r: &[Value], f: f64| swept(&r[8], f, fnum(&r[3]), fnum(&r[4]));
+        let (from, last) = (hw.from as f64, (hw.to - 1) as f64);
+        assert_eq!(rows.len(), 2, "J2's crescents");
+        for r in &rows {
+            assert!(r[8].is_array() && r[7].is_array() && fnum(&r[3]) <= from && fnum(&r[4]) >= last);
+            assert!((hw.from..hw.to).all(|f| az_at(r, f as f64).abs() <= half), "§28.19 J2's crescents outside +-{half:.1}");
+        }
+        assert!(az_at(rows[0], from) * az_at(rows[1], from) < 0.0, "J2's crescents not on opposite sides at its first");
+        assert!(az_at(rows[0], from) * az_at(rows[0], last) < 0.0, "J2's crescent not crossing");
+    }
+    // line 809
+    for n in ["hs-r-na3", "hs-r-na4", "hs-r-j2", "hs-r-j3", "hs-r-sa-g", "hs-r-j2s", "hs-r-j3g"] {
+        let mv = fm(n);
+        let (cl, hw) = (mv.clip.as_str(), &mv.hits[0]);
+        let half = half_deg(&hw.vols[0]);
+        println!("§28.15 {n} ({cl}): {} lash rows", rows_of(lashes, cl).count()); // (J2's crescents are let-outs: none, as the Lisp's)
+        let wide = (hw.from..hw.to).map(|f| lash_end(lashes, cl, f as f64, false).1).fold(0.0, f64::max);
+        assert!(
+            near3(mv.clip_speed as f64, 1.0) && mv.s == frames(mark_s(&d, cl)) && mv.s + mv.a + mv.r == frames(d.clips[cl].dur) && wide <= half,
+            "§28.15 {n} ({cl}): speed {:.2}, off its S / length, or a lash at {wide:.1} outside +-{half:.1}",
+            mv.clip_speed
+        );
+    }
+    // lines 817, 830
+    let stand_ins = d.tuning.get("*HS-R-CLIP-STAND-INS*").and_then(Value::as_array).map_or(&[][..], |a| a.as_slice());
+    let mut windows = 0;
+    let mut bad = Vec::new();
+    for n in HS_BK_MOVES.iter().chain(HS_BK_MOVES_2.iter()) {
+        let mv = fm(n);
+        let clip = mv.clip.as_str();
+        // line 817: (getf *hs-r-clip-stand-ins* clip)
+        assert!(!stand_ins.chunks(2).any(|p| p[0].as_str() == Some(clip) && p.get(1).is_some_and(|v| !v.is_null())), "{n}: a stand-in {clip}");
+        let own = rows_of(lashes, n).next().is_some();
+        let lc = if own { *n } else { clip };
+        let sr = if own { None } else { rows_of(strike, clip).next().map(|r| fnum(&r[2])) };
+        for (wi, hw) in mv.hits.iter().enumerate().filter(|(_, hw)| !hw.vols.is_empty()) {
+            let vol = hw.vols[0];
+            let cap = vol[0] > 0.5;
+            let edge = if cap { vol[2] + vol[4] } else { vol[1] } as f64;
+            let sp = mv.clip_speed;
+            let (c0, c1) = ((sp * hw.from as f32) as f64, (sp * (hw.to - 1) as f32) as f64);
+            let ends = rows_of(letout, clip)
+                .filter(|r| fnum(&r[3]) <= c0 && fnum(&r[4]) >= c1)
+                .map(|r| fnum(&r[6]))
+                .chain(rows_of(chains, clip).filter(|r| fnum(&r[3]) <= c1 && fnum(&r[5]) > c0).map(|r| fnum(&r[7])))
+                .chain((hw.from..hw.to).filter_map(|f| lash_end(lashes, lc, (sp * f as f32) as f64, cap).0));
+            let art = ends.reduce(f64::max);
+            windows += 1;
+            let ok = art.is_some_and(|a| (a - edge).abs() <= 0.15 && (sr.is_none() || wi > 0 || near3(sr.unwrap(), a)));
+            if !ok {
+                bad.push(format!("{n} {clip} (window {wi}): the volume ends {edge:.2} m, the drawn end {art:?}, the table {sr:?}"));
+            }
+        }
+    }
+    println!("hisagi_lisp_drawn_reach: {windows} windows");
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// hisagi.lisp lines 836 (A3: no stand-in clip left), 839 (L SAHARAI, L KOJO, SP2 KAIBAKU-GEKI at speed 1 on their S and length), 846
+/// (KAIBAKU-GEKI's sweep inside its arc on every hit frame), 851 (KOJO's grip held from its S, let go before the pull), 866 (batch 2b:
+/// the core bind's clips on their moves' frames), 875 (the hooks' let-outs out by S within their reel, held through the drag; MATOI's
+/// wound from S), 888 (every let-out sweep inside its volume), 899 (every chain strike inside its arc), 903 / 909 (the 絞 stance's and
+/// 絞首's haul grips), 907 (鉤刈's cinematic clips reeled at 6 m, each a let-out).
+#[test]
+fn hisagi_lisp_bind_clips() {
+    let d = Data::embedded();
+    let kn = Knobs::from(&d).unwrap();
+    let fm = |n: &str| find_move(&d, n).unwrap_or_else(|| panic!("unknown move {n}"));
+    let (letout, chains) = (hs_table(&d, "*HS-LETOUT*"), hs_table(&d, "*HS-BK-CHAINS*"));
+    let (grips, reels, wraps) = (hs_table(&d, "*HS-KB-GRIPS*"), hs_table(&d, "*HS-KB-REELS*"), hs_table(&d, "*HS-KB-WRAPS*"));
+    let on_s_len = |n: &str| {
+        let mv = fm(n);
+        let cl = mv.clip.as_str();
+        near3(mv.clip_speed as f64, 1.0) && mv.s == frames(mark_s(&d, cl)) && mv.s + mv.a + mv.r == frames(d.clips[cl].dur)
+    };
+    // line 836
+    assert!(d.tuning.get("*HS-R-CLIP-STAND-INS*").is_some_and(Value::is_null));
+    // line 839
+    for n in ["hs-r-l", "hs-b-l", "hs-b-sp2"] {
+        assert!(on_s_len(n), "A3 {n} ({}): not on its S / length", fm(n).clip);
+    }
+    // line 846
+    {
+        let r = rows_of(letout, "hs-kb-kaibaku").find(|r| r[1].as_str() == Some("r")).expect("KAIBAKU's right let-out");
+        let hw = &fm("hs-b-sp2").hits[0];
+        let (f1, f2) = (fnum(&r[3]), fnum(&r[4]));
+        assert!(
+            (hw.from..hw.to).map(|f| f as f64).all(|f| f1 <= f && f < f2 && swept(&r[8], f, f1, f2).abs() <= half_deg(&hw.vols[0])),
+            "A3 KAIBAKU-GEKI: its sweep leaves the arc"
+        );
+    }
+    // line 851
+    let kojo_pull_at = duel_data::tuning::knob::<i64>(&d.tuning, "*HS-KOJO-PULL-AT*").unwrap();
+    let g = int_row(grips, "hs-kb-kojo").expect("KOJO's grip");
+    assert!(g[0] == fm("hs-b-l").s as i64 && g[1] < kojo_pull_at);
+    // line 866
+    for n in ["hs-b-n1a", "hs-b-n1c", "hs-b-as1", "hs-b-n2a", "hs-b-n2b", "hs-b-as2", "hs-b-as2b", "hs-b-as3b"] {
+        let mv = fm(n);
+        assert!(on_s_len(n) && (n == "hs-b-as3b" || mv.s - mv.enter >= 14), "2b {n} ({}): not on its S / length", mv.clip);
+    }
+    // line 875
+    for n in ["hs-b-n1a", "hs-b-as1", "hs-b-n2a"] {
+        let mv = fm(n);
+        let (cl, hw) = (mv.clip.as_str(), &mv.hits[0]);
+        let row = rows_of(letout, cl).next().expect("a let-out");
+        let reel = rows_of(reels, cl).next().map(|r| fnum(&r[1]));
+        let (f0, f1, f2, r) = (fnum(&row[2]), fnum(&row[3]), fnum(&row[4]), fnum(&row[6]));
+        let ok = reel.is_some_and(|reel| {
+            near3(r, reel)
+                && f0 < mv.s as f64
+                && f1 <= hw.from as f64
+                && f2 >= hw.to as f64
+                && if hw.seg.is_some() {
+                    near3(reel, kn.hs_b_hook_reach as f64) && mv.on_land.as_deref() == Some("HS-B-HOOK") && f2 >= (hw.from + 8) as f64
+                } else {
+                    let vol = hw.vols[0];
+                    near3(reel, (vol[2] + vol[4]) as f64)
+                        && mv.on_land.as_deref() == Some("HS-B-DRAG")
+                        && int_row(wraps, cl) == Some(vec![mv.s as i64, row[4].as_i64().expect("an integer f2")])
+                }
+        });
+        assert!(ok, "2b {n} ({cl}): its reel {reel:?}, let-out {row:?}");
+    }
+    // line 888
+    for n in ["hs-b-n1c", "hs-b-n2a", "hs-b-as3b"] {
+        let mv = fm(n);
+        let (hw, vol) = (&mv.hits[0], mv.hits[0].vols[0]);
+        let cap = vol[0] > 0.5;
+        let rows: Vec<&[Value]> = rows_of(letout, &mv.clip).collect();
+        assert!(!rows.is_empty(), "{n}: no let-out (vacuous)");
+        for row in rows {
+            let (f1, f2, r) = (fnum(&row[3]), fnum(&row[4]), fnum(&row[6]));
+            assert!(
+                (hw.from..hw.to).all(|f| {
+                    let a = swept(&row[8], f as f64, f1, f2) * (PI / 180.0);
+                    if cap { (r * a.sin()).abs() <= vol[4] as f64 } else { a.abs() <= vol[2] as f64 }
+                }),
+                "2b {n}: a let-out's sweep leaves its volume"
+            );
+        }
+    }
+    // line 899
+    for n in ["hs-b-n2b", "hs-b-as2", "hs-b-as2b", "hs-b-as3b"] {
+        let mv = fm(n);
+        let (hw, vol) = (&mv.hits[0], mv.hits[0].vols[0]);
+        let rows: Vec<&[Value]> = rows_of(chains, &mv.clip).collect();
+        assert!(!rows.is_empty(), "{n}: no chain strike (vacuous)");
+        for row in rows {
+            let (f1, f2, az0, az1) = (fnum(&row[3]), fnum(&row[4]), fnum(&row[9]), fnum(&row[10]));
+            assert!(
+                (hw.from..hw.to).all(|f| ((az0 + f64::min(1.0, (f as f64 - f1) / f64::max(1.0, f2 - f1)) * (az1 - az0)) * (PI / 180.0)).abs()
+                    <= vol[2] as f64),
+                "2b {n}: a chain strike leaves its arc"
+            );
+        }
+    }
+    // line 903
+    assert_eq!(int_row(grips, "hs-kb-st-shibori"), Some(vec![0, 0, 2]));
+    // line 907
+    for c in ["hs-cine-kg-haul", "hs-cine-kg-cuts", "hs-cine-kg-strain", "hs-cine-kg-rip"] {
+        assert!(rows_of(reels, c).next().is_some_and(|r| near3(6.0, fnum(&r[1]))) && rows_of(letout, c).next().is_some(), "{c}");
+    }
+    // line 909
+    assert_eq!(int_row(grips, "hs-cine-ks-haul"), Some(vec![9999, 0, 2]));
+}
+
+/// hisagi.lisp lines 923 (A1: K1 NAGI's let-out on the charged copy's arc edge within 0.15 m at x1.0 and x1.6, its sweep's bearing
+/// inside +- *HS-K1-ARC* / 2 on every hit frame) and 930 (K2, K2J, K3 and AS1 placed on the victim: every hit frame on a path segment
+/// held at the victim's code, 6 / AS1's 12, its points known codes).
+#[test]
+fn hisagi_lisp_k_string_clips() {
+    let d = Data::embedded();
+    let kn = Knobs::from(&d).unwrap();
+    let fm = |n: &str| find_move(&d, n).unwrap_or_else(|| panic!("unknown move {n}"));
+    let letout = hs_table(&d, "*HS-LETOUT*");
+    // line 923
+    let row = rows_of(letout, "hs-s-nagi").find(|r| r[1].as_str() == Some("l")).expect("NAGI's left let-out");
+    let (f0, f1, f2, r) = (fnum(&row[2]), fnum(&row[3]), fnum(&row[4]), fnum(&row[6]));
+    let az: Vec<f64> = row[8].as_array().expect("NAGI's az").iter().map(fnum).collect();
+    let bearing = |f: f64| {
+        if f < f1 {
+            az[0] + (f - f0) / (f1 - f0) * (az[1] - az[0])
+        } else if f < f2 {
+            az[1] + (f - f1) / (f2 - f1) * (az[2] - az[1])
+        } else {
+            az[2]
+        }
+    };
+    assert!(kn.hs_charge_max >= 60);
+    for n in [0i64, 60] {
+        // HS-SCALED: K1 itself at 0, its copy n (`var/hs-k1-scaled/hs-k1#n`, as duel_sim::hisagi::hooks::scaled finds it)
+        let id = format!("var/hs-k1-scaled/hs-k1#{n}");
+        let mv = if n == 0 { fm("hs-k1") } else { d.moves.iter().find(|x| x.id == id).unwrap_or_else(|| panic!("no {id}")) };
+        let hw = &mv.hits[0];
+        let edge = hw.vols[0][1] as f64;
+        let art = r * duel_sim::hisagi::state::charge_scale(&kn, n) as f64;
+        assert!(
+            mv.clip == "hs-s-nagi"
+                && (art - edge).abs() <= 0.15
+                && (hw.from..hw.to).map(|f| f as f64).all(|f| f1 <= f && f <= f2 && bearing(f).abs() <= kn.hs_k1_arc as f64 / 2.0),
+            "A1 K1 charge {n}: the arc ends {edge:.2}, the sweep at {art:.2}"
+        );
+    }
+    // line 930
+    let paths = hs_table(&d, "*HS-FOE-PATHS*");
+    for n in ["hs-k2", "hs-k2j", "hs-k3", "hs-as1"] {
+        let mv = fm(n);
+        let path: Vec<Vec<i64>> = rows_of(paths, &mv.clip)
+            .next()
+            .map(|r| r[1..].iter().map(|g| g.as_array().unwrap().iter().map(|v| v.as_i64().unwrap()).collect()).collect())
+            .unwrap_or_default();
+        let on = if n == "hs-as1" { 12 } else { 6 };
+        let ok = !path.is_empty()
+            && mv.hits.iter().all(|hw| hw.seg.is_some())
+            && mv.clip_speed == 1.0
+            && path.iter().all(|g| [g[2], g[3]].iter().all(|c| [0, 6, 7, 8, 9, 10, 12].contains(c)) && [1, 3, 4, 5].contains(&g[4]))
+            && mv.hits.iter().all(|hw| {
+                (hw.from as i64..hw.to as i64).all(|f| path.iter().find(|g| g[0] <= f && f < g[1]).is_some_and(|g| g[2] == on && g[3] == on))
+            });
+        assert!(ok, "A1 {n} ({}): not on the victim on its hit frames", mv.clip);
+    }
 }

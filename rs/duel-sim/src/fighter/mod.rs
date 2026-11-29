@@ -16,7 +16,7 @@ pub use states::*;
 
 use crate::components::{Burst, Button, Character, Contact, Fighter, Form, Gauges, KitId, MoveId, Motion, Phase, Pilot, State, Str, Transform};
 use crate::ecs::Entity;
-use crate::kit::fighter_stance_clip;
+use crate::kit::{fighter_stance_clip, Command, Hooks, MoveCall, MoveHooks};
 use crate::look::{Event, KitRef, LookEvent};
 use crate::state::Match;
 use crate::vpad::{Mod, Vpad};
@@ -66,10 +66,15 @@ pub const RUN_COMMANDS_P: [Cmd; 6] = [Cmd::Awaken, Cmd::Hoho, Cmd::Burst, Cmd::S
 /// NEUTRAL-STEP's list while guarding or just out of a guard (no attack).
 pub const GUARD_COMMANDS: [Cmd; 4] = [Cmd::Awaken, Cmd::Burst, Cmd::Hoho, Cmd::Step];
 
-/// port: kit.lisp `*kit-commands*` (:q :f :sig :sp1 :sp2 :breaker :kikon): of `*commands*` only :q is one, at index 0 (its
-/// FIGHTER-CD slot).
+/// port: kit.lisp `*kit-commands*`, in FIGHTER-CD's slot order.
+const KIT_COMMANDS: [&str; 7] = ["q", "f", "sig", "sp1", "sp2", "breaker", "kikon"];
+
+/// port: `(position c *kit-commands*)` of a command of `*commands*`: of them only :q is a kit command (`KIT_COMMANDS[0]`).
 fn kit_command_index(c: Cmd) -> Option<usize> {
-    (c == Cmd::Q).then_some(0)
+    match c {
+        Cmd::Q => Some(0),
+        Cmd::Awaken | Cmd::Hoho | Cmd::Burst | Cmd::Step | Cmd::Sp => None,
+    }
 }
 
 // ---------------------------------------------------------------- small helpers (components.lisp / ecs.lisp readers)
@@ -107,13 +112,22 @@ pub fn kit_of(m: &Match, e: Entity) -> &'static Kit {
     let k = m.fighter.get(e).and_then(|f| f.kit).expect("a fighter has a kit");
     m.kits.get(k.character, k.form).0
 }
+/// port: kit.lisp KIT-HOOK of E's form, resolved at load: its hook table (O(1)).
+pub fn hooks_of(m: &Match, e: Entity) -> &Hooks {
+    let k = m.fighter.get(e).and_then(|f| f.kit).expect("a fighter has a kit");
+    &m.kits.row(k.character, k.form).hooks
+}
 const NC: usize = Character::ALL.len();
 const NF: usize = Form::ALL.len();
-/// Every kit of the data by (character, form), with its body's hurt radius and the moves the CPU's cues read each step (KIT-COMMAND-MOVE
-/// :q, KIT-CORE-MOVE :ns 1-3): built once per match, since `kit_of` / `hurt_r` / STRAT-FEATS run many times a step (map lookups by
-/// name each, before).
-#[derive(Clone, Copy)]
-pub struct KitTable([[Option<KitRow>; NF]; NC]);
+/// Every kit of the data by (character, form), with its body's hurt radius, the moves the CPU's cues read each step (KIT-COMMAND-MOVE
+/// :q, KIT-CORE-MOVE :ns 1-3) and its hooks resolved, and every move's hooks by move index: built once per match (`Match.kits`, shared
+/// by its clones), since `kit_of` / `hurt_r` / STRAT-FEATS / the hook sites run many times a step (map lookups by name each, before).
+#[derive(Clone)]
+pub struct KitTable {
+    rows: [[Option<KitRow>; NF]; NC],
+    /// Every move's hooks, by its index in `data.moves` (`kit::move_hooks`).
+    pub moves: Vec<MoveHooks>,
+}
 /// One kit's row of the `KitTable`.
 #[derive(Clone, Copy)]
 pub struct KitRow {
@@ -123,22 +137,37 @@ pub struct KitRow {
     pub q: Option<&'static Move>,
     /// KIT-CORE-MOVE :ns 1, 2, 3.
     pub ns: [Option<&'static Move>; 3],
+    /// Its :hooks (`kit::hooks_for`: the registered table, or a kit not registered yet's stubs).
+    pub hooks: Hooks,
+    /// Its :enter-hook / :exit-hook (SET-FORM).
+    pub enter: Option<MoveCall>,
+    pub exit: Option<MoveCall>,
 }
 impl KitTable {
+    /// The table of DATA, every kit's hooks checked (a kit's :hooks that does not match its registered table, or names a key no hook
+    /// point has, panics naming it; also a kit outside `Character::ALL` x `Form::ALL`, which has no row).
     pub fn new(data: &'static duel_data::Data) -> KitTable {
-        let mut t = [[None; NF]; NC];
+        for kit in data.kits.kits.values().flat_map(|f| f.values()) {
+            if let Err(e) = crate::kit::hooks_for(Character::from_name(&kit.character), kit) {
+                panic!("{e}");
+            }
+        }
+        let mut rows = [[None; NF]; NC];
         for (ci, &c) in Character::ALL.iter().enumerate() {
             for (fi, &f) in Form::ALL.iter().enumerate() {
                 let kit = data.kits.kits.get(&c.name().to_lowercase()).and_then(|fs| fs.get(&f.name().to_lowercase()));
-                t[ci][fi] = kit.map(|kit| KitRow {
+                rows[ci][fi] = kit.map(|kit| KitRow {
                     kit,
                     hurt_r: data.bodies.get(&kit.body).unwrap_or_else(|| panic!("kit {c} {f}: unknown body {}", kit.body)).hurt_r,
                     q: crate::kit::kit_command_move(data, kit, "q"),
                     ns: [1, 2, 3].map(|n| crate::kit::kit_core_move(data, kit, crate::kit::Role::Ns, n)),
+                    hooks: crate::kit::hooks_for(Some(c), kit).unwrap_or_else(|e| panic!("{e}")),
+                    enter: kit.enter_hook.as_deref().map(crate::kit::resolve_call),
+                    exit: kit.exit_hook.as_deref().map(crate::kit::resolve_call),
                 });
             }
         }
-        KitTable(t)
+        KitTable { rows, moves: data.moves.iter().map(crate::kit::move_hooks_of).collect() }
     }
     /// (the kit, its body's hurt_r); panics on a kit the data lacks, as `find_kit`.
     pub fn get(&self, c: Character, f: Form) -> (&'static Kit, f32) {
@@ -146,7 +175,11 @@ impl KitTable {
         (r.kit, r.hurt_r)
     }
     pub fn row(&self, c: Character, f: Form) -> &KitRow {
-        self.0[c as usize][f as usize].as_ref().unwrap_or_else(|| panic!("unknown kit {c} {f}"))
+        self.rows[c as usize][f as usize].as_ref().unwrap_or_else(|| panic!("unknown kit {c} {f}"))
+    }
+    /// The row of (C, F), if the data has that kit (a test swaps a table).
+    pub fn row_mut(&mut self, c: Character, f: Form) -> Option<&mut KitRow> {
+        self.rows[c as usize][f as usize].as_mut()
     }
 }
 pub fn mv(m: &Match, id: MoveId) -> &'static Move {
@@ -363,12 +396,13 @@ pub fn try_command(m: &mut Match, e: Entity, cmd: Cmd, button: Option<Button>) -
         }
         // :awaken is only the form's :p hook (no live kit has one; `:no-awaken` cannot be in the data: duel_data's Core denies
         // unknown keys); the awakening itself is AWAKEN-PRESS!'s
-        Cmd::Awaken => {
-            if let Some(h) = kit_of(m, e).hooks.get("p") {
-                crate::unported!(m, h.as_str(), false) // (a form's :p hook: Hisagi's bind throw, M4)
+        Cmd::Awaken => match hooks_of(m, e).p {
+            Some(h) => {
+                let free = awaken_state_p(m, e);
+                h(m, e, free)
             }
-            false
-        }
+            None => false,
+        },
         Cmd::Burst => match burst_ok_p(m, e) {
             Some(md) => {
                 fighter_mut(m, e).burst = Some(md); // applied after both stepped
@@ -384,12 +418,21 @@ pub fn try_command(m: &mut Match, e: Entity, cmd: Cmd, button: Option<Button>) -
 /// port: TRY-COMMAND's T clause for kit command CMD (`q`, `sig`, `sp1`, … of `*kit-commands*`): the form's move for it, under
 /// KIT-COMMAND-OK-P, its cooldown set, started with BUTTON. (`*commands*` maps a press only to :q; debug's FORCE-CMD names the rest.)
 pub fn try_kit_command(m: &mut Match, e: Entity, cmd: &str, button: Option<Button>) -> bool {
-    if let Some(h) = kit_hook_sym(m, e, "command") {
-        crate::unported!(m, h, false) // (KIT-COMMAND-MOVE with E: the :command hook, Hisagi's, M4)
-    }
-    let kit = kit_of(m, e);
-    let Some(mvd) = crate::kit::kit_command_move(m.data, kit, cmd) else { return false };
-    if !kit_command_ok_p(m, e, cmd, None) {
+    try_kit_command_with(m, e, cmd, button, None)
+}
+
+/// TRY-COMMAND's T clause with WITH (a chained L inside a combo: that move, checked with it as KIT-COMMAND-OK-P's COMBO), else as
+/// `try_kit_command`.
+pub fn try_kit_command_with(m: &mut Match, e: Entity, cmd: &str, button: Option<Button>, with: Option<&'static Move>) -> bool {
+    let mvd = match with {
+        Some(w) => w,
+        None => match kit_command_move_e(m, e, cmd) {
+            Some(Command::Move(x)) => x,
+            _ => return false, // (:HOLD: nothing starts, the press stays)
+        },
+    };
+    let combo = with.map(|w| id_of(m, w));
+    if !kit_command_ok_p(m, e, cmd, combo) {
         return false;
     }
     if mvd.cooldown > 0
@@ -403,29 +446,33 @@ pub fn try_kit_command(m: &mut Match, e: Entity, cmd: &str, button: Option<Butto
     true
 }
 
-/// port: kit.lisp `*kit-commands*`: a kit command's FIGHTER-CD slot.
-fn kit_cd_index(cmd: &str) -> Option<usize> {
-    ["q", "f", "sig", "sp1", "sp2", "breaker", "kikon"].iter().position(|c| *c == cmd)
+/// port: kit.lisp KIT-COMMAND-MOVE with E: the form's :command hook first (a move, or :HOLD), else its :commands entry; None: no move.
+pub fn kit_command_move_e(m: &mut Match, e: Entity, cmd: &str) -> Option<Command> {
+    if let Some(h) = hooks_of(m, e).command
+        && let c @ (Command::Move(_) | Command::Hold) = h(m, e, cmd)
+    {
+        return Some(c);
+    }
+    crate::kit::kit_command_move(m.data, kit_of(m, e), cmd).map(Command::Move)
 }
 
-/// port: the form's :ok hook on kit command CMD (COMBO: a chained follow-up; ICHIGO-OK ignores it).
-fn kit_ok_hook(m: &mut Match, e: Entity, cmd: &str) -> bool {
-    match kit_hook_sym(m, e, "ok") {
-        None => true,
-        Some(h) => match ichigo_hook(h) {
-            Some(crate::ichigo::Hook::Ok) => crate::ichigo::hooks::ok(m, e, cmd),
-            _ => crate::unported!(m, h, false),
-        },
-    }
+/// port: kit.lisp `*kit-commands*`: a kit command's FIGHTER-CD slot.
+fn kit_cd_index(cmd: &str) -> Option<usize> {
+    KIT_COMMANDS.iter().position(|c| *c == cmd)
+}
+
+/// port: the form's :ok hook on kit command CMD (COMBO: a chained follow-up); no hook: T.
+fn kit_ok_hook(m: &mut Match, e: Entity, cmd: &str, combo: Option<MoveId>) -> bool {
+    hooks_of(m, e).ok.is_none_or(|h| h(m, e, cmd, combo))
 }
 
 /// port: KIT-COMMAND-OK-P: may E start kit command CMD (`q`, `sig`, …) now: not cooling down, and the form's :ok hook (COMBO: a
 /// chained follow-up)?
-pub fn kit_command_ok_p(m: &mut Match, e: Entity, cmd: &str, _combo: Option<MoveId>) -> bool {
+pub fn kit_command_ok_p(m: &mut Match, e: Entity, cmd: &str, combo: Option<MoveId>) -> bool {
     if kit_cd_index(cmd).is_some_and(|i| fighter(m, e).cd[i] != 0) {
         return false;
     }
-    kit_ok_hook(m, e, cmd)
+    kit_ok_hook(m, e, cmd, combo)
 }
 
 /// port: REFUSED-CUE: a kit command cooling down, or one its kit's :ok hook refuses: the press eaten with a cue. Always NIL.
@@ -436,9 +483,9 @@ pub fn refused_cue(m: &mut Match, e: Entity, cmd: Cmd, button: Button) -> bool {
             vpad(m, e).consume(button as usize);
             m.emit(Event::Refused { e, cmd }); // look: emit :refused
             crate::clog!(m, "{} refused {}: cooling {}", side_name(m, e), cmd.name(), cd);
-        } else if kit_hook_sym(m, e, "ok").is_some()
-            && crate::kit::kit_command_move(m.data, kit_of(m, e), "q").is_some()
-            && !kit_ok_hook(m, e, "q")
+        } else if hooks_of(m, e).ok.is_some()
+            && crate::kit::kit_command_move(m.data, kit_of(m, e), KIT_COMMANDS[i]).is_some()
+            && !kit_ok_hook(m, e, KIT_COMMANDS[i], None)
         {
             vpad(m, e).consume(button as usize);
             m.emit(Event::Refused { e, cmd }); // look: emit :refused
@@ -638,7 +685,12 @@ pub fn fighter_system(m: &mut Match) {
             }
         }
     });
-    // ponytail: BIND-STEP! :release — no binder: BIND-OF needs a form with a :bind hook, and none in the data has one (Hisagi, M4)
+    // the bind's release applies here too, before the hits (no live kit has a :bind hook: BIND-OF is NIL, nothing runs)
+    if m.cine.is_none()
+        && let Some(a) = a
+    {
+        crate::gauges::bind_step(m, a, "release");
+    }
     m.do_entities(|m, e| m.fighter.has(e), |m, e| {
         let g = guard_lock_of(m, e);
         fighter_mut(m, e).glock = g;
@@ -692,6 +744,14 @@ mod tests {
             assert_eq!(r[0].as_str().unwrap().to_uppercase(), c.name());
             assert_eq!(r[1].as_str().unwrap().to_uppercase(), b.name());
             assert_eq!(r[2].as_bool().unwrap_or(false), md == Mod::Yes);
+        }
+    }
+
+    /// `kit_command_index`'s match against `*kit-commands*`: :q is slot 0, no other command of `*commands*` is a kit command.
+    #[test]
+    fn kit_command_index_matches_the_table() {
+        for (c, _, _) in COMMANDS {
+            assert_eq!(kit_command_index(c), KIT_COMMANDS.iter().position(|k| k.eq_ignore_ascii_case(c.name())), "{c:?}");
         }
     }
 }

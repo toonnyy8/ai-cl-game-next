@@ -20,7 +20,9 @@
 //! When the key has `<scene>.au`, the scene's sound is replayed too (M3B_NOTES §6: the bank, the Player draining each frame's
 //! `Scene.sounds`, the mixer run by the audio rule) and every keyed `.au` frame is compared, calls and PCM bit for bit; without
 //! `--frames`, a run that stops before the `.au`'s last keyed frame fails.
-//! `--log`: after the result, every LOG-MSG line the frames made (`Scene.msgs`: `duel -> …`, the probes' lines), one `log F: LINE` each.
+//! `--skip A-B` (repeatable): the keyed frames A..=B are replayed but not compared (arrays, sound): a window not ported yet.
+//! `--log`: after the result, every LOG-MSG line the frames made (`Scene.msgs`: `duel -> …`, the probes' lines; a command frame's
+//! `duel probe …` / `duel hisagi …` lines from the match log; a kit probe's `Scene.lines`), one `log F: LINE` each.
 //! With `DRAW_DUMP` set in the environment, the first mismatch also prints its whole record / vertex, ours and the key's (stderr); when
 //! its value ends in `.bin`, our whole mismatching array is also written there (f32 LE).
 use duel_data::Data;
@@ -34,7 +36,7 @@ use duel_sim::state::Match;
 use std::collections::BTreeMap;
 use std::process::ExitCode;
 
-pub const USAGE: &str = "duel-tools draw --check FILE.bin [--arrays fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng] [--frames A-B] [--exact] [--log] [--data DIR]";
+pub const USAGE: &str = "duel-tools draw --check FILE.bin [--arrays fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng] [--frames A-B] [--skip A-B]... [--exact] [--log] [--data DIR]";
 const ARRAYS: [&str; 9] = ["fu", "p", "dq", "fxa", "fxb", "ui", "ft", "hb", "hk"];
 
 /// One keyed frame of the key: its number, `*tick*`, the RNG state and the nine arrays.
@@ -88,10 +90,12 @@ struct Opts {
     exact: bool,
     /// `--log`: print the frames' LOG-MSG lines after the result.
     log: bool,
+    /// `--skip A-B` (repeatable): keyed frames A..=B replayed but not compared (arrays and sound), a window another task owns.
+    skip: Vec<(u32, u32)>,
 }
 
 fn parse_args(a: &[String]) -> Result<Opts, String> {
-    let mut o = Opts { file: String::new(), arrays: "fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng".split(',').map(String::from).collect(), frames: None, data: None, exact: false, log: false };
+    let mut o = Opts { file: String::new(), arrays: "fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng".split(',').map(String::from).collect(), frames: None, data: None, exact: false, log: false, skip: Vec::new() };
     let mut it = a.iter();
     let list = |v: Option<&String>| -> Result<Vec<String>, String> { Ok(v.ok_or("a flag without its value")?.split(',').filter(|s| !s.is_empty()).map(String::from).collect()) };
     while let Some(x) = it.next() {
@@ -101,6 +105,11 @@ fn parse_args(a: &[String]) -> Result<Opts, String> {
             "--data" => o.data = Some(it.next().ok_or("--data without DIR")?.clone()),
             "--exact" => o.exact = true,
             "--log" => o.log = true,
+            "--skip" => {
+                let v = it.next().ok_or("--skip without A-B")?;
+                let (a, b) = v.split_once('-').ok_or("--skip A-B")?;
+                o.skip.push((a.parse().map_err(|_| "--skip A-B")?, b.parse().map_err(|_| "--skip A-B")?));
+            }
             "--frames" => {
                 let v = it.next().ok_or("--frames without A-B")?;
                 let (a, b) = v.split_once('-').ok_or("--frames A-B")?;
@@ -217,7 +226,7 @@ impl Sound {
         pl.boot(&mut mx, duel_look::audio::play::settings_volume(m));
         Ok(Some(Sound { key, mx, pl, pcm: vec![0.0; 2 * 4096], ki: 0, plays: 0 }))
     }
-    fn frame(&mut self, name: &str, f: u32, sc: &Scene, rdt: f32, cmp: &mut Cmp) {
+    fn frame(&mut self, name: &str, f: u32, sc: &Scene, rdt: f32, cmp: &mut Cmp, skip: bool) {
         use duel_look::audio::{key, Call};
         self.pl.drain(&mut self.mx, &sc.sounds);
         let n = key::rule_frames(rdt);
@@ -225,8 +234,12 @@ impl Sound {
         let calls = self.mx.calls.as_mut().unwrap();
         if let Some(k) = self.key.frames.get(self.ki).filter(|k| k.frame == f) {
             self.ki += 1;
-            self.plays += calls.iter().filter(|c| matches!(c, Call::Play { .. })).count();
-            if !key::same_calls(calls, &k.calls) {
+            if !skip {
+                self.plays += calls.iter().filter(|c| matches!(c, Call::Play { .. })).count();
+            }
+            if skip {
+                // (a --skip window: replayed, not compared)
+            } else if !key::same_calls(calls, &k.calls) {
                 cmp.fail(format!("{name} frame {f} sound calls: {calls:?} key {:?}", k.calls));
             } else if let Some(j) = self.pcm[..2 * n].iter().zip(&k.pcm).position(|(a, b)| a.to_bits() != b.to_bits()).or((k.pcm.len() != 2 * n).then_some(0)) {
                 cmp.fail(format!("{name} frame {f} sound pcm[{j}]: {:?} key {:?} ({} frames, key {})", self.pcm[j], k.pcm.get(j), n, k.pcm.len() / 2));
@@ -234,6 +247,15 @@ impl Sound {
         }
         calls.clear();
     }
+}
+
+/// One triangle of the fx streams (fxa / fxb / ft): three vertices of 9 floats (render.lisp's fx stride; `stream_room(.., nv, 9, ..)`).
+const FX_TRI: usize = 27;
+
+/// The five menu screens, where the plaza keeps SELECT's last cursor and an unported fighter is left undrawn (draw/fighter.rs).
+fn menu_screen(f: duel_sim::components::Flow) -> bool {
+    use duel_sim::components::Flow;
+    matches!(f, Flow::Title | Flow::Mode | Flow::Settings | Flow::Controls | Flow::Select)
 }
 
 fn close(a: f32, b: f32, exact: bool) -> (bool, f64) {
@@ -249,7 +271,7 @@ struct Cmp {
     /// Floats compared per array.
     count: BTreeMap<&'static str, u64>,
     exact: bool,
-    /// Floats of the FX / flame streams left out as an unported fighter's run (M3b-R1).
+    /// Floats of the FX / flame streams left out as an unported fighter's run (M3b-R1: Yamamoto's, M4a-R1).
     masked_fx: u64,
 }
 
@@ -257,21 +279,27 @@ impl Cmp {
     fn fail(&mut self, msg: String) {
         self.first.get_or_insert(msg);
     }
-    /// GOT against WANT less one contiguous run (an unported fighter's records, M3b-R1): the longest common prefix and suffix must cover
-    /// GOT; both are compared float by float; the run's length is counted in `masked_fx`.
+    /// GOT against WANT less one contiguous run of whole triangles (an unported fighter's records, M3b-R1; M3b Task 5's minor: whole
+    /// records, `FX_TRI` floats each): the run starts on a triangle at or before the longest common prefix's end and the longest common
+    /// suffix covers GOT from there; both parts are compared float by float; the run's length is counted in `masked_fx`.
     fn floats_but_one_run(&mut self, scene: &str, frame: u32, arr: &'static str, got: &[f32], want: &[f32]) {
         if got.len() > want.len() {
             return self.fail(format!("{scene} frame {frame} {arr}: {} floats, more than the key's {}", got.len(), want.len()));
         }
         let same = |a: f32, b: f32| close(a, b, self.exact).0;
-        let pre = got.iter().zip(want).take_while(|(a, b)| same(**a, **b)).count();
-        let suf = got[pre..].iter().rev().zip(want.iter().rev()).take_while(|(a, b)| same(**a, **b)).count();
-        if pre + suf != got.len() {
-            return self.fail(format!("{scene} frame {frame} {arr}: not the key less one contiguous run (prefix {pre}, suffix {suf} of {} floats; key {})", got.len(), want.len()));
-        }
         let n = want.len() - got.len();
-        self.floats(scene, frame, arr, &got[..pre], &want[..pre]);
-        self.floats(scene, frame, arr, &got[pre..], &want[want.len() - suf..]);
+        let pre = got.iter().zip(want).take_while(|(a, b)| same(**a, **b)).count();
+        let at = pre - pre % FX_TRI; // (the run's first triangle: a record's first floats may equal the next record's by chance)
+        let suf = got[at..].iter().rev().zip(want.iter().rev()).take_while(|(a, b)| same(**a, **b)).count();
+        if !n.is_multiple_of(FX_TRI) || at + suf != got.len() {
+            return self.fail(format!(
+                "{scene} frame {frame} {arr}: not the key less one contiguous run of whole triangles (prefix {pre}, run at {at} of {n} floats, suffix {suf} of {} floats; key {})",
+                got.len(),
+                want.len()
+            ));
+        }
+        self.floats(scene, frame, arr, &got[..at], &want[..at]);
+        self.floats(scene, frame, arr, &got[at..], &want[at + n..]);
         self.masked_fx += n as u64;
     }
     fn floats(&mut self, scene: &str, frame: u32, arr: &'static str, got: &[f32], want: &[f32]) {
@@ -341,7 +369,8 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     if (w, h) != (inputs.width, inputs.height) {
         return Err(format!("{name}: the key's viewport {w}x{h} is not INDEX's {}x{}", inputs.width, inputs.height));
     }
-    let key: Vec<&KeyFrame> = key.iter().filter(|k| o.frames.is_none_or(|(a, b)| a <= k.frame && k.frame <= b)).collect();
+    let skipped = |f: u32| o.skip.iter().any(|&(a, b)| a <= f && f <= b);
+    let key: Vec<&KeyFrame> = key.iter().filter(|k| o.frames.is_none_or(|(a, b)| a <= k.frame && k.frame <= b) && !skipped(k.frame)).collect();
     let last = key.last().map_or(0, |k| k.frame);
     let want = |a: &str| o.arrays.iter().any(|x| x == a);
 
@@ -366,9 +395,10 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     let (mut clock, mut vt) = (flow::PageClock::after_startup(flow::PAGE_FRAME_MS), flow::PAGE_FRAME_MS);
     let paths = data.mesh_ids();
     let mesh_path = |id: f32| paths.iter().find(|r| r.0 == id as u32).map_or("?", |r| r.1.as_str());
-    // ruling M3b-R1 (the masking ruling): on SELECT the port leaves Hisagi's and Yamamoto's bodies and weapons undrawn (M4), so the
-    // key's draw records of those meshes (named by their owner: the kits' :body / :weapon / :intro-weapon) are dropped before the compare
-    let unported: Vec<String> = data.kits.kits.iter().filter(|(c, _)| *c == "hisagi" || *c == "yamamoto")
+    // ruling M3b-R1 (the masking ruling; M4a-R1: Yamamoto's only since M4a Task 10): on the five menu screens the port leaves Yamamoto's
+    // body and weapons undrawn (M4b), so the key's draw records of those meshes (named by their owner: his kits' :body / :weapon /
+    // :intro-weapon) are dropped before the compare. Hisagi is drawn and compared whole
+    let unported: Vec<String> = data.kits.kits.iter().filter(|(c, _)| *c == "yamamoto")
         .flat_map(|(_, forms)| forms.values())
         .flat_map(|k| {
             let iw = k.intro_weapon.as_ref().and_then(|v| v.first()).and_then(|d| d.as_str()).map(str::to_string);
@@ -418,7 +448,7 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
         flow::frame_end(&mut m, &mut s);
         deck.end_frame();
         if let Some(sn) = snd.as_mut() {
-            sn.frame(&name, f, &sc, rdt, &mut cmp);
+            sn.frame(&name, f, &sc, rdt, &mut cmp, skipped(f));
         }
         if let Some(e) = vkey.as_mut().and_then(|k| k.first.take()) {
             cmp.fail(format!("{name} {e}"));
@@ -430,10 +460,15 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
         }
         if has_cmd {
             m.log_on = false; // (the commands turn the combat log on; its lines are the log's allocations, not the frame's)
+            if o.log {
+                let probe = |l: &&String| l.starts_with("duel probe") || l.starts_with("duel hisagi");
+                logs.extend(m.log.iter().filter(probe).map(|l| format!("log {f}: {l}"))); // (a command's probe lines)
+            }
             m.log.clear(); // (and its lines are dropped: a CPU snapshot clones `Match.log`, new lines would allocate in the next steps)
         }
         if o.log {
             logs.extend(sc.msgs.iter().map(|l| format!("log {f}: {l}"))); // (after the frame's allocation count)
+            logs.extend(sc.lines.iter().map(|l| format!("log {f}: {l}"))); // (a kit probe's look-side lines)
         }
         if let Some(u) = m.unported.or(sc.unported) {
             println!("draw UNPORTED {name} frame {f}: {u}");
@@ -458,7 +493,7 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
             got_dq.clear();
             got_dq.extend(out.dq.iter().flatten());
             let mut want_dq = &k.arrays[2];
-            if m.flow == duel_sim::components::Flow::Select {
+            if menu_screen(m.flow) {
                 // (and the unported fighter's own ink shadow: the *SHADOW-MESH* record DRAW-SHADOW makes right after one of his)
                 want_buf.clear();
                 let mut prev = false;
@@ -484,10 +519,10 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
             }
             cmp.floats(&name, f, "dq", &got_dq, want_dq);
         }
-        // (M3b-R1: on SELECT an unported fighter's look is M4's whole: his body's FX and flame records too, which carry no owner. They
-        // are drawn with his body, in fighter order, so on a frame with one on the plaza ours must be the key with exactly one
-        // contiguous run removed (the longest common prefix and suffix cover ours); the run's floats are counted)
-        let unported_on = m.flow == duel_sim::components::Flow::Select
+        // (M3b-R1: on the menu screens Yamamoto's look is M4b's whole: his body's FX and flame records too, which carry no owner. They
+        // are drawn with his body, in fighter order, so on a frame with him on the plaza ours must be the key with exactly one
+        // contiguous run of whole triangles removed (floats_but_one_run); the run's floats are counted)
+        let unported_on = menu_screen(m.flow)
             && [m.p1, m.p2].iter().any(|&e| m.fighter.get(e).and_then(|f| f.character).is_some_and(|c| !duel_sim::screens::ported(c)));
         fx_masked += unported_on as u32;
         for (i, arr, v) in [(3, "fxa", &out.fxa), (4, "fxb", &out.fxb), (5, "ui", &out.ui), (6, "ft", &out.ft), (7, "hb", &out.hb), (8, "hk", &out.hk)] {
@@ -505,7 +540,7 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     let worst: Vec<String> = cmp.worst.iter().map(|(a, e)| format!("{a} {e:.2e} ({} floats)", cmp.count[a])).collect();
     let per = if counted > 0 { allocs as f64 / counted as f64 } else { 0.0 };
     let mask = if masked_n > 0 {
-        format!("; {masked_n} SELECT dq records of Hisagi's / Yamamoto's meshes masked, and on {fx_masked} frames one contiguous run of {} fxa / fxb / ft floats (M3b-R1)", cmp.masked_fx)
+        format!("; {masked_n} menu dq records of Yamamoto's meshes masked, and on {fx_masked} frames one contiguous run of {} fxa / fxb / ft floats (M3b-R1)", cmp.masked_fx)
     } else {
         String::new()
     };

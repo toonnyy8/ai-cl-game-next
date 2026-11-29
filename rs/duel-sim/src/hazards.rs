@@ -1,46 +1,36 @@
 //! port: duel/lisp/hazards.lisp — every hit that isn't a fighter's melee is one HAZARD entity: spawning (SPAWN-HAZARD, SPAWN-LOOK,
 //! SPAWN-GROUND-LINE: a look-only hazard is still an entity, in B and in H's `haz` count), the per-step move / age
 //! (HAZARD-SYSTEM), the volumes (HAZARD-TOUCHES-P), the hits handed to combat.rs (COLLECT-HAZARD-HITS, HAZARD-CONNECTED) and perfect
-//! Hoho's test (HAZARD-THREAT-P). HAZARD-DRAW is a look (M3). A hazard's `:hook` symbol resolves by name (`HzHook`); one not ported
-//! yet is `unported!` with its name.
+//! Hoho's test (HAZARD-THREAT-P). HAZARD-DRAW is a look (M3). A hazard's `:hook` symbol resolves through the registry (`hz_hook`); one
+//! not ported yet is `unported!` with its name.
 use crate::cl::expt2;
 use crate::combat::{HwRef, Pending};
 use crate::components::{Cls, Hazard, HazardKind, HitWin, HzData, MoveId, Sym};
 use crate::ecs::Entity;
 use crate::fighter::{defender_state, kit_of, pos_of, yaw_of};
+use crate::kit::{HzHooks, HzRef};
 use crate::kit::sp_move_p;
 use crate::math::{fwd_x, fwd_z};
 use crate::state::Match;
 use crate::time::STEP;
 
-/// A hazard's `:hook` function, resolved from its symbol (as `kit::resolve` does a kit's hooks). The kit tasks add their hazards'
-/// hooks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum HzHook {
-    DelayHit,
-    /// Ichigo's clones (ICHIGO-CLONE-HZ), their strikes (ICHIGO-STRIKE-HZ), 残像's afterimages (ICHIGO-ECHO-HZ).
-    IcClone,
-    IcStrike,
-    IcEcho,
-}
+/// The generic delayed hit's hook (DELAY-HIT, combat.rs): its :step only.
+static DELAY_HIT: HzHooks = HzHooks { step: Some(crate::combat::delay_hit_hook), touches: None };
 
-impl HzHook {
-    pub fn resolve(name: &str) -> Option<HzHook> {
-        match name {
-            "DELAY-HIT-HOOK" => Some(HzHook::DelayHit),
-            "ICHIGO-CLONE-HZ" => Some(HzHook::IcClone),
-            "ICHIGO-STRIKE-HZ" => Some(HzHook::IcStrike),
-            "ICHIGO-ECHO-HZ" => Some(HzHook::IcEcho),
-            _ => None,
-        }
+/// The hazard hook named NAME: the generic DELAY-HIT-HOOK, else a registered kit's (resolved once, when the hazard spawns).
+pub fn hz_hook(name: &str) -> Option<HzRef> {
+    if name == "DELAY-HIT-HOOK" {
+        return Some(HzRef(&DELAY_HIT));
     }
+    crate::kit::REGISTRY.iter().find_map(|r| r.hz_hooks.iter().find(|(n, _)| *n == name)).map(|(_, h)| HzRef(h))
 }
 
-/// HZ's hook, if it has one; an unresolved symbol records `unported!(its name)` and gives None (the caller then checks `m.unported`).
-fn hook_of(m: &mut Match, hz: Entity) -> Option<HzHook> {
-    let name = m.hazard.get(hz)?.hook?.0;
-    match HzHook::resolve(name) {
-        Some(k) => Some(k),
+/// HZ's hook, if it has one; one not ported records `unported!(its name)` and gives None (the caller then checks `m.unported`).
+fn hook_of(m: &mut Match, hz: Entity) -> Option<&'static HzHooks> {
+    let h = m.hazard.get(hz)?;
+    let name = h.hook?.0;
+    match h.hz {
+        Some(k) => Some(k.0),
         None => crate::unported!(m, name, None),
     }
 }
@@ -138,6 +128,7 @@ pub fn spawn_hazard(m: &mut Match, kind: HazardKind, owner: Entity, a: HzArgs) -
             hw: a.hw,
             src: a.src,
             hook: a.hook,
+            hz: a.hook.and_then(|s| hz_hook(s.0)),
             data: a.data,
             sp,
             sp_mv,
@@ -181,20 +172,8 @@ pub fn hazard_target(m: &Match, hz: &Hazard) -> Option<Entity> {
 /// port: HAZARD-STEP: its hook's :step first (T skips the generic step), the delay, then age / move / expire.
 pub fn hazard_step(m: &mut Match, h: Entity) {
     if m.hazard.get(h).unwrap().hook.is_some() {
-        let k = hook_of(m, h);
-        let skip = match k {
-            Some(HzHook::DelayHit) => crate::combat::delay_hit_hook(m, h),
-            Some(HzHook::IcClone) => {
-                crate::ichigo::clones::clone_hz_step(m, h);
-                true
-            }
-            Some(HzHook::IcEcho) => {
-                crate::ichigo::clones::echo_hz_step(m, h);
-                true
-            }
-            Some(HzHook::IcStrike) => false, // (it answers :touches only)
-            None => return, // (unported)
-        };
+        let Some(k) = hook_of(m, h) else { return }; // (unported)
+        let skip = k.step.is_some_and(|s| s(m, h)); // (a hook without :step: the generic step)
         if skip || m.unported.is_some() || !m.ents.alive(h) {
             return;
         }
@@ -246,11 +225,8 @@ pub fn hazard_touches_p(m: &mut Match, h: Entity, tx: f32, ty: f32, tz: f32, tr:
     if hz.hook.is_none() {
         return false;
     }
-    match hook_of(m, h) {
-        Some(HzHook::IcStrike) => crate::ichigo::clones::strike_touches(m, h, tx, ty, tz, tr, th),
-        Some(HzHook::DelayHit | HzHook::IcClone | HzHook::IcEcho) => false, // (they answer only :step)
-        None => false,                    // (unported)
-    }
+    // (unported, or a hook without :touches: no)
+    hook_of(m, h).and_then(|k| k.touches).is_some_and(|t| t(m, h, tx, ty, tz, tr, th))
 }
 
 /// port: COLLECT-HAZARD-HITS: every active hazard's contact with its target, onto the step's pending hits.

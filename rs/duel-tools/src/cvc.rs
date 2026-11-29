@@ -3,6 +3,8 @@
 //! default), played to its end. Prints GO-RESULTS's RESULTS line and HASH-LOG's 600-tick hash lines, each after its pair's name:
 //! build/oracle/cvc-tag.txt's format (MC-FULL-LOG's and STRAT-LOG's cost lines are not G2's: not printed, never compared).
 //! `--check FILE`: those lines against FILE's lines of the same pairs (its `#` lines skipped); exit 1 on any difference.
+//! Hisagi's pairs `kh,hk,hi,ih,hh` (M4a-R6, build/oracle/cvc-tag-h.txt) are debug 2102 then 2000 + their own seed (START-CVC draws the
+//! pair from it: KH 12, HK 41, HI 18, IH 2, HH 4); `--seed` is the G2 three's only.
 use duel_sim::components::Flow;
 use duel_sim::cpu::Search;
 use duel_sim::flow::{self, PilotInput};
@@ -10,7 +12,9 @@ use duel_sim::hashline::state_hash_line;
 use duel_sim::state::{Match, Winner};
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: duel-tools cvc [--seed N] [--pairs ii,ik,kk] [--check FILE]";
+const USAGE: &str = "usage: duel-tools cvc [--seed N] [--pairs ii,ik,kk,kh,hk,hi,ih,hh] [--check FILE]";
+/// Every pair, in the printing order: G2's three, then Hisagi's five.
+const PAIRS: [&str; 8] = ["ii", "ik", "kk", "kh", "hk", "hi", "ih", "hh"];
 
 /// HASH-LOG and GO-RESULTS's log lines of one match (no device: both seats are CPUs).
 struct Lines {
@@ -50,17 +54,22 @@ impl PilotInput for Lines {
     }
 }
 
-/// One pair's match (`ii` / `ik` / `kk`) at SEED: its lines, or the unported path that stopped it.
+/// One pair's match (`ii` / `ik` / `kk` at SEED; Hisagi's five at their own seeds): its lines, or the unported path that stopped it.
 pub fn run_pair(data: &'static duel_data::Data, pair: &'static str, seed: i64) -> Result<Vec<String>, String> {
-    let base = match pair {
-        "ii" => 3000,
-        "ik" => 4000,
-        "kk" => 5000,
+    let cmd = match pair {
+        "ii" => 3000 + seed,
+        "ik" => 4000 + seed,
+        "kk" => 5000 + seed,
+        "kh" => 2012,
+        "hk" => 2041,
+        "hi" => 2018,
+        "ih" => 2002,
+        "hh" => 2004,
         _ => return Err(format!("no pair {pair}")),
     };
     let mut m = Match::new(data);
     flow::go_title(&mut m);
-    m.cmds.extend([2102, base + seed]);
+    m.cmds.extend([2102, cmd]);
     let (s, mut l) = (&mut Search::new(), Lines { pair, out: vec![], results: false });
     for _ in 0..2_000_000 {
         let go = flow::frame_headless(&mut m, s, &mut l, &mut duel_sim::look::NoLook);
@@ -82,8 +91,8 @@ pub fn cvc_cmd(args: &[String]) -> ExitCode {
         let v = it.next();
         match (k.as_str(), v) {
             ("--seed", Some(v)) if v.parse::<i64>().is_ok_and(|n| (0..1000).contains(&n)) => seed = v.parse().unwrap(),
-            ("--pairs", Some(v)) if v.split(',').all(|p| ["ii", "ik", "kk"].contains(&p)) => {
-                pairs = ["ii", "ik", "kk"].into_iter().filter(|p| v.split(',').any(|x| x == *p)).collect()
+            ("--pairs", Some(v)) if v.split(',').all(|p| PAIRS.contains(&p)) => {
+                pairs = PAIRS.into_iter().filter(|p| v.split(',').any(|x| x == *p)).collect()
             }
             ("--check", Some(v)) => check = Some(v.clone()),
             _ => {
@@ -116,7 +125,8 @@ pub fn cvc_cmd(args: &[String]) -> ExitCode {
     };
     match (0..want.len().max(got.len())).find(|&i| want.get(i) != got.get(i)) {
         None => {
-            println!("cvc OK seed {seed} {}: {} lines equal to {file}", pairs.join(","), got.len());
+            let sd = if pairs.iter().any(|p| ["ii", "ik", "kk"].contains(p)) { format!("seed {seed} ") } else { String::new() }; // (Hisagi's pairs: their own seeds)
+            println!("cvc OK {sd}{}: {} lines equal to {file}", pairs.join(","), got.len());
             ExitCode::SUCCESS
         }
         Some(i) => {

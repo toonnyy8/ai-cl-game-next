@@ -227,3 +227,17 @@ pub fn ken_draw(c: &mut Ctx, mut shake: Shake, m: &Match, e: Entity, sides: &Sid
         }
     }
 }
+
+/// port: ken.lisp KEN-BK-HIT-FX (the Bankai kits' :hit-fx) — a sound on his hit: the rift's cut, and a boom on a heavy one.
+#[allow(clippy::too_many_arguments)]
+pub fn bk_hit_fx(sc: &mut crate::scene::Scene, _m: &Match, _att: Entity, _def: Entity, x: f32, y: f32, z: f32, _hs: i64, _counter: bool, dmg: i64, kind: &str) {
+    sc.sfx_at("rift-cut", x, y, z, 0.55, 1.0);
+    if dmg >= 80 || kind != "quick" {
+        sc.sfx_at("awaken-boom", x, y, z, 0.4, 1.0);
+    }
+}
+
+/// port: ken-meter.lisp KEN-HUD-LABEL — the meter's name, NOME or UDE: the CURRENT kit's meter (its own, not inherited).
+pub fn hud_label(kit: &duel_data::Kit) -> &str {
+    kit.meter.name.as_deref().unwrap_or("")
+}

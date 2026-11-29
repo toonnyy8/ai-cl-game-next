@@ -69,7 +69,7 @@ kw_enum!(
     Difficulty { Easy = "EASY", Normal = "NORMAL", Hard = "HARD" });
 kw_enum!(
     /// FIGHTER-QUEUED: the latch.
-    Queued { Q = "Q", F = "F", Ns = "NS", Sa = "SA", Sw = "SW", SwNs = "SW-NS", Sp = "SP" });
+    Queued { Q = "Q", F = "F", Ns = "NS", Sa = "SA", Sw = "SW", SwNs = "SW-NS", Sp = "SP", Sig = "SIG" });
 kw_enum!(Burst { White = "WHITE", Blue = "BLUE", Orange = "ORANGE" });
 kw_enum!(
     /// *VPAD-ACTIONS* in order (the index is the vpad button).
@@ -596,6 +596,9 @@ pub struct Hazard {
     pub hw: Option<HitWin>,
     pub src: bool,
     pub hook: Option<Sym>,
+    /// HOOK's functions, resolved when the hazard spawned (None: no hook, or one not ported yet, which stops `unported!` with HOOK's
+    /// name when it would run).
+    pub hz: Option<crate::kit::HzRef>,
     pub data: HzData,
     pub sp: bool,
     pub sp_mv: Option<MoveId>,
@@ -627,6 +630,7 @@ impl Default for Hazard {
             hw: None,
             src: false,
             hook: None,
+            hz: None,
             data: HzData::Nil,
             sp: false,
             sp_mv: None,

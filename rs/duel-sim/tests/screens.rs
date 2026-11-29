@@ -137,7 +137,8 @@ fn screens_run_in_flow_screens_slot() {
     assert_eq!((r.m.flow, r.m.ft), (Flow::Battle, 0.0));
 }
 
-/// Ruling M3b-R1: an unported pick (Hisagi on SELECT) or mode (PRACTICE on MODE) plays `:back`, stays, logs once; nothing stops.
+/// Ruling M3b-R1 (M4a-R1: Yamamoto only since M4a Task 10): an unported pick (Yamamoto on SELECT) or mode (PRACTICE on MODE) plays
+/// `:back`, stays, logs once; nothing stops.
 #[test]
 fn unported_pick_is_refused() {
     let mut r = Rig::new();
@@ -153,28 +154,114 @@ fn unported_pick_is_refused() {
     r.frame(&[sc::UP]);
     r.frame(&[sc::RETURN]); // VS CPU -> SELECT (P1 Ichigo)
     assert_eq!((r.m.flow, r.m.picks[0]), (Flow::Select, Character::Ichigo));
-    r.frame(&[sc::RIGHT]); // the next playable fighter: Hisagi (SELECT-RESPAWN spawns him, as the Lisp's)
-    assert_eq!(r.m.picks[0], Character::Hisagi);
+    r.frame(&[sc::LEFT]); // the previous playable fighter: Kenpachi, then Yamamoto (SELECT-RESPAWN spawns him, as the Lisp's)
+    r.frame(&[sc::LEFT]);
+    assert_eq!(r.m.picks[0], Character::Yamamoto);
     r.look = Cap::default();
     r.frame(&[sc::RETURN]);
-    assert_eq!((r.m.flow, r.m.scr.select_phase), (Flow::Select, 0), "Hisagi refused: P1 still picks");
-    assert_eq!(r.look.msgs, [Msg::Refused { name: "HISAGI", milestone: "M4" }]);
+    assert_eq!((r.m.flow, r.m.scr.select_phase), (Flow::Select, 0), "Yamamoto refused: P1 still picks");
+    assert_eq!(r.look.msgs, [Msg::Refused { name: "YAMAMOTO", milestone: "M4" }]);
     assert_eq!(r.look.sfx, ["back"]);
-    assert_eq!(r.look.msgs[0].to_string(), "duel: HISAGI is not ported yet (M4)");
+    assert_eq!(r.look.msgs[0].to_string(), "duel: YAMAMOTO is not ported yet (M4)");
     r.frames(5);
     assert!(r.m.unported.is_none() && r.look.msgs.len() == 1, "logged once, nothing stopped");
-    // back to Ichigo, then a whole VS CPU start: P1, the CPU, the difficulty
-    r.frame(&[sc::LEFT]);
+    // on to Ichigo, then a whole VS CPU start: P1, the CPU, the difficulty
+    r.frame(&[sc::RIGHT]);
+    r.frame(&[sc::RIGHT]);
     for _ in 0..3 {
         r.frame(&[sc::RETURN]);
     }
     assert_eq!(r.m.flow, Flow::Intro);
 }
 
-/// Debug 2404 (LM-RESULTS-SCENE 3; the plan's "2403", one off: 2401-2403 are the three outcomes): SELECT with P1 Hisagi and P2 Ichigo.
-/// Ruling M3b-R1 refuses at the confirm, as a pick by keys is: `:back`, one log line, SELECT stays; nothing stops.
+/// Review Focus 5 (M4a Task 10): SELECT with one fighter still refused. VS CPU: P1 confirms Hisagi (`:confirm`, no log line, his intro
+/// clip), the CPU's cursor cycles to Yamamoto and is refused (`:back`, one line, phase 1 stays), Esc with Yamamoto's card up goes back
+/// to P1's pick; then Hisagi vs Kenpachi starts and plays. CPU VS CPU: Yamamoto refused on either side, Esc from SELECT's first page
+/// with his card up goes to MODE. Nothing stops.
 #[test]
-fn results_scene_hisagi_refused() {
+fn hisagi_confirms_yamamoto_refused() {
+    let mut r = Rig::new();
+    r.frames(30);
+    r.frame(&[sc::RETURN]); // TITLE -> MODE
+    r.frame(&[sc::RETURN]); // VS CPU -> SELECT (P1 Ichigo)
+    r.frame(&[sc::RIGHT]);
+    assert_eq!((r.m.flow, r.m.picks[0]), (Flow::Select, Character::Hisagi));
+    r.look = Cap::default();
+    r.frame(&[sc::RETURN]);
+    assert_eq!(r.m.scr.select_phase, 1, "Hisagi confirmed: the CPU's pick");
+    assert_eq!((r.look.sfx.as_slice(), r.look.msgs.len()), (&["confirm"][..], 0));
+    // the CPU's cursor to Yamamoto (the roster wraps)
+    while r.m.picks[1] != Character::Yamamoto {
+        r.frame(&[sc::RIGHT]);
+    }
+    assert_eq!(r.m.picks, [Character::Hisagi, Character::Yamamoto]);
+    r.look = Cap::default();
+    r.frame(&[sc::RETURN]);
+    assert_eq!((r.m.flow, r.m.scr.select_phase), (Flow::Select, 1), "Yamamoto refused: the CPU still picks");
+    assert_eq!((r.look.sfx.as_slice(), r.look.msgs.as_slice()), (&["back"][..], &[Msg::Refused { name: "YAMAMOTO", milestone: "M4" }][..]));
+    r.frames(5);
+    // Esc with Yamamoto's card up: back to P1's pick, nothing logged, nothing stopped
+    r.look = Cap::default();
+    r.frame(&[sc::ESCAPE]);
+    assert_eq!((r.m.flow, r.m.scr.select_phase, r.look.msgs.len()), (Flow::Select, 0, 0));
+    r.frames(5);
+    // P1 Hisagi again, the CPU Kenpachi (Yamamoto -> Kenpachi), the difficulty: the match starts, its intro skipped, and plays
+    r.frame(&[sc::RETURN]);
+    r.frame(&[sc::RIGHT]);
+    assert_eq!(r.m.picks, [Character::Hisagi, Character::Kenpachi]);
+    r.frame(&[sc::RETURN]);
+    r.frame(&[sc::RETURN]);
+    assert_eq!(r.m.flow, Flow::Intro);
+    let names = |r: &Rig| [r.m.p1, r.m.p2].map(|e| r.m.fighter.get(e).and_then(|f| f.character));
+    assert_eq!(names(&r), [Some(Character::Hisagi), Some(Character::Kenpachi)]);
+    r.frames(30);
+    r.frame(&[sc::RETURN]); // the intro skipped
+    r.frames(600); // (each frame asserts no stop)
+    assert_eq!((r.m.flow, r.m.unported), (Flow::Battle, None));
+    assert!(r.look.msgs.iter().all(|m| !matches!(m, Msg::Refused { .. })));
+
+    // CPU VS CPU: Yamamoto refused as CPU 1, then as CPU 2 after Hisagi; Esc from the first page with his card up goes to MODE
+    let mut r = Rig::new();
+    r.frames(30);
+    r.frame(&[sc::RETURN]); // TITLE -> MODE
+    for _ in 0..3 {
+        r.frame(&[sc::DOWN]); // CPU VS CPU
+    }
+    r.frame(&[sc::RETURN]);
+    assert_eq!(r.m.flow, Flow::Select);
+    while r.m.picks[0] != Character::Yamamoto {
+        r.frame(&[sc::RIGHT]);
+    }
+    r.look = Cap::default();
+    r.frame(&[sc::RETURN]);
+    assert_eq!((r.m.scr.select_phase, r.look.msgs.as_slice()), (0, &[Msg::Refused { name: "YAMAMOTO", milestone: "M4" }][..]));
+    r.frame(&[sc::LEFT]); // Yamamoto -> Hisagi
+    assert_eq!(r.m.picks[0], Character::Hisagi);
+    r.frame(&[sc::RETURN]);
+    assert_eq!(r.m.scr.select_phase, 1, "Hisagi confirmed as CPU 1");
+    while r.m.picks[1] != Character::Yamamoto {
+        r.frame(&[sc::RIGHT]);
+    }
+    r.look = Cap::default();
+    r.frame(&[sc::RETURN]);
+    assert_eq!((r.m.scr.select_phase, r.look.msgs.as_slice()), (1, &[Msg::Refused { name: "YAMAMOTO", milestone: "M4" }][..]));
+    r.frame(&[sc::ESCAPE]); // back to CPU 1, its cursor on Hisagi
+    r.frame(&[sc::LEFT]); // CPU 1: Hisagi -> Ichigo -> ... -> Yamamoto
+    while r.m.picks[0] != Character::Yamamoto {
+        r.frame(&[sc::LEFT]);
+    }
+    r.look = Cap::default();
+    r.frame(&[sc::ESCAPE]); // Esc from the first page with Yamamoto's card up
+    assert_eq!(r.m.flow, Flow::Mode);
+    assert!(r.look.msgs.iter().all(|m| !matches!(m, Msg::Refused { .. })), "{:?}", r.look.msgs);
+    r.frames(60); // (each frame asserts no stop: the plaza keeps Yamamoto, undrawn)
+    assert!(r.m.unported.is_none());
+}
+
+/// Debug 2404 (LM-RESULTS-SCENE 3; the plan's "2403", one off: 2401-2403 are the three outcomes): SELECT with P1 Hisagi and P2 Ichigo.
+/// Since M4a Task 10 his confirm is taken (`:confirm`, no log line): P2's pick, then the difficulty, and Hisagi vs Ichigo starts.
+#[test]
+fn results_scene_hisagi_starts() {
     let mut r = Rig::new();
     r.frames(2);
     r.m.cmds.push_back(2404);
@@ -182,9 +269,11 @@ fn results_scene_hisagi_refused() {
     assert_eq!((r.m.flow, r.m.picks), (Flow::Select, [Character::Hisagi, Character::Ichigo]));
     r.look = Cap::default();
     r.frame(&[sc::RETURN]);
-    assert_eq!((r.m.flow, r.m.scr.select_phase), (Flow::Select, 0));
-    assert_eq!(r.look.msgs, [Msg::Refused { name: "HISAGI", milestone: "M4" }]);
-    assert_eq!(r.look.sfx, ["back"]);
-    r.frames(5);
-    assert!(r.m.unported.is_none() && r.look.msgs.len() == 1, "logged once, nothing stopped");
+    assert_eq!((r.m.flow, r.m.scr.select_phase), (Flow::Select, 1));
+    assert_eq!((r.look.sfx.as_slice(), r.look.msgs.len()), (&["confirm"][..], 0));
+    r.frame(&[sc::RETURN]);
+    r.frame(&[sc::RETURN]);
+    assert_eq!(r.m.flow, Flow::Intro);
+    r.frames(120);
+    assert!(r.m.unported.is_none() && r.look.msgs.iter().all(|m| !matches!(m, Msg::Refused { .. })), "nothing refused, nothing stopped");
 }

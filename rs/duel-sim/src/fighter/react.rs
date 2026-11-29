@@ -123,13 +123,7 @@ pub fn own_armor_p(m: &mut Match, e: Entity, id: MoveId) -> bool {
         } else {
             f.phase == Some(Phase::Main) && m.knobs.armor_from <= f.sf && f.sf < mvd.s as i64
         };
-    own || match kit_hook_sym(m, e, "armor") {
-        None => false,
-        Some(h) => match ken_hook(h) {
-            Some(crate::ken::Hook::Armor) => crate::ken::hooks::armor(m, e, mvd),
-            _ => crate::unported!(m, h, false),
-        },
-    }
+    own || hooks_of(m, e).armor.is_some_and(|h| h(m, e, mvd))
 }
 
 /// port: DEFENDER-STATE: E's side of the triangle for RESOLVE-CONTACT.

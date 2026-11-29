@@ -3,9 +3,9 @@
 
   python3 tools/port/stills.py [SCENE...] [--rust DIST] [--lisp DIST] [--out DIR] [--reuse-lisp] [--twice] [--jobs N]
 
-SCENE: a scenario of the looks gate (tests/style-gates.py looks_scenarios(), read, never edited); default the eight in M3b's scope:
-menus, cvc-ii (alias 2006), cvc-ik (alias 2005), cine-ken, cine-ko, cine-ichigo, fx-a, mobile (M3b Task 10). cvc-kh, cvc-hk and
-cvc-yk show Hisagi or Yamamoto (M4, ruling M3b-R1): skipped unless named. Each is rendered from the frozen dist (--lisp, default
+SCENE: a scenario of the looks gate (tests/style-gates.py looks_scenarios(), read, never edited); default the twelve of M4a:
+menus, cvc-ii (alias 2006), cvc-ik (alias 2005), cvc-kh, cvc-hk, cine-ken, cine-ko, cine-ichigo, fx-a, mobile, cine-hisagi and
+sheet-hisagi (M4a-R10, defined here). cvc-yk shows Yamamoto (M4b): skipped unless named. Each is rendered from the frozen dist (--lisp, default
 $ORACLE/frozen-dist, ORACLE defaulting to build/oracle) and the Rust dist (--rust, default dist/rs-m3a) under `run.mjs --fixed-dt
 16.666667` at the looks gate's size (640x360; mobile 390x844 with its own `--mobile --dpr 1`), from the same script, key and touch
 steps kept on both sides (since M3b Task 10: both pages have the keyboard and the deck; M3a's table was made without the keys). The
@@ -27,13 +27,13 @@ from PIL import Image, ImageDraw
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 OUT = os.path.join(ROOT, "build/port/stills")
 ALIAS = {"2005": "cvc-ik", "2006": "cvc-ii"}
-DEFAULT = ["menus", "cvc-ii", "cvc-ik", "cine-ken", "cine-ko", "cine-ichigo", "fx-a", "mobile"]
-SKIPPED = ["cvc-kh", "cvc-hk", "cvc-yk"]          # Hisagi / Yamamoto fights: M4 (M3b-R1)
-# stills that show Hisagi or Yamamoto (M3b-R1: M4, not chased). menus: SELECT's cycle is Ichigo, Hisagi, Yamamoto, Kenpachi.
-# mobile: the third tap at (195, 600) picks HISAGI for P1 and the CPU on the frozen page; the port refuses him (SELECT stays).
-M4 = {("menus", "select-1"): "M4 (Hisagi)", ("menus", "select-2"): "M4 (Yamamoto)",
-      ("mobile", "intro"): "M4 (Hisagi)", ("mobile", "neutral"): "M4 (Hisagi)", ("mobile", "close"): "M4 (Hisagi)",
-      ("mobile", "paused"): "M4 (Hisagi)"}
+DEFAULT = ["menus", "cvc-ii", "cvc-ik", "cvc-kh", "cvc-hk", "cine-ken", "cine-ko", "cine-ichigo", "fx-a", "mobile",
+           "cine-hisagi", "sheet-hisagi"]
+SKIPPED = ["cvc-yk"]          # Yamamoto's fight: M4b (M3b-R1)
+# stills that show Yamamoto (M4b). menus: SELECT's cycle is Ichigo, Hisagi, Yamamoto, Kenpachi.
+M4 = {("menus", "select-2"): "M4 (Yamamoto)"}
+START = 4.0          # the looks gate's LOOKS_START
+
 
 
 def scenarios():
@@ -42,17 +42,38 @@ def scenarios():
     cwd = os.getcwd(); os.chdir(ROOT)           # (it makes build/style/ relative to the cwd at import)
     try: spec.loader.exec_module(m)
     finally: os.chdir(cwd)
-    return m.looks_scenarios()
+    sc = m.looks_scenarios()
+    sc.update(hisagi_scenarios())
+    return sc
+
+
+def hisagi_scenarios():
+    """M4a-R10: two scenarios beyond the looks gate, one script for both dists (M4A_NOTES §11)."""
+    cmd = lambda t, c: {"at": round(t, 3), "eval": f"Module._debug_cmd({c})"}
+    s, t = [], START
+    for c in (83965, 83966, 83996, 83968, 83969, 83977, 83978, 83997, 83995):    # his nine cinematics
+        s += [cmd(t, c), {"at": round(t + 1.0, 3), "shot": f"{c}-1s"}, {"at": round(t + 2.0, 3), "shot": f"{c}-2s"}]
+        t += 2.5
+    s.append(cmd(t, 83976)); sc = {"cine-hisagi": (s, t + 0.5, ())}              # (83976 lets go: no still)
+    s, t = [], START
+    for c in (*range(83980, 83995),):                                            # the model sheets (83980-83985, 83986-83991, 83992-83994)
+        s += [cmd(t, c), {"at": round(t + 1.0, 3), "shot": f"{c}"}]
+        t += 1.5
+    sc["sheet-hisagi"] = (s, t + 0.5, ())
+    return sc
 
 
 def render(dist, name, steps, secs, extra, tag):
     """Start run.mjs for one scenario; returns (Popen, log path). Stills go to OUT/TAG/NAME-<still>.png."""
     d = os.path.join(OUT, tag); os.makedirs(d, exist_ok=True)
+    for f in os.listdir(d):                         # a scenario's stale stills and log (a renamed still must not linger)
+        if f.startswith(name + "-") and f.endswith(".png"): os.remove(os.path.join(d, f))
     st = [dict(e, shot=f"{d}/{name}-{e['shot']}.png") if "shot" in e else e for e in steps]
     sp = os.path.join(d, f"{name}.json"); json.dump(st, open(sp, "w"))
     log = os.path.join(d, f"{name}.log")
     args = ["node", os.path.join(ROOT, "tools/run.mjs"), dist, "--secs", str(secs), "--script", sp,
             "--size", "390x844" if "--mobile" in extra else "640x360", "--fixed-dt", "16.666667", "--timeout", "3000", *extra]
+    if tag.startswith("rust"): args += ["--max-heap", "113.3"]       # M4a-R2: the Rust page's startup heap is ~109 MB
     # `?stills`: the title boot the looks gate's scripts expect (their debug command starts the fight), with the catch-up of title frames
     env = dict(os.environ, RUN_QUERY="?stills") if tag.startswith("rust") else None
     return subprocess.Popen(args, stdout=open(log, "w"), stderr=subprocess.STDOUT, env=env), log
@@ -143,6 +164,7 @@ def main():
                 r2 = os.path.join(OUT, "rust2", f"{n}-{e['shot']}.png")
                 same = "rust twice: " + ("bytes identical" if os.path.exists(r2) and open(rp, "rb").read() == open(r2, "rb").read() else "DIFFER")
             rows.append((n, e["shot"], f"{s:.4f}", mx, px, same))
+            if s < 0.98: print(f"UNDER 0.98: {n} {e['shot']} SSIM {s:.4f}")
     with open(os.path.join(OUT, "stills.tsv"), "w") as f:
         f.write("scene\tstill\tssim\tmax\tpx_differ\tnote\n")
         for r in rows: f.write("\t".join(map(str, r[:5])) + "\t" + M4.get(r[:2], "") + "\n")

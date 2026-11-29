@@ -82,6 +82,21 @@ fn cines_match() {
     }
 }
 
+/// M4a Task 8: Hisagi's nine cinematics played through by HISAGI-CINE-DEBUG (debug 83965-83998) and 30 frames after each, every 5th
+/// frame, every array bit for bit, their sound calls and PCM, 0 allocations: the awakening's coils, gather and body swaps, 刈れ's card
+/// and silhouette and its ghosts before HS-ROUND, the core Kikons' coils, lightning and slashes, 降鎖's rope and crack, 鎖雨's sky (and
+/// 83995 / 83996's 120 replayed calls filling frame 0's alpha stream), 鉤刈 and 絞首 from the bind; 刈れ again at 390x844 (the portrait
+/// framing, the letterbox).
+#[test]
+fn hisagi_cines_match() {
+    for s in [
+        "cine-hs-awaken", "cine-hs-kare", "cine-hs-kosa", "cine-hs-koshu", "cine-hs-kubikake", "cine-hs-raiden", "cine-hs-kari",
+        "cine-hs-kagi-gari", "cine-hs-kusari-ame", "cine-hs-kare-portrait",
+    ] {
+        check(s);
+    }
+}
+
 /// Review Focus 4: a cinematic at 390x844 (84094, the Shikai's pointer-1 Kikon): %PORTRAIT-DOLLY, the close-up rule, %KEEP-SUBJECT.
 #[test]
 fn cine_portrait_matches() {
@@ -112,8 +127,8 @@ fn page_dt_scenes_match() {
 /// M3b Task 5: the shell scenes driven by keys (M3B_NOTES §5): the menus (TITLE, MODE, SETTINGS stepped, CONTROLS, SELECT cycling
 /// all four cards, VS PLAYER and CPU VS CPU through the pause's TITLE), the pause rows, RESULTS' three outcomes and rows, CONTROLS'
 /// rebinding and the fight with K, the saved SETTINGS (both since Task 8: `saved_and_pad_scenes_match`), the focus loss's pause, the sound scene's draw frames: every array, bit for
-/// bit, 0 allocations in steady state. On SELECT frames with Hisagi or Yamamoto on the plaza their meshes' records are masked and the
-/// FX streams not compared (ruling M3b-R1; `menus` only).
+/// bit, 0 allocations in steady state. On menu frames with Yamamoto on the plaza his meshes' records are masked and his FX run left out
+/// as whole triangles (ruling M3b-R1, M4a-R1; `menus` only); Hisagi's frames are compared whole since M4a Task 10.
 #[test]
 fn shell_keys_scenes_match() {
     for s in ["menus", "pause", "results-0", "results-1", "results-2", "focus", "sound"] {
@@ -217,6 +232,17 @@ fn phone_values_scenes_match() {
     for scene in ["insets", "touch-menus"] {
         let out = check_with(scene, &[]);
         all_vpad_equal(scene, &out);
+    }
+}
+
+/// M4a Task 10 (M3b-R1 lifted for Hisagi; R8): SELECT with P1 Hisagi (debug 2404) confirmed and started into his match, and the touch
+/// scripts' own taps on his card (touch-menus-h, touch-fight-h): every array, every frame, every vpad read, his SELECT body unmasked.
+#[test]
+fn hisagi_select_scenes_match() {
+    for scene in ["select-2404", "touch-menus-h", "touch-fight-h"] {
+        let out = check_with(scene, &[]);
+        all_vpad_equal(scene, &out);
+        assert!(!out.contains("masked"), "{scene}: nothing masked: {out}");
     }
 }
 

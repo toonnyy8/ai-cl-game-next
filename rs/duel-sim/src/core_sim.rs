@@ -12,7 +12,7 @@ use crate::ecs::Entity;
 use crate::look::Event;
 use crate::gauges::pay_gauges;
 use crate::fighter::{
-    call_hook, enter_main, fighter, fighter_mut, id_of, ken_hook, kit_hook_sym, kit_of, mv, opp_of, pos_of, refund_fs, run_velocity,
+    enter_main, fighter, fighter_mut, hooks_of, id_of, kit_of, mv, opp_of, pos_of, refund_fs, run_velocity,
     set_reaction, set_slide, side_name, spend_fs, start_move, stick_relative, to_idle, turn_to_opp, yaw_of,
 };
 use crate::kit::{kit_class, kit_core_move, kit_move, kit_sa_move, kit_sp_cost, kit_sp_free_p, kit_sp_start_p, mv_first_hit, mv_ns_next, mv_sa_move, mv_total, Role};
@@ -139,12 +139,15 @@ pub fn core_start(m: &mut Match, e: Entity, id: MoveId, button: Option<Button>) 
 /// port: CORE-SNAP-LV!: a new NS route or AS starts: its unlock level is the kit's :lv hook now (KEN-LV), else 99. False when the
 /// hook is unported.
 pub fn core_snap_lv(m: &mut Match, e: Entity) -> bool {
-    let cap = match kit_hook_sym(m, e, "lv") {
+    let cap = match hooks_of(m, e).lv {
+        Some(h) => {
+            let cap = h(m, e);
+            if m.unported.is_some() {
+                return false;
+            }
+            cap
+        }
         None => 99,
-        Some(h) => match ken_hook(h) {
-            Some(crate::ken::Hook::Lv) => crate::ken::hooks::lv(m, e),
-            _ => crate::unported!(m, h, false),
-        },
     };
     fighter_mut(m, e).lv_cap = cap;
     true
@@ -189,12 +192,15 @@ pub fn core_as_start(m: &mut Match, e: Entity) -> bool {
         return false;
     }
     let n = core_next_as(m, e);
-    let pick = match kit_hook_sym(m, e, "as-pick") {
+    let pick = match hooks_of(m, e).as_pick {
+        Some(h) => {
+            let pick = h(m, e, n); // (CORE-AS-START!'s :TAKEN answer is not in the type: no kit's :as-pick gives it)
+            if m.unported.is_some() {
+                return false;
+            }
+            pick
+        }
         None => None,
-        Some(h) => match ken_hook(h) {
-            Some(crate::ken::Hook::AsPick) => crate::ken::hooks::as_pick(m, e, n),
-            _ => crate::unported!(m, h, false), // (Hisagi's may also answer :TAKEN, M4)
-        },
     };
     let kit = kit_of(m, e);
     let (id, w) = match pick {
@@ -536,14 +542,14 @@ pub fn core_hazard_nohit(m: &mut Match, hz: Entity, other: Entity, verdict: Verd
     }
 }
 
-/// port: CORE-CANCEL-HOOK!: E's kit :cancel hook (Yamamoto's, M4; no Kenpachi / Ichigo kit has one).
-pub fn core_cancel_hook(m: &mut Match, e: Entity, _other: Entity, _mv: Option<MoveId>, _hz: Option<Entity>) {
-    if let Some(h) = kit_hook_sym(m, e, "cancel") {
-        call_hook(m, e, h);
+/// port: CORE-CANCEL-HOOK!: E's kit :cancel hook (Yamamoto's; no Kenpachi / Ichigo kit has one).
+pub fn core_cancel_hook(m: &mut Match, e: Entity, other: Entity, mv: Option<MoveId>, hz: Option<Entity>) {
+    if let Some(h) = hooks_of(m, e).cancel {
+        h(m, e, other, mv, hz);
     }
 }
 
-/// port: CORE-CLASH!: each side's kit :clash hook, once a step for the pair (Hisagi's, M4).
+/// port: CORE-CLASH!: each side's kit :clash hook, once a step for the pair (Hisagi's three forms have one).
 pub fn core_clash(m: &mut Match, a: Entity, b: Entity) {
     let tick = m.match_tick;
     if fighter(m, a).clash_t == tick || fighter(m, b).clash_t == tick {
@@ -552,10 +558,11 @@ pub fn core_clash(m: &mut Match, a: Entity, b: Entity) {
     fighter_mut(m, a).clash_t = tick;
     fighter_mut(m, b).clash_t = tick;
     for x in [a, b] {
-        if let Some(h) = kit_hook_sym(m, x, "clash")
-            && !call_hook(m, x, h)
-        {
-            return;
+        if let Some(h) = hooks_of(m, x).clash {
+            h(m, x, opp_of(m, x));
+            if m.unported.is_some() {
+                return;
+            }
         }
     }
 }
@@ -679,13 +686,14 @@ pub fn core_soul_break_cine(m: &Match, att: Entity) -> &'static str {
     core_pointer_cine(m, att, fighter(m, att).ptr).unwrap_or_else(|| crate::kit::kit_kikon_cine(m.data, kit_of(m, att)))
 }
 
-/// port: CORE-SET-KIKON-N!: the Konpaku the Kikon about to follow takes (CORE-KIKON-COUNT; a kit's :kikon-n hook, Yamamoto's, M4).
+/// port: CORE-SET-KIKON-N!: the Konpaku the Kikon about to follow takes (CORE-KIKON-COUNT; what a kit's :kikon-n hook makes of it,
+/// Yamamoto's).
 pub fn core_set_kikon_n(m: &mut Match, att: Entity, red: bool) {
     let n = core_kikon_count(&m.knobs, kit_of(m, att).kikon_konpaku as i64, fighter(m, att).sp_ptr, red);
-    if let Some(h) = kit_hook_sym(m, att, "kikon-n") {
-        call_hook(m, att, h);
-        return;
-    }
+    let n = match hooks_of(m, att).kikon_n {
+        Some(h) => h(m, att, n),
+        None => n,
+    };
     fighter_mut(m, att).kikon_n = n;
 }
 
@@ -823,7 +831,7 @@ pub fn core_on_hit(m: &mut Match, att: Entity, def: Entity, id: MoveId, mult: f3
     crate::clog!(m, "{} STEAL fs {} from {}, gains {}", side_name(m, att), f32s(take), side_name(m, def), f32s(gain));
 }
 
-// STEAL-SCENE-FS! / STEAL-FS-LINE: debug 83815 / 74908 / 83816 / 74909's `log-msg` lines (not the sim, never in a trace): not ported.
+// STEAL-SCENE-FS! / STEAL-FS-LINE: debug 83815 / 83816's are `hisagi::debug`'s (M4a Task 4); Ichigo's 74908 / 74909 are not ported.
 
 /// port: CORE-KONPAKU-RESULT: Konpaku (left, lost, ko-p) after a Kikon or a Soul Break by ATT.
 pub fn core_konpaku_result(m: &Match, konpaku: i64, att: Entity, soul_break: bool) -> (i64, i64, bool) {

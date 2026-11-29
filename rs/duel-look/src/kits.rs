@@ -1,0 +1,358 @@
+//! The look registry (M4a-R4; BEVY_PORT §4): the one place a kit's look symbol (a defkit's `:hooks` look keys, its meter's `:label`,
+//! its `:aura` function, its cinematics) is bound to a function, and the kits' look knobs and per-side state. The generic look modules
+//! (draw/fighter.rs, hud/webhud.rs, canvas.rs, fx/feedback.rs, cine/mod.rs) call a kit only through `LookHooks` and
+//! `cine_at` / `cine_during`; adding a kit's looks is its module and its rows here (tests/kits.rs holds the generic modules to that).
+//!
+//! port: duel/lisp/kit.lisp KIT-HOOK for the look keys. The symbols resolve once, at load (`LookTable::new`), per (character, form)
+//! as the sim's `KitTable`: a symbol of `LOOKS` fills its field; a Hisagi / Yamamoto symbol not in it yet leaves the field `None` and
+//! its `unported` bit set, so its site keeps the `look_unported` text it had; any other symbol fails the load.
+use crate::draw::fighter::{AuraWorld, Knobs, Sides};
+use crate::draw::{hisagi, ichigo, ken};
+use crate::fx::Ctx;
+use crate::mesh::Ids;
+use crate::rig::{Mat4, NJ};
+use crate::scene::{Model, Scene};
+use duel_data::{Data, Kit, Move};
+use duel_sim::cine::CineName;
+use duel_sim::components::{Character, Fighter, Form, KitId};
+use duel_sim::ecs::Entity;
+use duel_sim::state::Match;
+
+// ---------------------------------------------------------------- the hook points' signatures (the arguments each site passes)
+
+/// The screen shake a draw hook may add to: (`*cam-shake*`, `*shake-mult*`).
+pub type Shake<'a> = (&'a mut [f32; 8], f32);
+/// What a `:draw` hook reads and writes besides the frame: E's posed model (mutable: TSUMUJI drops the blade's trail before
+/// DRAW-FIGHTER pushes it), the opponent's joints as they stand (`(model-joints (model o))`: P2's are last frame's while P1 is drawn),
+/// the kits' state and knobs, the mesh ids and `*toon-body*`'s feet lane (a hook's DRAW-WEAPON).
+pub struct DrawIn<'a, 'd> {
+    pub md: &'a mut Model<'d>,
+    pub ojm: Option<&'a [Mat4; NJ]>,
+    pub ks: &'a mut KitState<'d>,
+    pub kn: &'a Knobs<'d>,
+    pub ids: &'a Ids,
+    pub toon_y: f32,
+}
+/// `:draw` (draw.lisp DRAW-FIGHTER, after the body): (e rdt), with the frame's context, the sides and `DrawIn`.
+pub type DrawFn = fn(&mut Ctx, Shake, &Match, Entity, &Sides, &mut DrawIn, &Data, f32);
+/// `:pose` (DRAW-FIGHTER, right after the FK): (e m), the sides (the drawn places), the FK origin `*pose-at*` (x y z yaw), the fx clock
+/// and the frame's seconds.
+pub type PoseFn = fn(&Match, Entity, &Sides, &mut Model, &mut KitState, &Knobs, [f32; 4], f32, f32);
+/// `:hit-fx` (FEEDBACK-SYSTEM's :hit, after the spark): the event's (att def x y z hitstop counter-p dmg kind).
+pub type HitFxFn = fn(&mut Scene, &Match, Entity, Entity, f32, f32, f32, i64, bool, i64, &str);
+/// `:armored-fx` (FEEDBACK-SYSTEM's :armored, in the spark's place): (def x y z).
+pub type ArmoredFxFn = fn(&mut Scene, &Match, Entity, f32, f32, f32);
+/// `:planted` (draw.lisp PLANTED-AT): (e f mv) -> (ahead right) or none.
+pub type PlantedFn = fn(&Match, Entity, &Fighter, Option<&Move>) -> Option<(f32, f32)>;
+/// `:victim-look` (draw.lisp VICTIM-LOOK, the opponent's kit): (att e) -> a tint and a flash, each or none.
+pub type VictimLookFn = fn(&Match, Entity, Entity) -> (Option<[f32; 3]>, Option<f32>);
+/// `:body-alpha` (DRAW-FIGHTER's body): (e) -> the body's alpha.
+pub type BodyAlphaFn = fn(&Match, Entity) -> f32;
+/// `:charge` (DRAW-FIGHTER, a non-stance hold): (e rdt), in place of the fire charge.
+pub type ChargeFn = fn(&mut Ctx, &Match, Entity, f32);
+/// `:deck` (onehand.lisp HUD-STICK, P1's form): (e cx cy d), into the UI rects.
+pub type DeckFn = fn(&mut Vec<f32>, &Match, Entity, f32, f32, f32);
+/// `:hud-tag` (webhud.lisp WEBHUD-TAG): (e) -> the plate's status tag.
+pub type HudTagFn = fn(&Match, Entity) -> &'static str;
+/// The meter's `:label` (WEBHUD-TAG): (g kit) -> the tag; every label reads the kit at most.
+pub type MeterLabelFn = fn(&Kit) -> &str;
+/// A kit's `:aura` function (vfx.lisp VFX-AURA's funcall): (x y z h dt k), K the presence before VFX-AURA's cap.
+pub type AuraFn = fn(&mut Ctx, &mut AuraWorld, f32, f32, f32, f32, f32, f32);
+
+/// A look symbol's function, by its hook point.
+#[derive(Clone, Copy)]
+pub enum Look {
+    Draw(DrawFn),
+    Pose(PoseFn),
+    HitFx(HitFxFn),
+    ArmoredFx(ArmoredFxFn),
+    Planted(PlantedFn),
+    VictimLook(VictimLookFn),
+    BodyAlpha(BodyAlphaFn),
+    Charge(ChargeFn),
+    Deck(DeckFn),
+    HudTag(HudTagFn),
+    MeterLabel(MeterLabelFn),
+    Aura(AuraFn),
+}
+
+/// The data's look symbols and their functions (the registry). A kit's rows sit together; a new kit adds its rows.
+pub static LOOKS: &[(&str, Look)] = &[
+    // Kenpachi (ken-look.lisp, ken.lisp, ken-meter.lisp)
+    ("KEN-DRAW", Look::Draw(ken_draw)),
+    ("KEN-BK-HIT-FX", Look::HitFx(ken::bk_hit_fx)),
+    ("KEN-HUD-LABEL", Look::MeterLabel(ken::hud_label)),
+    // Ichigo (ichigo-look.lisp, ichigo.lisp)
+    ("ICHIGO-DRAW", Look::Draw(ichigo_draw)),
+    ("ICHIGO-CLOAK-POSE", Look::Pose(ichigo_pose)),
+    ("ICHIGO-HUD-TAG", Look::HudTag(ichigo::hud_tag)),
+    ("ICHIGO-HUD-LABEL", Look::MeterLabel(ichigo::hud_label)),
+    ("ICHIGO-DECK", Look::Deck(ichigo::deck)),
+    ("ICHIGO-AURA-BASE", Look::Aura(ichigo_aura_base)),
+    ("ICHIGO-AURA-KESSA", Look::Aura(ichigo_aura_kessa)),
+    // Hisagi (hisagi-draw.lisp)
+    ("HISAGI-DRAW", Look::Draw(hisagi::hisagi_draw)),
+    ("HS-POSE", Look::Pose(hs_pose)),
+    ("HS-TIP-FX", Look::HitFx(hisagi::hs_tip_fx)),
+    // Hisagi's HUD bits (hisagi-draw.lisp; his draw and pose: draw/hisagi/)
+    ("HS-HUD-TAG", Look::HudTag(crate::hud::hisagi::hud_tag)),
+    ("HS-BK-HUD-TAG", Look::HudTag(crate::hud::hisagi::bk_hud_tag)),
+    ("HS-HUD-LABEL", Look::MeterLabel(crate::hud::hisagi::hud_label)),
+    ("HS-DECK", Look::Deck(crate::hud::hisagi::deck)),
+];
+
+/// The symbols of the kits whose looks are not ported yet (the sim's `kit::resolve` LATER list): their fields stay `None`, marked
+/// `unported`. Hisagi's are all ported (M4a Tasks 6b, 7): any HS- / HISAGI- look or `:aura` symbol missing from `LOOKS` fails the load.
+const LATER: [&str; 2] = ["YAMA-", "YAMAMOTO-"];
+
+/// A look symbol's function.
+pub fn look(sym: &str) -> Option<Look> {
+    LOOKS.iter().find(|(s, _)| *s == sym).map(|&(_, l)| l)
+}
+
+// ---------------------------------------------------------------- one kit's table
+
+/// A look hook point (`LookHooks::unported`'s bits).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Key {
+    Draw,
+    Pose,
+    HitFx,
+    ArmoredFx,
+    Planted,
+    VictimLook,
+    BodyAlpha,
+    Charge,
+    Deck,
+    HudTag,
+    MeterLabel,
+}
+
+/// The `:hooks` keys that are looks (the sim never calls them).
+const HOOK_KEYS: [(&str, Key); 10] = [
+    ("draw", Key::Draw),
+    ("pose", Key::Pose),
+    ("hit-fx", Key::HitFx),
+    ("armored-fx", Key::ArmoredFx),
+    ("planted", Key::Planted),
+    ("victim-look", Key::VictimLook),
+    ("body-alpha", Key::BodyAlpha),
+    ("charge", Key::Charge),
+    ("deck", Key::Deck),
+    ("hud-tag", Key::HudTag),
+];
+
+/// One kit's look hooks. `None` with its `unported` bit clear is the generic rule (KIT-HOOK's NIL); with the bit set, the kit names a
+/// look this port does not have yet.
+#[derive(Clone, Copy, Default)]
+pub struct LookHooks {
+    pub draw: Option<DrawFn>,
+    pub pose: Option<PoseFn>,
+    pub hit_fx: Option<HitFxFn>,
+    pub armored_fx: Option<ArmoredFxFn>,
+    pub planted: Option<PlantedFn>,
+    pub victim_look: Option<VictimLookFn>,
+    pub body_alpha: Option<BodyAlphaFn>,
+    pub charge: Option<ChargeFn>,
+    pub deck: Option<DeckFn>,
+    pub hud_tag: Option<HudTagFn>,
+    /// The label of the kit's meter as WEBHUD-TAG reads it: its own, else its base form's.
+    pub meter_label: Option<MeterLabelFn>,
+    /// The kit's `:aura` function (a keyword kind, `oni` / `reiatsu` ..., is VFX-AURA's own: None).
+    pub aura: Option<AuraFn>,
+    unported: u16,
+}
+
+impl LookHooks {
+    /// KIT names a look at K that is not ported yet.
+    pub fn unported(&self, k: Key) -> bool {
+        self.unported & (1 << k as u16) != 0
+    }
+
+    /// port: KIT-HOOK over KIT's look keys and its meter's :label (METER, the one WEBHUD-TAG reads).
+    fn of(kit: &Kit, meter: Option<&duel_data::kits::Meter>) -> LookHooks {
+        let mut h = LookHooks::default();
+        let syms = kit.hooks.iter().filter_map(|(k, s)| HOOK_KEYS.iter().find(|(n, _)| n == k).map(|&(_, key)| (key, s.as_str())));
+        let label = meter.and_then(|x| x.label.as_deref()).map(|s| (Key::MeterLabel, s));
+        for (key, sym) in syms.chain(label) {
+            let Some(l) = look(sym) else {
+                assert!(LATER.iter().any(|p| sym.starts_with(p)), "kit {} {}: look {key:?} names {sym}, not in kits::LOOKS", kit.character, kit.form);
+                h.unported |= 1 << key as u16;
+                continue;
+            };
+            let ok = match (key, l) {
+                (Key::Draw, Look::Draw(f)) => h.draw.replace(f).is_none(),
+                (Key::Pose, Look::Pose(f)) => h.pose.replace(f).is_none(),
+                (Key::HitFx, Look::HitFx(f)) => h.hit_fx.replace(f).is_none(),
+                (Key::ArmoredFx, Look::ArmoredFx(f)) => h.armored_fx.replace(f).is_none(),
+                (Key::Planted, Look::Planted(f)) => h.planted.replace(f).is_none(),
+                (Key::VictimLook, Look::VictimLook(f)) => h.victim_look.replace(f).is_none(),
+                (Key::BodyAlpha, Look::BodyAlpha(f)) => h.body_alpha.replace(f).is_none(),
+                (Key::Charge, Look::Charge(f)) => h.charge.replace(f).is_none(),
+                (Key::Deck, Look::Deck(f)) => h.deck.replace(f).is_none(),
+                (Key::HudTag, Look::HudTag(f)) => h.hud_tag.replace(f).is_none(),
+                (Key::MeterLabel, Look::MeterLabel(f)) => h.meter_label.replace(f).is_none(),
+                _ => false,
+            };
+            assert!(ok, "kit {} {}: look {key:?} names {sym}, a look of another hook point", kit.character, kit.form);
+        }
+        // the :aura: a keyword kind is lower case; an upper-case one names a kit function (a Yamamoto one not ported yet falls to
+        // VFX-AURA, as before)
+        if let Some(sym) = kit.aura.as_deref().filter(|s| s.bytes().any(|b| b.is_ascii_uppercase())) {
+            match look(sym) {
+                Some(Look::Aura(f)) => h.aura = Some(f),
+                Some(_) => panic!("kit {} {}: :aura names {sym}, a look of another hook point", kit.character, kit.form),
+                None => assert!(LATER.iter().any(|p| sym.starts_with(p)), "kit {} {}: :aura names {sym}, not in kits::LOOKS", kit.character, kit.form),
+            }
+        }
+        h
+    }
+}
+
+/// An empty `Meter` is the Lisp's NIL (the form has none).
+pub(crate) fn meter_nil(x: &duel_data::kits::Meter) -> bool {
+    x.name.is_none() && x.label.is_none() && x.max.is_none() && x.start.is_none() && x.lv.is_none()
+}
+
+/// KIT-HUD's meter as WEBHUD-TAG reads it: the kit's own, else its character's base form's (NIL: None).
+pub(crate) fn kit_meter<'k>(d: &'k Data, kit: &'k Kit) -> Option<&'k duel_data::kits::Meter> {
+    let base = d.kits.kits.get(&kit.character).and_then(|f| f.get("base"));
+    Some(&kit.meter).filter(|x| !meter_nil(x)).or(base.map(|b| &b.meter).filter(|x| !meter_nil(x)))
+}
+
+const NC: usize = Character::ALL.len();
+const NF: usize = Form::ALL.len();
+
+/// Every kit's `LookHooks` by (character, form), resolved once from the data (the sim's `KitTable`'s twin: no map lookup per frame).
+#[derive(Clone, Copy)]
+pub struct LookTable([[LookHooks; NF]; NC]);
+
+impl LookTable {
+    pub fn new(d: &Data) -> LookTable {
+        let mut t = [[LookHooks::default(); NF]; NC];
+        for (ci, &c) in Character::ALL.iter().enumerate() {
+            for (fi, &f) in Form::ALL.iter().enumerate() {
+                if let Some(kit) = d.kits.kits.get(&c.name().to_lowercase()).and_then(|fs| fs.get(&f.name().to_lowercase())) {
+                    t[ci][fi] = LookHooks::of(kit, kit_meter(d, kit));
+                }
+            }
+        }
+        LookTable(t)
+    }
+    pub fn get(&self, k: KitId) -> &LookHooks {
+        &self.0[k.character as usize][k.form as usize]
+    }
+    /// The look hooks of fighter E's kit (KIT-OF's).
+    pub fn of(&self, m: &Match, e: Entity) -> &LookHooks {
+        self.get(m.fighter.get(e).and_then(|f| f.kit).expect("a fighter has a kit"))
+    }
+}
+
+// ---------------------------------------------------------------- the kits' look knobs and per-side state
+
+/// The kits' look knobs (tuning.json; part of the draw's `Knobs`).
+pub struct KitKnobs<'d> {
+    pub ken: ken::Knobs,
+    pub ic: ichigo::Knobs<'d>,
+    pub hs: hisagi::Knobs<'d>,
+}
+
+impl<'d> KitKnobs<'d> {
+    pub fn new(d: &'d Data) -> KitKnobs<'d> {
+        KitKnobs { ken: ken::Knobs::new(d), ic: ichigo::Knobs::new(d), hs: hisagi::Knobs::new(d) }
+    }
+}
+
+/// The kits' draw state the Lisp keeps outside MODEL (per side, never reset at a spawn).
+pub struct KitState<'d> {
+    /// ken-look.lisp `*ke-look*`.
+    pub ke_look: [f32; 32],
+    /// ichigo-look.lisp's per-side state.
+    pub ic: ichigo::IcState<'d>,
+    /// hisagi-draw.lisp's look globals.
+    pub hs: hisagi::HsLook,
+    /// His cinematic's actor's place and facing (x y z yaw) after the last step's look forms: a START-GHOST the Lisp makes before
+    /// HS-ROUND moves him reads it (cine/hisagi.rs).
+    pub hs_cine: [f32; 4],
+}
+
+impl KitState<'_> {
+    pub fn new(kn: &KitKnobs) -> Self {
+        KitState { ke_look: [0.0; 32], ic: ichigo::IcState::new(), hs: hisagi::HsLook::new(&kn.hs), hs_cine: [0.0; 4] }
+    }
+}
+
+// ---------------------------------------------------------------- the adapters (a kit function's own arguments from the hook point's)
+
+#[allow(clippy::too_many_arguments)]
+fn ken_draw(c: &mut Ctx, shake: Shake, m: &Match, e: Entity, sides: &Sides, di: &mut DrawIn, d: &Data, _rdt: f32) {
+    ken::ken_draw(c, shake, m, e, sides, di.md, &mut di.ks.ke_look, &di.kn.kits.ken, d)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn ichigo_draw(c: &mut Ctx, shake: Shake, m: &Match, e: Entity, sides: &Sides, di: &mut DrawIn, d: &Data, rdt: f32) {
+    ichigo::ichigo_draw(c, shake, m, e, sides, di.md, &mut di.ks.ic, di.kn, d, rdt)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn ichigo_pose(m: &Match, e: Entity, _sides: &Sides, md: &mut Model, ks: &mut KitState, _kn: &Knobs, _at: [f32; 4], clock: f32, _rdt: f32) {
+    let side = m.fighter.get(e).map_or(0, |f| f.side as usize);
+    ichigo::cloak_pose(&mut md.joints, &mut ks.ic, side, clock)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn hs_pose(m: &Match, e: Entity, sides: &Sides, md: &mut Model, ks: &mut KitState, kn: &Knobs, at: [f32; 4], _clock: f32, _rdt: f32) {
+    hisagi::hs_pose(m, e, sides, md, &mut ks.hs, &kn.kits.hs, at)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn ichigo_aura_base(_c: &mut Ctx, w: &mut AuraWorld, x: f32, _y: f32, z: f32, _h: f32, _dt: f32, _k: f32) {
+    ichigo::aura_base(w, x, z)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn ichigo_aura_kessa(c: &mut Ctx, w: &mut AuraWorld, x: f32, y: f32, z: f32, h: f32, dt: f32, k: f32) {
+    let ka = crate::fx::vfx::aura_ka(c, x, y, z, h, k);
+    ichigo::aura_kessa(c, w, x, z, ka, dt)
+}
+
+// ---------------------------------------------------------------- the kits' cinematics' looks
+
+/// A kit cinematic's step-mode look forms at frame CF (cine/mod.rs `cine_at` for a kit's script).
+pub(crate) fn cine_at(sc: &mut Scene, m: &Match, name: CineName, cf: i64, a: Entity, v: Entity) {
+    match name {
+        CineName::Ken(k) => sc.ken_at(m, k, cf, a, v),
+        CineName::Ichigo(k) => sc.ichigo_at(m, k, cf, a, v),
+        CineName::Hisagi(k) => sc.hisagi_at(m, k, cf, a, v),
+        CineName::SoulBreak | CineName::Intro | CineName::Ko | CineName::Time => unreachable!("a generic cinematic: cine/mod.rs"),
+    }
+}
+
+/// A kit cinematic's draw-mode look forms at frame CF (cine/mod.rs `cine_during` for a kit's script).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn cine_during(sc: &mut Scene, m: &Match, name: CineName, cf: i64, a: Entity, v: Entity, out: &mut crate::draw::FrameOut, dt: f32) {
+    match name {
+        CineName::Ken(k) => sc.ken_during(m, k, cf, a, v, out, dt),
+        CineName::Ichigo(k) => sc.ichigo_during(m, k, cf, a, v, out, dt),
+        CineName::Hisagi(k) => sc.hisagi_during(m, k, cf, a, v, out),
+        CineName::SoulBreak | CineName::Intro | CineName::Ko | CineName::Time => unreachable!("a generic cinematic: cine/mod.rs"),
+    }
+}
+
+// ---------------------------------------------------------------- the kits' debug probes
+
+/// The look half of kit WHO's debug command CODE (`LookEvent::KitProbe`).
+pub(crate) fn probe(sc: &mut Scene, m: &Match, who: Character, code: i64) {
+    match who {
+        Character::Hisagi => hisagi::probe::probe(sc, m, code),
+        _ => unreachable!("no kit probe of {who:?}"),
+    }
+}
+
+/// A debug command's replay of a kit cinematic's looks into the frame (`LookEvent::CineConsing`; hisagi-stills.lisp's 83995 / 83996).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn cine_cons(sc: &mut Scene, m: &Match, name: CineName, a: Entity, v: Entity, frames: &[i64; 6], out: &mut crate::draw::FrameOut) {
+    if let CineName::Hisagi(k) = name {
+        sc.hisagi_cons(m, k, a, v, frames, out);
+    }
+}

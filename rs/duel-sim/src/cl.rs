@@ -256,10 +256,14 @@ pub fn mod_f32(x: f32, y: f32) -> f32 {
         mod_f32_x87(x, y)
     }
 }
-/// `mod_f32` as the native (x87) libecl computes it: the key's form.
+/// `mod_f32` as the native (x87) libecl computes it: the key's form. Both products of singles and their difference are exact in a
+/// double for |x/y| >= ~1/32, so the one rounding is the cast; below that it is a double rounding (to 53 bits, then 24), which matches
+/// the x87's (64, then 24) except on a midpoint (odds ~2^-29). (`(p - q) * y` is the same wherever p - q is exact in a single, but not for
+/// -1 < p < 0, where 1 - |p| needs more bits than a single holds: the impact splash of 刈れ at x -0.315 in battle-2004 frame 4642, M4a
+/// Task 8.)
 pub fn mod_f32_x87(x: f32, y: f32) -> f32 {
     let p = x / y;
-    (p - libm::floorf(p)) * y
+    (p as f64 * y as f64 - libm::floorf(p) as f64 * y as f64) as f32
 }
 /// `mod_f32` as the wasm libecl computes it: the frozen page's form.
 pub fn mod_f32_wasm(x: f32, y: f32) -> f32 {
@@ -613,6 +617,11 @@ mod tests {
         assert_eq!(x87[5..], [3.860001564025879f32, 11.170001983642578, 18.48000144958496].map(f32::to_bits));
         assert_eq!(wasm[5..], [3.8600006103515625f32, 11.170000076293945, 18.479999542236328].map(f32::to_bits));
         assert_eq!(mod_f32(47.17, 40.0), if cfg!(target_arch = "wasm32") { mod_f32_wasm(47.17, 40.0) } else { mod_f32_x87(47.17, 40.0) });
+        // a negative x with -1 < x / y < 0: IMPACT-SPLASH's seed `(mod (* 13.7 x) 50.0)` of 刈れ's slam at x -0.31547165 (battle-2004
+        // frame 4642: the key's splash shape is this seed's, not `(p - q) * y`'s 45.678036)
+        let x = 13.7f32 * -0.31547165;
+        assert_eq!(mod_f32_x87(x, 50.0).to_bits(), 45.67804f32.to_bits());
+        assert_ne!(mod_f32_x87(x, 50.0).to_bits(), ((x / 50.0 - libm::floorf(x / 50.0)) * 50.0).to_bits());
     }
 
     /// Reishi as a float, the native image's answers (host ECL on build/simgate/duel.fas: DEAL-DAMAGE, HEAL!, BURN on P2's

@@ -48,14 +48,19 @@ impl Enc for StyleId {
 
 /// The port of the style named NAME (upper case, `KEN-KI-STYLE`), or None (not ported: its caller is `unported!`).
 pub fn resolve(name: &str) -> Option<StyleFn> {
-    use super::{ichigo_ki, ken_ki};
+    use super::{hisagi_hk, hisagi_ih, hisagi_own, hisagi_range, ichigo_ki, ken_ki};
     match name {
         "KEN-KI-STYLE" => Some(ken_ki::ken_ki_style),
         "KEN-KH-STYLE" => Some(ken_ki::ken_kh_style),
         "KEN-KH-STANDOFF-STYLE" => Some(ken_ki::ken_kh_standoff_style),
         "ICHIGO-KI-STYLE" => Some(ichigo_ki::ichigo_ki_style),
         "ICHIGO-KI-R2B2A1-STYLE" => Some(ichigo_ki::ichigo_ki_r2b2a1_style),
-        _ => None, // (Hisagi's HISAGI-*: M4)
+        "HISAGI-MERGED-STYLE" => Some(hisagi_range::hisagi_merged_style),
+        "HISAGI-RANGE-STYLE" => Some(hisagi_range::hisagi_range_style),
+        "HISAGI-HK-STYLE" => Some(hisagi_hk::hisagi_hk_style),
+        "HISAGI-IHR1B2A0-STYLE" => Some(hisagi_ih::hisagi_ihr1b2a0_style),
+        "HISAGI-OWN-STYLE" => Some(hisagi_own::hisagi_own_style),
+        _ => None,
     }
 }
 
@@ -75,6 +80,16 @@ pub enum StyleState {
     Ikst(super::ichigo_ki::Ikst),
     /// cpu-ki-ichigo-r2b2a1.lisp IKW (:include ikst; ICHIGO-KI-R2B2A1-STYLE's).
     Ikw(super::ichigo_ki::Ikw),
+    /// cpu-hisagi-range.lisp HRS (HISAGI-RANGE-STYLE's).
+    Hrs(super::hisagi_range::Hrs),
+    /// cpu-hisagi-range.lisp HMS (HISAGI-MERGED-STYLE's).
+    Hms(super::hisagi_range::Hms),
+    /// cpu-hk-hisagi.lisp HKS (:include hms; HISAGI-HK-STYLE's).
+    Hks(super::hisagi_hk::Hks),
+    /// cpu-hisagi-own.lisp HBS (:include hks; HISAGI-OWN-STYLE's).
+    Hbs(super::hisagi_own::Hbs),
+    /// cpu-ih-hisagi-ihr1b2a0.lisp IHX (HISAGI-IHR1B2A0-STYLE's).
+    Ihx(super::hisagi_ih::Ihx),
 }
 
 impl StyleState {
@@ -95,6 +110,38 @@ impl StyleState {
             StyleState::Khs(h) => &mut h.k,
             StyleState::Kso(o) => &mut o.k,
             _ => panic!("not a KKS"),
+        }
+    }
+    /// The HMS of Hisagi's structs that include it (HMS-P: an HMS, HKS or HBS), else None.
+    pub fn hms(&self) -> Option<&super::hisagi_range::Hms> {
+        match self {
+            StyleState::Hms(h) => Some(h),
+            StyleState::Hks(k) => Some(&k.h),
+            StyleState::Hbs(o) => Some(&o.k.h),
+            _ => None,
+        }
+    }
+    pub fn hms_mut(&mut self) -> Option<&mut super::hisagi_range::Hms> {
+        match self {
+            StyleState::Hms(h) => Some(h),
+            StyleState::Hks(k) => Some(&mut k.h),
+            StyleState::Hbs(o) => Some(&mut o.k.h),
+            _ => None,
+        }
+    }
+    /// The HKS of Hisagi's structs that include it (HKS-P: an HKS or HBS), else None.
+    pub fn hks(&self) -> Option<&super::hisagi_hk::Hks> {
+        match self {
+            StyleState::Hks(k) => Some(k),
+            StyleState::Hbs(o) => Some(&o.k),
+            _ => None,
+        }
+    }
+    pub fn hks_mut(&mut self) -> Option<&mut super::hisagi_hk::Hks> {
+        match self {
+            StyleState::Hks(k) => Some(k),
+            StyleState::Hbs(o) => Some(&mut o.k),
+            _ => None,
         }
     }
     /// The included IKST of Ichigo's structs (IKST-P), else None.
@@ -130,6 +177,26 @@ impl Enc for StyleState {
             StyleState::Ikw(w) => {
                 s.push_str("#IKW{");
                 w.enc(d, s);
+            }
+            StyleState::Hrs(h) => {
+                s.push_str("#HRS{");
+                h.enc(d, s);
+            }
+            StyleState::Hms(h) => {
+                s.push_str("#HMS{");
+                h.enc(d, s);
+            }
+            StyleState::Hks(h) => {
+                s.push_str("#HKS{");
+                h.enc(d, s);
+            }
+            StyleState::Hbs(h) => {
+                s.push_str("#HBS{");
+                h.enc(d, s);
+            }
+            StyleState::Ihx(h) => {
+                s.push_str("#IHX{");
+                h.enc(d, s);
             }
         }
         s.push('}');

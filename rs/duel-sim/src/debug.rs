@@ -87,10 +87,16 @@ pub fn debug_command(m: &mut Match, s: &mut Search, c: i64) {
         // FORCE-SPECIAL's Kenpachi scenes (the other k are retired kits' or no-ops; 2320-2329 / 2390-2397 are narrower ranges, unported)
         2305 | 2306 | 2308..=2310 => force_special(m, s, c - 2300),
         2440..=2449 => lhud_review(m, c - 2440),
+        2325 => deck_scene(m, s),
         74007 => ichigo_test(m, s, 7), // (the in-scope scripts' only ICHIGO-TEST row; the others stay unported)
+        74904 => ichigo_ns3_clones(m), // (trial-sp-costs' WAVE clone replay: M4a Task 4)
         2508 => lhud_p2_form(m),
         2513 => m.time.slowmo(m.knobs.core_clash_slowmo_scale, 3.0, false),
+        // (the Lisp's (fighter *p1*) on NIL is an error: 2510-2512 read P1 only; 2311's gauges loop takes each side that has one)
+        2311 | 2510..=2512 if m.fighter.get(m.p1).is_some() => hisagi_script_helpers(m, c),
+        2311 | 2510..=2512 => crate::unported!(m, "debug 2311 / 2510-2512 without P1"),
         84000 | 84001 | 84004 | 84005 => ken_core_scene(m, s, c),
+        83000..=83999 => crate::hisagi::debug::hisagi_debug(m, s, c),
         // ponytail: leaked once per run, on the path that stops it
         _ => crate::unported!(m, Box::leak(format!("debug {c}").into_boxed_str())),
     }
@@ -164,18 +170,19 @@ fn string_test(m: &mut Match, s: &mut Search, k: usize) {
     place(m, 2.2);
 }
 
-/// port: debug.lisp FORCE-CMD — kit command CMD (`sp1`, `sp2`, `sig`, `breaker`) on E now, whatever the gauges say: E idle, then
-/// TRY-COMMAND with the button of `'(:sp1 :flash :sp2 :sig :sig :sig :breaker :breaker)`. (A form whose command maps to no move starts
-/// nothing: the Shikai's `sp1`, NIL in its :commands.)
-fn force_cmd(m: &mut Match, e: Entity, cmd: &'static str) {
+/// port: debug.lisp FORCE-CMD — kit command CMD (`q`, `f`, `sp1`, `sp2`, `sig`, `breaker`) on E now, whatever the gauges say: E idle,
+/// then TRY-COMMAND with the button of `'(:sp1 :flash :sp2 :sig :sig :sig :breaker :breaker)` (GETF: none for `q` / `f`). (A form whose
+/// command maps to no move starts nothing: the Shikai's `sp1`, NIL in its :commands.)
+pub(crate) fn force_cmd(m: &mut Match, e: Entity, cmd: &'static str) {
     use crate::components::Button;
     let button = match cmd {
-        "sp1" => Button::Flash,
-        "breaker" => Button::Breaker,
-        _ => Button::Sig, // (:sp2 :sig, :sig :sig)
+        "sp1" => Some(Button::Flash),
+        "sp2" | "sig" => Some(Button::Sig),
+        "breaker" => Some(Button::Breaker),
+        _ => None,
     };
     crate::fighter::to_idle(m, e, 0.0);
-    crate::fighter::try_kit_command(m, e, cmd, Some(button));
+    crate::fighter::try_kit_command(m, e, cmd, button);
 }
 
 /// port: debug.lisp FORCE-SPECIAL (2300+k) — Kenpachi's scenes (P1 Kenpachi vs an idle Ichigo, CPUs off): 5 his Shikai 7 m out told
@@ -204,6 +211,34 @@ fn force_special(m: &mut Match, s: &mut Search, k: i64) {
         10 => force_cmd(m, p1, "sp2"),
         _ => unreachable!("debug 2300+{k}: the dispatch sends 5, 6, 8-10"),
     }
+}
+
+/// port: debug.lisp FORCE-SPECIAL 11 (2311: `*cine-hold*` off, both awakening gauges full) and 2510-2512 (P1's SP pointer 1 / 2 / 3), the
+/// generic commands Hisagi's scripts send (duel-hisagi-bankai.json; page-log-check row 10, M4a Task 10).
+fn hisagi_script_helpers(m: &mut Match, c: i64) {
+    if c == 2311 {
+        m.cine_hold = false;
+        let max = m.knobs.awaken_max;
+        for e in [m.p1, m.p2] {
+            if let Some(g) = m.gauges.get_mut(e) {
+                g.awaken = max;
+            }
+        }
+    } else {
+        let p1 = m.p1;
+        m.fighter.get_mut(p1).expect("P1").ptr = c - 2509;
+    }
+}
+
+/// port: debug.lisp 2322-2325's 2325 row — Ichigo vs Kenpachi 3.5 m apart, P1's flash step full and no burst, `*one-hand*`
+/// ONE-HAND-EFFECTIVE-P (the one-hand deck's scenes, deck-83000 / deck-83010). 2322-2324 (a burst on P1 too) stay unported.
+fn deck_scene(m: &mut Match, s: &mut Search) {
+    ensure_battle(m, s, Ichigo, Kenpachi, false);
+    place(m, 3.5);
+    let fs = m.knobs.fs_max;
+    let g = m.gauges.get_mut(m.p1).expect("P1's gauges");
+    (g.fs, g.burst) = (fs, None);
+    m.settings.one_hand = m.settings.one_hand_effective_p();
 }
 
 /// port: debug.lisp LHUD-REVIEW (2440+k) — the handheld screen's review states on the running battle: both 2.2 m apart, idle, full
@@ -320,6 +355,21 @@ fn ichigo_set_clones(m: &mut Match, e: Entity, n: usize) {
     for i in 0..n {
         let a = yaw + (i as f32 - 1.0) * 0.9; // ((+ yaw (* (- i 1) 0.9)))
         clone_spawn(m, e, p[0] + 1.2 * crate::math::fwd_x(a), p[2] + 1.2 * crate::math::fwd_z(a), Src::Debug);
+    }
+}
+
+/// port: ichigo.lisp ICHIGO-DEBUG 74904 — P1's clones replaced by two NS3 clones (they replay his J / AS: the steal scene), at his
+/// right (`:ns-a`) and his left (`:ns-b`) (ICHIGO-NS-SLOT).
+fn ichigo_ns3_clones(m: &mut Match) {
+    use crate::ichigo::clones::{clone_spawn, ichigo_clones, ns_slot, Src};
+    let e = m.p1;
+    for h in ichigo_clones(m, e) {
+        m.destroy(h);
+    }
+    for (src, side) in [(Src::NsA, 1), (Src::NsB, -1)] {
+        let (p, yaw) = (crate::fighter::pos_of(m, e), crate::fighter::yaw_of(m, e));
+        let (x, z) = ns_slot(m, side, p[0], p[2], yaw);
+        clone_spawn(m, e, x, z, src);
     }
 }
 
@@ -489,7 +539,7 @@ fn ken_core_cine(m: &mut Match, s: &mut Search, c: i64) {
 }
 
 /// `(setf (brain-off (brain e)) off)` when E has a brain.
-fn brain_off(m: &mut Match, e: Entity, off: bool) {
+pub(crate) fn brain_off(m: &mut Match, e: Entity, off: bool) {
     if let Some(b) = m.fighter.get_mut(e).and_then(|f| f.brain.as_mut()) {
         b.off = off;
     }
@@ -608,7 +658,8 @@ impl LispValue {
 
 /// port: TR-APPLY-EVENT's `set`: SIDE None = a global (`*TR-GLOBALS*`), else that side's field (`*TR-SIDE-FIELDS*`), NAME as the
 /// trace prints it (upper case). A value of a type the slot never holds is an error (only Reishi takes an integer or a float: the
-/// trials' `:p2-reishi` writes `(f32 x)` into the fixnum slot), and so is a name outside those lists. `hss-*`: Hisagi's (M4).
+/// trials' `:p2-reishi` writes `(f32 x)` into the fixnum slot), and so is a name outside those lists. `HSS-*`: Hisagi's bind flags
+/// (`(hs e)` attaches his HSS).
 pub fn set_field(m: &mut Match, side: Option<usize>, name: &str, v: &LispValue) -> Result<(), String> {
     let Some(k) = side else {
         match name {
@@ -621,8 +672,15 @@ pub fn set_field(m: &mut Match, side: Option<usize>, name: &str, v: &LispValue) 
         return Ok(());
     };
     let e = if k == 0 { m.p1 } else { m.p2 };
-    if matches!(name, "HSS-BOUND" | "HSS-BIND-ARM" | "HSS-UNBIND") {
-        crate::unported!(m, "hss-* (E set)", Ok(()))
+    if let Some(slot) = name.strip_prefix("HSS-") {
+        let st = crate::hisagi::state::hs(m, e);
+        match slot {
+            "BOUND" => st.bound = v.bool()?,
+            "BIND-ARM" => st.bind_arm = v.bool()?,
+            "UNBIND" => st.unbind = v.bool()?,
+            _ => return Err(format!("set: no field {name}")),
+        }
+        return Ok(());
     }
     if let Some(slot) = name.strip_prefix("GAUGES-") {
         let g = m.gauges.get_mut(e).ok_or("set: no gauges")?;
@@ -748,6 +806,26 @@ mod tests {
         assert_eq!(m.unported, Some("debug 2393 without fighters"));
     }
 
+    /// 2311 (both awakening gauges full, `*cine-hold*` off) and 2510-2512 (P1's SP pointer), on the title's plaza and in a battle.
+    #[test]
+    fn awaken_full_and_pointer_commands() {
+        let (mut m, mut s) = title();
+        debug_command(&mut m, &mut s, 2311); // (the title's plaza fighters: the Lisp's *p1* / *p2* are set there too)
+        debug_command(&mut m, &mut s, 2512);
+        assert_eq!(m.unported, None);
+        let (mut m, mut s) = title();
+        debug_command(&mut m, &mut s, 83000);
+        m.cine_hold = true;
+        debug_command(&mut m, &mut s, 2311);
+        let max = m.knobs.awaken_max;
+        assert!(!m.cine_hold && [m.p1, m.p2].iter().all(|&e| m.gauges.get(e).unwrap().awaken == max));
+        for (c, p) in [(2510, 1), (2512, 3), (2511, 2)] {
+            debug_command(&mut m, &mut s, c);
+            assert_eq!(m.fighter.get(m.p1).unwrap().ptr, p);
+        }
+        assert_eq!(m.unported, None);
+    }
+
     /// FORCE-SPECIAL 5, 6, 8, 9, 10 (2305-2310): P1 Kenpachi against an idle Ichigo at the scene's distance; the kit command's move
     /// started (2305: the Shikai's SP1 is NIL, nothing starts); 2306 holds P2's guard (state, guard-t 30, the brain's :GUARD for 120).
     #[test]
@@ -861,8 +939,8 @@ mod tests {
         }
     }
 
-    /// LM-RESULTS-SCENE 3 (debug 2404, the brief's "2403": 2401-2403 are the three outcomes) puts SELECT up with P1 Hisagi; ruling
-    /// M3b-R1 refuses his confirm (`:back`, one log line, SELECT stays): `duel-sim/tests/screens.rs` `results_scene_hisagi_refused`.
+    /// LM-RESULTS-SCENE 3 (debug 2404, the brief's "2403": 2401-2403 are the three outcomes) puts SELECT up with P1 Hisagi; since M4a
+    /// Task 10 his confirm is taken and the match starts: `duel-sim/tests/screens.rs` `results_scene_hisagi_starts`.
     #[test]
     fn debug_2404_selects_hisagi() {
         let (mut m, mut s) = title();
@@ -898,6 +976,7 @@ mod tests {
         set_field(&mut m, None, "SIM-RND-STATE", &LispValue::Int(1779033703)).unwrap();
         assert_eq!((m.fighter.get(m.p2).unwrap().state, m.rng.state()), (State::Guard, 1779033703));
         assert_eq!(set_field(&mut m, Some(0), "HSS-BOUND", &LispValue::T), Ok(()));
-        assert_eq!(m.unported, Some("hss-* (E set)"));
+        assert!(m.hss.get(m.p1).unwrap().bound && m.unported.is_none()); // (Hisagi's bind flags: M4a Task 3)
+        assert!(set_field(&mut m, Some(0), "HSS-NOPE", &LispValue::T).is_err());
     }
 }

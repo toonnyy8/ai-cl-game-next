@@ -139,6 +139,12 @@ macro_rules! enc_kw {
         }
     )*};
 }
+impl Enc for crate::hisagi::state::Sickle {
+    fn enc(&self, _: &Data, s: &mut String) {
+        s.push(':');
+        s.push_str(self.name());
+    }
+}
 enc_kw!(
     State, Phase, Cls, Form, Character, HazardKind, Contact, Queued, Burst, Button, Flow, Difficulty
 );
@@ -331,8 +337,17 @@ fn side_fields(m: &Match, e: Entity, s: &mut String) {
         }
         None => absent(s, 18),
     }
-    // ponytail: Hisagi's HSS (28 slots) and Yamamoto's YSS (9) are out of M1's gate (decision 1): always absent here.
-    absent(s, 28 + 9);
+    // Hisagi's HSS: his fighter holds one in every recorded B line, since the recorder's H line, written just before, ran his :hash hook
+    // HS-HASH, whose (hs e) attaches it (`hs_ref`: an unattached one reads the defaults; checked on every gate trace: present iff he).
+    if m.fighter.get(e).is_some_and(|f| f.character == Some(Character::Hisagi)) || m.hss.has(e) {
+        let h = crate::hisagi::state::hs_ref(m, e);
+        fields!(d, s, h; state, anchor, anchored, out_t, ret_t, throw_t, kaza, charge, kstr, kz_let, leapt, zan, zan_pend, route_tip,
+        tip_hit, tip_now, sp_x, throw_n, bound, bind_arm, unbind, gather, even_a, even_b, kin, kin_t, bind_from, aim_yaw)
+    } else {
+        absent(s, 28);
+    }
+    // ponytail: Yamamoto's YSS (9 slots) is M4b's: always absent here.
+    absent(s, 9);
 }
 
 /// The B line now (`B …`, the full text; the recorder's `B =` shorthand is the reader's business).
@@ -401,7 +416,14 @@ pub fn state_hash_line(m: &Match) -> String {
         if f.xch >= 0 {
             write!(s, " x{}{}", f.xch, if f.xch_done { "*" } else { "" }).unwrap();
         }
-        // ponytail: the kit's :hash hook is Hisagi's only (out of M1's gate).
+        if let Some(h) = crate::fighter::hooks_of(m, e).hash {
+            s.push(' '); // (`~@[ ~a~]`: the kit's own state, Hisagi's sickle; a hook that writes nothing is NIL)
+            let at = s.len();
+            h(m, e, &mut s);
+            if s.len() == at {
+                s.pop();
+            }
+        }
         write!(s, " p{}", f.ptr).unwrap();
     }
     let cd = |e: Entity| {

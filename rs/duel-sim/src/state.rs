@@ -35,6 +35,8 @@ pub struct Match {
     pub pilot: Store<Pilot>,
     pub hazard: Store<Hazard>,
     pub ics: Store<Ics>,
+    /// Hisagi's HSS (hisagi.lisp DEFCOMPONENT HSS; attached on first use: `hisagi::state::hs`).
+    pub hss: Store<crate::hisagi::state::Hss>,
     pub p1: Entity,
     pub p2: Entity,
     pub rng: SimRng,
@@ -86,8 +88,9 @@ pub struct Match {
     /// by the restore like any other field (M2 final review minor 3: the old `clone_from` skipped it on a stated invariant).
     pub knobs: std::sync::Arc<Knobs>,
     pub data: &'static Data,
-    /// `data`'s kits by (character, form) (not a Lisp special: an index of the data for `kit_of` / `hurt_r`).
-    pub kits: crate::fighter::KitTable,
+    /// `data`'s kits by (character, form), their hook tables and every move's hooks, resolved and checked at load (not a Lisp
+    /// special: an index of the data for `kit_of` / `hurt_r` / `hooks_of` / `kit::move_hooks`).
+    pub kits: std::sync::Arc<crate::fighter::KitTable>,
     /// body.lisp `*mirror-rim*` (`Data::mirror_rim`), read and checked once at load: a mirror match P2's model rim (PARRY-WATCH).
     pub mirror_rim: [f32; 3],
     /// `*pending*`: hits collected this step, applied together (combat.rs).
@@ -108,6 +111,12 @@ pub struct Match {
     pub pacing_log: bool,
     /// The first unported path the sim took (`unported!`), if any.
     pub unported: Option<&'static str>,
+    /// hisagi.lisp `*hs-trace*` (a defvar: no match resets it): his Bankai tick's per-tick `duel trace` line (the §30 debug scenes).
+    pub hs_trace: bool,
+    /// hisagi-stills.lisp's defvars (the strip slot and view, the model sheets' shots: no match resets them).
+    pub hs_stills: crate::hisagi::stills::Stills,
+    /// hisagi-stills.lisp `*hs-cine-k*` (a defvar): the cinematic the last 83965+c picked (83970+b holds it at a beat).
+    pub hs_cine_k: i64,
     /// `*mc-plan*` (cpu-mcts.lisp; a snapshot root, sim-state.lisp): per side 5 slots (state, best / second action, their values x 1000).
     pub mc_plan: [i64; 10],
     /// `*mc-next*` (a root): per side, the tick before which a deferred search does not run again.
@@ -229,23 +238,15 @@ macro_rules! match_clone {
 }
 
 match_clone!(
-    ents, transform, motion, fighter, gauges, pilot, hazard, ics, p1, p2, rng, time, match_tick, flow, timer, winner, slow_acc, cine,
+    ents, transform, motion, fighter, gauges, pilot, hazard, ics, hss, p1, p2, rng, time, match_tick, flow, timer, winner, slow_acc, cine,
     cine_placed, log_on, log, skip_cines, cine_hold, turbo, cine_placed_e, cine_serial, frame_n, ft, paused, mode, picks, match_seed, cmds, gate,
     gate_results, gate_busy, gate_seed0, gate_seeds, knobs, data, kits, mirror_rim, pending, kikons, soul_breaks, hz_keep, hz_dead, iccs,
-    pacing_log, unported, mc_plan, mc_next, difficulty, gate_difficulty, stubs, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
+    pacing_log, unported, hs_trace, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, stubs, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
     view_behind, settings, fq_end, looks, scr, binds, thumb,
 );
 
 impl Match {
     pub fn new(data: &'static Data) -> Match {
-        // port: every kit's :hooks resolved at load (an unresolved Kenpachi / Ichigo symbol fails here, outside tests too)
-        for forms in data.kits.kits.values() {
-            for kit in forms.values() {
-                if let Err(e) = crate::kit::hooks_of(kit) {
-                    panic!("{e}");
-                }
-            }
-        }
         Match {
             ents: Entities::default(),
             transform: Store::default(),
@@ -255,6 +256,7 @@ impl Match {
             pilot: Store::default(),
             hazard: Store::default(),
             ics: Store::default(),
+            hss: Store::default(),
             p1: Entity::NIL,
             p2: Entity::NIL,
             rng: SimRng::default(),
@@ -287,7 +289,7 @@ impl Match {
             gate_seeds: 20,
             knobs: std::sync::Arc::new(Knobs::from(data).expect("knobs")),
             data,
-            kits: crate::fighter::KitTable::new(data),
+            kits: std::sync::Arc::new(crate::fighter::KitTable::new(data)),
             mirror_rim: data.mirror_rim(),
             pending: Default::default(),
             kikons: Default::default(),
@@ -297,6 +299,9 @@ impl Match {
             iccs: Vec::with_capacity(ICC_RESERVE),
             pacing_log: false,
             unported: None,
+            hs_trace: false,
+            hs_stills: Default::default(),
+            hs_cine_k: 0,
             stubs: Vec::new(),
             mc_plan: [0; 10],
             mc_next: [0; 2],
@@ -351,6 +356,7 @@ impl Match {
                 self.hz_dead.push((e, h));
             }
             self.ics.remove(e);
+            self.hss.remove(e);
         }
     }
 

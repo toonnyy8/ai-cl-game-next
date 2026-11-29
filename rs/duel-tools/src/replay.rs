@@ -31,7 +31,10 @@ pub fn apply_event(m: &mut Match, srch: &mut Search, words: &[String]) -> Result
             let (e, f) = (side(m, 1)?, Form::from_name(&kw(2)?).ok_or(format!("E {}: no form", words.join(" ")))?);
             debug::force_form(m, e, f)
         }
-        "hisagi-reset" => duel_sim::unported!(m, "hisagi-reset", Ok(())), // (Hisagi's: M4)
+        "hisagi-reset" => {
+            let e = side(m, 1)?;
+            duel_sim::hisagi::hooks::reset(m, e) // (HS-RESET)
+        }
         "vs-start" => {
             let dif = duel_sim::components::Difficulty::from_name(&kw(3)?).ok_or(format!("E {}: no difficulty", words.join(" ")))?;
             debug::vs_start(m, srch, ch(1)?, ch(2)?, dif, val(4)?.int()?)
@@ -1081,14 +1084,54 @@ mod tests {
         assert_eq!(allocs, 0, "allocations in {steps} battle steps");
     }
 
+    /// The 0 B / step rule with Hisagi (M4a Task 4): cvc-hk-s1, cvc-hh-s1 and cvc-hi-s1 under `--bench`'s brainless driver (the combat log
+    /// off) allocate nothing in any frame that starts and ends in the battle: his Shikai, the awakening, both Bankai modes, his Kikons.
+    #[test]
+    fn hisagi_bench_allocs() {
+        let data: &'static duel_data::Data = Box::leak(Box::new(duel_data::Data::embedded()));
+        for name in ["cvc-hk-s1", "cvc-hh-s1", "cvc-hi-s1"] {
+            let Some(path) = oracle_trace(name) else { return };
+            let (mut m, mut s, mut inp, _) = bench_setup(&path, data, false).unwrap();
+            let (mut steps, mut allocs) = (0, 0);
+            loop {
+                let (s0, a0, before) = (inp.steps, crate::alloc_count::count(), flow::battle_p(&m));
+                let go = bench_frame(&mut m, &mut s, &mut inp);
+                if before && flow::battle_p(&m) {
+                    (steps, allocs) = (steps + inp.steps - s0, allocs + crate::alloc_count::count() - a0);
+                }
+                if !go {
+                    break;
+                }
+            }
+            assert_eq!(m.unported, None, "{name}");
+            eprintln!("hisagi_bench_allocs {name}: {allocs} allocations in {steps} battle steps");
+            assert!(!m.log_on && steps >= 10_000, "{name}: log {} steps {steps}", m.log_on);
+            assert_eq!(allocs, 0, "{name}: allocations in {steps} battle steps");
+        }
+    }
+
     /// The 0 B / step rule with both CPUs thinking (ruling R8): each of the 17 cvc rows' commands (its S line) run live (no
     /// reader, the combat log off after the commands' frame) allocate nothing in any frame that starts and ends in the battle: the styles, the strategies, the
     /// MCTS's snapshots into the preallocated slots and its rollouts on the scratch match, Ichigo's clones (fixed-capacity `Few` lists
     /// since Task 10). A learning VS match is outside it (M2_NOTES §9: BRAIN-FQL's records, FQ-NOTE's list, as the Lisp conses).
     #[test]
     fn live_allocs() {
+        live_allocs_of(&CVC_GATE);
+    }
+
+    /// Hisagi's 20 cvc rows (the 15 pairings' cvc and the 5 cvctag-h, M4a Task 5) under `live_allocs`' rule: his styles, his sickle and
+    /// bind, the MCTS on his matches allocate nothing in a battle frame.
+    #[test]
+    fn live_allocs_hisagi() {
+        live_allocs_of(&[
+            "cvc-kh-s1", "cvc-kh-s2", "cvc-kh-s3", "cvc-ih-s1", "cvc-ih-s2", "cvc-ih-s3", "cvc-hk-s1", "cvc-hk-s2", "cvc-hk-s3", "cvc-hi-s1",
+            "cvc-hi-s2", "cvc-hi-s3", "cvc-hh-s1", "cvc-hh-s2", "cvc-hh-s3", "cvctag-kh", "cvctag-hk", "cvctag-hi", "cvctag-ih", "cvctag-hh",
+        ]);
+    }
+
+    fn live_allocs_of(names: &[&str]) {
         let data: &'static duel_data::Data = Box::leak(Box::new(duel_data::Data::embedded()));
-        for name in CVC_GATE {
+        for &name in names {
             let Some(path) = oracle_trace(name) else { return };
             let s_line = std::io::BufRead::lines(std::io::BufReader::new(std::fs::File::open(&path).unwrap()))
                 .map(Result::unwrap)
@@ -1281,14 +1324,16 @@ mod tests {
         assert!(matches!(out, Outcome::Diverged(_)), "a run without the core-start line still passed");
     }
 
-    /// A `--snap` rollout that reaches an `unported!` path reports it and the restored match keeps it (Hisagi's `:tick` hook, M4);
-    /// `flow::frame_headless` then returns false.
+    /// A `--snap` rollout that reaches an `unported!` path reports it and the restored match keeps it (the masher, M5: its brain
+    /// stops at `masher-step`; Hisagi's styles, the stop before M4a Task 5, are ported); `flow::frame_headless` then returns false.
     #[test]
     fn snap_rollout_keeps_unported() {
         let data: &'static duel_data::Data = Box::leak(Box::new(duel_data::Data::embedded()));
         let mut m = Match::new(data);
         flow::go_title(&mut m);
-        debug::ensure_battle(&mut m, &mut Search::new(), Character::Hisagi, Character::Kenpachi, true);
+        debug::ensure_battle(&mut m, &mut Search::new(), Character::Kenpachi, Character::Kenpachi, true);
+        let p1 = m.p1;
+        m.fighter.get_mut(p1).unwrap().brain.as_mut().unwrap().masher = true;
         assert!(flow::sim_running_p(&m) && m.unported.is_none());
         let tick = m.match_tick;
         let cut = snap_rollout(&mut m, &mut Search::new(), &mut flow::NoInput, &mut None);
@@ -1319,7 +1364,7 @@ mod tests {
         let o = parse_args(&args("t.trace --max-steps 5")).unwrap();
         assert_eq!((o.live, o.resync, o.inject_side, o.inject_plan, o.max), (false, false, None, false, Some(5)));
         for bad in ["t --resync", "t --inject-plan", "t --inject-side 1", "t --live --inject-side 2", "t --live --inject-side", "t --snap 0",
-                    "t --live --mask a", "t --live --stub HS-TICK", "t --bogus", "t --snap", "--live",
+                    "t --live --mask a", "t --live --stub YAMA-TICK", "t --bogus", "t --snap", "--live",
                     "t --bench --snap 40", "t 40"] {
             assert_eq!(parse_args(&args(bad)).err().map(|e| e.0), Some(2), "{bad}");
         }
@@ -1486,8 +1531,8 @@ mod tests {
         let data: &'static duel_data::Data = Box::leak(Box::new(duel_data::Data::embedded()));
         let dump = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../duel-sim/tests/fixtures/strat-judgements.txt")).unwrap();
         let mut names: Vec<String> = ["kk", "ki", "ik", "ii"].iter().flat_map(|p| (1..=3).map(move |k| format!("cvc-{p}-s{k}"))).collect();
-        names.extend(["cvctag-ii", "cvctag-ik", "cvctag-kk"].map(String::from));
-        let mut checked = 0;
+        names.extend(["cvctag-ii", "cvctag-ik", "cvctag-kk", "cvc-hk-s1", "cvc-kh-s1", "cvc-hh-s1"].map(String::from));
+        let (mut checked, mut cue_checks) = (0, 0);
         for name in names {
             let Some(path) = oracle_trace(&name) else { return };
             let mut rd = trace::open(&path).unwrap();
@@ -1550,18 +1595,23 @@ mod tests {
                 }
                 // (the judgement's cues, rebuilt on the stopped match: the first judgement's :prev reads no previous arm)
                 let b = m.fighter.get(e).unwrap().brain.as_ref().unwrap();
-                let snap = perceive::brain_snap_ago(b, b.delay).unwrap();
+                let (snap, strat) = (perceive::brain_snap_ago(b, b.delay).unwrap(), b.strat.unwrap());
                 let d = perceive::snap_dist(&m, &snap, e);
-                let feats = glue::judge_feats(&m, e, &snap, d, b.strat.unwrap(), None);
+                let feats = glue::judge_feats(&mut m, e, &snap, d, strat, None);
                 let side = if p == "p1" { 0 } else { 1 };
+                // (the dump holds M2's 15 rows; the three Hisagi rows are checked by their A fields only)
+                if ["cvc-hk-s1", "cvc-kh-s1", "cvc-hh-s1"].contains(&name.as_str()) {
+                    continue;
+                }
                 let line = dump.lines().find(|l| l.starts_with(&format!("{name} J {side} 1 "))).expect("a tick-1 judgement in the dump");
+                cue_checks += 1;
                 let cues: Vec<String> = feats.as_slice().iter().map(|(k, v)| format!("{k}={}", lisp_num(*v))).collect();
                 let dumped: Vec<&str> = line.split(" | ").next().unwrap().split(' ').skip(6).collect();
                 assert_eq!(cues, dumped, "{name} {p} cues");
             }
             checked += 1;
         }
-        assert_eq!(checked, 15);
+        assert_eq!((checked, cue_checks), (18, 30));
     }
 
     /// A cue as the dump's `~S` prints it: an integer, or a single-float's shortest form (`3.3333333`, `0.0`, `1.0e-5`).

@@ -4,7 +4,7 @@
 use crate::cl::fmt_fixed_f32;
 use crate::components::{Burst, Contact, Form, Gauges, KitId, Phase, State};
 use crate::ecs::Entity;
-use crate::fighter::{call_hook, fighter, fighter_mut, kit_hook_sym, kit_of, mv, opp_of, pos_of, respect, set_slide, side_name, state_of, to_idle};
+use crate::fighter::{fighter, fighter_mut, hooks_of, kit_of, mv, opp_of, pos_of, respect, set_slide, side_name, state_of, to_idle};
 use crate::knobs::Knobs;
 use crate::look::{Event, KitRef, LookEvent};
 use crate::rules;
@@ -22,47 +22,50 @@ fn f1(x: f32) -> String {
 
 // ---------------------------------------------------------------- gains, heals, the bind
 
-/// port: SIPHON-OF: the fighter taking E's gains now (the opponent's kit's :siphon hook), or NIL. ponytail: always NIL — no kit
-/// can hold a :siphon hook (HookKey has no such key, so `Match::new`'s `hooks_of` check refuses the data); the hook's call comes
-/// with the kit that adds the key.
-pub fn siphon_of(_m: &Match, _e: Entity) -> Option<Entity> {
-    None
+/// port: SIPHON-OF: the fighter taking E's gains now (the opponent O's kit's :siphon hook (o e) is true), or NIL. (No live kit has one.)
+pub fn siphon_of(m: &Match, e: Entity) -> Option<Entity> {
+    let o = opp_of(m, e);
+    (m.ents.alive(o) && hooks_of(m, o).siphon.is_some_and(|h| h(m, o, e))).then_some(o)
 }
 
-/// port: BIND-OF: the binder while E is in a bind (a form's :bind hook), else NIL. ponytail: always NIL, as SIPHON-OF (no :bind
-/// key in HookKey; Hisagi's bind, M4).
-pub fn bind_of(_m: &Match, _e: Entity) -> Option<Entity> {
-    None
+/// port: BIND-OF: the binder while E is in a bind (E himself or his opponent X: X's form's :bind hook (x) is true while X binds), else
+/// NIL. (No live kit registers `:bind`: Hisagi's bind is his own HSS state.)
+pub fn bind_of(m: &Match, e: Entity) -> Option<Entity> {
+    let binds = |x: Entity| m.ents.alive(x) && hooks_of(m, x).bind.is_some_and(|h| h(m, x));
+    let o = opp_of(m, e);
+    if binds(e) {
+        Some(e)
+    } else if binds(o) {
+        Some(o)
+    } else {
+        None
+    }
 }
 
-/// port: BIND-HOOK: binder B's kit hook POINT, or NIL.
-pub fn bind_hook(m: &Match, b: Option<Entity>, point: &str) -> Option<&'static str> {
-    b.and_then(|b| kit_hook_sym(m, b, point))
-}
-
-/// port: BIND-STEP!: the bind's fixed points of the step (PHASE :release / :hits); nothing unbound.
-pub fn bind_step(m: &mut Match, e: Entity, _phase: &str) {
+/// port: BIND-STEP!: the bind's fixed points of the step (PHASE "release" / "hits": the binder's :bind-step); nothing unbound.
+pub fn bind_step(m: &mut Match, e: Entity, phase: &'static str) {
     let b = if e == Entity::NIL { None } else { bind_of(m, e) };
-    if let Some(h) = bind_hook(m, b, "bind-step") {
-        call_hook(m, e, h);
+    if let Some(b) = b
+        && let Some(h) = hooks_of(m, b).bind_step
+    {
+        h(m, b, phase);
     }
 }
 
 /// port: BIND-RESOLVE!: time-up while E is in a bind: the binder's :bind-resolve.
 pub fn bind_resolve(m: &mut Match, e: Entity) {
     let b = if m.ents.alive(e) { bind_of(m, e) } else { None };
-    if let Some(h) = bind_hook(m, b, "bind-resolve") {
-        call_hook(m, e, h);
+    if let Some(b) = b
+        && let Some(h) = hooks_of(m, b).bind_resolve
+    {
+        h(m, b);
     }
 }
 
-/// port: BIND-SNAPSHOT-OF: E's Reishi and Konpaku when his bind started, else NIL NIL.
+/// port: BIND-SNAPSHOT-OF: E's Reishi and Konpaku when his bind started (the binder's :bind-snapshot), else NIL NIL.
 pub fn bind_snapshot_of(m: &mut Match, e: Entity) -> Option<(i64, i64)> {
-    let b = bind_of(m, e);
-    if let Some(h) = bind_hook(m, b, "bind-snapshot") {
-        crate::unported!(m, h, None)
-    }
-    None
+    let b = bind_of(m, e)?;
+    hooks_of(m, b).bind_snapshot.and_then(|h| h(m, b, e))
 }
 
 /// port: BIND-GREY-FRAC: the grey band's end on E's Reishi bar (a fraction of max), else 0.
@@ -83,9 +86,10 @@ pub fn bind_grey_souls(m: &mut Match, e: Entity) -> i64 {
 pub fn heal(m: &mut Match, e: Entity, n: i64) {
     let g = g_mut(m, e);
     g.reishi = crate::cl::Num::I(g.reishi_max).min(g.reishi + n);
-    let b = bind_of(m, e);
-    if let Some(h) = bind_hook(m, b, "bind-heal") {
-        call_hook(m, e, h);
+    if let Some(b) = bind_of(m, e)
+        && let Some(h) = hooks_of(m, b).bind_heal
+    {
+        h(m, b, e, n);
     }
 }
 
@@ -133,10 +137,14 @@ pub fn pay_gauges(m: &mut Match, e: Entity, fs: f32) {
 pub fn sp_atk_hit(m: &mut Match, att: Entity) {
     let g = crate::sp::sp_atk_gain(&m.knobs, fighter(m, att).cls.map(Into::into), false);
     if g > 0.0 {
-        if let Some(h) = kit_hook_sym(m, att, "sp-gain-mult") {
-            crate::unported!(m, h) // (HS-SP-GAIN-MULT: Hisagi's Bankai, M4)
-        }
         let fs0 = g_of(m, att).fs;
+        let g = match hooks_of(m, att).sp_gain_mult {
+            Some(h) => g * h(m, att), // (Hisagi's Bankai tip / spread route)
+            None => g,
+        };
+        if m.unported.is_some() {
+            return;
+        }
         pay_gauges(m, att, g);
         let fs = g_of(m, att).fs;
         crate::clog!(m, "{} SP hit gain {} (fs {})", side_name(m, att), f1(fs - fs0), f1(fs));
@@ -304,11 +312,11 @@ pub fn start_awake_regen(k: &Knobs, g: &mut Gauges) {
 /// the entry hook. False once a hook is unported.
 pub fn set_form(m: &mut Match, e: Entity, form: Form) -> bool {
     let old = kit_of(m, e);
-    let character = fighter(m, e).character.expect("a character");
+    let (character, from) = (fighter(m, e).character.expect("a character"), fighter(m, e).kit.expect("a kit").form);
     let new = m.kits.get(character, form).0;
-    if let Some(h) = &old.exit_hook
+    if let Some(h) = m.kits.row(character, from).exit
         && !std::ptr::eq(old, new)
-        && !call_hook(m, e, h)
+        && !h.call(m, e)
     {
         return false;
     }
@@ -323,8 +331,8 @@ pub fn set_form(m: &mut Match, e: Entity, form: Form) -> bool {
     g.form_left = new.duration.map_or(0, rules::seconds_to_frames);
     // look: refresh-look (the body's hurt volume is read from the current kit: docs/bevy/M1_NOTES.md §1)
     m.look(LookEvent::RefreshLook { e, kit: KitRef(new) });
-    if let Some(h) = &new.enter_hook
-        && !call_hook(m, e, h)
+    if let Some(h) = m.kits.row(character, form).enter
+        && !h.call(m, e)
     {
         return false;
     }
@@ -408,7 +416,8 @@ pub fn gauge_system(m: &mut Match) {
         if m.unported.is_some() {
             return; // (a step past an unported path: the replay stops at it)
         }
-        let kit = kit_of(m, e); // (bound before SET-FORM: the burn and the :tick hook are the old form's on its last step)
+        // (bound before SET-FORM: the burn and the :tick hook are the old form's on its last step)
+        let (kit, tick) = (kit_of(m, e), hooks_of(m, e).tick);
         let st = fighter(m, e).state;
         let guarding = matches!(st, State::Guard | State::GuardHit) && !g_of(m, e).guardless;
         if g_of(m, e).burst.is_some() {
@@ -450,9 +459,9 @@ pub fn gauge_system(m: &mut Match) {
                 return;
             }
         }
-        if let Some(h) = kit.hooks.get("tick") {
-            // the form's own per-step mechanics (KEN-BK-TICK, ICHIGO-TICK; HS- / YAMA- M4)
-            if !crate::flow::stub_tick(m, e, h) && !call_hook(m, e, h) {
+        if let Some(h) = tick {
+            h(m, e); // the form's own per-step mechanics (a meter, a cut)
+            if m.unported.is_some() {
                 return;
             }
         }

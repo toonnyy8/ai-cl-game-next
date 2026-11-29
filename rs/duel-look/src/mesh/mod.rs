@@ -1,4 +1,4 @@
-//! The meshes: every Kenpachi / Ichigo / stage mesh the frozen build makes at startup, built in pure Rust into the ids of the
+//! The meshes: every Kenpachi / Ichigo / Hisagi / stage mesh the frozen build makes at startup, built in pure Rust into the ids of the
 //! frozen image's own mesh registry (duel-data tables.json `mesh_ids`), so a draw record's mesh id is the Lisp's.
 //! - `meshgen` (the brief's `gen.rs`: `gen` is a reserved word in edition 2024): engine/lisp/meshgen.lisp (the builder, its primitives, the ink hull);
 //! - `body`: the bodies' parts, tagged parts, glows and hulls (engine/lisp/body.lisp BUILD-PARTS over bodies.json's spec);
@@ -6,7 +6,7 @@
 //!   as BUILD-WEAPON does), plus their hulls (duel/lisp/body.lisp BUILD-WEAPON);
 //! - the ink shadow (body.lisp BODIES-INIT) and `stage` (stage.lisp STAGE-INIT).
 //!
-//! Hisagi's and Yamamoto's bodies and weapons and the skeleton stay empty: M4 (M3A_NOTES §3).
+//! Yamamoto's bodies and weapons and the skeleton stay empty: M4b (M3A_NOTES §3; Hisagi's built in M4a Task 6, `PORTED`).
 pub mod body;
 pub mod meshgen;
 pub mod stage;
@@ -15,8 +15,9 @@ use duel_data::Data;
 use meshgen::{hexc, hull, Mb, V3};
 use std::collections::BTreeMap;
 
-/// The characters whose looks M3a ports: their bodies (the name or `<name>-…`) and their kits' weapons.
-pub const PORTED: [&str; 2] = ["kenpachi", "ichigo"];
+/// The characters whose looks are ported: their bodies (the name or `<name>-…`), their kits' weapons and intro props (`:intro-weapon`),
+/// and the weapons their own looks draw that no kit names (HISAGI-DRAW's orb, hisagi-draw.lisp DRAW-WEAPON :hs-orb).
+pub const PORTED: [(&str, &[&str]); 3] = [("kenpachi", &[]), ("ichigo", &[]), ("hisagi", &["hs-orb"])];
 
 /// One mesh as `r_mesh_new` gets it: 9 floats a vertex (position, normal, sRGB colour).
 pub struct MeshData {
@@ -102,7 +103,7 @@ impl Meshes {
             meshes: (0..n).map(|_| None).collect(),
             ids: Ids { bodies: BTreeMap::new(), weapons: BTreeMap::new(), shadow: 0, stage: StageIds { floor: 0, walls: 0, town: 0, burnt: 0, rocks: vec![] } },
         };
-        let ported = |name: &str| PORTED.iter().any(|c| name == *c || name.starts_with(&format!("{c}-")));
+        let ported = |name: &str| PORTED.iter().any(|(c, _)| name == *c || name.starts_with(&format!("{c}-")));
 
         // port: duel/lisp/body.lisp BODIES-INIT: the ink shadow, a flat unit disc of 24 sides (a = 2 pi (k / 24), long-floats)
         let mut mb = Mb::with_color(hexc(0x14151C));
@@ -118,18 +119,18 @@ impl Meshes {
         // port: duel/lisp/body.lisp BUILD-WEAPON (the ported characters' kits' weapons)
         let default_ink = d.tuning.get("*BODY-INK*").expect("tuning *BODY-INK*");
         let t_ink = body::Ink::from_value(default_ink);
-        let mut weapons: Vec<&String> = d
-            .kits
-            .kits
-            .iter()
-            .filter(|(c, _)| PORTED.contains(&c.as_str()))
-            .flat_map(|(_, forms)| forms.values())
-            .map(|k| &k.weapon)
-            .collect();
+        let mut weapons: Vec<&str> = vec![];
+        for (c, looks) in PORTED {
+            for k in d.kits.kits.get(c).into_iter().flat_map(|forms| forms.values()) {
+                weapons.push(&k.weapon);
+                weapons.extend(k.intro_weapon.as_ref().and_then(|w| w[0].as_str()));
+            }
+            weapons.extend(looks);
+        }
         weapons.sort();
         weapons.dedup();
         for name in weapons {
-            let w = &d.weapons[name.as_str()];
+            let w = &d.weapons[name];
             let key = format!("*WEAPONS*{{:{}}}.MESHES", name.to_uppercase());
             let mut parts = vec![];
             for (i, s) in w.sections.iter().enumerate() {
@@ -151,7 +152,7 @@ impl Meshes {
                 };
                 parts.push(part);
             }
-            m.ids.weapons.insert(name.clone(), parts);
+            m.ids.weapons.insert(name.to_string(), parts);
         }
 
         // port: duel/lisp/body.lisp BUILD-BODY (BODY-LOAD-STEPS: every body is built at startup)
