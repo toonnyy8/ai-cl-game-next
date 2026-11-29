@@ -875,3 +875,20 @@ page-log-check on dist/rs-t10b against the frozen dist, every row PASS (frozen l
   cine-ic-kessa-getsuga 2.05e-7), 0 allocations in every scene; the 21 that waited (the four battles whole, the ten cine-hs-*, probe-hs,
   the sheets, the strips) pass. page-log-check rows 1-13 PASS with the same counts as the table; page-smoke 14/14 (startup heap
   105.4-109.7 MB); cargo test --release --workspace 428 / 0 / 3; clippy 0 (also --release, wasm32).
+## 11. The stills sheet with Hisagi (Task 11)
+
+- `tools/port/stills.py`: the default list is twelve scenarios (menus, cvc-ii, cvc-ik, cvc-kh, cvc-hk, cine-ken, cine-ko, cine-ichigo, fx-a,
+  mobile, `cine-hisagi`, `sheet-hisagi`); only `cvc-yk` stays skipped (M4b); the `M4` note keeps `("menus", "select-2")`. The two new
+  scenarios (M4a-R10) are defined in stills.py (`hisagi_scenarios()`), the same script on both dists: `cine-hisagi` = 83965, 83966,
+  83996, 83968, 83969, 83977, 83978, 83997, 83995, each with stills 1.0 s and 2.0 s after it (18), then 83976; `sheet-hisagi` =
+  83980-83994, a still 1.0 s after each (15). A scenario's stale `NAME-*.png` in its output directory is removed before rendering; every
+  still under 0.98 prints `UNDER 0.98`; the Rust dist runs with `--max-heap 113.3` (M4a-R2).
+- Run: `ORACLE=<main>/build/oracle python3 tools/port/stills.py --rust dist/rs-m4a-t11 --twice --jobs 4` (release dist from
+  `tools/port/build-web.sh duel-app dist/rs-m4a-t11 release`), 822 s. **109 stills in 12 scenarios; every Rust still byte-identical across the
+  two renders.** Sheets and `stills.tsv` in `build/port/stills/`.
+- SSIM: the 15 `sheet-hisagi` stills 0.9987-0.9994, the 18 `cine-hisagi` 0.9997-1.0000, cvc-kh 0.9986-0.9999, cvc-hk 0.9976-0.9996 (lowest
+  w0-0), every earlier scenario as in M3b (0.9986-1.0000).
+- Rerun after Task 10 merged (bevy-m4a 11ece549 into this branch, release dist rebuilt, 516 s): 109 stills in 12 scenarios, all byte-identical
+  across the two renders. Under 0.98 only `menus` select-2 (0.9645, Yamamoto, M4b). `menus` select-1 is 1.0000 and the four mobile
+  Hisagi stills 1.0000 (intro, neutral) and 0.9999 (close, paused); the other mobile stills 0.9998-1.0000. (Before Task 10: select-1
+  0.9748, mobile intro 0.9243, neutral 0.6777, close 0.5136, paused 0.5392: Hisagi was not on SELECT.)
