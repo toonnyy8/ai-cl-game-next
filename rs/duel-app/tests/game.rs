@@ -77,14 +77,14 @@ fn cine_draw_per_rendered_frame() {
     }
 }
 
-/// Review Focus 5: a pick the port has not got (Hisagi, M4) stops the fight with its reason, logged once by the page and drawn on it;
-/// the frames after it return false at once (the page keeps drawing the stopped frame: no panic, no silent freeze). The page half,
-/// `?p2=hisagi` under run.mjs, is tools/port/page-log-check.sh's.
+/// Review Focus 5: a pick the port has not got (Yamamoto, M4b; Hisagi until M4a Task 7, whose fight now runs) stops the fight with its
+/// reason, logged once by the page and drawn on it; the frames after it return false at once (the page keeps drawing the stopped
+/// frame: no panic, no silent freeze). The page half, `?p2=hisagi` under run.mjs, is tools/port/page-log-check.sh's.
 #[test]
 fn unported_surfaces_on_page() {
     let mut g = Game::new(data(), inputs());
     let mut out = FrameOut::default();
-    g.start = Some(Start { p1: Character::Kenpachi, p2: Character::Hisagi, cpu: Difficulty::Normal });
+    g.start = Some(Start { p1: Character::Kenpachi, p2: Character::Yamamoto, cpu: Difficulty::Normal });
     let mut stop = None;
     for f in 1..=3600 {
         if !g.frame(&mut out, flow::raw_dt(f)) {
@@ -92,7 +92,7 @@ fn unported_surfaces_on_page() {
             break;
         }
     }
-    let why = g.stopped.unwrap_or_else(|| panic!("Kenpachi vs Hisagi never stopped"));
+    let why = g.stopped.unwrap_or_else(|| panic!("Kenpachi vs Yamamoto never stopped"));
     println!("stopped at frame {stop:?}: unported {why}");
     let ui = out.ui.clone();
     assert!(!ui.is_empty(), "the reason drawn into the canvas stream");

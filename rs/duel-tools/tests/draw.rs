@@ -82,6 +82,21 @@ fn cines_match() {
     }
 }
 
+/// M4a Task 8: Hisagi's nine cinematics played through by HISAGI-CINE-DEBUG (debug 83965-83998) and 30 frames after each, every 5th
+/// frame, every array bit for bit, their sound calls and PCM, 0 allocations: the awakening's coils, gather and body swaps, 刈れ's card
+/// and silhouette and its ghosts before HS-ROUND, the core Kikons' coils, lightning and slashes, 降鎖's rope and crack, 鎖雨's sky (and
+/// 83995 / 83996's 120 replayed calls filling frame 0's alpha stream), 鉤刈 and 絞首 from the bind; 刈れ again at 390x844 (the portrait
+/// framing, the letterbox).
+#[test]
+fn hisagi_cines_match() {
+    for s in [
+        "cine-hs-awaken", "cine-hs-kare", "cine-hs-kosa", "cine-hs-koshu", "cine-hs-kubikake", "cine-hs-raiden", "cine-hs-kari",
+        "cine-hs-kagi-gari", "cine-hs-kusari-ame", "cine-hs-kare-portrait",
+    ] {
+        check(s);
+    }
+}
+
 /// Review Focus 4: a cinematic at 390x844 (84094, the Shikai's pointer-1 Kikon): %PORTRAIT-DOLLY, the close-up rule, %KEEP-SUBJECT.
 #[test]
 fn cine_portrait_matches() {

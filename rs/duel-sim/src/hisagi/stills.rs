@@ -93,12 +93,7 @@ pub fn strip_frames(c: &duel_data::clips::Clip) -> [i64; 8] {
     }
 }
 
-/// The commands of hisagi-stills.lisp this module runs (narrower than HISAGI-DEBUG's 83000-83999: they win).
-pub fn claims(c: i64) -> bool {
-    matches!(c, 83901..=83904 | 83910..=83964 | 83500..=83549 | 83560..=83589 | 83980..=83994)
-}
-
-/// The command C (`claims`).
+/// The command C (HISAGI-DEBUG routes this module's ranges here: hisagi/debug.rs).
 pub fn stills_debug(m: &mut Match, s: &mut Search, c: i64) {
     match c {
         83902 => tip_check(m, s),

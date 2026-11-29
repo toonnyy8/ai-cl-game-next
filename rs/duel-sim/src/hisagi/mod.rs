@@ -6,6 +6,7 @@
 pub mod bankai;
 pub mod chain;
 pub mod cine;
+pub mod cine_stills;
 pub mod debug;
 pub mod hooks;
 pub mod state;

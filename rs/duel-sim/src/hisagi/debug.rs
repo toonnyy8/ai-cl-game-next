@@ -3,8 +3,9 @@
 //! probe lines only), 83100+k / 83200+k / 83300+k / 83400+k (the Shikai's / the ranged mode's damage dealt / taken x), the switch
 //! routes 83550-83559 and 83590-83799 (DUEL_SUBLIMATION §17.7), the steal scene 83815 / 83816 and 83900's probe lines; any other
 //! command its log line. The CPU's range scenes 83800-83810 are cpu/hisagi_range.rs's (cpu-hisagi-range.lisp); PRACTICE's 83811-83814
-//! (M5) stop `unported!`. hisagi-stills.lisp's narrower ranges inside this one go to stills.rs first (the strips, the art probes, the
-//! model sheets: `stills::claims`); its cinematics' stills (83965-83978, 83995-83998) are Task 8's.
+//! (M5) stop `unported!`. hisagi-stills.lisp's narrower ranges inside this one go to their own modules first, each claiming exactly
+//! its registry ranges: the strips, the art probes and the model sheets to `stills`, the cinematics' stills
+//! 83965-83978 / 83995-83998 to `cine_stills`.
 use super::hooks;
 use super::state::{hs, hs_ref, Sickle};
 use crate::components::{Character, Form, Queued};
@@ -16,7 +17,8 @@ use crate::state::Match;
 pub fn hisagi_debug(m: &mut Match, s: &mut Search, c: i64) {
     let unp = |m: &mut Match| crate::unported!(m, Box::leak(format!("debug {c}").into_boxed_str()));
     match c {
-        c if super::stills::claims(c) => super::stills::stills_debug(m, s, c), // (hisagi-stills.lisp's narrower ranges: stills.rs)
+        // hisagi-stills.lisp's narrower ranges, exactly as its DEFINE-DEBUG-RANGEs claim them (no arm order matters)
+        83901..=83904 | 83910..=83964 | 83500..=83549 | 83560..=83579 | 83580..=83589 | 83980..=83985 | 83986..=83994 => super::stills::stills_debug(m, s, c),
         83000..=83099 => test(m, s, c - 83000),
         83100..=83199 => set_kit_x(m, Form::Base, Some(0.5 + (c - 83100) as f32 / 100.0), None),
         83200..=83299 => set_kit_x(m, Form::Base, None, Some(0.5 + (c - 83200) as f32 / 100.0)),
@@ -31,7 +33,7 @@ pub fn hisagi_debug(m: &mut Match, s: &mut Search, c: i64) {
         }
         83816 => steal_fs_line(m, "end"),
         83900 => probe_line(m, "probe"),
-        83901..=83904 | 83910..=83978 | 83980..=83998 => unp(m), // (hisagi-stills.lisp's stills: looks)
+        83965..=83978 | 83995..=83998 => super::cine_stills::cine_debug(m, s, c), // (HISAGI-CINE-DEBUG: its narrower ranges win)
         _ => m.log.push(format!("duel hisagi: no debug command {c}")), // log-msg
     }
 }

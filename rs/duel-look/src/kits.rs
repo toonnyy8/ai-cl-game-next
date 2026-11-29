@@ -271,11 +271,14 @@ pub struct KitState<'d> {
     pub ic: ichigo::IcState<'d>,
     /// hisagi-draw.lisp's look globals.
     pub hs: hisagi::HsLook,
+    /// His cinematic's actor's place and facing (x y z yaw) after the last step's look forms: a START-GHOST the Lisp makes before
+    /// HS-ROUND moves him reads it (cine/hisagi.rs).
+    pub hs_cine: [f32; 4],
 }
 
 impl KitState<'_> {
     pub fn new(kn: &KitKnobs) -> Self {
-        KitState { ke_look: [0.0; 32], ic: ichigo::IcState::new(), hs: hisagi::HsLook::new(&kn.hs) }
+        KitState { ke_look: [0.0; 32], ic: ichigo::IcState::new(), hs: hisagi::HsLook::new(&kn.hs), hs_cine: [0.0; 4] }
     }
 }
 
@@ -320,8 +323,7 @@ pub(crate) fn cine_at(sc: &mut Scene, m: &Match, name: CineName, cf: i64, a: Ent
     match name {
         CineName::Ken(k) => sc.ken_at(m, k, cf, a, v),
         CineName::Ichigo(k) => sc.ichigo_at(m, k, cf, a, v),
-        CineName::Hisagi(k) if k.is_still() => sc.hisagi_still_at(m, k, cf, a), // (hisagi-stills.lisp's held stills)
-        CineName::Hisagi(_) => {} // (his cinematics' looks: M4a Task 8)
+        CineName::Hisagi(k) => sc.hisagi_at(m, k, cf, a, v),
         CineName::SoulBreak | CineName::Intro | CineName::Ko | CineName::Time => unreachable!("a generic cinematic: cine/mod.rs"),
     }
 }
@@ -332,7 +334,7 @@ pub(crate) fn cine_during(sc: &mut Scene, m: &Match, name: CineName, cf: i64, a:
     match name {
         CineName::Ken(k) => sc.ken_during(m, k, cf, a, v, out, dt),
         CineName::Ichigo(k) => sc.ichigo_during(m, k, cf, a, v, out, dt),
-        CineName::Hisagi(_) => {} // (his cinematics' looks: M4a Task 8)
+        CineName::Hisagi(k) => sc.hisagi_during(m, k, cf, a, v, out),
         CineName::SoulBreak | CineName::Intro | CineName::Ko | CineName::Time => unreachable!("a generic cinematic: cine/mod.rs"),
     }
 }
@@ -344,5 +346,13 @@ pub(crate) fn probe(sc: &mut Scene, m: &Match, who: Character, code: i64) {
     match who {
         Character::Hisagi => hisagi::probe::probe(sc, m, code),
         _ => unreachable!("no kit probe of {who:?}"),
+    }
+}
+
+/// A debug command's replay of a kit cinematic's looks into the frame (`LookEvent::CineConsing`; hisagi-stills.lisp's 83995 / 83996).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn cine_cons(sc: &mut Scene, m: &Match, name: CineName, a: Entity, v: Entity, frames: &[i64; 6], out: &mut crate::draw::FrameOut) {
+    if let CineName::Hisagi(k) = name {
+        sc.hisagi_cons(m, k, a, v, frames, out);
     }
 }

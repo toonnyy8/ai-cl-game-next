@@ -291,7 +291,7 @@ fn trail(c: &mut Ctx, s: &HsLook, kn: &Knobs, kv: &[f32], rank: i64, j: usize, p
 }
 
 /// port: %HS-GLINT — a chain-tip glint at P: a small 4-point white star twinkling on the drawings, glint J's own phase and spikes.
-fn glint(c: &mut Ctx, p: &[f32], j: usize) {
+pub(crate) fn glint(c: &mut Ctx, p: &[f32], j: usize) {
     let jf = j as f32;
     let dr = drawing_no(c.clock, 12.0);
     let tw = f_abs(f_sin(0.7 * jf + 0.5 * dr));
@@ -551,6 +551,7 @@ pub fn orb_draw(c: &mut Ctx, s: &mut HsLook, kn: &Knobs, wp: &Wpn, jm: &[Mat4; N
     ov[o + 2] += k * ez;
     ov[6 + side] = 1.0;
     let cc = [ov[o], ov[o + 1], ov[o + 2]];
+    s.oc = cc;
     let bot = cc[1] - 0.75 * sc;
     s.car[8] = bot;
     let m = [cs, 0.0, -ss, 0.0, 0.0, sc, 0.0, 0.0, ss, 0.0, cs, 0.0, cc[0], cc[1], cc[2], 1.0];

@@ -1810,16 +1810,26 @@ fn bankai_debug_scenes() {
     let l = run(&mut mm, 83816);
     assert_eq!(l, [format!("duel steal end t {} fs p1 100.0 p2 300.0", mm.match_tick)]);
     assert_eq!(run(&mut mm, 83899), ["duel hisagi: no debug command 83899"]);
-    for c in [83811, 83970] { // (83800-83810: Task 5's range scenes, tests/cpu.rs `range_scenes`)
-        let mut m2 = mm.clone();
-        duel_sim::debug::debug_command(&mut m2, &mut duel_sim::cpu::Search::new(), c);
-        assert!(m2.unported.is_some(), "{c}: another lane's");
-    }
+    // PRACTICE's 83811 stays unported (M5); 83800-83810 are Task 5's range scenes (tests/cpu.rs `range_scenes`)
+    let mut m2 = mm.clone();
+    duel_sim::debug::debug_command(&mut m2, &mut duel_sim::cpu::Search::new(), 83811);
+    assert!(m2.unported.is_some(), "83811: M5's");
     for c in [83500, 83901, 83946, 83980, 83994] { // (hisagi-stills.lisp's: stills.rs, Task 9)
         let mut m2 = mm.clone();
         duel_sim::debug::debug_command(&mut m2, &mut duel_sim::cpu::Search::new(), c);
         assert!(m2.unported.is_none(), "{c}: ported");
     }
+    // the cinematics' stills (Task 8, hisagi-stills.lisp HISAGI-CINE-DEBUG): 83966 plays 刈れ; 83972 holds it at its beat 2's middle
+    // frame (*hs-cine-beats* (12 40 64 …): 64); 83976 lets go
+    let mut m2 = mm.clone();
+    let mut s2 = duel_sim::cpu::Search::new();
+    duel_sim::debug::debug_command(&mut m2, &mut s2, 83966);
+    let c = m2.cine.as_ref().expect("刈れ playing");
+    assert_eq!((c.name.lisp(), c.cf, c.hold, m2.hs_cine_k, m2.unported), ("HS-KARE-CINE", 0, None, 1, None));
+    duel_sim::debug::debug_command(&mut m2, &mut s2, 83972);
+    assert_eq!((m2.cine.as_ref().map(|c| (c.name.lisp(), c.hold)), m2.cine_hold), (Some(("HS-KARE-CINE", Some(64))), true));
+    duel_sim::debug::debug_command(&mut m2, &mut s2, 83976);
+    assert!(m2.cine.is_none() && !m2.cine_hold && m2.unported.is_none());
 }
 
 struct NoInput;

@@ -8,7 +8,8 @@
 #    frames: run.mjs's alignment, the default page runs none since Task 9b's fix round 1;
 #    combat log and hash lines printed); the frozen page prints both after any debug command. At least 300 combat lines and 4 hash
 #    lines must be compared.
-# 2. Review Focus 5: the Rust page started as Kenpachi vs Hisagi (`?p2=hisagi`: M4's) stops with its reason, logged exactly once
+# 2. Review Focus 5: the Rust page started as Kenpachi vs Yamamoto (`?p2=yamamoto`: M4b's; `?p2=hisagi` until M4a Task 7, whose
+#    fight now runs) stops with its reason, logged exactly once
 #    (`duel: stopped: unported ...`), with no rendering error; the GPU still finishes frames after the stop (Module._frames_done()
 #    rises between virtual 4 s and 6 s: the page draws on, it does not freeze).
 # 3. Ruling R28, the keyboard end to end: run.mjs's key steps play a human Kenpachi against a thinking NORMAL Ichigo on both pages for
@@ -80,11 +81,11 @@ fi
 if want 2; then
 # 2. an unported pick stops the page once, drawn, not frozen
 printf '[{"at":4.0,"eval":"Module._frames_done()"},{"at":6.0,"eval":"Module._frames_done()"}]' > "$tmp/stop.json"
-RUN_QUERY='?p2=hisagi' run hisagi "$rust" --script "$tmp/stop.json" --secs 6.5 --shot "$tmp/hisagi.png"; e=$?
+RUN_QUERY='?p2=yamamoto' run hisagi "$rust" --script "$tmp/stop.json" --secs 6.5 --shot "$tmp/hisagi.png"; e=$?
 d4=$(grep '^\[eval\]' "$tmp/hisagi.log" | sed -n 1p | tr -dc 0-9); d6=$(grep '^\[eval\]' "$tmp/hisagi.log" | sed -n 2p | tr -dc 0-9)
 echo "  $(grep '^duel: stopped' "$tmp/hisagi.log" | head -1); frames done at 4 s / 6 s: ${d4:-none} / ${d6:-none}"
 [ $e = 0 ] && clean hisagi && [ "$(grep -c '^duel: stopped: unported ' "$tmp/hisagi.log")" = 1 ] && [ "${d6:-0}" -gt "${d4:-0}" ]
-row "?p2=hisagi: stopped once with its reason, the page draws on" $?
+row "?p2=yamamoto: stopped once with its reason, the page draws on" $?
 fi
 
 if want 3; then
