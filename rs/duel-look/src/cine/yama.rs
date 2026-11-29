@@ -703,7 +703,7 @@ fn minami_look(y: &mut Ya, m: &Match, a: Entity, v: Entity, cf: i64) {
             let u = f_clamp((c - fr) / 10.0, 0.0, 1.0);
             let an = 0.4488 * fi + 0.3 * h;
             let (ca, sa) = (f_cos(an), f_sin(an));
-            if u > 0.0 && ((cf >= 130 && (cf < 170 || cf >= 215)) || (ca * ux + sa * uz) / ul < if cf < 130 { 0.7 } else { 0.35 }) {
+            if u > 0.0 && ((cf >= 130 && !(170..215).contains(&cf)) || (ca * ux + sa * uz) / ul < if cf < 130 { 0.7 } else { 0.35 }) {
                 let rr = (1.0 + 0.5 * h) * (1.0 - 0.6 * w);
                 let yy = ((-0.8 * (1.0 - u * (2.0 - u)) + -0.05) + -0.2 * h) + 0.3 * sink;
                 wight(&mut y.c, [qx + rr * ca, yy, qz + rr * sa], -ca, -sa, 1.15 + 0.2 * h, 0.98, seed + 11.0 * fi, 0.9 * dr + 6.2832 * h, 2, 1.0, true, cr, cu);
@@ -838,7 +838,7 @@ fn s5_blade(y: &mut Ya, m: &Match, a: Entity, cf: i64, code: i64) {
     let (tip, base) = (y.cl.ct, y.cl.cb);
     let mode = if bl { 10 } else { 0 };
     if code == 1 {
-        if cf < 62 || cf >= 150 {
+        if !(62..150).contains(&cf) {
             shikai::blade_fire(&mut y.c, tip, base, mode, ti, 0.0);
         }
         if (10..62).contains(&cf) {
