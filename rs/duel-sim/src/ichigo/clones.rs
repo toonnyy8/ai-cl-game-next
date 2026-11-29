@@ -353,11 +353,7 @@ pub fn clone_link(m: &mut Match, c: usize, weight: Weight, link: i64) {
     }
 }
 
-/// port: AHEAD: values x z of the point D metres in front of fighter E.
-pub fn ahead(m: &Match, e: Entity, d: f32) -> (f32, f32) {
-    let (p, yaw) = (pos_of(m, e), yaw_of(m, e));
-    (p[0] + d * fwd_x(yaw), p[2] + d * fwd_z(yaw))
-}
+pub use crate::fighter::ahead; // (fighter.lisp AHEAD, M4b Task 2)
 
 /// A strike's triangle keys (ICHIGO-STRIKE's SP): `None` = `'(:cls nil)` (classless, a clean hit); `Answer(cls)` = `(:cls cls)`, the rest
 /// defaulted; `Replay(..)` = CLONE-REPLAY-SP's four keys.

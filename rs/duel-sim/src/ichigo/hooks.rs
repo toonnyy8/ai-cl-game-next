@@ -13,10 +13,7 @@ use crate::rules::{contact_of, Res};
 use crate::state::Match;
 use crate::vpad::Mod;
 
-/// port: MOVE-PARAM (the hooks' reader): E's current move's :params.
-pub fn move_param(m: &Match, e: Entity) -> &'static duel_data::moves::Params {
-    &mv(m, fighter(m, e).mv.expect("a hook's move")).params
-}
+pub use crate::fighter::move_param; // (fighter.lisp MOVE-PARAM, M4b Task 2)
 
 pub use crate::fighter::pull_opp_to; // (fighter.lisp's since REFACTOR_2026-11 R11)
 

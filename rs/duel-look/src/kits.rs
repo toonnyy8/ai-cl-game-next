@@ -324,6 +324,7 @@ pub(crate) fn cine_at(sc: &mut Scene, m: &Match, name: CineName, cf: i64, a: Ent
         CineName::Ken(k) => sc.ken_at(m, k, cf, a, v),
         CineName::Ichigo(k) => sc.ichigo_at(m, k, cf, a, v),
         CineName::Hisagi(k) => sc.hisagi_at(m, k, cf, a, v),
+        CineName::Yama(_) => {} // look: his cinematics' looks are Task 7's (rs/duel-look/src/cine/yama.rs)
         CineName::SoulBreak | CineName::Intro | CineName::Ko | CineName::Time => unreachable!("a generic cinematic: cine/mod.rs"),
     }
 }
@@ -335,6 +336,7 @@ pub(crate) fn cine_during(sc: &mut Scene, m: &Match, name: CineName, cf: i64, a:
         CineName::Ken(k) => sc.ken_during(m, k, cf, a, v, out, dt),
         CineName::Ichigo(k) => sc.ichigo_during(m, k, cf, a, v, out, dt),
         CineName::Hisagi(k) => sc.hisagi_during(m, k, cf, a, v, out),
+        CineName::Yama(_) => {} // look: Task 7's
         CineName::SoulBreak | CineName::Intro | CineName::Ko | CineName::Time => unreachable!("a generic cinematic: cine/mod.rs"),
     }
 }

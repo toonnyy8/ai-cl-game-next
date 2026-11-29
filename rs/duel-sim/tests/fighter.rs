@@ -58,13 +58,16 @@ fn awaken_command_without_p() {
     m.gauges.get_mut(a).unwrap().awaken = 0.0;
     assert!(!try_command(&mut m, a, Cmd::Awaken, None)); // 136
     assert_eq!(m.unported, None);
-    // the branch it skips: a form with a :p hook (sim.lisp's test binder; Hisagi's bind throw), here a kit not registered yet
-    // (Yamamoto's, M4b; Hisagi's is registered since M4a Task 3): its stub stops `unported!` with the symbol (a registered kit's table
-    // must match its data: `kit::check_hooks`)
+    // the branch it skips: a form with a :p hook (sim.lisp's test binder; Hisagi's bind throw), here a kit not registered (every live
+    // kit is since M4b Task 2: a copy of Yamamoto's Shikai under a retired slot's name, Rukia's): its stub stops `unported!` with the
+    // symbol (a registered kit's table must match its data: `kit::check_hooks`)
     let mut d = Data::embedded();
-    d.kits.kits.get_mut("yamamoto").unwrap().get_mut("base").unwrap().hooks.insert("p".into(), "YAMA-TEST-P".into());
+    let mut k = d.kits.kits["yamamoto"]["base"].clone();
+    k.character = "rukia".into();
+    k.hooks.insert("p".into(), "YAMA-TEST-P".into());
+    d.kits.kits.insert("rukia".into(), [("base".to_string(), k)].into_iter().collect());
     let mut m = Match::new(Box::leak(Box::new(d)));
-    m.picks = [Character::Yamamoto, Character::Kenpachi];
+    m.picks = [Character::Rukia, Character::Kenpachi];
     duel_sim::flow::spawn_pair(&mut m, true, true);
     let a = m.p1;
     assert!(!try_command(&mut m, a, Cmd::Awaken, None));

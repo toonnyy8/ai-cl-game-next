@@ -99,10 +99,12 @@ fn kit<'d>(d: &'d Data, c: &str, f: &str) -> &'d duel_data::Kit {
 fn kit_sp_costs() {
     use duel_sim::kit::*;
     let d = Data::embedded();
-    // line 125: every NS / AS segment but a Kikon strike has a single-float cost, everything else none (Kenpachi / Ichigo / Hisagi
-    // kits; Yamamoto's rows of *sp-table* are M4b)
-    for c in ["kenpachi", "ichigo", "hisagi"] {
-        for k in d.kits.kits[c].values() {
+    // line 125: every NS / AS segment but a Kikon strike has a single-float cost, everything else none (the kits of *sp-table*'s rows:
+    // Kenpachi / Ichigo / Hisagi, Yamamoto's Shikai and Bankai since M4b Task 2)
+    let rows = ["kenpachi", "ichigo", "hisagi"].into_iter().flat_map(|c| d.kits.kits[c].values()).chain(["base", "bankai"].map(|f| &d.kits.kits["yamamoto"][f]));
+    for k in rows {
+        let c = &k.character;
+        {
             let by_id = |n: &str| d.moves.iter().find(|m| m.id == n);
             let strikes: Vec<&str> = k.cls.keys().filter_map(|n| by_id(n)?.params.kikon_strike.as_deref()).collect();
             for (n, cls) in &k.cls {
@@ -157,7 +159,7 @@ fn sp_table() {
     use duel_sim::kit::*;
     let d = Data::embedded();
     type Row<'a> = (&'a str, &'a str, f32, &'a [i32], &'a [i32]);
-    let table: [Row; 9] = [
+    let table: [Row; 11] = [
         ("kenpachi", "base", 0.76, &[55, 55, 60], &[25, 50, 75]),
         ("kenpachi", "nozarashi", 0.68, &[100, 120], &[85, 110, 25, 25, 60, 60, 25]),
         ("kenpachi", "bankai", 0.71, &[90], &[30, 55, 75, 95, 60]),
@@ -167,6 +169,8 @@ fn sp_table() {
         ("hisagi", "base", 1.0, &[75, 75, 25], &[25, 45, 80]),
         ("hisagi", "bankai", 1.0, &[40, 80], &[15, 55, 35]),
         ("hisagi", "bankai-bind", 1.0, &[65, 80], &[20, 50, 70]),
+        ("yamamoto", "base", 1.0, &[95, 55, 80], &[20, 40, 80]),
+        ("yamamoto", "bankai", 1.0, &[110, 80, 65], &[20, 45, 75, 60]),
     ];
     for (c, f, mult, ns, as_) in table {
         let k = kit(&d, c, f);

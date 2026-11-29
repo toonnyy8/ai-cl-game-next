@@ -730,7 +730,8 @@ fn drive<I: Iterator<Item = Result<Item, String>>>(m: &mut Match, s: &mut Search
                         return Outcome::Error(e);
                     }
                     rp.check_unported(m);
-                    let got = std::mem::take(&mut m.log);
+                    // (remove-if-not #'tr-log-p …): the combat log lines only, a debug command's log-msg lines (a probe line) are not e lines
+                    let got: Vec<String> = std::mem::take(&mut m.log).into_iter().filter(|l| l.starts_with('[')).collect();
                     if rp.out.is_none() && !trace::log_equal(&e_lines, &got) {
                         rp.fail(m, format!("event {} printed: want {e_lines:?} got {got:?}", words.join(" ")));
                     }
@@ -1082,6 +1083,35 @@ mod tests {
         }
         assert!(!m.log_on && steps >= 600, "log {} steps {steps}", m.log_on);
         assert_eq!(allocs, 0, "allocations in {steps} battle steps");
+    }
+
+    /// The 0 B / step rule with Yamamoto (M4b Task 2): cvc-yk-s1, cvc-yy-s1 and cvc-yh-s1 under `--bench`'s brainless driver (the combat
+    /// log off) allocate nothing in any frame that starts and ends in the battle, up to his awakening (Task 3's: the run stops there): his
+    /// heat, 爆炎, his fire, the Shikai's Kikons.
+    #[test]
+    fn yamamoto_bench_allocs() {
+        let data: &'static duel_data::Data = Box::leak(Box::new(duel_data::Data::embedded()));
+        for name in ["cvc-yk-s1", "cvc-yy-s1", "cvc-yh-s1"] {
+            let Some(path) = oracle_trace(name) else { return };
+            let (mut m, mut s, mut inp, _) = bench_setup(&path, data, false).unwrap();
+            let (mut steps, mut allocs) = (0, 0);
+            loop {
+                let (s0, a0, before) = (inp.steps, crate::alloc_count::count(), flow::battle_p(&m));
+                let go = bench_frame(&mut m, &mut s, &mut inp);
+                if m.unported.is_some() {
+                    break; // (his awakening: YAMA-BANKAI-ENTER, Task 3)
+                }
+                if before && flow::battle_p(&m) {
+                    (steps, allocs) = (steps + inp.steps - s0, allocs + crate::alloc_count::count() - a0);
+                }
+                if !go {
+                    break;
+                }
+            }
+            eprintln!("yamamoto_bench_allocs {name}: {allocs} allocations in {steps} battle steps");
+            assert!(!m.log_on && steps >= 5_000, "{name}: log {} steps {steps}", m.log_on);
+            assert_eq!(allocs, 0, "{name}: allocations in {steps} battle steps");
+        }
     }
 
     /// The 0 B / step rule with Hisagi (M4a Task 4): cvc-hk-s1, cvc-hh-s1 and cvc-hi-s1 under `--bench`'s brainless driver (the combat log

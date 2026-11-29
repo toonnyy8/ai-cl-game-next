@@ -345,6 +345,7 @@ impl<'d> Scene<'d> {
                 }
             }
             Event::SoulBreak { .. } | Event::Bankai { .. } => {}
+            Event::Hellfire { .. } => {} // look: FEEDBACK-SYSTEM's :hellfire arm (爆炎's bonfire at his feet) is Task 6's
             Event::Awaken { e } => self.sfx_on(m, "awaken-boom", e, 1.0, 1.0),
             Event::Form { e, .. } => {
                 if let Some(c) = duel_sim::fighter::kit_of(m, e).callout.as_deref() {
