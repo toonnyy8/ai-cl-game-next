@@ -7,7 +7,9 @@
 //!   duel-sim settings.rs; natively a per-thread map, the tests' page), the sim's PAGE-GET / PAGE-SET through `PAGE_IO`.
 //! - Its pads half (ruling M3b-R3): index.html's requestAnimationFrame tick copies `navigator.getGamepads()` into `pads_buffer` (raw
 //!   W3C state, no allocation on either side of the call) and the frame maps it as SDL3 does (duel-sim pads.rs).
+//! - Its fingers half (the final review's I1): each touch pointer event's dispatch time (`touch_stamp`, `take_touch_stamp`).
 use duel_look::audio::Mixer;
+use duel_look::touch::Phase;
 use duel_sim::pads::{Pads, W3cPad, PF_NPAD, W3C_NA, W3C_NB};
 use std::sync::{LazyLock, Mutex};
 
@@ -138,4 +140,54 @@ pub fn read_pads(pads: &mut Pads) {
     });
     drop(buf);
     pads.pump(&w);
+}
+
+/// Its fingers' stamps (the final review's I1): index.html's capture-phase pointer listener records when the browser dispatched each
+/// touch pointer event (`performance.now()`, before winit's own listener on the canvas queues it), as SDL stamps a finger event in its
+/// callback (platform.c:46, `e->tfinger.timestamp`). `drive` takes each `TouchInput`'s stamp back by id and phase (`take_touch_stamp`):
+/// two events in one Bevy update keep their own times. 64 entries, the oldest dropped when full (a touch winit never saw).
+struct TouchStamps {
+    e: [(u64, Phase, f64); TOUCH_STAMPS],
+    n: usize,
+}
+
+const TOUCH_STAMPS: usize = 64;
+
+static STAMPS: Mutex<TouchStamps> = Mutex::new(TouchStamps { e: [(0, Phase::Start, 0.0); TOUCH_STAMPS], n: 0 });
+
+/// index.html's pointer listener: touch pointer ID's event of PHASE (0 down, 1 move, 2 up, 3 cancel) dispatched at page time T (ms).
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn touch_stamp(id: f64, phase: u32, t: f64) {
+    let ph = match phase {
+        0 => Phase::Start,
+        1 => Phase::Move,
+        2 => Phase::End,
+        _ => Phase::Cancel,
+    };
+    let mut s = STAMPS.lock().unwrap();
+    if s.n == TOUCH_STAMPS {
+        s.e.copy_within(1.., 0);
+        s.n -= 1;
+    }
+    let n = s.n;
+    s.e[n] = (id as u64, ph, t);
+    s.n += 1;
+}
+
+/// The stamp of finger ID's next event of phase PH (the first such entry; the same finger's entries before it, events winit folded
+/// or dropped, go with it); None when the page recorded none (natively, or a listener that missed it): the caller's update time.
+pub fn take_touch_stamp(id: u64, ph: Phase) -> Option<f64> {
+    let mut s = STAMPS.lock().unwrap();
+    let n = s.n;
+    let i = s.e[..n].iter().position(|e| e.0 == id && e.1 == ph)?;
+    let t = s.e[i].2;
+    let mut k = 0;
+    for j in 0..n {
+        if j > i || s.e[j].0 != id {
+            s.e[k] = s.e[j];
+            k += 1;
+        }
+    }
+    s.n = k;
+    Some(t)
 }

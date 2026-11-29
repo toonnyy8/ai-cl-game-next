@@ -35,6 +35,14 @@ impl Keyboard {
     }
 }
 
+/// Did the window lose the player this update? Bevy's `WindowFocused` (FOCUSED: each message's `focused`) and `WindowOccluded`
+/// (OCCLUDED: each message's `occluded`, winit's `visibilitychange`): platform.c treats FOCUS_LOST, WINDOW_HIDDEN and WINDOW_MINIMIZED
+/// alike (platform.c:117-118).
+pub fn window_lost(focused: impl IntoIterator<Item = bool>, occluded: impl IntoIterator<Item = bool>) -> bool {
+    let hidden = occluded.into_iter().fold(false, |a, o| a | o); // (every message read)
+    focused.into_iter().fold(false, |a, f| a | !f) | hidden
+}
+
 /// The SDL scancode of a physical key (SDL_scancode.h: the USB HID usage ids, what the draw key's `key_map` lists); None for a key the
 /// game never names.
 pub fn scancode(k: KeyCode) -> Option<u16> {

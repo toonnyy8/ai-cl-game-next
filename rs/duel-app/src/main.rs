@@ -59,6 +59,7 @@ fn inputs(w: u32, h: u32, density: f32) -> SceneInputs {
 
 /// The game's update: the debug commands that arrived, the window's size, the keys, then one frame if a browser frame went by since
 /// the last one (ruling R32: `Game::refresh`, game.rs's header).
+#[allow(clippy::too_many_arguments)] // (a Bevy system: its parameters are the resources and messages it reads)
 fn drive(
     mut g: NonSendMut<Game>,
     mut out: ResMut<FrameRes>,
@@ -66,6 +67,7 @@ fn drive(
     keys: Res<ButtonInput<KeyCode>>,
     mouse: Res<ButtonInput<MouseButton>>,
     mut focus: MessageReader<bevy::window::WindowFocused>,
+    mut occluded: MessageReader<bevy::window::WindowOccluded>,
     mut touches: MessageReader<bevy::input::touch::TouchInput>,
 ) {
     let g = &mut *g;
@@ -78,11 +80,12 @@ fn drive(
         g.pointer.mouse = p;
     }
     g.pointer.click |= mouse.just_pressed(MouseButton::Left);
-    if focus.read().any(|f| !f.focused) {
-        g.kb.deck.keys.lose_focus();
-        g.kb.deck.fingers.focus_lost(g.stamp_ns(now_ms())); // (platform.c's FOCUS_LOST: the touch slots cleared too)
+    // platform.c's FOCUS_LOST / WINDOW_HIDDEN (the touch slots cleared too): a blur, or a page hidden without one (the final review's I2)
+    if duel_app::input::window_lost(focus.read().map(|f| f.focused), occluded.read().map(|o| o.occluded)) {
+        g.focus_lost(now_ms());
     }
-    // the fingers (SDL3 emscripten's touch events: CSS px over the window's client size), stamped at the page clock
+    // the fingers (SDL3 emscripten's touch events: CSS px over the window's client size), each stamped when the browser dispatched it
+    // (index.html's listener, bridge.rs touch_stamp; else at this update)
     let css = (win.width() as f64, win.height() as f64);
     for t in touches.read() {
         use bevy::input::touch::TouchPhase as P;
@@ -92,7 +95,7 @@ fn drive(
             P::Ended => duel_look::touch::Phase::End,
             P::Canceled => duel_look::touch::Phase::Cancel,
         };
-        g.touch(t.id, ph, t.position.x, t.position.y, css, now_ms());
+        g.page_touch(t.id, ph, t.position.x, t.position.y, css, now_ms());
     }
     for &k in keys.get_just_pressed() {
         if let Some(sc) = scancode(k) {

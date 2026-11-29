@@ -330,3 +330,84 @@ fn touch_stamps_share_the_clocks_origin() {
     let ms = rest.expect("the still thumb rested") - down.unwrap();
     assert!((120.0..=150.0).contains(&ms), "rested {ms} ms after the finger went down");
 }
+
+/// The final review's I1: a finger event keeps the time the browser dispatched it (index.html's pointer listener into
+/// `bridge::touch_stamp`), not the Bevy update's. Two events in one update: a lift 130 ms after its down is no tap (TAP-MS 120), a lift
+/// 60 ms after is one, its length the events' difference, as SDL's per-event stamps make it on the frozen page.
+#[test]
+fn touch_events_keep_their_own_stamps() {
+    use duel_look::touch::Phase::{End, Start};
+    let inputs = SceneInputs { width: 390, height: 844, coarse: true, ..inputs() };
+    let mut g = Game::new(data(), inputs);
+    g.kb.deck.page.coarse = true;
+    g.kb.deck.init(&mut g.m);
+    g.queue_cmd(2505);
+    let mut out = FrameOut::default();
+    let (t0, css) = (3000.0, (390.0, 844.0));
+    let mut run = |g: &mut Game, f: i64| {
+        let now = t0 + f as f64 * 16.666667;
+        let n = g.refresh(f as u64 + 1, now);
+        for i in 1..=n {
+            let rdt = g.rdt_of(now, i, n);
+            assert!(g.frame(&mut out, rdt), "{:?}", g.stopped);
+        }
+    };
+    for f in 0..300 {
+        run(&mut g, f);
+    }
+    let ms = |g: &Game, t: f64| (g.stamp_ns(t) as f64 * 1e-6) as f32;
+    for (k, (id, len, tap)) in [(9001u64, 130.0, false), (9002, 60.0, true)].into_iter().enumerate() {
+        let f = 300 + 60 * k as i64;
+        let down = t0 + f as f64 * 16.666667 - 150.0; // (both events between the last update and this one)
+        duel_app::bridge::touch_stamp(id as f64, 0, down);
+        duel_app::bridge::touch_stamp(id as f64, 2, down + len);
+        let glyph_t = g.kb.deck.tr.glyph_t;
+        let now = t0 + f as f64 * 16.666667;
+        g.page_touch(id, Start, 150.0, 700.0, css, now);
+        g.page_touch(id, End, 150.0, 700.0, css, now);
+        run(&mut g, f);
+        assert_eq!(g.kb.deck.tr.t0, ms(&g, down), "the down keeps its own stamp");
+        if tap {
+            assert_eq!((g.kb.deck.tr.glyph, g.kb.deck.tr.glyph_t), (1, ms(&g, down + len)), "a {len} ms lift is a tap, at its own stamp");
+        } else {
+            assert_eq!(g.kb.deck.tr.glyph_t, glyph_t, "a {len} ms lift is no tap");
+        }
+        for f in f + 1..f + 60 {
+            run(&mut g, f);
+        }
+    }
+}
+
+/// The final review's I2: a page hidden without a blur (winit's `Occluded` from `visibilitychange`, Bevy's `WindowOccluded`) is
+/// platform.c's WINDOW_HIDDEN: the same focus loss as FOCUS_LOST. The fight pauses and the held finger leaves its slot.
+#[test]
+fn occlusion_is_a_focus_loss() {
+    use duel_look::touch::Phase::Start;
+    assert!(!duel_app::input::window_lost([], [false]), "shown again: nothing lost");
+    let inputs = SceneInputs { width: 390, height: 844, coarse: true, ..inputs() };
+    let mut g = Game::new(data(), inputs);
+    g.kb.deck.page.coarse = true;
+    g.kb.deck.init(&mut g.m);
+    g.queue_cmd(2505);
+    let mut out = FrameOut::default();
+    let (t0, css) = (3000.0, (390.0, 844.0));
+    for f in 0..400i64 {
+        let now = t0 + f as f64 * 16.666667;
+        if f == 300 {
+            g.touch(0, Start, 150.0, 700.0, css, now - 8.0); // (a thumb held on the pad)
+        }
+        if f == 330 {
+            assert!(g.kb.deck.tr.gid >= 0 && !g.m.paused, "the thumb is down, the fight runs");
+            if duel_app::input::window_lost([], [true]) {
+                g.focus_lost(now - 4.0);
+            }
+        }
+        let n = g.refresh(f as u64 + 1, now);
+        for i in 1..=n {
+            let rdt = g.rdt_of(now, i, n);
+            assert!(g.frame(&mut out, rdt), "{:?}", g.stopped);
+        }
+    }
+    assert!(g.m.paused, "occluded: the pause opened");
+    assert!(g.kb.deck.tr.gid < 0, "no finger held after the occlusion");
+}

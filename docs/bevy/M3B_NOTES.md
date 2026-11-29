@@ -1495,20 +1495,52 @@ is the native test, §11 "The finger stamp"). The sim gates ran on the tree with
 
 ### The release dist (Step 5; not published)
 
-`tools/port/build-web.sh duel-app dist/rs-m3b-release release` on the final tree. `index.gzip.wasm` is 10,421,905 B (under the Artifact's
-15 MB), and it decompresses to `index.wasm` byte for byte (39,320,662 B; not published: over 15 MB). sw.js's precache list (`FILES`)
+`tools/port/build-web.sh duel-app dist/rs-m3b-release release` on the final tree (rebuilt after the final review's fixes; the table is that build's). `index.gzip.wasm` is 10,421,865 B (under the Artifact's
+15 MB), and it decompresses to `index.wasm` byte for byte (39,322,053 B; not published: over 15 MB). sw.js's precache list (`FILES`)
 names index.gzip.wasm and not index.wasm (the lead's ruling, DIVERGENCES §2). The files the Artifact publishes:
 
 | file | bytes | sha256 |
 |---|---|---|
-| index.html | 11,408 | `95beb72d4481f268f45200a9af15aafd24a2616ee40ca20dcc820b8130c2dffb` |
-| index.js | 113,999 | `78507c9d448aa98419f48c3504f2e05ad7b5e85519d07e278cc0b6c98c81d17e` |
-| index.gzip.wasm | 10,421,905 | `c46d178adbda89e049caf2c4345e71ea7fb24f7ee835fcebb89ddafd82232ab1` |
+| index.html | 12,958 | `eee68979cb698ee2855b23c03e927527e8c64f5054cc485a6ba8c5e14f56c08e` |
+| index.js | 114,291 | `74cd6e9af556b00d1b14f4c13fd0fe9b75b138d320243c08d49840f97820e520` |
+| index.gzip.wasm | 10,421,865 | `7f1a48ec31e3b63d24e094541b67c45df35e8fe981028a56a2148a0441708335` |
 | pwa.js | 9,715 | `45bd19341866be4d8a5b0bf9ab29e7130b72d0d5fe5b67c99117e5cf66baa7ce` |
-| sw.js | 1,888 | `f8afd25f5f40cd8e7a30a6b3affdfb8814f61e5e0c1dfa5b50bcbea28a63cf25` |
+| sw.js | 1,888 | `57d67c709d7c565f08ee970f48dca72d1a00d6f9e2fbb5c4bdcc17881c0b1ed6` |
 | manifest.webmanifest | 584 | `fd1ac6e20cd7ce95f71fde3643e7c030a4a986e2e9396da97b3298d50b395b97` |
 | apple-touch-icon.png | 15,112 | `01977fb64663b2a5b3fef847aa997d4669af9370d8113f7f10f6c1adfec53951` |
 | icon-192.png | 17,704 | `350d602b8bcb3424b2ff512531323e87ddf64f6322cc8164631a5f087aec3c03` |
 | icon-512.png | 50,036 | `a8e1c62508da2f00a381b26543de679f2f93b6dd699b481a57b5958972630e20` |
 | icon-maskable-512.png | 38,385 | `f27a8839077d0126a924b67c77dc3b19c366f7910bc32e074a239872707e6c50` |
 | manual.html | 110,540 | `504139a7f6f06adda3c9d98b66ae8194ab65bf3e06852739a7deb876ea3c4ade` |
+
+### The final review's fixes (2026-11-29; its three Important findings)
+
+- **I1, a finger stamped at the Bevy update.** Every `TouchInput` of an update took that update's time, so two events in one update had
+  one stamp (a tap's length off by up to a frame either way; the press-tap a frame late). Now index.html's capture-phase listener
+  (`pointerdown` / `pointermove` / `pointerup` / `pointercancel`, touch pointers on the canvas) calls `bridge::touch_stamp(pointerId,
+  phase, performance.now())` when the browser dispatches the event, before winit's own listener on the canvas; winit's web `Touch.id`
+  is that `pointerId` (winit 0.30.13 `web_sys/pointer.rs`, `event_loop/window_target.rs`), and a `pointermove` counts as many entries as
+  winit makes moves of it (its coalesced events where the browser has `getCoalescedEvents`). `drive` hands each `TouchInput` to
+  `Game::page_touch`, which takes the stamp back by id and phase (`take_touch_stamp`: the first matching entry; the same finger's
+  earlier ones go with it; 64 entries) and falls back to the update's time when none was recorded (natively, `duel-tools draw`, a
+  touch before the wasm is up). The stamp then goes through `PageClock::stamp_ns` as before. A function call per event, not a raw
+  buffer: no pointer and no `unsafe`. Test `touch_events_keep_their_own_stamps` (two events in one update: a lift 130 ms after its down
+  is no tap, one 60 ms after is a tap at its own stamp): before the fix the down's stamp read the update's 5000.0 against its own
+  4850.0; after, passes. What is left (coalesced moves at one stamp, a touch during the load): DIVERGENCES §2's new row.
+- **I2, a page hidden without a blur.** `drive` read `WindowFocused` only. `input::window_lost(focused, occluded)` now also counts
+  `WindowOccluded { occluded: true }` (winit's `visibilitychange`), as platform.c counts WINDOW_HIDDEN / WINDOW_MINIMIZED with
+  FOCUS_LOST; `Game::focus_lost` releases the keys, clears the touch slots and sets FOCUS-LOST-P, so the pause opens. Test
+  `occlusion_is_a_focus_loss` (a thumb held in a one-handed fight, the page occluded): before, the fight ran on (no pause); after,
+  paused with no finger held.
+- **I3, any window error over the running game.** The `error` / `unhandledrejection` listeners now show the overlay only for the wasm's
+  own faults (`RuntimeError|unreachable|abort`, engine/web/shell.html's filter); the console hook's checks (a panic, a lost device, a
+  rendering error, Bevy's quit, a failed pipeline) are unchanged. Both `ctx.resume()` calls have `.catch(() => {})`. An overlay after the
+  renderer is ready reads "The game stopped: ... Reload to continue."; before it, "Cannot start: ...". page-smoke row 13: after 2005
+  starts a fight, a timer's `throw`, a rejected promise and a `Script error.` ErrorEvent leave no overlay and the frames go on, and a
+  rendering error after the start shows "The game stopped: ...". On the pre-fix dist the row fails (overlay `block` at 5 s, "Cannot
+  start: ..."); on the new dist it passes. Rows 4 (nogpu), 5 (the console hook), 10 and 11 (the watchdog) keep their overlays.
+- **Gates after the three fixes** (release dist rebuilt; its new hashes are in "The release dist" above): `cargo clippy --workspace
+  --all-targets` and duel-app on wasm32 0 warnings (`drive` gets a `too_many_arguments` allow: a Bevy system's parameters); `cargo test
+  --release --workspace` 365 passed, 0 failed, 3 ignored (+ the two tests above); `draw --check --exact` 60 of 61, cine-ic-kessa-getsuga
+  at the tolerance as before; page-smoke 13/13 (row 1 at load ~5); page-log-check rows 1-9 PASS with the same counts as before (rows 7 / 8,
+  the touch scripts, equal to the frozen page with the dispatch stamps). duel-sim untouched in this pass, so replay / cvc were not rerun.

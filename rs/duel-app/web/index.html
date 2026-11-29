@@ -36,9 +36,14 @@ const caughtUp = () => new Promise(res => {
   const poll = () => Module._frames_done() >= Module._frames_submitted() ? res() : setTimeout(poll, 1);   // (wall-time poll: rAF is run.mjs's clock)
   poll();
 });
+// Before the game runs (the renderer not ready) a failure cannot start it; after, it stopped it (the final review's I3).
+let up = false;
+const running = () => { try { return up && wasm.ready(); } catch (e) { return false; } };
 function fatal(msg) {
   console.log('engine fatal: ' + msg);
-  const d = document.getElementById('fatal'); d.textContent = 'Cannot start: ' + msg; d.style.display = 'block';
+  const d = document.getElementById('fatal');
+  d.textContent = running() ? 'The game stopped: ' + msg + '. Reload to continue.' : 'Cannot start: ' + msg;
+  d.style.display = 'block';
 }
 import init, * as wasm from './index.js';
 // Sound (docs/bevy/M3B_NOTES.md §6): the frozen page's SDL3 emscripten audio device, as it is. A ScriptProcessorNode of 2048 frames,
@@ -63,19 +68,21 @@ function startAudio() {
   node.onaudioprocess = e => { if (timer !== undefined) { clearInterval(timer); timer = undefined; } pull(e.outputBuffer); };
   node.connect(ctx.destination);
   if (ctx.state === 'suspended') timer = setInterval(() => {
-    if (navigator.userActivation && navigator.userActivation.hasBeenActive) ctx.resume();
+    if (navigator.userActivation && navigator.userActivation.hasBeenActive) ctx.resume().catch(() => {});
     pull(null);
   }, BUF / ctx.sampleRate * 1000);
   for (const ev of ['keydown', 'pointerdown', 'touchend'])
-    addEventListener(ev, () => { if (ctx.state !== 'running') ctx.resume(); }, true);
+    addEventListener(ev, () => { if (ctx.state !== 'running') ctx.resume().catch(() => {}); }, true);   // (a browser may reject it)
 }
-// Anything that breaks after the start shows too, not a black or frozen canvas: errors, rejected promises, and the log lines of a
-// panic, a lost device (Bevy's `Caught DeviceLost error`), a wgpu validation or out-of-memory error (Bevy's `Caught rendering error`,
+// Anything that breaks after the start shows too, not a black or frozen canvas: the wasm's own errors and rejections (a trap, an abort:
+// engine/web/shell.html's filter; a stray error of an injected script, a ResizeObserver note or a promise some browser rejects leave the
+// running game alone, the final review's I3), and the log lines of a panic, a lost device (Bevy's `Caught DeviceLost error`), a wgpu validation or out-of-memory error (Bevy's `Caught rendering error`,
 // then `Quitting the application due to ...` as it stops rendering: bevy_render error_handler.rs) and a pipeline the renderer could not
 // build (`render: pipeline N failed`, render/mod.rs: READY then stays false).
 const benign = m => String(m).includes('Using exceptions for control flow');
-addEventListener('error', e => { if (!benign(e.message)) fatal(e.message); });
-addEventListener('unhandledrejection', e => { if (!benign(e.reason)) fatal(String(e.reason)); });
+const wasmFault = m => /RuntimeError|unreachable|abort/i.test(String(m)) && !benign(m);
+addEventListener('error', e => { if (wasmFault(e.message)) fatal(e.message); });
+addEventListener('unhandledrejection', e => { if (wasmFault(e.reason)) fatal(String(e.reason)); });
 for (const k of ['log', 'info', 'warn', 'error']) {
   const f = console[k].bind(console);
   console[k] = (...a) => { f(...a); const t = a.join(' '); if (/DeviceLost|panicked at|Caught rendering error|Quitting the application|render: pipeline/.test(t) && !t.startsWith('engine fatal')) fatal(t.replace(/%c/g, '').slice(0, 300)); };
@@ -106,6 +113,16 @@ for (const k of ['log', 'info', 'warn', 'error']) {
   Module._debug_cmd = n => wasm.debug_cmd(n);
   Module._frames_done = () => wasm.frames_done(); Module._frames_submitted = () => wasm.frames_submitted();
   Module._raf_frames = () => wasm.raf_frames();
+  up = true;
+  // the fingers' stamps (the final review's I1, bridge.rs touch_stamp): when the browser dispatched each touch pointer event, as SDL
+  // stamps a finger event in its callback (platform.c:46). Capture on the window runs before winit's listeners on the canvas; a
+  // pointermove counts as many events as winit makes of it (its coalesced events where the browser has them, web_sys/event.rs).
+  const cv = document.getElementById('bevy'), coalesced = 'getCoalescedEvents' in PointerEvent.prototype;
+  [['pointerdown', 0], ['pointermove', 1], ['pointerup', 2], ['pointercancel', 3]].forEach(([ev, ph]) => addEventListener(ev, e => {
+    if (e.pointerType !== 'touch' || e.target !== cv) return;
+    const t = performance.now(), n = ph === 1 && coalesced ? e.getCoalescedEvents().length : 1;
+    for (let i = 0; i < n; i++) wasm.touch_stamp(e.pointerId, ph, t);
+  }, true));
   for (const [n, t] of early.splice(0)) wasm.debug_cmd_at(n, t);   // (each applies at its arrival frame under ?stills)
   startAudio();
   // one count per browser frame, from here on (not during the download and compile: under run.mjs --fixed-dt a rAF user moves the

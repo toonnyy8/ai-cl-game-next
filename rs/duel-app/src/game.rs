@@ -247,6 +247,21 @@ impl Game {
         self.clock.stamp_ns(now_ms)
     }
 
+    /// A `TouchInput` read in the update at UPDATE_MS: stamped when the browser dispatched it (`bridge::take_touch_stamp`), else at the
+    /// update (natively, or an event the page's listener missed).
+    pub fn page_touch(&mut self, id: u64, ph: duel_look::touch::Phase, x: f32, y: f32, css: (f64, f64), update_ms: f64) {
+        let t = crate::bridge::take_touch_stamp(id, ph).unwrap_or(update_ms);
+        self.touch(id, ph, x, y, css, t);
+    }
+
+    /// platform.c's FOCUS_LOST (also its WINDOW_HIDDEN / WINDOW_MINIMIZED) at the page time NOW_MS: every key released, the touch slots
+    /// cleared, FOCUS-LOST-P for the next frame (FLOW-UPDATE opens the pause).
+    pub fn focus_lost(&mut self, now_ms: f64) {
+        self.kb.deck.keys.lose_focus();
+        let ns = self.stamp_ns(now_ms);
+        self.kb.deck.fingers.focus_lost(ns);
+    }
+
     /// A touch pointer event at the page time NOW_MS (`Keyboard::touch`, stamped by `stamp_ns`).
     pub fn touch(&mut self, id: u64, ph: duel_look::touch::Phase, x: f32, y: f32, css: (f64, f64), now_ms: f64) {
         let ns = self.stamp_ns(now_ms);

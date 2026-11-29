@@ -170,5 +170,23 @@ echo "  $(grep -m1 '^page: first frame' "$tmp/plain.log"); frames done 3 s / 6 s
 row "the default page: the title, one frame at the first ready update, then a fight" $?
 fi
 
+if want 13; then
+# 13. a stray error leaves the running game alone (the final review's I3): after 2005 starts a fight, a `throw` from an injected
+# script's timer, a rejected promise and a `Script error.` ErrorEvent (an in-app browser's script) show no overlay and the frames go on
+# (run.mjs exits 1 on the throw and the rejection it reports: both are checked as seen); a failure after the start is worded as a stop
+# ("The game stopped: ... Reload to continue."; before the start "Cannot start", rows 10 / 11)
+cat > "$tmp/stray.json" <<'JSON'
+[{"at":2.0,"eval":"Module._debug_cmd(2005)"},{"at":3.0,"eval":"(setTimeout(() => { throw new Error('stray (probe)'); }, 0), Promise.reject(new Error('rejected (probe)')), dispatchEvent(new ErrorEvent('error', { message: 'Script error.' })), 'injected')"},{"at":3.5,"eval":"Module._frames_done()"},{"at":5.0,"eval":"[document.getElementById('fatal').style.display, Module._frames_done()].join('|')"},{"at":5.1,"eval":"(console.error('Caught rendering error: Validation Error (probe)'), document.getElementById('fatal').textContent)"}]
+JSON
+run stray --size 640x360 --fixed-dt 16.666667 --timeout 600 --script "$tmp/stray.json" --secs 5.3
+d35=$(grep '^\[eval\]' "$tmp/stray.log" | sed -n 3p | tr -dc 0-9); o5=$(grep '^\[eval\]' "$tmp/stray.log" | sed -n 4p)
+d5=$(echo "$o5" | sed 's/.*|//' | tr -dc 0-9)
+echo "  frames done 3.5 s / 5 s: ${d35:-?} / ${d5:-?}; overlay at 5 s: $o5; after the start: $(grep '^\[eval\]' "$tmp/stray.log" | sed -n 5p)"
+grep -q '^EXCEPTION:.*stray (probe)' "$tmp/stray.log" && grep -q '^EXCEPTION:.*rejected (probe)' "$tmp/stray.log" && grep -qx '\[eval\] "injected"' "$tmp/stray.log" \
+  && [ "$(echo "$o5" | cut -c1-9)" = '[eval] "|' ] && [ "${d5:-0}" -ge $(( ${d35:-0} + 60 )) ] && ! grep -q '^duel: stopped\|DeviceLost' "$tmp/stray.log" \
+  && grep '^\[eval\]' "$tmp/stray.log" | sed -n 5p | grep -q '^\[eval\] "The game stopped: Caught rendering error: Validation Error (probe)\. Reload to continue\."$'
+row "a stray error, a rejected promise and Script error. after the start leave the game running; a stop after the start says so" $?
+fi
+
 [ $fails = 0 ] && echo "page-smoke: all rows pass ($tmp)" || echo "page-smoke: $fails row(s) failed ($tmp)"
 exit $((fails > 0))
