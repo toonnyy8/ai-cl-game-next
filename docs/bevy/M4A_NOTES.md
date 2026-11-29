@@ -948,7 +948,7 @@ flags: `--inject-side 0` on the vs rows) once plainly and once with `--snap 40`,
 read from `llvm-cov export`. A function is named by the `fn` on the line its first region starts.
 
 **`hisagi/` and `cpu/hisagi_*.rs`: 188 functions, 125 reached, 63 never.** None is reached by the `--snap` rollouts alone. The 63, by
-file, with what checks each instead:
+file, with what else names or runs each (test names found by grep, not traced):
 - **His debug and still commands (the draw key and the page check them, not the live rows):** `hisagi/debug.rs` all 11
   (`hisagi_debug`, `switch_route`, `steal_scene_fs`, `steal_fs_line`, `awaken_now`, `set_kit_x`, `setup`, `find`, `test`, `num`,
   `probe_line`: the quiet / forms / hud / deck scenes and page-log rows 10-13; `tests/hisagi.rs` `bankai_debug_scenes`),
@@ -960,13 +960,15 @@ file, with what checks each instead:
   `hisagi_hk_style`, `hkk_step` (HISAGI-HK-STYLE: `:t0-kh-hisagi`'s arms do not name it), `hisagi_own.rs` `hb_ich`; host test: none.
   The style structs' `default` (5: `hisagi_hk.rs`, `hisagi_ih.rs`, `hisagi_own.rs`, `hisagi_range.rs` ×2) are trait impls the
   encoders never call.
-- **Shikai mechanics no CPU and no recorded human uses:** the windmill and the leap (`hooks.rs` `kaza_start`, `kaza_tick`,
+- **Shikai mechanics no live row reaches** (so no live match throws the sickle through `throw_out` / `sickle_in`; the cause not
+  traced): the windmill and the leap (`hooks.rs` `kaza_start`, `kaza_tick`,
   `kaza_k_free_p`, `leap_tick`; `state.rs` `kaza_release_p`, `leap_speed`), the throw's helpers `throw_out`, `sickle_in`, `cur_name`,
   `tick_brain`, `scaled` (hooks.rs), `out_next`, `charge_next`, `charge_scale`, `scaled_tip` (state.rs), `chain.rs` `chain_seg`,
-  `foe_seg`, `hand_dist`; host tests: `tests/hisagi.rs` (`sickle_state_machine_pure`, `sickle_timer_on_fighters`, `windmill_ok_command`,
-  `s1_bridge_and_charge`, `s1_charge_on_fighters`, `s2_leaps`, `anchor_and_chain`) name `throw_out`, `kaza_start`, `scaled`,
+  `foe_seg`, `hand_dist`. Named in `tests/hisagi.rs` (by a grep of the names, not traced call by call; its Shikai tests are
+  `sickle_state_machine_pure`, `sickle_timer_on_fighters`, `windmill_ok_command`, `s1_bridge_and_charge`, `s1_charge_on_fighters`,
+  `s2_leaps`, `anchor_and_chain`): `throw_out`, `kaza_start`, `scaled`,
   `out_next`, `kaza_release_p`, `charge_next`, `leap_speed`, `charge_scale`, `scaled_tip`, `chain_seg` and `foe_seg`; `kaza_tick`,
-  `kaza_k_free_p`, `leap_tick`, `cur_name`, `tick_brain`, `sickle_in` and `hand_dist` have none.
+  `kaza_k_free_p`, `leap_tick`, `cur_name`, `tick_brain`, `sickle_in` and `hand_dist` are named in no test.
 - **The Bankai:** `bankai.rs` `trace_line` (§30's per-tick trace: page-log row 11's duel-hisagi-ns2), `r_push`, `r_ame_aim` (none);
   `cine.rs` `is_still` (the still commands' cinematics: the cine-hs-* scenes), `kubi_arc` (KUBIKAKE's cinematic, unplayed in any
   match: `kubikake_cine_step_events` and the cine-hs-kubikake scene).
@@ -1034,6 +1036,13 @@ Each item of M1_NOTES §10 "M4" and its M4 minors, M2_NOTES §12 "Carries to M4"
 | `kit.rs` takes `&mut Match` only for Hisagi's `:seg-fn` | done: Task 2 / 3 (the `:seg-fn` resolves through `Reg.segs`) |
 | `Params` f32 keys holding integer tokens: audit each key when its reader is ported (M1 T3; also M4) | Hisagi: his 151 `*hs-*` and 9 `*hr-*` knobs are typed fields read from the data (constraints), and every row he plays is byte-identical; no separate audit was written: carried to M4b with Yamamoto's readers |
 
+**PORTED.md's other entries owed to Hisagi (M4):** art.lisp 99 / 100 over his forms: done (Task 6: `art_lisp_reach_matches_the_art`
+takes his three forms), PORTED.md's row still says M4 (stale); art.lisp 413 (`art_lisp_j_short_k_long`): still skips him (art.rs:146),
+carried to M4b; core.lisp 203 (his Bankai's `:unscaled` is HS-TIP-NOW-P): his kit row binds it (`hisagi/mod.rs` `unscaled:
+Some(bankai::tip_now_p)`) and `hook_tables_cover_the_data` requires every data hook key bound, but the check itself is not ported;
+core.lisp 86 / 137 / 658 (his forms), 199 (his clause) and triangle.lisp 183 / 194 (his forms): `tests/kit.rs`' loops still walk
+Kenpachi's and Ichigo's kits only: not extended in M4a, carried to M4b (with Yamamoto's forms). His rows replay bit for bit meanwhile.
+
 **M2_NOTES §12, carries to M4:** Hisagi's CPU done (Task 5: five styles, `cpu-hisagi-*` / `cpu-ih-*` / `cpu-hk-*`); Yamamoto's M4b.
 CAI-NEUTRAL's finish without E and STRAT-FEATS' `:q`: done (Task 5, `core_ai::cpu_q_move` at the Lisp's with-E sites). CAI-DSWITCH:
 done and reached (§12.2: 109 / 104 calls; page-log row 13's duel-shikai-dswitch). The HARD search: reached and keyed (§5.3; R7 flipped).
@@ -1084,7 +1093,10 @@ it; no key file holds it). Tidied here: shikai.rs:223, `geo()`'s note, cl.rs / �
 | `duel-tools cvc --check $ORACLE/cvc-tag.txt` | 88 lines equal | 88 lines equal |
 | `duel-tools cvc --pairs kh,hk,hi,ih,hh --check $ORACLE/cvc-tag-h.txt` | Task 1's 193 lines | 193 lines equal |
 | `ORACLE=… cargo test --release --workspace` | 0 failed; 365 + the new; 3 ignored | **429 passed, 0 failed, 3 ignored** (M3b's 365 + 64 M4a tests) |
-| `tests/duel-rules/hisagi.lisp`'s 214 checks | ported, or in PORTED.md with a reason | **193 ported; 21 in PORTED.md, of which 1 with a reason (400: `fboundp` of removed functions) and 20 named as owed by Tasks 7 / 6 (18 looks: 786-930, the drawn reaches, lashes, waves, let-outs, grips, reels; 2 HUD: 1007, 1110) that those tasks did not port.** Their reasons are stale: not ported, and not written up. The looks they read are drawn bit for bit in the strips / battle scenes, but no host check runs them. For the lead (M4b, or a ruling) |
+| `tests/duel-rules/hisagi.lisp`'s 214 checks | ported, or in PORTED.md with a reason | **193 ported; 21 in PORTED.md, of which 1 with a reason (400: `fboundp` of removed functions) and 20 named as owed by Tasks 7 / 6 (18 looks: 786-930, the drawn reaches, lashes, waves, let-outs, grips, reels; 2 HUD: 1007, 1110) that those tasks did not port.** Their reasons are stale: not ported, and not written up (checked over all of `rs/`, in-source `#[cfg(test)]` modules included: the
+nearest are `hud/hisagi.rs` `tags_and_deck_follow_his_state`, HS-HUD-TAG's strings but not LHUD-TAG-KIN / LHUD-SEALS, and
+`draw/hisagi/mod.rs` `clip_keyed_tables_resolve`, his tables' keys but not the lash masks, reaches, reels or grips). The looks they
+read are drawn bit for bit in the strips / battle scenes, but no host check runs them. For the lead (M4b, or a ruling) |
 | `duel-tools draw --check --exact` on all 95 scenes | 94 `--exact`, cine-ic-kessa-getsuga at 2.05e-7; 0 allocations | 95 OK: 94 `--exact` (largest error 0 in every array), cine-ic-kessa-getsuga fxa 2.05e-7; sound bit for bit; `allocs 0` and `draw_frame allocs 0` in all 95 |
 | `tools/port/page-smoke.sh` | 15/15 (rows 14-15 added by Task 10), the startup heap under 113.3 MB | **15/15** at load 8-10 (row 1: 1,007 frames done at virtual 16.9 s; every run.mjs call under `--max-heap 113.3`; startup heap 109.8 MB in this session's runs) |
 | `tools/port/page-log-check.sh` | rows 1-13 PASS | **rows 1-13 PASS** at load 13-23; LOG-MSG counts equal per row (row 10: 126, 118 probe; row 11: 82 / 24; row 12: 6; row 13: 202 / 4), as §10.5 |
