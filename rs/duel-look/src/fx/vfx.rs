@@ -163,7 +163,7 @@ pub fn vfx_aura(c: &mut Ctx, x: f32, y: f32, z: f32, height: f32, kind: &str, dt
         }
         // (a kit's aura function: draw/fighter.rs's dispatch calls it with the fighters it reads, never this one)
         "ICHIGO-AURA-BASE" | "ICHIGO-AURA-KESSA" => return Some("a kit aura function outside DRAW-AURA"),
-        _ => return Some("a Yamamoto / Hisagi aura (vfx.lisp VFX-AURA :hellfire / :garb, a kit's aura function: M4)"),
+        _ => return Some("a Yamamoto aura (vfx.lisp VFX-AURA :hellfire / :garb, a kit's aura function: M4b)"),
     }
     None
 }
