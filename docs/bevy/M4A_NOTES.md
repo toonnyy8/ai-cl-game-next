@@ -381,6 +381,10 @@ on a stand-in kit row of the match's table; 84, REGISTER-KIT's roster check, nee
 `form_change_clears_the_chain` (Review Focus 1), `kubikake_cine_step_events`, `bankai_cinematics`, `bankai_debug_scenes` (83010's / 83012's probe lines equal to
 `quiet-83010.log` / `quiet-83012.log`), `hisagi_bench_allocs`.
 
+Not host-tested: the mid-scene probe lines of `hud-hs.log` (test 10 at t 539, test 12 at t 599) and `forms-hisagi.log` (test 10 at
+t 79, test 12 at t 159), which carry the earlier scenes' state (a stale `d`, `k 6`); only quiet-83010's / quiet-83012's t 0 lines are
+compared. The lead carries them to Task 7's merged gate (`draw --check --log` of those scenes).
+
 `form_change_clears_the_chain`'s oracle is the frozen Lisp itself: `rs/duel-sim/tests/fixtures/hisagi-oracle.lisp` loads
 `build/simgate/duel.fas` (prelude.lisp's SG-INIT), runs six cases through HISAGI-DEBUG, AWAKEN!, RESET-ROUND and SIM-STEP-LEAN, and prints
 every HSS slot and HS-HASH's string; the port prints the same 13 lines. What the Lisp keeps across a change is DIVERGENCES §1's new row.

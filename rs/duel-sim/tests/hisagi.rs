@@ -1642,12 +1642,14 @@ fn form_change_clears_the_chain() {
     snap(&mm, "b0");
     steps(&mut mm, &mut s, 2);
     snap(&mm, "b1");
+    let after_bind_start = mm.clone();
     dbg(&mut mm, &mut s, 83014);
     dirty(&mut mm);
     hs(&mut mm, p1).bound = true;
     snap(&mm, "c0");
     steps(&mut mm, &mut s, 120);
     snap(&mm, "c1");
+    let after_bind_end = mm.clone();
     dbg(&mut mm, &mut s, 83000);
     dirty(&mut mm);
     duel_sim::round::reset_round(&mut mm, p1, p2);
@@ -1662,12 +1664,14 @@ fn form_change_clears_the_chain() {
     snap(&mm, "e1");
     steps(&mut mm, &mut s, 2);
     snap(&mm, "e2");
+    let after_armed_reset = mm.clone();
     dbg(&mut mm, &mut s, 83012);
     dirty(&mut mm);
     duel_sim::round::reset_round(&mut mm, p1, p2);
     snap(&mm, "f1");
     steps(&mut mm, &mut s, 2);
     snap(&mm, "f2");
+    let after_bind_reset = mm.clone();
     assert_eq!(mm.unported, None);
     for (g, w) in got.iter().zip(want) {
         assert_eq!(g, w);
@@ -1679,6 +1683,13 @@ fn form_change_clears_the_chain() {
     assert!(a.state == fresh.state && a.kin == fresh.kin && a.gather == fresh.gather && a.route_tip == fresh.route_tip && a.bound == fresh.bound);
     let kept = (a.out_t, a.ret_t, a.anchored, a.charge, a.kstr, a.kz_let, a.leapt, a.zan, a.zan_pend, a.throw_n); // (DIVERGENCES §1)
     assert_eq!(kept, (3, 2, true, 7, true, true, true, 100, true, 4));
+    // the bind's start / end and the resets in the Bankai: the slots HS-BK-TICK clears are the fresh ones, the bind flag carried
+    for (tag, mmx, bound) in [("b1", &after_bind_start, true), ("c1", &after_bind_end, true), ("e2", &after_armed_reset, true), ("f2", &after_bind_reset, true)] {
+        let x = hs_ref(mmx, mmx.p1);
+        assert!(x.state == fresh.state && x.kin == fresh.kin && x.gather == fresh.gather && x.route_tip == fresh.route_tip, "{tag}");
+        assert!(x.bound == bound && x.bind_arm == fresh.bind_arm && x.unbind == fresh.unbind, "{tag}");
+        assert_eq!(mmx.fighter.get(mmx.p1).unwrap().form, Form::BankaiBind, "{tag}");
+    }
     let r = hs_ref(&after_reset, after_reset.p1); // HS-RESET, then his Shikai ticks
     assert!(r.state == fresh.state && r.out_t == 0 && r.ret_t == 0 && !r.anchored && r.charge == 0 && !r.kstr && !r.leapt && !r.kaza);
     assert!(r.zan == 0 && !r.zan_pend && !r.gather && !r.kin);
