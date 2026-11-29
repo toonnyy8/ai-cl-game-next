@@ -328,3 +328,69 @@ pass on the 28: met.
   rest of 83000-83999 is Task 4's / M5's. (Fix round 1, the lead's ruling.)
 - HS-KAZA-TICK's `(decf (anim-time an) 1/60)` (a hold frozen while a catch holds the K) has no look event; the windmill is dormant
   under the core system (no L press), so no trace or scene reaches it.
+
+## 4. The Bankai, his cinematics' step events, his debug range (Task 4)
+
+### 4.1 What is ported
+
+- `rs/duel-sim/src/hisagi/bankai.rs` (hisagi.lisp 1077-1328): HS-DIST-MULT, HS-STEP-LENGTH / HS-STEP-DIST, HS-BIND-EVEN / HS-BIND-CLASH /
+  HS-BK-CLASH, HS-BIND-START! / -END!, HS-DMG-BASE / HS-DMG-MULT, HS-SP-GAIN-MULT, HS-TIP-NOW-P, HS-BK-HIT, HS-R-LINK-MOVE, HS-BK-TICK
+  (with HS-TRACE-LINE, `Match.hs_trace` = `*hs-trace*`), and the moves' hooks HS-R-PUSH, HS-R-WA-PUSH, HS-R-TATAKI-PUSH, HS-R-J3-PUSH,
+  HS-B-YOSE, HS-B-HOOK, HS-B-DRAG, HS-R-AME-AIM (KUSARI-AME's :tick) and the :seg-fns HS-R-LINK-SEG, HS-B-HOOK-SEG. `REG`'s ranged table
+  (`*hs-r-hooks*`) and bind table (`*hs-bk-hooks*`) hold them; Task 3's `bankai_stubs` are gone. HS-BIND-CLASH reads the opponent's HSS
+  without attaching one (`(hss o)`: an attached HSS would show in his B line). HS-DMG-BASE reads the window's first volume:
+  `combat::Hw.vol` (HITWIN-VOLS' first) is new.
+- `hisagi/cine.rs`: `HsCine` has his nine DEFCINEs (HS-AWAKEN-CINE 168 / 150, KARE, KOSA 150 / 130, KOSHU 180 / 150, KUBIKAKE 150 / 125,
+  RAIDEN, KARI, KAGI-GARI 150 / 128, KUSARI-AME 150 / 128) and the step events that write sim state: KOSA's and KUSARI-AME's staging
+  (7.0 m); KOSHU's staging (0.75 m), the victim faced 3.0 m off, its haul f8-29 (`(when step-p …)`: FACE-EACH-OTHER V A at HS-KG-HAUL-D)
+  and f30's HS-ROUND behind him; KUBIKAKE's staging (3.4 m), the heave f58-81 (HS-KUBI-ARC: the victim's x, z and y) and f100's
+  FACE-EACH-OTHER (no kit plays 首掛: Shikai's `:kikon-cines` lists 刈れ / 刈 / 綴雷電); KAGI-GARI's staging (1.4 m), the victim faced
+  4.5 m off and its haul f32-50. The awakening has no sim event (its AT / DURING forms are the model's body and weapon, clips, shots,
+  the grade, sounds). No DURING form of the nine writes sim state, so `cine::draw` has nothing of his and DIVERGENCES §1's DURING row
+  is unchanged.
+- `hisagi/debug.rs` (HISAGI-DEBUG): every HISAGI-TEST k 0-99 (10-18, 22-24, 30, 31, 40-48, 50-99 new; any other k the probe lines only:
+  20, 21, 25-29, 32-39, 49 log just the two lines, as 83020 / 83021 in the frozen build; `*hs-trace*` off at every test's start),
+  83300+k / 83400+k (the ranged kit's dealt / taken x: `(find-kit :hisagi :bankai)` only, as the Lisp), the switch routes 83550-83559 and
+  83590-83799 (the Lisp's `(< c 83800)` branch below 83600: `(mod (- c 83600) 100)`; 83500-83549 / 83560-83589 are hisagi-stills.lisp's
+  narrower strip ranges, looks), 83815 / 83816 (STEAL-SCENE-FS! / STEAL-FS-LINE, core-sim.lisp, ported here), and the fallback
+  `duel hisagi: no debug command N`. Still `unported!`: 83800-83810 (HISAGI-RANGE-SCENE, cpu-hisagi-range.lisp: Task 5), 83811-83814
+  (PRACTICE: M5) and hisagi-stills.lisp's still ranges (83901-83904, 83910-83978, 83980-83998: looks).
+- `debug.rs` 74904 (ICHIGO-DEBUG: P1's two NS3 clones): trial-sp-costs' WAVE clone replay sends it after Hisagi's rows (step 21790);
+  ported as Ichigo's function beside 74007.
+- Generic: TIME-UP calls BIND-RESOLVE! on P1 (`gauges::bind_resolve`), FIGHTER-SYSTEM calls `(unless *cine* (bind-step! a :release))`
+  before the guard lock; both are no-ops for every live kit (no form's data names a :bind hook, the frozen Bankai's included: §28.4
+  removed §17's bookkeeping), and the Hisagi guard in flow.rs with its `bind-resolve!` stop is gone. `no_kit_arm_in_generic_modules`'
+  ALLOWED loses the time-up line and the `"HS-TICK"` stub line (14 → 12). `flow::stub_tick` keeps YAMA-TICK only; `replay-gate.sh
+  --stubbed` is `--stub YAMA-TICK --mask 'yss-'`.
+
+### 4.2 The gate (Step 4)
+
+`tools/port/replay-gate.sh` (default set: M1's 22 + the 15 cvc + the 5 cvctag-h + trial-sp-kits-kenpachi / -ichigo / -hisagi,
+trial-sp-costs, trial-sp-xch-r4): **47 OK**; `--snap`: **47 OK**; `--wasm`: **47 OK**. No row needs `--allow-unported`. The old gates:
+`--live` 20 OK; `duel-tools cvc --check cvc-tag.txt` 88 lines equal. `duel-tools` `hisagi_bench_allocs`: 0 allocations in the battle
+steps of cvc-hk-s1 (24,480), cvc-hh-s1 (22,920) and cvc-hi-s1 (20,040) under the brainless `--bench` driver.
+
+### 4.3 Host checks
+
+`tests/hisagi.rs` (34 tests) now holds 193 of hisagi.lisp's 214 checks: the Bankai's 83 (`bankai_kits`, `bankai_moves`, `bind_even_pure`,
+`bankai_switch_on_stand_ins`, `bankai_pointer_and_as`, `bankai_dead_zones_and_annulus`, `bankai_tip`, `bankai_links_and_volumes`,
+`bankai_r_cancel`, `bankai_step_length`, `bankai_kin`, which also completes 1049 / 1051's HS-DMG-MULT halves). Not here: 18 checks of
+drawn reaches, lashes, let-outs, grips, reels and clip marks (Task 7), 1007 / 1110 (the HUD's labels and tags: Task 6) and 400 (`fboundp`
+of functions the Lisp removed). sim.lisp's test binder kit: 21 of its 22 checks in `tests/fighter.rs` `test_binder_kit` (its hooks put
+on a stand-in kit row of the match's table; 84, REGISTER-KIT's roster check, needs a test kit in the data). Also not Lisp checks:
+`form_change_clears_the_chain` (Review Focus 1), `bankai_cinematics`, `bankai_debug_scenes` (83010's / 83012's probe lines equal to
+`quiet-83010.log` / `quiet-83012.log`), `hisagi_bench_allocs`.
+
+`form_change_clears_the_chain`'s oracle is the frozen Lisp itself: `build/fc/fc.lisp` (scratch, not committed) loads
+`build/simgate/duel.fas` (prelude.lisp's SG-INIT), runs six cases through HISAGI-DEBUG, AWAKEN!, RESET-ROUND and SIM-STEP-LEAN, and prints
+every HSS slot and HS-HASH's string; the port prints the same 13 lines. What the Lisp keeps across a change is DIVERGENCES §1's new row.
+
+### 4.4 Deviations
+
+- **HISAGI-ACC-LINE is not ported.** It prints the gate's PACE counters (`*pacing*`), which no port keeps (gate.rs: the gate's log
+  rows, the cups and Ichigo's lines are not ported either); no key file holds a `duel hisagi seed` line, so nothing can check it.
+  PACE stays `// pace:` comments.
+- Debug 74904 (Ichigo's) is ported: trial-sp-costs needs it to be OK whole.
+- The new Bankai checks were written after the port (the traces drove it: the first run of his 25 rows after the hooks and cinematics
+  were in gave 19 OK, 5 stopping at TIME-UP's `bind-resolve!` (cvc-kh-s3, cvc-ih-s2, cvc-hi-s3, cvctag-hi, cvctag-ih: time-ups) and
+  trial-sp-costs at 74904); the RED is the test file against the base tree (`bankai` module missing: it does not compile).

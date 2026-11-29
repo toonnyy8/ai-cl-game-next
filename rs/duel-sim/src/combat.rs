@@ -187,6 +187,8 @@ pub struct Hw {
     pub steal: Option<i64>,
     /// HITWIN-MIN: the window's :min-reach dead zone as written (Hisagi's :hit / :dmg-mult hooks read it, §29.8).
     pub min: Option<f32>,
+    /// HITWIN-VOLS' first volume, None without one (Hisagi's Bankai :dmg-mult hook reads its edge: HS-DMG-BASE).
+    pub vol: Option<[f32; 6]>,
     flags: u16,
 }
 
@@ -210,6 +212,7 @@ fn hw_of_runtime(w: &HitWin) -> Hw {
         }),
         steal: w.steal,
         min: w.min,
+        vol: w.vols.first().copied(),
         flags: flag_bits(w.flags.iter().map(|s: &Sym| s.0)),
     }
 }
@@ -229,6 +232,7 @@ pub fn hw_of(m: &Match, hw: HwRef) -> Hw {
                 guard: w.guard.map(|g| g as f32),
                 steal: w.steal.map(i64::from),
                 min: w.min,
+                vol: w.vols.first().copied(),
                 flags: flag_bits(w.flags.iter().map(String::as_str)),
             }
         }
@@ -243,6 +247,7 @@ pub fn hw_of(m: &Match, hw: HwRef) -> Hw {
             guard: None,
             steal: None,
             min: None,
+            vol: None,
             flags: 0,
         },
         HwRef::Hazard(h) => hw_of_runtime(m.hazard_of(h).expect("a pending hazard").hw.as_ref().expect("a hit hazard's window")),

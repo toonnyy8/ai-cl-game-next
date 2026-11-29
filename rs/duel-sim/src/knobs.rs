@@ -583,6 +583,30 @@ knobs! {
     hs_kazas: Names,
     hs_leaps: Names,
     hs_kari_cuts: Rows, // hisagi-cine.lisp (刈's flash-step cuts: frame, side, distance, clip, its start frame)
+    // hisagi.lisp: the Bankai's (M4a Task 4)
+    hs_r_tip: f32,
+    hs_r_tip_mult: f32,
+    hs_r_tip_sp_mult: f32,
+    hs_r_spread_sp_mult: f32,
+    hs_r_spread_moves: Names,
+    hs_b_close: f32,
+    hs_b_close_mult: f32,
+    hs_bind_even: f32,
+    hs_b_pull_to: f32,
+    hs_b_hook_reach: f32,
+    hs_kubi_yank: f32,
+    hs_kubi_yank_frames: i64,
+    hs_saharai_hit: f32,
+    hs_saharai_frames: i64,
+    hs_r_wa_push: f32,
+    hs_r_tataki_push: f32,
+    hs_r_j3_push: f32,
+    hs_ame_aim: i64,
+    hs_r_gather_swap: Pairs,
+    hs_step_min: f32,
+    hs_r_k_reach: f32,
+    hs_r_j_reach: f32,
+    hs_r_link_reach: f32,
 }
 
 /// An integer knob that may be the keyword :DASH instead (`*core-kikon-confirm-touch*`): None = :DASH.
@@ -738,6 +762,10 @@ impl Pairs {
     /// `(member (list a b) pairs :test #'equal)`.
     pub fn has(&self, a: &str, b: &str) -> bool {
         self.0.iter().any(|(x, y)| x.eq_ignore_ascii_case(a) && y.eq_ignore_ascii_case(b))
+    }
+    /// `(cdr (assoc a alist))` of a dotted-pair alist (`*hs-r-gather-swap*` `((:hs-r-j2 . :hs-r-j2s))`, the data's `[a, b]` rows).
+    pub fn assoc(&self, a: &str) -> Option<&str> {
+        self.0.iter().find(|(x, _)| x.eq_ignore_ascii_case(a)).map(|(_, y)| y.as_str())
     }
 }
 
