@@ -807,9 +807,14 @@ after a 300-frame warm-up from there: 0 allocations, both in the Bankai all 600 
 - `duel-tools draw --check --exact` over the 95 old scenes: 94 exact, cine-ic-kessa-getsuga at 3.73e-9 (frame 110 fxa, as before).
 - `cargo clippy --workspace --all-targets` (also `--release`; duel-app / -look / -sim / -data on wasm32 with build-web.sh's RUSTFLAGS): 0.
 - `ORACLE=… cargo test --release --workspace --no-fail-fast`: 460 passed, 1 failed (below), 3 ignored.
-- **duel-app `tests/game.rs` `unported_surfaces_on_page` fails** (Kenpachi vs Yamamoto never stops in 3600 frames): its premise, a pick
-  the port has not got, is gone with his draw, as M4A_NOTES §8.4 foresaw (it named Yamamoto as the last such pick). For the lead /
-  Task 8 (the page lane): retire it or point it at a PRACTICE path.
+- The startup heap (M4b-R2): `tools/port/build-web.sh duel-app dist/rs-m4b-t6 release`, then `tools/port/page-smoke.sh dist/rs-m4b-t6`:
+  15/15 under the 116.6 MB gate; row 1's last `perf:` line `wasm memory 113.1 MB` (Task 5's lane: 112.6 MB; +0.5 MB, his look
+  tables and proportions).
+- **Two red checks, one cause: an unported Yamamoto pick no longer stops the page.** duel-app `tests/game.rs`
+  `unported_surfaces_on_page` (Kenpachi vs Yamamoto never stops in 3600 frames) and `tools/port/page-log-check.sh` row 2
+  (`?p2=yamamoto: stopped once with its reason`) both used Yamamoto as the pick the port had not got (M4A_NOTES §7.6 / §8.4); with his
+  draw ported nothing stops (his cinematics' looks, Task 7's, are no-ops, not stops). For the lead / Task 8 (the page lane): retire both
+  or point them at a PRACTICE path. page-log-check's other 12 rows pass (dist/rs-m4b-t6, the frozen dist of build/oracle).
 - Not ported, unreachable by any keyed path: yama-vfx.lisp's wrappers no live code calls (VFX-BLADE-EMBERS, -FIREBALL, -FIRE-CONE,
   -KYOKU-SLIT, -NISHI, -PARRY-UP, -GARB-FLARE, -SKELETON-DUST, -NADEGIRI); their stamps (17-22, 27, 29) and the old line cuts (:enjo
   :kyoku :south :kyokko, only debug 2328's consing rows, not ported) are ported but unkeyed. VFX-TENCHI-SLASH (UI) is Task 7's.
