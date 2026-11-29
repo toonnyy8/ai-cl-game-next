@@ -1093,7 +1093,7 @@ it; no key file holds it). Tidied here: shikai.rs:223, `geo()`'s note, cl.rs / �
 | `duel-tools cvc --check $ORACLE/cvc-tag.txt` | 88 lines equal | 88 lines equal |
 | `duel-tools cvc --pairs kh,hk,hi,ih,hh --check $ORACLE/cvc-tag-h.txt` | Task 1's 193 lines | 193 lines equal |
 | `ORACLE=… cargo test --release --workspace` | 0 failed; 365 + the new; 3 ignored | **429 passed, 0 failed, 3 ignored** (M3b's 365 + 64 M4a tests) |
-| `tests/duel-rules/hisagi.lisp`'s 214 checks | ported, or in PORTED.md with a reason | **193 ported; 21 in PORTED.md, of which 1 with a reason (400: `fboundp` of removed functions) and 20 named as owed by Tasks 7 / 6 (18 looks: 786-930, the drawn reaches, lashes, waves, let-outs, grips, reels; 2 HUD: 1007, 1110) that those tasks did not port.** Their reasons are stale: not ported, and not written up (checked over all of `rs/`, in-source `#[cfg(test)]` modules included: the
+| `tests/duel-rules/hisagi.lisp`'s 214 checks | ported, or in PORTED.md with a reason | **213 ported since Task 12b (below); at Task 12's close 193 ported; 21 in PORTED.md, of which 1 with a reason (400: `fboundp` of removed functions) and 20 named as owed by Tasks 7 / 6 (18 looks: 786-930, the drawn reaches, lashes, waves, let-outs, grips, reels; 2 HUD: 1007, 1110) that those tasks did not port.** Their reasons are stale: not ported, and not written up (checked over all of `rs/`, in-source `#[cfg(test)]` modules included: the
 nearest are `hud/hisagi.rs` `tags_and_deck_follow_his_state`, HS-HUD-TAG's strings but not LHUD-TAG-KIN / LHUD-SEALS, and
 `draw/hisagi/mod.rs` `clip_keyed_tables_resolve`, his tables' keys but not the lash masks, reaches, reels or grips). The looks they
 read are drawn bit for bit in the strips / battle scenes, but no host check runs them. For the lead (M4b, or a ruling) |
@@ -1101,6 +1101,15 @@ read are drawn bit for bit in the strips / battle scenes, but no host check runs
 | `tools/port/page-smoke.sh` | 15/15 (rows 14-15 added by Task 10), the startup heap under 113.3 MB | **15/15** at load 8-10 (row 1: 1,007 frames done at virtual 16.9 s; every run.mjs call under `--max-heap 113.3`; startup heap 109.8 MB in this session's runs) |
 | `tools/port/page-log-check.sh` | rows 1-13 PASS | **rows 1-13 PASS** at load 13-23; LOG-MSG counts equal per row (row 10: 126, 118 probe; row 11: 82 / 24; row 12: 6; row 13: 202 / 4), as §10.5 |
 | `stills.py --twice` | 109 of 109 byte-identical; under 0.98 only `menus` select-2 | Task 11's rerun on 11ece549's dist (§11; Task 11 changed no Rust or page file, and this tree's code differs from it only by comments): 109 of 109 byte-identical over two renders, only `menus` select-2 (0.9645, Yamamoto) under 0.98 |
+
+Task 12b (2026-11-29, branch bevy-m4a-t12b): the 20 owed hisagi.lisp checks are ported, so its row reads **213 of 214 ported**, 400 the one
+left with its reason. `rs/duel-look/tests/art.rs` `hisagi_lisp_drawn_reach` (786, 795, 809, 817, 830: the waves, J2's crossing
+crescents, the J / SA copies' S, length and lash arcs, the BK moves' drawn ends within 0.15 m of 47 hit windows' far edges and the first
+window's `*hs-strike-reach*`), `hisagi_lisp_bind_clips` (836, 839, 846, 851, 866, 875, 888, 899, 903, 907, 909: the stand-ins, the
+bind's clips on their frames, the reels, wraps, grips, sweeps and chain strikes) and `hisagi_lisp_k_string_clips` (923, 930: K1 NAGI on
+its x1.0 / x1.6 arc, K2 / K2J / K3 / AS1 on the victim's path); `rs/duel-look/src/hud/hisagi.rs` `hisagi_lisp_bunshin_labels` (1007),
+`hisagi_lisp_lhud_tag_kin` (1110). Like the Lisp, they read hisagi-art.lisp's raw tables (off tuning.json) and the test's own LASH-END
+(ported), no FK. The only non-test change: draw/ichigo.rs `BUNSHIN` `pub(crate)`.
 
 Counts that differ from the plan: page-smoke has 15 rows (row 14 the scrolled-out canvas, M4a-R11; row 15 the hidden-page latch, Task
 10's fix round), not 14; the startup-heap gate is 113.3 MB (M4a-R2); the HARD search is keyed (R7 flipped), not carried.

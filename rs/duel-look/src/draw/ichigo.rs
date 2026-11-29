@@ -720,7 +720,7 @@ pub fn flare_look(c: &mut Ctx, w: &HzBodies, m: &Match, hz: &duel_sim::component
 // ---------------------------------------------------------------- the HUD bits (ichigo.lisp: KESSA's clones on the plate and the deck)
 
 /// ICHIGO-HUD-TAG's labels (ichigo.lisp `*ic-bunshin-labels*`).
-const BUNSHIN: [&str; 4] = ["BUNSHIN x0", "BUNSHIN x1", "BUNSHIN x2", "BUNSHIN x3"];
+pub(crate) const BUNSHIN: [&str; 4] = ["BUNSHIN x0", "BUNSHIN x1", "BUNSHIN x2", "BUNSHIN x3"];
 
 /// port: ichigo.lisp ICHIGO-HUD-TAG's count: E's live clones (CLONE-COUNT without its list).
 pub fn clones_live(m: &Match, e: Entity) -> usize {
