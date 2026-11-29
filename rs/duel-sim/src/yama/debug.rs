@@ -1,21 +1,27 @@
-//! port: duel/lisp/yama.lisp YAMA-DEBUG (87000-87999, docs/duel/DUEL_GAMEPLAY.md "Debug commands"): Task 2's sim scenes — 87000+k
-//! human P1 Yamamoto vs an idle Kenpachi k / 10 m apart, 87200+n vs Ichigo (n 0) / Hisagi, 87301-87303 P1's pointer, 87400 / 87401 his
-//! NS / J1, 87410-87419 and 87460-87479 a Shikai / 爆炎 segment on its own (CORE-START!), 87490 P2 moved 3 m to P1's right, 87500+h his
-//! heat, 87700+r / 87800+r P1's / P2's Reishi, 87900 the probe line, 87901 the phone's deck setting. The Bankai's, the looks' and the
-//! cinematics' commands (87420-87459, 87480-87487, 87601-87699, 87910-87999) stop `unported!` until Tasks 3, 6 and 7 port them; any
-//! other number logs "no debug command", as the Lisp. Every command ends with the probe line.
+//! port: duel/lisp/yama.lisp YAMA-DEBUG (87000-87999, docs/duel/DUEL_GAMEPLAY.md "Debug commands"): 87000+k human P1 Yamamoto vs an
+//! idle Kenpachi k / 10 m apart, 87200+n vs Ichigo (n 0) / Hisagi, 87301-87303 P1's pointer, 87400 / 87401 his NS / J1, 87410-87419
+//! and 87460-87479 a Shikai / 爆炎 segment on its own (CORE-START!), the Bankai's 87420-87436 / 87438 (a segment, an AS segment, 南's SA
+//! on its own), 87437 (an :armored event), 87440 (the awakening), 87441-87443 (a mark), 87445 (marks and garb cleared), 87446 (the
+//! Bankai at once), 87447 (the `duel yamamoto switch` line), 87456 / 87457 (西's garb level), 87450-87452 / 87482-87487 (a Kikon
+//! cinematic from frame 0: YAMA-CINE-AT), 87601-87699 / 87910-87999 (the running cinematic held), 87490 P2 moved 3 m to P1's right,
+//! 87500+h his heat, 87700+r / 87800+r P1's / P2's Reishi, 87900 the probe line, 87901 the phone's deck setting. The looks' own
+//! commands (87448 / 87449's consing lines, 87480's camera, 87481's footprints) stop `unported!` until Tasks 6-7 port them; any other
+//! number logs "no debug command", as the Lisp. Every command ends with the probe line.
 use super::fire::live_hz;
 use super::state::ys;
 use crate::cl::fmt_fixed_f32 as f2;
-use crate::components::{Button, Character, HazardKind};
+use super::cine::YaCine;
+use crate::cine::CineName;
+use crate::components::{Button, Character, Form, HazardKind};
 use crate::cpu::Search;
 use crate::debug::{ensure_battle, force_cmd, full_gauges, place};
 use crate::fighter::{fighter, id_of, kit_of};
+use crate::look::{Event, LookEvent};
 use crate::state::Match;
 
 /// The command's scene, then the probe line.
 pub fn yama_debug(m: &mut Match, s: &mut Search, c: i64) {
-    let unp = |m: &mut Match| -> () { crate::unported!(m, Box::leak(format!("debug {c}").into_boxed_str())) };
+    let unp = |m: &mut Match| crate::unported!(m, Box::leak(format!("debug {c}").into_boxed_str()));
     let p1 = m.p1;
     match c {
         87000..=87199 => scene(m, s, Character::Kenpachi, (c - 87000) as f32 / 10.0),
@@ -46,7 +52,55 @@ pub fn yama_debug(m: &mut Match, s: &mut Search, c: i64) {
             q[0] += 3.0 * libm::cosf(yaw);
             q[2] -= 3.0 * libm::sinf(yaw);
         }
-        87420..=87443 | 87445..=87452 | 87456 | 87457 | 87480..=87487 | 87601..=87699 | 87910..=87999 => unp(m),
+        87420..=87436 => {
+            let n = if c < 87430 {
+                ["ya-e-n1a", "ya-e-n1b", "ya-e-n1c", "ya-e-n2a", "ya-e-n2b", "ya-e-n2c", "ya-e-n3a", "ya-e-n3b", "ya-e-n3c", "ya-e-as4"][(c - 87420) as usize]
+            } else {
+                ["ya-e-as1", "ya-e-as2", "ya-e-as2b", "ya-e-as3", "ya-e-as3b", "ya-e-as3c", "ya-e-as4"][(c - 87430) as usize]
+            };
+            // (KM: P1's kit's move, else the plain one: no error)
+            let x = crate::kit::kit_move(m.data, kit_of(m, p1), n).or_else(|| crate::kit::find_move(m.data, n)).expect("his move");
+            let id = id_of(m, x);
+            crate::core_sim::core_start(m, p1, id, Some(Button::Quick));
+        }
+        87437 => {
+            // (西's armour look, L9: an event only)
+            let p = crate::fighter::pos_of(m, p1);
+            m.emit(Event::Armored { def: p1, x: p[0], y: 1.2, z: p[2] });
+        }
+        87438 => {
+            let Some(x) = crate::kit::kit_move(m.data, kit_of(m, p1), "ya-e-sa3") else { return unp(m) }; // (P1 not in the Bankai: the Lisp's error)
+            let id = id_of(m, x);
+            crate::core_sim::core_start(m, p1, id, Some(Button::Quick));
+        }
+        87440 => crate::gauges::awaken(m, p1),
+        87441..=87443 => super::bankai::mark_bang(m, p1, c - 87440),
+        87445 => {
+            let y = ys(m, p1);
+            (y.marks, y.as4, y.garb) = (0, false, 0);
+        }
+        87456 | 87457 => ys(m, p1).garb = c - 87455,
+        87446 => {
+            m.gauges.get_mut(p1).expect("gauges").awakened = true;
+            crate::gauges::set_form(m, p1, Form::Bankai);
+            crate::fighter::to_idle(m, p1, 0.0);
+        }
+        87450..=87452 => cine_at(m, s, c, [YaCine::Higashi, YaCine::Nishi, YaCine::Minami][(c - 87450) as usize], Form::Bankai),
+        87482..=87487 => {
+            let k = [YaCine::Shiranui, YaCine::Ennetsu, YaCine::Nadegiri][((c - 87482) % 3) as usize];
+            cine_at(m, s, c, k, if c < 87485 { Form::Base } else { Form::Blaze });
+        }
+        87601..=87699 | 87910..=87999 => {
+            if let Some(cn) = m.cine.as_mut() {
+                cn.hold = Some(2 * (c - if c < 87700 { 87600 } else { 87810 }));
+            }
+        }
+        87447 => {
+            let open = if crate::core_sim::core_switch_open_p(m, p1) { "T" } else { "NIL" };
+            let l = format!("duel yamamoto switch t {} open {open} form {}", m.match_tick, fighter(m, p1).form);
+            m.log.push(l); // log-msg
+        }
+        87448 | 87449 | 87480 | 87481 => unp(m), // (looks: the consing lines, the top-down camera, the footprints: Tasks 6-7)
         87500..=87600 => m.gauges.get_mut(p1).expect("gauges").meter = (c - 87500) as f32,
         87701..=87799 => m.gauges.get_mut(p1).expect("gauges").reishi = (c - 87700).into(),
         87801..=87899 => {
@@ -58,6 +112,33 @@ pub fn yama_debug(m: &mut Match, s: &mut Search, c: i64) {
         _ => m.log.push(format!("duel yamamoto: no debug command {c}")), // log-msg
     }
     probe_line(m, &format!("cmd {c}"));
+}
+
+/// port: YAMA-CINE-AT — (debug C) the Kikon cinematic K from frame 0, P1 Yamamoto in FORM 3 m from an idle Kenpachi, both set down
+/// mid-stage first (CINE-STAGE); no AFTER. Nothing when K already runs in FORM (87601+ holds it).
+fn cine_at(m: &mut Match, s: &mut Search, c: i64, k: YaCine, form: Form) {
+    let p1 = m.p1;
+    if m.cine.as_ref().is_some_and(|cn| cn.name == CineName::Yama(k)) && fighter(m, p1).form == form {
+        return;
+    }
+    crate::cine::abort_cine(m);
+    m.look(LookEvent::KitProbe { who: Character::Yamamoto, code: c }); // look: (stamps-clear): the last one's stamps
+    m.cine_hold = false;
+    scene(m, s, Character::Kenpachi, 3.0);
+    let (p1, p2) = (m.p1, m.p2);
+    if fighter(m, p1).form != form {
+        m.gauges.get_mut(p1).expect("gauges").awakened = form == Form::Bankai;
+        crate::gauges::set_form(m, p1, form);
+        crate::fighter::to_idle(m, p1, 0.0);
+        if form != Form::Bankai {
+            m.look(LookEvent::ClearWords); // look: (setf *words* nil): the form's callout left out of the stills
+        }
+    }
+    if form == Form::Blaze {
+        m.gauges.get_mut(p1).expect("gauges").meter = 100.0;
+    }
+    crate::cine::cine_stage(m, p1, p2);
+    crate::cine::start_cine(m, CineName::Yama(k), p1, p2, None);
 }
 
 /// The scene of 87000+k / 87200+n: Yamamoto P1 vs C2 (both CPUs off) DIST m apart, full gauges.
@@ -77,7 +158,8 @@ pub fn probe_line(m: &mut Match, tag: &str) {
         let z = m.hazard.get(r).unwrap();
         format!("{} {} age {}", f2(z.x, 2), f2(z.z, 2), z.age)
     });
-    let y = ys(m, p1).clone();
+    let y = ys(m, p1);
+    let (marks, garb) = (y.marks, y.garb);
     let f = fighter(m, p1);
     let (g1, g2) = (m.gauges.get(p1).expect("gauges"), m.gauges.get(p2).expect("gauges"));
     let mvn = f.mv.map_or("NIL".to_string(), |id| crate::fighter::mv(m, id).name.to_uppercase());
@@ -91,9 +173,9 @@ pub fn probe_line(m: &mut Match, tag: &str) {
         f2(g1.fs, 1),
         f2(g1.meter, 1),
         g1.reishi,
-        y.marks,
+        marks,
         f2(f.charge_mult, 1),
-        y.garb,
+        garb,
         st(p2),
         g2.reishi,
         f2(f.dist, 2)

@@ -1,7 +1,8 @@
-//! port: duel/lisp/yama.lisp — Yamamoto Genryusai Shigekuni's sim side: his state YSS and pure rules (`state`), heat and 爆炎 (`heat`), his
-//! fire (`fire`), his debug scenes (`debug`), and his registration (`REG`, in `kit::REGISTRY`). The Bankai's hooks (YAMA-BK-TICK,
-//! YAMA-BK-HIT, YAMA-KIKON-N, YAMA-BANKAI-ENTER, its moves' hooks) and its cinematics' step events are Task 3's: until then they stop
-//! `unported!`. His looks (YAMA-DRAW, YAMA-POSE, the HUD bits) and his CPU are not here.
+//! port: duel/lisp/yama.lisp (and yama-cine.lisp's cinematics' step events) — Yamamoto Genryusai Shigekuni's sim side: his state YSS
+//! and pure rules (`state`), heat and 爆炎 (`heat`), his fire and 南's tower (`fire`), the Bankai's marks, garb, AS4 and reach swap
+//! (`bankai`), his eight cinematics' step events (`cine`), his debug scenes (`debug`), and his registration (`REG`, in
+//! `kit::REGISTRY`). His looks (YAMA-DRAW, YAMA-POSE, the HUD bits) and his CPU are not here.
+pub mod bankai;
 pub mod cine;
 pub mod debug;
 pub mod fire;
@@ -14,7 +15,7 @@ use crate::ecs::Entity;
 use crate::state::Match;
 use crate::kit::{Cines, Hooks, HzHooks, MoveHook, Reg};
 
-/// His forms' hook tables (yama.lisp's defkits' :hooks; 爆炎 inherits the Shikai's). The Bankai's own hooks stop `unported!` (Task 3).
+/// His forms' hook tables (yama.lisp's defkits' :hooks; 爆炎 inherits the Shikai's).
 fn form_hooks(form: &str) -> Hooks {
     let shikai = Hooks {
         tick: Some(heat::tick),
@@ -26,9 +27,9 @@ fn form_hooks(form: &str) -> Hooks {
     match form {
         "base" | "blaze" => shikai,
         "bankai" => Hooks {
-            tick: Some(|m, _| crate::unported!(m, "YAMA-BK-TICK")),
-            hit: Some(|m, _| crate::unported!(m, "YAMA-BK-HIT")),
-            kikon_n: Some(|m, _, n| crate::unported!(m, "YAMA-KIKON-N", n)),
+            tick: Some(bankai::bk_tick),
+            hit: Some(bankai::bk_hit),
+            kikon_n: Some(bankai::kikon_n),
             dmg_mult: Some(heat::dmg_mult),
             ..Hooks::NONE
         },
@@ -36,8 +37,9 @@ fn form_hooks(form: &str) -> Hooks {
     }
 }
 
-/// His moves' frame / landing hooks by symbol (moves.json's :on-frame / :on-land): the Shikai's and 爆炎's.
-const MOVE_HOOKS: [(&str, MoveHook); 7] = [
+/// His moves' frame / landing hooks and his forms' :enter-hook by symbol (moves.json's :on-frame / :on-land, kits.json's :enter-hook):
+/// the Shikai's and 爆炎's, then the Bankai's.
+const MOVE_HOOKS: [(&str, MoveHook); 13] = [
     ("YAMA-NS-START", heat::ns_start),
     ("YAMA-WAVE-FIRE", fire::wave_fire),
     ("YAMA-COLUMN-FIRE", fire::column_fire),
@@ -45,6 +47,12 @@ const MOVE_HOOKS: [(&str, MoveHook); 7] = [
     ("YAMA-DOME-FIRE", fire::dome_fire),
     ("YAMA-NADE-SPLIT", fire::nade_split),
     ("YAMA-RING-SNAP", fire::ring_snap),
+    ("YAMA-BANKAI-ENTER", bankai::bankai_enter),
+    ("YAMA-GARB-SET", bankai::garb_set),
+    ("YAMA-AS4-START", bankai::as4_start),
+    ("YAMA-TOWER-FIRE", fire::tower_fire),
+    ("YAMA-TOPPLE-FIRE", fire::topple_fire),
+    ("YAMA-SHATTER-FIRE", fire::shatter_fire),
 ];
 
 /// His hazards' hook (YAMA-HZ). (A static: `hazards::hz_hook` hands out its address.)
@@ -59,7 +67,7 @@ fn cine_script(c: CineName, cf: i64, a: Entity, v: Entity, m: &mut Match) {
     }
 }
 
-/// His registration (`kit::REGISTRY`). (The Shikai's three Kikon cinematics; the Bankai's are Task 3's. No draw-mode sim forms.)
+/// His registration (`kit::REGISTRY`). (His cinematics have no draw-mode sim forms: every DURING is a look.)
 pub static REG: Reg = Reg {
     character: Character::Yamamoto,
     hooks: form_hooks,

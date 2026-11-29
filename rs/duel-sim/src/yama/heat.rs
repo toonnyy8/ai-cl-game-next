@@ -75,7 +75,7 @@ pub fn ns_start(m: &mut Match, e: Entity) {
 
 /// port: YAMA-PART — the class and start tick of E's part in a hit or a cancel: his hazard HZ (the segment that fired it), or his own
 /// move MV while he is in it (not the Kikon's follow-up strike); None when neither, or the part has no class.
-fn part(m: &Match, e: Entity, x: Option<MoveId>, hz: Option<Entity>) -> Option<(Cls, i64)> {
+pub(super) fn part(m: &Match, e: Entity, x: Option<MoveId>, hz: Option<Entity>) -> Option<(Cls, i64)> {
     if let Some(h) = hz {
         let z = m.hazard_of(h).expect("a hazard of the hit");
         return z.cls.map(|c| (c, z.sp_src));

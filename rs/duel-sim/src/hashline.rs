@@ -309,6 +309,8 @@ impl Enc for YaData {
             YaData::Wave { hot, x, heat, track, mark } => {
                 plist(d, s, &[(":HOT", hot), (":X", x), (":HEAT", heat), (":TRACK", track), (":MARK", mark)])
             }
+            YaData::Tower { level, garb, h } => plist(d, s, &[(":LEVEL", level), (":GARB", garb), (":H", h)]),
+            YaData::Heap { level, garb } => plist(d, s, &[(":LEVEL", level), (":GARB", garb)]),
         }
     }
 }

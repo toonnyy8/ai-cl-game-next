@@ -346,12 +346,7 @@ macro_rules! hook_table {
 
 hook_table! {
     /// (e) every sim step, after the hits (GAUGE-SYSTEM).
-    tick "tick": fn(&mut Match, Entity) = stub |m, e| {
-        // (the replay's stubbed mode skips a form's :tick by its symbol: flow::stub_tick, docs/bevy/M1_NOTES.md §3)
-        if !crate::flow::stub_tick(m, e, sym_of(m, e, "tick")) {
-            unp(m, e, "tick", ())
-        }
-    }, generic |_, _| {};
+    tick "tick": fn(&mut Match, Entity) = stub |m, e| unp(m, e, "tick", ()), generic |_, _| {};
     /// (e) a Kikon / Soul Break reset put him back (RESET-ROUND).
     reset "reset": fn(&mut Match, Entity) = stub |m, e| unp(m, e, "reset", ()), generic |_, _| {};
     /// the end of APPLY-HIT, the attacker's kit.
