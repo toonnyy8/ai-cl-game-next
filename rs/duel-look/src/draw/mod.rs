@@ -3,6 +3,7 @@
 pub mod camera;
 pub mod fighter;
 pub mod frame;
+pub mod hisagi;
 pub mod ichigo;
 pub mod ken;
 pub mod probe;

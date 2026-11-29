@@ -11,7 +11,7 @@ use crate::anim::Pose;
 use crate::fx::shapes::{drawing_no, fx_shard, hash01, sage, PAL_BLACK_SMOKE, PAL_HIT};
 use crate::fx::vfx::{trail_decay, trail_push, vfx_aura, vfx_breaker_ring, vfx_smear};
 use crate::fx::Ctx;
-use crate::kits::{Key, KitKnobs, KitState, LookTable};
+use crate::kits::{DrawIn, Key, KitKnobs, KitState, LookTable};
 use crate::mesh::{BodyIds, Ids, WeaponPartId};
 use crate::rig::{body_weapon_point, joint_index, joint_point, pose_fk, Mat4, Proportions, NJ};
 use crate::scene::{push_sound, Face, Model, Rim, Scene, SoundReq};
@@ -141,7 +141,9 @@ impl<'d> FighterLooks<'d> {
             let (name, b) = d.bodies.get_key_value(n.as_str()).expect("a body of the data");
             (name.as_str(), Proportions::of(&d.rig, b))
         });
-        FighterLooks { props: props.collect(), ids, kn: Knobs::new(d), toon_y: 0.0, kits: KitState::new(), looks: LookTable::new(d) }
+        let kn = Knobs::new(d);
+        let kits = KitState::new(&kn.kits);
+        FighterLooks { props: props.collect(), ids, kn, toon_y: 0.0, kits, looks: LookTable::new(d) }
     }
     pub fn props(&self, body: &str) -> Option<&Proportions> {
         self.props.iter().find(|p| p.0 == body).map(|p| &p.1)
@@ -232,7 +234,7 @@ fn draw_parts(out: &mut FrameOut, b: &BodyIds, jm: &[Mat4; NJ], hide: Option<Hid
 
 /// port: body.lisp DRAW-WEAPON — the weapon's sections at M (toon-shaded with the last feet height), then their ink hulls (ALPHA 1).
 #[allow(clippy::too_many_arguments)]
-fn draw_weapon(out: &mut FrameOut, parts: &[WeaponPartId], m: &Mat4, alpha: f32, flash: f32, emissive: f32, rim: Option<[f32; 3]>, tint: Option<[f32; 3]>, toon_y: f32) {
+pub(crate) fn draw_weapon(out: &mut FrameOut, parts: &[WeaponPartId], m: &Mat4, alpha: f32, flash: f32, emissive: f32, rim: Option<[f32; 3]>, tint: Option<[f32; 3]>, toon_y: f32) {
     let toon = Some(toon_body(toon_y));
     for p in parts {
         match p.tint {
@@ -728,18 +730,39 @@ fn fighter_auras<'d>(c: &mut Ctx<'_, 'd>, w: &mut AuraWorld<'_, 'd>, kit: &'d Ki
 
 // ---------------------------------------------------------------- DRAW-FIGHTER
 
+/// Model MI (mutable) and the posed joints of O's model as they stand (none without one).
+fn model_and_joints<'a, 'd>(models: &'a mut [crate::scene::Model<'d>], mi: usize, o: Entity) -> (&'a mut crate::scene::Model<'d>, Option<&'a [crate::rig::Mat4; NJ]>) {
+    let oi = models.iter().position(|md| md.e == o).filter(|&oi| oi != mi);
+    match oi {
+        Some(oi) if oi < mi => {
+            let (a, b) = models.split_at_mut(mi);
+            (&mut b[0], Some(&a[oi].joints))
+        }
+        Some(oi) => {
+            let (a, b) = models.split_at_mut(oi);
+            (&mut a[mi], Some(&b[0].joints))
+        }
+        None => (&mut models[mi], None),
+    }
+}
+
 /// port: draw.lisp DRAW-FIGHTER — pose and queue fighter E: body, weapon (or the planted one), the hooks, the blade's trail, the
 /// auras. RDT = this frame's effect seconds. Returns the first look not ported (a Yamamoto / Hisagi fighter, hook or aura: M4).
 pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f32, out: &mut FrameOut) -> Option<&'static str> {
     let Scene { data, models, cos, fx, draw, fl, sounds, hums, cine, .. } = sc;
     let data: &Data = data;
     let f = m.fighter.get(e)?;
-    if !matches!(f.character, Some(duel_sim::components::Character::Kenpachi | duel_sim::components::Character::Ichigo)) {
+    if !f.character.is_some_and(duel_sim::screens::ported) {
         // ruling M3b-R1: SELECT shows every card, but Hisagi's and Yamamoto's 3D bodies are M4's: not drawn there, nor on the other
-        // menu screens, whose plaza keeps SELECT's last cursor after an Esc (duel-flow.json: Hisagi's card, Esc to MODE and TITLE)
+        // menu screens, whose plaza keeps SELECT's last cursor after an Esc (duel-flow.json: Hisagi's card, Esc to MODE and TITLE).
+        // M4a Task 7: in a match a fighter whose body is built is drawn (his kit's hooks say what is not ported yet); the menus' mask
+        // is Task 10's.
         use duel_sim::components::Flow;
         let menus = matches!(m.flow, Flow::Title | Flow::Mode | Flow::Settings | Flow::Controls | Flow::Select);
-        return (!menus).then_some("a Yamamoto / Hisagi fighter's look (M4)");
+        let built = models.iter().find(|md| md.e == e).is_some_and(|md| fl.ids.bodies.contains_key(md.body));
+        if menus || !built {
+            return (!menus).then_some("a Yamamoto / Hisagi fighter's look (M4)");
+        }
     }
     let kit = duel_sim::fighter::kit_of(m, e);
     let mi = models.iter().position(|md| md.e == e)?;
@@ -779,7 +802,7 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
         pose_fk(&pose, pr, x, y, z, yaw, if dsc == 1.0 { b.scale } else { dsc * b.scale }, b.hunch, &mut md.joints);
     }
     match lh.pose {
-        Some(h) => h(m, e, &mut models[mi], kits, kn, [x, y, z, yaw], draw.post.fx_clock, rdt),
+        Some(h) => h(m, e, sides, &mut models[mi], kits, kn, [x, y, z, yaw], draw.post.fx_clock, rdt),
         None if lh.unported(Key::Pose) => un = un.or(Some("a kit's :pose hook (M4)")),
         None => {}
     }
@@ -885,7 +908,10 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
     }
     let shake = (&mut draw.cam.shake, draw.knobs.shake_mult);
     match lh.draw {
-        Some(h) => h(&mut c, shake, m, e, sides, &models[mi], kits, kn, data, rdt),
+        Some(h) => {
+            let (md, ojm) = model_and_joints(models, mi, f.opp);
+            h(&mut c, shake, m, e, sides, &mut DrawIn { md, ojm, ks: kits, kn, ids, toon_y: *toon_y }, data, rdt)
+        }
         None if lh.unported(Key::Draw) => un = un.or(Some("a kit's :draw hook (Hisagi / Yamamoto: M4)")),
         None => {}
     }

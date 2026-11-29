@@ -7,8 +7,10 @@
 //! as the sim's `KitTable`: a symbol of `LOOKS` fills its field; a Hisagi / Yamamoto symbol not in it yet leaves the field `None` and
 //! its `unported` bit set, so its site keeps the `look_unported` text it had; any other symbol fails the load.
 use crate::draw::fighter::{AuraWorld, Knobs, Sides};
-use crate::draw::{ichigo, ken};
+use crate::draw::{hisagi, ichigo, ken};
 use crate::fx::Ctx;
+use crate::mesh::Ids;
+use crate::rig::{Mat4, NJ};
 use crate::scene::{Model, Scene};
 use duel_data::{Data, Kit, Move};
 use duel_sim::cine::CineName;
@@ -20,10 +22,22 @@ use duel_sim::state::Match;
 
 /// The screen shake a draw hook may add to: (`*cam-shake*`, `*shake-mult*`).
 pub type Shake<'a> = (&'a mut [f32; 8], f32);
-/// `:draw` (draw.lisp DRAW-FIGHTER, after the body): (e rdt), with the frame's context, the sides, E's posed model and the kit state.
-pub type DrawFn = fn(&mut Ctx, Shake, &Match, Entity, &Sides, &Model, &mut KitState, &Knobs, &Data, f32);
-/// `:pose` (DRAW-FIGHTER, right after the FK): (e m), the FK origin `*pose-at*` (x y z yaw), the fx clock and the frame's seconds.
-pub type PoseFn = fn(&Match, Entity, &mut Model, &mut KitState, &Knobs, [f32; 4], f32, f32);
+/// What a `:draw` hook reads and writes besides the frame: E's posed model (mutable: TSUMUJI drops the blade's trail before
+/// DRAW-FIGHTER pushes it), the opponent's joints as they stand (`(model-joints (model o))`: P2's are last frame's while P1 is drawn),
+/// the kits' state and knobs, the mesh ids and `*toon-body*`'s feet lane (a hook's DRAW-WEAPON).
+pub struct DrawIn<'a, 'd> {
+    pub md: &'a mut Model<'d>,
+    pub ojm: Option<&'a [Mat4; NJ]>,
+    pub ks: &'a mut KitState<'d>,
+    pub kn: &'a Knobs<'d>,
+    pub ids: &'a Ids,
+    pub toon_y: f32,
+}
+/// `:draw` (draw.lisp DRAW-FIGHTER, after the body): (e rdt), with the frame's context, the sides and `DrawIn`.
+pub type DrawFn = fn(&mut Ctx, Shake, &Match, Entity, &Sides, &mut DrawIn, &Data, f32);
+/// `:pose` (DRAW-FIGHTER, right after the FK): (e m), the sides (the drawn places), the FK origin `*pose-at*` (x y z yaw), the fx clock
+/// and the frame's seconds.
+pub type PoseFn = fn(&Match, Entity, &Sides, &mut Model, &mut KitState, &Knobs, [f32; 4], f32, f32);
 /// `:hit-fx` (FEEDBACK-SYSTEM's :hit, after the spark): the event's (att def x y z hitstop counter-p dmg kind).
 pub type HitFxFn = fn(&mut Scene, &Match, Entity, Entity, f32, f32, f32, i64, bool, i64, &str);
 /// `:armored-fx` (FEEDBACK-SYSTEM's :armored, in the spark's place): (def x y z).
@@ -76,6 +90,10 @@ pub static LOOKS: &[(&str, Look)] = &[
     ("ICHIGO-DECK", Look::Deck(ichigo::deck)),
     ("ICHIGO-AURA-BASE", Look::Aura(ichigo_aura_base)),
     ("ICHIGO-AURA-KESSA", Look::Aura(ichigo_aura_kessa)),
+    // Hisagi (hisagi-draw.lisp)
+    ("HISAGI-DRAW", Look::Draw(hisagi::hisagi_draw)),
+    ("HS-POSE", Look::Pose(hs_pose)),
+    ("HS-TIP-FX", Look::HitFx(hisagi::hs_tip_fx)),
 ];
 
 /// The symbols of the kits whose looks are not ported yet (the sim's `kit::resolve` LATER list): their fields stay `None`, marked
@@ -228,11 +246,12 @@ impl LookTable {
 pub struct KitKnobs<'d> {
     pub ken: ken::Knobs,
     pub ic: ichigo::Knobs<'d>,
+    pub hs: hisagi::Knobs<'d>,
 }
 
 impl<'d> KitKnobs<'d> {
     pub fn new(d: &'d Data) -> KitKnobs<'d> {
-        KitKnobs { ken: ken::Knobs::new(d), ic: ichigo::Knobs::new(d) }
+        KitKnobs { ken: ken::Knobs::new(d), ic: ichigo::Knobs::new(d), hs: hisagi::Knobs::new(d) }
     }
 }
 
@@ -242,36 +261,37 @@ pub struct KitState<'d> {
     pub ke_look: [f32; 32],
     /// ichigo-look.lisp's per-side state.
     pub ic: ichigo::IcState<'d>,
+    /// hisagi-draw.lisp's look globals.
+    pub hs: hisagi::HsLook,
 }
 
 impl KitState<'_> {
-    pub fn new() -> Self {
-        KitState { ke_look: [0.0; 32], ic: ichigo::IcState::new() }
-    }
-}
-
-impl Default for KitState<'_> {
-    fn default() -> Self {
-        Self::new()
+    pub fn new(kn: &KitKnobs) -> Self {
+        KitState { ke_look: [0.0; 32], ic: ichigo::IcState::new(), hs: hisagi::HsLook::new(&kn.hs) }
     }
 }
 
 // ---------------------------------------------------------------- the adapters (a kit function's own arguments from the hook point's)
 
 #[allow(clippy::too_many_arguments)]
-fn ken_draw(c: &mut Ctx, shake: Shake, m: &Match, e: Entity, sides: &Sides, md: &Model, ks: &mut KitState, kn: &Knobs, d: &Data, _rdt: f32) {
-    ken::ken_draw(c, shake, m, e, sides, md, &mut ks.ke_look, &kn.kits.ken, d)
+fn ken_draw(c: &mut Ctx, shake: Shake, m: &Match, e: Entity, sides: &Sides, di: &mut DrawIn, d: &Data, _rdt: f32) {
+    ken::ken_draw(c, shake, m, e, sides, di.md, &mut di.ks.ke_look, &di.kn.kits.ken, d)
 }
 
 #[allow(clippy::too_many_arguments)]
-fn ichigo_draw(c: &mut Ctx, shake: Shake, m: &Match, e: Entity, sides: &Sides, md: &Model, ks: &mut KitState, kn: &Knobs, d: &Data, rdt: f32) {
-    ichigo::ichigo_draw(c, shake, m, e, sides, md, &mut ks.ic, kn, d, rdt)
+fn ichigo_draw(c: &mut Ctx, shake: Shake, m: &Match, e: Entity, sides: &Sides, di: &mut DrawIn, d: &Data, rdt: f32) {
+    ichigo::ichigo_draw(c, shake, m, e, sides, di.md, &mut di.ks.ic, di.kn, d, rdt)
 }
 
 #[allow(clippy::too_many_arguments)]
-fn ichigo_pose(m: &Match, e: Entity, md: &mut Model, ks: &mut KitState, _kn: &Knobs, _at: [f32; 4], clock: f32, _rdt: f32) {
+fn ichigo_pose(m: &Match, e: Entity, _sides: &Sides, md: &mut Model, ks: &mut KitState, _kn: &Knobs, _at: [f32; 4], clock: f32, _rdt: f32) {
     let side = m.fighter.get(e).map_or(0, |f| f.side as usize);
     ichigo::cloak_pose(&mut md.joints, &mut ks.ic, side, clock)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn hs_pose(m: &Match, e: Entity, sides: &Sides, md: &mut Model, ks: &mut KitState, kn: &Knobs, at: [f32; 4], _clock: f32, _rdt: f32) {
+    hisagi::hs_pose(m, e, sides, md, &mut ks.hs, &kn.kits.hs, at)
 }
 
 #[allow(clippy::too_many_arguments)]

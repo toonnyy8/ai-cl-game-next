@@ -328,3 +328,50 @@ pass on the 28: met.
   rest of 83000-83999 is Task 4's / M5's. (Fix round 1, the lead's ruling.)
 - HS-KAZA-TICK's `(decf (anim-time an) 1/60)` (a hold frozen while a catch holds the K) has no look event; the windmill is dormant
   under the core system (no L press), so no trace or scene reaches it.
+
+## 7. HISAGI-DRAW (Task 7)
+
+### 7.1 What is ported
+
+- `rs/duel-look/src/draw/hisagi/` (hisagi-draw.lisp, every function under HISAGI-DRAW, by hand):
+  - `mod.rs`: the tables (`Knobs`, read from tuning.json: the `*-V` tables as extracted, `*hs-curtain-v*` / `*hs-bundle-rest-v*`
+    flattened as the Lisp does, K1's reach through `kit::find_move`), the look globals (`HsLook`), %HS-LETOUT!, HS-POSE, HS-LK! /
+    HS-KB-LK! / %HS-LK-R, %HS-GEO!, HS-FLIGHT-CODES, %HS-KAZA-POINT, HISAGI-DRAW, HS-TIP-FX, and the four hisagi-cine.lisp helpers
+    HISAGI-DRAW calls (HS-CINE-OF by the script's name, %HS-CINE-LOOK!, HS-KARE-CODES, %HS-FR-FROM).
+  - `chain.rs`: %HS-BLACK-KITE, VFX-HS-CHAIN, %HS-CHAIN2, %HS-COIL, %HS-WRIST-COIL / %HS-WOUND, %HS-KB-WRAP, %HS-SPARKS,
+    %HS-BOLT-SEG / %HS-VOLT, %HS-LO-TRAIL.
+  - `shikai.rs`: %HS-POINT, %HS-PLACE!, %HS-HAWSER, %HS-DRAW, %HS-HODEN-BURST, %HS-ZAN, %HS-KIN, %HS-TSUMUJI-CUTS.
+  - `bankai.rs`: HS-TIP-BAND, %HS-CAR!, %HS-REST-POLAR!, %HS-LASH-OF / %HS-LASH-TIP!, %HS-CURVE!, %HS-CUBIC-CHAIN, %HS-TRAIL,
+    %HS-GLINT, %HS-WAVE-SET!, %HS-CURTAIN-DRAW, %HS-BUNDLE, %HS-TIE, %HS-BK-MASK, %HS-BK-STRIKE, %HS-GRIP-CHAIN, %HS-ORB-DRAW, %HS-CRACK,
+    %HS-G-LOOK.
+- `kits.rs`: `LOOKS` gains HISAGI-DRAW, HS-POSE, HS-TIP-FX; `KitKnobs.hs`, `KitState.hs`. The hook signatures carry what his hooks
+  read: `DrawFn` takes a `DrawIn` (E's model mutable: TSUMUJI zeroes the blade's trail count before DRAW-FIGHTER's push; the opponent's
+  joints as they stand, `(model-joints (model o))`; the mesh ids and `*toon-body*`'s feet lane for DRAW-WEAPON :kazeshini / :hs-orb),
+  `PoseFn` takes the `Sides` (HS-LK!'s `(pos-of o)` is the drawn place under SLOW-DRAW). Kenpachi's and Ichigo's adapters pass the same
+  values as before.
+- `fx/stamps.rs`: `:tip` (30, %ST-TIP); kinds 17-22 / 25-29 are Yamamoto's (M4b) and stay not ported. `fx/shapes.rs`: +PAL-JADE+ (13).
+  `fx/hazard.rs` / `fx/vfx.rs`: nothing of his (his three kits have `:aura` NIL, he spawns no hazard with a look).
+- `draw/fighter.rs`: M3b-R1's Kenpachi / Ichigo gate is lifted in a match for a fighter whose body is built (Hisagi); on the menus it
+  stays (Task 10's), and Yamamoto, whose body is not built, keeps `a Yamamoto / Hisagi fighter's look (M4)`.
+
+### 7.2 State layout
+
+hisagi-draw.lisp's 53 `defvar`s are one `HsLook` in the Lisp's layout, not one struct per side: most are single globals both fighters
+share (`*hs-grip-v*` [2], the last draw's seconds, is read by whichever fighter poses next; `*hs-lo*` [0-7], written by HS-POSE, is read
+by the same fighter's draw right after), and the per-side ones (`*hs-orb-v*`, `*hs-car*`, `*hs-car-clip*`, `*hs-grip-v*` [0-1]) are
+side-indexed inside as in the Lisp, so a mirror reads exactly what the Lisp reads. The scratch vectors written before they are read in
+every call (`*hs-v*`, `*hs-w*`, `*hs-q*`, `*hs-wd0*` …) are locals. `chain_black` / `chain_ink` persist (HISAGI-DRAW leaves
+`*hs-chain-black*` at 1 after a Shikai draw, which his cinematics' looks read: Task 8). A clip's name (CLIP-NAME, his tables' key) is
+his clips' addresses, sorted at load.
+
+### 7.3 Scenes (lane-local, before Tasks 4, 5, 6b and 8 merge)
+
+- Step 1: the three Shikai scenes first stopped on 6b's `:hud-tag`; with local stubs of 6b's four hooks (never committed) they stopped
+  on `a kit's :pose hook (M4)`, as expected (the pose check runs before the draw's).
+- Step 2, `--exact`, arrays fu, p, dq, fxa, fxb, ft, rng (ui / hb / hk are 6b's HUD): quiet-83000, quiet-83001, quiet-83002 equal on
+  every array (largest error 0), sound 121 `.au` frames bit for bit, vpad 600 reads, 0 allocations a frame (steps and `draw_frame`).
+  forms-hisagi equal on its frames 0-70 (the Shikai), then stops on Task 4's debug 83010.
+- Not reachable lane-locally: the battles and portrait-2041 stop at frame 0 on `:intro-weapon` (Task 8's), deck-83000 on debug 2325,
+  strips / sheets / cinematics on their 839xx commands (Task 4 / 11), quiet-83010 / -83012 on the Bankai (Task 4), select-2404's SELECT
+  frames are Task 10's. Step 3 (the Bankai's draw path) is ported against the Lisp and compiles clippy-clean, unkeyed until the merged
+  gate (Step 4).
