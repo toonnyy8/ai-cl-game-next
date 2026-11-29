@@ -20,7 +20,8 @@
 //! When the key has `<scene>.au`, the scene's sound is replayed too (M3B_NOTES §6: the bank, the Player draining each frame's
 //! `Scene.sounds`, the mixer run by the audio rule) and every keyed `.au` frame is compared, calls and PCM bit for bit; without
 //! `--frames`, a run that stops before the `.au`'s last keyed frame fails.
-//! `--log`: after the result, every LOG-MSG line the frames made (`Scene.msgs`: `duel -> …`, the probes' lines), one `log F: LINE` each.
+//! `--log`: after the result, every LOG-MSG line the frames made (`Scene.msgs`: `duel -> …`, the probes' lines; a command frame's
+//! `duel probe …` lines from the match log), one `log F: LINE` each.
 //! With `DRAW_DUMP` set in the environment, the first mismatch also prints its whole record / vertex, ours and the key's (stderr); when
 //! its value ends in `.bin`, our whole mismatching array is also written there (f32 LE).
 use duel_data::Data;
@@ -430,6 +431,9 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
         }
         if has_cmd {
             m.log_on = false; // (the commands turn the combat log on; its lines are the log's allocations, not the frame's)
+            if o.log {
+                logs.extend(m.log.iter().filter(|l| l.starts_with("duel probe")).map(|l| format!("log {f}: {l}"))); // (a command's probe lines)
+            }
             m.log.clear(); // (and its lines are dropped: a CPU snapshot clones `Match.log`, new lines would allocate in the next steps)
         }
         if o.log {

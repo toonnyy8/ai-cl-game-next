@@ -1,7 +1,7 @@
 //! port: duel/lisp/vfx-stamps.lisp and vfx-ember.lisp — the one-shot stamps (STAMP, STAMPS-DRAW, the %ST-* drawings through
 //! FX-ENVELOPE on SAGE'd ages) and the universal looks that start them or emit toon scraps (VFX-HIT, -HOHO, -BURST, -KONPAKU-SHATTER,
-//! -KIKON-RUSH, -RUSH-DASH, -SMOKE-PUFFS, -STEP-DUST, -SHOCKWAVE, -EMBER, -CHARGE). Yamamoto's / Hisagi's stamp kinds (17-22, 25-30)
-//! and KUKAN-GIRI's VFX-RIFT are M4: a live one is reported as not ported.
+//! -KIKON-RUSH, -RUSH-DASH, -SMOKE-PUFFS, -STEP-DUST, -SHOCKWAVE, -EMBER, -CHARGE). Hisagi's :tip (30) is here; Yamamoto's stamp kinds
+//! (17-22, 25-29) and KUKAN-GIRI's VFX-RIFT are M4b: a live one is reported as not ported.
 use super::shapes::*;
 use super::vfx::{flash_light, n_of, t_blob};
 use super::{Ctx, Em, P_T_SHARD};
@@ -45,6 +45,7 @@ pub enum Kind {
     Ember = 16,
     Ring = 23,
     Gash = 24,
+    Tip = 30,
 }
 
 impl Kind {
@@ -139,7 +140,7 @@ fn hit_age(c: &Ctx, age: f32) -> f32 {
 }
 
 /// port: fx-shapes.lisp FX-ENVELOPE — (scale k flash phase) for AGE seconds (60 Hz frame counts FL GR HO OU, anticipation A).
-fn envelope(age: f32, fl: f32, gr: f32, ho: f32, ou: f32, a: f32) -> (f32, f32, f32, i32) {
+pub(crate) fn envelope(age: f32, fl: f32, gr: f32, ho: f32, ou: f32, a: f32) -> (f32, f32, f32, i32) {
     let mut f = age * 60.0;
     if f < a {
         return (1.0 - 0.2 * (f / f_max(a, 1.0)), 0.98, 0.0, 0);
@@ -411,6 +412,21 @@ fn st_ember(c: &mut Ctx, s: &S) -> bool {
     ph == 5
 }
 
+/// port: vfx-stamps.lisp %ST-TIP — Hisagi's chain tip landing (:tip, over the hit's spark): the white flash, then a long 4-point STEEL
+/// glint round a white 8-spike core, and 6 STEEL shards thrown along the hit. Envelope 1 2 3 9.
+fn st_tip(c: &mut Ctx, s: &S) -> bool {
+    let a = hit_age(c, s.age);
+    let (es, k, _, ph) = envelope(a, 1.0, 2.0, 3.0, 9.0, 0.0);
+    if ph == 1 {
+        flash(c, s, s.sc * 0.24);
+    } else if ph < 5 {
+        fx_star(c, s.x, s.y, s.z, s.sc * 0.05, s.sc * es * 1.1, 4, 0.4 * hash01(0.9, s.seed), 0.0, 0.0, 0.02, s.seed, PAL_STEEL, k, 0.5);
+        star(c, s, s.sc * 0.1, s.sc * es * 0.42, 8, s.sdx, s.sdy, 0.04, s.seed + 1.0, PAL_HIT, k, 0.52);
+        shards_out(c, 6, [s.x, s.y, s.z], s.sdx, s.sdy, a, 5.5, s.sc * 0.32, s.sc * 0.04, PAL_STEEL, k, s.seed, 0.8, 0.3);
+    }
+    ph == 5
+}
+
 /// port: duel/lisp/vfx-stamps.lisp %ST-GASH — a rift's ink gash (X Y Z its near end, D along it, SC its length; TATE-GOTO's stands it up).
 fn st_gash(c: &mut Ctx, s: &S) -> bool {
     let a = sage(c.clock, s.age, 2.0);
@@ -452,8 +468,9 @@ pub fn stamps_draw(c: &mut Ctx, dt: f32) -> Option<&'static str> {
             12 | 13 | 23 => st_ring(c, &s),
             16 => st_ember(c, &s),
             24 => st_gash(c, &s),
-            17..=22 | 25..=30 => {
-                un = un.or(Some("a Yamamoto / Hisagi stamp (yama-vfx.lisp %ST-*, %ST-GASH, %ST-TIP: M4)"));
+            30 => st_tip(c, &s),
+            17..=22 | 25..=29 => {
+                un = un.or(Some("a Yamamoto stamp (yama-vfx.lisp %ST-*: M4b)"));
                 true
             }
             _ => true,
