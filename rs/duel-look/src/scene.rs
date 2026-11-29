@@ -224,6 +224,12 @@ pub struct Scene<'d> {
     pub pads: u8,
     /// debug.lisp's portrait frame probe (debug 2700).
     pub probe: crate::draw::probe::FrameProbe,
+    /// A kit probe's LOG-MSG lines this frame (formatted on the look side: debug commands' frames only), for the page to print after
+    /// `msgs`; cleared with them.
+    pub lines: Vec<String>,
+    /// What a debug command's look half drew before this frame's draw (render.lisp: RUN-FRAME runs the commands after BEGIN-FRAME, so
+    /// their draws are this frame's own): `draw_frame` takes it right after BEGIN-FRAME (`FrameOut::adopt`).
+    pub pre_out: Option<Box<crate::draw::FrameOut>>,
 }
 
 impl<'d> Scene<'d> {
@@ -253,6 +259,8 @@ impl<'d> Scene<'d> {
             page: crate::touch::PageValues::default(),
             pads: 0,
             probe: crate::draw::probe::FrameProbe::default(),
+            lines: Vec::new(),
+            pre_out: None,
         }
     }
 
@@ -406,6 +414,8 @@ impl<'d> Scene<'d> {
             }
             LookEvent::PortraitProbe => crate::draw::probe::portrait_probe(self, m),
             LookEvent::PortraitConsing { p, q, behind_yaw } => crate::draw::probe::portrait_consing(self, p, q, behind_yaw),
+            LookEvent::Weapon { e, weapon } => self.set_weapon(e, weapon),
+            LookEvent::KitProbe { who, code } => crate::kits::probe(self, m, who, code),
             LookEvent::CineConsing { name, a, v, frames } => self.cine_cons = Some((name, a, v, frames)), // (drawn by DRAW-FRAME)
             LookEvent::Emit(_) => {}                                     // (the second pass)
         }
@@ -452,6 +462,7 @@ impl LookSink for Scene<'_> {
     fn frame_begin(&mut self, m: &mut Match, rdt: f32) {
         self.sounds.clear();
         self.msgs.clear();
+        self.lines.clear();
         self.apply_calls(m); // (the frame's debug commands' calls: made before GAME-FRAME in the Lisp)
         let dt = if m.paused || crate::draw::cine_held_p(m) { 0.0 } else { rdt };
         crate::fx::screen::screen_fx_update(&mut self.draw, &mut self.sounds, dt, self.cine.grade);

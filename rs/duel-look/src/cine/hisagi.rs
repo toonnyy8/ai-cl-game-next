@@ -1092,6 +1092,8 @@ impl<'d> Scene<'d> {
             HsCine::Kari => self.hs_kari_at(m, cf, a, v, prev),
             HsCine::KagiGari => self.hs_kagi_gari_at(m, cf, a, v),
             HsCine::KusariAme => self.hs_kusari_ame_at(m, cf, a, v),
+            // hisagi-stills.lisp's held stills (cine/hisagi_stills.rs): no ghosts follow them
+            HsCine::StripStill | HsCine::LookStill | HsCine::BkLookStill => return self.hisagi_still_at(m, k, cf, a),
         }
         let p = pos_of(m, a);
         self.fl.kits.hs_cine = [p[0], p[1], p[2], yaw_of(m, a)];
@@ -2055,6 +2057,7 @@ impl<'d> Scene<'d> {
                     self.hs_ka_orbit(m, v, cf);
                 }
             }
+            HsCine::StripStill | HsCine::LookStill | HsCine::BkLookStill => {} // (the stills have no DURING)
         }
     }
 }

@@ -133,6 +133,9 @@ impl Scene<'_> {
 /// The live match only: a CPU rollout never draws.
 pub fn draw_frame(sc: &mut Scene, m: &mut Match, rdt: f32, out: &mut FrameOut) {
     out.begin(); // (BEGIN-FRAME's queues; its UPDATE-CAMERA is redone below before anything reads the camera)
+    if let Some(mut pre) = sc.pre_out.take() {
+        out.adopt(&mut pre); // (a debug command's draws: made after BEGIN-FRAME in the Lisp)
+    }
     if let Some((name, a, v, frames)) = sc.cine_cons.take() {
         crate::kits::cine_cons(sc, m, name, a, v, &frames, out); // (a debug command's replayed looks: the command ran after BEGIN-FRAME)
     }

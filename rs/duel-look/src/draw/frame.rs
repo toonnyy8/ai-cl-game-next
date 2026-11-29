@@ -73,6 +73,26 @@ impl FrameOut {
             s.clear();
         }
     }
+
+    /// The draws PRE made before this frame's (a debug command's look half: `Scene.pre_out`) as this frame's first ones, right after
+    /// `begin`; this frame's light candidates, the dropped count added. The selected lights (`lp` / `lc`) are this frame's own.
+    /// No allocation: a stream never holds more than its cap (STREAM-ROOM-P), which is its reserve in both buffers, so it is copied in.
+    /// The queue has no cap: it is copied in when this one keeps `DQ_RESERVE` records of room after it (a frame's own draws: the
+    /// reserve every frame relies on), else PRE's queue, reserved with that room by the probe, is swapped in.
+    pub fn adopt(&mut self, pre: &mut FrameOut) {
+        if pre.dq.len() + DQ_RESERVE <= self.dq.capacity() - self.dq.len() {
+            self.dq.extend_from_slice(&pre.dq);
+        } else {
+            debug_assert!(pre.dq.capacity() - pre.dq.len() >= DQ_RESERVE, "a probe's queue keeps a frame's room");
+            std::mem::swap(&mut self.dq, &mut pre.dq);
+        }
+        for (a, b) in [(&mut self.fxa, &pre.fxa), (&mut self.fxb, &pre.fxb), (&mut self.ui, &pre.ui), (&mut self.ft, &pre.ft), (&mut self.hb, &pre.hb), (&mut self.hk, &pre.hk)] {
+            debug_assert!(a.len() + b.len() <= a.capacity(), "a stream within its cap");
+            a.extend_from_slice(b);
+        }
+        (self.light_cand, self.light_n) = (pre.light_cand, pre.light_n);
+        self.fx_dropped += pre.fx_dropped;
+    }
 }
 
 /// port: render.lisp STREAM-ROOM-P — NVERTS more vertices of STRIDE floats fit a stream of CAP floats now holding LEN (a shape

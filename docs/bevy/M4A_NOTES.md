@@ -699,3 +699,58 @@ the test `mod_f32_both_libecls_on_the_stamp_seed` gains this seed. The wasm form
 - `duel-app/tests/game.rs` `unported_surfaces_on_page` (Kenpachi vs Hisagi must stop on an unported look) fails with this task's cinematic dispatch turned
   off too (the base commit itself was not built): with Task 7's HISAGI-DRAW nothing of Hisagi stops a match any more.
   It needs Yamamoto's pick (M4b) or retiring; for the lead.
+
+## 9. His still commands and probes (Task 9)
+
+### 9.1 What is ported
+
+- `rs/duel-sim/src/hisagi/stills.rs` (hisagi-stills.lisp, the sim half): HISAGI-ART-DEBUG (83901's restore and its five `duel hisagi
+  look consing` lines, the port's 0 B; 83902's scene and the writes that stay; HISAGI-ZAN-SCENE 83903 / 83904), HISAGI-STRIP (83910-83964,
+  83500-83549, 83560-83589) with HS-STRIP-FRAMES (CL ROUND, half to even, on the rationals) and HS-STRIP-POSE, HISAGI-LOOK-SCENE
+  (83980-83985), HISAGI-BANKAI-LOOK (83986-83994). Dispatched by exact range in HISAGI-DEBUG (the narrower ranges win, as the
+  registry orders them; after the merge with Task 8, HISAGI-DEBUG lists the exact ranges, so no arm order matters). The cinematics'
+  stills (83965-83978, 83995-83998) are Task 8's (`cine_stills`).
+- `Match.hs_stills`: the defvars `*hs-strip-tab*` / `-k*` / `-fv*`, `*hs-look-k*`, `*hs-bk-look-k*` (they outlive a command; not hashed).
+- `HsCine` gains HS-STRIP-CINE (240, hold 0), HS-LOOK-CINE and HS-BK-LOOK-CINE (240, hold 60); the strip's frame 0 runs HS-STRIP-POSE.
+- `rs/duel-look/src/cine/hisagi_stills.rs`: the three stills' AT 0 (the white card, the shot, the lens; the sheets' clip), wired in
+  `kits::cine_at` by a guarded arm before `Hisagi(_)`.
+- `rs/duel-look/src/draw/hisagi/probe.rs`: 83901's and 83902's measuring calls (the Lisp's rows, on a copy of the match: P1 posed by the
+  FK of the clip at the frame for 83902, then HS-POSE and HISAGI-DRAW), and 83902's 63 `duel hisagi tip` lines, computed.
+- Tables: every one is in tuning.json already (`*hs-strips*`, `*hs-bk-strips*`, `*hs-r2-strips*`, `*hs-kb-strips*`, `*hs-tip-moves*`,
+  the shots, `*hs-cine-beats*`): extract.lisp and the checksum are unchanged.
+
+### 9.2 Generic pieces (no kit named)
+
+- `LookEvent::Weapon` (`(setf (model-weapon …))`: HS-STRIP-POSE's sealed sword) and `LookEvent::KitProbe { who, code }` (a kit debug
+  command's look half; `kits::probe` resolves it).
+- **A debug command's draws are its frame's.** RUN-FRAME runs the commands after BEGIN-FRAME, so 83902's 330 measuring draws are in
+  probe-hs frame 60's arrays (fxa 147420 of the stream's 147456: the frame's own shapes past the cap are dropped). The probe draws into
+  `Scene.pre_out`; `draw_frame` takes it right after `out.begin()` (`FrameOut::adopt`: the streams and the queue swapped in, the light
+  candidates copied, the dropped count added; no allocation in `draw_frame`; the probe reserves 1024 more queue records).
+- `Scene.lines`: a kit probe's lines (formatted on the look side), printed after `msgs` by the page and by `draw --log`, which also
+  prints a command frame's `duel hisagi …` match-log lines.
+
+### 9.3 Results (`draw --check --exact`, every array, 0 allocations a frame, sound bit for bit)
+
+| scene | frames | result |
+|---|---|---|
+| strips-hs-s | 85 | equal, largest error 0 |
+| strips-hs-bk | 142 | equal, largest error 0 |
+| strips-hs-r2 | 52 | equal, largest error 0 |
+| strips-hs-kb | 25 | equal, largest error 0 |
+| sheet-83980 | 55 | equal, largest error 0 |
+| sheet-83986 | 55 | equal, largest error 0 |
+| probe-hs | 13 | equal, largest error 0 (frame 60 with the 330 measuring draws) |
+
+The 304 strip frames needed no draw-path fix in draw/hisagi/. `tip_lines_match_key`: the 63 tip lines equal to probe-hs.log's, every
+number as printed; `consing_lines_match_key`: the five consing lines (0 B; the key's are 0 too).
+The commands no scene keys (the strips' views 1 and 2 and 83964, the intro / bind / UNWIND / wrapped slots, 83903 / 83904, every sheet
+shot and match scene 83980-83994, 83901 on a Hisagi P1 in both forms, the portrait weapon close-ups) run through the frame and the draw
+without a panic or an unported path: duel-look tests/hisagi_stills.rs.
+
+### 9.4 Deviations
+
+- 83901's look half reads the live HSS as the command left it, so a `kin` T before the command reads NIL in its rows before §29's
+  (the Lisp restores it to NIL only at the end). Only probe-hs sends 83901, on the title, where P1 is Ichigo and HISAGI-DRAW draws
+  nothing.
+- 83902's hook rows place the victim through `pi` as a double (the native image's long-float): no keyed value moved.

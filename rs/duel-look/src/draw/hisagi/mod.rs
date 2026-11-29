@@ -12,6 +12,7 @@
 #![allow(clippy::approx_constant, clippy::excessive_precision)]
 pub mod bankai;
 pub mod chain;
+pub mod probe;
 pub mod shikai;
 
 use crate::draw::fighter::Sides;

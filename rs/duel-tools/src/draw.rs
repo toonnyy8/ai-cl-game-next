@@ -22,7 +22,7 @@
 //! `--frames`, a run that stops before the `.au`'s last keyed frame fails.
 //! `--skip A-B` (repeatable): the keyed frames A..=B are replayed but not compared (arrays, sound): a window not ported yet.
 //! `--log`: after the result, every LOG-MSG line the frames made (`Scene.msgs`: `duel -> …`, the probes' lines; a command frame's
-//! `duel probe …` lines from the match log), one `log F: LINE` each.
+//! `duel probe …` / `duel hisagi …` lines from the match log; a kit probe's `Scene.lines`), one `log F: LINE` each.
 //! With `DRAW_DUMP` set in the environment, the first mismatch also prints its whole record / vertex, ours and the key's (stderr); when
 //! its value ends in `.bin`, our whole mismatching array is also written there (f32 LE).
 use duel_data::Data;
@@ -445,12 +445,14 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
         if has_cmd {
             m.log_on = false; // (the commands turn the combat log on; its lines are the log's allocations, not the frame's)
             if o.log {
-                logs.extend(m.log.iter().filter(|l| l.starts_with("duel probe")).map(|l| format!("log {f}: {l}"))); // (a command's probe lines)
+                let probe = |l: &&String| l.starts_with("duel probe") || l.starts_with("duel hisagi");
+                logs.extend(m.log.iter().filter(probe).map(|l| format!("log {f}: {l}"))); // (a command's probe lines)
             }
             m.log.clear(); // (and its lines are dropped: a CPU snapshot clones `Match.log`, new lines would allocate in the next steps)
         }
         if o.log {
             logs.extend(sc.msgs.iter().map(|l| format!("log {f}: {l}"))); // (after the frame's allocation count)
+            logs.extend(sc.lines.iter().map(|l| format!("log {f}: {l}"))); // (a kit probe's look-side lines)
         }
         if let Some(u) = m.unported.or(sc.unported) {
             println!("draw UNPORTED {name} frame {f}: {u}");

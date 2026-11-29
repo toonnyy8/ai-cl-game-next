@@ -339,6 +339,16 @@ pub(crate) fn cine_during(sc: &mut Scene, m: &Match, name: CineName, cf: i64, a:
     }
 }
 
+// ---------------------------------------------------------------- the kits' debug probes
+
+/// The look half of kit WHO's debug command CODE (`LookEvent::KitProbe`).
+pub(crate) fn probe(sc: &mut Scene, m: &Match, who: Character, code: i64) {
+    match who {
+        Character::Hisagi => hisagi::probe::probe(sc, m, code),
+        _ => unreachable!("no kit probe of {who:?}"),
+    }
+}
+
 /// A debug command's replay of a kit cinematic's looks into the frame (`LookEvent::CineConsing`; hisagi-stills.lisp's 83995 / 83996).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn cine_cons(sc: &mut Scene, m: &Match, name: CineName, a: Entity, v: Entity, frames: &[i64; 6], out: &mut crate::draw::FrameOut) {
