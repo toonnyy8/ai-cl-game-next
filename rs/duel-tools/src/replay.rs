@@ -215,6 +215,9 @@ pub struct RunResult {
     pub n_mismatch: u64,
     /// The page at the run's end (`Search.page`: a vs trace's learner saves to it).
     pub page: std::collections::BTreeMap<i64, i64>,
+    /// Live: the HARD paths the run reached (M4A_NOTES §5.3's counter): plans P1, P2 (`mc_plan[5k]` 0 -> 1 between two steps' ends),
+    /// `*mc-sure*` deferrals P1, P2 (`mc_next[k]` changed: MC-NEUTRAL's only write of it), then `Search.mc_stats`' jobs and rollouts.
+    pub hard: [i64; 6],
 }
 
 /// What `replay` prints and its exit code: the outcome line first (replay-gate.sh reads it), then the `--snap` summary and the
@@ -353,6 +356,9 @@ struct Replayer<I: Iterator<Item = Result<Item, String>>> {
     ahead: std::collections::VecDeque<Result<Item, String>>,
     mismatches: Vec<String>,
     n_mismatch: u64,
+    /// Live: `RunResult.hard`'s four counts, and the last step end's `mc_plan[0]`, `mc_plan[5]`, `mc_next[0]`, `mc_next[1]`.
+    hard: [i64; 4],
+    hard_prev: [i64; 4],
 }
 
 impl<I: Iterator<Item = Result<Item, String>>> Replayer<I> {
@@ -515,6 +521,14 @@ impl<I: Iterator<Item = Result<Item, String>>> PilotInput for Replayer<I> {
     fn step_end(&mut self, m: &mut Match, s: &mut Search) {
         let (t_done, c_got) = (std::mem::take(&mut self.t_done), std::mem::take(&mut self.c_got));
         self.pre = None;
+        if self.live {
+            let now = [m.mc_plan[0], m.mc_plan[5], m.mc_next[0], m.mc_next[1]];
+            for k in 0..2 {
+                self.hard[k] += (self.hard_prev[k] == 0 && now[k] == 1) as i64;
+                self.hard[2 + k] += (self.hard_prev[2 + k] != now[2 + k]) as i64;
+            }
+            self.hard_prev = now;
+        }
         self.check_cut(s);
         if self.out.is_some() {
             return;
@@ -631,7 +645,7 @@ pub fn run(path: &str, max: Option<u64>, data: &'static duel_data::Data) -> Outc
 /// brains detached, the recorded vpads and sim stream injected), or with `--live` the brains attached and nothing injected but a vs
 /// trace's `--inject-side`.
 pub fn run_opts(o: &Opts, data: &'static duel_data::Data) -> RunResult {
-    let mut r = RunResult { out: Outcome::Ok(0), snaps: (0, 0), mismatches: vec![], n_mismatch: 0, page: Default::default() };
+    let mut r = RunResult { out: Outcome::Ok(0), snaps: (0, 0), mismatches: vec![], n_mismatch: 0, page: Default::default(), hard: [0; 6] };
     let mut rd = match trace::open(&o.trace) {
         Ok(r) => r,
         Err(e) => {
@@ -689,12 +703,15 @@ pub fn run_opts(o: &Opts, data: &'static duel_data::Data) -> RunResult {
         ahead: Default::default(),
         mismatches: vec![],
         n_mismatch: 0,
+        hard: [0; 4],
+        hard_prev: [0; 4],
     };
     let mut s = Search::new();
     r.out = drive(&mut m, &mut s, &mut rp, &start);
     r.snaps = (rp.snaps, rp.snaps_unported);
     (r.mismatches, r.n_mismatch) = (rp.mismatches, rp.n_mismatch);
     r.page = std::mem::take(&mut s.page);
+    r.hard = [rp.hard[0], rp.hard[1], rp.hard[2], rp.hard[3], s.mc_stats[0], s.mc_stats[1]];
     r
 }
 
@@ -1131,6 +1148,48 @@ mod tests {
         ]);
     }
 
+    /// Which HARD paths Yamamoto's rows reach (M4b Task 4, M4B_NOTES §4): each HARD / EASY row and vs trace replayed live as the gate
+    /// runs it (`--live`, a vs trace's human `--inject-side 0`), its plans, `*mc-sure*` deferrals and full-sim jobs counted in the Rust run
+    /// itself, equal to Task 1's table counted off the key (M4B_NOTES §1.5); rollouts are two a job.
+    #[test]
+    fn live_hard_paths_yamamoto() {
+        let data: &'static duel_data::Data = Box::leak(Box::new(duel_data::Data::embedded()));
+        // (name: plans P1, P2, deferrals P1, P2, jobs)
+        let rows: [(&str, [i64; 5]); 11] = [
+            ("cvc-yk-s1-hard", [2, 6, 197, 261, 8]),
+            ("cvc-ky-s1-hard", [6, 2, 338, 205, 8]),
+            ("cvc-yi-s1-hard", [8, 0, 489, 0, 8]),
+            ("cvc-iy-s1-hard", [0, 9, 0, 645, 9]),
+            ("cvc-yh-s1-hard", [10, 13, 396, 315, 23]),
+            ("cvc-hy-s1-hard", [11, 2, 345, 304, 13]),
+            ("cvc-yy-s1-hard", [1, 2, 592, 526, 3]),
+            ("cvc-yk-s1-easy", [97, 109, 0, 0, 206]),
+            ("vs-yamamoto", [0, 172, 0, 0, 172]),
+            ("vs-cpu-yamamoto", [0, 176, 0, 1, 176]),
+            ("vs-hisagi-mirror", [0, 77, 0, 0, 77]),
+        ];
+        for (name, want) in rows {
+            let Some(path) = oracle_trace(name) else { return };
+            let o = Opts { trace: path, live: true, inject_side: name.starts_with("vs-").then_some(0), ..Opts::default() };
+            let r = run_opts(&o, data);
+            assert!(matches!(r.out, Outcome::Ok(_)), "{name}: {}", report(&o, &r).0[0]);
+            let h = r.hard;
+            eprintln!("live_hard_paths_yamamoto {name}: plans {} / {}, deferrals {} / {}, jobs {}, rollouts {}", h[0], h[1], h[2], h[3], h[4], h[5]);
+            assert_eq!(([h[0], h[1], h[2], h[3], h[4]], h[5]), (want, 2 * want[4]), "{name}");
+        }
+    }
+
+    /// Yamamoto's 28 cvc rows (the seven pairings' 21 cvc and the 7 cvctag-y, M4b Task 4) under `live_allocs`' rule: the generic CPU and
+    /// the MCTS on his matches (his heat, fire, Bankai in the rollouts) allocate nothing in a battle frame.
+    #[test]
+    fn live_allocs_yamamoto() {
+        live_allocs_of(&[
+            "cvc-yk-s1", "cvc-yk-s2", "cvc-yk-s3", "cvc-ky-s1", "cvc-ky-s2", "cvc-ky-s3", "cvc-yi-s1", "cvc-yi-s2", "cvc-yi-s3", "cvc-iy-s1",
+            "cvc-iy-s2", "cvc-iy-s3", "cvc-yh-s1", "cvc-yh-s2", "cvc-yh-s3", "cvc-hy-s1", "cvc-hy-s2", "cvc-hy-s3", "cvc-yy-s1", "cvc-yy-s2",
+            "cvc-yy-s3", "cvctag-yk", "cvctag-ky", "cvctag-yi", "cvctag-iy", "cvctag-yh", "cvctag-hy", "cvctag-yy",
+        ]);
+    }
+
     fn live_allocs_of(names: &[&str]) {
         let data: &'static duel_data::Data = Box::leak(Box::new(duel_data::Data::embedded()));
         for &name in names {
@@ -1492,6 +1551,8 @@ mod tests {
             ahead: Default::default(),
             mismatches: vec![],
             n_mismatch: 0,
+            hard: [0; 4],
+            hard_prev: [0; 4],
         }
     }
 
@@ -1533,7 +1594,9 @@ mod tests {
         let data: &'static duel_data::Data = Box::leak(Box::new(duel_data::Data::embedded()));
         let dump = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../duel-sim/tests/fixtures/strat-judgements.txt")).unwrap();
         let mut names: Vec<String> = ["kk", "ki", "ik", "ii"].iter().flat_map(|p| (1..=3).map(move |k| format!("cvc-{p}-s{k}"))).collect();
-        names.extend(["cvctag-ii", "cvctag-ik", "cvctag-kk", "cvc-hk-s1", "cvc-kh-s1", "cvc-hh-s1"].map(String::from));
+        let by_fields = ["cvc-hk-s1", "cvc-kh-s1", "cvc-hh-s1", "cvc-yk-s1", "cvc-ky-s1", "cvc-yy-s1"]; // (M4a Task 5, M4b Task 4)
+        names.extend(["cvctag-ii", "cvctag-ik", "cvctag-kk"].map(String::from));
+        names.extend(by_fields.map(String::from));
         let (mut checked, mut cue_checks) = (0, 0);
         for name in names {
             let Some(path) = oracle_trace(&name) else { return };
@@ -1595,16 +1658,17 @@ mod tests {
                 for (i, n) in rd.a_fields.iter().enumerate().filter(|(_, n)| n.starts_with(&format!("{p}.brain-"))) {
                     assert_eq!(g[i], w[i], "{name} {n}");
                 }
+                // (the dump holds M2's 15 rows; the three Hisagi and three Yamamoto rows are checked by their A fields only: a Yamamoto
+                // side has no strategy, `strat_lookup` None, so there is no judgement to rebuild)
+                if by_fields.contains(&name.as_str()) {
+                    continue;
+                }
                 // (the judgement's cues, rebuilt on the stopped match: the first judgement's :prev reads no previous arm)
                 let b = m.fighter.get(e).unwrap().brain.as_ref().unwrap();
                 let (snap, strat) = (perceive::brain_snap_ago(b, b.delay).unwrap(), b.strat.unwrap());
                 let d = perceive::snap_dist(&m, &snap, e);
                 let feats = glue::judge_feats(&mut m, e, &snap, d, strat, None);
                 let side = if p == "p1" { 0 } else { 1 };
-                // (the dump holds M2's 15 rows; the three Hisagi rows are checked by their A fields only)
-                if ["cvc-hk-s1", "cvc-kh-s1", "cvc-hh-s1"].contains(&name.as_str()) {
-                    continue;
-                }
                 let line = dump.lines().find(|l| l.starts_with(&format!("{name} J {side} 1 "))).expect("a tick-1 judgement in the dump");
                 cue_checks += 1;
                 let cues: Vec<String> = feats.as_slice().iter().map(|(k, v)| format!("{k}={}", lisp_num(*v))).collect();
@@ -1613,7 +1677,7 @@ mod tests {
             }
             checked += 1;
         }
-        assert_eq!((checked, cue_checks), (18, 30));
+        assert_eq!((checked, cue_checks), (21, 30));
     }
 
     /// A cue as the dump's `~S` prints it: an integer, or a single-float's shortest form (`3.3333333`, `0.0`, `1.0e-5`).
