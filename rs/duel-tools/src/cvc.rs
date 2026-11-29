@@ -5,6 +5,8 @@
 //! `--check FILE`: those lines against FILE's lines of the same pairs (its `#` lines skipped); exit 1 on any difference.
 //! Hisagi's pairs `kh,hk,hi,ih,hh` (M4a-R6, build/oracle/cvc-tag-h.txt) are debug 2102 then 2000 + their own seed (START-CVC draws the
 //! pair from it: KH 12, HK 41, HI 18, IH 2, HH 4); `--seed` is the G2 three's only.
+//! Yamamoto's pairs `yk,ky,yi,iy,yh,hy,yy` (M4b-R4, build/oracle/cvc-tag-y.txt) likewise: 2000 + YK 28, KY 47, YI 1, IY 25, YH 16, HY 3,
+//! YY 11 (docs/bevy/M4B_NOTES.md §1.4's scan).
 use duel_sim::components::Flow;
 use duel_sim::cpu::Search;
 use duel_sim::flow::{self, PilotInput};
@@ -12,9 +14,9 @@ use duel_sim::hashline::state_hash_line;
 use duel_sim::state::{Match, Winner};
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: duel-tools cvc [--seed N] [--pairs ii,ik,kk,kh,hk,hi,ih,hh] [--check FILE]";
-/// Every pair, in the printing order: G2's three, then Hisagi's five.
-const PAIRS: [&str; 8] = ["ii", "ik", "kk", "kh", "hk", "hi", "ih", "hh"];
+const USAGE: &str = "usage: duel-tools cvc [--seed N] [--pairs ii,ik,kk,kh,hk,hi,ih,hh,yk,ky,yi,iy,yh,hy,yy] [--check FILE]";
+/// Every pair, in the printing order: G2's three, Hisagi's five, then Yamamoto's seven (cvc-tag-y.txt's order).
+const PAIRS: [&str; 15] = ["ii", "ik", "kk", "kh", "hk", "hi", "ih", "hh", "yk", "ky", "yi", "iy", "yh", "hy", "yy"];
 
 /// HASH-LOG and GO-RESULTS's log lines of one match (no device: both seats are CPUs).
 struct Lines {
@@ -54,7 +56,8 @@ impl PilotInput for Lines {
     }
 }
 
-/// One pair's match (`ii` / `ik` / `kk` at SEED; Hisagi's five at their own seeds): its lines, or the unported path that stopped it.
+/// One pair's match (`ii` / `ik` / `kk` at SEED; Hisagi's five and Yamamoto's seven at their own seeds): its lines, or the unported
+/// path that stopped it.
 pub fn run_pair(data: &'static duel_data::Data, pair: &'static str, seed: i64) -> Result<Vec<String>, String> {
     let cmd = match pair {
         "ii" => 3000 + seed,
@@ -65,6 +68,13 @@ pub fn run_pair(data: &'static duel_data::Data, pair: &'static str, seed: i64) -
         "hi" => 2018,
         "ih" => 2002,
         "hh" => 2004,
+        "yk" => 2028,
+        "ky" => 2047,
+        "yi" => 2001,
+        "iy" => 2025,
+        "yh" => 2016,
+        "hy" => 2003,
+        "yy" => 2011,
         _ => return Err(format!("no pair {pair}")),
     };
     let mut m = Match::new(data);
@@ -125,7 +135,7 @@ pub fn cvc_cmd(args: &[String]) -> ExitCode {
     };
     match (0..want.len().max(got.len())).find(|&i| want.get(i) != got.get(i)) {
         None => {
-            let sd = if pairs.iter().any(|p| ["ii", "ik", "kk"].contains(p)) { format!("seed {seed} ") } else { String::new() }; // (Hisagi's pairs: their own seeds)
+            let sd = if pairs.iter().any(|p| ["ii", "ik", "kk"].contains(p)) { format!("seed {seed} ") } else { String::new() }; // (the other pairs: their own seeds)
             println!("cvc OK {sd}{}: {} lines equal to {file}", pairs.join(","), got.len());
             ExitCode::SUCCESS
         }

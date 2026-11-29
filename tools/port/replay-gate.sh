@@ -8,7 +8,9 @@
 # --live: M2's 20 with the brains thinking: the 15 cvc gate traces and cvc-ki-s1-hard / -easy (KI seed 1 at HARD / EASY) `--live`, vs-cpu /
 # vs-learn / vs-cpu-ichigo `--live --inject-side 0` (the human P1 injected; vs-cpu-ichigo's NORMAL Ichigo queues MCTS jobs against him).
 # Since M4a Task 5 also Hisagi's 28: the 15 cvc, the 5 cvctag-h, the five pairings' seed 1 at HARD and HK's at EASY (`--live`), and
-# vs-hisagi / vs-cpu-hisagi (`--live --inject-side 0`): 48 in all.
+# vs-hisagi / vs-cpu-hisagi (`--live --inject-side 0`): 48; since M4b Task 4 also Yamamoto's 39 (docs/bevy/M4B_NOTES.md §4): the 21 cvc,
+# the 7 cvctag-y, the seven pairings' seed 1 at HARD and YK's at EASY (`--live`), and vs-yamamoto / vs-cpu-yamamoto / vs-hisagi-mirror
+# (`--live --inject-side 0`): 87 in all.
 # --wasm: every row through the wasm32-wasip1 build under node (tools/port/replay-wasm.mjs) instead of the native binary.
 # --snap: every 40 battle ticks a
 # snapshot (into the slot the last one used), a 40-step rollout on the live match, and the restore from it (M1_NOTES §5; the outcome line
@@ -41,7 +43,12 @@ if [ $live = 1 ]; then
   hl="cvc-kh-s1 cvc-kh-s2 cvc-kh-s3 cvc-ih-s1 cvc-ih-s2 cvc-ih-s3 cvc-hk-s1 cvc-hk-s2 cvc-hk-s3 cvc-hi-s1 cvc-hi-s2 cvc-hi-s3
       cvc-hh-s1 cvc-hh-s2 cvc-hh-s3 cvctag-kh cvctag-hk cvctag-hi cvctag-ih cvctag-hh
       cvc-hk-s1-hard cvc-kh-s1-hard cvc-hi-s1-hard cvc-ih-s1-hard cvc-hh-s1-hard cvc-hk-s1-easy vs-hisagi vs-cpu-hisagi"
-  names=${NAMES:-"$cvc cvc-ki-s1-hard cvc-ki-s1-easy vs-cpu vs-learn vs-cpu-ichigo $hl"}
+  yl="cvc-yk-s1 cvc-yk-s2 cvc-yk-s3 cvc-ky-s1 cvc-ky-s2 cvc-ky-s3 cvc-yi-s1 cvc-yi-s2 cvc-yi-s3 cvc-iy-s1 cvc-iy-s2 cvc-iy-s3
+      cvc-yh-s1 cvc-yh-s2 cvc-yh-s3 cvc-hy-s1 cvc-hy-s2 cvc-hy-s3 cvc-yy-s1 cvc-yy-s2 cvc-yy-s3
+      cvctag-yk cvctag-ky cvctag-yi cvctag-iy cvctag-yh cvctag-hy cvctag-yy
+      cvc-yk-s1-hard cvc-ky-s1-hard cvc-yi-s1-hard cvc-iy-s1-hard cvc-yh-s1-hard cvc-hy-s1-hard cvc-yy-s1-hard cvc-yk-s1-easy
+      vs-yamamoto vs-cpu-yamamoto vs-hisagi-mirror"
+  names=${NAMES:-"$cvc cvc-ki-s1-hard cvc-ki-s1-easy vs-cpu vs-learn vs-cpu-ichigo $hl $yl"}
 else
   hs="cvc-kh-s1 cvc-kh-s2 cvc-kh-s3 cvc-ih-s1 cvc-ih-s2 cvc-ih-s3 cvc-hk-s1 cvc-hk-s2 cvc-hk-s3 cvc-hi-s1 cvc-hi-s2 cvc-hi-s3
       cvc-hh-s1 cvc-hh-s2 cvc-hh-s3 cvctag-kh cvctag-hk cvctag-hi cvctag-ih cvctag-hh

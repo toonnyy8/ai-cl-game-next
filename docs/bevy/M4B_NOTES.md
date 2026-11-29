@@ -600,6 +600,92 @@ Not run: page-smoke, page-log-check, stills.py (no duel-app or page file changed
   cinematics through `Reg.cines`, as Task 2 built them.
 - The worktree's `build/port/capture` is a symlink to the main worktree's (ignored: `spikes/m0a` includes `frames.bin` at compile time).
 
+## 4. The CPU on Yamamoto (Task 4)
+
+### 4.1 What is ported: nothing in the CPU
+
+The generic core CPU and the MCTS already play him: before any edit in this lane, a `--live` sample of 12 of his rows (cvc-yk-s1,
+cvc-ky-s1, cvc-yy-s1, cvc-yi-s1, cvc-iy-s1, cvc-yh-s1, cvc-hy-s1, cvc-yk-s1-hard, cvc-yk-s1-easy, vs-yamamoto, vs-cpu-yamamoto,
+vs-hisagi-mirror) replayed OK, every A line equal. Why nothing was left:
+- What the CPU reads of his kit is data, ported with it: his `:core :ns-range` (CAI-NEUTRAL's ranged band, core-ai.lisp 284 →
+  `core_ai.rs` 595; STRAT-FEATS' `:wave`, strategy-glue.lisp 35 → `glue.rs` 80) and `:sp-free` (KIT-SP-START-P, kit.lisp 556 → `kit.rs`
+  94, which the CPU's SP checks call), and his moves' classes in the light model (MC-MOVE-REC, from the move data).
+- **No strategy, style or style knob names him** (`tables.json`'s `strat_lookup` has no row with YAMAMOTO on either side;
+  `cpu/mod.rs` `strat_lookup_reads_the_hard_row` asserts one case). So in all seven pairings both sides play the core CPU with no Q
+  selector and no style, and his opponents' styles (KEN-KI, Ichigo's, Hisagi's five) never run against him. The strategy layer, the
+  styles and the light model's outcome tables needed no Yamamoto row.
+- The HARD paths (the decoupled-UCT search, the `*mc-sure*` deferral with M4a's LOOP MAXIMIZE tie, the full-sim jobs whose rollouts run
+  his heat, fire and Bankai on the scratch match) were ported in M2 / M4a; Tasks 2-3 made his sim whole, so the rollouts run whole.
+
+What this lane added is the gate's wiring and its proofs:
+- `rs/duel-tools/src/cvc.rs`: `--pairs` gains `yk,ky,yi,iy,yh,hy,yy` (debug 2102, then 2000 + 28 / 47 / 1 / 25 / 16 / 3 / 11: M4b-R4,
+  §1.4's scan), printed in cvc-tag-y.txt's order.
+- `tools/port/replay-gate.sh`: `--live`'s set gains his 39: the 21 cvc, the 7 cvctag-y, the 7 HARD rows and cvc-yk-s1-easy (`--live`),
+  vs-yamamoto, vs-cpu-yamamoto and vs-hisagi-mirror (`--live --inject-side 0`).
+- `rs/duel-tools/src/replay.rs` (Task 3's lane, merged; the brief names its test): the live replayer counts the HARD paths it reaches
+  (`RunResult.hard`, below); `live_first_step_matches_the_key` gains cvc-yk-s1, cvc-ky-s1 and cvc-yy-s1 (every `p*.brain-*` field of
+  step 301; checked by their A fields only, as M4a's three Hisagi rows: with no strategy there is no judgement to rebuild, and the
+  judgement dump holds M2's 15 rows), 21 rows; `live_allocs_yamamoto`; `live_hard_paths_yamamoto`.
+
+### 4.2 Step 1 (the expected RED)
+
+- **The deferred Lisp rows: none.** strategy.lisp, style-knob.lisp, mcts.lisp, xch-ai.lisp and fuzzy.lisp hold no Yamamoto check
+  (`grep -ci yama`: 0 in each); PORTED.md's rows are unchanged and its Task 4 paragraph says so.
+- **`live_first_step_matches_the_key` on the three rows**: it did not fail on their A fields; its first run panicked at the cue rebuild
+  (`b.strat.unwrap()`: a Yamamoto pairing has no strategy), so the A-field-only skip moved ahead of the rebuild. It then passed.
+- **The one real RED**: `duel-tools cvc --pairs yk,ky,yi,iy,yh,hy,yy --check $ORACLE/cvc-tag-y.txt` → `cvc: bad argument "--pairs"
+  "yk,ky,yi,iy,yh,hy,yy"`, exit 2, before the cvc.rs edit.
+
+### 4.3 The HARD paths his rows reach (Task 1's table against the Rust run's counters)
+
+Counted in the Rust run itself by the live replayer, as the gate runs each row (`--live`, the vs traces' human `--inject-side 0`): a plan
+is `mc_plan[5k]` 0 → 1 between two step ends, a deferral a change of `mc_next[k]` (MC-NEUTRAL's `*mc-sure*` branch is its only write),
+jobs and rollouts are `Search.mc_stats[0]` / `[1]`. `live_hard_paths_yamamoto` asserts every cell.
+
+| trace | plans P1 / P2 | jobs | rollouts | deferrals P1 / P2 | §1.5 (plans, jobs, deferrals) |
+|---|---|---|---|---|---|
+| cvc-yk-s1-hard | 2 / 6 | 8 | 16 | 197 / 261 | 2 / 6, 2 / 6, 197 / 261 |
+| cvc-ky-s1-hard | 6 / 2 | 8 | 16 | 338 / 205 | 6 / 2, 6 / 2, 338 / 205 |
+| cvc-yi-s1-hard | 8 / 0 | 8 | 16 | 489 / 0 | 8 / 0, 8 / 0, 489 / 0 |
+| cvc-iy-s1-hard | 0 / 9 | 9 | 18 | 0 / 645 | 0 / 9, 0 / 9, 0 / 645 |
+| cvc-yh-s1-hard | 10 / 13 | 23 | 46 | 396 / 315 | 10 / 13, 10 / 13, 396 / 315 |
+| cvc-hy-s1-hard | 11 / 2 | 13 | 26 | 345 / 304 | 11 / 2, 11 / 2, 345 / 304 |
+| cvc-yy-s1-hard | 1 / 2 | 3 | 6 | 592 / 526 | 1 / 2, 1 / 2, 592 / 526 |
+| cvc-yk-s1-easy | 97 / 109 | 206 | 412 | 0 / 0 | 97 / 109, 97 / 109, 0 / 0 |
+| vs-yamamoto (NORMAL Kenpachi) | 0 / 172 | 172 | 344 | 0 / 0 | 0 / 172, 0 / 172, 0 / 0 |
+| vs-cpu-yamamoto (NORMAL Yamamoto) | 0 / 176 | 176 | 352 | 0 / 1 | 0 / 176, 0 / 176, 0 / 1 |
+| vs-hisagi-mirror (NORMAL Hisagi) | 0 / 77 | 77 | 154 | 0 / 0 | 0 / 77, 0 / 77, 0 / 0 |
+
+Equal on every row. So a HARD Yamamoto's decoupled-UCT search and its deferrals (every pairing), each HARD opponent's against him, the
+HARD and EASY full-sim jobs, a NORMAL Kenpachi's jobs against a human Yamamoto (the stand-in brain in his seat inside the rollouts), a
+NORMAL Yamamoto's jobs and its one deferral against a human Kenpachi, and the Hisagi mirror's 77 are keyed by the live gate's A lines.
+
+### 4.4 The gate (Step 3)
+
+| check | result |
+|---|---|
+| `replay-gate.sh --live` (48 + his 39) | **87 OK** |
+| `replay-gate.sh --live --snap` | 87 OK (no SNAP-UNP, no CPU-UNP) |
+| `replay-gate.sh --wasm --live` | 87 OK |
+| `replay-gate.sh` (the default set) | 79 OK |
+| `duel-tools cvc --check $ORACLE/cvc-tag.txt` | 88 lines equal |
+| `duel-tools cvc --pairs kh,hk,hi,ih,hh --check $ORACLE/cvc-tag-h.txt` | 193 lines equal |
+| `duel-tools cvc --pairs yk,ky,yi,iy,yh,hy,yy --check $ORACLE/cvc-tag-y.txt` | **224 lines equal** |
+| `live_allocs_yamamoto`: the 21 cvc + 7 cvctag-y, both CPUs on | 0 allocations in every battle step (12,120-24,840 steps a row; 210-325 jobs, two rollouts each) |
+| `live_hard_paths_yamamoto` | the 11 rows of §4.3 equal |
+| `ORACLE=… cargo test --release --workspace --no-fail-fast` | 460 passed, 0 failed, 3 ignored (+2: `live_allocs_yamamoto`, `live_hard_paths_yamamoto`) |
+| `cargo clippy --workspace --all-targets` (also `--release`; duel-sim / -data / -look / -app on wasm32-unknown-unknown with build-web.sh's RUSTFLAGS) | 0 warnings |
+
+Every check runs with `Match.rulings` at its default (off: the frozen Lisp; `Match::new`'s, untouched). Not run (no look, page or app
+file changed): draw, page-smoke, page-log-check, stills.
+
+### 4.5 Files outside the lane
+
+- `rs/duel-tools/src/replay.rs` (Task 3's, merged): the brief's `live_first_step_matches_the_key` lives there; the live replayer's HARD
+  counter (`Replayer.hard`, `RunResult.hard`: four counters at each step end, live only) and the two new tests beside M4a's.
+- `rs/duel-sim/tests/PORTED.md`: Task 4's paragraph (no row changed).
+- No file under `rs/duel-sim/src/cpu/` changed, and no DIVERGENCES entry: no Lisp quirk met.
+
 ## 6. YAMA-DRAW, his fire and the looks only he reaches (Task 6)
 
 ### 6.1 What is ported

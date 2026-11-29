@@ -98,6 +98,12 @@ M4b Task 3 (Yamamoto's Bankai): yamamoto.lisp 117 → 231 ported (114 of 290-652
 segs-ya-bankai and cine-ya-tenchi, stepped headless with the same commands, their probe lines and combat log equal to the key's `.log`,
 153 lines); `duel-tools replay.rs` `yamamoto_bench_allocs` over the whole match (it stopped at the awakening before).
 
+M4b Task 4 (the CPU on Yamamoto): no Lisp check was deferred to it. strategy.lisp, style-knob.lisp, mcts.lisp, xch-ai.lisp and
+fuzzy.lisp name no Yamamoto row (no strategy table, style or style knob names him: `strat_lookup` has no row with him on either side), so
+their rows above are unchanged. Not Lisp checks: `duel-tools replay.rs` `live_first_step_matches_the_key` gains cvc-yk-s1, cvc-ky-s1 and
+cvc-yy-s1 (every `p*.brain-*` field of step 301), `live_allocs_yamamoto` (the 28 cvc rows, both CPUs on), `live_hard_paths_yamamoto`
+(the 11 HARD / EASY / vs rows' plans, deferrals and jobs counted in the live Rust run, equal to M4B_NOTES §1.5).
+
 M4a Task 12b (Hisagi's looks and HUD): hisagi.lisp 193 → 213 ported (the 18 look checks 786-930 and the HUD's 1007, 1110), 400 the one
 left. The look checks read his tables as the Lisp does, with no FK (the drawn end is the let-outs', chain strikes' and lashes' farthest;
 the FK reach is art.lisp's). The only non-test change: draw/ichigo.rs `BUNSHIN` made `pub(crate)` for line 1007.
