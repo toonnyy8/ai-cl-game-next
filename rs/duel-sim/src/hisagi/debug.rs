@@ -3,8 +3,8 @@
 //! probe lines only), 83100+k / 83200+k / 83300+k / 83400+k (the Shikai's / the ranged mode's damage dealt / taken x), the switch
 //! routes 83550-83559 and 83590-83799 (DUEL_SUBLIMATION §17.7), the steal scene 83815 / 83816 and 83900's probe lines; any other
 //! command its log line. The CPU's range scenes 83800-83810 are cpu/hisagi_range.rs's (cpu-hisagi-range.lisp); PRACTICE's 83811-83814
-//! (M5) stop `unported!`; so do hisagi-stills.lisp's narrower ranges inside this one (the strips 83500-83549 / 83560-83589 / 83910-83964,
-//! the art and cinematic stills 83901-83904 / 83965-83978 / 83980-83998: looks).
+//! (M5) stop `unported!`. hisagi-stills.lisp's narrower ranges inside this one go to stills.rs first (the strips, the art probes, the
+//! model sheets: `stills::claims`); its cinematics' stills (83965-83978, 83995-83998) are Task 8's.
 use super::hooks;
 use super::state::{hs, hs_ref, Sickle};
 use crate::components::{Character, Form, Queued};
@@ -22,7 +22,6 @@ pub fn hisagi_debug(m: &mut Match, s: &mut Search, c: i64) {
         83200..=83299 => set_kit_x(m, Form::Base, None, Some(0.5 + (c - 83200) as f32 / 100.0)),
         83300..=83399 => set_kit_x(m, Form::Bankai, Some(0.5 + (c - 83300) as f32 / 100.0), None),
         83400..=83499 => set_kit_x(m, Form::Bankai, None, Some(0.5 + (c - 83400) as f32 / 100.0)),
-        83500..=83549 | 83560..=83589 => unp(m), // (HISAGI-STRIP: looks)
         83550..=83559 | 83590..=83799 => switch_route(m, s, c),
         83800..=83810 => crate::cpu::hisagi_range::range_scene(m, s, c - 83800), // (HISAGI-RANGE-SCENE, cpu/hisagi_range.rs)
         83811..=83814 => unp(m), // (HS-J1-CANCEL-SCENE: PRACTICE, M5)
