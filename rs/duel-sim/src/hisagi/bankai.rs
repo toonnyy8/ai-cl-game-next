@@ -241,6 +241,14 @@ pub fn bk_tick(m: &mut Match, e: Entity) {
     let s = fighter(m, e).state;
     let x = if s == State::Move { cur(m, e) } else { None };
     hs(m, e).state = Sickle::In;
+    // The user's ruling (2026-11-30: 「卍解後就清除」, DIVERGENCES §1; `Rulings::hs_clear_shikai`, off for the answer key): the
+    // Shikai's run state goes with the awakening, 餘電 included (the frozen Lisp leaves it, so its look stayed on the opponent for the
+    // match). Only Shikai hooks write these slots and no Bankai path reads them, so clearing them every Bankai tick is clearing them
+    // once at the awakening.
+    if m.rulings.hs_clear_shikai {
+        let st = hs(m, e);
+        (st.out_t, st.ret_t, st.anchored, st.kaza, st.charge, st.kstr, st.leapt, st.zan, st.zan_pend) = (0, 0, false, false, 0, false, false, 0, false);
+    }
     kin_step(m, e, x.is_some());
     let st = hs(m, e);
     match x {

@@ -1697,6 +1697,47 @@ fn form_change_clears_the_chain() {
     assert_eq!(kept, (true, 4, true, true, true, 1.69, [1.5, -2.0]));
 }
 
+/// The user's ruling of 2026-11-30 (「卍解後就清除」, DIVERGENCES §1; `Rulings::hs_clear_shikai`, the page's): the awakening, then his
+/// Bankai ticks, leave none of the Shikai's run state (餘電 included); without the ruling (the key's, `form_change_clears_the_chain`) the
+/// Lisp's stale slots stay. The slots with no reader the ruling did not name keep the Lisp's values.
+#[test]
+fn awakening_clears_the_shikai_when_ruled() {
+    struct Still;
+    impl duel_sim::screens::ScreenInput for Still {}
+    impl duel_sim::flow::PilotInput for Still {
+        fn read(&mut self, _: &mut Match, _: usize) {}
+        fn step_end(&mut self, _: &mut Match, _: &mut duel_sim::cpu::Search) {}
+        fn rollout_read(&mut self, _: &mut Match, _: usize) {}
+    }
+    for ruled in [false, true] {
+        let mut mm = Match::new(data());
+        if ruled {
+            mm.rulings = duel_sim::state::Rulings::ALL;
+        }
+        let mut s = duel_sim::cpu::Search::new();
+        duel_sim::flow::go_title(&mut mm);
+        duel_sim::hisagi::debug::hisagi_debug(&mut mm, &mut s, 83000);
+        let p1 = mm.p1;
+        let h = hs(&mut mm, p1);
+        (h.state, h.out_t, h.ret_t, h.anchored, h.charge, h.kstr, h.kz_let, h.leapt, h.zan, h.zan_pend) = (Sickle::Out, 3, 2, true, 7, true, true, true, 100, true);
+        (h.kaza, h.throw_n) = (true, 4);
+        set_anchor(&mut mm, p1, 1.5, -2.0);
+        duel_sim::gauges::awaken(&mut mm, p1);
+        for _ in 0..175 {
+            duel_sim::flow::sim_step_lean(&mut mm, &mut s, &mut Still);
+        }
+        assert_eq!(mm.unported, None);
+        let a = hs_ref(&mm, p1);
+        let shikai = (a.out_t, a.ret_t, a.anchored, a.kaza, a.charge, a.kstr, a.leapt, a.zan, a.zan_pend);
+        if ruled {
+            assert_eq!(shikai, (0, 0, false, false, 0, false, false, 0, false));
+        } else {
+            assert_eq!(shikai, (3, 2, true, true, 7, true, true, 100, true));
+        }
+        assert_eq!((a.state, a.kz_let, a.throw_n, a.anchor), (Sickle::In, true, 4, [1.5, -2.0]), "ruled {ruled}");
+    }
+}
+
 /// The awakening's and the Bankai's cinematics (Reg.cines): every one of his nine named, with its `:len` / `:hold`; HS-KG-HAUL-D's ends.
 #[test]
 fn bankai_cinematics() {

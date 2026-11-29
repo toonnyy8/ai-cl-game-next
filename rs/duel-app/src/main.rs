@@ -38,6 +38,8 @@ fn main() {
         .insert_non_send({
             let mut g = Game::on_page(data, inputs(640, 360, 1.0));
             (g.log, g.start) = (params.log, params.start);
+            // the user's rulings (DIVERGENCES §1) play on the page; `?lisp` keeps the frozen page's play (page-log-check)
+            g.m.rulings = if params.lisp { Default::default() } else { duel_sim::state::Rulings::ALL };
             // the title catch-up only under ?stills (run.mjs's frames; the lead's ruling, Task 9b fix round 1): the default page's first
             // ready frame starts the clock, no backlog of the load (R32); the dev shortcut's match starts at once
             g.title_catch_up = params.stills && params.start.is_none();

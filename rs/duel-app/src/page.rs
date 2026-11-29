@@ -112,6 +112,8 @@ pub struct Params {
     pub log: bool,
     /// `?stills`: the title catch-up (`Game::title_catch_up`).
     pub stills: bool,
+    /// `?lisp`: the user's rulings off (DIVERGENCES §1, `duel_sim::state::Rulings`): the frozen page's play, for page-log-check.
+    pub lisp: bool,
     /// Values no name matched (`p2=renji`), or a roster name with no kit in the data (`p1=rukia`: a retired kit; the frozen page has
     /// no URL start at all): logged, the default kept.
     pub bad: Vec<String>,
@@ -133,13 +135,14 @@ impl Params {
     pub fn parse(q: &str, data: &duel_data::Data) -> Params {
         use duel_sim::components::Difficulty;
         let mut st = crate::game::Start::default();
-        let (mut shortcut, mut log, mut stills, mut bad) = (false, false, false, Vec::new());
+        let (mut shortcut, mut log, mut stills, mut lisp, mut bad) = (false, false, false, false, Vec::new());
         for kv in q.trim_start_matches('?').split('&').filter(|s| !s.is_empty()) {
             let (k, v) = kv.split_once('=').unwrap_or((kv, ""));
             let v = v.to_ascii_lowercase();
             match k {
                 "stills" => stills = true,
                 "log" => log = true,
+                "lisp" => lisp = true,
                 "p1" | "p2" | "cpu" => shortcut = true,
                 _ => {}
             }
@@ -156,7 +159,7 @@ impl Params {
                 _ => {}
             }
         }
-        Params { start: shortcut.then_some(st), log, stills, bad }
+        Params { start: shortcut.then_some(st), log, stills, lisp, bad }
     }
 }
 
@@ -243,13 +246,14 @@ mod tests {
     #[test]
     fn params() {
         let d = duel_data::Data::embedded();
-        assert_eq!(Params::parse("", &d), Params { start: None, log: false, stills: false, bad: vec![] }, "the title boot");
+        assert_eq!(Params::parse("", &d), Params { start: None, log: false, stills: false, lisp: false, bad: vec![] }, "the title boot");
         assert_eq!(Params::parse("?cpu=normal", &d).start, Some(Start::default()));
         assert_eq!(Start::default(), Start { p1: Kenpachi, p2: Ichigo, cpu: Normal });
         let p = Params::parse("?p1=ichigo&p2=hisagi&cpu=HARD&log", &d);
         assert_eq!((p.start, p.log), (Some(Start { p1: Ichigo, p2: Hisagi, cpu: Hard }), true));
         let p = Params::parse("?stills&log", &d);
-        assert_eq!((p.start, p.log, p.stills), (None, true, true));
+        assert_eq!((p.start, p.log, p.stills, p.lisp), (None, true, true, false));
+        assert!(Params::parse("?stills&log&lisp", &d).lisp);
         assert_eq!(Params::parse("?p2=renji&cpu=max", &d).bad, ["p2=renji", "cpu=max"]);
         // a retired roster name (no kit in the data: `KitTable::row` would panic) is a bad value too; Yamamoto has kits (his
         // unported hooks stop the match with the overlay)

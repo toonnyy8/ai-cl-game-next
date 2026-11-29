@@ -43,8 +43,10 @@ sha=$(sha256sum "$frozen/index.wasm" 2>/dev/null | cut -c1-8)
 mkdir -p /tmp/claude-1000; tmp=$(mktemp -d /tmp/claude-1000/page-log.XXXXXX); fails=0
 row() { if [ "$2" = 0 ]; then echo "PASS $1"; else echo "FAIL $1 (logs: $tmp)"; fails=$((fails + 1)); fi; }
 clean() { ! grep -qE 'DeviceLost|Caught rendering error|engine fatal:|panicked' "$tmp/$1.log"; }
-run() { local n=$1 dist=$2 heap=(); shift 2; [ "$dist" = "$rust" ] && heap=(--max-heap 113.3)   # (M4a-R2's gate for the Rust page)
-  timeout 1500 node "$root/tools/run.mjs" "$dist" --size "${SIZE:-640x360}" --fixed-dt "${DT:-16.666667}" --timeout 1400 "${heap[@]}" "$@" > "$tmp/$n.log" 2>&1; }
+# The Rust page runs with `lisp` added to its query: the user's rulings off (DIVERGENCES §1, `Rulings`), the frozen page's play
+run() { local n=$1 dist=$2 heap=() q=${RUN_QUERY:-}; shift 2
+  if [ "$dist" = "$rust" ]; then heap=(--max-heap 113.3); q=${q:+$q&lisp}; q=${q:-?lisp}; fi   # (M4a-R2's gate for the Rust page)
+  RUN_QUERY=$q timeout 1500 node "$root/tools/run.mjs" "$dist" --size "${SIZE:-640x360}" --fixed-dt "${DT:-16.666667}" --timeout 1400 "${heap[@]}" "$@" > "$tmp/$n.log" 2>&1; }
 
 # ROWS="6 8": only those rows (a rerun of a row that timed out under load); all by default
 want() { [ -z "${ROWS:-}" ] || [[ " $ROWS " == *" $1 "* ]]; }

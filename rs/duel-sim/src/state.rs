@@ -111,6 +111,9 @@ pub struct Match {
     pub pacing_log: bool,
     /// The first unported path the sim took (`unported!`), if any.
     pub unported: Option<&'static str>,
+    /// The user's rulings on DIVERGENCES §1's Lisp quirks the port plays (default: none, the frozen Lisp's behaviour, which the answer
+    /// key and every tool or test checked against it need; the page turns them on: `Rulings::ALL`).
+    pub rulings: Rulings,
     /// hisagi.lisp `*hs-trace*` (a defvar: no match resets it): his Bankai tick's per-tick `duel trace` line (the §30 debug scenes).
     pub hs_trace: bool,
     /// hisagi-stills.lisp's defvars (the strip slot and view, the model sheets' shots: no match resets them).
@@ -241,9 +244,22 @@ match_clone!(
     ents, transform, motion, fighter, gauges, pilot, hazard, ics, hss, p1, p2, rng, time, match_tick, flow, timer, winner, slow_acc, cine,
     cine_placed, log_on, log, skip_cines, cine_hold, turbo, cine_placed_e, cine_serial, frame_n, ft, paused, mode, picks, match_seed, cmds, gate,
     gate_results, gate_busy, gate_seed0, gate_seeds, knobs, data, kits, mirror_rim, pending, kikons, soul_breaks, hz_keep, hz_dead, iccs,
-    pacing_log, unported, hs_trace, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, stubs, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
+    pacing_log, unported, rulings, hs_trace, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, stubs, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
     view_behind, settings, fq_end, looks, scr, binds, thumb,
 );
+
+/// The user's rulings on DIVERGENCES §1, one flag each (`false`: the frozen Lisp's behaviour). Each flag is one `if` at its site; M6
+/// deletes the struct with the answer key.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Rulings {
+    /// 2026-11-30 「卍解後就清除」: Hisagi's Shikai run state (餘電 included) cleared once he awakens (`hisagi::bankai::bk_tick`).
+    pub hs_clear_shikai: bool,
+}
+
+impl Rulings {
+    /// Every ruling on: the page's play.
+    pub const ALL: Rulings = Rulings { hs_clear_shikai: true };
+}
 
 impl Match {
     pub fn new(data: &'static Data) -> Match {
@@ -299,6 +315,7 @@ impl Match {
             iccs: Vec::with_capacity(ICC_RESERVE),
             pacing_log: false,
             unported: None,
+            rulings: Rulings::default(),
             hs_trace: false,
             hs_stills: Default::default(),
             hs_cine_k: 0,
