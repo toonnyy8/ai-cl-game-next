@@ -893,3 +893,229 @@ page-log-check on dist/rs-t10b against the frozen dist, every row PASS (frozen l
   across the two renders. Under 0.98 only `menus` select-2 (0.9645, Yamamoto, M4b). `menus` select-1 is 1.0000 and the four mobile
   Hisagi stills 1.0000 (intro, neutral) and 0.9999 (close, paused); the other mobile stills 0.9998-1.0000. (Before Task 10: select-1
   0.9748, mobile intro 0.9243, neutral 0.6777, close 0.5136, paused 0.5392: Hisagi was not on SELECT.)
+
+## 12. Closing M4a (Task 12, 2026-11-29)
+
+Branch bevy-m4a-t12 (off 11ece549, bevy-m4a 48692d56 merged in at 8d0cd769 with Task 11). Code: the tidy minors only (e0ebddc3:
+shikai.rs:223's indent, `geo()`'s `port:` note, cl.rs's `mod_f32_x87` comment; no behaviour change). Docs: this section, §8.3's wording,
+BEVY_PORT §7, DIVERGENCES §1 / §2, M3B_NOTES §11's gates table, docs/README.md.
+
+**Result.** M4a is done. Hisagi is ported whole: his sim (the Shikai, the Bankai's two modes, the bind, his cinematics' step events, his
+debug range), his CPU (five styles, CAI-DSWITCH's arms, the HARD decoupled-UCT search keyed), his bodies, weapons, HISAGI-DRAW, his
+nine cinematics' looks, his still commands, his HUD bits, and his card on SELECT and the page. The 48 live rows and the 47 brainless rows
+replay bit for bit natively, in wasm32 and with snapshots; `cvc-tag-h.txt`'s 193 lines are equal; 94 of the 95 draw scenes are `--exact`
+(cine-ic-kessa-getsuga within 2.05e-7, DIVERGENCES §3); 13 page-log rows equal the frozen page's; the stills sheet is 109 stills, all
+byte-identical twice, only `menus` select-2 (Yamamoto, M4b) under 0.98. Yamamoto stays refused (M4a-R1, DIVERGENCES §2) and PRACTICE
+(M5).
+
+### 12.1 The numbers (BEVY_PORT §6.4; M3B_NOTES §11's table, M3b's column kept)
+
+Measured on the final tree's binaries (duel-tools from 8d0cd769, the release dist `dist/rs-m4a-release` from 8d0cd769), one session,
+the machine quiet (load average 1.2-1.9 for the sim, 5-10 for the page rows: other sessions ran).
+
+| measure | frozen Lisp | Rust release, M4a's final tree | M3b's close (M3B_NOTES §11) |
+|---|---|---|---|
+| native sim with both CPUs on, steps/s, cvc-kk-s1 / cvc-ki-s1 / cvc-ii-s1 | 144,284 / 119,316 / 77,097 | 928,574 / 821,193 / 567,399 (**6.44 / 6.88 / 7.36×**); M3b's binary in the same session 936,631 / 818,803 / 564,033: head / base **0.991 / 1.003 / 1.006** | 916,734 / 806,284 / 554,727 (6.36 / 6.85 / 7.37×) |
+| native sim, Hisagi's pairings, cvc-hk-s1 / cvc-hi-s1 / cvc-hh-s1 | 145,094 / 102,863 / 53,392 | 880,693 / 729,999 / 516,648 (**6.07 / 7.10 / 9.68×**; the gate is 3×) | (no Hisagi) |
+| wasm32 sim (node, `replay-wasm.mjs --live --bench`), steps/s, KK / KI / II / HK / HI / HH | (none) | 575,087 / 511,189 / 359,204 / 583,174 / 461,878 / 334,235 (interleaved with M3b's wasm32 binary: KK / KI / II −3.6 / −1.6 / −2.0 %) | 628,534 / 562,637 / 377,720 (KK / KI / II) |
+| headless frame time, SwiftShader 1280x720, wall clock (`perf:` windows of 2 s, the first left out) | `stats:` fps, not comparable (M3A_NOTES §11) | a Hisagi fight (debug 2041, HK seed 41, HUD and sound on) 40.1-52.1 ms (19.2-25.0 fps); beside it 2005 41.7-56.4 ms (17.7-24.0 fps); load 5-8 | 2005 41.8-55.4 ms |
+| startup: the `startup:` line, s after navigation (640x360, wall clock, 3 runs each, load 7-10) | 2.77, 2.94, 3.18 | 2.67, 2.88, 2.94 | frozen 2.60-3.00, Rust 2.45-2.81 |
+| startup to the first battle frame (Enter every 0.25 s from 0.5 s, `duel -> BATTLE`) | 4.51, 4.77, 5.02 | 4.50, 4.77, 4.77 | frozen 4.27-4.79, Rust 4.27-4.78 |
+| startup heap / peak heap (the wasm memory) | 128.0 MB peak | startup 109.8 MB (every run of this session); 109.8 MB at the end of a 24 s 2005 fight and of a 2041 fight (the gate 113.3 MB, M4a-R2) | 106.8 MB |
+| `index.wasm` / `index.gzip.wasm` | 11,899,490 / 3,761,550 B | 39,902,941 / 10,588,389 B (under the Artifact's 15 MB) | 39,320,662 (39,322,053 at the final review's rebuild) / 10,421,865 B |
+| allocations a step and a frame | (Lisp conses) | 0: `draw --check` in all 95 scenes (every frame after the command frame, and `draw_frame` from frame 1); the battle steps of the 20 Hisagi cvc rows with both CPUs on (`live_allocs_hisagi`), his rows brainless (`hisagi_bench_allocs`), the page loop on his frames (`hisagi_frames_allocate_nothing`) and M3b's alloc tests, in `cargo test` | 0 |
+
+- **The hook tables cost nothing measurable.** Base (M3b, 69c0b280, its own target dir) and head ran alternately, pinned to one core,
+  five rounds of eleven runs each: KK −0.9 % (base's own five medians spread 1.1 %), KI +0.3 %, II +0.6 %. Every head median is within
+  the run-to-run spread of the base's.
+- **Hisagi's pairings run 6.1-9.7× the Lisp** (HH: 404 rollouts in the match, the Rust 9,050 a second against the Lisp's 940).
+- **The wasm32 sim lost 2-4 % against M3b's.** The table's figures are one process each (median of 11 runs; the first run is 6x slower
+  in every trace, the wasm's warm-up), 5-9 % under M3b's quiet-session ones. Interleaved with M3b's own wasm32 duel-tools (69c0b280,
+  built in its own target dir; three rounds, pinned, load 8-13): KK 589,928 → 568,562 (−3.6 %; each binary's own spread 1.6-2.2 %), KI
+  514,945 → 506,794 (−1.6 %), II 367,536 → 360,123 (−2.0 %). So most of the drop from M3b's table is the session, and 2-4 % is the code.
+  Not profiled; the likely cause is M4a-R3's `Option<fn>` hook calls, which wasm makes `call_indirect` (a table load and a signature
+  check) where M3b had direct calls in per-kit `match` arms; the native build shows no loss (above). The 3x gate is native's.
+- **The startup heap** moved with Hisagi's meshes (M4a-R2, task by task): 106.7 MB on main (§1.1) → 109.2 MB with Tasks 2, 3 and 6's
+  first half (780fb25e) → 109.3 MB with Task 6b (his 85 meshes; 106.6 without them) → 105.4-109.7 across page-smoke's rows at Tasks 7
+  and 10 → 109.8 MB here. The gate is 113.3 MB.
+- **The wasm** grew 0.58 MB (gzip 0.17 MB) since M3b: his sim, CPU, looks and cinematics.
+- **Startup** is the same on both pages within the measure's grain (one 0.25 s beat for the battle frame).
+
+### 12.2 Coverage (Step 2; M2_NOTES §11's method)
+
+duel-tools built with `-C instrument-coverage` in its own target dir (from 8d0cd769), the 48 live rows (replay-gate.sh `--live`'s set and
+flags: `--inject-side 0` on the vs rows) once plainly and once with `--snap 40`, all 96 runs OK; merged with rustup's `llvm-profdata`,
+read from `llvm-cov export`. A function is named by the `fn` on the line its first region starts.
+
+**`hisagi/` and `cpu/hisagi_*.rs`: 188 functions, 125 reached, 63 never.** None is reached by the `--snap` rollouts alone. The 63, by
+file, with what checks each instead:
+- **His debug and still commands (the draw key and the page check them, not the live rows):** `hisagi/debug.rs` all 11
+  (`hisagi_debug`, `switch_route`, `steal_scene_fs`, `steal_fs_line`, `awaken_now`, `set_kit_x`, `setup`, `find`, `test`, `num`,
+  `probe_line`: the quiet / forms / hud / deck scenes and page-log rows 10-13; `tests/hisagi.rs` `bankai_debug_scenes`),
+  `hisagi/stills.rs` all 14 and `hisagi/cine_stills.rs` all 3 (the strips, sheets, probe-hs and cine-hs-* scenes:
+  `duel-tools tests/draw_hisagi_stills.rs`, `tests/draw.rs`), `cpu/hisagi_range.rs` `range_scene` (83800-83810: page-log row 13's
+  duel-shikai-dswitch).
+- **CPU styles no shipped table runs at the top level:** `hisagi_range_style`, `hisagi_merged_style`, `hms_shikai_switch`
+  (HISAGI-RANGE-STYLE / -MERGED-STYLE / HMS-SHIKAI-SWITCH: arms of the research tables; on the page by row 13's 83809 / 83810),
+  `hisagi_hk_style`, `hkk_step` (HISAGI-HK-STYLE: `:t0-kh-hisagi`'s arms do not name it), `hisagi_own.rs` `hb_ich`; host test: none.
+  The style structs' `default` (5: `hisagi_hk.rs`, `hisagi_ih.rs`, `hisagi_own.rs`, `hisagi_range.rs` ×2) are trait impls the
+  encoders never call.
+- **Shikai mechanics no CPU and no recorded human uses:** the windmill and the leap (`hooks.rs` `kaza_start`, `kaza_tick`,
+  `kaza_k_free_p`, `leap_tick`; `state.rs` `kaza_release_p`, `leap_speed`), the throw's helpers `throw_out`, `sickle_in`, `cur_name`,
+  `tick_brain`, `scaled` (hooks.rs), `out_next`, `charge_next`, `charge_scale`, `scaled_tip` (state.rs), `chain.rs` `chain_seg`,
+  `foe_seg`, `hand_dist`; host tests: `tests/hisagi.rs` (`sickle_state_machine_pure`, `sickle_timer_on_fighters`, `windmill_ok_command`,
+  `s1_bridge_and_charge`, `s1_charge_on_fighters`, `s2_leaps`, `anchor_and_chain`) name `throw_out`, `kaza_start`, `scaled`,
+  `out_next`, `kaza_release_p`, `charge_next`, `leap_speed`, `charge_scale`, `scaled_tip`, `chain_seg` and `foe_seg`; `kaza_tick`,
+  `kaza_k_free_p`, `leap_tick`, `cur_name`, `tick_brain`, `sickle_in` and `hand_dist` have none.
+- **The Bankai:** `bankai.rs` `trace_line` (§30's per-tick trace: page-log row 11's duel-hisagi-ns2), `r_push`, `r_ame_aim` (none);
+  `cine.rs` `is_still` (the still commands' cinematics: the cine-hs-* scenes), `kubi_arc` (KUBIKAKE's cinematic, unplayed in any
+  match: `kubikake_cine_step_events` and the cine-hs-kubikake scene).
+
+**M2 §11's 60 unreached `cpu/` functions** (cpu/ is now 473 functions, 408 reached, 65 never): the Hisagi rows reach 12 of them —
+CAI-DSWITCH's two (`cai_switch_press` 109 calls, `cai_switch_target` 104) and its strategy halves `strat_switch_to` / `strat_switch_dir`
+(104 / 109), `cai_style` and `cai_style_fn` (1,940 each), `Brain::reset` (74), `snap_left_seen` (31,447), and four of KEN-KI's
+(`kk_attack_in`, `kk_close_hit`, `kk_wave_mix`, `kk_facing_p`: Hisagi's merged style plays KEN-KI-STYLE inside it). The HARD search is a
+branch, not a function: `Lite::search` runs 3,314 times and `mc_defer_p` 3,314; §5.3 keys its decoupled-UCT plans and deferrals by
+the live gate's A lines. Still never: the strategy layer (`strat_full_step` and its callers, ruling R4), the strategy library's pure
+part (`tests/strategy.rs`), `ken_ki_style` / `ichigo_ki_style` (plain), `kk_juji_start`, `kk_wave_tick`, `kk_chase_step`, the masher
+(`ai_mash_p`, M5), `fq_reset_all`, and the trait impls.
+
+### 12.3 The stand-in brain in a human Hisagi's seat (the carry from Task 10; reachable)
+
+A scratch script on the frozen stock image (`build/t12/row12.lisp`, not committed): record.lisp's vs device (seed 1729) as a human Hisagi
+P1, TR-VS-START against each CPU at each difficulty, match seeds 4243 and 1-7, each run to its end; `*mc-full-stats*`' jobs and
+rollouts and P2's `*mc-next*` moves counted. 72 matches:
+
+| CPU (P2) | EASY jobs | NORMAL jobs | HARD jobs (deferrals) |
+|---|---|---|---|
+| Ichigo | 0 ×8 | 0 ×8 | 0 ×8 |
+| Kenpachi | 0 ×8 | 0 ×8 | 0 ×8 |
+| Hisagi | 42-105 (80 at 4243) | 50-89 (77 at 4243) | 0-6, 118-177 deferrals (6 at 4243) |
+
+Each job is two full-sim rollouts, and each rollout plays P1's seat with the stand-in brain. So the path is **reachable, by a CPU Hisagi
+only**:
+- CORE-BRAIN-STEP calls a strategy's `:fn` before MC-NEUTRAL. Ichigo's (`:t0-ih-ichigo`) and Kenpachi's (`:t0-kh-kenpachi`) tables
+  against Hisagi are Q selectors whose arms all carry a style with an `:fn` (`:st-ichigo-ki-r2b2a1` ICHIGO-KI-R2B2A1-STYLE,
+  `:st-ken-kh-standoff`, `:st-ken-kh`), which decides first; a HARD Ichigo is in `*mc-off-at*` besides. `:t0-hh-hisagi`'s arm 0 is
+  `:a-generic` (`:st-generic`, no `:fn`: "the generic CPU + the MCTS"), so the mirror reaches MC-NEUTRAL.
+- vs-hisagi (NORMAL Ichigo) and page-log row 12 (83048 + 2105, NORMAL Ichigo) therefore run none, as Task 10 measured.
+- **The port on this path, unkeyed but checked:** a scratch native run (an uncommitted test in duel-sim with the same device as a
+  `PilotInput`, `debug::vs_start`, `flow::frame_headless`) of the three seed-4243 mirrors gives the frozen image's step counts (17,776 /
+  17,789 / 17,900), jobs and rollouts (80 / 160, 77 / 154, 6 / 12), no `unported` and no cut, and every one of the Lisp's 28 / 28 / 29
+  600-tick hash lines equal. The same harness reproduces vs-hisagi (12,679 steps, 0 jobs) and vs-cpu-ichigo (16,396 steps, 19 jobs, hash
+  lines equal), which are keyed.
+- **To key it (M4b):** a vs scenario `vs-hisagi-mirror`, `(:seed 1729 :matches ((:vs-start :hisagi :hisagi :normal 4243)))`, recorded
+  by `gen.py sim` (17,789 steps, 77 job steps), replayed `--live --inject-side 0`, added to replay-gate's `--live` set (and `--wasm
+  --live`, `--snap`). NORMAL gives 13× HARD's jobs. Not recorded here (Task 12 adds no key).
+- **For the playtest:** a human Hisagi against a CPU Hisagi (the likeliest setup) runs this path on the Rust page.
+
+### 12.4 The carries, checked off (Step 3)
+
+Each item of M1_NOTES §10 "M4" and its M4 minors, M2_NOTES §12 "Carries to M4", M3A_NOTES §3 / §6's M4 lists and M3B_NOTES §11's
+"Carried" and deferred minors, checked against the code at 8d0cd769 (grep), not copied from the ledger.
+
+**M1_NOTES §10, M4:**
+
+| carry | outcome |
+|---|---|
+| one hook table per kit before either kit | done: Task 2 (`kit::Hooks` of `Option<fn>`, `REGISTRY`, held by value in `KitTable`; M4a-R3 as amended); the look side Task 6 (`LookHooks`, M4a-R4) |
+| their hooks, ticks and traces | Hisagi done (Tasks 3-5: 47 + 48 rows); Yamamoto M4b |
+| delete the stubbed mode, `flow::stub_tick`, `Match.stubs`, the `m.unported` guards and the `unported!` macro with `Match.unported` | carried to M4b (they go with the last kit): today 65 `.unported` reads in 14 files of duel-sim, 28 `unported!(` sites in 17, `stub_tick`'s one caller (kit.rs:351) |
+| the kit `:hash` hook and HSS / YSS in `hashline.rs` | HSS done (Task 4, HS-HASH through the `:hash` hook); YSS M4b |
+| `kit::find_move` returns the kit's copy; 7 Yamamoto names have a `var/` entry first | the registry rule done (Task 3: one pass, `var/moves/` first, else the kit's own entry); the 7 Yamamoto names are checked with his moves in M4b |
+| `E core-start`'s lower-case lookup for their moves | moot for Hisagi: no trace starts one of his moves through `core-start` (the Hisagi trials do not); trial-yamamoto-bankai does: M4b |
+| SIPHON-OF / BIND-OF no-ops until their hook keys exist | done: `gauges::siphon_of` / `bind_of` read the `:siphon` / `:bind` hooks (Task 2); his bind mode registers `:bind` (Task 4); no live kit has `:siphon` |
+| PULL-OPP-TO moves to fighter | done (`fighter::pull_opp_to`; Ichigo's hooks re-export it, Hisagi's Bankai calls it) |
+| `trial-sp-costs` and `trial-sp-kits-*` join the gate | done: Task 4 (the default 47) |
+| M4 minors: `cd[0]` / `Some(2)` hard-coded, `refused_cue`'s `"q"` | done: Task 2 (`kit_command_index`, `KIT_COMMANDS[i]`) |
+| `HookFn::Cine` `unreachable!` | closed: Task 2 removed `HookFn`; DIVERGENCES §2's row deleted here |
+| `tests/fighter.rs` `cancel_lands_for_both` runs a half step after Hisagi's `:clash` | done: Task 3 (his `:clash`, nothing unported: the test asserts it) |
+| the YAMA-TICK stub's guard reads `:max` | M4b (Yamamoto) |
+| `kit.rs` takes `&mut Match` only for Hisagi's `:seg-fn` | done: Task 2 / 3 (the `:seg-fn` resolves through `Reg.segs`) |
+| `Params` f32 keys holding integer tokens: audit each key when its reader is ported (M1 T3; also M4) | Hisagi: his 151 `*hs-*` and 9 `*hr-*` knobs are typed fields read from the data (constraints), and every row he plays is byte-identical; no separate audit was written: carried to M4b with Yamamoto's readers |
+
+**M2_NOTES §12, carries to M4:** Hisagi's CPU done (Task 5: five styles, `cpu-hisagi-*` / `cpu-ih-*` / `cpu-hk-*`); Yamamoto's M4b.
+CAI-NEUTRAL's finish without E and STRAT-FEATS' `:q`: done (Task 5, `core_ai::cpu_q_move` at the Lisp's with-E sites). CAI-DSWITCH:
+done and reached (§12.2: 109 / 104 calls; page-log row 13's duel-shikai-dswitch). The HARD search: reached and keyed (§5.3; R7 flipped).
+
+**M3A_NOTES §3 (mesh ids left empty):** Hisagi's (`hisagi`, `hisagi-bankai`, `kazeshini`, `hs-sealed`, `hs-orb`) done: Task 6 (85
+meshes equal, `mesh::PORTED`); `yamamoto`, `yamamoto-bare`, `yamamoto-tybw`, `skeleton`, `ryujin-jakka`, `zanka`, `ya-cane`: M4b.
+**M3A_NOTES §6 (M4 looks):** Hisagi's `:hit-fx` (HS-TIP-FX) done (Tasks 7-8); his `:aura` is NIL; the rest is Yamamoto's: M4b (the
+`:hellfire` / `:garb` auras, stamp kinds 17-22 / 25-29 (kind 18 belongs in `st_ring`: Task 7 review's FYI), the line cuts, smear looks
+3-5, `:armored-fx`, `:kikon-n`, `:cancel`, `:planted`, `:victim-look`, his heat strip). Several look-side `unported` texts still say
+"Hisagi / Yamamoto: M4" at sites only Yamamoto reaches now (kits.rs's bits are clear for Hisagi): reworded with his port in M4b.
+
+**M3B_NOTES §11, carried to M4:**
+
+| carry | outcome |
+|---|---|
+| Hisagi and Yamamoto (the M3b-R1 rows; the 6 M4 stills; cvc-kh / cvc-hk / cvc-yk skipped) | Hisagi done (Tasks 10-11: the rows are Yamamoto's only; 5 of the 6 stills now 0.9999-1.0000; cvc-kh / cvc-hk in the sheet); Yamamoto, `menus` select-2 and cvc-yk: M4b |
+| the `musl_powf` inline (optional) | M5 (0.3 %, the lead's list) |
+| M3a's final review's minors: `SlowDraw.now` never cleared; scene.rs:19's CSS pixels; the `perf:` line's constant pixel-lights / draws / tris | all three still true, none in a file M4a touched for it: any time |
+| the ledger's M3a minors (gen.py's `.run2` / INDEX `-dirty` / partial runs / settings line / `f[10]`; 86110's hold frame; `anim_crossfade_blends`; the Nomi body and Oni's glows; `LookQueue::push`; draw's INDEX unwraps; `Kind::of_hit`; AURA-CAP-UPDATE and `*no-draw*`; `kit.face`; SLOW-DRAW's prose proofs; `hint_on`) | gen.py's `.run2` cleanup and the subset-run INDEX merge done (Task 1, §1.2); the rest still true: any time |
+| M3b Task 1: gen.py's mismatch list named `same`, `.run2.*` never cleaned | done (Task 1: `differ`, `.run2` removed); the idle scenes' shared hashes, page code 1's paths, the match-end vpad read: any time |
+| M3b Task 10: stills.py's stale output directories, no 0.98 threshold | done (Task 11: stale `NAME-*.png` removed, `UNDER 0.98` printed); no test of the tool's logic: any time |
+| M3b Task 9a: FORCE-CMD's default button | M5 (the lead's list) |
+| the other M3b tasks' deferred minors (Tasks 3-9b and the RNG chase, M3B_NOTES §11's list) | none touched by an M4a task: any time |
+
+**Known to stay carried** (the plan's list, confirmed): **M4b** — Yamamoto whole; the `unported!` macro, `Match.unported`,
+`Match.stubs`, `flow::stub_tick` and their guards; `find_move`'s 7 Yamamoto names; his stamp kinds, auras, smears, line cuts, heat strip,
+`:kikon-n`, `:cancel`, `:armored-fx`, `:planted`, `:victim-look`; the vs-hisagi-mirror trace (§12.3). The HARD search is not carried
+(R7 flipped). **M5** — PRACTICE and 83811-83814; the masher; `*auto-render-scale*`; a real GPU failure's overlay; the portrait band
+past DPR 1 on the page; the pads' frame of lag and index ≥ 4; a key released and pressed in one update; the stamp buffer past 64;
+`HwRef::Perfect`; FORCE-CMD's default button; the `musl_powf` inline; a scrolled-out canvas whose tab is then hidden (Task 10's R11
+edge). **Any time** — M1_NOTES §10's tidiness list and the M3a / M3b minors above.
+
+**M4a's own deferred minors** (the ledger): Task 2's cine.rs `_ =>` panic for a forgotten generic arm; Task 3's 83007 test driving
+`move_commands` directly; Task 5's `mc_defer_p` recomputing BEST; Task 6's two `LookTable`s (5 KB); Task 1's touch-*-h frames
+(~240 MB, R8's cost); Task 8's per-frame JSON tuning lookups (`ka_hits`, `*HS-KARI-CUTS*`); Task 9's dealloc in `adopt`'s swap branch;
+Task 10's process-global latch static; Task 11's three cosmetic minors; HISAGI-ACC-LINE closed as moot (only simgate's gate rows print
+it; no key file holds it). Tidied here: shikai.rs:223, `geo()`'s note, cl.rs / §8.3's wording, M3B_NOTES §11's 13/13.
+
+### 12.5 The gates (Step 4; the final tree 8d0cd769, release dist `dist/rs-m4a-release`)
+
+| gate | expected | result |
+|---|---|---|
+| `cargo clippy --workspace --all-targets` (also `--release`; duel-app / -look / -sim / -data on wasm32 with build-web.sh's RUSTFLAGS) | 0 warnings | 0 / 0 / 0 |
+| `#![forbid(unsafe_code)]` in duel-sim / duel-look / duel-data | present, builds | present (each lib.rs), builds |
+| `tools/port/replay-gate.sh` (also `--snap`) | 47 OK | 47 OK / 47 OK |
+| `tools/port/replay-gate.sh --live` (also `--snap`) | 48 OK | 48 OK / 48 OK |
+| `tools/port/replay-gate.sh --wasm` / `--wasm --live` | 47 OK / 48 OK | 47 OK / 48 OK |
+| `duel-tools cvc --check $ORACLE/cvc-tag.txt` | 88 lines equal | 88 lines equal |
+| `duel-tools cvc --pairs kh,hk,hi,ih,hh --check $ORACLE/cvc-tag-h.txt` | Task 1's 193 lines | 193 lines equal |
+| `ORACLE=… cargo test --release --workspace` | 0 failed; 365 + the new; 3 ignored | **429 passed, 0 failed, 3 ignored** (M3b's 365 + 64 M4a tests) |
+| `tests/duel-rules/hisagi.lisp`'s 214 checks | ported, or in PORTED.md with a reason | **193 ported; 21 in PORTED.md, of which 1 with a reason (400: `fboundp` of removed functions) and 20 named as owed by Tasks 7 / 6 (18 looks: 786-930, the drawn reaches, lashes, waves, let-outs, grips, reels; 2 HUD: 1007, 1110) that those tasks did not port.** Their reasons are stale: not ported, and not written up. The looks they read are drawn bit for bit in the strips / battle scenes, but no host check runs them. For the lead (M4b, or a ruling) |
+| `duel-tools draw --check --exact` on all 95 scenes | 94 `--exact`, cine-ic-kessa-getsuga at 2.05e-7; 0 allocations | 95 OK: 94 `--exact` (largest error 0 in every array), cine-ic-kessa-getsuga fxa 2.05e-7; sound bit for bit; `allocs 0` and `draw_frame allocs 0` in all 95 |
+| `tools/port/page-smoke.sh` | 15/15 (rows 14-15 added by Task 10), the startup heap under 113.3 MB | **15/15** at load 8-10 (row 1: 1,007 frames done at virtual 16.9 s; every run.mjs call under `--max-heap 113.3`; startup heap 109.8 MB in this session's runs) |
+| `tools/port/page-log-check.sh` | rows 1-13 PASS | **rows 1-13 PASS** at load 13-23; LOG-MSG counts equal per row (row 10: 126, 118 probe; row 11: 82 / 24; row 12: 6; row 13: 202 / 4), as §10.5 |
+| `stills.py --twice` | 109 of 109 byte-identical; under 0.98 only `menus` select-2 | Task 11's rerun on 11ece549's dist (§11; Task 11 changed no Rust or page file, and this tree's code differs from it only by comments): 109 of 109 byte-identical over two renders, only `menus` select-2 (0.9645, Yamamoto) under 0.98 |
+
+Counts that differ from the plan: page-smoke has 15 rows (row 14 the scrolled-out canvas, M4a-R11; row 15 the hidden-page latch, Task
+10's fix round), not 14; the startup-heap gate is 113.3 MB (M4a-R2); the HARD search is keyed (R7 flipped), not carried.
+
+### 12.6 The release dist (Step 5; not published: the lead publishes the Artifact)
+
+`tools/port/build-web.sh duel-app dist/rs-m4a-release release` on 8d0cd769 (bevy-m4a 48692d56 with Task 12's tidy commit; the tidy
+changed comments only, so a dist from 11ece549 would differ only in what a comment line moves: panic locations). `index.gzip.wasm` is
+10,588,389 B (under the Artifact's 15 MB) and decompresses to `index.wasm` byte for byte (39,902,941 B; not published). sw.js's
+`FILES` names index.gzip.wasm and not index.wasm (M3B_NOTES §8's ruling). The files the Artifact publishes:
+
+| file | bytes | sha256 |
+|---|---|---|
+| index.html | 13,322 | `3f4dc53869bc0e464a4633c2b24b9d50d139709d8d36fe7a05960b9aecf395e8` |
+| index.js | 114,483 | `fb22f680c1bd36fcf503ff726e17df96ceffef974b3ef7c038a574c670d60dc6` |
+| index.gzip.wasm | 10,588,389 | `360481d28418e09b891b27046d95e9de4b6a51a6f1b38dda12d0d97abb08823f` |
+| pwa.js | 9,715 | `45bd19341866be4d8a5b0bf9ab29e7130b72d0d5fe5b67c99117e5cf66baa7ce` |
+| sw.js | 1,888 | `a68fa295ab85ca0cbb7583d6363a29ee484ad9c6dfbe2d67c9a555e10c9f30ec` |
+| manifest.webmanifest | 584 | `fd1ac6e20cd7ce95f71fde3643e7c030a4a986e2e9396da97b3298d50b395b97` |
+| apple-touch-icon.png | 15,112 | `01977fb64663b2a5b3fef847aa997d4669af9370d8113f7f10f6c1adfec53951` |
+| icon-192.png | 17,704 | `350d602b8bcb3424b2ff512531323e87ddf64f6322cc8164631a5f087aec3c03` |
+| icon-512.png | 50,036 | `a8e1c62508da2f00a381b26543de679f2f93b6dd699b481a57b5958972630e20` |
+| icon-maskable-512.png | 38,385 | `f27a8839077d0126a924b67c77dc3b19c366f7910bc32e074a239872707e6c50` |
+| manual.html | 110,540 | `504139a7f6f06adda3c9d98b66ae8194ab65bf3e06852739a7deb876ea3c4ade` |
+
+### 12.7 For the user
+
+Nothing to rule on before the playtest. After parity, DIVERGENCES §1's two M4a rows (the awakening's leftover HSS slots and 餘電;
+the tied MCTS search deferring) join M2's and M3a's four. The playtest: Hisagi on the Rust page, against each CPU and in the mirror
+(§12.3: the mirror's CPU searches against him, a path the traces do not key yet).
