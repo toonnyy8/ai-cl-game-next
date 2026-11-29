@@ -4,7 +4,8 @@
 //! routes 83550-83559 and 83590-83799 (DUEL_SUBLIMATION §17.7), the steal scene 83815 / 83816 and 83900's probe lines; any other
 //! command its log line. The CPU's range scenes 83800-83810 are cpu/hisagi_range.rs's (cpu-hisagi-range.lisp); PRACTICE's 83811-83814
 //! (M5) stop `unported!`; so do hisagi-stills.lisp's narrower ranges inside this one (the strips 83500-83549 / 83560-83589 / 83910-83964,
-//! the art and cinematic stills 83901-83904 / 83965-83978 / 83980-83998: looks).
+//! the art stills 83901-83904 and the model sheets 83980-83994: looks), but the cinematics' stills 83965-83978 / 83995-83998
+//! (`cine_stills`).
 use super::hooks;
 use super::state::{hs, hs_ref, Sickle};
 use crate::components::{Character, Form, Queued};
@@ -31,6 +32,7 @@ pub fn hisagi_debug(m: &mut Match, s: &mut Search, c: i64) {
         }
         83816 => steal_fs_line(m, "end"),
         83900 => probe_line(m, "probe"),
+        83965..=83978 | 83995..=83998 => super::cine_stills::cine_debug(m, s, c), // (HISAGI-CINE-DEBUG: its narrower ranges win)
         83901..=83904 | 83910..=83978 | 83980..=83998 => unp(m), // (hisagi-stills.lisp's stills: looks)
         _ => m.log.push(format!("duel hisagi: no debug command {c}")), // log-msg
     }

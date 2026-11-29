@@ -3,6 +3,7 @@
 //! branch of DUEL-CAMERA, and the kits' scripts (`ken`, `ichigo`). The sim half (the director, the forms that move actors) is
 //! `duel_sim::cine`; it calls `CineLook::forms` right after a frame's sim forms (ruling R9): `Scene` in step mode (CINE-STEP's AT forms;
 //! START-CINE's frame 0 from the queue), `CineDraw` in draw mode (CINE-DRAW's DURING forms, into the frame's arrays).
+pub mod hisagi;
 pub mod ichigo;
 pub mod ken;
 
@@ -50,6 +51,8 @@ pub struct CineLooks<'d> {
     pub caption_out: Option<Bcap<'d>>,
     /// `*splash-args*`: the impact splash's cx cy r seed.
     pub splash: Option<[f32; 4]>,
+    /// `*silhouette*`: the actor drawn as a black silhouette (SILHOUETTE-BLACK), if any.
+    pub silhouette: Option<Entity>,
 }
 
 impl Default for CineLooks<'_> {
@@ -71,6 +74,7 @@ impl Default for CineLooks<'_> {
             caption: None,
             caption_out: None,
             splash: None,
+            silhouette: None,
         }
     }
 }
@@ -106,8 +110,7 @@ impl<'d> Scene<'d> {
     }
 
     /// port: cinema.lisp CINE-END's looks: a title still up slices out over what follows, the card, grade, dutch, lens, aura, subject,
-    /// draw scale and time scale reset, the camera's up, the UI flash, the screen punctuation, STAGE-ENV. (UNSILHOUETTE: no in-scope
-    /// script calls SILHOUETTE-BLACK.)
+    /// draw scale and time scale reset, the camera's up, the UI flash, UNSILHOUETTE, the screen punctuation, STAGE-ENV.
     pub(crate) fn cine_end_looks(&mut self) {
         let clock = self.draw.post.fx_clock;
         let c = &mut self.cine;
@@ -121,6 +124,7 @@ impl<'d> Scene<'d> {
         self.cine_time_scale = 1.0;
         self.draw.camera.up = [0.0, 1.0, 0.0];
         self.fx.ui_flash = [0.0; 5];
+        self.unsilhouette();
         crate::fx::screen::screen_fx_clear(&mut self.draw, &mut self.sounds);
         self.draw.env.stage_env();
     }
@@ -195,6 +199,24 @@ impl<'d> Scene<'d> {
                 (e.fog_density, e.vignette, e.sun_glow) = (0.0, 0.0, 0.0);
             }
             None => self.draw.env.stage_env(),
+        }
+    }
+
+    /// port: cinema.lisp SILHOUETTE-BLACK — E drawn as a solid black silhouette (a near-black MODEL-TINT) until UNSILHOUETTE.
+    pub(crate) fn silhouette_black(&mut self, e: Entity) {
+        self.unsilhouette();
+        self.cine.silhouette = Some(e);
+        if let Some(md) = self.model_mut(e) {
+            md.sil = true;
+        }
+    }
+
+    /// port: cinema.lisp UNSILHOUETTE.
+    pub(crate) fn unsilhouette(&mut self) {
+        if let Some(e) = self.cine.silhouette.take()
+            && let Some(md) = self.model_mut(e)
+        {
+            md.sil = false;
         }
     }
 

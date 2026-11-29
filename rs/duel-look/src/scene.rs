@@ -97,6 +97,8 @@ pub struct Model<'d> {
     pub alpha: f32,
     /// MODEL-TINT: `*mirror-tint*` when set (a mirror match's P2).
     pub tint: bool,
+    /// cinema.lisp SILHOUETTE-BLACK: MODEL-TINT set to (0.06 0.06 0.075) until UNSILHOUETTE (`CineLooks.silhouette`).
+    pub sil: bool,
     pub rim: Rim,
     /// ICHIGO's ICS-RIM while the parry window's rim is up (ICS-RIM-SAVED).
     pub rim_saved: Option<Rim>,
@@ -133,6 +135,15 @@ pub enum Face {
 }
 
 impl<'d> Model<'d> {
+    /// MODEL-TINT as an RGB: SILHOUETTE-BLACK's near black, else MIRROR (`*mirror-tint*`) on a mirror match's P2, else none.
+    pub fn tint_rgb(&self, mirror: [f32; 3]) -> Option<[f32; 3]> {
+        if self.sil {
+            Some([0.06, 0.06, 0.075])
+        } else {
+            self.tint.then_some(mirror)
+        }
+    }
+
     /// port: fighter.lisp SPAWN-FIGHTER's MAKE-MODEL (the struct's defaults) and MAKE-BLADE.
     fn new(e: Entity, body: &'d str, mirror: bool) -> Model<'d> {
         Model {
@@ -143,6 +154,7 @@ impl<'d> Model<'d> {
             hide_x: &[],
             alpha: 1.0,
             tint: mirror,
+            sil: false,
             rim: if mirror { Rim::Mirror } else { Rim::None },
             rim_saved: None,
             anim: Anim::default(),
@@ -202,6 +214,8 @@ pub struct Scene<'d> {
     pub hud: crate::hud::Hud<'d>,
     /// `look_unported`: the first look path this port does not have yet (the page stops the fight and shows it).
     pub unported: Option<&'static str>,
+    /// A debug command's replayed cinematic looks (`LookEvent::CineConsing`), drawn at the start of the frame's draw.
+    pub cine_cons: Option<(duel_sim::cine::CineName, Entity, Entity, [i64; 6])>,
     /// ELAPSED-TIME (platform.c `f[10]`: seconds since the platform started, an f32), the driver's each frame: the title's orbit.
     pub elapsed: f32,
     /// The page's values this frame (the driver's): the HUD asks them when the window's size changes (LHUD-FRAME).
@@ -234,6 +248,7 @@ impl<'d> Scene<'d> {
             words: Vec::with_capacity(crate::canvas::WORDS_MAX),
             hud: crate::hud::Hud::new(data),
             unported: None,
+            cine_cons: None,
             elapsed: 0.0,
             page: crate::touch::PageValues::default(),
             pads: 0,
@@ -391,6 +406,7 @@ impl<'d> Scene<'d> {
             }
             LookEvent::PortraitProbe => crate::draw::probe::portrait_probe(self, m),
             LookEvent::PortraitConsing { p, q, behind_yaw } => crate::draw::probe::portrait_consing(self, p, q, behind_yaw),
+            LookEvent::CineConsing { name, a, v, frames } => self.cine_cons = Some((name, a, v, frames)), // (drawn by DRAW-FRAME)
             LookEvent::Emit(_) => {}                                     // (the second pass)
         }
     }

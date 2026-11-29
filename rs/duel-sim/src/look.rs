@@ -163,6 +163,10 @@ pub enum LookEvent {
     /// k 4: 100 x %PORTRAIT-CAMERA of P at Q with `*behind-yaw*` (the sim's places then; dt 0.016, no snap) and 100 x
     /// %PORTRAIT-DOLLY on the live camera, then the `portrait consing` line.
     PortraitConsing { p: [f32; 3], q: [f32; 3], behind_yaw: f32 },
+    // ---- a debug command's replay of a cinematic's looks (hisagi-stills.lisp HS-RANGED-CINE-CONS: debug 83995 / 83996)
+    /// 20 calls of cinematic NAME's look function (10, measured twice) at each cine frame of FRAMES, actor A, victim V: drawn into the
+    /// frame the command ran in (BEGIN-FRAME reset its streams before the step), ahead of its own draw.
+    CineConsing { name: crate::cine::CineName, a: Entity, v: Entity, frames: [i64; 6] },
     // ---- EMIT
     Emit(Event),
 }

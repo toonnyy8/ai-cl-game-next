@@ -642,3 +642,60 @@ his clips' addresses, sorted at load.
 - Old gates: draw --exact 60 of 61 (cine-ic-kessa-getsuga 2.05e-7), 0 allocations; page-smoke 13/13 (startup heap 105.4-109.7 MB
   across its rows, under the 113.3 gate); page-log-check rows 1-9; cargo test --release --workspace 416 / 0 / 3; clippy 0 (also
   --release, wasm32).
+
+## 8. His nine cinematics' looks (Task 8)
+
+### 8.1 What is ported
+
+- `rs/duel-look/src/cine/hisagi.rs` (hisagi-cine.lisp, by hand): the AT and `(when step-p …)` look forms of his nine DEFCINEs
+  (`hisagi_at`) and their DURINGs in script order (`hisagi_during`), and every look they call: HS-SHOT, HS-TOP-SHOT, HS-LANE-SHOT, the
+  orbits and tilts, HS-RAIDEN-TRACK; %HS-AW-WHIRL, %HS-AW-WIND, %HS-COIL-RUN, HS-AW-COIL, HS-AW-GATHER, HS-KOSHU-RAIN; HS-CINE-INK /
+  -FIST / -BLADE / -BOLT / -COIL / -SPARKS / -SMOKE, HS-KUBI-LOOK, HS-RAIDEN-LOOK; %HS-KARI-CUTS / -FLICK; %HS-KG-MARKS / -SLASHES /
+  -FLICK; the 鎖雨 looks (%HS-KA-ORB!, -SEG, -CURTAIN, -WIND, -SPLIT, -STRAND!, -ON!, -SKY, -MARKS, -LAST, HS-KA-LOOK, HS-KA-LASHES) and
+  the 降鎖 looks (%HS-KS-HELIX, -END!, -COIL, -ROPE, -CRACK, HS-KS-LOOK, HS-LANE-AT). The forms that move an actor stay
+  `duel_sim::hisagi::cine` (Task 4); `kits.rs`'s two `CineName::Hisagi` shims now dispatch here.
+- `rs/duel-sim/src/hisagi/cine_stills.rs` (hisagi-stills.lisp HISAGI-CINE-SCENE, HISAGI-CINE-DEBUG, HS-RANGED-CINE-CONS): debug
+  83965-83978 and 83995-83998, ahead of the stills' `unp` arm in the hisagi dispatch (the registry's narrower ranges win).
+  `*hs-cine-k*` is `Match.hs_cine_k`; `*hs-cine-beats*`, `*hs-ka-hits*`, `*hs-kari-cuts*` are read from tuning.json (all three were
+  extracted already: no re-extraction, the checksum pin unchanged).
+- Generic pieces (cinema.lisp): SILHOUETTE-BLACK / UNSILHOUETTE (`CineLooks.silhouette`, `Model.sil`, MODEL-TINT read through
+  `Model::tint_rgb` at its four sites: the body, the ghost, Hisagi's DRAW-WEAPON, the cinematic blade), and CINE-END's UNSILHOUETTE.
+
+### 8.2 What the Lisp's order needed
+
+- **START-GHOST before HS-ROUND.** 刈れ (f120 / 124 / 128) and 刈's cuts make the afterimage at his place, then flash-step him. The
+  sim's HS-ROUND runs before the look forms (R9), so the look keeps his place and facing after each step's forms (`KitState.hs_cine`)
+  and the ghost smears about those.
+- **`*hs-oc*`** (the orb drawn last, either side's: HS-AW-GATHER and HS-KOSHU-RAIN read it) is `HsLook.oc`, set in %HS-ORB-DRAW
+  (`draw/hisagi/bankai.rs`, one line: Task 7's file). The ranged Kikons read `*hs-orb-v*` of A's side, as the Lisp.
+- **The pen leaks on purpose.** HS-KUBI-LOOK / HS-RAIDEN-LOOK leave `*hs-chain-black*` at 1; the others reset it.
+- **83995 / 83996's 120 calls draw.** HS-RANGED-CINE-CONS runs 鎖雨's / 降鎖's looks 120 times inside the command's frame, after
+  BEGIN-FRAME reset the streams, so the key's frame 0 alpha stream is full (147420 of 147456 floats). The sim queues
+  `LookEvent::CineConsing`; DRAW-FRAME replays the calls right after `out.begin()` (the camera and fx clock as they stood). The consing
+  line is the sim's clog with every count 0 (the port allocates nothing; the key's line is 0 too).
+
+### 8.3 A port fix found by the battles: CL MOD of singles
+
+battle-2004 frame 4642 (刈れ's slam, cf 100) drew another ink splash: IMPACT-SPLASH's seed `(mod (* 13.7 x) 50.0)` at x -0.31547165.
+`cl::mod_f32_x87` computed `(p - floorf(p)) * y`, which equals the x87 libecl's `p*n - q*n` rounded once only where `p - q` is exact
+in a single; for -1 < p < 0 it is not (1 - |p| needs more bits): 45.678036 against the key's 45.67804. It now forms both products and
+their difference in a double (exact there) and rounds once. Every earlier scene is unchanged (where `p - q` was exact the two agree);
+the test `mod_f32_both_libecls_on_the_stamp_seed` gains this seed. The wasm form (DIVERGENCES §3) is untouched.
+
+### 8.4 Results (`duel-tools draw --check --exact`, every array, largest error 0, 0 allocations a frame)
+
+- The ten scenes whole: cine-hs-awaken, -kare, -kosa, -koshu, -kubikake, -raiden, -kari, -kagi-gari, -kusari-ame, -kare-portrait (the
+  portrait framing and the letterbox): every keyed frame, every `.au` frame's calls and PCM bit for bit. Test `hisagi_cines_match`.
+- The battles' cinematic windows (`--frames`, run from frame 0), 18 of 18 equal with their sound: battle-2012 刈れ 7508-7718 and the
+  awakening 11212-11410; battle-2041 刈 4946-5126, the awakening 7391-7589, 鉤刈 16076-16256 and 20116-20296; battle-2018 the awakening
+  6130-6328, 鉤刈 16972-17152, 23382-23562, 23992-24172; battle-2004 (the mirror: the silhouetted Hisagi, the second orb) 刈れ 4542-4752
+  and 5557-5767, both awakenings 6573-6771 and 8309-8507, 鎖雨 11695-11875, 鉤刈 15324-15504, 17612-17792, 18039-18219.
+- The four battle scenes whole on this branch (lane base + this task): battle-2012 914 keyed frames, battle-2041 934, battle-2018 951,
+  battle-2004 946, every array `--exact`, largest error 0, sound 63 / 88 / 105 / 122 plays bit for bit, 0 allocations in 24541 /
+  24570 / 25292 / 18369 frames. To re-run after Task 7's battle fixes merge (no test added here: Task 7's battle test owns them).
+- Not run: sheet-83980 / -83986 stop at frame 0 on Task 9's 83980 / 83986.
+- `duel-sim/tests/hisagi.rs` `bankai_debug_scenes`: 83970 left its "another lane's" list (it is this task's: 83966 plays 刈れ, 83972
+  holds it at 64, 83976 lets go).
+- `duel-app/tests/game.rs` `unported_surfaces_on_page` (Kenpachi vs Hisagi must stop on an unported look) fails with this task's cinematic dispatch turned
+  off too (the base commit itself was not built): with Task 7's HISAGI-DRAW nothing of Hisagi stops a match any more.
+  It needs Yamamoto's pick (M4b) or retiring; for the lead.

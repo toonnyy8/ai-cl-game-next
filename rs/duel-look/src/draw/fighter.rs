@@ -577,7 +577,7 @@ fn draw_ghost(c: &mut Ctx, md: &mut Model, ids: &Ids, kn: &Knobs, toon_y: &mut f
             ids: bids,
             weapon: None,
             hide: Hide { tags: md.hide, extra: md.hide_x, face: kn.face_hides[0] },
-            tint: md.tint.then_some(kn.mirror_tint),
+            tint: md.tint_rgb(kn.mirror_tint),
             rim: None,
             flash: 1.0,
             alpha: 1.0,
@@ -893,7 +893,7 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
             ids: &ids.bodies[body_name],
             weapon: weapon.and_then(|w| ids.weapons.get(w)).map(Vec::as_slice),
             hide: Hide { tags: md.hide, extra: md.hide_x, face: kn.face_hides[fi] },
-            tint: vt.or(md.tint.then_some(kn.mirror_tint)),
+            tint: vt.or(md.tint_rgb(kn.mirror_tint)),
             rim,
             flash: {
                 let hf = if md.flash > 0.0 { 0.45 } else { 0.0 };
