@@ -580,7 +580,7 @@ fn geo(s: &mut HsLook, kn: &Knobs, time: f32, p: [f32; 3], q: [f32; 3], yaw: f32
     let (dx, dz) = (q[0] - p[0], q[2] - p[2]);
     s.a[0] = yaw;
     s.a[3] = if shikai { 1.0 } else { 0.0 };
-    s.grip_v[2] = rdt;
+    s.grip_v[2] = rdt; // port: %HS-GEO!'s `(if (typep rdt 'single-float) rdt 0.0167f0)` fallback is dead: every caller passes a single
     s.fr = 60.0 * time;
     s.yaw = yaw;
     s.g[0] = f_hypot(dx, dz);

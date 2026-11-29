@@ -220,7 +220,7 @@ pub fn hs_draw(c: &mut Ctx, s: &mut HsLook, kn: &Knobs, wp: &Wpn, jm: &[Mat4; NJ
         }
         s.foe_d = if ov > 0 { f_hypot(v[0] - vpos[0], v[2] - vpos[2]) } else { -1.0 };
         if lo & 128 != 0 {
-                        let k = 1.1 * f_sin(3.1415927 * u);
+            let k = 1.1 * f_sin(3.1415927 * u);
             let yaw = fa[0];
             v[0] -= k * f_cos(yaw);
             v[2] += k * f_sin(yaw);

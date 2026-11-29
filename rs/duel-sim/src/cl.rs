@@ -257,7 +257,8 @@ pub fn mod_f32(x: f32, y: f32) -> f32 {
     }
 }
 /// `mod_f32` as the native (x87) libecl computes it: the key's form. Both products of singles and their difference are exact in a
-/// double too, so the one rounding is the cast. (`(p - q) * y` is the same wherever p - q is exact in a single, but not for
+/// double for |x/y| >= ~1/32, so the one rounding is the cast; below that it is a double rounding (to 53 bits, then 24), which matches
+/// the x87's (64, then 24) except on a midpoint (odds ~2^-29). (`(p - q) * y` is the same wherever p - q is exact in a single, but not for
 /// -1 < p < 0, where 1 - |p| needs more bits than a single holds: the impact splash of 刈れ at x -0.315 in battle-2004 frame 4642, M4a
 /// Task 8.)
 pub fn mod_f32_x87(x: f32, y: f32) -> f32 {
