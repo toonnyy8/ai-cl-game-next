@@ -27,7 +27,8 @@
 # 10-13. M4a Task 10 (M4A_NOTES §10): Hisagi's own scripts, unmodified, on both pages: duel-hisagi-bankai (his forms by keyboard, the bind,
 #    the probe lines), duel-hisagi-kin and duel-hisagi-ns2 (KIN's lines; §30's per-tick `duel trace` lines, cut by tick as the combat
 #    lines), a human Hisagi in the ranged mode (debug 83048) against a thinking NORMAL Ichigo (2105) for 60 s with row 9's key rounds (Review
-#    Focus 4: the stand-in brain reads a human Hisagi's held keys in the rollouts; no trace keys it, M4A_NOTES §1.4), duel-switch-routes
+#    Focus 4: a human Hisagi's play on both pages; no rollout runs here, measured at zero: M4A_NOTES §10.4, Task 12 checks whether
+#    the frozen build ever runs one against a human Hisagi), duel-switch-routes
 #    and duel-shikai-dswitch.
 # The Rust page runs under the startup heap gate 113.3 MB (M4a-R2: 109.3 + 4, Hisagi's meshes; page-smoke's), the frozen page under
 # run.mjs's default 110.
@@ -277,9 +278,10 @@ pair ns2 "$tmp/duel-hisagi-ns2.json" 33.5
 row "duel-hisagi-kin and duel-hisagi-ns2: KIN's probe lines and the per-tick trace lines equal to the frozen page's" $?
 fi
 if want 12; then
-# 12. Review Focus 4, the human seat as Hisagi (M4A_NOTES §1.4's ruling: no trace keys the stand-in brain in a human Hisagi's seat): debug
-# 83048 (a human Hisagi in the ranged mode) then 2105 (the NORMAL Ichigo's brain on), row 9's key rounds for 60 s; the Ichigo's
-# full-sim rollouts read the human Hisagi's held keys through the stand-in brain
+# 12. Review Focus 4, the human seat as Hisagi: debug 83048 (a human Hisagi in the ranged mode) then 2105 (the NORMAL Ichigo's brain on),
+# row 9's key rounds for 60 s: a human Hisagi's play, his held keys and the CPU's answers, equal on both pages. The NORMAL Ichigo runs no
+# rollout here (measured at zero: duel-app tests/game.rs row_12_human_hisagi_runs_no_rollout, M4A_NOTES §10.4), so the stand-in brain in
+# his seat is not checked by this row; Task 12 checks whether the frozen build ever runs one against a human Hisagi
 python3 -c '
 import json
 s = [{"at": 1.0, "eval": "Module._debug_cmd(83048)"}, {"at": 1.2, "eval": "Module._debug_cmd(2105)"}]

@@ -799,6 +799,21 @@ held, the match runs on; a blur still a loss) beside `occlusion_is_a_focus_loss`
 a human in it), so the row runs 2501 (a human Kenpachi). On Task 7's dist (before the ruling) the row **fails**: the match tick held at
 61 (paused); after, it runs on 180 ticks (89 -> 269, frames done 142 -> 322). So the row is a real check, not only the native test.
 
+**Fix round 1 (the review's I1): a hide without a blur.** A hidden tab runs no rAF, so no Bevy update: the hide's `Occluded(true)` (and
+the show's `Occluded(false)`) reach the game at the first update after the page is visible again, when `page_hidden()` is false, so the
+R11 rule above dropped it and the page no longer paused on return, where the frozen page does (SDL queues WINDOW_HIDDEN, platform.c:117).
+Now index.html's `visibilitychange` listener latches the hide (`bridge::page_went_hidden`, an `AtomicBool`); each update reads and clears
+it (`take_went_hidden`), and `window_lost(focused, occluded, went_hidden, page_hidden)` counts it as a loss whatever the messages say. An
+occlusion with the page visible the whole time (nothing latched) is still no loss. `drive` and the tests go through `Game::window_events`.
+Tests: `hidden_then_shown_is_a_focus_loss` (latched, shown, the update reads `[true, false]` with the page visible: paused, the thumb
+released; the latch alone is a loss; the read clears it), `scrolled_out_canvas_is_not_a_focus_loss` (now through `window_events`: with the
+pre-R11 rule it would pause), `occlusion_is_a_focus_loss`. **Headless Chrome cannot hide its only page**, so page-smoke row 15 hides it
+in the page: `document.visibilityState` / `hidden` redefined to "hidden", a `visibilitychange` dispatched, then "visible" and a second
+one, in one script step (no update between, the hidden tab's case), in a human fight (2501): the match tick stands (the pause) and the
+frames go on (59 -> 59, frames done 143 -> 323). On the dist before the latch (rs-t10c) the row fails: the tick ran on, 89 -> 269.
+Fix round 1's gates: page-smoke 15/15 (startup heap 105.4-109.7 MB), page-log-check rows 1-13 PASS, cargo test 429 / 0 / 3, clippy 0
+(also --release, wasm32).
+
 Known edge (not fixed; **carried to M5**, the lead's ruling): winit's web backend may send `Occluded` only on a change of its combined state, so a canvas
 already scrolled out whose tab is then hidden may get no second `Occluded(true)`; a tab switch blurs the window too, which still opens
 the pause.

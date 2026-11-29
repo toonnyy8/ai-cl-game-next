@@ -92,8 +92,9 @@ pub fn debug_command(m: &mut Match, s: &mut Search, c: i64) {
         74904 => ichigo_ns3_clones(m), // (trial-sp-costs' WAVE clone replay: M4a Task 4)
         2508 => lhud_p2_form(m),
         2513 => m.time.slowmo(m.knobs.core_clash_slowmo_scale, 3.0, false),
-        2311 | 2510..=2512 if m.fighter.get(m.p1).is_some() && m.fighter.get(m.p2).is_some() => hisagi_script_helpers(m, c),
-        2311 | 2510..=2512 => crate::unported!(m, "debug 2311 / 2510-2512 without fighters"), // (the Lisp's (fighter *p1*) on NIL: an error)
+        // (the Lisp's (fighter *p1*) on NIL is an error: 2510-2512 read P1 only; 2311's gauges loop takes each side that has one)
+        2311 | 2510..=2512 if m.fighter.get(m.p1).is_some() => hisagi_script_helpers(m, c),
+        2311 | 2510..=2512 => crate::unported!(m, "debug 2311 / 2510-2512 without P1"),
         84000 | 84001 | 84004 | 84005 => ken_core_scene(m, s, c),
         83000..=83999 => crate::hisagi::debug::hisagi_debug(m, s, c),
         // ponytail: leaked once per run, on the path that stops it

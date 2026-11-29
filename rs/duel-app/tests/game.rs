@@ -407,12 +407,11 @@ fn touch_events_keep_their_own_stamps() {
     }
 }
 
-/// The final review's I2: a page hidden without a blur (winit's `Occluded` from `visibilitychange`, Bevy's `WindowOccluded`) is
-/// platform.c's WINDOW_HIDDEN: the same focus loss as FOCUS_LOST. The fight pauses and the held finger leaves its slot.
-#[test]
-fn occlusion_is_a_focus_loss() {
+/// A one-handed fight (debug 2505 on a phone), a thumb held on the pad from frame 300; at frame 330 EV gets the game and the page time
+/// (the window's messages of that update, through `Game::window_events` as `drive` sends them); 400 frames. The game and its match
+/// tick at frame 330.
+fn fight_with_window_event(ev: impl FnOnce(&mut Game, f64)) -> (Game, i64) {
     use duel_look::touch::Phase::Start;
-    assert!(!duel_app::input::window_lost([], [false], || true), "shown again: nothing lost");
     let inputs = SceneInputs { width: 390, height: 844, coarse: true, ..inputs() };
     let mut g = Game::new(data(), inputs);
     g.kb.deck.page.coarse = true;
@@ -420,6 +419,7 @@ fn occlusion_is_a_focus_loss() {
     g.queue_cmd(2505);
     let mut out = FrameOut::default();
     let (t0, css) = (3000.0, (390.0, 844.0));
+    let (mut ev, mut tick) = (Some(ev), 0);
     for f in 0..400i64 {
         let now = t0 + f as f64 * 16.666667;
         if f == 300 {
@@ -427,9 +427,8 @@ fn occlusion_is_a_focus_loss() {
         }
         if f == 330 {
             assert!(g.kb.deck.tr.gid >= 0 && !g.m.paused, "the thumb is down, the fight runs");
-            if duel_app::input::window_lost([], [true], || true) {
-                g.focus_lost(now - 4.0);
-            }
+            (ev.take().unwrap())(&mut g, now - 4.0);
+            tick = g.m.match_tick;
         }
         let n = g.refresh(f as u64 + 1, now);
         for i in 1..=n {
@@ -437,47 +436,50 @@ fn occlusion_is_a_focus_loss() {
             assert!(g.frame(&mut out, rdt), "{:?}", g.stopped);
         }
     }
+    (g, tick)
+}
+
+/// The final review's I2: a page hidden without a blur (winit's `Occluded` from `visibilitychange`, Bevy's `WindowOccluded`) read while
+/// the page is hidden is platform.c's WINDOW_HIDDEN: the same focus loss as FOCUS_LOST. The fight pauses and the held finger leaves its
+/// slot. (Natively `bridge::page_hidden` is true: a desktop window's occlusion is a real hide.)
+#[test]
+fn occlusion_is_a_focus_loss() {
+    assert!(!duel_app::input::window_lost([], [false], false, || true), "shown again: nothing lost");
+    let (g, _) = fight_with_window_event(|g, now| assert!(g.window_events([], [true], false, duel_app::bridge::page_hidden, now)));
     assert!(g.m.paused, "occluded: the pause opened");
     assert!(g.kb.deck.tr.gid < 0, "no finger held after the occlusion");
 }
 
+/// Task 10 fix round 1 (the review's I1): a hidden tab runs no update, so the hide's `Occluded(true)` (and the show's `Occluded(false)`)
+/// reach the game at the first update after the page is visible again, when `page_hidden` is false. index.html's `visibilitychange`
+/// listener latched the hide (`bridge::page_went_hidden`); that update reads the latch (`take_went_hidden`) and pauses, as the frozen
+/// page does on return (SDL's queued WINDOW_HIDDEN, platform.c:117). Before the latch the occlusion was dropped and the fight ran on.
+/// The latch alone (no message at all) is a loss too; a read clears it.
+#[test]
+fn hidden_then_shown_is_a_focus_loss() {
+    let _ = duel_app::bridge::take_went_hidden();
+    duel_app::bridge::page_went_hidden(); // (the tab hidden; then shown again before any update)
+    let (g, _) = fight_with_window_event(|g, now| {
+        let went = duel_app::bridge::take_went_hidden();
+        assert!(went, "the hide latched");
+        assert!(g.window_events([], [true, false], went, || false, now), "read after the show: still a loss");
+    });
+    assert!(g.m.paused, "hidden and shown: the pause opened");
+    assert!(g.kb.deck.tr.gid < 0, "no finger held after the hide");
+    assert!(!duel_app::bridge::take_went_hidden(), "the read cleared the latch");
+    assert!(duel_app::input::window_lost([], [], true, || false), "the latch alone is a loss");
+}
+
 /// Ruling M4a-R11: winit's web `Occluded(true)` also fires when the canvas is scrolled out of view in a visible page (its
-/// IntersectionObserver); that is no WINDOW_HIDDEN. With the page visible the occlusion is no focus loss: the fight runs on, the thumb
-/// stays in its slot, no pause (before the ruling `window_lost([], [true])` was true here and the pause opened). A blur still is one.
+/// IntersectionObserver); that is no WINDOW_HIDDEN, and nothing was latched. The fight runs on, the thumb stays in its slot, no pause
+/// (before the ruling the occlusion was a loss here and the pause opened). A blur still is one.
 #[test]
 fn scrolled_out_canvas_is_not_a_focus_loss() {
-    use duel_look::touch::Phase::Start;
-    assert!(!duel_app::input::window_lost([], [true], || false), "scrolled out, page visible: nothing lost");
-    assert!(duel_app::input::window_lost([false], [true], || false), "a blur is still a focus loss");
+    assert!(duel_app::input::window_lost([false], [true], false, || false), "a blur is still a focus loss");
     let asked = std::cell::Cell::new(false);
-    assert!(!duel_app::input::window_lost([true], [false], || { asked.set(true); true }) && !asked.get(), "visibility read only on an occlusion");
-    let inputs = SceneInputs { width: 390, height: 844, coarse: true, ..inputs() };
-    let mut g = Game::new(data(), inputs);
-    g.kb.deck.page.coarse = true;
-    g.kb.deck.init(&mut g.m);
-    g.queue_cmd(2505);
-    let mut out = FrameOut::default();
-    let (t0, css) = (3000.0, (390.0, 844.0));
-    let mut tick_at_scroll = 0;
-    for f in 0..400i64 {
-        let now = t0 + f as f64 * 16.666667;
-        if f == 300 {
-            g.touch(0, Start, 150.0, 700.0, css, now - 8.0); // (a thumb held on the pad)
-        }
-        if f == 330 {
-            assert!(g.kb.deck.tr.gid >= 0 && !g.m.paused, "the thumb is down, the fight runs");
-            if duel_app::input::window_lost([], [true], || false) {
-                g.focus_lost(now - 4.0);
-            }
-            tick_at_scroll = g.m.match_tick;
-        }
-        let n = g.refresh(f as u64 + 1, now);
-        for i in 1..=n {
-            let rdt = g.rdt_of(now, i, n);
-            assert!(g.frame(&mut out, rdt), "{:?}", g.stopped);
-        }
-    }
+    assert!(!duel_app::input::window_lost([true], [false], false, || { asked.set(true); true }) && !asked.get(), "visibility read only on an occlusion");
+    let (g, tick) = fight_with_window_event(|g, now| assert!(!g.window_events([], [true], false, || false, now), "scrolled out, page visible: nothing lost"));
     assert!(!g.m.paused, "scrolled out: no pause");
     assert!(g.kb.deck.tr.gid >= 0, "the thumb still held");
-    assert!(g.m.match_tick >= tick_at_scroll + 60, "the fight ran on ({} -> {})", tick_at_scroll, g.m.match_tick);
+    assert!(g.m.match_tick >= tick + 60, "the fight ran on ({} -> {})", tick, g.m.match_tick);
 }

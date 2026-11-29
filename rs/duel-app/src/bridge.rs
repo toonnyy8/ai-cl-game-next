@@ -8,7 +8,7 @@
 //! - Its pads half (ruling M3b-R3): index.html's requestAnimationFrame tick copies `navigator.getGamepads()` into `pads_buffer` (raw
 //!   W3C state, no allocation on either side of the call) and the frame maps it as SDL3 does (duel-sim pads.rs).
 //! - Its fingers half (the final review's I1): each touch pointer event's dispatch time (`touch_stamp`, `take_touch_stamp`).
-//! - The page's visibility (ruling M4a-R11): `page_hidden`.
+//! - The page's visibility (ruling M4a-R11): `page_hidden`, and the hide latched by index.html's listener (`page_went_hidden`).
 use duel_look::audio::Mixer;
 use duel_look::touch::Phase;
 use duel_sim::pads::{Pads, W3cPad, PF_NPAD, W3C_NA, W3C_NB};
@@ -100,8 +100,8 @@ pub fn page_set(k: i64, v: i64) {
     }
 }
 
-/// Ruling M4a-R11: is the page hidden (`document.visibilityState` "hidden", emscripten's WINDOW_HIDDEN)? Natively a window's occlusion
-/// is a real hide (minimized, covered): true.
+/// Ruling M4a-R11: is the page hidden now (`document.visibilityState` "hidden", emscripten's WINDOW_HIDDEN)? Natively a window's
+/// occlusion is a real hide (minimized, covered): true.
 pub fn page_hidden() -> bool {
     #[cfg(target_arch = "wasm32")]
     {
@@ -111,6 +111,22 @@ pub fn page_hidden() -> bool {
     {
         true
     }
+}
+
+/// "The page went hidden since the last update" (Task 10 fix round 1, the review's I1): a hidden tab runs no rAF, so Bevy hands the
+/// `visibilitychange`'s `Occluded(true)` to the game only at the first update after the page is visible again, when `page_hidden` is
+/// false. SDL queues WINDOW_HIDDEN and the frozen page reads it on return (platform.c:117); this latch is that queue's entry.
+static WENT_HIDDEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// index.html's `visibilitychange` listener, when `visibilityState` becomes "hidden" (and the native tests' hide).
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn page_went_hidden() {
+    WENT_HIDDEN.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// `drive`'s read, each update: did the page go hidden since the last read? (cleared by the read)
+pub fn take_went_hidden() -> bool {
+    WENT_HIDDEN.swap(false, std::sync::atomic::Ordering::Relaxed)
 }
 
 /// One pad's record in `pads_buffer`: present, mapping "standard", buttons, axes, then `pressed` x W3C_NB, `value` x W3C_NB, `axes`
