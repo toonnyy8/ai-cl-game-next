@@ -1,6 +1,6 @@
 //! port: engine/lisp/cine.lisp (the director) and duel/lisp/cinema.lisp (its hooks, the staging helpers, the generic
 //! cinematics' step-mode AT events). Shots, clips, captions, lenses, impact frames and sounds are looks (M3): only what
-//! touches sim state is here. Kenpachi's scripts are in ken/cine.rs, Ichigo's in ichigo/cine.rs.
+//! touches sim state is here. A kit's scripts are its module's (`kit::Reg.cines`).
 use crate::look::{CineLook, LookEvent};
 use crate::components::State;
 use crate::ecs::Entity;
@@ -51,13 +51,11 @@ impl CineName {
             CineName::Ichigo(c) => c.lisp(),
         }
     }
-    /// The cinematic of symbol S, if ported (the generic Soul Break's, a kit's).
+    /// The cinematic of symbol S, if ported (the generic Soul Break's, a registered kit's).
     pub fn from_lisp(s: &str) -> Option<CineName> {
         match s {
             "SOUL-BREAK-CINE" => Some(CineName::SoulBreak),
-            _ => crate::ken::cine::KenCine::from_lisp(s)
-                .map(CineName::Ken)
-                .or_else(|| crate::ichigo::cine::IcCine::from_lisp(s).map(CineName::Ichigo)),
+            _ => crate::kit::REGISTRY.iter().find_map(|r| (r.cines.from_lisp)(s)),
         }
     }
 }
@@ -197,18 +195,22 @@ pub fn script(name: CineName, cf: i64, a: Entity, v: Entity, m: &mut Match) {
         }
         // look: the caption, the negative frame, the shot (`CineLook::forms`)
         CineName::Time => {}
-        CineName::Ken(c) => crate::ken::cine::script(c, cf, a, v, m),
-        CineName::Ichigo(c) => crate::ichigo::cine::script(c, cf, a, v, m),
+        CineName::Ken(_) | CineName::Ichigo(_) => {
+            for r in crate::kit::REGISTRY {
+                (r.cines.script)(name, cf, a, v, m); // (each kit's skips the others')
+            }
+        }
     }
 }
 
 /// port: CINE-DRAW — per rendered frame (DRAW-SCENE, after the frame's steps; never in turbo): the running script's draw mode, its
-/// DURING forms at the cine frame now: those writing sim state here (Kenpachi's: `ken::cine::draw`), then the looks through LOOK.
+/// DURING forms at the cine frame now: those writing sim state here (a kit's `Reg.cines.draw`: Kenpachi's), then the looks through
+/// LOOK.
 pub fn cine_draw(m: &mut Match, look: &mut dyn CineLook) {
     let Some(c) = m.cine.as_ref() else { return };
     let (name, cf, a, v) = (c.name, c.cf, c.a, c.v);
-    if let CineName::Ken(k) = name {
-        crate::ken::cine::draw(k, cf, a, v, m);
+    for r in crate::kit::REGISTRY {
+        (r.cines.draw)(name, cf, a, v, m); // (each kit's skips the others')
     }
     look.forms(m, name, cf, a, v, false);
 }

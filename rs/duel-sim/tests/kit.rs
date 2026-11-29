@@ -88,34 +88,253 @@ fn atk_def_mods() {
     assert_eq!(kit_def_mods(kn).mult, kn.taken);
 }
 
+fn reg_of(c: &str) -> &'static Reg {
+    REGISTRY.iter().copied().find(|r| r.character.name().eq_ignore_ascii_case(c)).expect("a registered kit")
+}
+
+/// A registered kit's data that names a hook its table lacks (or a key no hook point has) fails the load check, naming it.
 #[test]
 fn hooks_resolve_or_fail_by_name() {
     let d = Data::embedded();
-    for c in ["kenpachi", "ichigo"] {
-        for k in d.kits.kits[c].values() {
-            hooks_of(k).unwrap();
-        }
-    }
-    assert!(resolve("KEN-NO-SUCH-HOOK").is_none());
+    let ken = reg_of("kenpachi");
     let mut k = kit(&d, "kenpachi", "base").clone();
+    check_hooks(&k, &(ken.hooks)("base"), ken).unwrap();
     k.hooks.insert("hit".into(), "KEN-NO-SUCH-HOOK".into());
-    assert!(hooks_of(&k).unwrap_err().contains("KEN-NO-SUCH-HOOK"));
+    assert!(check_hooks(&k, &(ken.hooks)("base"), ken).unwrap_err().contains("KEN-NO-SUCH-HOOK"));
+    let mut k = kit(&d, "kenpachi", "base").clone();
+    k.hooks.insert("no-such-point".into(), "KEN-ARMOR".into());
+    assert!(check_hooks(&k, &(ken.hooks)("base"), ken).unwrap_err().contains("no-such-point"));
+    let mut k = kit(&d, "kenpachi", "base").clone();
+    k.hooks.insert("draw".into(), "KEN-NO-SUCH-LOOK".into());
+    assert!(check_hooks(&k, &(ken.hooks)("base"), ken).unwrap_err().contains("KEN-NO-SUCH-LOOK"));
+    // (a table field the data does not name: a hook the Lisp never calls)
+    let mut k = kit(&d, "kenpachi", "base").clone();
+    k.hooks.remove("armor");
+    assert!(check_hooks(&k, &(ken.hooks)("base"), ken).unwrap_err().contains("armor"));
 }
 
+/// The move hook symbols of the data's every move (MV-ON-FRAME, :tick, :release, :on-land, a window's :seg-fn).
+fn move_syms(mv: &duel_data::Move) -> Vec<&str> {
+    let mut v: Vec<&str> = mv.on_frame.iter().map(|x| x[1].as_str().expect("a hook symbol")).collect();
+    v.extend([&mv.tick, &mv.release, &mv.on_land].into_iter().flatten().map(String::as_str));
+    v.extend(mv.hits.iter().filter_map(|w| w.seg.as_deref()));
+    v
+}
+
+/// Review Focus 3's other half: for every kit of a registered character, each sim key of `Kit.hooks` is `Some` in its table and each
+/// `Some` is in the data, a look key names one of `Reg.looks`, the Soul Break cinematic resolves (`check_hooks`); every move hook symbol
+/// of the data resolves through the registry but the kits not registered yet (Hisagi's `HS-`, Task 3; Yamamoto's `YAMA-`, M4b), and so
+/// do the kits' :enter / :exit hooks and the hazards' hook symbols the code spawns.
 #[test]
-fn live_hooks_all_ported() {
-    // every Kenpachi (Task 11) and Ichigo (Task 12) hook symbol of the data resolves to its port, a look or (IC-KESSA-GETSUGA-CINE in
-    // :soul-break-cine) a cinematic: none is left `Unported`
+fn hook_tables_cover_the_data() {
     let d = Data::embedded();
-    let live = |c: &str| {
-        let mut v: Vec<&str> = d.kits.kits[c].values().flat_map(|k| k.hooks.values().map(|s| s.as_str())).collect();
-        v.sort();
-        v.dedup();
-        v
-    };
-    assert!(live("kenpachi").iter().all(|s| matches!(resolve(s), Some(HookFn::Ken(_) | HookFn::Look))));
-    assert!(live("ichigo").iter().all(|s| matches!(resolve(s), Some(HookFn::Ichigo(_) | HookFn::Look | HookFn::Cine))));
-    assert_eq!(resolve("IC-KESSA-GETSUGA-CINE"), Some(HookFn::Cine));
+    assert_eq!(REGISTRY.len(), 2);
+    for reg in REGISTRY {
+        let c = reg.character.name().to_lowercase();
+        for (form, k) in &d.kits.kits[&c] {
+            check_hooks(k, &(reg.hooks)(form), reg).unwrap_or_else(|e| panic!("{e}"));
+        }
+    }
+    let later = |s: &str| s.starts_with("HS-") || s.starts_with("YAMA-");
+    let d: &'static Data = Box::leak(Box::new(d));
+    for mv in &d.moves {
+        for s in move_syms(mv) {
+            let seg = mv.hits.iter().any(|w| w.seg.as_deref() == Some(s));
+            assert!(later(s) || if seg { resolve_seg(s).f.is_some() } else { resolve_call(s).f.is_some() }, "{}: {s}", mv.id);
+        }
+    }
+    for k in d.kits.kits.values().flat_map(|f| f.values()) {
+        for s in [&k.enter_hook, &k.exit_hook].into_iter().flatten() {
+            assert!(later(s) || resolve_call(s).f.is_some(), "{} {}: {s}", k.character, k.form);
+        }
+    }
+    for s in ["DELAY-HIT-HOOK", "ICHIGO-CLONE-HZ", "ICHIGO-STRIKE-HZ", "ICHIGO-ECHO-HZ"] {
+        assert!(duel_sim::hazards::hz_hook(s).is_some(), "{s}");
+    }
+    assert!(duel_sim::hazards::hz_hook("HS-NOT-A-HAZARD").is_none());
+}
+
+/// Review Focus 3: a hook point a kit does not have runs the generic rule, exactly as KIT-HOOK's NIL does, and never reads as "not
+/// ported". For each of `Hooks::KEYS` its site runs twice on a Kenpachi / Ichigo pair: every table empty (`Hooks::NONE`), and every
+/// table holding only that key, as a hook that answers the generic rule (`Hooks::generic`: KIT-HOOK's NIL branch written as a
+/// function). The two runs give the same value and the same H and B lines, with `m.unported` None in both. (:threat and :hash have no
+/// site yet: PRACTICE's dummy, M5, and Task 4's H line.)
+#[test]
+fn absent_hook_is_the_generic_rule() {
+    use duel_sim::combat::{apply_hit, deal_damage, HitKeys, HwRef};
+    use duel_sim::components::{Character, Cls, Contact, Form, KitId, MoveId, Phase, Queued, State};
+    use duel_sim::ecs::Entity;
+    use duel_sim::fighter::*;
+    use duel_sim::gauges::*;
+    use duel_sim::rules::DefState;
+    use duel_sim::state::Match;
+    fn d() -> &'static Data {
+        static D: std::sync::OnceLock<Data> = std::sync::OnceLock::new();
+        D.get_or_init(Data::embedded)
+    }
+    fn id(m: &Match, c: &str, f: &str, n: &str) -> MoveId {
+        let k = &m.data.kits.kits[c][f];
+        id_of(m, kit_move(m.data, k, n).unwrap())
+    }
+    fn put(m: &mut Match, e: Entity, c: Character, form: Form, mv: Option<MoveId>, sf: i64) {
+        let f = m.fighter.get_mut(e).unwrap();
+        (f.kit, f.form) = (Some(KitId { character: c, form }), form);
+        if let Some(mv) = mv {
+            (f.state, f.phase, f.mv, f.sf, f.cls) = (State::Move, Some(Phase::Main), Some(mv), sf, Some(Cls::Na));
+        }
+    }
+    fn hit(m: &mut Match, a: Entity, b: Entity, st: DefState) -> String {
+        let j1 = id(m, "kenpachi", "base", "ke-z-j1");
+        put(m, a, Character::Kenpachi, Form::Base, Some(j1), 5);
+        let p = m.transform.get(a).unwrap().pos;
+        let k = HitKeys { mv: Some(j1), hazard: None, def_state: st, bonus: 0, crush: false, red: false };
+        let r = apply_hit(m, a, b, HwRef::Move(j1, 0), p[0], p[2], k);
+        format!("{r:?} {:?} {}", m.gauges.get(b).unwrap().reishi, m.gauges.get(a).unwrap().fs)
+    }
+    fn site(key: &str, h: &'static Hooks) -> String {
+        let mut m = Match::new(d());
+        m.picks = [Character::Kenpachi, Character::Ichigo];
+        duel_sim::flow::spawn_pair(&mut m, true, true);
+        let (a, b) = (m.p1, m.p2);
+        for &c in Character::ALL {
+            for &f in Form::ALL {
+                if let Some(r) = m.kits.row_mut(c, f) {
+                    r.hooks = h;
+                }
+            }
+        }
+        let v = match key {
+            "tick" => {
+                put(&mut m, a, Character::Kenpachi, Form::Bankai, None, 0);
+                m.fighter.get_mut(a).unwrap().bk_out = true; // (KEN-BK-TICK would end the Bankai now)
+                gauge_system(&mut m);
+                format!("{:?}", m.fighter.get(a).unwrap().kit)
+            }
+            "reset" => {
+                duel_sim::round::reset_round(&mut m, a, b);
+                format!("{:?}", (state_of(&m, a), state_of(&m, b)))
+            }
+            "hit" | "struck" | "dmg-mult" | "unscaled" => hit(&mut m, a, b, DefState::Neutral),
+            "parried" => {
+                put(&mut m, b, Character::Ichigo, Form::Kessa, None, 0);
+                hit(&mut m, a, b, DefState::Parry)
+            }
+            "armor" => {
+                let j1 = id(&m, "kenpachi", "base", "ke-z-j1");
+                put(&mut m, a, Character::Kenpachi, Form::Base, Some(j1), 0);
+                format!("{}", own_armor_p(&mut m, a, j1))
+            }
+            "ok" => format!("{}", kit_command_ok_p(&mut m, a, "q", None)),
+            "p" => format!("{}", try_command(&mut m, a, Cmd::Awaken, None)),
+            "command" => format!("{} {:?}", try_kit_command(&mut m, a, "q", None), m.fighter.get(a).unwrap().mv),
+            "link-ok" | "link-move" => {
+                let j1 = id(&m, "kenpachi", "base", "ke-z-j1");
+                let mvd = mv(&m, j1);
+                let sf = (mvd.s + mvd.a) as i64;
+                put(&mut m, a, Character::Kenpachi, Form::Base, Some(j1), sf);
+                let f = m.fighter.get_mut(a).unwrap();
+                (f.contact, f.queued, f.land_sf) = (Some(Contact::Hit), Some(Queued::Q), mvd.s as i64);
+                format!("{} {:?}", move_commands(&mut m, a, j1, sf), m.fighter.get(a).unwrap().mv)
+            }
+            "step-dist" => {
+                start_step(&mut m, a);
+                format!("{:?}", m.motion.get(a).unwrap())
+            }
+            "sp-gain-mult" => {
+                m.fighter.get_mut(a).unwrap().cls = Some(Cls::Na);
+                m.gauges.get_mut(a).unwrap().fs = 0.0;
+                sp_atk_hit(&mut m, a);
+                format!("{}", m.gauges.get(a).unwrap().fs)
+            }
+            "min-reach" => {
+                let w = d().moves.iter().find(|x| x.hits.first().is_some_and(|w| w.min.is_some())).expect("a :min-reach window");
+                format!("{}", duel_sim::cpu::core_ai::mv_min_reach(&mut m, w, Some(a)))
+            }
+            "as-pick" | "lv" => {
+                let j1 = id(&m, "kenpachi", "nozarashi", "ke-z-j1");
+                put(&mut m, a, Character::Kenpachi, Form::Nozarashi, Some(j1), 5);
+                m.fighter.get_mut(a).unwrap().presses = 1;
+                let r = duel_sim::core_sim::core_as_start(&mut m, a);
+                format!("{r} {:?} {}", m.fighter.get(a).unwrap().mv, m.fighter.get(a).unwrap().lv_cap)
+            }
+            "kikon-worth" => format!("{:?}", duel_sim::round::kikon_worth(&mut m, b)),
+            "kikon-n" => {
+                duel_sim::core_sim::core_set_kikon_n(&mut m, a, false);
+                format!("{}", m.fighter.get(a).unwrap().kikon_n)
+            }
+            "cancel" => {
+                duel_sim::core_sim::core_cancel_hook(&mut m, a, b, None, None);
+                String::new()
+            }
+            "clash" => {
+                duel_sim::core_sim::core_clash(&mut m, a, b);
+                format!("{}", m.fighter.get(a).unwrap().clash_t)
+            }
+            "settled" => format!("{}", duel_sim::round::settle_konpaku(&mut m, a, b, false)),
+            "siphon" => format!("{:?}", siphon_of(&m, a)),
+            "bind" => format!("{:?} {:?}", bind_of(&m, a), bind_of(&m, b)),
+            "bind-damage" => format!("{}", deal_damage(&mut m, a, b, 10, 1)),
+            "bind-heal" => {
+                m.gauges.get_mut(a).unwrap().reishi = 100.into();
+                heal(&mut m, a, 10);
+                format!("{:?}", m.gauges.get(a).unwrap().reishi)
+            }
+            "bind-step" => {
+                bind_step(&mut m, a, "hits");
+                String::new()
+            }
+            "bind-resolve" => {
+                bind_resolve(&mut m, a);
+                String::new()
+            }
+            "bind-snapshot" => format!("{:?} {}", bind_snapshot_of(&mut m, a), bind_grey_frac(&mut m, a)),
+            "threat" | "hash" => String::new(),
+            k => panic!("no generic-rule check for the hook key {k}"),
+        };
+        assert_eq!(m.unported, None, "{key}");
+        format!("{v} | {} | {}", duel_sim::hashline::state_hash_line(&m), duel_sim::hashline::bits_line(&m))
+    }
+    for &key in Hooks::KEYS {
+        let generic: &'static Hooks = Box::leak(Box::new(Hooks::generic(key)));
+        assert_eq!(site(key, &Hooks::NONE), site(key, generic), "{key}");
+    }
+}
+
+/// No generic module names a kit: no `ken::` / `ichigo::` path in kit.rs (but its `REGISTRY` line), fighter/*, combat.rs, core_sim.rs,
+/// round.rs, hazards.rs, cine.rs, gauges.rs or flow.rs (comments aside). Allowed by name: cine.rs's two `CineName` variants that carry a
+/// kit's cinematic id (held in `Match.cine` as state.rs holds Ichigo's `Icc`; duel-look and debug.rs match them until Task 6).
+/// (Outside this list, also by name: state.rs's `Icc`, hashline.rs's ICS / clone fields, debug.rs.)
+#[test]
+fn no_kit_arm_in_generic_modules() {
+    let files = [
+        ("kit.rs", include_str!("../src/kit.rs")),
+        ("fighter/mod.rs", include_str!("../src/fighter/mod.rs")),
+        ("fighter/moves.rs", include_str!("../src/fighter/moves.rs")),
+        ("fighter/physics.rs", include_str!("../src/fighter/physics.rs")),
+        ("fighter/react.rs", include_str!("../src/fighter/react.rs")),
+        ("fighter/states.rs", include_str!("../src/fighter/states.rs")),
+        ("combat.rs", include_str!("../src/combat.rs")),
+        ("core_sim.rs", include_str!("../src/core_sim.rs")),
+        ("round.rs", include_str!("../src/round.rs")),
+        ("hazards.rs", include_str!("../src/hazards.rs")),
+        ("cine.rs", include_str!("../src/cine.rs")),
+        ("gauges.rs", include_str!("../src/gauges.rs")),
+        ("flow.rs", include_str!("../src/flow.rs")),
+    ];
+    const ALLOWED: [(&str, &str); 3] = [
+        ("kit.rs", "pub const REGISTRY: &[&Reg] = &[&crate::ken::REG, &crate::ichigo::REG];"),
+        ("cine.rs", "Ken(crate::ken::cine::KenCine),"),
+        ("cine.rs", "Ichigo(crate::ichigo::cine::IcCine),"),
+    ];
+    for (name, src) in files {
+        for (i, line) in src.lines().enumerate() {
+            let code = line.split("//").next().unwrap();
+            if (code.contains("ken::") || code.contains("ichigo::")) && !ALLOWED.contains(&(name, line.trim())) {
+                panic!("{name}:{}: a kit path in a generic module: {}", i + 1, line.trim());
+            }
+        }
+    }
+    assert!(include_str!("../src/kit.rs").lines().any(|l| l.trim() == ALLOWED[0].1));
 }
 
 #[test]

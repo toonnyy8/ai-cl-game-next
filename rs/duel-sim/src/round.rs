@@ -4,7 +4,7 @@ use crate::cine::{start_cine, After, CineName};
 use crate::combat::{KikonQ, Queue, SOULS_MAX};
 use crate::components::State;
 use crate::ecs::Entity;
-use crate::fighter::{call_hook, callout, fighter, fighter_mut, gauges_red_p, kit_hook_sym, kit_of, mv, opp_of, pos_of, side_name, to_idle};
+use crate::fighter::{callout, fighter, fighter_mut, gauges_red_p, hooks_of, kit_of, mv, opp_of, pos_of, side_name, to_idle};
 use crate::gauges::{awaken_fill, burst_end, pay_gauges, set_form, siphon_of};
 use crate::hazards::clear_hazards;
 use crate::rules::{awakening_gain, reset_placement, sub_attack_gain};
@@ -17,11 +17,9 @@ pub fn kikon_worth(m: &mut Match, e: Entity) -> Option<i64> {
     if f.mv.is_some_and(|id| f.state == State::Move && mv(m, id).kind == "kikon") {
         return Some(f.kikon_n);
     }
-    if let Some(h) = kit_hook_sym(m, e, "kikon-worth") {
-        return match crate::fighter::ichigo_hook(h) {
-            Some(crate::ichigo::Hook::KikonWorth) => Some(crate::ichigo::hooks::kikon_worth(m, e)),
-            _ => crate::unported!(m, h, None),
-        };
+    if let Some(h) = hooks_of(m, e).kikon_worth {
+        let n = h(m, e);
+        return m.unported.is_none().then_some(n);
     }
     Some(kit_of(m, e).kikon_konpaku as i64)
 }
@@ -44,10 +42,11 @@ pub fn settle_konpaku(m: &mut Match, att: Entity, def: Entity, soul_break: bool)
     let (left, lost, ko) = crate::core_sim::core_konpaku_result(m, konpaku, att, soul_break);
     let gd = m.gauges.get_mut(def).unwrap();
     (gd.konpaku, gd.reishi) = (left, crate::cl::Num::I(gd.reishi_max));
-    if let Some(h) = kit_hook_sym(m, def, "settled")
-        && !call_hook(m, def, h)
-    {
-        return false; // (no kit holds one: HookKey has no :settled)
+    if let Some(h) = hooks_of(m, def).settled {
+        h(m, def, lost, left); // (no live kit holds one)
+        if m.unported.is_some() {
+            return false;
+        }
     }
     if siphon_of(m, def).is_none() {
         let x = awakening_gain(&m.knobs, 0, 0, lost);
@@ -178,10 +177,11 @@ pub fn reset_round(m: &mut Match, a: Entity, v: Entity) {
         if let Some(b) = m.fighter.get_mut(e).unwrap().brain.as_mut() {
             (b.press_left, b.fresh) = (0, true); // (a CPU lets go of what it held; its ring restarts)
         }
-        if let Some(h) = kit_hook_sym(m, e, "reset")
-            && !call_hook(m, e, h)
-        {
-            return; // (the form's own reset: Hisagi's sickle, M4)
+        if let Some(h) = hooks_of(m, e).reset {
+            h(m, e); // (the form's own reset: Hisagi's sickle back in hand)
+            if m.unported.is_some() {
+                return;
+            }
         }
         to_idle(m, e, 0.0);
     }

@@ -16,7 +16,7 @@ use crate::components::{Button, Cls, Contact, Phase, State, Sym};
 use crate::core::core_as_sa_out_p;
 use crate::core_sim::{core_next_as, core_seg_cancelled_p, core_switch_open_p};
 use crate::ecs::Entity;
-use crate::fighter::{awaken_ready_p, fighter, gauges_red_p, hoho_ready_p, kit_hook_sym, kit_of, mv, side_name};
+use crate::fighter::{awaken_ready_p, fighter, gauges_red_p, hoho_ready_p, hooks_of, kit_of, mv, side_name};
 use crate::flow::PilotInput;
 use crate::kit::{kit_class, kit_command_move, kit_core_move, kit_sa_move, kit_sp_start_p, mv_name, mv_ns_next, mv_sa_move, mv_total, Role};
 use crate::knobs::Knobs;
@@ -278,14 +278,17 @@ fn next_as_no_kikon(m: &Match, e: Entity, kit: &Kit) -> bool {
     kit_core_move(m.data, kit, Role::As, core_next_as(m, e)).is_some_and(|a| a.params.no_kikon)
 }
 
-/// port: MV-MIN-REACH — MVD's first window's dead zone (0 without one); with E, his kit's :min-reach hook's (Hisagi's: M4).
+/// port: MV-MIN-REACH — MVD's first window's dead zone (0 without one); with E, the one his kit's :min-reach hook gives now (Hisagi's
+/// cancel unlock).
 pub fn mv_min_reach(m: &mut Match, mvd: &Move, e: Option<Entity>) -> f32 {
     let mn = mvd.hits.first().and_then(|w| w.min);
-    if let (Some(_), Some(e)) = (mn, e)
-        && kit_hook_sym(m, e, "min-reach").is_some()
-    {
-        crate::unported!(m, "min-reach hook", 0.0) // (Hisagi's cancel unlock: M4)
-    }
+    let mn = match (mn, e) {
+        (Some(mn), Some(e)) => match hooks_of(m, e).min_reach {
+            Some(h) => h(m, e, mn),
+            None => Some(mn),
+        },
+        (mn, _) => mn,
+    };
     mn.unwrap_or(0.0)
 }
 

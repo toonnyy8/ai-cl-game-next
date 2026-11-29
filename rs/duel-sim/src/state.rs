@@ -86,7 +86,8 @@ pub struct Match {
     /// by the restore like any other field (M2 final review minor 3: the old `clone_from` skipped it on a stated invariant).
     pub knobs: std::sync::Arc<Knobs>,
     pub data: &'static Data,
-    /// `data`'s kits by (character, form) (not a Lisp special: an index of the data for `kit_of` / `hurt_r`).
+    /// `data`'s kits by (character, form), their hook tables and every move's hooks, resolved and checked at load (not a Lisp
+    /// special: an index of the data for `kit_of` / `hurt_r` / `hooks_of` / `kit::move_hooks`).
     pub kits: crate::fighter::KitTable,
     /// body.lisp `*mirror-rim*` (`Data::mirror_rim`), read and checked once at load: a mirror match P2's model rim (PARRY-WATCH).
     pub mirror_rim: [f32; 3],
@@ -238,14 +239,6 @@ match_clone!(
 
 impl Match {
     pub fn new(data: &'static Data) -> Match {
-        // port: every kit's :hooks resolved at load (an unresolved Kenpachi / Ichigo symbol fails here, outside tests too)
-        for forms in data.kits.kits.values() {
-            for kit in forms.values() {
-                if let Err(e) = crate::kit::hooks_of(kit) {
-                    panic!("{e}");
-                }
-            }
-        }
         Match {
             ents: Entities::default(),
             transform: Store::default(),

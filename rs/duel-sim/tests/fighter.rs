@@ -58,11 +58,12 @@ fn awaken_command_without_p() {
     m.gauges.get_mut(a).unwrap().awaken = 0.0;
     assert!(!try_command(&mut m, a, Cmd::Awaken, None)); // 136
     assert_eq!(m.unported, None);
-    // the branch it skips: a form with a :p hook (sim.lisp's test binder; Hisagi's bind throw, M4) is not ported yet
+    // the branch it skips: a form with a :p hook (sim.lisp's test binder; Hisagi's bind throw), here a kit not registered yet: its stub
+    // stops `unported!` with the symbol (a registered kit's table must match its data: `kit::check_hooks`)
     let mut d = Data::embedded();
-    d.kits.kits.get_mut("ichigo").unwrap().get_mut("base").unwrap().hooks.insert("p".into(), "HS-TEST-P".into());
+    d.kits.kits.get_mut("hisagi").unwrap().get_mut("base").unwrap().hooks.insert("p".into(), "HS-TEST-P".into());
     let mut m = Match::new(Box::leak(Box::new(d)));
-    m.picks = [Character::Ichigo, Character::Kenpachi];
+    m.picks = [Character::Hisagi, Character::Kenpachi];
     duel_sim::flow::spawn_pair(&mut m, true, true);
     let a = m.p1;
     assert!(!try_command(&mut m, a, Cmd::Awaken, None));

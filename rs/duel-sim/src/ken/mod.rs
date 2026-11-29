@@ -1,91 +1,88 @@
 //! port: duel/lisp/ken.lisp (and ken-look.lisp's cinematics) — Zaraki Kenpachi's sim side: his kits' hooks and his moves' frame /
-//! tick / release / land hooks (`hooks`), his cinematics' step events (`cine`). His looks (KEN-DRAW, KEN-BK-HIT-FX, KEN-HUD-LABEL,
-//! the forest card, the sword wind), his CPU lines and KEN-DEBUG / KEN-CORE-DEBUG are not here.
+//! tick / release / land hooks (`hooks`), his cinematics' step events (`cine`), and his registration (`REG`, in `kit::REGISTRY`). His
+//! looks (KEN-DRAW, KEN-BK-HIT-FX, KEN-HUD-LABEL, the forest card, the sword wind), his CPU lines and KEN-DEBUG / KEN-CORE-DEBUG are
+//! not here.
 pub mod cine;
 pub mod hooks;
 
+use crate::cine::CineName;
+use crate::components::Character;
 use crate::ecs::Entity;
+use crate::kit::{Cines, Hooks, MoveHook, Reg};
+use crate::look::Event;
 use crate::state::Match;
 
-/// A Kenpachi hook symbol of the data (kits.json's `:hooks`, moves.json's `:on-frame` / `:tick` / `:release` / `:on-land`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Hook {
-    // the kits' :hooks (typed: each call site passes its own arguments)
-    Armor,
-    AsPick,
-    DmgMult,
-    Hit,
-    LinkOk,
-    Lv,
-    // FIGHTER E only (`call`)
-    BkTick,
-    BankaiBurst,
-    BankaiEnter,
-    BkCost,
-    BkSlam,
-    BkSpecial,
-    ChigiriBurst,
-    ChigiriOpen,
-    ChigiriQuake,
-    ChigiriStill,
-    GroundCrack,
-    TategotoCut,
-    TategotoSplit,
-    Flurry,
-    StanceRelease,
-    ChargeTick,
+/// His forms' hook tables (ken.lisp's defkits' :hooks): every form has :armor and :dmg-mult, the Shikai his level (:as-pick, :hit,
+/// :link-ok, :lv), the Bankai forms their :tick.
+fn form_hooks(form: &str) -> Hooks {
+    use hooks::*;
+    let base = Hooks {
+        armor: Some(|m, e, mv| armor(m, e, mv)),
+        dmg_mult: Some(|m, cx, _| dmg_mult(m, cx.e, cx.hw.dmg, cx.mv, cx.hazard.is_some())),
+        ..Hooks::NONE
+    };
+    match form {
+        "nozarashi" => Hooks {
+            as_pick: Some(as_pick),
+            hit: Some(|m, cx| hit(m, cx.e, cx.other, cx.res.expect("a hit's result"), cx.mv, cx.hazard.is_some())),
+            link_ok: Some(|m, e, n| link_ok(m, e, n)),
+            lv: Some(|m, e| lv(m, e)),
+            ..base
+        },
+        "bankai" | "bankai-2" => Hooks { tick: Some(bk_tick), ..base },
+        _ => base,
+    }
 }
 
-const NAMES: [(&str, Hook); 22] = {
-    use Hook::*;
+/// KEN-BANKAI-BURST / -CHIGIRI-STILL / -QUAKE: the burst's look, of KIND.
+fn bk_burst(m: &mut Match, e: Entity, kind: &'static str) {
+    m.emit(Event::KenBkBurst { e, kind }); // look: emit :ken-bk-burst
+}
+
+/// His moves' frame / tick / release / land hooks by symbol (moves.json's :on-frame / :tick / :release / :on-land).
+const MOVE_HOOKS: [(&str, MoveHook); 15] = {
+    use hooks::*;
     [
-        ("KEN-ARMOR", Armor), ("KEN-AS-PICK", AsPick), ("KEN-DMG-MULT", DmgMult), ("KEN-HIT", Hit), ("KEN-LINK-OK", LinkOk),
-        ("KEN-LV", Lv), ("KEN-BK-TICK", BkTick), ("KEN-BANKAI-BURST", BankaiBurst), ("KEN-BANKAI-ENTER", BankaiEnter),
-        ("KEN-BK-COST", BkCost), ("KEN-BK-SLAM", BkSlam), ("KEN-BK-SPECIAL", BkSpecial), ("KEN-CHIGIRI-BURST", ChigiriBurst),
-        ("KEN-CHIGIRI-OPEN", ChigiriOpen), ("KEN-CHIGIRI-QUAKE", ChigiriQuake), ("KEN-CHIGIRI-STILL", ChigiriStill),
-        ("KEN-GROUND-CRACK", GroundCrack), ("KEN-TATEGOTO-CUT", TategotoCut), ("KEN-TATEGOTO-SPLIT", TategotoSplit),
-        ("KEN-FLURRY", Flurry), ("KEN-STANCE-RELEASE", StanceRelease), ("KEN-CHARGE-TICK", ChargeTick),
+        ("KEN-BANKAI-BURST", |m, e| bk_burst(m, e, "bankai")),
+        ("KEN-CHIGIRI-STILL", |m, e| bk_burst(m, e, "chigiri-still")),
+        ("KEN-CHIGIRI-QUAKE", |m, e| bk_burst(m, e, "chigiri-quake")),
+        ("KEN-BANKAI-ENTER", bankai_enter),
+        ("KEN-BK-COST", bk_cost),
+        ("KEN-BK-SLAM", bk_slam),
+        ("KEN-BK-SPECIAL", bk_special),
+        ("KEN-CHIGIRI-BURST", chigiri_burst),
+        ("KEN-CHIGIRI-OPEN", chigiri_open),
+        ("KEN-GROUND-CRACK", ground_crack),
+        ("KEN-TATEGOTO-CUT", tategoto_cut),
+        ("KEN-TATEGOTO-SPLIT", tategoto_split),
+        ("KEN-FLURRY", flurry),
+        ("KEN-STANCE-RELEASE", stance_release),
+        ("KEN-CHARGE-TICK", charge_tick),
     ]
 };
 
 /// His looks the data names as hooks (`:draw`, `:hit-fx`): the sim never calls them.
 pub const LOOKS: [&str; 2] = ["KEN-DRAW", "KEN-BK-HIT-FX"];
 
-impl Hook {
-    pub fn from_name(s: &str) -> Option<Hook> {
-        NAMES.iter().find(|(n, _)| *n == s).map(|&(_, h)| h)
+fn cine_script(c: CineName, cf: i64, a: Entity, v: Entity, m: &mut Match) {
+    if let CineName::Ken(k) = c {
+        cine::script(k, cf, a, v, m);
     }
 }
 
-/// FUNCALL of a hook that takes only E (a move's frame / tick / release / land hook, the Bankai kits' :tick): T (the run goes on).
-/// A typed kit hook (:armor, :dmg-mult, …) is called at its own site, never through here.
-pub fn call(m: &mut Match, e: Entity, h: Hook) -> bool {
-    use hooks::*;
-    match h {
-        Hook::BkTick => bk_tick(m, e),
-        Hook::BankaiBurst | Hook::ChigiriStill | Hook::ChigiriQuake => {
-            let kind = match h {
-                Hook::BankaiBurst => "bankai",
-                Hook::ChigiriStill => "chigiri-still",
-                _ => "chigiri-quake",
-            };
-            m.emit(crate::look::Event::KenBkBurst { e, kind }); // look: emit :ken-bk-burst (KEN-BANKAI-BURST / -CHIGIRI-STILL / -QUAKE)
-        }
-        Hook::BankaiEnter => bankai_enter(m, e),
-        Hook::BkCost => bk_cost(m, e),
-        Hook::BkSlam => bk_slam(m, e),
-        Hook::BkSpecial => bk_special(m, e),
-        Hook::ChigiriBurst => chigiri_burst(m, e),
-        Hook::ChigiriOpen => chigiri_open(m, e),
-        Hook::GroundCrack => ground_crack(m, e),
-        Hook::TategotoCut => tategoto_cut(m, e),
-        Hook::TategotoSplit => tategoto_split(m, e),
-        Hook::Flurry => flurry(m, e),
-        Hook::StanceRelease => stance_release(m, e),
-        Hook::ChargeTick => charge_tick(m, e),
-        Hook::Armor | Hook::AsPick | Hook::DmgMult | Hook::Hit | Hook::LinkOk | Hook::Lv => {
-            panic!("{h:?} takes its own arguments: called at its own site")
-        }
+fn cine_draw(c: CineName, cf: i64, a: Entity, v: Entity, m: &mut Match) {
+    if let CineName::Ken(k) = c {
+        cine::draw(k, cf, a, v, m);
     }
-    m.unported.is_none()
 }
+
+/// His registration (`kit::REGISTRY`).
+pub const REG: Reg = Reg {
+    character: Character::Kenpachi,
+    hooks: form_hooks,
+    move_hooks: &MOVE_HOOKS,
+    segs: &[],
+    hz_hooks: &[],
+    cines: Cines { from_lisp: |s| cine::KenCine::from_lisp(s).map(CineName::Ken), script: cine_script, draw: cine_draw },
+    looks: &LOOKS,
+};

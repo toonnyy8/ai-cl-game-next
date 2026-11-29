@@ -132,18 +132,14 @@ fn kit_sp_costs() {
 
 #[test]
 fn hooks_load() {
+    use duel_sim::components::{Character, Form};
     use duel_sim::kit::*;
-    let d = Data::embedded();
-    for forms in d.kits.kits.values() {
-        for k in forms.values() {
-            hooks_of(k).unwrap();
-        }
-    }
-    let kb = kit(&d, "kenpachi", "base");
-    assert_eq!(kit_hook(&hooks_of(kb).unwrap(), HookKey::Armor), Some(HookFn::Ken(duel_sim::ken::Hook::Armor)));
-    let ib = kit(&d, "ichigo", "base");
-    assert_eq!(kit_hook(&hooks_of(ib).unwrap(), HookKey::Tick), Some(HookFn::Ichigo(duel_sim::ichigo::Hook::Tick))); // (Task 12)
-    assert!(resolve("NOT-A-KIT-FN").is_none());
+    // (every kit's table is built and checked at load: Match::new's KitTable)
+    let m = duel_sim::state::Match::new(Box::leak(Box::new(Data::embedded())));
+    assert!(m.kits.row(Character::Kenpachi, Form::Base).hooks.armor.is_some());
+    assert!(m.kits.row(Character::Ichigo, Form::Base).hooks.tick.is_some()); // (Task 12)
+    assert!(m.kits.row(Character::Ichigo, Form::Base).hooks.armor.is_none());
+    assert!(resolve_call("NOT-A-KIT-FN").f.is_none());
 }
 
 #[test]
