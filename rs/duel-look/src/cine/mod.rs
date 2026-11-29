@@ -393,8 +393,7 @@ impl<'d> Scene<'d> {
             CineName::Intro => self.intro_at(m, cf, a, v),
             CineName::Ko => self.ko_at(m, cf, a, v),
             CineName::Time => self.time_at(cf),
-            CineName::Ken(k) => self.ken_at(m, k, cf, a, v),
-            CineName::Ichigo(k) => self.ichigo_at(m, k, cf, a, v),
+            kit => crate::kits::cine_at(self, m, kit, cf, a, v),
         }
     }
 
@@ -433,8 +432,7 @@ impl<'d> Scene<'d> {
                     self.shot_pair(m, a, v, Self::camera_side(m, Some(a)), 8.0 + u, 2.6);
                 }
             }
-            CineName::Ken(k) => self.ken_during(m, k, cf, a, v, out, dt),
-            CineName::Ichigo(k) => self.ichigo_during(m, k, cf, a, v, out, dt),
+            kit => crate::kits::cine_during(self, m, kit, cf, a, v, out, dt),
         }
     }
 
