@@ -754,3 +754,20 @@ without a panic or an unported path: duel-look tests/hisagi_stills.rs.
   (the Lisp restores it to NIL only at the end). Only probe-hs sends 83901, on the title, where P1 is Ichigo and HISAGI-DRAW draws
   nothing.
 - 83902's hook rows place the victim through `pi` as a double (the native image's long-float): no keyed value moved.
+
+## 11. The stills sheet with Hisagi (Task 11)
+
+- `tools/port/stills.py`: the default list is twelve scenarios (menus, cvc-ii, cvc-ik, cvc-kh, cvc-hk, cine-ken, cine-ko, cine-ichigo, fx-a,
+  mobile, `cine-hisagi`, `sheet-hisagi`); only `cvc-yk` stays skipped (M4b); the `M4` note keeps `("menus", "select-2")`. The two new
+  scenarios (M4a-R10) are defined in stills.py (`hisagi_scenarios()`), the same script on both dists: `cine-hisagi` = 83965, 83966,
+  83996, 83968, 83969, 83977, 83978, 83997, 83995, each with stills 1.0 s and 2.0 s after it (18), then 83976; `sheet-hisagi` =
+  83980-83994, a still 1.0 s after each (15). A scenario's stale `NAME-*.png` in its output directory is removed before rendering; every
+  still under 0.98 prints `UNDER 0.98`; the Rust dist runs with `--max-heap 113.3` (M4a-R2).
+- Run: `ORACLE=<main>/build/oracle python3 tools/port/stills.py --rust dist/rs-m4a-t11 --twice --jobs 4` (release dist from
+  `tools/port/build-web.sh duel-app dist/rs-m4a-t11 release`), 822 s. **109 stills in 12 scenarios; every Rust still byte-identical across the
+  two renders.** Sheets and `stills.tsv` in `build/port/stills/`.
+- SSIM: the 15 `sheet-hisagi` stills 0.9987-0.9994, the 18 `cine-hisagi` 0.9997-1.0000, cvc-kh 0.9986-0.9999, cvc-hk 0.9976-0.9996 (lowest
+  w0-0), every earlier scenario as in M3b (0.9986-1.0000).
+- Under 0.98: `menus` select-1 0.9748 and the four `mobile` stills with Hisagi (intro 0.9243, neutral 0.6777, close 0.5136, paused
+  0.5392): Hisagi is not yet on the port's SELECT (Task 10 runs in parallel; this tree has no Task 10), so the page keeps the SELECT /
+  picks another fighter. `menus` select-2 0.9645 is Yamamoto (M4b). Re-run after Task 10 merges: the six should reach 0.998.
