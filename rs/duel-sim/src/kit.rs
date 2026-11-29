@@ -3,10 +3,22 @@
 use crate::sp::sp_start_p;
 use duel_data::{Data, Kit, Move, MoveClass};
 
-// port: kit.lisp FIND-MOVE (the global *moves* table; NIL = None)
-// ponytail: a linear scan over 549 moves; index by name if a hot path calls it.
+// port: kit.lisp FIND-MOVE (the global *moves* table; NIL = None): the registry's move. moves.json holds it as `var/moves/NAME#0`
+// when no kit holds that very object (a kit's derived copy: Kenpachi's KE-Z-N2A hs 10 vs the registry's 8; a move in no kit), else as
+// the kit's own entry (`character/form/NAME`); a `var/<table>/` copy of another table (`*hs-k1-scaled*`, Yamamoto's reach / garb
+// copies) is never the registry's.
+// ponytail: one linear scan over 549 moves (no allocation); index by name if a hot path calls it.
 pub fn find_move<'d>(data: &'d Data, name: &str) -> Option<&'d Move> {
-    data.moves.iter().find(|m| mv_name(m) == name)
+    let mut own = None;
+    for m in data.moves.iter().filter(|m| mv_name(m) == name) {
+        if m.id.starts_with("var/moves/") {
+            return Some(m);
+        }
+        if own.is_none() && !m.id.starts_with("var/") {
+            own = Some(m);
+        }
+    }
+    own
 }
 
 /// MV-NAME: a move's symbol name (`Move.name`; the data id is `character/form/name`, or `var/moves/name#0` for a move in no
@@ -473,9 +485,9 @@ pub struct Reg {
     pub looks: &'static [&'static str],
 }
 
-/// Every ported kit. Adding one is its module and an entry here; a character not here (Hisagi until Task 3, Yamamoto until M4b) gets
-/// the `unported!` stubs of the hook keys his data names.
-pub const REGISTRY: &[&Reg] = &[&crate::ken::REG, &crate::ichigo::REG];
+/// Every ported kit. Adding one is its module and an entry here; a character not here (Yamamoto until M4b) gets the `unported!` stubs
+/// of the hook keys his data names. (A static: its entries are compared by address.)
+pub static REGISTRY: &[&Reg] = &[&crate::ken::REG, &crate::ichigo::REG, &crate::hisagi::REG];
 
 /// CHARACTER's registration, if his kit is ported.
 pub fn reg_of(c: Character) -> Option<&'static Reg> {

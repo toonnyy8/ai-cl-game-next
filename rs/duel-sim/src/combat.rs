@@ -185,6 +185,8 @@ pub struct Hw {
     pub stun: Option<i64>,
     pub guard: Option<f32>,
     pub steal: Option<i64>,
+    /// HITWIN-MIN: the window's :min-reach dead zone as written (Hisagi's :hit / :dmg-mult hooks read it, §29.8).
+    pub min: Option<f32>,
     flags: u16,
 }
 
@@ -207,6 +209,7 @@ fn hw_of_runtime(w: &HitWin) -> Hw {
             crate::components::Num::F(f) => f,
         }),
         steal: w.steal,
+        min: w.min,
         flags: flag_bits(w.flags.iter().map(|s: &Sym| s.0)),
     }
 }
@@ -225,6 +228,7 @@ pub fn hw_of(m: &Match, hw: HwRef) -> Hw {
                 stun: w.stun.map(i64::from),
                 guard: w.guard.map(|g| g as f32),
                 steal: w.steal.map(i64::from),
+                min: w.min,
                 flags: flag_bits(w.flags.iter().map(String::as_str)),
             }
         }
@@ -238,6 +242,7 @@ pub fn hw_of(m: &Match, hw: HwRef) -> Hw {
             stun: Some(m.knobs.perfect_counter_stun),
             guard: None,
             steal: None,
+            min: None,
             flags: 0,
         },
         HwRef::Hazard(h) => hw_of_runtime(m.hazard_of(h).expect("a pending hazard").hw.as_ref().expect("a hit hazard's window")),

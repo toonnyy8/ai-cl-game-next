@@ -69,7 +69,7 @@ kw_enum!(
     Difficulty { Easy = "EASY", Normal = "NORMAL", Hard = "HARD" });
 kw_enum!(
     /// FIGHTER-QUEUED: the latch.
-    Queued { Q = "Q", F = "F", Ns = "NS", Sa = "SA", Sw = "SW", SwNs = "SW-NS", Sp = "SP" });
+    Queued { Q = "Q", F = "F", Ns = "NS", Sa = "SA", Sw = "SW", SwNs = "SW-NS", Sp = "SP", Sig = "SIG" });
 kw_enum!(Burst { White = "WHITE", Blue = "BLUE", Orange = "ORANGE" });
 kw_enum!(
     /// *VPAD-ACTIONS* in order (the index is the vpad button).

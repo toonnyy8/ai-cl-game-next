@@ -123,19 +123,24 @@ fn move_syms(mv: &duel_data::Move) -> Vec<&str> {
 
 /// Review Focus 3's other half: for every kit of a registered character, each sim key of `Kit.hooks` is `Some` in its table and each
 /// `Some` is in the data, a look key names one of `Reg.looks`, the Soul Break cinematic resolves (`check_hooks`); every move hook symbol
-/// of the data resolves through the registry but the kits not registered yet (Hisagi's `HS-`, Task 3; Yamamoto's `YAMA-`, M4b), and so
-/// do the kits' :enter / :exit hooks and the hazards' hook symbols the code spawns.
+/// of the data resolves through the registry but the ones still to port (Hisagi's Bankai moves' hooks, Task 4, by name; Yamamoto's
+/// `YAMA-`, M4b), and so do the kits' :enter / :exit hooks and the hazards' hook symbols the code spawns.
 #[test]
 fn hook_tables_cover_the_data() {
     let d = Data::embedded();
-    assert_eq!(REGISTRY.len(), 2);
+    assert_eq!(REGISTRY.len(), 3);
     for reg in REGISTRY {
         let c = reg.character.name().to_lowercase();
         for (form, k) in &d.kits.kits[&c] {
             check_hooks(k, &(reg.hooks)(form), reg).unwrap_or_else(|e| panic!("{e}"));
         }
     }
-    let later = |s: &str| s.starts_with("HS-") || s.starts_with("YAMA-");
+    // (Hisagi's Bankai moves' hooks and :seg-fns: Task 4)
+    const HS_BANKAI: [&str; 10] = [
+        "HS-B-DRAG", "HS-B-HOOK", "HS-B-HOOK-SEG", "HS-B-YOSE", "HS-R-AME-AIM", "HS-R-J3-PUSH", "HS-R-LINK-SEG", "HS-R-PUSH",
+        "HS-R-TATAKI-PUSH", "HS-R-WA-PUSH",
+    ];
+    let later = |s: &str| HS_BANKAI.contains(&s) || s.starts_with("YAMA-");
     let d: &'static Data = Box::leak(Box::new(d));
     for mv in &d.moves {
         for s in move_syms(mv) {
@@ -162,7 +167,8 @@ fn hook_tables_cover_the_data() {
 /// two sites runs both: :min-reach COLLECT-MELEE's and the CPU's MV-MIN-REACH (KE-Z-J1's window given a 1.5 m dead zone, the opponent
 /// 1 m away), :ok KIT-COMMAND-OK-P's and REFUSED-CUE's, :command TRY-COMMAND's, ENDER-PUSH's and STRING-OPENER-P's (APPLY-HIT's
 /// opener pull). The bind's five fixed points run with P1 binding (a `bind` hook in every table of the three runs). Not reached, by
-/// name: :threat and :hash have no site yet (PRACTICE's dummy, M5; Task 4's H line), and :siphon / :bind are read-only hooks whose
+/// name: :threat has no site yet (PRACTICE's dummy, M5), :hash's site is the H line (both runs print it; its stub writes nothing, as
+/// a hook answering NIL), and :siphon / :bind are read-only hooks whose
 /// stubs can't record (the first two runs still compare them).
 #[test]
 fn absent_hook_is_the_generic_rule() {
@@ -335,8 +341,8 @@ fn absent_hook_is_the_generic_rule() {
 /// No generic module names a kit: in kit.rs, fighter/*, combat.rs, core_sim.rs, round.rs, hazards.rs, cine.rs, gauges.rs and flow.rs
 /// (comments and `#[cfg(test)]` modules aside) no kit path (`ken::`, `ichigo::`, `hisagi::`, `yama…::`), no arm on a kit's cinematic
 /// variant (`CineName::Ken(` …), no `Character::<a fighter>` and no kit hook symbol in a string (`"HS-`, `"YAMA-`, `"KEN-`, `"ICHIGO-`,
-/// `"IC-`). The lines left are in ALLOWED, each with its reason; the list shrinks as the tasks land. (Outside these files, by name:
-/// state.rs's `Icc`, hashline.rs's ICS / clone fields, debug.rs.)
+/// `"IC-`). The lines left are in ALLOWED, each with its reason; the list shrinks as the tasks land. state.rs and hashline.rs are
+/// scanned too (their kit stores and B fields, by name). (Outside these files: debug.rs.)
 #[test]
 fn no_kit_arm_in_generic_modules() {
     let files = [
@@ -353,19 +359,35 @@ fn no_kit_arm_in_generic_modules() {
         ("cine.rs", include_str!("../src/cine.rs")),
         ("gauges.rs", include_str!("../src/gauges.rs")),
         ("flow.rs", include_str!("../src/flow.rs")),
+        ("state.rs", include_str!("../src/state.rs")),
+        ("hashline.rs", include_str!("../src/hashline.rs")),
     ];
-    const ALLOWED: [(&str, &str); 6] = [
+    const ALLOWED: [(&str, &str); 14] = [
         // the registry: the one place that names the kits
-        ("kit.rs", "pub const REGISTRY: &[&Reg] = &[&crate::ken::REG, &crate::ichigo::REG];"),
+        ("kit.rs", "pub static REGISTRY: &[&Reg] = &[&crate::ken::REG, &crate::ichigo::REG, &crate::hisagi::REG];"),
         // CineName's declaration: a kit's cinematic id held in Match.cine (as state.rs holds Icc); duel-look and debug.rs match these
         // variants until Task 6; every reader in cine.rs goes through Reg.cines
         ("cine.rs", "Ken(crate::ken::cine::KenCine),"),
         ("cine.rs", "Ichigo(crate::ichigo::cine::IcCine),"),
+        ("cine.rs", "Hisagi(crate::hisagi::cine::HsCine),"),
         // the replay's stubbed mode (docs/bevy/M1_NOTES.md §3): the unregistered kits' :tick skipped by symbol; goes with their ports
         ("flow.rs", "\"HS-TICK\" => true,"),
         ("flow.rs", "\"YAMA-TICK\" => {"),
         // Task 4: TIME-UP's BIND-RESOLVE! (flow.lisp 180) with Hisagi's bind; until then a match with him stops here
         ("flow.rs", "if [m.p1, m.p2].iter().any(|&e| m.fighter.get(e).is_some_and(|f| f.character == Some(Character::Hisagi))) {"),
+        // the kits' state stores in the match (the Lisp's components on his entity / ICC structs shared by hazards): the snapshot
+        // (`match_clone!`) and `destroy` need them by type
+        ("state.rs", "pub hss: Store<crate::hisagi::state::Hss>,"),
+        ("state.rs", "pub iccs: Vec<crate::ichigo::clones::Icc>,"),
+        // `*picks*`' initial value (flow.lisp's defvar: (:ichigo :kenpachi))
+        ("state.rs", "picks: [Character::Ichigo, Character::Kenpachi],"),
+        // the B line prints every kit component slot by slot, in the recorder's order (TR-B-LINE): ICC's queued presses, HSS's
+        // sickle keyword, and HSS for his fighter in every line (the recorder's H line ran HS-HASH, whose (hs e) attaches it; the
+        // port's :hash hook takes &Match: checked on every gate trace, present iff the fighter is Hisagi)
+        ("hashline.rs", "let q: Vec<Sym> = c.queued.iter().map(|w| Sym(if *w == crate::ichigo::clones::Weight::Q { \":Q\" } else { \":F\" })).collect();"),
+        ("hashline.rs", "impl Enc for crate::hisagi::state::Sickle {"),
+        ("hashline.rs", "if m.fighter.get(e).is_some_and(|f| f.character == Some(Character::Hisagi)) || m.hss.has(e) {"),
+        ("hashline.rs", "let h = crate::hisagi::state::hs_ref(m, e);"),
     ];
     const KIT: [&str; 18] = [
         "ken::", "ichigo::", "hisagi::", "yama::", "yamamoto::", "CineName::Ken", "CineName::Ichigo", "CineName::Hisagi",

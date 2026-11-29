@@ -292,6 +292,7 @@ pub(crate) fn cine_at(sc: &mut Scene, m: &Match, name: CineName, cf: i64, a: Ent
     match name {
         CineName::Ken(k) => sc.ken_at(m, k, cf, a, v),
         CineName::Ichigo(k) => sc.ichigo_at(m, k, cf, a, v),
+        CineName::Hisagi(_) => {} // (his cinematics' looks: M4a Task 8)
         CineName::SoulBreak | CineName::Intro | CineName::Ko | CineName::Time => unreachable!("a generic cinematic: cine/mod.rs"),
     }
 }
@@ -302,6 +303,7 @@ pub(crate) fn cine_during(sc: &mut Scene, m: &Match, name: CineName, cf: i64, a:
     match name {
         CineName::Ken(k) => sc.ken_during(m, k, cf, a, v, out, dt),
         CineName::Ichigo(k) => sc.ichigo_during(m, k, cf, a, v, out, dt),
+        CineName::Hisagi(_) => {} // (his cinematics' looks: M4a Task 8)
         CineName::SoulBreak | CineName::Intro | CineName::Ko | CineName::Time => unreachable!("a generic cinematic: cine/mod.rs"),
     }
 }

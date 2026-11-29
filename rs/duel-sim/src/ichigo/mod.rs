@@ -88,7 +88,7 @@ const MOVE_HOOKS: [(&str, MoveHook); 20] = {
 };
 
 /// His hazards' hooks: KESSA's clones (their own step), their strikes (their volume), 残像's afterimages (their own step).
-const HZ_HOOKS: [(&str, HzHooks); 3] = [
+static HZ_HOOKS: [(&str, HzHooks); 3] = [
     (clones::CLONE_HZ, HzHooks { step: Some(|m, h| { clones::clone_hz_step(m, h); true }), touches: None }),
     (clones::STRIKE_HZ, HzHooks { step: None, touches: Some(clones::strike_touches) }),
     (clones::ECHO_HZ, HzHooks { step: Some(|m, h| { clones::echo_hz_step(m, h); true }), touches: None }),
@@ -104,7 +104,7 @@ fn cine_script(c: CineName, cf: i64, a: Entity, v: Entity, m: &mut Match) {
 }
 
 /// His registration (`kit::REGISTRY`). (His cinematics have no draw-mode sim forms.)
-pub const REG: Reg = Reg {
+pub static REG: Reg = Reg {
     character: Character::Ichigo,
     hooks: form_hooks,
     move_hooks: &MOVE_HOOKS,

@@ -246,3 +246,85 @@ pass on the 28: met.
   to raise to 95 (this task does not touch `rs/`); until then `cargo test --release --workspace` with this `$ORACLE` shows 1 failure.
 - Pins: `docs/bevy/oracle-index.json` (the 15 with `sha1` the new file and `sha1_no_a` the old pin; the 13 new; the 34 scenes;
   `cvc_tag_h`), `docs/bevy/cvc-tag-h.txt`.
+
+## 3. Hisagi's state and the Shikai (Task 3)
+
+### 3.1 What is ported
+
+- `rs/duel-sim/src/hisagi/`: `state.rs` (HSS, its 28 slots in the Lisp's order, `hs` / `hs_ref`, the pure rules of hisagi.lisp
+  740-779 and §27 / §29), `chain.rs` (the sim hand, the anchor, HS-CHAIN-SEG / HS-FOE-SEG / HS-CORE-SEG), `hooks.rs` (the Shikai's kit
+  hooks HS-TICK, HS-OK, HS-COMMAND, HS-HIT, HS-STRUCK, HS-RESET, HS-HASH, HS-LINK-OK, HS-CORE-DMG-MULT, HS-CLASH, HS-MIN-REACH; the
+  moves' HS-THROW-OUT, HS-SICKLE-IN, HS-KAZA-START / -UP / -TICK, HS-LEAP-TICK, HS-YOSE, HS-AS1-HOP; 餘電; the cancel's unlock),
+  `cine.rs` (the step events of the Shikai's three Kikon cinematics, 刈's cuts read from `*hs-kari-cuts*`), `debug.rs` (83000-83009,
+  83019, 83100+k, 83200+k, 83900), `mod.rs` (`REG`, `&hisagi::REG` in `kit::REGISTRY`).
+- `Match.hss` (snapshot, destroy, the per-match reset through the fighter entity). The B line prints HSS for his fighter in every line
+  (the recorder's H line, written just before B, runs HS-HASH, whose `(hs e)` attaches it; every gate trace has HSS present iff the
+  fighter is Hisagi). The H line calls a kit's `:hash` hook (`~@[ ~a~]`: a hook writing nothing prints nothing).
+- The Bankai forms register their shared hooks (:reset, :hash, :min-reach, the ranged mode's :clash HS-CLASH) and an `unported!` entry
+  for each of their own (HS-BK-TICK, HS-BK-HIT, HS-DMG-MULT, HS-STEP-DIST, HS-TIP-NOW-P, HS-SP-GAIN-MULT, HS-R-LINK-MOVE, HS-BK-CLASH);
+  the Bankai moves' hooks and :seg-fns stay unresolved (`MoveCall`'s `unported!`), and HS-AWAKEN-CINE and the Bankai's five Kikon
+  cinematics are not in `HsCine` yet: all Task 4's.
+- Generic sides: `combat::Hw.min` (HITWIN-MIN, read by HS-KIN-MULT / HS-KIN-NOTE); `fighter::pull_opp_to` (moved from ichigo, fighter.lisp
+  PULL-OPP-TO since R11); `debug::force_cmd` takes `q` / `f` with no button (FORCE-CMD's GETF), `set_field` writes `HSS-BOUND`,
+  `HSS-BIND-ARM`, `HSS-UNBIND`; `duel-tools replay` applies `E hisagi-reset`; `REGISTRY`, `REG` and Ichigo's `HZ_HOOKS` are `static`.
+- **`kit::find_move` returns the registry's move** (DIVERGENCES §2's row closed): `var/moves/NAME#0` when moves.json has one (a kit's
+  derived copy elsewhere, or a move in no kit: Hisagi's dormant MAKI, HODOKI, MODOSHI), else the kit's own entry; a `var/<table>/` copy
+  (`*hs-k1-scaled*`, Yamamoto's `var/ya-reach-copies/` and `var/ya-garb-copies/`) is never it. For the 7 Yamamoto names that had a
+  `var/` entry first, the rule now gives `yamamoto/bankai/NAME`, which is the registry's object (no `var/moves` entry for them); no caller
+  passes those names before M4b, so M4b's first caller is their check. Every caller today reads `ns_next` / `sa` / a hit window, equal
+  in both copies of a Kenpachi move; the 22 / 20 gates are unchanged.
+- `E core-start`'s lower-case key lookup on his moves: no gate row reaches one before its stop (trial-sp-kits-kenpachi's 30
+  `E core-start 1 :HS-N1A` come after its step 2120), so `tests/hisagi.rs` `core_start_keys` checks it: every move of his three kits is
+  found by `kit_move` under its printed key lower-cased (TR-MOVE-KEY's `:HS-…`), the same move.
+
+### 3.2 The gate (Step 4): the 15 cvc, the 5 cvctag-h and the 5 trial traces, brainless
+
+`NAMES="…" tools/port/replay-gate.sh --allow-unported`, and again with `--snap`: the same 25 rows both ways, no DIVERGED.
+
+| trace | result | stop step | stop symbol (tick) |
+|---|---|---|---|
+| cvc-kh-s1 | UNPORTED | 9250 | HS-AWAKEN-CINE (8950) |
+| cvc-kh-s2 | UNPORTED | 8434 | HS-AWAKEN-CINE (8134) |
+| cvc-kh-s3 | UNPORTED | 9049 | HS-AWAKEN-CINE (8749) |
+| cvc-ih-s1 | UNPORTED | 5855 | HS-AWAKEN-CINE (5555) |
+| cvc-ih-s2 | UNPORTED | 10635 | HS-AWAKEN-CINE (10335) |
+| cvc-ih-s3 | UNPORTED | 7475 | HS-AWAKEN-CINE (7175) |
+| cvc-hk-s1 | UNPORTED | 8726 | HS-AWAKEN-CINE (8426) |
+| cvc-hk-s2 | UNPORTED | 8693 | HS-AWAKEN-CINE (8393) |
+| cvc-hk-s3 | UNPORTED | 9724 | HS-AWAKEN-CINE (9424) |
+| cvc-hi-s1 | UNPORTED | 7031 | HS-AWAKEN-CINE (6731) |
+| cvc-hi-s2 | UNPORTED | 7087 | HS-AWAKEN-CINE (6787) |
+| cvc-hi-s3 | UNPORTED | 10460 | HS-AWAKEN-CINE (10160) |
+| cvc-hh-s1 | UNPORTED | 8369 | HS-AWAKEN-CINE (8069) |
+| cvc-hh-s2 | UNPORTED | 8802 | HS-AWAKEN-CINE (8502) |
+| cvc-hh-s3 | UNPORTED | 9917 | HS-AWAKEN-CINE (9617) |
+| cvctag-kh | UNPORTED | 11212 | HS-AWAKEN-CINE (10912) |
+| cvctag-hk | UNPORTED | 7391 | HS-AWAKEN-CINE (7091) |
+| cvctag-hi | UNPORTED | 6130 | HS-AWAKEN-CINE (5830) |
+| cvctag-ih | UNPORTED | 10635 | HS-AWAKEN-CINE (10335) |
+| cvctag-hh | UNPORTED | 6573 | HS-AWAKEN-CINE (6273) |
+| trial-sp-kits-kenpachi | UNPORTED | 2120 | HS-BK-TICK (1) |
+| trial-sp-kits-ichigo | UNPORTED | 80090 | HS-BK-TICK (1) |
+| trial-sp-kits-hisagi | UNPORTED | 8320 | HS-BK-TICK (1) |
+| trial-sp-costs | UNPORTED | 13800 | HS-BK-TICK (2401) |
+| trial-sp-xch-r4 | UNPORTED | 1 | HS-BK-TICK (1) |
+
+- Each cvc / cvctag row stops at the step its awakening starts the Bankai's cinematic (the trace's `P… AWAKEN` line), the Shikai whole
+  before it: every Shikai Kikon cinematic played in them (HS-KARE-CINE at cvc-hk-s1 4601, HS-KARI-CINE at cvctag-hk 4646, …) replays.
+- The trial rows stop at the first step a trial puts him in the Bankai (`E form 0 :BANKAI`), every Shikai trial before it OK.
+- **trial-sp-xch-r4 is the Bankai, not the Shikai** (its first trial: `E form 0 :BANKAI`, P1's `HS-R-J1` against Kenpachi's Shikai
+  `KE-S-AS1`), so it stops at step 1 on HS-BK-TICK; the plan's "OK whole" for it is Task 4's (the ranged mode's tick, :dmg-mult, :hit,
+  :sp-gain-mult, :unscaled).
+
+### 3.3 Deviations
+
+- **The Shikai's three Kikon cinematics' step events are ported here** (the plan gave every cinematic's step events to Task 4): the cvc
+  rows play HS-KARE-CINE / HS-KARI-CINE / HS-RAIDEN-CINE before the awakening, and their AT events move the actors (the staging's
+  CINE-PLACE, 刈れ's FACE-EACH-OTHER at f84 and its three flash steps at f120-128, 刈's five cuts and its pass at f70), which show in H and
+  B: without them each row would diverge in its first Kikon instead of stopping at the awakening. Their DURING forms write no sim state.
+- 83003 is ported although R9 excluded it: the frozen code sets up Ichigo (`(setup :ichigo 8.0)`, hisagi.lisp 1384; the docstring's
+  Yamamoto is stale). 83007 sets `(fighter-queued f) :sig`, so `Queued::Sig` and MOVE-COMMANDS' L release (fighter.lisp 804-805,
+  `try_kit_command_with`: TRY-COMMAND's WITH) are ported; no live press latches `:sig` (the release is reached only by 83007). The
+  rest of 83000-83999 is Task 4's / M5's. (Fix round 1, the lead's ruling.)
+- HS-KAZA-TICK's `(decf (anim-time an) 1/60)` (a hold frozen while a catch holds the K) has no look event; the windmill is dormant
+  under the core system (no L press), so no trace or scene reaches it.

@@ -550,6 +550,39 @@ knobs! {
     ikw_gap_watch: i64,
     ikw_gap_off_n: i64,
     ikw_stale: i64,
+    // hisagi.lisp: the Shikai's (M4a Task 3; his file's other knobs come with their readers)
+    hs_out_frames: i64,
+    hs_return_frames: i64,
+    hs_chain_max: f32,
+    hs_arena_in: f32,
+    hs_hand_ahead: f32,
+    hs_hand_up: f32,
+    hs_anchor_up: f32,
+    hs_seg_r: f32,
+    hs_kaza_min: i64,
+    hs_charge_step: f32,
+    hs_charge_max: i64,
+    hs_k_dead: f32,
+    hs_k1_arc: i64,
+    hs_kaza_k_from: i64,
+    hs_leap_max: f32,
+    hs_core_chain: f32,
+    hs_yose_to: f32,
+    hs_as1_hop_to: f32,
+    hs_as1_hop_frames: i64,
+    hs_zan_frames: i64,
+    hs_zan_bonus: i64,
+    hs_zan_hoden: f32,
+    hs_hoden_near: f32,
+    hs_hoden_near_x: f32,
+    hs_kin_dmg: f32,
+    hs_throws: Names,
+    hs_pulls: Names,
+    hs_at_foe: Names,
+    hs_k_string: Names,
+    hs_kazas: Names,
+    hs_leaps: Names,
+    hs_kari_cuts: Rows, // hisagi-cine.lisp (刈's flash-step cuts: frame, side, distance, clip, its start frame)
 }
 
 /// An integer knob that may be the keyword :DASH instead (`*core-kikon-confirm-touch*`): None = :DASH.
@@ -874,5 +907,28 @@ impl duel_data::tuning::Knob for OptNames {
     fn from_value(v: &duel_data::tuning::Value) -> Option<OptNames> {
         let name = |x: &duel_data::tuning::Value| if x.is_null() { Some(None) } else { x.as_str().map(|s| Some(s.to_string())) };
         v.as_array()?.iter().map(name).collect::<Option<Vec<_>>>().map(OptNames)
+    }
+}
+
+/// A list knob of rows, each a list of numbers and symbols kept as the data's tokens (`*hs-kari-cuts*` `((26 1 2.5 :hs-kr-tan 13) …)`);
+/// the reader picks its columns.
+#[derive(Debug, Clone, Default)]
+pub struct Rows(pub Vec<Vec<duel_data::tuning::Value>>);
+
+impl Rows {
+    /// Row I's column J as an integer token.
+    pub fn int(&self, i: usize, j: usize) -> i64 {
+        self.0[i][j].as_i64().unwrap_or_else(|| panic!("row {i} column {j}: not an integer"))
+    }
+    /// Row I's column J as a single-float (an integer token made a single, CL contagion in its reader's arithmetic).
+    pub fn real(&self, i: usize, j: usize) -> f32 {
+        self.0[i][j].as_f64().unwrap_or_else(|| panic!("row {i} column {j}: not a number")) as f32
+    }
+}
+
+impl duel_data::tuning::Knob for Rows {
+    const KIND: &'static str = "a list of lists";
+    fn from_value(v: &duel_data::tuning::Value) -> Option<Rows> {
+        v.as_array()?.iter().map(|r| r.as_array().cloned()).collect::<Option<Vec<_>>>().map(Rows)
     }
 }
