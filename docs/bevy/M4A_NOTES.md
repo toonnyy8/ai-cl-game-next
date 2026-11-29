@@ -799,7 +799,7 @@ held, the match runs on; a blur still a loss) beside `occlusion_is_a_focus_loss`
 a human in it), so the row runs 2501 (a human Kenpachi). On Task 7's dist (before the ruling) the row **fails**: the match tick held at
 61 (paused); after, it runs on 180 ticks (89 -> 269, frames done 142 -> 322). So the row is a real check, not only the native test.
 
-Known edge (not fixed, the advisor's note): winit's web backend may send `Occluded` only on a change of its combined state, so a canvas
+Known edge (not fixed; **carried to M5**, the lead's ruling): winit's web backend may send `Occluded` only on a change of its combined state, so a canvas
 already scrolled out whose tab is then hidden may get no second `Occluded(true)`; a tab switch blurs the window too, which still opens
 the pause.
 
@@ -812,7 +812,8 @@ the pause.
 - Rows 6-8 play the scripts' Hisagi picks as written (flow's KeyD at 10.6 s, the taps at 195,600, mobile's 195,451). Flow keeps its
   2106 at 1.0 s (the frozen page's combat log switch) and its check now wants `VS-CPU HISAGI vs KENPACHI HARD`; duel-touch keeps the
   touch scenes' 2505 / 2105 at 11.9 / 11.92 s (**not "unmodified"**: as written its taps leave SELECT up with Hisagi picked on both
-  pages and no match starts, 0 combat lines, as M4A_NOTES §1.6 found for touch-fight-h; the 2505 is its fight, not a moved pick).
+  pages and no match starts, 0 combat lines, as M4A_NOTES §1.6 found for touch-fight-h; the 2505 is its fight, not a moved pick;
+  accepted by the lead).
 - Rows 10-13 run Hisagi's scripts unmodified (their shots dropped); row 12 is generated (83048 at 1.0 s, 2105 at 1.2 s, row 9's 7 key
   rounds, 60 s). Each row's minimum counts are the frozen run's.
 - **Row 12 checks no rollout** (Review Focus 4): natively (duel-app `tests/game.rs` `row_12_human_hisagi_runs_no_rollout`, the page
@@ -820,7 +821,13 @@ the pause.
   (`*mc-next*` stays 0), though MC-NEUTRAL's guard passes (idle or running, 0.7-4.4 m, under `*mc-far*` 7.0, not awakening). The same
   holds with 83000, 83001, 83002, 83010, 83011, 83012 and 83017 in place of 83048 (vs-hisagi, §1.4, is the same). So the row keys a
   human Hisagi's play against a thinking NORMAL Ichigo on both pages (399 combat, 5 hash, 2877 trace lines equal) but the stand-in
-  brain in his seat is still unchecked by any key; the test pins the zero so a change that starts rollouts there shows.
+  brain in his seat is still unchecked by any key; the test pins the zero so a change that starts rollouts there shows. **Carried to
+  Task 12** (the lead's ruling): a time-boxed check whether the frozen build ever runs a rollout against a human Hisagi (HARD, say).
+- **83901's lines and the page** (Task 9's review): 83901's `duel hisagi look consing` lines go to `m.log`, which the Rust page prints
+  only with `?log` (the frozen page prints every LOG-MSG line); 83902's tip lines print. No page row sends 83901 / 83902 (no script
+  in tests/scripts does): row 10's 118 probe lines are 83900's (`duel probe hisagi probe` / `hisagi-bind probe`, 40 each) and the
+  83000+k scenes' (`… test`, 19 each), all in `m.log` on both pages and equal under `?log`. So it does not matter for any row; the
+  general point (a probe line made in the sim reaches the default page's console only with `?log`) is the page's `?log` rule.
 
 ### 10.5 Results
 
@@ -849,3 +856,7 @@ page-log-check on dist/rs-t10b against the frozen dist, every row PASS (frozen l
   cinematic: 4542, 7508, 6130, 4946, as §7.6) and the ten cine-hs-* (their 83965-83978 / 83995-83998 commands). Waiting for Task 9:
   probe-hs (83901), sheet-83980 / -83986, strips-hs-s / -bk / -r2 / -kb (83910 / 83500 / 83560 / 83580).
 - cargo test --release --workspace 421 / 0 / 3; clippy 0 (also --release, the four crates on wasm32).
+- **After merging Tasks 8 and 9** (bevy-m4a a2711663, merge c5c7b26e): `draw --check --exact` **95 of 95** (94 `--exact`,
+  cine-ic-kessa-getsuga 2.05e-7), 0 allocations in every scene; the 21 that waited (the four battles whole, the ten cine-hs-*, probe-hs,
+  the sheets, the strips) pass. page-log-check rows 1-13 PASS with the same counts as the table; page-smoke 14/14 (startup heap
+  105.4-109.7 MB); cargo test --release --workspace 428 / 0 / 3; clippy 0 (also --release, wasm32).
