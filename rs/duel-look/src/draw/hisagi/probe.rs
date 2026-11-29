@@ -41,14 +41,26 @@ pub fn probe(sc: &mut Scene, m: &Match, code: i64) {
 fn pose_draw(sc: &mut Scene, mc: &Match, e: Entity, at: [f32; 4], out: &mut FrameOut) {
     let sides = Sides::of(sc, mc);
     let o = mc.fighter.get(e).expect("P1").opp;
-    let Scene { data, models, cos, fx, draw, fl, .. } = sc;
+    let Scene { data, models, cos, fx, draw, fl, inputs, cine_time_scale, cine, .. } = sc;
     let FighterLooks { ids, kn, toon_y, kits, .. } = fl;
     let mi = models.iter().position(|md| md.e == e).expect("P1's model");
     hs_pose(mc, e, &sides, &mut models[mi], &mut kits.hs, &kn.kits.hs, at);
     let (md, ojm) = model_and_joints(models, mi, o);
     let mut c = Ctx { out, cam: &draw.camera, cos, fx, clock: draw.post.fx_clock };
     let shake = (&mut draw.cam.shake, draw.knobs.shake_mult);
-    hisagi_draw(&mut c, shake, mc, e, &sides, &mut DrawIn { md, ojm, ks: kits, kn, ids, toon_y: *toon_y }, data, 0.016);
+    let di = &mut DrawIn {
+        md,
+        ojm,
+        ks: kits,
+        kn,
+        ids,
+        toon_y: *toon_y,
+        cine_ts: *cine_time_scale,
+        aura_off: cine.aura_off,
+        grade_cut: &mut draw.post.grade_cut,
+        win: [inputs.width, inputs.height],
+    };
+    hisagi_draw(&mut c, shake, mc, e, &sides, di, data, 0.016);
 }
 
 /// E's model at CLIP's time T, no blend, posed by the FK at P YAW (POSE-FK! of ANIM-EVAL, his body's scale, hunch and proportions).

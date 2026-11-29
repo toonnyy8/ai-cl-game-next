@@ -3,6 +3,7 @@
 pub mod camera;
 pub mod fighter;
 pub mod frame;
+pub mod hem;
 pub mod hisagi;
 pub mod ichigo;
 pub mod ken;
@@ -10,6 +11,7 @@ pub mod probe;
 pub mod queue;
 pub mod slow;
 pub mod stage;
+pub mod yama;
 
 pub use frame::FrameOut;
 
@@ -232,11 +234,10 @@ fn draw_scene(sc: &mut Scene, m: &mut Match, rdt: f32, cdt: f32, out: &mut Frame
         // HAZARD-DRAW (*no-draw*: debug 2120+, not ported)
         let d = &mut sc.draw;
         let mut c = Ctx { out: &mut *out, cam: &d.camera, cos: &mut sc.cos, fx: &mut sc.fx, clock: d.post.fx_clock };
-        let kn = c.fx.ken;
         let slow = &sc.slow;
         let at = |e: Entity| slow.at.iter().find(|a| a.0 == e).map(|a| a.1);
-        let mut bodies = ichigo::HzBodies { models: &sc.models, fl: &mut sc.fl, data: sc.data };
-        if let Some(u) = fx::hazard::hazard_draw(&mut c, m, &kn, at, &mut bodies, rdt) {
+        let mut bodies = fx::hazard::HzBodies { models: &sc.models, fl: &mut sc.fl, data: sc.data };
+        if let Some(u) = fx::hazard::hazard_draw(&mut c, m, at, &mut bodies, rdt) {
             sc.unported.get_or_insert(u);
         }
     }

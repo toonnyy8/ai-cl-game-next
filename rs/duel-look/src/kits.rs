@@ -7,7 +7,7 @@
 //! as the sim's `KitTable`: a symbol of `LOOKS` fills its field; a Hisagi / Yamamoto symbol not in it yet leaves the field `None` and
 //! its `unported` bit set, so its site keeps the `look_unported` text it had; any other symbol fails the load.
 use crate::draw::fighter::{AuraWorld, Knobs, Sides};
-use crate::draw::{hisagi, ichigo, ken};
+use crate::draw::{hisagi, ichigo, ken, yama};
 use crate::fx::Ctx;
 use crate::mesh::Ids;
 use crate::rig::{Mat4, NJ};
@@ -32,6 +32,14 @@ pub struct DrawIn<'a, 'd> {
     pub kn: &'a Knobs<'d>,
     pub ids: &'a Ids,
     pub toon_y: f32,
+    /// `*cine-time-scale*` (a cinematic's slow motion: YAMA-LEAN-DRAW's velocity seconds).
+    pub cine_ts: f32,
+    /// `*aura-off*` (a cinematic's actor drawn without his aura).
+    pub aura_off: Option<Entity>,
+    /// `*grade-cut*`: the composite's one-frame screen split (天地灰尽's).
+    pub grade_cut: &'a mut [f32; 5],
+    /// The window's size (WINDOW-WIDTH / -HEIGHT: WORLD-TO-SCREEN's).
+    pub win: [u32; 2],
 }
 /// `:draw` (draw.lisp DRAW-FIGHTER, after the body): (e rdt), with the frame's context, the sides and `DrawIn`.
 pub type DrawFn = fn(&mut Ctx, Shake, &Match, Entity, &Sides, &mut DrawIn, &Data, f32);
@@ -42,10 +50,10 @@ pub type PoseFn = fn(&Match, Entity, &Sides, &mut Model, &mut KitState, &Knobs, 
 pub type HitFxFn = fn(&mut Scene, &Match, Entity, Entity, f32, f32, f32, i64, bool, i64, &str);
 /// `:armored-fx` (FEEDBACK-SYSTEM's :armored, in the spark's place): (def x y z).
 pub type ArmoredFxFn = fn(&mut Scene, &Match, Entity, f32, f32, f32);
-/// `:planted` (draw.lisp PLANTED-AT): (e f mv) -> (ahead right) or none.
-pub type PlantedFn = fn(&Match, Entity, &Fighter, Option<&Move>) -> Option<(f32, f32)>;
-/// `:victim-look` (draw.lisp VICTIM-LOOK, the opponent's kit): (att e) -> a tint and a flash, each or none.
-pub type VictimLookFn = fn(&Match, Entity, Entity) -> (Option<[f32; 3]>, Option<f32>);
+/// `:planted` (draw.lisp PLANTED-AT): (e f mv) -> (ahead right) or none; the kits' knobs (its table).
+pub type PlantedFn = fn(&Match, &KitKnobs, Entity, &Fighter, Option<&Move>) -> Option<(f32, f32)>;
+/// `:victim-look` (draw.lisp VICTIM-LOOK, the opponent's kit): (att e) -> a tint and a flash, each or none; the kits' state and knobs.
+pub type VictimLookFn = fn(&Match, &KitState, &KitKnobs, Entity, Entity) -> (Option<[f32; 3]>, Option<f32>);
 /// `:body-alpha` (DRAW-FIGHTER's body): (e) -> the body's alpha.
 pub type BodyAlphaFn = fn(&Match, Entity) -> f32;
 /// `:charge` (DRAW-FIGHTER, a non-stance hold): (e rdt), in place of the fire charge.
@@ -56,6 +64,9 @@ pub type DeckFn = fn(&mut Vec<f32>, &Match, Entity, f32, f32, f32);
 pub type HudTagFn = fn(&Match, Entity) -> &'static str;
 /// The meter's `:label` (WEBHUD-TAG): (g kit) -> the tag; every label reads the kit at most.
 pub type MeterLabelFn = fn(&Kit) -> &str;
+/// A hazard's `:look` function (hazards.lisp HAZARD-DRAW's funcall): (hazard rdt), with the frame's context, the posed-body access, the
+/// match and the drawn place of a fighter; Some: a look path not ported.
+pub type HzLookFn = fn(&mut Ctx, &mut crate::fx::hazard::HzBodies, &Match, &duel_sim::components::Hazard, &dyn Fn(Entity) -> [f32; 3], f32) -> Option<&'static str>;
 /// A kit's `:aura` function (vfx.lisp VFX-AURA's funcall): (x y z h dt k), K the presence before VFX-AURA's cap.
 pub type AuraFn = fn(&mut Ctx, &mut AuraWorld, f32, f32, f32, f32, f32, f32);
 
@@ -74,6 +85,7 @@ pub enum Look {
     HudTag(HudTagFn),
     MeterLabel(MeterLabelFn),
     Aura(AuraFn),
+    HzLook(HzLookFn),
 }
 
 /// The data's look symbols and their functions (the registry). A kit's rows sit together; a new kit adds its rows.
@@ -82,6 +94,9 @@ pub static LOOKS: &[(&str, Look)] = &[
     ("KEN-DRAW", Look::Draw(ken_draw)),
     ("KEN-BK-HIT-FX", Look::HitFx(ken::bk_hit_fx)),
     ("KEN-HUD-LABEL", Look::MeterLabel(ken::hud_label)),
+    ("KEN-CHIGIRI-LOOK", Look::HzLook(ken::hz_chigiri)),
+    ("KEN-TATEGOTO-LOOK", Look::HzLook(ken::hz_tategoto)),
+    ("KEN-TATEGOTO-WAVE", Look::HzLook(ken::hz_tategoto_wave)),
     // Ichigo (ichigo-look.lisp, ichigo.lisp)
     ("ICHIGO-DRAW", Look::Draw(ichigo_draw)),
     ("ICHIGO-CLOAK-POSE", Look::Pose(ichigo_pose)),
@@ -90,6 +105,16 @@ pub static LOOKS: &[(&str, Look)] = &[
     ("ICHIGO-DECK", Look::Deck(ichigo::deck)),
     ("ICHIGO-AURA-BASE", Look::Aura(ichigo_aura_base)),
     ("ICHIGO-AURA-KESSA", Look::Aura(ichigo_aura_kessa)),
+    ("ICHIGO-GETSUGA-LOOK", Look::HzLook(ichigo::hz_getsuga)),
+    ("ICHIGO-JUJI-LOOK", Look::HzLook(ichigo::hz_juji)),
+    ("ICHIGO-FORM-LOOK", Look::HzLook(ichigo::hz_form)),
+    ("ICHIGO-KX-LOOK", Look::HzLook(ichigo::hz_kx)),
+    ("ICHIGO-BURST-LOOK", Look::HzLook(ichigo::hz_burst)),
+    ("ICHIGO-ZANZO-LOOK", Look::HzLook(ichigo::hz_zanzo)),
+    ("ICHIGO-RENZAN-LOOK", Look::HzLook(ichigo::hz_renzan)),
+    ("ICHIGO-CLONE-LOOK", Look::HzLook(ichigo::hz_clone)),
+    ("ICHIGO-ECHO-LOOK", Look::HzLook(ichigo::hz_echo)),
+    ("ICHIGO-FLARE-LOOK", Look::HzLook(ichigo::hz_flare)),
     // Hisagi (hisagi-draw.lisp)
     ("HISAGI-DRAW", Look::Draw(hisagi::hisagi_draw)),
     ("HS-POSE", Look::Pose(hs_pose)),
@@ -99,18 +124,47 @@ pub static LOOKS: &[(&str, Look)] = &[
     ("HS-BK-HUD-TAG", Look::HudTag(crate::hud::hisagi::bk_hud_tag)),
     ("HS-HUD-LABEL", Look::MeterLabel(crate::hud::hisagi::hud_label)),
     ("HS-DECK", Look::Deck(crate::hud::hisagi::deck)),
+    // Yamamoto (yama-art.lisp, yama-look.lisp)
+    ("YAMA-DRAW", Look::Draw(yama::yama_draw)),
+    ("YAMA-POSE", Look::Pose(yama_pose)),
+    ("YAMA-PLANTED", Look::Planted(yama_planted)),
+    ("YAMA-ARMORED-FX", Look::ArmoredFx(yama::yama_armored_fx)),
+    ("YAMA-VICTIM-LOOK", Look::VictimLook(yama_victim_look)),
+    ("YAMA-SPIRAL-LOOK", Look::HzLook(yama::hz_spiral)),
+    ("YAMA-LANCE-LOOK", Look::HzLook(yama::hz_lance)),
+    ("YAMA-COLUMN-LOOK", Look::HzLook(yama::hz_column)),
+    ("YAMA-TORNADO-LOOK", Look::HzLook(yama::hz_tornado)),
+    ("YAMA-RING-LOOK", Look::HzLook(yama::hz_ring)),
+    ("YAMA-DOME-LOOK", Look::HzLook(yama::hz_dome)),
+    ("YAMA-ENNETSU-LOOK", Look::HzLook(yama::hz_ennetsu)),
+    ("YAMA-HANDS-LOOK", Look::HzLook(yama::hz_hands)),
+    ("YAMA-SWARM-LOOK", Look::HzLook(yama::hz_swarm)),
+    ("YAMA-TOWER-LOOK", Look::HzLook(yama::hz_tower)),
+    ("YAMA-TOPPLE-LOOK", Look::HzLook(yama::hz_topple)),
+    ("YAMA-SHATTER-LOOK", Look::HzLook(yama::hz_shatter)),
+    ("YAMA-AS3B-LOOK", Look::HzLook(yama::hz_as3b)),
+    ("YAMA-PILE-LOOK", Look::HzLook(yama::hz_pile)),
+    ("YAMA-NADE-LOOK", Look::HzLook(yama::hz_nade)),
     // Yamamoto's HUD bits (yama.lisp)
     ("YAMA-HUD-LABEL", Look::MeterLabel(crate::hud::yama::hud_label)),
     ("YAMA-BK-TAG", Look::HudTag(crate::hud::yama::bk_tag)),
 ];
 
 /// The symbols of the kits whose looks are not ported yet (the sim's `kit::resolve` LATER list): their fields stay `None`, marked
-/// `unported`. Hisagi's are all ported (M4a Tasks 6b, 7): any HS- / HISAGI- look or `:aura` symbol missing from `LOOKS` fails the load.
-const LATER: [&str; 2] = ["YAMA-", "YAMAMOTO-"];
+/// `unported`. None since M4b Task 6: every look symbol of every kit is in `LOOKS`, so a missing one fails the load.
+const LATER: [&str; 0] = [];
 
 /// A look symbol's function.
 pub fn look(sym: &str) -> Option<Look> {
     LOOKS.iter().find(|(s, _)| *s == sym).map(|&(_, l)| l)
+}
+
+/// A hazard's `:look` function by its symbol (the data's case, compared without allocating).
+pub fn hz_look(sym: &str) -> Option<HzLookFn> {
+    LOOKS.iter().find_map(|&(s, l)| match l {
+        Look::HzLook(f) if s.eq_ignore_ascii_case(sym) => Some(f),
+        _ => None,
+    })
 }
 
 // ---------------------------------------------------------------- one kit's table
@@ -258,11 +312,12 @@ pub struct KitKnobs<'d> {
     pub ken: ken::Knobs,
     pub ic: ichigo::Knobs<'d>,
     pub hs: hisagi::Knobs<'d>,
+    pub ya: yama::Knobs<'d>,
 }
 
 impl<'d> KitKnobs<'d> {
     pub fn new(d: &'d Data) -> KitKnobs<'d> {
-        KitKnobs { ken: ken::Knobs::new(d), ic: ichigo::Knobs::new(d), hs: hisagi::Knobs::new(d) }
+        KitKnobs { ken: ken::Knobs::new(d), ic: ichigo::Knobs::new(d), hs: hisagi::Knobs::new(d), ya: yama::Knobs::new(d) }
     }
 }
 
@@ -277,11 +332,13 @@ pub struct KitState<'d> {
     /// His cinematic's actor's place and facing (x y z yaw) after the last step's look forms: a START-GHOST the Lisp makes before
     /// HS-ROUND moves him reads it (cine/hisagi.rs).
     pub hs_cine: [f32; 4],
+    /// yama-look.lisp's / yama-art.lisp's look globals.
+    pub ya: yama::YaLook,
 }
 
 impl KitState<'_> {
     pub fn new(kn: &KitKnobs) -> Self {
-        KitState { ke_look: [0.0; 32], ic: ichigo::IcState::new(), hs: hisagi::HsLook::new(&kn.hs), hs_cine: [0.0; 4] }
+        KitState { ke_look: [0.0; 32], ic: ichigo::IcState::new(), hs: hisagi::HsLook::new(&kn.hs), hs_cine: [0.0; 4], ya: yama::YaLook::default() }
     }
 }
 
@@ -306,6 +363,19 @@ fn ichigo_pose(m: &Match, e: Entity, _sides: &Sides, md: &mut Model, ks: &mut Ki
 #[allow(clippy::too_many_arguments)]
 fn hs_pose(m: &Match, e: Entity, sides: &Sides, md: &mut Model, ks: &mut KitState, kn: &Knobs, at: [f32; 4], _clock: f32, _rdt: f32) {
     hisagi::hs_pose(m, e, sides, md, &mut ks.hs, &kn.kits.hs, at)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn yama_pose(m: &Match, e: Entity, _sides: &Sides, md: &mut Model, ks: &mut KitState, _kn: &Knobs, _at: [f32; 4], clock: f32, _rdt: f32) {
+    yama::yama_pose(m, e, md, &mut ks.ya, clock)
+}
+
+fn yama_planted(_m: &Match, kn: &KitKnobs, _e: Entity, f: &Fighter, mv: Option<&Move>) -> Option<(f32, f32)> {
+    yama::yama_planted(&kn.ya, f, mv)
+}
+
+fn yama_victim_look(m: &Match, ks: &KitState, kn: &KitKnobs, att: Entity, _v: Entity) -> (Option<[f32; 3]>, Option<f32>) {
+    yama::yama_victim_look(m, &ks.ya, &kn.ya, att)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -350,7 +420,7 @@ pub(crate) fn cine_during(sc: &mut Scene, m: &Match, name: CineName, cf: i64, a:
 pub(crate) fn probe(sc: &mut Scene, m: &Match, who: Character, code: i64) {
     match who {
         Character::Hisagi => hisagi::probe::probe(sc, m, code),
-        Character::Yamamoto => {} // look: YAMA-CINE-AT's STAMPS-CLEAR (debug 87450-87452, 87482-87487): Tasks 6-7
+        Character::Yamamoto => yama::probe::probe(sc, m, code),
         _ => unreachable!("no kit probe of {who:?}"),
     }
 }

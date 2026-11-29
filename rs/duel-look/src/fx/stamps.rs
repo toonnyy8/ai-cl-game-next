@@ -1,7 +1,8 @@
 //! port: duel/lisp/vfx-stamps.lisp and vfx-ember.lisp — the one-shot stamps (STAMP, STAMPS-DRAW, the %ST-* drawings through
 //! FX-ENVELOPE on SAGE'd ages) and the universal looks that start them or emit toon scraps (VFX-HIT, -HOHO, -BURST, -KONPAKU-SHATTER,
-//! -KIKON-RUSH, -RUSH-DASH, -SMOKE-PUFFS, -STEP-DUST, -SHOCKWAVE, -EMBER, -CHARGE). Hisagi's :tip (30) is here; Yamamoto's stamp kinds
-//! (17-22, 25-29) and KUKAN-GIRI's VFX-RIFT are M4b: a live one is reported as not ported.
+//! -KIKON-RUSH, -RUSH-DASH, -SMOKE-PUFFS, -STEP-DUST, -SHOCKWAVE, -EMBER, -CHARGE). Hisagi's :tip (30) is here, and Yamamoto's stamp
+//! kinds (17-22, 25-29: yama-vfx.lisp's %ST-* drawings, the wrappers that start them in draw/yama/vfx.rs); KUKAN-GIRI's VFX-RIFT is
+//! not ported (no live kit starts it).
 use super::shapes::*;
 use super::vfx::{flash_light, n_of, t_blob};
 use super::{Ctx, Em, P_T_SHARD};
@@ -43,8 +44,18 @@ pub enum Kind {
     GuardCrush = 14,
     Reiatsu = 15,
     Ember = 16,
+    Slit = 17,
+    Garb = 18,
+    Wisps = 20,
+    Cone = 21,
+    Boom = 22,
     Ring = 23,
     Gash = 24,
+    GarbGuard = 25,
+    Scorch = 26,
+    Flare = 27,
+    Gutter = 28,
+    Nade = 29,
     Tip = 30,
 }
 
@@ -88,7 +99,14 @@ pub fn stamp(c: &mut Em, kind: Kind, x: f32, y: f32, z: f32, dx: f32, dy: f32, d
 
 /// port: vfx-stamps.lisp STAMPS-CLEAR.
 pub fn stamps_clear(c: &mut Ctx) {
-    c.fx.stamps.s = [0.0; STAMP_N * STAMP_STRIDE];
+    c.fx.stamps.clear();
+}
+
+impl Stamps {
+    /// port: vfx-stamps.lisp STAMPS-CLEAR on the stamps themselves.
+    pub fn clear(&mut self) {
+        self.s = [0.0; STAMP_N * STAMP_STRIDE];
+    }
 }
 
 /// A stamp's slot as WITH-STAMP names it.
@@ -164,13 +182,24 @@ pub(crate) fn envelope(age: f32, fl: f32, gr: f32, ho: f32, ou: f32, a: f32) -> 
 /// port: duel/lisp/vfx-stamps.lisp %STAR — an irregular hit star at the stamp, reshuffled every drawing.
 #[allow(clippy::too_many_arguments)]
 fn star(c: &mut Ctx, s: &S, r0: f32, r1: f32, n: usize, sdx: f32, sdy: f32, wob: f32, seed: f32, pal: f32, k: f32, push: f32) {
-    let rot = 6.2831855 * hash01(1.7, seed + s.drawing);
-    fx_star(c, s.x, s.y, s.z, r0, r1, n, rot, sdx, sdy, wob, seed + s.drawing, pal, k, push);
+    star_at(c, [s.x, s.y, s.z], s.drawing, r0, r1, n, sdx, sdy, wob, seed, pal, k, push);
+}
+
+/// port: duel/lisp/vfx-stamps.lisp %STAR at P (DRAWING the caller's `drawing`: the fx clock's on twos).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn star_at(c: &mut Ctx, p: [f32; 3], drawing: f32, r0: f32, r1: f32, n: usize, sdx: f32, sdy: f32, wob: f32, seed: f32, pal: f32, k: f32, push: f32) {
+    let rot = 6.2831855 * hash01(1.7, seed + drawing);
+    fx_star(c, p[0], p[1], p[2], r0, r1, n, rot, sdx, sdy, wob, seed + drawing, pal, k, push);
 }
 
 /// port: duel/lisp/vfx-stamps.lisp %FLASH — drawing 1 of a hit: the white flash.
 fn flash(c: &mut Ctx, s: &S, r: f32) {
-    fx_star(c, s.x, s.y, s.z, 0.8 * r, 1.15 * r, 12, 6.2831855 * hash01(0.3, s.seed), 0.0, 0.0, 0.1, s.seed, PAL_HIT, 0.98, 0.45);
+    flash_at(c, [s.x, s.y, s.z], r, s.seed);
+}
+
+/// port: duel/lisp/vfx-stamps.lisp %FLASH at P.
+pub(crate) fn flash_at(c: &mut Ctx, p: [f32; 3], r: f32, seed: f32) {
+    fx_star(c, p[0], p[1], p[2], 0.8 * r, 1.15 * r, 12, 6.2831855 * hash01(0.3, seed), 0.0, 0.0, 0.1, seed, PAL_HIT, 0.98, 0.45);
 }
 
 /// port: duel/lisp/vfx-stamps.lisp %STREAK — a straight tapered toon streak.
@@ -181,7 +210,7 @@ fn streak(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], w: f32, pal: f32, k: f32, see
 
 /// port: duel/lisp/vfx-stamps.lisp %SHARDS-OUT — N shards out of P around the screen direction (SDX SDY) (+-SPREAD), SPEED m/s at AGE.
 #[allow(clippy::too_many_arguments)]
-fn shards_out(c: &mut Ctx, n: usize, p: [f32; 3], sdx: f32, sdy: f32, age: f32, speed: f32, len: f32, w: f32, pal: f32, k: f32, seed: f32, spread: f32, push: f32) {
+pub(crate) fn shards_out(c: &mut Ctx, n: usize, p: [f32; 3], sdx: f32, sdy: f32, age: f32, speed: f32, len: f32, w: f32, pal: f32, k: f32, seed: f32, spread: f32, push: f32) {
     let base = f_atan2(sdy, sdx);
     for i in 0..n {
         let f = i as f32;
@@ -378,11 +407,13 @@ fn st_konpaku(c: &mut Ctx, s: &S) -> bool {
     ph == 5
 }
 
-/// port: duel/lisp/vfx-stamps.lisp %ST-RING (:rush :land :ring; :garb is Yamamoto's: M4).
+/// port: duel/lisp/vfx-stamps.lisp %ST-RING (:rush :land :garb :ring).
 fn st_ring(c: &mut Ctx, s: &S) -> bool {
-    let (rush, ring, a) = (s.kind == 12.0, s.kind == 23.0, sage(c.clock, s.age, 2.0));
+    let (rush, garb, ring, a) = (s.kind == 12.0, s.kind == 18.0, s.kind == 23.0, sage(c.clock, s.age, 2.0));
     let pal = if rush {
         PAL_BLOOD
+    } else if garb {
+        PAL_BLACK_SMOKE
     } else if ring {
         s.n
     } else {
@@ -390,10 +421,14 @@ fn st_ring(c: &mut Ctx, s: &S) -> bool {
     };
     let (_, k, _, ph) = envelope(a, 0.0, 2.0, 3.0, 14.0, 0.0);
     if ph < 5 {
-        let r = s.sc * (0.4 + (if ring { 7.0 } else if rush { 5.0 } else { 2.5 }) * a);
-        tring(c, s.x, s.y, s.z, r, s.sc * if rush || ring { 0.12 } else { 0.06 }, pal, k, s.seed, 32);
+        let r = s.sc * (0.4 + (if ring { 7.0 } else if rush || garb { 5.0 } else { 2.5 }) * a);
+        tring(c, s.x, s.y, s.z, r, s.sc * if rush || garb || ring { 0.12 } else { 0.06 }, pal, k, s.seed, 32);
         if rush || ring {
             tring(c, s.x, s.y, s.z, s.sc * (0.3 + (if ring { 4.5 } else { 2.5 }) * a), 0.04, pal, k, s.seed + 1.0, 32);
+        }
+        if garb {
+            tring(c, s.x, s.y, s.z, s.sc * (0.3 + 3.6 * a), 0.04, PAL_BLACK_SMOKE, k, s.seed + 1.0, 32);
+            tring(c, s.x, s.y + 0.01, s.z, s.sc * (0.25 + 4.2 * a), 0.025, PAL_EMBER, k, s.seed + 2.0, 32);
         }
     }
     ph == 5
@@ -445,9 +480,224 @@ fn st_gash(c: &mut Ctx, s: &S) -> bool {
     ph == 5
 }
 
-/// port: vfx-stamps.lisp STAMPS-DRAW — age every live stamp by DT and draw it; free the finished ones. Returns a kind not ported.
+// ---------------------------------------------------------------- Yamamoto's stamps (yama-vfx.lisp, its %ST-* drawings)
+
+/// d5 / d3 helpers: `(i->f (mod (f->i dr) N))`.
+fn dmod(dr: f32, n: i32) -> f32 {
+    (duel_sim::cl::floor_f32(dr) as i32).rem_euclid(n) as f32
+}
+
+/// port: yama-vfx.lisp %ST-CONE — Taimatsu (:cone): SC the reach, N the half angle. Envelope 1 3 4 30.
+fn st_cone(c: &mut Ctx, s: &S) -> bool {
+    let (a, yaw, dr) = (sage(c.clock, s.age, 2.0), f_atan2(-s.dx, -s.dz), s.drawing);
+    let d5 = dmod(s.drawing, 5);
+    let (es, k, _, ph) = envelope(a, 1.0, 3.0, 4.0, 30.0, 0.0);
+    let (x, z, sc, n, seed) = (s.x, s.z, s.sc, s.n, s.seed);
+    if ph == 1 {
+        flash_at(c, [x + 0.45 * sc * s.dx, 0.9, z + 0.45 * sc * s.dz], 0.35, seed);
+    } else if ph < 5 {
+        if a < 0.2 {
+            sector_verts(c, super::Mode::Toon, 12, x, 0.0, z, 0.3, sc * es, yaw, n, [1.0, seed + 7.0, 0.2, toon_a(PAL_FIRE, 0.95 * k)]);
+        }
+        for i in 0..9 {
+            let f = i as f32;
+            let u = 0.25 * f - 1.0;
+            let an = yaw + u * n * 0.85 + 0.12 * (hash01(f, seed) - 0.5);
+            let (fx, fz) = (-f_sin(an), -f_cos(an));
+            let d = sc * (0.25 + 0.7 * hash01(f + 2.3, seed)) + 1.2 * a;
+            let (bx, bz, by) = (x + d * fx, z + d * fz, 0.9 * a);
+            let hh = es * (1.0 + 0.7 * hash01(f + dr, seed)) * (1.0 - 0.3 * u * u);
+            tongue(c, [bx, by, bz], [0.5 * hh * fx, 1.6 * hh, 0.5 * hh * fz], 0.3 * es, PAL_FIRE, k, seed + f + 9.0 * d5, dr + f, 0.06, 6, 0.3);
+            tongue(c, [bx + 0.35 * fz, by, bz - 0.35 * fx], [0.3 * hh * fx, 0.9 * hh, 0.3 * hh * fz], 0.18 * es, PAL_FIRE, k, seed + f + 20.0 + d5, dr + f + 0.5, 0.04, 4, 0.3);
+        }
+        if ph >= 3 {
+            for j in 0..5 {
+                let f = j as f32;
+                let an = yaw + (0.5 * f - 1.0) * n * 0.8;
+                let d = sc + 0.8 * a;
+                fx_disc(c, x - d * f_sin(an), 0.5 + 1.3 * a, z - d * f_cos(an), 0.3 + 0.5 * a, 0.25, seed + f + 30.0, PAL_SMOKE, k, -1.0);
+            }
+        }
+    }
+    ph == 5
+}
+
+/// port: yama-vfx.lisp %ST-BOOM — Jokaku Enjo's detonation (:boom, SC the dome radius). Envelope 1 3 6 24.
+fn st_boom(c: &mut Ctx, s: &S) -> bool {
+    let a = sage(c.clock, s.age, 2.0);
+    let (es, k, _, ph) = envelope(a, 1.0, 3.0, 6.0, 24.0, 0.0);
+    boom(c, [s.x, s.y, s.z], s.sc, 1.0, es, k, ph, s.seed, s.drawing);
+    ph == 5
+}
+
+/// %ST-BOOM's drawing at P (UP the fire star's growth: YAMA-DOME-LOOK's %YA-UP, 1 for the stamp).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn boom(c: &mut Ctx, p: [f32; 3], sc: f32, up: f32, es: f32, k: f32, ph: i32, seed: f32, drawing: f32) {
+    if ph == 1 {
+        flash_at(c, p, 0.6 * sc, seed);
+    } else if ph < 5 {
+        star_at(c, p, drawing, 0.5 * sc, 1.55 * sc * es, 14, 0.0, 0.0, 0.12, seed + 3.0, PAL_EMBER, k, 0.2);
+        star_at(c, p, drawing, 0.45 * sc, 1.3 * sc * es * up, 14, 0.0, 0.0, 0.12, seed, PAL_FIRE, k, 0.3);
+        if ph < 4 {
+            star_at(c, p, drawing, 0.15 * sc, 0.4 * sc * es, 9, 0.0, 0.0, 0.08, seed + 5.0, PAL_HIT, k, 0.4);
+        }
+    }
+}
+
+/// port: yama-vfx.lisp %ST-GARB-GUARD — a hit the garb blocks: the fire hexagon, sparks back along D, two smoke curls. Envelope 1 2 3 10.
+#[allow(clippy::approx_constant)]
+fn st_garb_guard(c: &mut Ctx, s: &S) -> bool {
+    let (a, dr) = (hit_age(c, s.age), s.drawing);
+    let (es, k, _, ph) = envelope(a, 1.0, 2.0, 3.0, 10.0, 0.0);
+    let (x, y, z, sc, seed) = (s.x, s.y, s.z, s.sc, s.seed);
+    if ph == 1 {
+        flash(c, s, sc * 0.2);
+    } else if ph < 5 {
+        let rot = 0.5236 * hash01(2.1, seed);
+        fx_star(c, x, y, z, 1.0, sc * 0.46 * es, 6, rot, 0.0, 0.0, 0.05, seed, PAL_EMBER, k, 0.4);
+        if ph < 4 {
+            fx_star(c, x, y, z, 1.0, sc * 0.24 * es, 6, rot, 0.0, 0.0, 0.03, seed + 1.0, PAL_HIT, k, 0.44);
+        }
+        shards_out(c, 5, [x, y, z], s.sdx, s.sdy, a, 5.0, sc * 0.22, sc * 0.035, PAL_EMBER, k, seed, 1.2, 0.46);
+        for j in 0..2 {
+            let f = j as f32;
+            let off = sc * (0.3 * f - 0.15);
+            let sd = seed + f + 3.0 * dmod(dr, 3) + 200.0;
+            tongue(c, [x + off, y + 0.1, z], [0.1 * (hash01(f + dr, seed) - 0.5), sc * es * (0.35 + 1.2 * a), 0.0], sc * 0.06, PAL_BLACK_SMOKE, k, sd, dr + f, 0.08, 5, 0.35);
+        }
+    }
+    ph == 5
+}
+
+/// port: yama-vfx.lisp %ST-SCORCH — the garb scorching an attacker's sword hand. Envelope 1 2 4 16.
+fn st_scorch(c: &mut Ctx, s: &S) -> bool {
+    let (a, dr) = (hit_age(c, s.age), s.drawing);
+    let (es, k, _, ph) = envelope(a, 1.0, 2.0, 4.0, 16.0, 0.0);
+    let (x, y, z, seed) = (s.x, s.y, s.z, s.seed);
+    if ph == 1 {
+        flash(c, s, 0.12);
+    } else if ph < 5 {
+        if ph < 4 {
+            star(c, s, 0.05, 0.22 * es, 7, 0.0, 1.0, 0.06, seed, PAL_EMBER, k, 0.35);
+        }
+        for j in 0..2 {
+            let f = j as f32;
+            let sd = seed + f + 3.0 * dmod(dr, 3) + 210.0;
+            tongue(c, [x + 0.12 * (f - 0.5), y, z], [0.15 * (hash01(f + dr, seed) - 0.5), 0.3 + 1.4 * a, 0.0], 0.07, PAL_BLACK_SMOKE, k, sd, dr + f, 0.08, 5, 0.35);
+        }
+    }
+    ph == 5
+}
+
+/// port: yama-vfx.lisp %ST-FLARE — the garb flaring as it absorbs a ranged hit. Envelope 1 2 3 12.
+#[allow(clippy::approx_constant)]
+fn st_flare(c: &mut Ctx, s: &S) -> bool {
+    let (a, dr) = (hit_age(c, s.age), s.drawing);
+    let d5 = dmod(s.drawing, 5);
+    let (es, k, _, ph) = envelope(a, 1.0, 2.0, 3.0, 12.0, 0.0);
+    let (x, y, z, seed) = (s.x, s.y, s.z, s.seed);
+    if ph > 0 && ph < 5 {
+        for i in 0..12 {
+            let f = i as f32;
+            let an = 0.5236 * f + 0.3 * hash01(f, seed);
+            let (cs, sn) = (f_cos(an), f_sin(an));
+            let r = 0.35 + 2.2 * a;
+            let hh = es * (0.7 + 0.6 * hash01(f + dr, seed));
+            tongue(c, [x + r * cs, y + 0.05, z + r * sn], [0.5 * hh * cs, hh, 0.5 * hh * sn], 0.14, PAL_FIRE, k, seed + f + 12.0 * d5, dr + f, 0.03, 4, 0.3);
+        }
+        tring(c, x, y, z, 0.4 + 4.5 * a, 0.06, PAL_EMBER, k, seed, 32);
+    }
+    ph == 5
+}
+
+/// port: yama-vfx.lisp %ST-GUTTER — a burnout (N 1: 西's garb gutters out first): smoke wisps and an ASH ring. Envelope 0 2 6 30 on threes.
+#[allow(clippy::approx_constant)]
+fn st_gutter(c: &mut Ctx, s: &S) -> bool {
+    let a = sage(c.clock, s.age, 3.0);
+    let d3 = ((duel_sim::cl::floor_f32(8.0 * c.clock) as i32) & 63) as f32;
+    let (es, k, _, ph) = envelope(a, 0.0, 2.0, 6.0, 30.0, 0.0);
+    let (x, y, z, seed) = (s.x, s.y, s.z, s.seed);
+    if ph < 5 {
+        if a < 0.2 && s.n > 0.5 {
+            for i in 0..9 {
+                let f = i as f32;
+                let an = 0.698 * f + 0.3 * hash01(f, seed);
+                let hh = (1.0 - 5.0 * s.age) * (0.7 + 0.6 * flow01(c.clock, f, seed));
+                if hh > 0.05 {
+                    let fp = flow_ph(c.clock);
+                    tongue(c, [x + 0.4 * f_cos(an), y + 0.05, z + 0.4 * f_sin(an)], [0.0, hh, 0.0], 0.15, PAL_FIRE, 0.9, seed + f, fp + f, 0.03, 4, 0.3);
+                }
+            }
+        }
+        for j in 0..6 {
+            let f = j as f32;
+            let an = 1.0472 * f + 0.3 * hash01(f, seed + 1.0);
+            let (cs, sn) = (f_cos(an), f_sin(an));
+            let hh = es * (0.5 + 1.5 * a) * (0.8 + 0.4 * hash01(f + d3, seed));
+            tongue(c, [x + 0.25 * cs, y + 1.1, z + 0.25 * sn], [0.2 * cs, hh, 0.2 * sn], 0.13, PAL_BLACK_SMOKE, k, 1100.0 + seed + f + 6.0 * dmod(d3, 3), d3 + f, 0.25, 6, 0.35);
+        }
+        tring(c, x, y, z, 0.4 + 3.0 * a, 0.09, PAL_ASH, k, seed, 32);
+    }
+    ph == 5
+}
+
+/// port: yama-vfx.lisp %ST-NADE — Nadegiri (:nade; SC the scorch line's length). Envelope 1 2 4 30.
+fn st_nade(c: &mut Ctx, s: &S) -> bool {
+    let a = hit_age(c, s.age);
+    let (x, y, z, dx, dz, sc, seed) = (s.x, s.y, s.z, s.dx, s.dz, s.sc, s.seed);
+    let (rx, rz) = (-dz, dx);
+    let run = f_clamp(a / 0.1, 0.0, 1.0);
+    let (ex, ez) = (x + sc * run * dx, z + sc * run * dz);
+    let (es, k, _, ph) = envelope(a, 1.0, 2.0, 4.0, 30.0, 0.0);
+    if ph == 1 {
+        flash_at(c, [x + 1.3 * dx, y + 1.0, z + 1.3 * dz], 0.3, seed);
+    } else if ph < 5 {
+        let (ax, az) = (x + 1.2 * dx + 1.6 * rx, z + 1.2 * dz + 1.6 * rz);
+        let (bx, bz) = (x + 1.2 * dx + -1.6 * rx, z + 1.2 * dz + -1.6 * rz);
+        let bc = [x + 2.9 * dx, y + 0.95, z + 2.9 * dz];
+        if ph < 4 {
+            fx_crescent(c, [ax, y + 0.85, az], [bx, y + 1.05, bz], bc, 0.11 * es, false, 0.1, seed, PAL_HIT, k, 0.2);
+        } else {
+            fx_crescent(c, [ax, y + 0.85, az], [bx, y + 1.05, bz], bc, 0.03, false, 0.9, seed, PAL_EMBER, k, 0.2);
+        }
+        ground_seg(c, x + 0.5 * dx, z + 0.5 * dz, ex, ez, 0.03, 0.11, 1.0, 0.3, seed + 2.0, 0.25, toon_a(PAL_INK, k));
+        ground_seg(c, x + 0.5 * dx, z + 0.5 * dz, ex, ez, 0.037, 0.035, 1.0, 0.3, seed + 3.0, 0.15, toon_a(PAL_EMBER, k));
+    }
+    ph == 5
+}
+
+/// port: yama-vfx.lisp %ST-SLIT — KYOKUJITSUJIN's white down-cut slit. Envelope 0 1 3 6.
+fn st_slit(c: &mut Ctx, s: &S) -> bool {
+    let a = sage(c.clock, s.age, 2.0);
+    let (es, k, _, ph) = envelope(a, 0.0, 1.0, 3.0, 6.0, 0.0);
+    let (x, y, z, dx, dz) = (s.x, s.y, s.z, s.dx, s.dz);
+    if ph < 5 {
+        fx_crescent(c, [x + 0.5 * dx, y + 2.3, z + 0.5 * dz], [x + 2.2 * dx, 0.05, z + 2.2 * dz], [x + 1.8 * dx, y + 1.6, z + 1.8 * dz], s.sc * es * 0.12, false, 0.1, s.seed, PAL_HIT, k, 0.3);
+    }
+    ph == 5
+}
+
+/// port: yama-vfx.lisp %ST-WISPS — GOKUI GAESHI up: 6 charcoal wisps rising round him. Envelope 0 2 8 6.
+#[allow(clippy::approx_constant)]
+fn st_wisps(c: &mut Ctx, s: &S) -> bool {
+    let (a, dr) = (sage(c.clock, s.age, 2.0), s.drawing);
+    let (es, k, _, ph) = envelope(a, 0.0, 2.0, 8.0, 6.0, 0.0);
+    if ph < 5 {
+        for j in 0..6 {
+            let f = j as f32;
+            let ang = 1.0472 * f + 0.3 * hash01(f, s.seed);
+            let (cs, sn) = (f_cos(ang), f_sin(ang));
+            let hh = es * (1.6 + 0.6 * hash01(f + dr, s.seed));
+            let sd = -1201.0 - f - 6.0 * dmod(dr, 3);
+            toon_ribbon(c, [s.x + 0.55 * cs, s.y, s.z + 0.55 * sn], [0.1 * cs, hh, 0.1 * sn], 0.12, 0.01, &Toon { ph: f + dr, sway: 0.2, segs: 5, ..Toon::new(sd, toon_a(PAL_BLACK_SMOKE, k)) });
+        }
+    }
+    ph == 5
+}
+
+/// port: vfx-stamps.lisp STAMPS-DRAW — age every live stamp by DT and draw it; free the finished ones. Returns a kind not ported
+/// (none since M4b: every kind is).
 pub fn stamps_draw(c: &mut Ctx, dt: f32) -> Option<&'static str> {
-    let mut un = None;
     for i in 0..STAMP_N {
         let o = i * STAMP_STRIDE;
         let kind = duel_sim::cl::floor_f32(c.fx.stamps.s[o]) as i32;
@@ -465,21 +715,26 @@ pub fn stamps_draw(c: &mut Ctx, dt: f32) -> Option<&'static str> {
             8 | 9 => st_hoho(c, &s),
             10 => st_burst(c, &s),
             11 => st_konpaku(c, &s),
-            12 | 13 | 23 => st_ring(c, &s),
+            12 | 13 | 18 | 23 => st_ring(c, &s),
             16 => st_ember(c, &s),
             24 => st_gash(c, &s),
             30 => st_tip(c, &s),
-            17..=22 | 25..=29 => {
-                un = un.or(Some("a Yamamoto stamp (yama-vfx.lisp %ST-*: M4b)"));
-                true
-            }
+            17 => st_slit(c, &s),
+            20 => st_wisps(c, &s),
+            21 => st_cone(c, &s),
+            22 => st_boom(c, &s),
+            25 => st_garb_guard(c, &s),
+            26 => st_scorch(c, &s),
+            27 => st_flare(c, &s),
+            28 => st_gutter(c, &s),
+            29 => st_nade(c, &s),
             _ => true,
         };
         if done {
             c.fx.stamps.s[o] = 0.0;
         }
     }
-    un
+    None
 }
 
 // ---------------------------------------------------------------- the calls the game makes

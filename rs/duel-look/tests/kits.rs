@@ -2,12 +2,13 @@
 //! `kits::LOOKS` only, and its knobs / state live in `kits::KitKnobs` / `KitState`.
 
 /// The generic look modules that dispatched on a kit's hook symbol before the registry, by path.
-const GENERIC: [(&str, &str); 5] = [
+const GENERIC: [(&str, &str); 6] = [
     ("draw/fighter.rs", include_str!("../src/draw/fighter.rs")),
     ("hud/webhud.rs", include_str!("../src/hud/webhud.rs")),
     ("canvas.rs", include_str!("../src/canvas.rs")),
     ("fx/feedback.rs", include_str!("../src/fx/feedback.rs")),
     ("cine/mod.rs", include_str!("../src/cine/mod.rs")),
+    ("fx/hazard.rs", include_str!("../src/fx/hazard.rs")),
 ];
 
 /// A kit module's path at an identifier boundary (`super::ken::`, `duel_sim::ichigo::clones::`, not `token::`).

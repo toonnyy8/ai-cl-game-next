@@ -750,16 +750,16 @@ pub(crate) fn model_and_joints<'a, 'd>(models: &'a mut [crate::scene::Model<'d>]
 /// port: draw.lisp DRAW-FIGHTER — pose and queue fighter E: body, weapon (or the planted one), the hooks, the blade's trail, the
 /// auras. RDT = this frame's effect seconds. Returns the first look not ported (a Yamamoto fighter: M4b; a hook or aura not ported).
 pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f32, out: &mut FrameOut) -> Option<&'static str> {
-    let Scene { data, models, cos, fx, draw, fl, sounds, hums, cine, .. } = sc;
+    let Scene { data, models, cos, fx, draw, fl, sounds, hums, cine, inputs, cine_time_scale: cine_ts, .. } = sc;
     let data: &Data = data;
     let f = m.fighter.get(e)?;
     if !f.character.is_some_and(duel_sim::screens::ported) {
-        // ruling M3b-R1 (M4a-R1): SELECT shows every card, but Yamamoto's 3D body is M4b's: not drawn there, nor on the other menu
-        // screens, whose plaza keeps SELECT's last cursor after an Esc; in a match his look stops the page (his body is not built).
-        // Hisagi is drawn everywhere since M4a Task 10.
+        // ruling M3b-R1 (M4a-R1): SELECT shows every card, but a fighter not yet on SELECT (Yamamoto until M4b Task 8) is not drawn on
+        // the menu screens, whose plaza keeps SELECT's last cursor after an Esc; in a match every built body draws (M4b Task 6).
         use duel_sim::components::Flow;
-        let menus = matches!(m.flow, Flow::Title | Flow::Mode | Flow::Settings | Flow::Controls | Flow::Select);
-        return (!menus).then_some("a Yamamoto fighter's look (M4b)");
+        if matches!(m.flow, Flow::Title | Flow::Mode | Flow::Settings | Flow::Controls | Flow::Select) {
+            return None;
+        }
     }
     let kit = duel_sim::fighter::kit_of(m, e);
     let mi = models.iter().position(|md| md.e == e)?;
@@ -771,7 +771,7 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
     let lh = *fl.looks.of(m, e);
     // port: draw.lisp PLANTED-AT
     let planted: Option<(f32, f32)> = match lh.planted {
-        Some(h) => h(m, e, f, mv),
+        Some(h) => h(m, &fl.kn.kits, e, f, mv),
         None if lh.unported(Key::Planted) => {
             un = un.or(Some("a kit's :planted hook (Yamamoto's Bankai: M4)"));
             None
@@ -846,7 +846,7 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
         let (vt, vf) = if m.ents.alive(o) && m.fighter.get(o).is_some() {
             let lo = looks.of(m, o);
             match lo.victim_look {
-                Some(h) => h(m, o, e),
+                Some(h) => h(m, kits, &kn.kits, o, e),
                 None => {
                     if lo.unported(Key::VictimLook) {
                         un = un.or(Some("an opponent kit's :victim-look hook (Yamamoto's Bankai: M4)"));
@@ -907,7 +907,19 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
     match lh.draw {
         Some(h) => {
             let (md, ojm) = model_and_joints(models, mi, f.opp);
-            h(&mut c, shake, m, e, sides, &mut DrawIn { md, ojm, ks: kits, kn, ids, toon_y: *toon_y }, data, rdt)
+            let di = &mut DrawIn {
+                md,
+                ojm,
+                ks: kits,
+                kn,
+                ids,
+                toon_y: *toon_y,
+                cine_ts: *cine_ts,
+                aura_off: cine.aura_off,
+                grade_cut: &mut draw.post.grade_cut,
+                win: [inputs.width, inputs.height],
+            };
+            h(&mut c, shake, m, e, sides, di, data, rdt)
         }
         None if lh.unported(Key::Draw) => un = un.or(Some("a kit's :draw hook (Hisagi / Yamamoto: M4)")),
         None => {}
