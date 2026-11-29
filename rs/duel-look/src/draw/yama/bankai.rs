@@ -805,7 +805,8 @@ pub fn tear(c: &mut Ctx, ax: f32, az: f32, fx: f32, fz: f32, len: f32, w: f32, g
         };
         (s, l)
     };
-    let mut pts = [(0.0f32, 0.0f32); 2 * 2 * 16 + 2];
+    // (N at most 18: the 東 Kikon's YAMA-HIGASHI-LOOK; the moves' tears use 16 or fewer)
+    let mut pts = [(0.0f32, 0.0f32); 2 * (2 * 18 + 1)];
     let cps = [0usize, 1].map(|sk| 0.44 + 0.12 * hash01(700.0 + sk as f32, seed));
     for sk in 0..2 {
         for j in 0..=nn {
