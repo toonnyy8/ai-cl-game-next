@@ -783,7 +783,7 @@ scenes send them before their fights.
 ### Left
 
 - The page's touches go through `Keyboard::touch` (Bevy's `TouchInput`, CSS px over the window's client size, stamped at the page
-  clock); the page values stay the defaults until Task 8's bridge (pwa.js's `gamePage`) fills `TouchDeck.page`, and the wake lock
+  clock; since §11 through `Game::touch`, stamped from the clock's origin); the page values stay the defaults until Task 8's bridge (pwa.js's `gamePage`) fills `TouchDeck.page`, and the wake lock
   (`TouchDeck.wake`) is its to send. Whether the frozen page's SDL also synthesizes a mouse click from a touch (SDL_HINT_TOUCH_MOUSE_EVENTS)
   is Task 9's page parity to see (duel-touch's row).
 - `*auto-render-scale*` (a coarse pointer turns it on; r_timing's GPU-time ladder): not ported, the render scale stays 1 (the key's).
@@ -1285,7 +1285,7 @@ The sheets are in build/port/stills/ (`<scene>-<still>.png`: Lisp | Rust | diff 
 
 ## 11. Closing M3b (Task 11, 2026-11-29)
 
-`rs/` (clippy's lints and `#![forbid(unsafe_code)]`, commit 402df898), `rs/duel-sim/src/flow.rs` + `rs/duel-app/src/{game,input,main}.rs`
+`rs/` (clippy's lints and `#![forbid(unsafe_code)]`, commit 402df898, plus duel-app `tests/game.rs`'s three lints in 36d50f7b), `rs/duel-sim/src/flow.rs` + `rs/duel-app/src/{game,input,main}.rs`
 (the finger stamp, commit 36d50f7b), and the docs: this section, BEVY_PORT §7, DIVERGENCES §2, docs/README.md.
 
 **Result.** M3b is done. The Rust page is the whole game for Kenpachi and Ichigo: the HUD, the menus and screens, the sound, the touch
@@ -1310,8 +1310,9 @@ the frozen page's. Hisagi and Yamamoto (M4) and PRACTICE (M5) stay refused (ruli
 - **The sim** moved by under 1.5 % against M3a's close on every trace and in both builds (noise: one process's 11 runs spread 3-6 %),
   as the profile above predicts (M3b added ~5 k instructions to the whole loop). The Lisp moved 0.2-2.6 % against M3a's session.
 - **The startup to the first battle frame** is set by the Enter cadence: both pages reach INTRO on the same 0.25 s beat in all three
-  runs (4.00-4.02 s, 4.02-4.28 s, 4.51-4.52 s), so the menus' frames do not show in it. §9b's Rust run reached it a beat or three
-  earlier, at a lighter load; this run's `startup:` lines are 0.1-0.3 s later than §9b's on both pages. The difference between the
+  runs (4.00-4.02 s, 4.02-4.28 s, 4.51-4.52 s), so the menus' frames do not show in it. §9b's Rust figures (3.51-3.76 s) were measured on fbc40ce0, before
+  Task 9b's fix round 1 took the default page off the title catch-up; not re-attributed. This run's `startup:` lines are 0.1-0.5 s later
+  than §9b's on both pages. The difference between the
   two pages is under the measure's grain (one 0.25 s beat).
 - **The wasm** grew 2.0 MB (gzip 1.07 MB) since M3a: M3b's code (the HUD, the menus, the sound, the touch deck, saving) and the HUD's SDF
   atlas, embedded in duel-data (`include_bytes!`); not broken down further.
@@ -1489,8 +1490,8 @@ Every refusal M3b added is in a row that says which milestone removes it:
 | `tools/port/page-log-check.sh dist/rs-m3b-release` | rows 1-9 PASS at load 5-21: row 1 410 combat + 5 hash; row 2 Hisagi stopped once; row 3 268 + 3; row 4 (120 Hz) 2 + 1; row 5 the 35 `soulduel.*` items equal; row 6 (duel-flow) 15 combat, 14 LOG-MSG; row 7 (duel-mobile) 22 + 1, 15 LOG-MSG; row 8 (duel-touch) 128 + 4 (14 P1), 6 LOG-MSG; row 9 (past the rollouts) 382 + 5 |
 | `stills.py --rust dist/rs-m3b-release --twice` (61 stills, 8 scenarios) | 61 of 61 byte-identical over two renders; 55 at SSIM 0.9983-1.0000; under 0.98 only the 6 M4 stills: menus select-1 (Hisagi) 0.9748, select-2 (Yamamoto) 0.9645, mobile intro / neutral / close / paused (Hisagi on the frozen page) 0.9243 / 0.6777 / 0.5136 / 0.5392. No other still under 0.98 (sheets in build/port/stills-m3b-close/) |
 
-Rows 7 / 8 (`?stills`) gave the same counts as Task 9b's with the finger stamp's 17 ms gone: no logged event sat within 17 ms of a
-threshold in those scripts. The sim gates ran on the tree with the stamp fix; nothing in them reads a stamp.
+Rows 7 / 8 (`?stills`) gave the same counts as Task 9b's with the finger stamp's 17 ms gone: they do not discriminate it (the proof
+is the native test, §11 "The finger stamp"). The sim gates ran on the tree with the stamp fix; nothing in them reads a stamp.
 
 ### The release dist (Step 5; not published)
 
