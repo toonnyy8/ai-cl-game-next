@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # The replay gate (docs/bevy/M1_NOTES.md §5, M2_NOTES.md §9) through `duel-tools replay`, 4 at a time. Prints "name status first-step" rows.
 # Exit 0 when every trace is OK (with --allow-unported: OK or UNPORTED). ORACLE defaults to this checkout's build/oracle.
-# Default: M1's 22 brainless gate traces (18 + the 4 scripted outcome traces, docs/bevy/M0_NOTES.md §4).
+# Default: M1's 22 brainless gate traces (18 + the 4 scripted outcome traces, docs/bevy/M0_NOTES.md §4), and M4a's 25 with Hisagi
+# (docs/bevy/M4A_NOTES.md §4): his 15 cvc traces, the 5 cvctag-h, and the trials trial-sp-kits-kenpachi / -ichigo / -hisagi,
+# trial-sp-costs, trial-sp-xch-r4: 47.
 # --live: M2's 20 with the brains thinking: the 15 cvc gate traces and cvc-ki-s1-hard / -easy (KI seed 1 at HARD / EASY) `--live`, vs-cpu /
 # vs-learn / vs-cpu-ichigo `--live --inject-side 0` (the human P1 injected; vs-cpu-ichigo's NORMAL Ichigo queues MCTS jobs against him).
 # --wasm: every row through the wasm32-wasip1 build under node (tools/port/replay-wasm.mjs) instead of the native binary.
@@ -17,7 +19,7 @@ allow=0; live=0; wasm=0; stub=0; extra=()
 for a in "$@"; do
   case "$a" in
     --allow-unported) allow=1 ;;
-    --stubbed) stub=1; extra+=(--stub HS-TICK,YAMA-TICK --mask 'hss-,yss-') ;;
+    --stubbed) stub=1; extra+=(--stub YAMA-TICK --mask 'yss-') ;;
     --snap) extra+=(--snap 40) ;;
     --live) live=1 ;;
     --wasm) wasm=1 ;;
@@ -38,8 +40,11 @@ cvc="cvc-kk-s1 cvc-kk-s2 cvc-kk-s3 cvc-ki-s1 cvc-ki-s2 cvc-ki-s3 cvc-ik-s1 cvc-i
 if [ $live = 1 ]; then
   names=${NAMES:-"$cvc cvc-ki-s1-hard cvc-ki-s1-easy vs-cpu vs-learn vs-cpu-ichigo"}
 else
+  hs="cvc-kh-s1 cvc-kh-s2 cvc-kh-s3 cvc-ih-s1 cvc-ih-s2 cvc-ih-s3 cvc-hk-s1 cvc-hk-s2 cvc-hk-s3 cvc-hi-s1 cvc-hi-s2 cvc-hi-s3
+      cvc-hh-s1 cvc-hh-s2 cvc-hh-s3 cvctag-kh cvctag-hk cvctag-hi cvctag-ih cvctag-hh
+      trial-sp-kits-kenpachi trial-sp-kits-ichigo trial-sp-kits-hisagi trial-sp-costs trial-sp-xch-r4"
   names=${NAMES:-"$cvc trial-ki-ai-kenpachi trial-ki-ai-ichigo trial-sp-xch-r3
-         scr-counter-stance-break scr-bursts-chain-cut scr-blocked-guard-crush-back scr-draw"}
+         scr-counter-stance-break scr-bursts-chain-cut scr-blocked-guard-crush-back scr-draw $hs"}
 fi
 out=$(mktemp -d)
 pids=()

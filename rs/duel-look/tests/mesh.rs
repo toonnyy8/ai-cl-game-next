@@ -31,9 +31,12 @@ fn u32le(r: &mut impl Read) -> u32 {
 
 /// Every mesh any scene draws (the .bin files' mesh blocks; the frames are not read): meshes.json's id -> (scene, floats). A mesh in
 /// two scenes must be the same bits. Ids are per process: a scene's own ids are read through its `.log`'s `draw mesh ID VERTS NAME`
-/// lines to meshes.json's by name (a scene's image may make them in another order: Task 1's first strips-hs-bk / -r2 / -s did).
+/// lines to meshes.json's by name (a scene's image may make them in another order: Task 1's first strips-hs-bk / -r2 / -s did). Such
+/// a scene is named and fails: its frames' mesh ids are its own, so `draw --check` could not replay it against meshes.json.
 fn key_meshes(names: &BTreeMap<u32, (String, u32)>) -> BTreeMap<u32, (String, Vec<f32>)> {
     let by_name: BTreeMap<&str, (u32, u32)> = names.iter().map(|(id, (n, v))| (n.as_str(), (*id, *v))).collect();
+    assert_eq!(by_name.len(), names.len(), "meshes.json's names are unique");
+    let mut renumbered: Vec<String> = Vec::new();
     let mut out: BTreeMap<u32, (String, Vec<f32>)> = BTreeMap::new();
     let mut files: Vec<_> = std::fs::read_dir(draw_dir()).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|x| x == "bin")).collect();
     files.sort();
@@ -53,6 +56,10 @@ fn key_meshes(names: &BTreeMap<u32, (String, u32)>) -> BTreeMap<u32, (String, Ve
             })
             .collect();
         assert_eq!(ids.len(), names.len(), "{scene}: its log names every mesh once");
+        assert_eq!(ids.values().collect::<std::collections::BTreeSet<_>>().len(), names.len(), "{scene}: its log names each mesh once");
+        if ids.iter().any(|(own, key)| own != key) {
+            renumbered.push(scene.clone());
+        }
         let mut r = std::io::BufReader::new(std::fs::File::open(&p).unwrap());
         let mut magic = [0u8; 8];
         r.read_exact(&mut magic).unwrap();
@@ -72,6 +79,7 @@ fn key_meshes(names: &BTreeMap<u32, (String, u32)>) -> BTreeMap<u32, (String, Ve
             }
         }
     }
+    assert!(renumbered.is_empty(), "scenes whose image numbers the meshes unlike meshes.json: {renumbered:?}");
     out
 }
 

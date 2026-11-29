@@ -15,12 +15,12 @@ use crate::vpad::Mod;
 use duel_data::{Move, MoveClass};
 
 /// E's current move (CURRENT-MOVE), as data.
-fn cur(m: &Match, e: Entity) -> Option<&'static Move> {
+pub(super) fn cur(m: &Match, e: Entity) -> Option<&'static Move> {
     current_move(fighter(m, e)).map(|id| mv(m, id))
 }
 
 /// Is MV E's FIGHTER-MOVE (the slot, whatever the state)?
-fn is_his_move(m: &Match, e: Entity, x: &Move) -> bool {
+pub(super) fn is_his_move(m: &Match, e: Entity, x: &Move) -> bool {
     fighter(m, e).mv == Some(id_of(m, x))
 }
 
@@ -63,7 +63,7 @@ pub fn kin_mult(m: &mut Match, att: Entity, min: Option<f32>) -> f32 {
 }
 
 /// port: HS-KIN-NOTE — a contact the unlock let in, logged with the window's written damage before / after the x.
-fn kin_note(m: &mut Match, cx: &HitCx) {
+pub(super) fn kin_note(m: &mut Match, cx: &HitCx) {
     let Some(res) = cx.res else { return };
     let att = cx.e;
     if hs(m, att).kin && kin_hit_p(true, cx.hw.min, kin_d(m, att)) {

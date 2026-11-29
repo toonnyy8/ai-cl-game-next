@@ -1,6 +1,6 @@
 //! The look registry (M4a-R4; BEVY_PORT §4): the one place a kit's look symbol (a defkit's `:hooks` look keys, its meter's `:label`,
 //! its `:aura` function, its cinematics) is bound to a function, and the kits' look knobs and per-side state. The generic look modules
-//! (draw/fighter.rs, hud/webhud.rs, canvas.rs, fx/feedback.rs, cine/mod.rs) call a kit only through `LookHooks`, `aura` and
+//! (draw/fighter.rs, hud/webhud.rs, canvas.rs, fx/feedback.rs, cine/mod.rs) call a kit only through `LookHooks` and
 //! `cine_at` / `cine_during`; adding a kit's looks is its module and its rows here (tests/kits.rs holds the generic modules to that).
 //!
 //! port: duel/lisp/kit.lisp KIT-HOOK for the look keys. The symbols resolve once, at load (`LookTable::new`), per (character, form)
@@ -94,23 +94,20 @@ pub static LOOKS: &[(&str, Look)] = &[
     ("HISAGI-DRAW", Look::Draw(hisagi::hisagi_draw)),
     ("HS-POSE", Look::Pose(hs_pose)),
     ("HS-TIP-FX", Look::HitFx(hisagi::hs_tip_fx)),
+    // Hisagi's HUD bits (hisagi-draw.lisp; his draw and pose: draw/hisagi/)
+    ("HS-HUD-TAG", Look::HudTag(crate::hud::hisagi::hud_tag)),
+    ("HS-BK-HUD-TAG", Look::HudTag(crate::hud::hisagi::bk_hud_tag)),
+    ("HS-HUD-LABEL", Look::MeterLabel(crate::hud::hisagi::hud_label)),
+    ("HS-DECK", Look::Deck(crate::hud::hisagi::deck)),
 ];
 
 /// The symbols of the kits whose looks are not ported yet (the sim's `kit::resolve` LATER list): their fields stay `None`, marked
-/// `unported`.
-const LATER: [&str; 4] = ["HS-", "HISAGI-", "YAMA-", "YAMAMOTO-"];
+/// `unported`. Hisagi's are all ported (M4a Tasks 6b, 7): any HS- / HISAGI- look or `:aura` symbol missing from `LOOKS` fails the load.
+const LATER: [&str; 2] = ["YAMA-", "YAMAMOTO-"];
 
 /// A look symbol's function.
 pub fn look(sym: &str) -> Option<Look> {
     LOOKS.iter().find(|(s, _)| *s == sym).map(|&(_, l)| l)
-}
-
-/// A kit's `:aura` function by its kind (a keyword kind, `oni` / `reiatsu` ..., is VFX-AURA's own: None).
-pub fn aura(kind: &str) -> Option<AuraFn> {
-    match look(kind) {
-        Some(Look::Aura(f)) => Some(f),
-        _ => None,
-    }
 }
 
 // ---------------------------------------------------------------- one kit's table
@@ -161,6 +158,8 @@ pub struct LookHooks {
     pub hud_tag: Option<HudTagFn>,
     /// The label of the kit's meter as WEBHUD-TAG reads it: its own, else its base form's.
     pub meter_label: Option<MeterLabelFn>,
+    /// The kit's `:aura` function (a keyword kind, `oni` / `reiatsu` ..., is VFX-AURA's own: None).
+    pub aura: Option<AuraFn>,
     unported: u16,
 }
 
@@ -196,6 +195,15 @@ impl LookHooks {
                 _ => false,
             };
             assert!(ok, "kit {} {}: look {key:?} names {sym}, a look of another hook point", kit.character, kit.form);
+        }
+        // the :aura: a keyword kind is lower case; an upper-case one names a kit function (a Yamamoto one not ported yet falls to
+        // VFX-AURA, as before)
+        if let Some(sym) = kit.aura.as_deref().filter(|s| s.bytes().any(|b| b.is_ascii_uppercase())) {
+            match look(sym) {
+                Some(Look::Aura(f)) => h.aura = Some(f),
+                Some(_) => panic!("kit {} {}: :aura names {sym}, a look of another hook point", kit.character, kit.form),
+                None => assert!(LATER.iter().any(|p| sym.starts_with(p)), "kit {} {}: :aura names {sym}, not in kits::LOOKS", kit.character, kit.form),
+            }
         }
         h
     }

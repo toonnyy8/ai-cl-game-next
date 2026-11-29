@@ -362,7 +362,7 @@ fn no_kit_arm_in_generic_modules() {
         ("state.rs", include_str!("../src/state.rs")),
         ("hashline.rs", include_str!("../src/hashline.rs")),
     ];
-    const ALLOWED: [(&str, &str); 14] = [
+    const ALLOWED: [(&str, &str); 12] = [
         // the registry: the one place that names the kits
         ("kit.rs", "pub static REGISTRY: &[&Reg] = &[&crate::ken::REG, &crate::ichigo::REG, &crate::hisagi::REG];"),
         // CineName's declaration: a kit's cinematic id held in Match.cine (as state.rs holds Icc); duel-look and debug.rs match these
@@ -370,11 +370,8 @@ fn no_kit_arm_in_generic_modules() {
         ("cine.rs", "Ken(crate::ken::cine::KenCine),"),
         ("cine.rs", "Ichigo(crate::ichigo::cine::IcCine),"),
         ("cine.rs", "Hisagi(crate::hisagi::cine::HsCine),"),
-        // the replay's stubbed mode (docs/bevy/M1_NOTES.md §3): the unregistered kits' :tick skipped by symbol; goes with their ports
-        ("flow.rs", "\"HS-TICK\" => true,"),
+        // the replay's stubbed mode (docs/bevy/M1_NOTES.md §3): the unregistered kit's :tick skipped by symbol; goes with its port (M4b)
         ("flow.rs", "\"YAMA-TICK\" => {"),
-        // Task 4: TIME-UP's BIND-RESOLVE! (flow.lisp 180) with Hisagi's bind; until then a match with him stops here
-        ("flow.rs", "if [m.p1, m.p2].iter().any(|&e| m.fighter.get(e).is_some_and(|f| f.character == Some(Character::Hisagi))) {"),
         // the kits' state stores in the match (the Lisp's components on his entity / ICC structs shared by hazards): the snapshot
         // (`match_clone!`) and `destroy` need them by type
         ("state.rs", "pub hss: Store<crate::hisagi::state::Hss>,"),

@@ -831,7 +831,7 @@ pub fn core_on_hit(m: &mut Match, att: Entity, def: Entity, id: MoveId, mult: f3
     crate::clog!(m, "{} STEAL fs {} from {}, gains {}", side_name(m, att), f32s(take), side_name(m, def), f32s(gain));
 }
 
-// STEAL-SCENE-FS! / STEAL-FS-LINE: debug 83815 / 74908 / 83816 / 74909's `log-msg` lines (not the sim, never in a trace): not ported.
+// STEAL-SCENE-FS! / STEAL-FS-LINE: debug 83815 / 83816's are `hisagi::debug`'s (M4a Task 4); Ichigo's 74908 / 74909 are not ported.
 
 /// port: CORE-KONPAKU-RESULT: Konpaku (left, lost, ko-p) after a Kikon or a Soul Break by ATT.
 pub fn core_konpaku_result(m: &Match, konpaku: i64, att: Entity, soul_break: bool) -> (i64, i64, bool) {

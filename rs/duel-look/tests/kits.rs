@@ -28,7 +28,9 @@ fn kit_paths(src: &str) -> Vec<String> {
 fn no_kit_arm_in_generic_looks() {
     let mut bad = Vec::new();
     for (path, src) in GENERIC {
-        for lit in ["\"KEN-", "\"ICHIGO-", "\"HS-", "\"HISAGI-", "\"YAMA-", "CineName::Ken", "CineName::Ichigo", "CineName::Hisagi"] {
+        // (a kit's hook symbol, a kit cinematic's arm, or a direct read of a kit's `:hooks` map: the table is resolved once at load)
+        let lits = ["\"KEN-", "\"ICHIGO-", "\"HS-", "\"HISAGI-", "\"YAMA-", "\"YAMAMOTO-", "CineName::Ken", "CineName::Ichigo", "CineName::Hisagi", ".hooks."];
+        for lit in lits {
             let n = src.matches(lit).count();
             if n > 0 {
                 bad.push(format!("{path}: {n} x {lit}"));
