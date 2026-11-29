@@ -673,6 +673,6 @@ the test `mod_f32_both_libecls_on_the_stamp_seed` gains this seed. The wasm form
 - Not run: sheet-83980 / -83986 stop at frame 0 on Task 9's 83980 / 83986.
 - `duel-sim/tests/hisagi.rs` `bankai_debug_scenes`: 83970 left its "another lane's" list (it is this task's: 83966 plays 刈れ, 83972
   holds it at 64, 83976 lets go).
-- `duel-app/tests/game.rs` `unported_surfaces_on_page` (Kenpachi vs Hisagi must stop on an unported look) fails on the lane base already:
-  with Task 7's HISAGI-DRAW nothing of Hisagi stops a match (checked with this task's cinematic dispatch turned off: the same failure).
+- `duel-app/tests/game.rs` `unported_surfaces_on_page` (Kenpachi vs Hisagi must stop on an unported look) fails with this task's cinematic dispatch turned
+  off too (the base commit itself was not built): with Task 7's HISAGI-DRAW nothing of Hisagi stops a match any more.
   It needs Yamamoto's pick (M4b) or retiring; for the lead.
