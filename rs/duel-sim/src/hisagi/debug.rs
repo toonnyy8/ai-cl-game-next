@@ -15,6 +15,7 @@ pub fn hisagi_debug(m: &mut Match, s: &mut Search, c: i64) {
         83000..=83009 | 83019 => test(m, s, c - 83000),
         83100..=83199 => set_kit_x(m, Form::Base, Some(0.5 + (c - 83100) as f32 / 100.0), None),
         83200..=83299 => set_kit_x(m, Form::Base, None, Some(0.5 + (c - 83200) as f32 / 100.0)),
+        83800..=83810 => crate::cpu::hisagi_range::range_scene(m, s, c - 83800), // (Task 5: HISAGI-RANGE-SCENE)
         83900 => probe_line(m, "probe"),
         _ => crate::unported!(m, Box::leak(format!("debug {c}").into_boxed_str())),
     }

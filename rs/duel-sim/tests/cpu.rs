@@ -387,3 +387,63 @@ fn cpu_helpers_core_lisp() {
     assert_eq!(weighted_pick(0.1, &[('a', 0.0), ('b', 1.0)]), Some('b'));
     assert_eq!(weighted_pick(0.5, &[('a', 0.0)]), None);
 }
+
+/// M2_NOTES §12's carry: the CPU reads E's J1 through his form's :command hook where the Lisp passes E (KIT-COMMAND-MOVE with E):
+/// CAI-NEUTRAL's finish and the Hisagi styles (`cpu_q_move`), STRAT-FEATS (both sides) and MC-SIDE-SETUP (both sides). With
+/// Hisagi's sickle out they see HS-COMMAND's move (his OUT graph's HS-J1-1H), with it in the :commands entry (HS-J1).
+#[test]
+fn command_hook_reaches_the_cpu() {
+    use duel_sim::cpu::core_ai::cpu_q_move;
+    use duel_sim::hisagi::state::{hs, Sickle};
+    let mut m = Match::new(data());
+    duel_sim::flow::go_title(&mut m);
+    duel_sim::gate::start_cvc(&mut m, &mut Search::new(), 1, Some([Character::Hisagi, Character::Kenpachi]));
+    let (p1, p2) = (m.p1, m.p2);
+    let name = |m: &mut Match, e| cpu_q_move(m, e).map(|q| q.name.clone());
+    assert_eq!(name(&mut m, p1).as_deref(), Some("hs-j1"));
+    assert_eq!(name(&mut m, p2).as_deref(), Some("ke-z-j1"), "a kit without the hook: its :commands entry");
+    for st in [Sickle::Out, Sickle::Ret] {
+        hs(&mut m, p1).state = st;
+        assert_eq!(name(&mut m, p1).as_deref(), Some("hs-j1-1h"), "{st:?}: :q never holds");
+    }
+    // (MC-SIDE-SETUP: slot 0 of each side is that side's J1, Hisagi's the hook's; P2 searching sees him as side 1)
+    let j11h = duel_sim::kit::find_move(m.data, "hs-j1-1h").unwrap();
+    let kit = duel_sim::fighter::kit_of(&m, p1);
+    let rec = duel_sim::cpu::mcts_lite::mc_move_rec(&m.knobs, kit, j11h);
+    let snap = Snap { state: State::Idle, ..Snap::default() };
+    for (e, side) in [(p1, 0), (p2, 1)] {
+        let lite = duel_sim::cpu::mcts::mc_setup(&mut m, e, &snap, 3.0, Difficulty::Normal).expect("a light model");
+        assert_eq!(lite.slots[8 * side], Some(rec), "{side}");
+    }
+    // (STRAT-FEATS: :dj / :do over the hook's J1's reach + slide)
+    let r = duel_sim::cpu::glue::strat_reach(Some(j11h)).max(0.5);
+    let f1 = duel_sim::cpu::glue::strat_feats(&mut m, p1, &snap, 4.0);
+    let f2 = duel_sim::cpu::glue::strat_feats(&mut m, p2, &snap, 4.0);
+    assert_eq!(f1.as_slice()[0], ("dj", duel_sim::cl::Num::F(4.0 / r)));
+    assert_eq!(f2.as_slice()[2], ("do", duel_sim::cl::Num::F(4.0 / r)));
+}
+
+/// HISAGI-RANGE-SCENE's Shikai scenes (debug 83806 / 83807 / 83809 / 83810, cpu-hisagi-range.lisp): P1 a HARD CPU Hisagi in the
+/// Shikai at pointer 1, SUBLIMATION 60 (83807: 20), 4.5 m from Kenpachi (his CPU off), NS1 started; :h1-range, or the merged style
+/// with (83809) / without (83810) :SHIKAI-DSWITCH. Each scene's log line, then 120 steps of both brains with no stop. (83800-83805 and
+/// 83808 put him in the ranged mode: Task 4's Bankai, checked at the merged gate.)
+#[test]
+fn range_scenes_in_the_shikai() {
+    for (k, sub, id) in [(6, "60.", "H1-RANGE"), (7, "20.", "H1-RANGE"), (9, "60.", "SCENE-SDSWITCH"), (10, "60.", "SCENE-NOSDSWITCH")] {
+        let mut m = Match::new(data());
+        duel_sim::flow::go_title(&mut m);
+        let s = &mut Search::new();
+        duel_sim::debug::debug_command(&mut m, s, 83800 + k);
+        let line = m.log.iter().rev().find(|l| l.starts_with("duel hrange")).cloned().unwrap_or_default();
+        assert!(line.starts_with(&format!("duel hrange scene {k} ptr 1 drive ")) && line.ends_with(&format!(" sub {sub} strat {id}")), "{line}");
+        let (p1, p2) = (m.p1, m.p2);
+        let f1 = m.fighter.get(p1).unwrap();
+        assert_eq!((f1.form, f1.state, f1.ptr), (duel_sim::components::Form::Base, State::Move, 1), "{k}: NS1 started");
+        let (b1, b2) = (f1.brain.as_ref().unwrap(), m.fighter.get(p2).unwrap().brain.as_ref().unwrap());
+        assert_eq!((b1.difficulty, b1.off, b1.style, b2.off, b2.strat.is_none()), (Difficulty::Hard, false, None, true, true), "{k}");
+        for _ in 0..120 {
+            duel_sim::flow::sim_step(&mut m, s, &mut Null, &mut duel_sim::look::NoLook);
+        }
+        assert_eq!(m.unported, None, "{k}");
+    }
+}
