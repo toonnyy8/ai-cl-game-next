@@ -12,9 +12,9 @@ set -uo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd); dist=$(realpath -m "${1:-$root/dist/rs-m3a}")
 mkdir -p /tmp/claude-1000; tmp=$(mktemp -d /tmp/claude-1000/page-smoke.XXXXXX); fails=0
 row() { if [ "$2" = 0 ]; then echo "PASS $1"; else echo "FAIL $1 (logs: $tmp)"; fails=$((fails + 1)); fi; }
-# the startup heap's gate (run.mjs --max-heap; its default 110 is the frozen page's): 113.3 MB = 109.3 measured + 4 (M4a-R2, the lead's
-# ruling, 109.3 + 4: Hisagi's 85 meshes, M4A_NOTES §6.4); never above 128.0
-heap=113.3
+# the startup heap's gate (run.mjs --max-heap; its default 110 is the frozen page's): 116.6 MB (M4b-R2: 112.6 + 4, Yamamoto's meshes,
+# M4B_NOTES §5.5; 113.3 before: M4a-R2, 109.3 + 4, Hisagi's 85 meshes, M4A_NOTES §6.4); never above 128.0
+heap=116.6
 run() { local n=$1; shift; timeout 600 node "$root/tools/run.mjs" "$dist" --max-heap "$heap" "$@" > "$tmp/$n.log" 2>&1; }   # bounded wait
 clean() { ! grep -qE 'DeviceLost|Caught rendering error|engine fatal:' "$tmp/$1.log"; }
 

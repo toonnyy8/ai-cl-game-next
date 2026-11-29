@@ -3,6 +3,7 @@
 pub mod camera;
 pub mod fighter;
 pub mod frame;
+pub mod hem;
 pub mod hisagi;
 pub mod ichigo;
 pub mod ken;
@@ -10,6 +11,7 @@ pub mod probe;
 pub mod queue;
 pub mod slow;
 pub mod stage;
+pub mod yama;
 
 pub use frame::FrameOut;
 

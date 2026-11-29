@@ -489,3 +489,74 @@ dist and on Task 1's `main` dist (`dist/rs-m4b-base` in the t1 worktree), one af
   the tolerance, as before).
 - `tools/port/page-smoke.sh dist/rs-m4b-t5`: all 15 rows (§5.5).
 - Not run (this lane touches no sim file): replay-gate, cvc, page-log-check, stills.
+
+## 6. YAMA-DRAW, his fire and the looks only he reaches (Task 6)
+
+### 6.1 What is ported
+
+- `rs/duel-look/src/draw/yama/` (yama-art.lisp YAMA-POSE / YAMA-DRAW and yama-look.lisp, by hand):
+  - `mod.rs`: the tables (`Knobs`: `*ya-scars*` as YA-SCAR-V's floats (its half-lengths through the double `(/ pi 180)`, rounded once),
+    `*ya-ash-tints*` / `-flash*` / `-joints*`, `*ya-plants*`, `*ya-reach-moves*`, `*ya-charge-reach*`, `*ya-garb-sizes*`, `*ya-dead-cap*`,
+    `*ya-s5-cines*`, all read from tuning.json; the clips the looks compare by address; the skeleton's and his three bodies'
+    proportions), the look globals (`YaLook`, §6.2), the shared macros (%YA-K, %YA-HF, %YA-CORE, %YA-UP, YA-HEAT-TIER, %YA-TONGUE,
+    %YA-SEG, YA-HZ-TIER), the hooks YAMA-POSE, YAMA-DRAW, YAMA-PLANTED, YAMA-ARMORED-FX, YAMA-VICTIM-LOOK, the garb's trailing spring
+    (YAMA-LEAN-STEP / -DRAW / -USE), YA-SK-TIER, YA-STANCE-TIER, YAMA-S5-CINE-P, and his hazards' look dispatch (`hz_look`).
+  - `shikai.rs`: YAMA-BLADE-FIRE, %YA-POMMEL-FIRE, YAMA-STANCE-FIRE, YAMA-SK-CODE / -MOVES, the hazard looks YAMA-SPIRAL-, -LANCE-,
+    -COLUMN-, -TORNADO-, -RING-, -DOME-LOOK, %YA-PILLAR, %YA-WAVE-LINE; yama.lisp YAMA-FOOTPRINTS (87481) with engine DRAW-CIRCLE.
+  - `blaze.rs`: YAMA-SCAR-GLOW, YAMA-ENNETSU-LOOK, YAMA-RING-CLOSE, YAMA-BLAZE-IN-LOOK, %YA-FIST-FIRE.
+  - `bankai.rs`: YA-DEAD (and %YA-PLACE!), %YA-CRACK-STAR, %YA-GARB-TONGUES, YAMA-HANDS- / -SWARM- / -TOWER- / -TOPPLE- / -SHATTER- /
+    -AS3B- / -PILE-LOOK, %YA-CLIMBER, %YA-CONE-DRAW, %YA-TOWER-ASH / -BREAK-FX / -CUT-FX, YAMA-GARB-K / -AT, YA-GARB(-DRAW), %YA-FLARE,
+    YAMA-TEAR, %YA-TEAR-DUST, YAMA-BK-CODE / -MOVES, 天地灰尽's YA-ASH-LEVEL, YA-AS4-AGE, YAMA-AS4-NOTE / -BAND / -CINDERS / -SPLIT /
+    -LOOK, YA-CUT-K / -SPLIT, YAMA-TENCHI-SPLIT (for Task 7), YAMA-STANCE-LOOK, YA-FLAME-OUT!, YA-WEST-ARC / -RING, YAMA-WEST-FLAME,
+    %YA-BLADE-BURN, %YA-SMOKE.
+  - `vfx.rs` (yama-vfx.lisp's calls): VFX-GARB-BLOCK, VFX-SCORCH, VFX-BURNOUT, VFX-ASH-BURST.
+- `draw/hem.rs`: hem-spring.lisp moved out of `draw/ichigo.rs` (Ichigo's cloak at 32 x side of `ic.look`, his haori at 16 x side of
+  `YaLook.hem`, off in the Bankai). The 95 old scenes are unchanged by the move (§6.4).
+- `fx/vfx.rs`: %BRUSH-AURA's ALL and SHEAR (`brush_aura_x`), GARB-TILT-ANGLE, %GARB-AURA (its trailing lean and WITH-GARB-TILT's flat
+  wings), VFX-AURA's :hellfire and :garb, the Bankai's :heat drawing nothing (VFX-AURA's catch-all funcalls only an fbound symbol; a
+  keyword never is), VFX-SMEAR's looks 3-5.
+- `fx/stamps.rs`: kinds 17, 20-22, 25-29 (%ST-SLIT, -WISPS, -CONE, -BOOM, -GARB-GUARD, -SCORCH, -FLARE, -GUTTER, -NADE) and kind 18
+  in %ST-RING; %STAR / %FLASH at any point (`star_at`, `flash_at`) and %ST-BOOM's drawing (`boom`, YAMA-DOME-LOOK's detonation).
+- `fx/shapes.rs`: %AWAY-FROM-EYE, %NEAR-CAM, FLOW-PH at a rate. `fx/feedback.rs`: FEEDBACK-SYSTEM's :hellfire (generic: a FIRE
+  shockwave, the shake, a scorch). `fx/hazard.rs`: his looks through `draw::yama::hz_look`, as Ichigo's go through `draw::ichigo`.
+- `kits.rs`: `LOOKS` gains YAMA-DRAW, YAMA-POSE, YAMA-PLANTED, YAMA-ARMORED-FX, YAMA-VICTIM-LOOK; `LATER` is empty (every look symbol
+  of every kit is bound: a missing one fails the load). `DrawIn` gains what YAMA-DRAW reads besides the frame (`*cine-time-scale*`,
+  `*aura-off*`, `*grade-cut*`, the window's size); `PlantedFn` / `VictimLookFn` take the kits' knobs (and state) their tables live in.
+  His kits name no `:hit-fx` (kits.json): there is no YAMA hit-fx row to bind.
+- `draw/fighter.rs` (a lane crossing, as M4a Task 7's 5a9dda8e): M3b-R1's gate now only keeps a fighter not yet on SELECT off the menu
+  screens; in a match every built body draws. Task 8 lifts the menu half.
+
+### 6.2 State layout
+
+yama-look.lisp's / yama-art.lisp's globals are one `YaLook` in `KitState` (M4A_NOTES §7.2's way, not one struct per side as the brief
+worded it): `*ya-hem*`, `*ya-lean*`, `*ya-as4-hit*`, `*ya-as4-at*` are side-indexed inside; `*ya-dead-n*` (reset by whichever fighter's
+YAMA-DRAW runs last), `*ya-garb-args*` (written by the last YAMA-LEAN-USE), `*ya-rdt*` (his cinematics read it) and `*ya-footprints*`
+are shared by both fighters, so a mirror reads exactly what the Lisp reads. The scratch vectors written before they are read
+(`*ya-tip*`, `*ya-base*`, `*ya-cone*`, `*ya-dead-at*`, `*ya-dead-pose*` / `-jm*`, `*ya-arc-**`, `*ya-garb-p*`, `*ya-sc0*` / `1*`,
+`*ya-cut-scr*`) are locals.
+
+### 6.3 Scenes (Step 2, lane-local)
+
+Step 1: all five scenes first stopped at M3b-R1's gate in `draw_fighter` (`a Yamamoto fighter's look (M4b)`), before any hook; the
+brief's `a kit's :draw hook` text was the gate's next message.
+
+`duel-tools draw --check --exact`, every array, sound bit for bit, 0 allocations a frame (steps and `draw_frame`):
+
+| scene | keyed frames | result |
+|---|---|---|
+| quiet-87000 | 121 | equal, largest error 0, 3.58 M floats |
+| quiet-87201 | 121 | equal, largest error 0 |
+| quiet-87600 | 121 | equal, largest error 0 (爆炎's entry, the hellfire aura, the scars) |
+| segs-ya-shikai | 587 | equal, largest error 0, 20.2 M floats, 10 plays |
+| segs-ya-blaze | 399 | equal, largest error 0, 17.9 M floats |
+| deck-87030 (Task 5's carry) | 120 | equal on every array (dq included: his body drawn) |
+| hud-ya frames 0-355 (Task 5's carry) | 72 | equal on every array; frame 360 stops at debug 87446 (Task 3) |
+| portrait-2028 | 61 (0-1800) | equal, largest error 0, 7 plays (the intro's cane, then the Shikai's fight) |
+
+No draw-path fix was needed after the first port. The battle scenes run equal up to his awakening, where the sim stops on
+YAMA-BANKAI-ENTER (Task 3): battle-2028 to frame 4557, battle-2016 to 6462 (both checked here).
+
+### 6.4 Gates run on this lane (before Task 3)
+
+- `duel-tools draw --check --exact` over the 95 old scenes: 94 exact, cine-ic-kessa-getsuga at 3.73e-9 (frame 110 fxa, as before).
+- `cargo clippy -p duel-look --all-targets`: 0 warnings.

@@ -2,7 +2,7 @@
 //! VFX-BREAKER-RING), draw.lisp's aura tail of DRAW-FIGHTER (DRAW-AURA, ONI-AURA-K, RUSH-LIFT, BODY-LIFT) and hud-screens.lisp
 //! AURA-CAP-UPDATE.
 use super::shapes::*;
-use super::{Ctx, Em, P_T_BLOB};
+use super::{f_hypot3, Ctx, Em, P_T_BLOB};
 use duel_sim::math::{f_cos, f_hypot, f_max, f_min, f_mod, f_sin, f_sqrt};
 
 /// vfx.lisp +LIVE-CAP+: no new VFX particles while the pool holds this many.
@@ -38,10 +38,17 @@ pub fn t_blob(c: &mut Em, x: f32, y: f32, z: f32, vx: f32, vy: f32, vz: f32, lif
     c.fx.emit_a(P_T_BLOB, x, y, z, vx, vy, vz, life, size, grav, wob, 0.0, 0.0, pal);
 }
 
-/// port: vfx.lisp %BRUSH-AURA without ALL / SHEAR (Yamamoto's: M4): N tongues of PAL round the body at RAD, behind and at the sides
-/// only, white core lines in the back ones when WHITE.
+/// port: vfx.lisp %BRUSH-AURA without ALL / SHEAR: N tongues of PAL round the body at RAD, behind and at the sides only, white core
+/// lines in the back ones when WHITE.
 #[allow(clippy::too_many_arguments)]
 fn brush_aura(c: &mut Ctx, x: f32, y: f32, z: f32, h: f32, k: f32, pal: f32, n: usize, rad: f32, w: f32, white: bool) {
+    brush_aura_x(c, x, y, z, h, k, pal, n, rad, w, white, false, None);
+}
+
+/// port: vfx.lisp %BRUSH-AURA — ALL draws the camera-side tongues too (殘日獄衣); SHEAR (sx sz) bends each tongue back by them x its
+/// height at the tip, x u^2 along it (FX-RIBBON :BEND).
+#[allow(clippy::too_many_arguments)]
+fn brush_aura_x(c: &mut Ctx, x: f32, y: f32, z: f32, h: f32, k: f32, pal: f32, n: usize, rad: f32, w: f32, white: bool, all: bool, shear: Option<[f32; 2]>) {
     let (fp, pk, step) = (flow_ph(c.clock), toon_a(pal, 0.95 * k), 6.2831855 / n as f32);
     let e = c.cam.eye;
     let (ex, ez) = (e[0] - x, e[2] - z);
@@ -52,17 +59,99 @@ fn brush_aura(c: &mut Ctx, x: f32, y: f32, z: f32, h: f32, k: f32, pal: f32, n: 
         let ang = step * f + 0.3 * hash01(f, 1.3);
         let (cs, sn) = (f_cos(ang), f_sin(ang));
         let front = (ex * cs + ez * sn) / el;
-        if front < 0.35 {
+        if all || front < 0.35 {
             let hh = h * (0.8 + 0.45 * flow01(c.clock, f, 3.7));
             let lean = 0.25 * (flow01(c.clock, f, 5.9) - 0.5);
             let (bx, bz, sd) = (x + rad * cs, z + rad * sn, -1.0 - f);
-            toon_ribbon(c, [bx, y, bz], [lean * cs, hh, lean * sn], w, 0.0, &Toon { ph: f + fp, sway: 0.12, ..Toon::new(sd, pk) });
+            let bend = shear.map_or([0.0; 3], |[sx, sz]| [sx * hh, 0.0, sz * hh]);
+            toon_ribbon(c, [bx, y, bz], [lean * cs, hh, lean * sn], w, 0.0, &Toon { ph: f + fp, sway: 0.12, bend, ..Toon::new(sd, pk) });
             if white && front < -0.4 {
                 let wk = toon_a(wpal, 0.95 * k);
                 toon_ribbon(c, [bx, y + 0.1, bz], [0.7 * lean * cs, 0.6 * hh, 0.7 * lean * sn], 0.035, 0.0, &Toon { wob: 0.1, segs: 3, ..Toon::new(sd, wk) });
             }
         }
     }
+}
+
+/// port: vfx.lisp GARB-TILT-ANGLE — the wings' tilt off upright for a flatness M (70 deg x M, M cut at 1.1).
+pub fn garb_tilt_angle(m: f32) -> f32 {
+    1.2217305 * f_min(m, 1.1)
+}
+
+/// port: vfx.lisp %GARB-AURA — Yamamoto's 殘日獄衣 at the feet (x y z), H tall, K its presence (< 1) or flare (> 1), DT the scraps'
+/// seconds; SH (sx sz) the trailing lean (every tongue and wing bent back from its root), WF (with SH) how flat the wings lie (0 .. 1,
+/// WITH-GARB-TILT: the 西 Kikon's walk).
+#[allow(clippy::too_many_arguments)]
+pub fn garb_aura(c: &mut Ctx, x: f32, y: f32, z: f32, h: f32, k: f32, dt: f32, sh: Option<[f32; 2]>, wf: Option<f32>) {
+    // (WITH-GARB-TILT's frame: the downwind unit, the tilt's cos / sin, the curl)
+    let tilt = match (sh, wf) {
+        (Some([shx, shz]), Some(gwf)) => {
+            let gsl = f_hypot(shx, shz);
+            let (gdx, gdz) = if gsl > 1e-3 { (shx / gsl, shz / gsl) } else { (1.0, 0.0) };
+            let gth = garb_tilt_angle(gwf);
+            Some((gwf, gdx, gdz, f_cos(gth), f_sin(gth), 0.18 * f_min(1.0, gwf)))
+        }
+        _ => None,
+    };
+    let (kc, fl) = (f_clamp(k, 0.0, 1.0), f_max(1.0, k));
+    let fr = 1.0 + 0.3 * (fl - 1.0);
+    let (fp, pk) = (flow_ph(c.clock), toon_a(PAL_FLAME, 0.95 * kc));
+    brush_aura_x(c, x, y, z, 0.8 * h * fl, kc, PAL_FLAME, 9, 0.34 * fr, 0.16 * fr, false, true, sh);
+    brush_aura_x(c, x, y, z, 0.62 * h * fl, kc, PAL_FLAME, 6, 0.25 * fr, 0.12 * fr, false, true, sh);
+    let rt = c.cam.right;
+    let rl = f_max(1e-3, f_hypot(rt[0], rt[2]));
+    let (hx, hz) = (rt[0] / rl, rt[2] / rl);
+    for sg in 0..2 {
+        for j in 0..3 {
+            let (sgn, jf) = (if sg == 0 { 1.0 } else { -1.0 }, j as f32);
+            let (b_out, b_up, t_out, t_up, w0) = match j {
+                0 => (0.12, 0.7, 0.55, 1.2, 0.17),
+                1 => (0.1, 0.62, 0.36, 1.27, 0.12),
+                _ => (0.16, 0.66, 0.66, 1.0, 0.13),
+            };
+            let w = fr * w0;
+            let vary = 0.92 + 0.16 * flow01(c.clock, jf + 3.0 * sg as f32, 4.7);
+            let (bx, by, bz) = (x + sgn * b_out * fr * hx, y + b_up * h, z + sgn * b_out * fr * hz);
+            let (ax, ay, az) = (sgn * (t_out - b_out) * fr * fl * hx, (t_up - b_up) * h * fl * vary, sgn * (t_out - b_out) * fr * fl * hz);
+            let wsd = -40.0 - jf - 3.0 * sg as f32;
+            let t = |bend: [f32; 3]| Toon { ph: fp + jf, sway: 0.07, bend, ..Toon::new(wsd, pk) };
+            match (sh, tilt) {
+                (Some(_), Some((gwf, dx, dz, tc, ts, kb))) if gwf > 0.0 => {
+                    // port: vfx.lisp WITH-GARB-TILT (Rodrigues about (dz 0 -dx), less the curl)
+                    let kv = dz * ax - dx * az;
+                    let l = f_hypot3(ax, ay, az);
+                    let u = 1.0 - tc;
+                    let cx = ax * tc + dx * ay * ts + dz * kv * u;
+                    let cy = ay * tc - (dx * ax + dz * az) * ts;
+                    let cz = (az * tc + dz * ay * ts) - dx * kv * u;
+                    let (gbx, gby, gbz) = (-(kb * l * tc * dx), kb * l * ts, -(kb * l * tc * dz));
+                    toon_ribbon(c, [bx, by, bz], [cx - gbx, cy - gby, cz - gbz], w, 0.0, &t([gbx, gby, gbz]));
+                }
+                (Some([shx, shz]), _) => {
+                    let sl = f_max(1e-3, f_hypot(shx, shz));
+                    let wl = f_min(2.4, 0.9 / sl) * f_hypot3(ax, ay, az);
+                    toon_ribbon(c, [bx, by, bz], [ax, ay, az], w, 0.0, &t([shx * wl, 0.0, shz * wl]));
+                }
+                (None, _) => toon_ribbon(c, [bx, by, bz], [ax, ay, az], w, 0.0, &t([0.0; 3])),
+            }
+        }
+    }
+    tring(c, x, y, z, 0.48 * fr, 0.07, PAL_FLAME, 0.95 * kc, 0.0, 24);
+    tring(c, x, y, z, 0.34 * fr, 0.03, PAL_FLAME, 0.8 * kc, 2.0, 24);
+    let c2 = &mut c.em();
+    let n = n_of(c2, 14.0 * kc, dt);
+    for _ in 0..n {
+        let px = x + c2.rr(-0.4, 0.4);
+        let py = y + h * c2.rr(0.2, 0.9);
+        let pz = z + c2.rr(-0.4, 0.4);
+        let vx = c2.rr(-0.2, 0.2);
+        let vy = c2.rr(1.2, 2.2);
+        let vz = c2.rr(-0.2, 0.2);
+        let l = c2.rr(0.3, 0.5);
+        let s = c2.rr(0.06, 0.11);
+        t_blob(c2, px, py, pz, vx, vy, vz, l, s, -1.0, 0.3, PAL_FLAME);
+    }
+    c.light(x, y + 1.0, z, 1.0, 0.58, 0.28, 5.0, 1.2 * kc * fl, 8);
 }
 
 /// White flecks rising (the reiatsu / burst / evolution / Kikon kinds' N-OF loops): `n` blobs of RAD spread, rising VY0..VY1.
@@ -81,7 +170,7 @@ fn flecks(c: &mut Em, n: usize, x: f32, y: f32, z: f32, h: f32, rad: f32, hy: [f
 
 /// port: vfx.lisp VFX-AURA — the body aura KIND at the feet (x y z) of a fighter HEIGHT tall, presence K; DT the frame's effect
 /// seconds. KIND is a VFX-AURA keyword's name (lower case) or a kit's :aura function name. Returns the look not ported, if any.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::approx_constant)]
 pub fn vfx_aura(c: &mut Ctx, x: f32, y: f32, z: f32, height: f32, kind: &str, dt: f32, k: f32) -> Option<&'static str> {
     let h = height;
     let ka = aura_ka(c, x, y, z, h, k);
@@ -161,9 +250,37 @@ pub fn vfx_aura(c: &mut Ctx, x: f32, y: f32, z: f32, height: f32, kind: &str, dt
             flecks(&mut c.em(), n, x, y, z, h, 0.4, [0.2, 0.9], [1.0, 2.0], [0.3, 0.6], [0.03, 0.05], 0.2, PAL_BLOOD);
             c.light(x, y + 1.0, z, 1.0, 0.3, 0.2, 5.0, 1.2 * pk, 5);
         }
+        "hellfire" => {
+            let (kc, fp) = (f_clamp(k, 0.0, 1.0), flow_ph(c.clock));
+            brush_aura(c, x, y, z, 0.8 * h, kc, PAL_FIRE, 7, 0.38, 0.17, false);
+            for j in 0..8 {
+                let f = j as f32;
+                let an = 0.7854 * f + 0.3 * hash01(f, 7.1);
+                let hh = 0.3 * (0.7 + 0.7 * flow01(c.clock, f, 2.9));
+                tongue(c, [x + 0.55 * f_cos(an), y + 0.02, z + 0.55 * f_sin(an)], [0.0, hh, 0.0], 0.09, PAL_FIRE, 0.95 * kc, 70.0 + f, fp + f, 0.02, 3, 0.3);
+            }
+            tring(c, x, y, z, 0.55, 0.07, PAL_EMBER, 0.9 * kc, 0.0, 24);
+            let c2 = &mut c.em();
+            let n = n_of(c2, 16.0 * kc, dt);
+            for _ in 0..n {
+                let px = x + c2.rr(-0.35, 0.35);
+                let py = y + h * c2.rr(0.1, 0.8);
+                let pz = z + c2.rr(-0.35, 0.35);
+                let vx = c2.rr(-0.2, 0.2);
+                let vy = c2.rr(1.2, 2.2);
+                let vz = c2.rr(-0.2, 0.2);
+                let l = c2.rr(0.3, 0.5);
+                let s = c2.rr(0.05, 0.1);
+                t_blob(c2, px, py, pz, vx, vy, vz, l, s, -1.0, 0.3, PAL_FIRE);
+            }
+            c.light(x, y + 0.6, z, 1.0, 0.4, 0.1, 4.5, 0.8 * kc, 8);
+        }
+        "garb" => garb_aura(c, x, y, z, h, k, dt, None, None),
+        // (VFX-AURA's catch-all funcalls a kind only when it is fbound: the keyword :heat (the Bankai's) never is: nothing drawn)
+        "heat" => {}
         // (a kit's aura function: draw/fighter.rs's dispatch calls it with the fighters it reads, never this one)
         "ICHIGO-AURA-BASE" | "ICHIGO-AURA-KESSA" => return Some("a kit aura function outside DRAW-AURA"),
-        _ => return Some("a Yamamoto aura (vfx.lisp VFX-AURA :hellfire / :garb, a kit's aura function: M4b)"),
+        _ => return Some("an unknown aura kind"),
     }
     None
 }
@@ -245,7 +362,8 @@ pub fn trail_decay(tr: &mut Trail) {
 }
 
 /// port: vfx.lisp VFX-SMEAR — the comet crescent through the blade's 0.7 points of the last drawing's samples (FX-SMEAR-CAPTURE! into
-/// SM: x0 y0 z0 x1 y1 z1 bx by bz, half-width, drawing, presence). LOOK 0 FIRE, 1 REIATSU, 2 the charcoal wash; 3-5 are Yamamoto's (M4).
+/// SM: x0 y0 z0 x1 y1 z1 bx by bz, half-width, drawing, presence). LOOK 0 FIRE, 1 REIATSU, 2 the charcoal wash, 3 the wash with an
+/// EMBER hairline (Yamamoto's Bankai), 4 a thin FIRE wash with an orange hairline (his Shikai), 5 that wash full width with tongues (爆炎).
 pub fn vfx_smear(c: &mut Ctx, tr: &Trail, sm: &mut [f32; 12], look: i32) -> Option<&'static str> {
     let n = duel_sim::cl::floor_f32(tr[6 * TRAIL_N]) as usize;
     let dr = drawing_no(c.clock, 12.0);
@@ -266,17 +384,31 @@ pub fn vfx_smear(c: &mut Ctx, tr: &Trail, sm: &mut [f32; 12], look: i32) -> Opti
             (sm[9], sm[11]) = (0.33 * len, if n >= 5 { 0.98 } else { 0.6 });
         }
     }
-    if look >= 3 {
-        return Some("a Yamamoto smear (vfx.lisp VFX-SMEAR looks 3-5: M4)");
-    }
     if sm[11] > 0.0 {
-        let seed = if look == 2 { 1000.0 + dr } else { 5.0 + dr };
+        let seed = if look == 2 || look == 3 { 1000.0 + dr } else { 5.0 + dr };
         let pal = match look {
-            0 => PAL_FIRE,
+            0 | 4 | 5 => PAL_FIRE,
             1 => PAL_REIATSU,
             _ => PAL_BLACK_SMOKE,
         };
-        fx_crescent(c, [sm[0], sm[1], sm[2]], [sm[3], sm[4], sm[5]], [sm[6], sm[7], sm[8]], sm[9], true, 0.06, seed, pal, sm[11], 0.15);
+        let w = if look == 4 { 0.5 * sm[9] } else { sm[9] };
+        let (p0, p1, bc) = ([sm[0], sm[1], sm[2]], [sm[3], sm[4], sm[5]], [sm[6], sm[7], sm[8]]);
+        fx_crescent(c, p0, p1, bc, w, true, 0.06, seed, pal, sm[11], 0.15);
+        if look >= 3 {
+            // (the hairline over the wash: ember on the Bankai's ink, orange on the fire)
+            fx_crescent(c, p0, p1, bc, 0.018, true, 0.02, 1100.0 + dr, if look == 3 { PAL_EMBER } else { PAL_FLAME }, sm[11], 0.18);
+        }
+        if look == 5 {
+            // (爆炎: tongues off the wash, on the Bezier toward the blade end, rising)
+            for i in 0..3 {
+                let u = 0.45 + 0.2 * i as f32;
+                let (a, b, cc) = ((1.0 - u) * (1.0 - u), 2.0 * u * (1.0 - u), u * u);
+                let h = (0.14 + 0.1 * u) * (0.7 + 0.3 * flow01(c.clock, i as f32, 6.1));
+                let p = [a * sm[0] + b * sm[6] + cc * sm[3], a * sm[1] + b * sm[7] + cc * sm[4] + 0.5 * sm[9], a * sm[2] + b * sm[8] + cc * sm[5]];
+                let fp = flow_ph(c.clock);
+                tongue(c, p, [0.0, h, 0.0], 0.5 * sm[9], PAL_FIRE, sm[11], 1200.0 + i as f32, fp + i as f32, 0.03, 4, 0.3);
+            }
+        }
     }
     None
 }

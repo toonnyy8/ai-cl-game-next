@@ -1,11 +1,11 @@
 //! port: duel/lisp/hazards.lisp HAZARD-DRAW — every hazard's look this frame, at its drawn place (SLOW-DRAW's overlay): a :line's
-//! ground cut (vfx.lisp VFX-LINE-CUT :meteor / :crack, %CRACK), Kenpachi's look hazards (ken-art.lisp KEN-CHIGIRI-LOOK,
+//! ground cut (vfx.lisp VFX-LINE-CUT, %CRACK), Yamamoto's fire (draw/yama/), Kenpachi's look hazards (ken-art.lisp KEN-CHIGIRI-LOOK,
 //! KEN-TATEGOTO-LOOK, KEN-TATEGOTO-WAVE), Ichigo's (ichigo-look.lisp VFX-IC-CRESCENT, the Getsuga / JUJI waves, the form / KX / burst /
 //! zanzo / RENZAN looks). The clones' and echoes' posed bodies (ICHIGO-CLONE-LOOK, -ECHO-LOOK: IC-GHOST) and the parry's chains
 //! (ICHIGO-FLARE-LOOK: IC-JOINT) are draw/ichigo.rs's (they draw bodies and read the fighters' posed joints).
 use super::shapes::*;
 use super::vfx::{n_of, t_blob};
-use super::{Ctx, P_T_SHARD};
+use super::{Ctx, Mode, P_T_SHARD};
 use duel_sim::components::{Hazard, HazardKind, HzData};
 use duel_sim::math::{f_abs, f_cos, f_hypot, f_sin, fwd_x, fwd_z};
 use duel_sim::state::Match;
@@ -102,14 +102,19 @@ pub fn hazard_draw(c: &mut Ctx, m: &Match, kn: &KenKnobs, at: impl Fn(duel_sim::
                         _ => un = un.or(Some("an echo look without its echo")),
                     },
                     "ICHIGO-FLARE-LOOK" => crate::draw::ichigo::flare_look(c, bodies, m, &hz, pos(hz.owner)),
-                    _ => un = un.or(Some("a Yamamoto hazard look (M4b)")),
+                    _ => {
+                        if !crate::draw::yama::hz_look(c, bodies.fl, m, &hz, l, &pos, rdt) {
+                            un = un.or(Some("an unknown hazard look"));
+                        }
+                    }
                 }
             }
             _ => {
                 if hz.delay <= 0 && hz.kind == Some(HazardKind::Line) {
                     let (x, z, age, life) = (hz.x, hz.z, hz.age as f32 / 60.0, hz.life as f32 / 60.0);
                     let (l, yaw) = (hz.size, hz.yaw);
-                    let kind = if kw.is_some_and(|k| k.eq_ignore_ascii_case("METEOR")) { "meteor" } else if kw.is_some_and(|k| k.eq_ignore_ascii_case("CRACK")) { "crack" } else { "m4" };
+                    const KINDS: [&str; 6] = ["meteor", "enjo", "kyoku", "south", "kyokko", "crack"];
+                    let kind = KINDS.iter().copied().find(|n| kw.is_some_and(|k| k.eq_ignore_ascii_case(n))).unwrap_or("crack");
                     un = un.or(vfx_line_cut(c, x, z, x + l * fwd_x(yaw), z + l * fwd_z(yaw), age, life, kind, rdt));
                 }
             }
@@ -143,8 +148,9 @@ fn crack(c: &mut Ctx, x0: f32, z0: f32, x1: f32, z1: f32, w: f32, kg: f32, kc: f
     }
 }
 
-/// port: vfx.lisp VFX-LINE-CUT for Kenpachi's kinds (:meteor: the split, the heave, the light sheet, rocks and dust; :crack /
-/// anything else: Buttagiru's crack). Yamamoto's :enjo / :kyoku / :south / :kyokko are M4. DT feeds the particles.
+/// port: vfx.lisp VFX-LINE-CUT (:meteor: the split, the heave, the light sheet, rocks and dust; :enjo / :kyoku / :south / :kyokko:
+/// Yamamoto's old lane of fire walls, heat sheet, ring crack and ray (only debug 2328's consing rows draw them: unkeyed); :crack /
+/// anything else: Buttagiru's crack). DT feeds the particles.
 #[allow(clippy::too_many_arguments)]
 pub fn vfx_line_cut(c: &mut Ctx, x0: f32, z0: f32, x1: f32, z1: f32, age: f32, life: f32, kind: &str, dt: f32) -> Option<&'static str> {
     let (dx, dz) = (x1 - x0, z1 - z0);
@@ -195,7 +201,115 @@ pub fn vfx_line_cut(c: &mut Ctx, x0: f32, z0: f32, x1: f32, z1: f32, age: f32, l
             }
             None
         }
-        "m4" => Some("a Yamamoto line cut (vfx.lisp VFX-LINE-CUT :enjo / :kyoku / :south / :kyokko: M4)"),
+        "enjo" => {
+            let (sa, sd) = (sage(c.clock, age, 2.0), 0.0);
+            let (ux, uz) = (dx / l, dz / l);
+            let k = if sa < life - 0.25 { 0.98 } else { duel_sim::math::f_max(0.0, 0.98 * ((life - sa) / 0.25)) };
+            let e = c.cam.eye;
+            let (vx, vz) = (0.5 * (x0 + x1) - e[0], 0.5 * (z0 + z1) - e[2]);
+            let vl = duel_sim::math::f_max(0.01, f_hypot(vx, vz));
+            let (ox, oz) = (0.3 * (vx / vl), 0.3 * (vz / vl));
+            ground_seg(c, x0 + ux, z0 + uz, x1, z1, 0.03, 0.12, 1.0, 0.3, 40.0 + sd, 0.3, toon_a(PAL_FIRE, k * f_clamp(8.0 * sa, 0.0, 0.98)));
+            let (mut xs, mut zs) = ([0.0f32; 9], [0.0f32; 9]);
+            for i in 0..4 {
+                let fi = i as f32;
+                let rise = f_clamp((sa - 0.0667 * fi) / 0.07, 0.0, 1.0);
+                let hgt = 2.4 * rise;
+                let a0 = 1.0 + 2.0 * fi;
+                if rise > 0.0 {
+                    for j in 0..5 {
+                        let u = a0 + 0.5 * j as f32;
+                        (xs[j], zs[j]) = (x0 + u * ux + ox, z0 + u * uz + oz);
+                    }
+                    fx_wall(c, &xs, &zs, 5, 1.2 * hgt, 5, 0.25, 20.0 + sd + fi, PAL_EMBER, k);
+                    for j in 0..5 {
+                        (xs[j], zs[j]) = (xs[j] - ox, zs[j] - oz);
+                    }
+                    fx_wall(c, &xs, &zs, 5, hgt, 5, 0.2, 3.0 + sd + fi, PAL_FIRE, k);
+                }
+            }
+            if k > 0.3 {
+                let c = &mut c.em();
+                let n = n_of(c, 16.0, dt);
+                for _ in 0..n {
+                    let u = c.rr(1.0, 9.0);
+                    let py = c.rr(1.0, 2.0);
+                    let (vx, vy, vz) = (c.rr(-1.0, 1.0), c.rr(0.5, 1.5), c.rr(-1.0, 1.0));
+                    let lf = c.rr(0.25, 0.4);
+                    let s = c.rr(0.08, 0.14);
+                    t_blob(c, x0 + u * ux, py, z0 + u * uz, vx, vy, vz, lf, s, -1.0, 0.3, PAL_FIRE);
+                }
+            }
+            c.light(0.5 * (x0 + x1), 1.2, 0.5 * (z0 + z1), 1.0, 0.45, 0.12, 7.0, 2.5 * k, 7);
+            None
+        }
+        "kyoku" => {
+            let sa = sage(c.clock, age, 2.0);
+            let run = f_clamp(sa / 0.25, 0.0, 1.0);
+            let yaw = crate::fx::stamps::f_atan2(-dx, -dz);
+            let k = f_clamp(0.98 - 2.8 * duel_sim::math::f_max(0.0, sa - 0.25), 0.0, 0.98);
+            let (sd, r1, half) = (0.0, 9.0 * run, 0.2182);
+            if k > 0.02 {
+                ground_seg(c, x0 + 0.5 * px, z0 + 0.5 * pz, x0 + 0.5 * px + 2.4 * (dx / l), z0 + 0.5 * pz + 2.4 * (dz / l), 0.03, 0.16, 1.0, 0.3, seed + 2.0, 0.25, toon_a(PAL_INK, k));
+                if r1 > 0.6 {
+                    sector_verts(c, Mode::Toon, 8, x0, 0.01, z0, 0.5, r1, yaw, half, [0.8, 61.0 + sd, 0.25, toon_a(PAL_EMBER, 0.9 * k)]);
+                    sector_verts(c, Mode::Toon, 6, x0, 0.03, z0, 0.55, 0.95 * r1, yaw, 0.7 * half, [1.0, 62.0 + sd, 0.1, toon_a(PAL_HIT, k)]);
+                }
+            }
+            if sa > 0.25 && k > 0.3 {
+                let c = &mut c.em();
+                let n = n_of(c, 18.0, dt);
+                for _ in 0..n {
+                    let u = c.rr(0.1, 1.0);
+                    let w = 2.0 * u * c.rr(-1.0, 1.0);
+                    let vy = c.rr(0.5, 1.1);
+                    let lf = c.rr(0.8, 1.3);
+                    let s = c.rr(0.05, 0.1);
+                    t_blob(c, x0 + 9.0 * u * (dx / l) + w * px, 0.1, z0 + 9.0 * u * (dz / l) + w * pz, 0.0, vy, 0.0, lf, s, -0.2, 0.25, PAL_ASH);
+                }
+            }
+            c.light(x0 + 0.5 * r1 * (dx / l), 0.6, z0 + 0.5 * r1 * (dz / l), 1.0, 0.5, 0.2, 6.0, 2.0 * k, 7);
+            None
+        }
+        "south" => {
+            let (sa, dr, tell, sd) = (sage(c.clock, age, 2.0), drawing_no(c.clock, 12.0), age < 0.28, 0.0);
+            let k = f_clamp(0.98 * fade, 0.0, 0.98);
+            let pulse = if (duel_sim::cl::floor_f32(dr) as i32) % 2 == 0 { 0.98 } else { 0.55 };
+            tring(c, x0, 0.0, z0, l, 0.11, PAL_INK, k, seed + 1.0, 32);
+            tring(c, x0, 0.005, z0, 0.93 * l, 0.04, PAL_EMBER, k * if tell { pulse } else { 0.4 }, seed + sd, 32);
+            for i in 0..5 {
+                let fi = i as f32;
+                let a = 1.2566 * fi + hash01(fi, seed);
+                let (cs, sn) = (f_cos(a), f_sin(a));
+                let r2 = l * (1.3 + 0.6 * hash01(fi, 3.1));
+                ground_seg(c, x0 + 0.4 * l * cs, z0 + 0.4 * l * sn, x0 + 0.4 * l * cs + r2 * cs, z0 + 0.4 * l * sn + r2 * sn, 0.03, 0.05, 1.0, 0.3, seed + fi, 0.2, toon_a(PAL_INK, k));
+            }
+            if tell && sa < 0.2 {
+                let c = &mut c.em();
+                let n = n_of(c, 30.0, dt);
+                for _ in 0..n {
+                    let a = c.rr(0.0, 6.2832);
+                    let vy = c.rr(0.5, 1.5);
+                    let lf = c.rr(0.5, 0.8);
+                    let s = c.rr(0.15, 0.25);
+                    t_blob(c, x0 + l * f_cos(a), 0.1, z0 + l * f_sin(a), 0.8 * f_cos(a), vy, 0.8 * f_sin(a), lf, s, -0.2, 0.25, PAL_DUST);
+                }
+            }
+            c.light(x0, 0.3, z0, 1.0, 0.4, 0.12, 4.0, 1.5 * k * if tell { pulse } else { 0.3 }, 6);
+            None
+        }
+        "kyokko" => {
+            let k = f_clamp(0.98 * (1.0 - v * v * v), 0.0, 0.98);
+            let (sd, y, mx, mz) = (0.0, 1.1, 0.5 * (x0 + x1), 0.5 * (z0 + z1));
+            if k > 0.02 {
+                fx_crescent(c, [x0, y, z0], [x1, y, z1], [mx, y + 0.02, mz], 0.1, false, 0.06, 30.0 + sd, PAL_EMBER, k, 0.2);
+                fx_crescent(c, [x0, y, z0], [x1, y, z1], [mx, y + 0.02, mz], 0.035, false, 0.03, 35.0 + sd, PAL_HIT, k, 0.24);
+                fx_disc(c, x1, y, z1, 0.3, 0.1, 40.0 + sd, PAL_INK, k, 0.1);
+                fx_disc(c, x1, y, z1, 0.22, 0.1, 41.0 + sd, PAL_EMBER, k, 0.14);
+                c.light(x1, y, z1, 1.0, 0.6, 0.3, 4.0, 2.0 * k, 7);
+            }
+            None
+        }
         _ => {
             let open = f_clamp(age / 0.08, 0.0, 1.0);
             let glow = f_clamp(1.0 - age / (0.5 * life), 0.0, 1.0);

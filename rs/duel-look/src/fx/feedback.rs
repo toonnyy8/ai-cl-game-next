@@ -345,7 +345,13 @@ impl<'d> Scene<'d> {
                 }
             }
             Event::SoulBreak { .. } | Event::Bankai { .. } => {}
-            Event::Hellfire { .. } => {} // look: FEEDBACK-SYSTEM's :hellfire arm (爆炎's bonfire at his feet) is Task 6's
+            Event::Hellfire { e } => {
+                // port: feedback.lisp FEEDBACK-SYSTEM :hellfire — a FIRE shockwave (VFX-SHOCKWAVE's :rgb (1 0.5 0.15)), the shake, a scorch
+                let p = pos_of(m, e);
+                vfx_shockwave(&mut self.em(), p[0], p[2], 6.0, super::shapes::PAL_FIRE);
+                shake(&mut self.draw, 0.2, 0.4);
+                stage_mark(&mut self.em(), false, p[0], p[2], 2.0);
+            }
             Event::Awaken { e } => self.sfx_on(m, "awaken-boom", e, 1.0, 1.0),
             Event::Form { e, .. } => {
                 if let Some(c) = duel_sim::fighter::kit_of(m, e).callout.as_deref() {

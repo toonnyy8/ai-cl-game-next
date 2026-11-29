@@ -6,7 +6,6 @@ use super::fighter::{start_ghost, AuraWorld, Knobs as FKnobs, Sides};
 use crate::anim::Anim;
 use crate::fx::crack::{stage_debris, stage_mark};
 use crate::fx::shapes::{drawing_no, f_clamp, fx_crescent, fx_shard, hash01, tongue, PAL_BLACK_SMOKE, PAL_BLOOD, PAL_EMBER, PAL_HIT, PAL_INK, PAL_REIATSU, TOON_FLAME};
-use crate::fx::stamps::f_atan2;
 use crate::fx::vfx::{t_blob, trail_decay, trail_push, vfx_smear, Trail, TRAIL_N};
 use crate::fx::{f_hypot3, Ctx};
 use crate::rig::{joint_index, joint_point, Mat4, NJ};
@@ -64,7 +63,7 @@ impl<'d> Knobs<'d> {
             ground_moves: t("*IC-GROUND-MOVES*").as_array().unwrap().iter().map(|x| x.as_str().unwrap()).collect(),
             edge_w: f("*IC-EDGE-W*"),
             edge_bulge: f("*IC-EDGE-BULGE*"),
-            hem: ["*YA-HEM-K*", "*YA-HEM-C*", "*YA-HEM-DRAG*", "*YA-HEM-TURN*", "*YA-HEM-MAX*"].map(f),
+            hem: super::hem::knobs(d),
             chain_roots: roots("*IC-CHAIN-ROOTS*").into_iter().map(|r| (r.0, r.1)).collect(),
             wisp_roots: roots("*IC-WISP-ROOTS*"),
             mist_tint: crate::draw::frame::hexc(0x1E1E1E),
@@ -157,75 +156,9 @@ pub fn ic_far(v: &[f32; 6], p: [f32; 3], yaw: f32, tip: [f32; 3]) -> Option<[f32
 
 // ---------------------------------------------------------------- the cloak (hem-spring.lisp)
 
-/// port: hem-spring.lisp %YA-HEM-POSE — record the obi's world point and the pelvis heading in ST (offset O); ON: swing the pelvis
-/// matrix about the obi by ST's angles plus a slow breath (CLOCK the fx clock).
-fn hem_pose(jm: &mut [Mat4; NJ], st: &mut [f32], o: usize, on: bool, clock: f32) {
-    let p = jm[0];
-    st[o + 11] = 0.06 * p[4] + p[12];
-    st[o + 12] = 0.06 * p[5] + p[13];
-    st[o + 13] = 0.06 * p[6] + p[14];
-    st[o + 14] = f_atan2(p[8], p[10]);
-    if on {
-        let yl = st[o + 8];
-        let back = st[o + 4] + 0.02 * f_sin(1.3 * clock);
-        let side = st[o + 6] + 0.012 * f_sin(0.9 * clock);
-        let mut r = [0.0f32; 16];
-        crate::rig::euler(&mut r, 0.0, 0.0, 0.0, yl, -back, side, 1.0);
-        (r[12], r[13], r[14]) = (-0.06 * r[4], 0.06 - 0.06 * r[5], -0.06 * r[6]);
-        jm[0] = crate::draw::camera::m4_mul(&jm[0], &r);
-    }
-}
-
-/// port: hem-spring.lisp %YA-SPRING — the angle ST[I] (rate ST[I+1]) toward TGT over DT s, capped at `*ya-hem-max*`.
-fn spring(st: &mut [f32], i: usize, tgt: f32, dt: f32, h: &[f32; 5]) {
-    let a = st[i];
-    let r = st[i + 1] + dt * (h[0] * (tgt - a) - h[1] * st[i + 1]);
-    st[i + 1] = r;
-    st[i] = f_clamp(a + dt * r, -h[4], h[4]);
-}
-
-/// port: hem-spring.lisp %YA-HEM-STEP — step the hem spring at O by DT effect seconds (substeps of <= 1/60 s): it trails the obi's
-/// travel and lags the pelvis's turn; a jump over 1.5 m re-primes it.
-#[allow(clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
-fn hem_step(st: &mut [f32], o: usize, dt: f32, h: &[f32; 5]) {
-    if dt <= 0.0 {
-        return;
-    }
-    let (x, y, z, hd) = (st[o + 11], st[o + 12], st[o + 13], st[o + 14]);
-    let (dx, dy, dz) = (x - st[o], y - st[o + 1], z - st[o + 2]);
-    let mut dh = hd - st[o + 3];
-    if dh > 3.1415927 {
-        dh -= 6.2831855;
-    }
-    if dh < -3.1415927 {
-        dh += 6.2831855;
-    }
-    if st[o + 10] < 0.5 || f_hypot3(dx, dy, dz) > 1.5 {
-        st[o + 10] = 1.0;
-        st[o + 4..o + 10].fill(0.0);
-    } else {
-        let (bx, bz) = (f_sin(hd), f_cos(hd));
-        let vf = -(dx * bx + dz * bz) / dt;
-        let vr = (dx * bz - dz * bx) / dt;
-        let w = dh / dt;
-        let (drag, mx) = (h[2], h[4]);
-        let tb = f_clamp(drag * vf, -mx, mx);
-        let ts = f_clamp(-drag * vr, -mx, mx);
-        let ty = f_clamp(-h[3] * w, -0.3, 0.3);
-        let n = duel_sim::cl::floor_f32(0.999 + 60.0 * dt).clamp(1, 4);
-        let sdt = dt / n as f32;
-        for _ in 0..n {
-            spring(st, o + 4, tb, sdt, h);
-            spring(st, o + 6, ts, sdt, h);
-            spring(st, o + 8, ty, sdt, h);
-        }
-    }
-    (st[o], st[o + 1], st[o + 2], st[o + 3]) = (x, y, z, hd);
-}
-
 /// port: ichigo-look.lisp ICHIGO-CLOAK-POSE (KIT-HOOK :pose, the Shikai) — the cloak's swing on the posed pelvis.
 pub fn cloak_pose(jm: &mut [Mat4; NJ], ic: &mut IcState, side: usize, clock: f32) {
-    hem_pose(jm, &mut ic.look, 32 * side, true, clock);
+    super::hem::hem_pose(jm, &mut ic.look, 32 * side, true, clock);
 }
 
 // ---------------------------------------------------------------- the looks
@@ -487,7 +420,7 @@ pub fn ichigo_draw(c: &mut Ctx, mut shake: (&mut [f32; 8], f32), m: &Match, e: E
     let edge = mv.and_then(|mv| kn.kits.ic.edge_moves.iter().find(|(n, _)| n.eq_ignore_ascii_case(&mv.name)));
     let (p, yaw) = sides.at(m, e);
     if !kessa {
-        hem_step(&mut ic.look, o, rdt, &kn.kits.ic.hem);
+        super::hem::hem_step(&mut ic.look, o, rdt, &kn.kits.ic.hem);
     }
     charged_blades(c, m, f, md, ic, kn, d, kessa, yaw);
     if kessa {

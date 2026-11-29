@@ -30,7 +30,7 @@
 #    Focus 4: a human Hisagi's play on both pages; no rollout runs here, measured at zero: M4A_NOTES §10.4, Task 12 checks whether
 #    the frozen build ever runs one against a human Hisagi), duel-switch-routes
 #    and duel-shikai-dswitch.
-# The Rust page runs under the startup heap gate 113.3 MB (M4a-R2: 109.3 + 4, Hisagi's meshes; page-smoke's), the frozen page under
+# The Rust page runs under the startup heap gate 116.6 MB (M4b-R2: 112.6 + 4, Yamamoto's meshes; page-smoke's), the frozen page under
 # run.mjs's default 110.
 # ROWS="6 9" runs only those rows (a rerun of a row that timed out under load).
 # The frozen dist must be the frozen browser build (index.wasm sha256 e35032a7..., as tools/port/stills.py and oracle/gen.py check).
@@ -45,7 +45,7 @@ row() { if [ "$2" = 0 ]; then echo "PASS $1"; else echo "FAIL $1 (logs: $tmp)"; 
 clean() { ! grep -qE 'DeviceLost|Caught rendering error|engine fatal:|panicked' "$tmp/$1.log"; }
 # The Rust page runs with `lisp` added to its query: the user's rulings off (DIVERGENCES §1, `Rulings`), the frozen page's play
 run() { local n=$1 dist=$2 heap=() q=${RUN_QUERY:-}; shift 2
-  if [ "$dist" = "$rust" ]; then heap=(--max-heap 113.3); q=${q:+$q&lisp}; q=${q:-?lisp}; fi   # (M4a-R2's gate for the Rust page)
+  if [ "$dist" = "$rust" ]; then heap=(--max-heap 116.6); q=${q:+$q&lisp}; q=${q:-?lisp}; fi   # (M4b-R2's gate for the Rust page)
   RUN_QUERY=$q timeout 1500 node "$root/tools/run.mjs" "$dist" --size "${SIZE:-640x360}" --fixed-dt "${DT:-16.666667}" --timeout 1400 "${heap[@]}" "$@" > "$tmp/$n.log" 2>&1; }
 
 # ROWS="6 8": only those rows (a rerun of a row that timed out under load); all by default
