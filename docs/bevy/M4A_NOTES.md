@@ -888,6 +888,7 @@ page-log-check on dist/rs-t10b against the frozen dist, every row PASS (frozen l
   two renders.** Sheets and `stills.tsv` in `build/port/stills/`.
 - SSIM: the 15 `sheet-hisagi` stills 0.9987-0.9994, the 18 `cine-hisagi` 0.9997-1.0000, cvc-kh 0.9986-0.9999, cvc-hk 0.9976-0.9996 (lowest
   w0-0), every earlier scenario as in M3b (0.9986-1.0000).
-- Under 0.98: `menus` select-1 0.9748 and the four `mobile` stills with Hisagi (intro 0.9243, neutral 0.6777, close 0.5136, paused
-  0.5392): Hisagi is not yet on the port's SELECT (Task 10 runs in parallel; this tree has no Task 10), so the page keeps the SELECT /
-  picks another fighter. `menus` select-2 0.9645 is Yamamoto (M4b). Re-run after Task 10 merges: the six should reach 0.998.
+- Rerun after Task 10 merged (bevy-m4a 11ece549 into this branch, release dist rebuilt, 516 s): 109 stills in 12 scenarios, all byte-identical
+  across the two renders. Under 0.98 only `menus` select-2 (0.9645, Yamamoto, M4b). `menus` select-1 is 1.0000 and the four mobile
+  Hisagi stills 1.0000 (intro, neutral) and 0.9999 (close, paused); the other mobile stills 0.9998-1.0000. (Before Task 10: select-1
+  0.9748, mobile intro 0.9243, neutral 0.6777, close 0.5136, paused 0.5392: Hisagi was not on SELECT.)
