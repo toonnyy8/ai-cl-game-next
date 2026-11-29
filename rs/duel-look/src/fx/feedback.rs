@@ -18,7 +18,7 @@ use duel_sim::math::{f_cos, f_sin, fwd_x, fwd_z, hypot};
 use duel_sim::state::Match;
 
 /// port: feedback.lisp HIT-DIR — the unit direction from ATT to DEF.
-fn hit_dir(m: &Match, att: Entity, def: Entity) -> (f32, f32) {
+pub(crate) fn hit_dir(m: &Match, att: Entity, def: Entity) -> (f32, f32) {
     let (p, q) = (pos_of(m, att), pos_of(m, def));
     let (dx, dz) = (q[0] - p[0], q[2] - p[2]);
     let d = duel_sim::cl::max_f32(0.01, hypot(dx, dz));

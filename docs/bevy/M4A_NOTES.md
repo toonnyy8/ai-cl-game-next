@@ -549,3 +549,96 @@ memory.
   `--max-heap` to every `tools/run.mjs` run in `tools/port/page-smoke.sh`. It may never go above 128.0. run.mjs's own default stays
   110, the frozen page's.
 - **page-smoke on b34857c3:** 13/13, then 12/13 at load 40 (row 1), then row 1 alone PASS.
+
+## 7. HISAGI-DRAW (Task 7)
+
+### 7.1 What is ported
+
+- `rs/duel-look/src/draw/hisagi/` (hisagi-draw.lisp, every function under HISAGI-DRAW, by hand):
+  - `mod.rs`: the tables (`Knobs`, read from tuning.json: the `*-V` tables as extracted, `*hs-curtain-v*` / `*hs-bundle-rest-v*`
+    flattened as the Lisp does, K1's reach through `kit::find_move`), the look globals (`HsLook`), %HS-LETOUT!, HS-POSE, HS-LK! /
+    HS-KB-LK! / %HS-LK-R, %HS-GEO!, HS-FLIGHT-CODES, %HS-KAZA-POINT, HISAGI-DRAW, HS-TIP-FX, and the four hisagi-cine.lisp helpers
+    HISAGI-DRAW calls (HS-CINE-OF by the script's name, %HS-CINE-LOOK!, HS-KARE-CODES, %HS-FR-FROM).
+  - `chain.rs`: %HS-BLACK-KITE, VFX-HS-CHAIN, %HS-CHAIN2, %HS-COIL, %HS-WRIST-COIL / %HS-WOUND, %HS-KB-WRAP, %HS-SPARKS,
+    %HS-BOLT-SEG / %HS-VOLT, %HS-LO-TRAIL.
+  - `shikai.rs`: %HS-POINT, %HS-PLACE!, %HS-HAWSER, %HS-DRAW, %HS-HODEN-BURST, %HS-ZAN, %HS-KIN, %HS-TSUMUJI-CUTS.
+  - `bankai.rs`: HS-TIP-BAND, %HS-CAR!, %HS-REST-POLAR!, %HS-LASH-OF / %HS-LASH-TIP!, %HS-CURVE!, %HS-CUBIC-CHAIN, %HS-TRAIL,
+    %HS-GLINT, %HS-WAVE-SET!, %HS-CURTAIN-DRAW, %HS-BUNDLE, %HS-TIE, %HS-BK-MASK, %HS-BK-STRIKE, %HS-GRIP-CHAIN, %HS-ORB-DRAW, %HS-CRACK,
+    %HS-G-LOOK.
+- `kits.rs`: `LOOKS` gains HISAGI-DRAW, HS-POSE, HS-TIP-FX; `KitKnobs.hs`, `KitState.hs`. The hook signatures carry what his hooks
+  read: `DrawFn` takes a `DrawIn` (E's model mutable: TSUMUJI zeroes the blade's trail count before DRAW-FIGHTER's push; the opponent's
+  joints as they stand, `(model-joints (model o))`; the mesh ids and `*toon-body*`'s feet lane for DRAW-WEAPON :kazeshini / :hs-orb),
+  `PoseFn` takes the `Sides` (HS-LK!'s `(pos-of o)` is the drawn place under SLOW-DRAW). Kenpachi's and Ichigo's adapters pass the same
+  values as before.
+- `fx/stamps.rs`: `:tip` (30, %ST-TIP); kinds 17-22 / 25-29 are Yamamoto's (M4b) and stay not ported. `fx/shapes.rs`: +PAL-JADE+ (13).
+  `fx/hazard.rs` / `fx/vfx.rs`: nothing of his (his three kits have `:aura` NIL, he spawns no hazard with a look).
+- `draw/fighter.rs`: M3b-R1's Kenpachi / Ichigo gate is lifted in a match for a fighter whose body is built (Hisagi); on the menus it
+  stays (Task 10's), and Yamamoto, whose body is not built, keeps `a Yamamoto / Hisagi fighter's look (M4)`.
+
+### 7.2 State layout
+
+hisagi-draw.lisp's 53 `defvar`s are one `HsLook` in the Lisp's layout, not one struct per side: most are single globals both fighters
+share (`*hs-grip-v*` [2], the last draw's seconds, is read by whichever fighter poses next; `*hs-lo*` [0-7], written by HS-POSE, is read
+by the same fighter's draw right after), and the per-side ones (`*hs-orb-v*`, `*hs-car*`, `*hs-car-clip*`, `*hs-grip-v*` [0-1]) are
+side-indexed inside as in the Lisp, so a mirror reads exactly what the Lisp reads. The scratch vectors written before they are read in
+every call (`*hs-v*`, `*hs-w*`, `*hs-q*`, `*hs-wd0*` …) are locals. `chain_black` / `chain_ink` persist (HISAGI-DRAW leaves
+`*hs-chain-black*` at 1 after a Shikai draw, which his cinematics' looks read: Task 8). A clip's name (CLIP-NAME, his tables' key) is
+his clips' addresses, sorted at load.
+
+### 7.3 Scenes (lane-local, before Tasks 4, 5, 6b and 8 merge)
+
+- Step 1: the three Shikai scenes first stopped on 6b's `:hud-tag`; with local stubs of 6b's four hooks (never committed) they stopped
+  on `a kit's :pose hook (M4)`, as expected (the pose check runs before the draw's).
+- Step 2, `--exact`, arrays fu, p, dq, fxa, fxb, ft, rng (ui / hb / hk are 6b's HUD): quiet-83000, quiet-83001, quiet-83002 equal on
+  every array (largest error 0), sound 121 `.au` frames bit for bit, vpad 600 reads, 0 allocations a frame (steps and `draw_frame`).
+  forms-hisagi equal on its frames 0-70 (the Shikai), then stops on Task 4's debug 83010.
+- Not reachable lane-locally: the battles and portrait-2041 stop at frame 0 on `:intro-weapon` (Task 8's), deck-83000 on debug 2325,
+  strips / sheets / cinematics on their 839xx commands (Task 4 / 11), quiet-83010 / -83012 on the Bankai (Task 4), select-2404's SELECT
+  frames are Task 10's. Step 3 (the Bankai's draw path) is ported against the Lisp and compiles clippy-clean, unkeyed until the merged
+  gate (Step 4).
+
+### 7.4 The merged gate, part 1 (Tasks 4 and 6b merged; Task 5 not yet)
+
+- Merge of bevy-m4a (32773957): kits.rs keeps both sides (`DrawIn` / `PoseFn` and HISAGI-DRAW / HS-POSE / HS-TIP-FX; 6b's HS-HUD-TAG /
+  HS-BK-HUD-TAG / HS-HUD-LABEL / HS-DECK and the `:aura` resolved once); 6b's code needed no change for the new signatures.
+- `LATER` drops `HS-` / `HISAGI-`: every look symbol of his three kits is in `LOOKS` now, so a missing one, a look `:hooks` key or an
+  upper-case `:aura`, fails the load instead of being marked unported. His three forms' `:aura` is NIL (no aura function to check).
+- `duel-tools draw --check --exact`, every array (fu p dq fxa fxb ui ft hb hk rng), largest error 0, sound bit for bit, 0 allocations a
+  frame (steps and `draw_frame`): quiet-83000, -83001, -83002, quiet-83010 (the ranged mode: the orb, the curtain on the carousel, the
+  neck bundle, 7.3 M floats), quiet-83012 (a bind: the noose and the held chain, 8.5 M floats), forms-hisagi (all 10 frames), hud-hs
+  (133), deck-83000, deck-83010.
+- `--log` (now also printing a command frame's `duel probe …` lines from the match log, which the run drops after the frame): hud-hs's
+  six probe lines (t 0, t 539, t 599) and forms-hisagi's six (t 0, t 79, t 159) equal to the key's `.log`, line for line.
+- select-2404 stops at frame 60 on SELECT's sound (Task 10's), before its match: its fight frames are not reached.
+- Waiting for Task 5: the battle scenes, portrait-2041 (and Task 8's `:intro-weapon` / cinematic windows), Step 5.
+
+### 7.5 The intro's prop (`:intro-weapon`, the lead's ruling: Task 7 takes it from Task 8)
+
+- `cine/mod.rs` INTRO-WEAPON (cinema.lisp): the kit's `:intro-weapon` (prop frames) in hand on frames 0 .. frames - 1 of E's part of the
+  intro (A from cf 0, V from cf 120), then the kit's weapon; generic, no kit named. A prop or weapon whose meshes are not built
+  (Yamamoto's `ya-cane`, M4b) is still reported as not ported.
+- Hisagi's `hs-sealed` (70 frames): battle-2041 (Hisagi P1), battle-2012 (P2), battle-2018, battle-2004 and portrait-2041 equal on every array `--exact` over frames
+  0-300 (the intro whole), 0 allocations; the run stops at frame 301 on `style HISAGI-OWN-STYLE` (his CPU, Task 5).
+
+### 7.6 The merged gate, part 2 (Task 5 merged): the battles and Step 5
+
+- **Up to his first own cinematic**, `--exact`, every array, sound bit for bit, 0 allocations: battle-2004 (frames 0-4541: 361 keyed,
+  16.7 M floats), battle-2012 (0-7507: 361), battle-2018 (0-6129: 404, Ichigo's IC-HEAVY-KIKON-CINE window 3251-3461 included),
+  battle-2041 (0-4945: 361), and portrait-2041 whole (61 frames, 0-1800). The keyed battle frames there are the intro and the Shikai
+  fight (every 10th frame to 3600, CPU vs CPU with his CPU); no drift was found in draw/hisagi/.
+- **Past his first own cinematic nothing compares yet**: `duel-tools draw --skip A-B` (new, repeatable: those keyed frames replayed, not
+  compared) over each HS-KARE / HS-KARI / HS-AWAKEN / HS-KAGI-GARI / HS-KUSARI-AME window still fails on the first keyed frame after
+  it (battle-2004 4722, -2012 7688, -2018 6298, -2041 5096): the sound's pitch jitter and voice ids (`id 9280` against the key's 9763:
+  the window's ~480 sound ids the key played) and the camera / fx state differ, because the windows' looks (AT / DURING sounds,
+  shots, effects) are Task 8's. So the Bankai in a match (the lashes, the bundle, the noose on a hit) and HS-TIP-FX's `:tip` / `:hs-tip`
+  are first keyed after Task 8; the Bankai idle / bind looks are keyed by quiet-83010 / -83012, deck-83010 and hud-hs (§7.4).
+- The full runs' "allocs 4-5" before a window's mismatch are the tool's own: the failing frame's `format!` of the mismatch message
+  (traced with a backtrace on the counting allocator, not committed); every frame before it, 0.
+- Step 5: duel-app `tests/alloc.rs` `hisagi_frames_allocate_nothing`: debug 83015 (a Hisagi mirror, CPU vs CPU, both awakened)
+  through `Game::frame` + `copy_frame`, 600 frames after a 300-frame warm-up: 0 allocations.
+- A Kenpachi vs Hisagi match no longer stops (his intro, draw and CPU all ported), so duel-app `tests/game.rs`
+  `unported_surfaces_on_page` and `tools/port/page-log-check.sh` row 2 take Yamamoto (`?p2=yamamoto`, M4b) as the pick that stops:
+  `stopped: unported a kit's :intro-weapon or weapon whose meshes are not built (Yamamoto's cane: M4b)`, logged once, the page draws on.
+- Old gates: draw --exact 60 of 61 (cine-ic-kessa-getsuga 2.05e-7), 0 allocations; page-smoke 13/13 (startup heap 105.4-109.7 MB
+  across its rows, under the 113.3 gate); page-log-check rows 1-9; cargo test --release --workspace 416 / 0 / 3; clippy 0 (also
+  --release, wasm32).

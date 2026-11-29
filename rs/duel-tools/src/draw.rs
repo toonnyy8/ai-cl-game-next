@@ -20,7 +20,9 @@
 //! When the key has `<scene>.au`, the scene's sound is replayed too (M3B_NOTES §6: the bank, the Player draining each frame's
 //! `Scene.sounds`, the mixer run by the audio rule) and every keyed `.au` frame is compared, calls and PCM bit for bit; without
 //! `--frames`, a run that stops before the `.au`'s last keyed frame fails.
-//! `--log`: after the result, every LOG-MSG line the frames made (`Scene.msgs`: `duel -> …`, the probes' lines), one `log F: LINE` each.
+//! `--skip A-B` (repeatable): the keyed frames A..=B are replayed but not compared (arrays, sound): a window not ported yet.
+//! `--log`: after the result, every LOG-MSG line the frames made (`Scene.msgs`: `duel -> …`, the probes' lines; a command frame's
+//! `duel probe …` lines from the match log), one `log F: LINE` each.
 //! With `DRAW_DUMP` set in the environment, the first mismatch also prints its whole record / vertex, ours and the key's (stderr); when
 //! its value ends in `.bin`, our whole mismatching array is also written there (f32 LE).
 use duel_data::Data;
@@ -34,7 +36,7 @@ use duel_sim::state::Match;
 use std::collections::BTreeMap;
 use std::process::ExitCode;
 
-pub const USAGE: &str = "duel-tools draw --check FILE.bin [--arrays fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng] [--frames A-B] [--exact] [--log] [--data DIR]";
+pub const USAGE: &str = "duel-tools draw --check FILE.bin [--arrays fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng] [--frames A-B] [--skip A-B]... [--exact] [--log] [--data DIR]";
 const ARRAYS: [&str; 9] = ["fu", "p", "dq", "fxa", "fxb", "ui", "ft", "hb", "hk"];
 
 /// One keyed frame of the key: its number, `*tick*`, the RNG state and the nine arrays.
@@ -88,10 +90,12 @@ struct Opts {
     exact: bool,
     /// `--log`: print the frames' LOG-MSG lines after the result.
     log: bool,
+    /// `--skip A-B` (repeatable): keyed frames A..=B replayed but not compared (arrays and sound), a window another task owns.
+    skip: Vec<(u32, u32)>,
 }
 
 fn parse_args(a: &[String]) -> Result<Opts, String> {
-    let mut o = Opts { file: String::new(), arrays: "fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng".split(',').map(String::from).collect(), frames: None, data: None, exact: false, log: false };
+    let mut o = Opts { file: String::new(), arrays: "fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng".split(',').map(String::from).collect(), frames: None, data: None, exact: false, log: false, skip: Vec::new() };
     let mut it = a.iter();
     let list = |v: Option<&String>| -> Result<Vec<String>, String> { Ok(v.ok_or("a flag without its value")?.split(',').filter(|s| !s.is_empty()).map(String::from).collect()) };
     while let Some(x) = it.next() {
@@ -101,6 +105,11 @@ fn parse_args(a: &[String]) -> Result<Opts, String> {
             "--data" => o.data = Some(it.next().ok_or("--data without DIR")?.clone()),
             "--exact" => o.exact = true,
             "--log" => o.log = true,
+            "--skip" => {
+                let v = it.next().ok_or("--skip without A-B")?;
+                let (a, b) = v.split_once('-').ok_or("--skip A-B")?;
+                o.skip.push((a.parse().map_err(|_| "--skip A-B")?, b.parse().map_err(|_| "--skip A-B")?));
+            }
             "--frames" => {
                 let v = it.next().ok_or("--frames without A-B")?;
                 let (a, b) = v.split_once('-').ok_or("--frames A-B")?;
@@ -217,7 +226,7 @@ impl Sound {
         pl.boot(&mut mx, duel_look::audio::play::settings_volume(m));
         Ok(Some(Sound { key, mx, pl, pcm: vec![0.0; 2 * 4096], ki: 0, plays: 0 }))
     }
-    fn frame(&mut self, name: &str, f: u32, sc: &Scene, rdt: f32, cmp: &mut Cmp) {
+    fn frame(&mut self, name: &str, f: u32, sc: &Scene, rdt: f32, cmp: &mut Cmp, skip: bool) {
         use duel_look::audio::{key, Call};
         self.pl.drain(&mut self.mx, &sc.sounds);
         let n = key::rule_frames(rdt);
@@ -225,8 +234,12 @@ impl Sound {
         let calls = self.mx.calls.as_mut().unwrap();
         if let Some(k) = self.key.frames.get(self.ki).filter(|k| k.frame == f) {
             self.ki += 1;
-            self.plays += calls.iter().filter(|c| matches!(c, Call::Play { .. })).count();
-            if !key::same_calls(calls, &k.calls) {
+            if !skip {
+                self.plays += calls.iter().filter(|c| matches!(c, Call::Play { .. })).count();
+            }
+            if skip {
+                // (a --skip window: replayed, not compared)
+            } else if !key::same_calls(calls, &k.calls) {
                 cmp.fail(format!("{name} frame {f} sound calls: {calls:?} key {:?}", k.calls));
             } else if let Some(j) = self.pcm[..2 * n].iter().zip(&k.pcm).position(|(a, b)| a.to_bits() != b.to_bits()).or((k.pcm.len() != 2 * n).then_some(0)) {
                 cmp.fail(format!("{name} frame {f} sound pcm[{j}]: {:?} key {:?} ({} frames, key {})", self.pcm[j], k.pcm.get(j), n, k.pcm.len() / 2));
@@ -341,7 +354,8 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     if (w, h) != (inputs.width, inputs.height) {
         return Err(format!("{name}: the key's viewport {w}x{h} is not INDEX's {}x{}", inputs.width, inputs.height));
     }
-    let key: Vec<&KeyFrame> = key.iter().filter(|k| o.frames.is_none_or(|(a, b)| a <= k.frame && k.frame <= b)).collect();
+    let skipped = |f: u32| o.skip.iter().any(|&(a, b)| a <= f && f <= b);
+    let key: Vec<&KeyFrame> = key.iter().filter(|k| o.frames.is_none_or(|(a, b)| a <= k.frame && k.frame <= b) && !skipped(k.frame)).collect();
     let last = key.last().map_or(0, |k| k.frame);
     let want = |a: &str| o.arrays.iter().any(|x| x == a);
 
@@ -418,7 +432,7 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
         flow::frame_end(&mut m, &mut s);
         deck.end_frame();
         if let Some(sn) = snd.as_mut() {
-            sn.frame(&name, f, &sc, rdt, &mut cmp);
+            sn.frame(&name, f, &sc, rdt, &mut cmp, skipped(f));
         }
         if let Some(e) = vkey.as_mut().and_then(|k| k.first.take()) {
             cmp.fail(format!("{name} {e}"));
@@ -430,6 +444,9 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
         }
         if has_cmd {
             m.log_on = false; // (the commands turn the combat log on; its lines are the log's allocations, not the frame's)
+            if o.log {
+                logs.extend(m.log.iter().filter(|l| l.starts_with("duel probe")).map(|l| format!("log {f}: {l}"))); // (a command's probe lines)
+            }
             m.log.clear(); // (and its lines are dropped: a CPU snapshot clones `Match.log`, new lines would allocate in the next steps)
         }
         if o.log {
