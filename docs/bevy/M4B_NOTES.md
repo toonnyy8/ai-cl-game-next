@@ -411,20 +411,9 @@ Every id of the registry is now built: 670 of 670 (453 before, + 217). No mesh b
 `rs/duel-look/src/hud/yama.rs`:
 - **YAMA-HUD-LABEL** (`MeterLabel`, row in `kits::LOOKS`): HEAT in the Shikai, GOKUEN in 爆炎. WEBHUD-TAG gives it as the tag, and
   LHUD-KIT-KIND reads it as the kit strip's kind 4 / 5. The Bankai's meter (ZANKA, max 1) has no label: the Bankai shows no strip.
-- **YAMA-BK-TAG**: `bk_tag_of(marks)`, `*ya-bk-tags*` verbatim; marks 0 or no YSS is "" (the hook's NIL: WEBHUD-TAG does not fall
-  through to the meter's name). **Its row and `(m, e)` adapter wait for Task 2's `Yss`** (the t2 lane had no commit while this ran), so
-  the symbol stays under `LATER` (unported bit) and the build is green. At the merge, add to hud/yama.rs:
-
-  ```rust
-  /// port: yama.lisp YAMA-BK-TAG — the Bankai's :hud-tag: the marks held, else NIL.
-  pub fn bk_tag(m: &Match, e: Entity) -> &'static str {
-      bk_tag_of(m.yss.get(e).map(|s| s.marks))
-  }
-  ```
-
-  and the row `("YAMA-BK-TAG", Look::HudTag(crate::hud::yama::bk_tag))`. The accessor assumed: `Match.yss: Store<yama::state::Yss>`,
-  read with `get` (the Lisp's `yss`, never `ys`: no insert on a miss), and `Yss.marks` an integer (the Lisp's fixnum). The t2 worktree's uncommitted
-  state.rs had both, so the adapter should compile as written.
+- **YAMA-BK-TAG** (`HudTag`, row in `kits::LOOKS` since fix round 2, after Task 2's merge): `bk_tag(m, e)` reads `m.yss.get(e)` (the
+  Lisp's `yss`, never `ys`: no YSS is made) and `bk_tag_of(marks)` picks `*ya-bk-tags*` verbatim; marks 0 or no YSS is "" (the hook's
+  NIL: WEBHUD-TAG does not fall through to the meter's name). The symbol no longer reaches `LATER`'s unported bit.
 - **The heat strip** (lhud-plate.lisp LHUD-HEAT) is `Hud::heat` in plate.rs, reached from `Hud::kit` for kinds 4 / 5. It serves both the
   plate and the phone deck's strip (deck.rs already gates on kinds 2-5). It reads only the model (`hv(o+15)`, `o+16`, `o+21`), so it
   needs no Yss. The `unported` text "Yamamoto's heat strip" is gone.
@@ -464,6 +453,17 @@ contiguous run of `hud-ya`'s keyed `hb`, within the tolerance.
 - Two mutations fail it: the ticks' colour (frame 115) and 爆炎's mix 0.5 + 0.4k (frame 305).
 - **Still unkeyed:** the drain's floor (MIN 1 pulsing: the scene never holds the Reishi at 1) and the mirrored strip (P2, or the phone
   deck's left hand). They wait for the full replay of `hud-ya` / `deck-87030` / `deck-87446` above.
+
+**Fix round 2 (after Task 2's merge): the scenes replayed for the HUD.** `duel-tools draw --check … --arrays hb,hk --exact`, with a
+local, uncommitted patch to `duel-tools draw` that ignores the look's `a Yamamoto fighter's look (M4b)` gate (YAMA-DRAW is Task 6's;
+the sim still stops as before), as M4a did:
+- `hud-ya` frames 0-355: `draw OK hud-ya 72 [hb,hk]`, largest error 0, 0 allocations in 350 frames, `draw_frame` 0 in 355. Frame 360
+  stops at `debug 87446` (the Bankai: Task 3), so its Bankai tag and marks frames (420-600) wait.
+- `deck-87030` whole: `draw OK deck-87030 120 [hb,hk]`, largest error 0, 0 allocations in 599 frames.
+- `deck-87446` stops at frame 0 on `debug 87446` (Task 3).
+- Every array (no `--arrays`): both stop at the first keyed frame on `dq` (57 records, key 103): his body, undrawn behind the gate
+  (Task 6).
+- Without the patch, all three stop at frame 0 on the gate.
 
 ### 5.5 The startup heap (M4b-R2)
 
