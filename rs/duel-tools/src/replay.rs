@@ -1116,8 +1116,22 @@ mod tests {
     /// since Task 10). A learning VS match is outside it (M2_NOTES §9: BRAIN-FQL's records, FQ-NOTE's list, as the Lisp conses).
     #[test]
     fn live_allocs() {
+        live_allocs_of(&CVC_GATE);
+    }
+
+    /// Hisagi's 20 cvc rows (the 15 pairings' cvc and the 5 cvctag-h, M4a Task 5) under `live_allocs`' rule: his styles, his sickle and
+    /// bind, the MCTS on his matches allocate nothing in a battle frame.
+    #[test]
+    fn live_allocs_hisagi() {
+        live_allocs_of(&[
+            "cvc-kh-s1", "cvc-kh-s2", "cvc-kh-s3", "cvc-ih-s1", "cvc-ih-s2", "cvc-ih-s3", "cvc-hk-s1", "cvc-hk-s2", "cvc-hk-s3", "cvc-hi-s1",
+            "cvc-hi-s2", "cvc-hi-s3", "cvc-hh-s1", "cvc-hh-s2", "cvc-hh-s3", "cvctag-kh", "cvctag-hk", "cvctag-hi", "cvctag-ih", "cvctag-hh",
+        ]);
+    }
+
+    fn live_allocs_of(names: &[&str]) {
         let data: &'static duel_data::Data = Box::leak(Box::new(duel_data::Data::embedded()));
-        for name in CVC_GATE {
+        for &name in names {
             let Some(path) = oracle_trace(name) else { return };
             let s_line = std::io::BufRead::lines(std::io::BufReader::new(std::fs::File::open(&path).unwrap()))
                 .map(Result::unwrap)
@@ -1310,14 +1324,16 @@ mod tests {
         assert!(matches!(out, Outcome::Diverged(_)), "a run without the core-start line still passed");
     }
 
-    /// A `--snap` rollout that reaches an `unported!` path reports it and the restored match keeps it (Hisagi's `:tick` hook, M4);
-    /// `flow::frame_headless` then returns false.
+    /// A `--snap` rollout that reaches an `unported!` path reports it and the restored match keeps it (the masher, M5: its brain
+    /// stops at `masher-step`; Hisagi's styles, the stop before M4a Task 5, are ported); `flow::frame_headless` then returns false.
     #[test]
     fn snap_rollout_keeps_unported() {
         let data: &'static duel_data::Data = Box::leak(Box::new(duel_data::Data::embedded()));
         let mut m = Match::new(data);
         flow::go_title(&mut m);
-        debug::ensure_battle(&mut m, &mut Search::new(), Character::Hisagi, Character::Kenpachi, true);
+        debug::ensure_battle(&mut m, &mut Search::new(), Character::Kenpachi, Character::Kenpachi, true);
+        let p1 = m.p1;
+        m.fighter.get_mut(p1).unwrap().brain.as_mut().unwrap().masher = true;
         assert!(flow::sim_running_p(&m) && m.unported.is_none());
         let tick = m.match_tick;
         let cut = snap_rollout(&mut m, &mut Search::new(), &mut flow::NoInput, &mut None);
@@ -1515,8 +1531,8 @@ mod tests {
         let data: &'static duel_data::Data = Box::leak(Box::new(duel_data::Data::embedded()));
         let dump = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../duel-sim/tests/fixtures/strat-judgements.txt")).unwrap();
         let mut names: Vec<String> = ["kk", "ki", "ik", "ii"].iter().flat_map(|p| (1..=3).map(move |k| format!("cvc-{p}-s{k}"))).collect();
-        names.extend(["cvctag-ii", "cvctag-ik", "cvctag-kk"].map(String::from));
-        let mut checked = 0;
+        names.extend(["cvctag-ii", "cvctag-ik", "cvctag-kk", "cvc-hk-s1", "cvc-kh-s1", "cvc-hh-s1"].map(String::from));
+        let (mut checked, mut cue_checks) = (0, 0);
         for name in names {
             let Some(path) = oracle_trace(&name) else { return };
             let mut rd = trace::open(&path).unwrap();
@@ -1579,18 +1595,23 @@ mod tests {
                 }
                 // (the judgement's cues, rebuilt on the stopped match: the first judgement's :prev reads no previous arm)
                 let b = m.fighter.get(e).unwrap().brain.as_ref().unwrap();
-                let snap = perceive::brain_snap_ago(b, b.delay).unwrap();
+                let (snap, strat) = (perceive::brain_snap_ago(b, b.delay).unwrap(), b.strat.unwrap());
                 let d = perceive::snap_dist(&m, &snap, e);
-                let feats = glue::judge_feats(&m, e, &snap, d, b.strat.unwrap(), None);
+                let feats = glue::judge_feats(&mut m, e, &snap, d, strat, None);
                 let side = if p == "p1" { 0 } else { 1 };
+                // (the dump holds M2's 15 rows; the three Hisagi rows are checked by their A fields only)
+                if ["cvc-hk-s1", "cvc-kh-s1", "cvc-hh-s1"].contains(&name.as_str()) {
+                    continue;
+                }
                 let line = dump.lines().find(|l| l.starts_with(&format!("{name} J {side} 1 "))).expect("a tick-1 judgement in the dump");
+                cue_checks += 1;
                 let cues: Vec<String> = feats.as_slice().iter().map(|(k, v)| format!("{k}={}", lisp_num(*v))).collect();
                 let dumped: Vec<&str> = line.split(" | ").next().unwrap().split(' ').skip(6).collect();
                 assert_eq!(cues, dumped, "{name} {p} cues");
             }
             checked += 1;
         }
-        assert_eq!(checked, 15);
+        assert_eq!((checked, cue_checks), (18, 30));
     }
 
     /// A cue as the dump's `~S` prints it: an integer, or a single-float's shortest form (`3.3333333`, `0.0`, `1.0e-5`).

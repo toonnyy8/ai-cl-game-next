@@ -13,7 +13,8 @@ use crate::components::{Difficulty, Flow, Phase, State, Sym};
 use crate::ecs::Entity;
 use crate::fighter::{fighter, hoho_ready_p, hurt_r, kit_of, mv};
 use crate::flow::{InRollout, PilotInput};
-use crate::kit::{kit_class, kit_command_move, kit_core_move, kit_sa_move, mv_ns_next, Role};
+use super::core_ai::cpu_q_move;
+use crate::kit::{kit_class, kit_core_move, kit_sa_move, mv_ns_next, Role};
 use crate::knobs::Knobs;
 use crate::state::Match;
 use duel_data::{Kit, MoveClass};
@@ -59,9 +60,8 @@ pub fn mc_outcomes_of(k: &Knobs, m: &Match, e: Entity, dif: Difficulty) -> [f32;
 
 /// port: MC-SIDE-SETUP — side SIDE's records (J1, his NS under his pointer and its next segments, his SA), outcome values and
 /// fighter vector.
-fn mc_side_setup(l: &mut Lite, m: &Match, side: usize, e: Entity, kit: &Kit, dif: Difficulty) {
+fn mc_side_setup(l: &mut Lite, m: &Match, side: usize, e: Entity, kit: &Kit, q: Option<&duel_data::Move>, dif: Difficulty) {
     let (d, k) = (m.data, &m.knobs);
-    let q = kit_command_move(d, kit, "q");
     let ns = kit_core_move(d, kit, Role::Ns, mc_ptr(m, e));
     let ns2 = ns.and_then(|ns| mv_ns_next(d, kit, ns));
     let ns3 = ns2.and_then(|ns2| mv_ns_next(d, kit, ns2));
@@ -80,12 +80,15 @@ fn mc_side_setup(l: &mut Lite, m: &Match, side: usize, e: Entity, kit: &Kit, dif
 
 /// port: MC-SETUP — the light model's start from E's view (his SNAP S of the opponent at distance D), or None when the opponent's
 /// perceived state is not one the model starts from (:air / :down / :wakeup, a cinematic ...). DIF: what he expects of him.
-pub fn mc_setup(m: &Match, e: Entity, s: &Snap, d: f32, dif: Difficulty) -> Option<Lite> {
-    let (k, o) = (&m.knobs, fighter(m, e).opp);
+pub fn mc_setup(m: &mut Match, e: Entity, s: &Snap, d: f32, dif: Difficulty) -> Option<Lite> {
+    let o = fighter(m, e).opp;
+    let (q0, q1) = (cpu_q_move(m, e), cpu_q_move(m, o)); // (KIT-COMMAND-MOVE :q with E: the :command hook)
+    let m: &Match = m;
+    let k = &m.knobs;
     let (kit, okit) = (kit_of(m, e), kit_of(m, o));
     let mut l = Lite::default();
-    mc_side_setup(&mut l, m, 0, e, kit, dif);
-    mc_side_setup(&mut l, m, 1, o, okit, dif);
+    mc_side_setup(&mut l, m, 0, e, kit, q0, dif);
+    mc_side_setup(&mut l, m, 1, o, okit, q1, dif);
     let left = 1.max(90.min(s.left));
     let (kind, tt, len) = match s.state {
         State::Idle | State::Run => (l.i[1][0], l.i[1][1], l.i[1][2]),
@@ -165,9 +168,8 @@ pub fn mc_decide(m: &mut Match, s: &mut Search, e: Entity, b: &mut Brain, mut l:
     let duct = k.mc_select_by.getf(dn).unwrap_or("tree").eq_ignore_ascii_case("duct");
     l.search(iters, duct, k.mc_ucb_c, k.mc_opp_search);
     let est: [Option<f32>; 10] = std::array::from_fn(|a| mc_est(k, b, &l, a));
-    let best = est.iter().flatten().copied().reduce(max_f32).expect("a played action");
-    let second = est.iter().flatten().copied().filter(|&x| x < best).reduce(max_f32);
-    if second.is_some_and(|sec| best - sec < k.mc_sure.get_or(dn, 0.0)) {
+    let best = mc_best(&est);
+    if mc_defer_p(&est, k.mc_sure.get_or(dn, 0.0)) {
         // (not decided enough: the CPU under it decides)
         m.mc_next[side as usize] = m.match_tick + k.mc_defer_gap;
         return false;
@@ -200,6 +202,21 @@ pub fn mc_decide(m: &mut Match, s: &mut Search, e: Entity, b: &mut Brain, mut l:
     let a = (0..10).find(|&a| est[a] == Some(best)).expect("the best");
     super::core_ai::mc_press(b, &actions[a]);
     true
+}
+
+/// MC-NEUTRAL's BEST: `(loop … when m maximize m)` over the estimates. ECL's LOOP MAXIMIZE that never accumulates returns 0 (its
+/// accumulator's initial value), not NIL.
+pub fn mc_best(est: &[Option<f32>; 10]) -> f32 {
+    est.iter().flatten().copied().reduce(max_f32).unwrap_or(0.0)
+}
+
+/// MC-NEUTRAL's `*mc-sure*` test: `(and second (< (- best second) sure))`, SECOND the largest estimate below BEST. A Lisp bug ported as
+/// one (DIVERGENCES §1): SECOND's LOOP MAXIMIZE returns 0 when no estimate is below BEST (every estimate tied, or one), never NIL, so
+/// the test reads `(< best sure)` there: a tie at a value under *MC-SURE* (NORMAL 0.0: any negative tie) defers.
+pub fn mc_defer_p(est: &[Option<f32>; 10], sure: f32) -> bool {
+    let best = mc_best(est);
+    let second = est.iter().flatten().copied().filter(|&x| x < best).reduce(max_f32).unwrap_or(0.0);
+    best - second < sure
 }
 
 /// port: MC-FULL-REQUEST — after the light search: the best two go to the full sim (a job), he holds for his reaction time. T (he

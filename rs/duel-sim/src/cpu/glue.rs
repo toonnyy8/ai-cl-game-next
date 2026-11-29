@@ -31,6 +31,7 @@ use crate::knobs::{Knobs, KwNums};
 use crate::state::Match;
 use duel_data::tuning::Value;
 use duel_data::Move;
+use super::core_ai::cpu_q_move;
 
 /// port: STRAT-REACH — MV's reach plus its forward slide (m), 1 when there is no move.
 pub fn strat_reach(mv: Option<&Move>) -> f32 {
@@ -43,17 +44,17 @@ pub fn mc_ptr(ptr: i64) -> i64 {
 }
 
 /// port: STRAT-FEATS — the strategies' cues for E seeing SNAP S at distance D, pushed on OUT (relative to the kits).
-pub fn strat_feats_into(m: &Match, e: Entity, s: &Snap, d: f32, out: &mut Cues) {
+pub fn strat_feats_into(m: &mut Match, e: Entity, s: &Snap, d: f32, out: &mut Cues) {
+    let o = fighter(m, e).opp;
+    let (rj, ro) = (strat_reach(cpu_q_move(m, e)), strat_reach(cpu_q_move(m, o))); // (KIT-COMMAND-MOVE :q with E / O: the :command hook)
+    let m: &Match = m;
     let (f, k) = (fighter(m, e), &m.knobs);
-    let o = f.opp;
     let row = |e: Entity| fighter(m, e).kit.map(|k| m.kits.row(k.character, k.form)).expect("a fighter has a kit");
-    let (me, them) = (row(e), row(o));
+    let me = row(e);
     let kit = me.kit;
     let (g, go) = (m.gauges.get(e).expect("gauges"), m.gauges.get(o).expect("gauges"));
     let p = mc_ptr(f.ptr);
-    let rj = strat_reach(me.q); // (KIT-COMMAND-MOVE :q, KIT-CORE-MOVE :ns P: the match's KitTable)
-    let rn = strat_reach(me.ns[(p - 1) as usize]);
-    let ro = strat_reach(them.q);
+    let rn = strat_reach(me.ns[(p - 1) as usize]); // (KIT-CORE-MOVE :ns P: the match's KitTable)
     let mx = |r: f32| crate::cl::max_f32(0.5, r);
     out.push("dj", Num::F(d / mx(rj)));
     out.push("dn", Num::F(d / mx(rn)));
@@ -82,7 +83,7 @@ pub fn strat_feats_into(m: &Match, e: Entity, s: &Snap, d: f32, out: &mut Cues) 
 }
 
 /// STRAT-FEATS as a fresh cue plist.
-pub fn strat_feats(m: &Match, e: Entity, s: &Snap, d: f32) -> Cues {
+pub fn strat_feats(m: &mut Match, e: Entity, s: &Snap, d: f32) -> Cues {
     let mut c = Cues::default();
     strat_feats_into(m, e, s, d, &mut c);
     c
@@ -187,7 +188,7 @@ fn fn_of(st: Strat) -> Option<StyleId> {
 
 /// STRAT-SWITCH-STEP's cues for a judgement of SW: a Q selector's `:prev` (the position of SUB, the previous arm, among its arms; NIL
 /// finds a NIL arm; none: 0), then STRAT-FEATS, then its :XFEATS' (STRAT-XFEATS).
-pub fn judge_feats(m: &Match, e: Entity, s: &Snap, d: f32, sw: Strat, sub: Option<Strat>) -> Cues {
+pub fn judge_feats(m: &mut Match, e: Entity, s: &Snap, d: f32, sw: Strat, sub: Option<Strat>) -> Cues {
     let mut feats = Cues::default();
     if let Some(fq) = sw.fq() {
         let arms = fq.get("arms").and_then(Value::as_array).map_or(&[][..], |a| a.as_slice());
@@ -342,9 +343,9 @@ pub fn brain_set_strat(b: &mut Brain, st: Option<Strat>) {
 pub fn strat_request(m: &mut Match, s: &mut Search, e: Entity, b: &mut Brain, snap: &Snap, d: f32) {
     let f = fighter(m, e);
     let (Some(me), Some(vs), side) = (f.character, fighter(m, f.opp).character, f.side) else { return };
+    let feats = strat_feats(m, e, snap, d);
     let (dif, k) = (b.difficulty, &m.knobs);
     let (mine, his) = (strategy::strat_arms(m.data, me, vs), strategy::strat_arms(m.data, vs, me));
-    let feats = strat_feats(m, e, snap, d);
     let p: Vec<f32> = mine.iter().map(|&st| strategy::strat_prior(&k.fz_sets, st, feats.as_slice())).collect();
     let ptot = p.iter().fold(0.0f32, |a, x| a + x); // ((reduce #'+ p): 0.0 + the first is the first)
     let prior: Vec<f32> = p.iter().map(|x| x / ptot).collect();

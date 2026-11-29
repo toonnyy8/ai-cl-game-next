@@ -3,7 +3,7 @@
 //! CPU). Every chance is rolled once per event from the sim stream (`m.rng`, SIM-RND01), in the Lisp's order.
 //!
 //! The MCTS neutral's search and its full-sim rollouts are cpu/mcts.rs and cpu/mcts_lite.rs. The matchup styles are ken_ki.rs /
-//! ichigo_ki.rs (`style::resolve`; Hisagi's: M4). The strategies and their glue are strategy.rs / glue.rs. `*in-rollout*` is
+//! ichigo_ki.rs and hisagi_*.rs (`style::resolve`). The strategies and their glue are strategy.rs / glue.rs. `*in-rollout*` is
 //! `Match.in_rollout` (set only on a rollout's own match), the rollout's `*cai-styles*` binding `Match.styles_off`.
 use super::fuzzy::{fz_chance, Feats, FzRules, Kind};
 use super::perceive::{ai_dash, ai_event_rolls, ai_press, ai_press_write, ai_strafe, ai_walk, brain_snap_ago, snap_dist, snap_near_p, Snap};
@@ -18,7 +18,7 @@ use crate::core_sim::{core_next_as, core_seg_cancelled_p, core_switch_open_p};
 use crate::ecs::Entity;
 use crate::fighter::{awaken_ready_p, fighter, gauges_red_p, hoho_ready_p, hooks_of, kit_of, mv, side_name};
 use crate::flow::PilotInput;
-use crate::kit::{kit_class, kit_command_move, kit_core_move, kit_sa_move, kit_sp_start_p, mv_name, mv_ns_next, mv_sa_move, mv_total, Role};
+use crate::kit::{kit_class, kit_core_move, kit_sa_move, kit_sp_start_p, mv_name, mv_ns_next, mv_sa_move, mv_total, Role};
 use crate::knobs::Knobs;
 use crate::rules::cancel_open_p;
 use crate::state::Match;
@@ -196,7 +196,7 @@ pub fn cai_class_of(m: &Match, o: Entity, s: &Snap) -> Option<MoveClass> {
 }
 
 /// A class as `~(~a~)` prints it (NIL: "nil").
-fn cls_name(c: Option<MoveClass>) -> &'static str {
+pub(crate) fn cls_name(c: Option<MoveClass>) -> &'static str {
     c.map_or("nil", |c| match c {
         MoveClass::Na => "na",
         MoveClass::Ns => "ns",
@@ -247,7 +247,7 @@ fn cai_mix_roll(m: &mut Match, b: &Brain, key: &str, else_key: &str, p: f32) -> 
 }
 
 /// port: CAI-MARGIN — *cai-clash-margin* times the active strategy's :CLASH-MARGIN.
-fn cai_margin(m: &Match, b: &Brain) -> f32 {
+pub(crate) fn cai_margin(m: &Match, b: &Brain) -> f32 {
     strat_mul(&m.knobs, b, "clash-margin", m.knobs.cai_clash_margin)
 }
 
@@ -278,6 +278,21 @@ fn next_as_no_kikon(m: &Match, e: Entity, kit: &Kit) -> bool {
     kit_core_move(m.data, kit, Role::As, core_next_as(m, e)).is_some_and(|a| a.params.no_kikon)
 }
 
+/// port: `(kit-command-move kit :q e)` — E's J1 through his form's :command hook (Hisagi's sickle out: his OUT graph's J1), else
+/// the :commands entry (the match's KitTable). The CPU sites the Lisp passes E: CAI-NEUTRAL's finish, STRAT-FEATS (both sides),
+/// MC-SIDE-SETUP (both sides), Hisagi's styles; KEN-KI-STYLE's reads pass none (`kit_command_move` without E).
+pub fn cpu_q_move(m: &mut Match, e: Entity) -> Option<&'static Move> {
+    let k = m.fighter.get(e).and_then(|f| f.kit).expect("a fighter has a kit");
+    let row = m.kits.row(k.character, k.form);
+    let (q, h) = (row.q, row.hooks.command); // (the fn pointer copied out before the &mut call)
+    let Some(h) = h else { return q };
+    match h(m, e, "q") {
+        crate::kit::Command::Move(x) => Some(x),
+        crate::kit::Command::Entry => q,
+        crate::kit::Command::Hold => None, // ponytail: HS-COMMAND-FOR never holds :q (only K while returning)
+    }
+}
+
 /// port: MV-MIN-REACH — MVD's first window's dead zone (0 without one); with E, the one his kit's :min-reach hook gives now (Hisagi's
 /// cancel unlock).
 pub fn mv_min_reach(m: &mut Match, mvd: &Move, e: Option<Entity>) -> f32 {
@@ -295,7 +310,7 @@ pub fn mv_min_reach(m: &mut Match, mvd: &Move, e: Option<Entity>) -> f32 {
 /// port: CAI-SWITCH-PRESS — press SP with the stick sideways toward pointer TO: the human's own switch (CORE-SWITCH-TARGET); the act
 /// :SWITCH marks the press (CORE-BRAIN-STEP writes the stick). ponytail: *cai-switch-counts* (a tool's counter, strat-run.lisp
 /// STRAT_HRANGE, never read in play) is not kept.
-fn cai_switch_press(m: &mut Match, e: Entity, b: &mut Brain, kit: &Kit, to: i64) {
+pub(crate) fn cai_switch_press(m: &mut Match, e: Entity, b: &mut Brain, kit: &Kit, to: i64) {
     ai_press(b, QUICK, 1, true, Sym(":SWITCH"));
     let ptr = fighter(m, e).ptr;
     b.strafe = strategy::strat_switch_dir(ptr, to, kit.core.ns.len() as i64) as f32;
@@ -320,8 +335,8 @@ fn cai_switch_target(m: &mut Match, e: Entity, b: &Brain, kit: &Kit, d: f32) -> 
 }
 
 /// port: CAI-DSWITCH — in an NS segment's gap (once per segment): the active strategy's :DSWITCH, one roll when the switch is open and
-/// a target reaches. T when it pressed. No :DSWITCH (every shipped CPU): no roll, NIL.
-fn cai_dswitch(m: &mut Match, e: Entity, b: &mut Brain, kit: &Kit) -> bool {
+/// a target reaches. T when it pressed. No :DSWITCH (every arm but some of Hisagi's): no roll, NIL.
+pub(crate) fn cai_dswitch(m: &mut Match, e: Entity, b: &mut Brain, kit: &Kit) -> bool {
     let Some(p) = glue::strat_out(&m.knobs, b, "dswitch").filter(|p| p.f() > 0.0) else { return false };
     if !core_switch_open_p(m, e) {
         return false;
@@ -558,7 +573,7 @@ fn cai_clash(m: &mut Match, e: Entity, b: &mut Brain, kit: &'static Kit, s0: &Sn
     if !cai_roll(m, b, "clash-p", p) {
         return false;
     }
-    m.mc_plan[5 * side as usize] = 0; // (MC-PLAN-DROP: a plan the MCTS made a reaction ago)
+    mc_plan_drop(m, side); // (a plan the MCTS made a reaction ago)
     crate::clog!(m, "{} cpu clash {} into his {} at {}", side_name(m, e), cls_name(Some(to)), cls_name(oc), fmt_fixed_f32(d, 1));
     (b.own_key, b.r_kikon) = (-1, 1.0); // (its own rolls made afresh; no Kikon hold on a clash)
     if to == MoveClass::Na {
@@ -621,7 +636,7 @@ pub(crate) fn cai_neutral(m: &mut Match, e: Entity, b: &mut Brain, kit: &'static
         if ns.is_some() && roll < share {
             b.r_kikon = m.rng.rnd01();
             cai_sp(m, e, b, 1, false);
-        } else if !finish || kit_command_move(m.data, kit, "q").is_some_and(|q| mv_min_reach(m, q, Some(e)) <= d) {
+        } else if !finish || cpu_q_move(m, e).is_some_and(|q| mv_min_reach(m, q, Some(e)) <= d) {
             cai_press(b, QUICK, 1, false);
         }
     }
@@ -724,6 +739,12 @@ pub fn mc_plan_apply(m: &mut Match, e: Entity, b: &mut Brain) -> bool {
     }
     mc_press(b, action);
     true
+}
+
+/// port: cpu-mcts.lisp MC-PLAN-DROP — side SIDE's plan made a reaction time ago is dropped (a style pressed instead); its job ends at
+/// the next MC-FULL-STEP.
+pub fn mc_plan_drop(m: &mut Match, side: i64) {
+    m.mc_plan[5 * side as usize] = 0;
 }
 
 /// port: cpu-mcts.lisp MC-PRESS — start ACTION (a `*mc-actions*` name) as the brain's press.

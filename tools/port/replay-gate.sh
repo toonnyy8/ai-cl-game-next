@@ -6,6 +6,8 @@
 # trial-sp-costs, trial-sp-xch-r4: 47.
 # --live: M2's 20 with the brains thinking: the 15 cvc gate traces and cvc-ki-s1-hard / -easy (KI seed 1 at HARD / EASY) `--live`, vs-cpu /
 # vs-learn / vs-cpu-ichigo `--live --inject-side 0` (the human P1 injected; vs-cpu-ichigo's NORMAL Ichigo queues MCTS jobs against him).
+# Since M4a Task 5 also Hisagi's 28: the 15 cvc, the 5 cvctag-h, the five pairings' seed 1 at HARD and HK's at EASY (`--live`), and
+# vs-hisagi / vs-cpu-hisagi (`--live --inject-side 0`): 48 in all.
 # --wasm: every row through the wasm32-wasip1 build under node (tools/port/replay-wasm.mjs) instead of the native binary.
 # --stubbed: the replay's stubbed mode (docs/bevy/M1_NOTES.md §3: guarded stubs for the unported kit :tick hooks, kit state and H masked);
 # not the gate's verdict, a check of the code behind them; not with --live. A stubbed row reads OK-MASKED. --snap: every 40 battle ticks a
@@ -38,7 +40,10 @@ fi
 cvc="cvc-kk-s1 cvc-kk-s2 cvc-kk-s3 cvc-ki-s1 cvc-ki-s2 cvc-ki-s3 cvc-ik-s1 cvc-ik-s2 cvc-ik-s3 cvc-ii-s1 cvc-ii-s2 cvc-ii-s3
      cvctag-ii cvctag-ik cvctag-kk"
 if [ $live = 1 ]; then
-  names=${NAMES:-"$cvc cvc-ki-s1-hard cvc-ki-s1-easy vs-cpu vs-learn vs-cpu-ichigo"}
+  hl="cvc-kh-s1 cvc-kh-s2 cvc-kh-s3 cvc-ih-s1 cvc-ih-s2 cvc-ih-s3 cvc-hk-s1 cvc-hk-s2 cvc-hk-s3 cvc-hi-s1 cvc-hi-s2 cvc-hi-s3
+      cvc-hh-s1 cvc-hh-s2 cvc-hh-s3 cvctag-kh cvctag-hk cvctag-hi cvctag-ih cvctag-hh
+      cvc-hk-s1-hard cvc-kh-s1-hard cvc-hi-s1-hard cvc-ih-s1-hard cvc-hh-s1-hard cvc-hk-s1-easy vs-hisagi vs-cpu-hisagi"
+  names=${NAMES:-"$cvc cvc-ki-s1-hard cvc-ki-s1-easy vs-cpu vs-learn vs-cpu-ichigo $hl"}
 else
   hs="cvc-kh-s1 cvc-kh-s2 cvc-kh-s3 cvc-ih-s1 cvc-ih-s2 cvc-ih-s3 cvc-hk-s1 cvc-hk-s2 cvc-hk-s3 cvc-hi-s1 cvc-hi-s2 cvc-hi-s3
       cvc-hh-s1 cvc-hh-s2 cvc-hh-s3 cvctag-kh cvctag-hk cvctag-hi cvctag-ih cvctag-hh
