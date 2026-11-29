@@ -23,10 +23,14 @@ pub enum HsCine {
     Kari,
     KagiGari,
     KusariAme,
+    // hisagi-stills.lisp's held stills (M4a Task 9; no sim form but the strip's pose at frame 0)
+    StripStill,
+    LookStill,
+    BkLookStill,
 }
 
 /// Each DEFCINE's symbol, `:len`, `:hold`.
-const ALL: [(HsCine, &str, i64, i64); 9] = [
+const ALL: [(HsCine, &str, i64, i64); 12] = [
     (HsCine::Awaken, "HS-AWAKEN-CINE", 168, 150),
     (HsCine::Kare, "HS-KARE-CINE", 180, 160),
     (HsCine::Kosa, "HS-KOSA-CINE", 150, 130),
@@ -36,6 +40,9 @@ const ALL: [(HsCine, &str, i64, i64); 9] = [
     (HsCine::Kari, "HS-KARI-CINE", 150, 128),
     (HsCine::KagiGari, "HS-KAGI-GARI-CINE", 150, 128),
     (HsCine::KusariAme, "HS-KUSARI-AME-CINE", 150, 128),
+    (HsCine::StripStill, "HS-STRIP-CINE", 240, 0),
+    (HsCine::LookStill, "HS-LOOK-CINE", 240, 60),
+    (HsCine::BkLookStill, "HS-BK-LOOK-CINE", 240, 60),
 ];
 
 impl HsCine {
@@ -52,6 +59,10 @@ impl HsCine {
     /// `:hold`.
     pub fn hold_frame(self) -> i64 {
         ALL.iter().find(|x| x.0 == self).unwrap().3
+    }
+    /// One of hisagi-stills.lisp's held stills (their looks: `duel_look::cine::hisagi_stills`).
+    pub fn is_still(self) -> bool {
+        matches!(self, HsCine::StripStill | HsCine::LookStill | HsCine::BkLookStill)
     }
 }
 
@@ -94,6 +105,7 @@ fn kubi_arc(m: &mut Match, a: Entity, v: Entity, cf: i64) {
 /// The step-mode events of script C at frame CF that touch sim state (its AT forms and its `(when step-p …)` forms, in script order).
 pub fn script(c: HsCine, cf: i64, a: Entity, v: Entity, m: &mut Match) {
     match (c, cf) {
+        (HsCine::StripStill, 0) => super::stills::strip_pose(m, a, v), // HS-STRIP-POSE
         (HsCine::Kosa | HsCine::KusariAme, 0) => cine_place(m, a, v, 7.0), // HS-CINE-STAGE
         (HsCine::Koshu, 0) => {
             cine_place(m, a, v, 0.75);

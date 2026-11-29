@@ -163,6 +163,12 @@ pub enum LookEvent {
     /// k 4: 100 x %PORTRAIT-CAMERA of P at Q with `*behind-yaw*` (the sim's places then; dt 0.016, no snap) and 100 x
     /// %PORTRAIT-DOLLY on the live camera, then the `portrait consing` line.
     PortraitConsing { p: [f32; 3], q: [f32; 3], behind_yaw: f32 },
+    // ---- a kit's debug commands' look half
+    /// `(setf (model-weapon (model e)) weapon)` (a still's pose: WEAPON a weapon of the data).
+    Weapon { e: Entity, weapon: &'static str },
+    /// The look half of kit WHO's debug command CODE (its probes: they pose and draw his model on the live match's state as the
+    /// command left it; `duel_look::kits::probe`).
+    KitProbe { who: crate::components::Character, code: i64 },
     // ---- EMIT
     Emit(Event),
 }

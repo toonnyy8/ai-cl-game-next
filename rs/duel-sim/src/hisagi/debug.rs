@@ -16,6 +16,7 @@ use crate::state::Match;
 pub fn hisagi_debug(m: &mut Match, s: &mut Search, c: i64) {
     let unp = |m: &mut Match| crate::unported!(m, Box::leak(format!("debug {c}").into_boxed_str()));
     match c {
+        c if super::stills::claims(c) => super::stills::stills_debug(m, s, c), // (hisagi-stills.lisp's narrower ranges: stills.rs)
         83000..=83099 => test(m, s, c - 83000),
         83100..=83199 => set_kit_x(m, Form::Base, Some(0.5 + (c - 83100) as f32 / 100.0), None),
         83200..=83299 => set_kit_x(m, Form::Base, None, Some(0.5 + (c - 83200) as f32 / 100.0)),

@@ -732,7 +732,7 @@ fn fighter_auras<'d>(c: &mut Ctx<'_, 'd>, w: &mut AuraWorld<'_, 'd>, kit: &'d Ki
 // ---------------------------------------------------------------- DRAW-FIGHTER
 
 /// Model MI (mutable) and the posed joints of O's model as they stand (none without one).
-fn model_and_joints<'a, 'd>(models: &'a mut [crate::scene::Model<'d>], mi: usize, o: Entity) -> (&'a mut crate::scene::Model<'d>, Option<&'a [crate::rig::Mat4; NJ]>) {
+pub(crate) fn model_and_joints<'a, 'd>(models: &'a mut [crate::scene::Model<'d>], mi: usize, o: Entity) -> (&'a mut crate::scene::Model<'d>, Option<&'a [crate::rig::Mat4; NJ]>) {
     let oi = models.iter().position(|md| md.e == o).filter(|&oi| oi != mi);
     match oi {
         Some(oi) if oi < mi => {

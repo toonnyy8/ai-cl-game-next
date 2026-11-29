@@ -113,6 +113,8 @@ pub struct Match {
     pub unported: Option<&'static str>,
     /// hisagi.lisp `*hs-trace*` (a defvar: no match resets it): his Bankai tick's per-tick `duel trace` line (the §30 debug scenes).
     pub hs_trace: bool,
+    /// hisagi-stills.lisp's defvars (the strip slot and view, the model sheets' shots: no match resets them).
+    pub hs_stills: crate::hisagi::stills::Stills,
     /// `*mc-plan*` (cpu-mcts.lisp; a snapshot root, sim-state.lisp): per side 5 slots (state, best / second action, their values x 1000).
     pub mc_plan: [i64; 10],
     /// `*mc-next*` (a root): per side, the tick before which a deferred search does not run again.
@@ -237,7 +239,7 @@ match_clone!(
     ents, transform, motion, fighter, gauges, pilot, hazard, ics, hss, p1, p2, rng, time, match_tick, flow, timer, winner, slow_acc, cine,
     cine_placed, log_on, log, skip_cines, cine_hold, turbo, cine_placed_e, cine_serial, frame_n, ft, paused, mode, picks, match_seed, cmds, gate,
     gate_results, gate_busy, gate_seed0, gate_seeds, knobs, data, kits, mirror_rim, pending, kikons, soul_breaks, hz_keep, hz_dead, iccs,
-    pacing_log, unported, hs_trace, mc_plan, mc_next, difficulty, gate_difficulty, stubs, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
+    pacing_log, unported, hs_trace, hs_stills, mc_plan, mc_next, difficulty, gate_difficulty, stubs, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
     view_behind, settings, fq_end, looks, scr, binds, thumb,
 );
 
@@ -296,6 +298,7 @@ impl Match {
             pacing_log: false,
             unported: None,
             hs_trace: false,
+            hs_stills: Default::default(),
             stubs: Vec::new(),
             mc_plan: [0; 10],
             mc_next: [0; 2],

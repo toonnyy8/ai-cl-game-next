@@ -73,6 +73,20 @@ impl FrameOut {
             s.clear();
         }
     }
+
+    /// The draws PRE made before this frame's (a debug command's look half: `Scene.pre_out`) as this frame's first ones, right after
+    /// `begin`: the streams and the queue swapped in (no copy, no allocation), this frame's light candidates, the dropped count added.
+    /// The selected lights (`lp` / `lc`) are this frame's own.
+    pub fn adopt(&mut self, pre: &mut FrameOut) {
+        std::mem::swap(&mut self.dq, &mut pre.dq);
+        for (a, b) in [(&mut self.fxa, &mut pre.fxa), (&mut self.fxb, &mut pre.fxb), (&mut self.ui, &mut pre.ui), (&mut self.ft, &mut pre.ft)] {
+            std::mem::swap(a, b);
+        }
+        std::mem::swap(&mut self.hb, &mut pre.hb);
+        std::mem::swap(&mut self.hk, &mut pre.hk);
+        (self.light_cand, self.light_n) = (pre.light_cand, pre.light_n);
+        self.fx_dropped += pre.fx_dropped;
+    }
 }
 
 /// port: render.lisp STREAM-ROOM-P — NVERTS more vertices of STRIDE floats fit a stream of CAP floats now holding LEN (a shape

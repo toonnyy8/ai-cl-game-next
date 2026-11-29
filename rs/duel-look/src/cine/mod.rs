@@ -3,6 +3,7 @@
 //! branch of DUEL-CAMERA, and the kits' scripts (`ken`, `ichigo`). The sim half (the director, the forms that move actors) is
 //! `duel_sim::cine`; it calls `CineLook::forms` right after a frame's sim forms (ruling R9): `Scene` in step mode (CINE-STEP's AT forms;
 //! START-CINE's frame 0 from the queue), `CineDraw` in draw mode (CINE-DRAW's DURING forms, into the frame's arrays).
+pub mod hisagi_stills;
 pub mod ichigo;
 pub mod ken;
 

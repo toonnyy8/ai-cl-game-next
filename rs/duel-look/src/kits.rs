@@ -320,6 +320,7 @@ pub(crate) fn cine_at(sc: &mut Scene, m: &Match, name: CineName, cf: i64, a: Ent
     match name {
         CineName::Ken(k) => sc.ken_at(m, k, cf, a, v),
         CineName::Ichigo(k) => sc.ichigo_at(m, k, cf, a, v),
+        CineName::Hisagi(k) if k.is_still() => sc.hisagi_still_at(m, k, cf, a), // (hisagi-stills.lisp's held stills)
         CineName::Hisagi(_) => {} // (his cinematics' looks: M4a Task 8)
         CineName::SoulBreak | CineName::Intro | CineName::Ko | CineName::Time => unreachable!("a generic cinematic: cine/mod.rs"),
     }
@@ -333,5 +334,15 @@ pub(crate) fn cine_during(sc: &mut Scene, m: &Match, name: CineName, cf: i64, a:
         CineName::Ichigo(k) => sc.ichigo_during(m, k, cf, a, v, out, dt),
         CineName::Hisagi(_) => {} // (his cinematics' looks: M4a Task 8)
         CineName::SoulBreak | CineName::Intro | CineName::Ko | CineName::Time => unreachable!("a generic cinematic: cine/mod.rs"),
+    }
+}
+
+// ---------------------------------------------------------------- the kits' debug probes
+
+/// The look half of kit WHO's debug command CODE (`LookEvent::KitProbe`).
+pub(crate) fn probe(sc: &mut Scene, m: &Match, who: Character, code: i64) {
+    match who {
+        Character::Hisagi => hisagi::probe::probe(sc, m, code),
+        _ => unreachable!("no kit probe of {who:?}"),
     }
 }

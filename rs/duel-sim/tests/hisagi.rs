@@ -1810,10 +1810,15 @@ fn bankai_debug_scenes() {
     let l = run(&mut mm, 83816);
     assert_eq!(l, [format!("duel steal end t {} fs p1 100.0 p2 300.0", mm.match_tick)]);
     assert_eq!(run(&mut mm, 83899), ["duel hisagi: no debug command 83899"]);
-    for c in [83500, 83811, 83901, 83970] { // (83800-83810: Task 5's range scenes, tests/cpu.rs `range_scenes`)
+    for c in [83811, 83970] { // (83800-83810: Task 5's range scenes, tests/cpu.rs `range_scenes`)
         let mut m2 = mm.clone();
         duel_sim::debug::debug_command(&mut m2, &mut duel_sim::cpu::Search::new(), c);
         assert!(m2.unported.is_some(), "{c}: another lane's");
+    }
+    for c in [83500, 83901, 83946, 83980, 83994] { // (hisagi-stills.lisp's: stills.rs, Task 9)
+        let mut m2 = mm.clone();
+        duel_sim::debug::debug_command(&mut m2, &mut duel_sim::cpu::Search::new(), c);
+        assert!(m2.unported.is_none(), "{c}: ported");
     }
 }
 
