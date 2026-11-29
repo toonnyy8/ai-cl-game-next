@@ -31,6 +31,7 @@ pub fn hisagi_debug(m: &mut Match, s: &mut Search, c: i64) {
         }
         83816 => steal_fs_line(m, "end"),
         83900 => probe_line(m, "probe"),
+        83965..=83978 | 83995..=83998 => super::cine_stills::cine_debug(m, s, c), // (HISAGI-CINE-DEBUG: its narrower ranges win)
         83901..=83904 | 83910..=83978 | 83980..=83998 => unp(m), // (hisagi-stills.lisp's stills: looks)
         _ => m.log.push(format!("duel hisagi: no debug command {c}")), // log-msg
     }

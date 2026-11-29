@@ -237,6 +237,8 @@ pub struct HsLook {
     pub g: [f32; 4],
     /// `*hs-orb-v*`, `*hs-cl*`, `*hs-tipv*`, `*hs-car*`, `*hs-car-clip*` (a clip's address, 0 for NIL), `*hs-cz*`, `*hs-wv*`, `*hs-tg*` [0].
     pub orb_v: [f32; 8],
+    /// `*hs-oc*`: the centre of the orb drawn last (either side's; his cinematics' gather and rain read it: Task 8).
+    pub oc: [f32; 3],
     pub cl: [f32; 5],
     pub tipv: [f32; 2],
     pub car: [f32; 10],
@@ -263,6 +265,7 @@ impl HsLook {
             chain_ink: false,
             g: [0.0; 4],
             orb_v: [0.0; 8],
+            oc: [0.0; 3],
             cl: [0.0; 5],
             tipv: [0.0; 2],
             car: [0.0; 10],
@@ -654,7 +657,7 @@ pub fn hisagi_draw(c: &mut Ctx, _shake: Shake, m: &Match, e: Entity, sides: &Sid
     let q = sides.at(m, o).0;
     let jm = md.joints;
     let side = if e == m.p1 { 0 } else { 1 };
-    let w = Wpn { ids: di.ids, tint: md.tint.then_some(di.kn.mirror_tint), toon_y: di.toon_y, weapon_m: &di.kn.weapon_m };
+    let w = Wpn { ids: di.ids, tint: md.tint_rgb(di.kn.mirror_tint), toon_y: di.toon_y, weapon_m: &di.kn.weapon_m };
     let contact_hit = f.contact == Some(Contact::Hit);
     s.ks_set(kn, st.charge);
     s.lk_set(kn, m, e, p, Some(q));
