@@ -1,11 +1,11 @@
 //! port: fighter.lisp — starting a move (START-MOVE, ENTER-MAIN), the `:move` step and its phases (hold, Breaker, Kikon rush, the
 //! core SP's :follow, main), the chains and cancels inside a move (MOVE-COMMANDS, CANCEL-INTO), the ender push and HOHO-RESUME!.
-//! Hook symbols (a move's :on-frame / :tick / :release / :on-land, a kit's :hooks) go through `call_hook`.
+//! A move's :on-frame / :tick / :release / :on-land hooks are resolved at load (`kit::move_hooks`), a kit's :hooks too (`hooks_of`).
 use super::*;
 use crate::cl::{fmt_fixed_f32, max_f32, min_f32};
 use crate::components::{Cls, Queued};
 use crate::core_sim::*;
-use crate::kit::{kit_command_move, kit_next, kit_sa_move, mv_ns_next, mv_sa_move, mv_total, string_link_p};
+use crate::kit::{kit_next, kit_sa_move, move_hooks, mv_ns_next, mv_sa_move, mv_total, string_link_p, Command};
 use crate::look::{Event, LookEvent};
 use crate::math::{fwd_x, fwd_z};
 use crate::rules::{
@@ -13,49 +13,11 @@ use crate::rules::{
     kikon_rush_next_phase, move_end_frame, ray_room, string_chase_speed, track_step,
 };
 
-/// port: FUNCALL of hook symbol NAME on E alone (a move's :on-frame / :tick / :release / :on-land, a kit's :tick / :reset / ...),
-/// resolved through `kit::resolve`. True when the run goes on; an unported hook (Hisagi's / Yamamoto's: M4)
-/// records `unported!(NAME)` and returns false: the caller returns.
-pub fn call_hook(m: &mut Match, e: Entity, name: &'static str) -> bool {
-    match crate::kit::resolve(name) {
-        Some(crate::kit::HookFn::Ken(h)) => crate::ken::call(m, e, h),
-        Some(crate::kit::HookFn::Ichigo(h)) => crate::ichigo::call(m, e, h),
-        Some(crate::kit::HookFn::Look) => true,
-        Some(crate::kit::HookFn::Cine) => unreachable!("{name}: a cinematic, never called"),
-        Some(crate::kit::HookFn::Unported) | None => crate::unported!(m, name, false),
-    }
-}
-
-/// The Ichigo hook symbol NAME names, if it is one (a typed hook's call site dispatches on it).
-pub fn ichigo_hook(name: &str) -> Option<crate::ichigo::Hook> {
-    match crate::kit::resolve(name) {
-        Some(crate::kit::HookFn::Ichigo(h)) => Some(h),
-        _ => None,
-    }
-}
-
-/// The Kenpachi hook symbol NAME names, if it is one (a typed hook's call site dispatches on it).
-pub fn ken_hook(name: &str) -> Option<crate::ken::Hook> {
-    match crate::kit::resolve(name) {
-        Some(crate::kit::HookFn::Ken(h)) => Some(h),
-        _ => None,
-    }
-}
-
-/// port: KIT-HOOK of E's form: the symbol of its KEY hook, if any.
-pub fn kit_hook_sym(m: &Match, e: Entity, key: &str) -> Option<&'static str> {
-    kit_of(m, e).hooks.get(key).map(String::as_str)
-}
-
-/// MV-ON-FRAME: the move's (frame hook) entries.
-fn on_frame(mvd: &'static Move) -> impl Iterator<Item = (i64, &'static str)> {
-    mvd.on_frame.iter().map(|x| (x[0].as_f32().expect("a frame") as i64, x[1].as_str().expect("a hook symbol")))
-}
-
 /// Runs MVD's frame hooks of frame FR on E; false once one is unported.
 fn run_on_frame(m: &mut Match, e: Entity, mvd: &'static Move, fr: i64) -> bool {
-    for (hf, hook) in on_frame(mvd) {
-        if hf == fr && !call_hook(m, e, hook) {
+    for i in 0..move_hooks(m, mvd).on_frame.len() {
+        let (hf, hook) = move_hooks(m, mvd).on_frame[i];
+        if hf == fr && !hook.call(m, e) {
             return false;
         }
     }
@@ -210,8 +172,8 @@ pub fn move_step(m: &mut Match, e: Entity) {
 pub fn hold_phase_step(m: &mut Match, e: Entity, id: MoveId) {
     let mvd = mv(m, id);
     fighter_mut(m, e).hold += 1;
-    if let Some(t) = &mvd.tick
-        && !call_hook(m, e, t)
+    if let Some(t) = move_hooks(m, mvd).tick
+        && !t.call(m, e)
     {
         return;
     }
@@ -221,8 +183,8 @@ pub fn hold_phase_step(m: &mut Match, e: Entity, id: MoveId) {
     if f.mv == Some(id) && f.phase == Some(Phase::Hold) && (f.hold >= hi || (f.hold >= lo && !down)) {
         let f = fighter_mut(m, e);
         f.charge = f.hold;
-        if let Some(r) = &mvd.release
-            && !call_hook(m, e, r)
+        if let Some(r) = move_hooks(m, mvd).release
+            && !r.call(m, e)
         {
             return;
         }
@@ -364,8 +326,8 @@ pub fn main_phase_step(m: &mut Match, e: Entity, id: MoveId) {
     if !run_on_frame(m, e, mvd, sf) {
         return;
     }
-    if let Some(t) = &mvd.tick
-        && !call_hook(m, e, t)
+    if let Some(t) = move_hooks(m, mvd).tick
+        && !t.call(m, e)
     {
         return;
     }
@@ -409,11 +371,9 @@ pub fn push_apart(m: &mut Match, a: Entity, b: Entity, dist: f32, frames: i64) -
 /// port: ENDER-PUSH (combat.lisp calls it): E's J / K string ender ID just hit O: O pushed out of the reach of E's J1 / K1.
 pub fn ender_push(m: &mut Match, e: Entity, o: Entity, id: MoveId) {
     let mvd = mv(m, id);
-    if let Some(h) = kit_hook_sym(m, e, "command") {
-        crate::unported!(m, h) // (KIT-COMMAND-MOVE with E: Hisagi's :command hook, M4)
-    }
+    // (a :command hook's :HOLD: the Lisp's MV-SLIDE of :HOLD would signal an error; no push)
+    let Some(Command::Move(opener)) = kit_command_move_e(m, e, if mvd.kind == "quick" { "q" } else { "f" }) else { return };
     let kit = kit_of(m, e);
-    let Some(opener) = kit_command_move(m.data, kit, if mvd.kind == "quick" { "q" } else { "f" }) else { return };
     let push = crate::kit::ender_push_reach(kit, mvd, opener) + opener.slide + hurt_r(m, o) + m.knobs.ender_push - fighter(m, e).dist;
     if push > 0.0 {
         let (mb, ma) = push_apart(m, e, o, push, m.knobs.ender_push_frames);
@@ -487,18 +447,15 @@ pub fn move_commands(m: &mut Match, e: Entity, id: MoveId, sf: i64) -> bool {
         return false;
     }
     let n = kit_next(m.data, kit, name, queued_cmd(q)).expect("a latched link");
-    if let Some(h) = kit_hook_sym(m, e, "link-move") {
-        crate::unported!(m, h, false) // (a kit's :link-move: Hisagi's gathered J, M4)
-    }
-    if let Some(h) = kit_hook_sym(m, e, "link-ok") {
-        let ok = match ken_hook(h) {
-            Some(crate::ken::Hook::LinkOk) => crate::ken::hooks::link_ok(m, e, n),
-            _ => crate::unported!(m, h, false),
-        };
-        if !ok {
-            fighter_mut(m, e).queued = None; // the kit refuses this link: it ends
-            return false;
-        }
+    let n = match hooks_of(m, e).link_move {
+        Some(h) => h(m, e, n), // (a kit's :link-move may swap the link: Hisagi's gathered J)
+        None => n,
+    };
+    if let Some(h) = hooks_of(m, e).link_ok
+        && !h(m, e, n)
+    {
+        fighter_mut(m, e).queued = None; // the kit refuses this link: it ends
+        return false;
     }
     let next = id_of(m, n);
     start_move(m, e, next, Some(if q == Queued::Q { Button::Quick } else { Button::Flash }));

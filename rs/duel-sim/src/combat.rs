@@ -2,8 +2,8 @@
 //! hazard's hits, then APPLY them all in collection order: a trade is a trade; then the souls they broke, handed to round.rs),
 //! APPLY-HIT (the triangle, damage, reactions, chip, gauges, hitstop; the Kikon rush's strike; the parry), DEAL-DAMAGE, the step's three
 //! hit queues (`Match.pending`, `.kikons`, `.soul_breaks`, fixed capacity), a delayed hit (DELAY-HIT), Nozarashi's cuts, the
-//! perfect-Hoho test (PERFECT-NOW-P). EMITs are looks (`// look:`). A hook of the fighter alone goes through `call_hook`, a value
-//! hook dispatches at its site (`ken_hook`).
+//! perfect-Hoho test (PERFECT-NOW-P). EMITs are looks (`// look:`). A kit's hook is its table's field (`hooks_of`), a move's resolved
+//! at load (`kit::move_hooks`).
 use crate::components::{Contact, HazardKind, HitWin, HzData, KikonUndo, MoveId, Phase, State, Sym};
 use crate::core::Verdict;
 use crate::core_sim::{
@@ -13,12 +13,14 @@ use crate::core_sim::{
 use crate::ecs::Entity;
 use crate::look::Event;
 use crate::fighter::{
-    breaker_phase, call_hook, defender_state, ender_push, fighter, fighter_mut, gauges_red_p, id_of, ken_hook, kit_hook_sym, kit_of, mv,
+    breaker_phase, defender_state, ender_push, fighter, fighter_mut, gauges_red_p, hooks_of, id_of, kit_command_move_e, kit_of, mv,
     passive_p, pos_of, respect, set_blockstun, set_reaction, set_slide, side_name, yaw_of,
 };
-use crate::gauges::{bind_hook, bind_of, drain_guard, gain_gauges, siphon_of, sp_atk_hit, sub_of};
+use crate::gauges::{bind_of, drain_guard, gain_gauges, siphon_of, sp_atk_hit, sub_of};
 use crate::hazards::{body_of, collect_hazard_hits, hazard_connected, hazard_threat_p, spawn_hazard, HzArgs};
-use crate::kit::{kit_atk_mods, kit_class, kit_def_mods, kit_next, mv_total, sp_move_p, stun_tolerance_of, window_touches_p};
+use crate::kit::{
+    kit_atk_mods, kit_class, kit_def_mods, kit_next, move_hooks, mv_total, sp_move_p, stun_tolerance_of, window_touches_p, Command, HitCx,
+};
 use crate::rules::{
     blockstun, chip_damage, combo_step, contact_of, first_land_p, hit_damage, hit_px, hitstun, in_front_p, kikon_follow_stun,
     kikon_follow_unguardable_p, kikon_outcome, perfect_hoho_p, ranged_hit_p, ranged_ward_p, resolve_contact, soul_break_p,
@@ -303,18 +305,21 @@ pub fn delay_hit_hook(m: &mut Match, h: Entity) -> bool {
 }
 
 /// port: DEAL-DAMAGE: DEF loses DMG Reishi (ATT dealt it); N the hit's combo index (both sides' gains, GAIN-GAUGES). Reishi at 0 is a Soul
-/// Break, queued for the end of the step: true then. In a bind the loss is grey (Hisagi's, M4: no binder before it).
+/// Break, queued for the end of the step: true then. In a bind the loss is grey and the binder's :bind-damage drains its pool.
 pub fn deal_damage(m: &mut Match, att: Entity, def: Entity, dmg: i64, n: i64) -> bool {
     let bd = bind_of(m, def);
-    let h = bind_hook(m, bd, "bind-damage");
+    let h = bd.and_then(|b| hooks_of(m, b).bind_damage);
     let gd = m.gauges.get_mut(def).expect("gauges");
     gd.reishi = Num::I(0).max(gd.reishi - dmg);
     m.gauges.get_mut(att).expect("gauges").dealt += dmg;
     if bd.is_some() {
         m.gauges.get_mut(att).unwrap().grey += dmg;
     }
-    if let Some(h) = h {
-        crate::unported!(m, h, false) // (a binder's :bind-damage: Hisagi's, M4)
+    if let (Some(h), Some(b)) = (h, bd) {
+        h(m, b, att, def, dmg);
+        if m.unported.is_some() {
+            return false;
+        }
     }
     fighter_mut(m, def).combo_dmg += dmg;
     gain_gauges(m, att, dmg, 0, n);
@@ -433,13 +438,11 @@ pub fn apply_hit(m: &mut Match, att: Entity, def: Entity, hwr: HwRef, sx: f32, s
         let fa = fighter(m, att);
         let charge = core_charge_mult(fa, mvd, own, hazard.is_some());
         let sub = sub_of(m, att);
-        let x = match kit_hook_sym(m, att, "dmg-mult") {
+        let x = match hooks_of(m, att).dmg_mult {
+            Some(h) => h(m, &HitCx { e: att, other: def, res: None, hw, mv: mvd, hazard, ranged }, d2), // (a kit's distance x)
             None => 1.0,
-            Some(h) => match ken_hook(h) {
-                Some(crate::ken::Hook::DmgMult) => crate::ken::hooks::dmg_mult(m, att, hw.dmg, mvd, hazard.is_some()),
-                _ => crate::unported!(m, h, None), // (Hisagi's tip, M4)
-            },
         };
+        bail!();
         let fa = fighter(m, att);
         let sps = match hazard {
             Some(h) => m.hazard_of(h).unwrap().sp_scale,
@@ -519,13 +522,8 @@ pub fn apply_hit(m: &mut Match, att: Entity, def: Entity, hwr: HwRef, sx: f32, s
                     Some(h) => m.hazard_of(h).unwrap().sp,
                     None => mvd.is_some_and(|x| sp_move_p(m.data, kit_of(m, att), x)),
                 }
-                || match kit_hook_sym(m, att, "unscaled") {
-                    Some(h) => {
-                        call_hook(m, att, h); // (Hisagi's tip, M4; its port must use the value it returns)
-                        return None;
-                    }
-                    None => false,
-                };
+                || hooks_of(m, att).unscaled.is_some_and(|h| h(m, att));
+            bail!();
             let idx = (hits - combo_from).max(1);
             let orange = m.gauges.get(att).unwrap().burst == Some(crate::components::Burst::Orange);
             let d = hit_damage(&m.knobs, base, atk, dmods, if unscaled { 1 } else { idx }, !flat && counter, orange);
@@ -681,13 +679,11 @@ pub fn apply_hit(m: &mut Match, att: Entity, def: Entity, hwr: HwRef, sx: f32, s
             let (st, sl) = (m.knobs.parry_stun, m.knobs.parry_slide);
             set_reaction(m, att, Some(Phase::Stagger), st, p[0], p[2], sl);
             fighter_mut(m, att).armor_left = 0;
-            if let Some(h) = kit_hook_sym(m, def, "parried")
+            if let Some(h) = hooks_of(m, def).parried
                 && siphon_of(m, def).is_none()
             {
-                match crate::fighter::ichigo_hook(h) {
-                    Some(crate::ichigo::Hook::Catch) => crate::ichigo::hooks::catch(m, def, att), // its own catch: KESSA's
-                    _ => crate::unported!(m, h, None),
-                }
+                h(m, def, att); // its own catch (KESSA's)
+                bail!();
             }
             m.emit(Event::Parried { att, def, x, y, z }); // look: emit :parried
             let c = fighter(m, def).mv.and_then(|id| kit_next(m.data, kit_of(m, def), &mv(m, id).name, "land"));
@@ -759,26 +755,22 @@ pub fn apply_hit(m: &mut Match, att: Entity, def: Entity, hwr: HwRef, sx: f32, s
         }
     }
     bail!();
-    for (e, o, key) in [(att, def, "hit"), (def, att, "struck")] {
-        // a character's own hit rules (KEN-HIT; ICHIGO-HIT / -STRUCK)
-        if let Some(h) = kit_hook_sym(m, e, key) {
-            use crate::kit::HookFn::{Ichigo, Ken};
-            match crate::kit::resolve(h) {
-                Some(Ken(crate::ken::Hook::Hit)) if key == "hit" => crate::ken::hooks::hit(m, e, o, r, mvd, hazard.is_some()),
-                Some(Ichigo(crate::ichigo::Hook::Hit)) if key == "hit" => crate::ichigo::hooks::hit(m, e, o, r, hazard),
-                Some(Ichigo(crate::ichigo::Hook::Struck)) if key == "struck" => crate::ichigo::hooks::struck(m, e, o, r),
-                _ => crate::unported!(m, h, None),
-            }
-            bail!();
-        }
+    // a character's own hit rules: the attacker's :hit, then the defender's :struck
+    if let Some(h) = hooks_of(m, att).hit {
+        h(m, &HitCx { e: att, other: def, res: Some(r), hw, mv: mvd, hazard, ranged });
+        bail!();
+    }
+    if let Some(h) = hooks_of(m, def).struck {
+        h(m, &HitCx { e: def, other: att, res: Some(r), hw, mv: mvd, hazard, ranged });
+        bail!();
     }
     if matches!(r, Res::Hit | Res::Counter) {
         core_break(m, att, def); // a real hit in an exchange after a cancel: the breakthrough (DUEL_SP §6)
     }
     if first
         && m.cine.is_none()
-        && let Some(h) = mvd.and_then(|x| x.on_land.as_deref())
-        && !call_hook(m, att, h)
+        && let Some(h) = mvd.and_then(|x| move_hooks(m, x).on_land)
+        && !h.call(m, att)
     {
         return None;
     }
@@ -788,14 +780,9 @@ pub fn apply_hit(m: &mut Match, att: Entity, def: Entity, hwr: HwRef, sx: f32, s
 /// port: kit.lisp STRING-OPENER-P with E: MVD a J / K string's opener in E's kit (the :q / :f command's move, E's :command hook
 /// consulted) that takes the generic close-in, not :no-close.
 fn string_opener_p(m: &mut Match, e: Entity, mvd: &Move) -> bool {
-    if !(matches!(mvd.kind.as_str(), "quick" | "flash") && !has_flag(mvd, "no-close")) {
-        return false;
-    }
-    if let Some(h) = kit_hook_sym(m, e, "command") {
-        call_hook(m, e, h); // (KIT-COMMAND-MOVE with E: Hisagi's :command hook, M4; its port must use the move it returns)
-        return false;
-    }
-    crate::kit::string_opener_p(m.data, kit_of(m, e), mvd)
+    matches!(mvd.kind.as_str(), "quick" | "flash")
+        && !has_flag(mvd, "no-close")
+        && matches!(kit_command_move_e(m, e, if mvd.kind == "quick" { "q" } else { "f" }), Some(Command::Move(c)) if c.id == mvd.id)
 }
 
 // ---------------------------------------------------------------- the system
@@ -826,14 +813,14 @@ pub fn collect_melee(m: &mut Match, e: Entity) {
         if !((w.from as i64) <= sf && sf < w.to as i64 && (f.hits >> i) & 1 == 0) {
             continue;
         }
-        if w.min.is_some()
-            && let Some(h) = kit_hook_sym(m, e, "min-reach")
-        {
-            call_hook(m, e, h); // (Hisagi's cancel unlock, M4; its port must use the reach it returns)
-            return;
-        }
-        let far = w.min.is_none_or(|mn| f.follow || crate::math::hypot(q[0] - p[0], q[2] - p[2]) >= mn);
-        let touches = far && window_touches_p(m, w, e, p[0], p[1], p[2], fx, fz, q[0], q[1], q[2], tr, th);
+        // (a :min-reach dead zone, not a Kikon's follow-up strike; his kit's :min-reach hook may lift it: Hisagi's cancel unlock)
+        let mn = match (w.min, hooks_of(m, e).min_reach) {
+            (Some(mn), Some(h)) => h(m, e, mn),
+            (mn, _) => mn,
+        };
+        let follow = fighter(m, e).follow;
+        let far = mn.is_none_or(|mn| follow || crate::math::hypot(q[0] - p[0], q[2] - p[2]) >= mn);
+        let touches = far && window_touches_p(m, mvd, i, e, p[0], p[1], p[2], fx, fz, q[0], q[1], q[2], tr, th);
         if m.unported.is_some() {
             return;
         }
@@ -989,10 +976,11 @@ pub fn perfect_now_p(m: &mut Match, e: Entity) -> bool {
     let yaw = yaw_of(m, o);
     if let Some(id) = fo.mv.filter(|_| fo.state == State::Move && fo.phase == Some(Phase::Main)) {
         let (sf, inf) = (fo.sf, m.knobs.perfect_inflate);
-        for w in mv(m, id).hits.iter() {
+        let mvd = mv(m, id);
+        for (i, w) in mvd.hits.iter().enumerate() {
             let hit = if w.seg.is_some() {
                 threat_window_p(&m.knobs, sf, w.from as i64, w.to as i64)
-                    && window_touches_p(m, w, o, 0.0, 0.0, 0.0, 0.0, 0.0, p[0], p[1], p[2], tr + inf, th + inf)
+                    && window_touches_p(m, mvd, i, o, 0.0, 0.0, 0.0, 0.0, 0.0, p[0], p[1], p[2], tr + inf, th + inf)
             } else {
                 let (fx, fz) = (crate::math::fwd_x(yaw), crate::math::fwd_z(yaw));
                 perfect_hoho_p(&m.knobs, sf, w.from as i64, w.to as i64, &w.vols, q[0], q[1], q[2], fx, fz, p[0], p[1], p[2], tr, th)

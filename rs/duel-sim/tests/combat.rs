@@ -147,14 +147,14 @@ fn delay_hit_hazard_as_traced() {
 }
 
 /// HIT-SYSTEM end to end on a hit no trace finishes before Tasks 11-12 (every kit's hit calls a hook: here Kenpachi's :armor /
-/// :dmg-mult are taken out of a copy of the data): J1's window collected, judged :hit, APPLY-HIT's damage (HIT-DAMAGE of the kit's
+/// :dmg-mult are taken out of his base form's table): J1's window collected, judged :hit, APPLY-HIT's damage (HIT-DAMAGE of the kit's
 /// mods), the flinch, the gauges, the SP hit gain, the hitstop, the window's bit, the opener's pull, the log lines in order.
 #[test]
 fn hit_system_lands_a_j1() {
-    let mut d = Data::embedded();
-    d.kits.kits.get_mut("kenpachi").unwrap().get_mut("base").unwrap().hooks.clear();
-    let d: &'static Data = Box::leak(Box::new(d));
+    let d: &'static Data = Box::leak(Box::new(Data::embedded()));
     let mut m = Match::new(d);
+    // (his base form's table emptied: a registered kit's data must match its table, so the swap is on the match's)
+    std::sync::Arc::make_mut(&mut m.kits).row_mut(Character::Kenpachi, duel_sim::components::Form::Base).unwrap().hooks = duel_sim::kit::Hooks::NONE;
     m.picks = [Character::Kenpachi, Character::Kenpachi];
     duel_sim::flow::spawn_pair(&mut m, true, true);
     m.log_on = true;
@@ -199,10 +199,10 @@ fn destroyed_hazard_still_hits() {
     use duel_sim::combat::{apply_hit, HitKeys};
     use duel_sim::components::{Few, HazardKind, HitWin, HzData, Sym};
     use duel_sim::hazards::{collect_hazard_hits, hazard_connected, spawn_hazard, spawn_look, HzArgs};
-    let mut d = Data::embedded();
-    d.kits.kits.get_mut("kenpachi").unwrap().get_mut("base").unwrap().hooks.clear();
-    let d: &'static Data = Box::leak(Box::new(d));
+    let d: &'static Data = Box::leak(Box::new(Data::embedded()));
     let mut m = Match::new(d);
+    // (his base form's table emptied: a registered kit's data must match its table, so the swap is on the match's)
+    std::sync::Arc::make_mut(&mut m.kits).row_mut(Character::Kenpachi, duel_sim::components::Form::Base).unwrap().hooks = duel_sim::kit::Hooks::NONE;
     m.picks = [Character::Kenpachi, Character::Kenpachi];
     duel_sim::flow::spawn_pair(&mut m, true, true);
     m.log_on = true;

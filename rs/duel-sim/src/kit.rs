@@ -114,32 +114,12 @@ pub fn mv_ns_next<'d>(data: &'d Data, kit: &Kit, mv: &Move) -> Option<&'d Move> 
     kit_move(data, kit, mv.params.ns_next.as_deref()?)
 }
 
-// port: kit.lisp WINDOW-TOUCHES-P (ATT: the attacker, for a :seg-fn window's capsule)
-#[allow(clippy::too_many_arguments)]
-pub fn window_touches_p(
-    m: &mut crate::state::Match, w: &'static duel_data::HitWin, _att: crate::ecs::Entity, ax: f32, ay: f32, az: f32, fx: f32,
-    fz: f32, tx: f32, ty: f32, tz: f32, tr: f32, th: f32,
-) -> bool {
-    if let Some(seg) = &w.seg {
-        crate::unported!(m, seg.as_str(), false); // (a :seg-fn: Hisagi's, M4)
-    }
-    w.vols.iter().any(|v| crate::hitvol::vol_hit_p(v, ax, ay, az, fx, fz, tx, ty, tz, tr, th, 0.0))
-}
-
-// port: kit.lisp SEG-GAP (NIL = None: no window of MV has a :seg-fn, every Kenpachi / Ichigo move)
-pub fn seg_gap(m: &mut crate::state::Match, mv: &'static Move, _att: crate::ecs::Entity, _tx: f32, _tz: f32) -> Option<f32> {
-    if let Some(seg) = mv.hits.iter().find_map(|w| w.seg.as_ref()) {
-        crate::unported!(m, seg.as_str(), None); // (a :seg-fn: Hisagi's, M4)
-    }
-    None
-}
-
 // port: kit.lisp FIND-KIT (an unknown kit is the Lisp's ERROR: a panic naming it)
 pub fn find_kit<'d>(data: &'d Data, character: &str, form: &str) -> &'d Kit {
     data.kits.kits.get(character).and_then(|f| f.get(form)).unwrap_or_else(|| panic!("unknown kit {character} {form}"))
 }
 
-// port: kit.lisp KIT-COMMAND-MOVE (without E: the :command hook is Hisagi's, M4; the form's :commands entry)
+// port: kit.lisp KIT-COMMAND-MOVE without E: the form's :commands entry (with E, its :command hook first: `fighter::kit_command_move_e`)
 pub fn kit_command_move<'d>(data: &'d Data, kit: &Kit, command: &str) -> Option<&'d Move> {
     kit_move(data, kit, kit.commands.get(command)?.as_deref()?)
 }
@@ -187,7 +167,7 @@ pub fn string_latch<'a>(data: &Data, kit: &Kit, move_name: &str, command: &'a st
     if kit_next(data, kit, move_name, command).is_some() { Some(command) } else { queued }
 }
 
-// port: kit.lisp STRING-OPENER-P (without E, as KIT-COMMAND-MOVE)
+// port: kit.lisp STRING-OPENER-P without E, as KIT-COMMAND-MOVE
 pub fn string_opener_p(data: &Data, kit: &Kit, mv: &Move) -> bool {
     matches!(mv.kind.as_str(), "quick" | "flash")
         && !mv.flags.iter().any(|f| f == "no-close")
@@ -261,92 +241,399 @@ pub fn core_segment_sas(data: &Data, core: &duel_data::Core) -> Vec<String> {
     core.ns.iter().flat_map(|n| core_segments(data, n)).filter_map(|m| find_move(data, &m).and_then(|x| x.params.sa.clone())).collect()
 }
 
-// ---------------------------------------------------------------- hooks (KIT-HOOK)
+// ---------------------------------------------------------------- hooks (KIT-HOOK): one typed table per kit, registered here
 
-/// The hook points of a kit's `:hooks` plist (every key the data uses).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum HookKey {
-    Armor, ArmoredFx, AsPick, Cancel, Clash, Command, Deck, DmgMult, Draw, Hash, Hit, HitFx, HudTag, KikonN, KikonWorth,
-    LinkMove, LinkOk, Lv, MinReach, Ok, P, Parried, Planted, Pose, Reset, SoulBreakCine, SpGainMult, StepDist, Struck, Threat,
-    Tick, Unscaled, VictimLook,
+use crate::cine::CineName;
+use crate::components::{Character, Cls, MoveId};
+use crate::ecs::Entity;
+use crate::rules::Res;
+use crate::state::Match;
+
+/// APPLY-HIT's hook arguments (e other res hw mv hazard ranged): E is the fighter whose kit's hook runs (the attacker for :hit and
+/// :dmg-mult, the defender for :struck), OTHER the other one. RES is None for :dmg-mult (not one of its arguments: APPLY-HIT calls it
+/// before the result is final).
+#[derive(Clone, Copy, Debug)]
+pub struct HitCx {
+    pub e: Entity,
+    pub other: Entity,
+    pub res: Option<Res>,
+    pub hw: crate::combat::Hw,
+    pub mv: Option<&'static Move>,
+    pub hazard: Option<Entity>,
+    pub ranged: bool,
 }
 
-const HOOK_NAMES: [(&str, HookKey); 33] = {
-    use HookKey::*;
-    [
-        ("armor", Armor), ("armored-fx", ArmoredFx), ("as-pick", AsPick), ("cancel", Cancel), ("clash", Clash),
-        ("command", Command), ("deck", Deck), ("dmg-mult", DmgMult), ("draw", Draw), ("hash", Hash), ("hit", Hit),
-        ("hit-fx", HitFx), ("hud-tag", HudTag), ("kikon-n", KikonN), ("kikon-worth", KikonWorth), ("link-move", LinkMove),
-        ("link-ok", LinkOk), ("lv", Lv), ("min-reach", MinReach), ("ok", Ok), ("p", P), ("parried", Parried), ("planted", Planted),
-        ("pose", Pose), ("reset", Reset), ("soul-break-cine", SoulBreakCine), ("sp-gain-mult", SpGainMult),
-        ("step-dist", StepDist), ("struck", Struck), ("threat", Threat), ("tick", Tick), ("unscaled", Unscaled),
-        ("victim-look", VictimLook),
-    ]
-};
+/// What a kit's :command hook answers (KIT-COMMAND-MOVE with E): NIL, the form's :commands entry; a MOVE; :HOLD, nothing starts and
+/// the press stays buffered.
+#[derive(Clone, Copy, Debug)]
+pub enum Command {
+    Entry,
+    Move(&'static Move),
+    Hold,
+}
 
-impl HookKey {
-    pub fn from_name(s: &str) -> Option<HookKey> {
-        HOOK_NAMES.iter().find(|(n, _)| n.eq_ignore_ascii_case(s)).map(|&(_, k)| k)
+/// The symbol KEY names in E's form's :hooks (what a stub reports), else KEY.
+fn sym_of(m: &Match, e: Entity, key: &'static str) -> &'static str {
+    crate::fighter::kit_of(m, e).hooks.get(key).map_or(key, String::as_str)
+}
+
+/// The stub of hook KEY of a kit not registered yet (Hisagi until Task 3, Yamamoto until M4b): `unported!` with the symbol the data
+/// names (M1's replay mechanism: the replay stops there), answering V, the generic value, so the rest of the step runs harmlessly.
+fn unp<T>(m: &mut Match, e: Entity, key: &'static str, v: T) -> T {
+    let s = sym_of(m, e, key);
+    crate::unported!(m, s, v)
+}
+
+macro_rules! hook_table {
+    ($($(#[doc = $doc:literal])* $field:ident $key:literal: $ty:ty = stub $stub:expr, generic $gen:expr;)*) => {
+        /// port: kit.lisp KIT-HOOK, resolved at load — a kit's hook table: one `Option<fn>` per sim hook point of a defkit's :hooks
+        /// (kit.lisp 616-651). None runs the generic rule, exactly as KIT-HOOK's NIL. One per (character, form) in `fighter::KitRow`.
+        #[derive(Clone, Copy)]
+        pub struct Hooks {
+            $($(#[doc = $doc])* pub $field: Option<$ty>,)*
+        }
+        impl Hooks {
+            /// No hook: every point runs the generic rule.
+            pub const NONE: Hooks = Hooks { $($field: None,)* };
+            /// Every field's data key (the Lisp keyword's name), in field order.
+            pub const KEYS: &'static [&'static str] = &[$($key),*];
+            /// Is KEY's field set? None: KEY is no sim hook point.
+            pub fn is_set(&self, key: &str) -> Option<bool> {
+                match key {
+                    $($key => Some(self.$field.is_some()),)*
+                    _ => None,
+                }
+            }
+            /// KEY's field set to its point's stub (`unp`); false when KEY is no sim hook point.
+            fn set_stub(&mut self, key: &str) -> bool {
+                match key {
+                    $($key => {
+                        self.$field = Some($stub);
+                        true
+                    })*
+                    _ => false,
+                }
+            }
+            /// A table holding only KEY's stub (the test of review focus 3 proves each site reaches its hook). Panics on a key no point has.
+            pub fn stubbed(key: &str) -> Hooks {
+                let mut h = Hooks::NONE;
+                assert!(h.set_stub(key), "no hook point {key}");
+                h
+            }
+            /// A table holding only KEY, as a hook that answers the generic rule (KIT-HOOK's NIL branch written as a function; the
+            /// test of review focus 3 runs each site with it and without). Panics on a key no point has.
+            pub fn generic(key: &str) -> Hooks {
+                match key {
+                    $($key => Hooks { $field: Some($gen), ..Hooks::NONE },)*
+                    _ => panic!("no hook point {key}"),
+                }
+            }
+        }
+    };
+}
+
+hook_table! {
+    /// (e) every sim step, after the hits (GAUGE-SYSTEM).
+    tick "tick": fn(&mut Match, Entity) = stub |m, e| {
+        // (the replay's stubbed mode skips a form's :tick by its symbol: flow::stub_tick, docs/bevy/M1_NOTES.md §3)
+        if !crate::flow::stub_tick(m, e, sym_of(m, e, "tick")) {
+            unp(m, e, "tick", ())
+        }
+    }, generic |_, _| {};
+    /// (e) a Kikon / Soul Break reset put him back (RESET-ROUND).
+    reset "reset": fn(&mut Match, Entity) = stub |m, e| unp(m, e, "reset", ()), generic |_, _| {};
+    /// the end of APPLY-HIT, the attacker's kit.
+    hit "hit": fn(&mut Match, &HitCx) = stub |m, cx| unp(m, cx.e, "hit", ()), generic |_, _| {};
+    /// the end of APPLY-HIT, the defender's kit.
+    struck "struck": fn(&mut Match, &HitCx) = stub |m, cx| unp(m, cx.e, "struck", ()), generic |_, _| {};
+    /// (att def hw mv hazard d2) -> x: a hit's damage factor (APPLY-HIT; D2 the squared distance).
+    dmg_mult "dmg-mult": fn(&mut Match, &HitCx, f32) -> f32 = stub |m, cx, _| unp(m, cx.e, "dmg-mult", 1.0), generic |_, _, _| 1.0;
+    /// (def att) a catch by the form's parry (APPLY-HIT).
+    parried "parried": fn(&mut Match, Entity, Entity) = stub |m, e, _| unp(m, e, "parried", ()), generic |_, _, _| {};
+    /// (e other) a clash, once a step for the pair (CORE-CLASH!).
+    clash "clash": fn(&mut Match, Entity, Entity) = stub |m, e, _| unp(m, e, "clash", ()), generic |_, _, _| {};
+    /// (att) true: his hit skips the combo scaling (APPLY-HIT).
+    unscaled "unscaled": fn(&mut Match, Entity) -> bool = stub |m, e| unp(m, e, "unscaled", false), generic |_, _| false;
+    /// (e f mv) true: DEFENDER-STATE reports :armor while E is in MV (OWN-ARMOR-P).
+    armor "armor": fn(&mut Match, Entity, &'static Move) -> bool = stub |m, e, _| unp(m, e, "armor", false), generic |_, _, _| false;
+    /// (e cmd combo) may the kit command start (KIT-COMMAND-OK-P; REFUSED-CUE).
+    ok "ok": fn(&mut Match, Entity, &str, Option<MoveId>) -> bool = stub |m, e, _, _| unp(m, e, "ok", true), generic |_, _, _, _| true;
+    /// (e next) NIL: the kit refuses that latched link, the string ends (MOVE-COMMANDS).
+    link_ok "link-ok": fn(&mut Match, Entity, &'static Move) -> bool = stub |m, e, _| unp(m, e, "link-ok", true), generic |_, _, _| true;
+    /// (e free) P when the awakening does not take it: T, the press taken (TRY-COMMAND).
+    p "p": fn(&mut Match, Entity, bool) -> bool = stub |m, e, _| unp(m, e, "p", false), generic |_, _, _| false;
+    /// (e cmd) the move a neutral command starts (KIT-COMMAND-MOVE with E).
+    command "command": fn(&mut Match, Entity, &str) -> Command = stub |m, e, _| unp(m, e, "command", Command::Entry),
+        generic |_, _, _| Command::Entry;
+    /// (e next) the move a latched J / K link starts instead of NEXT (MOVE-COMMANDS).
+    link_move "link-move": fn(&mut Match, Entity, &'static Move) -> &'static Move = stub |m, e, n| unp(m, e, "link-move", n),
+        generic |_, _, n| n;
+    /// (e f to st len) a Step's distance (START-STEP).
+    step_dist "step-dist": fn(&mut Match, Entity, f32, f32, f32) -> f32 = stub |m, e, _, _, len| unp(m, e, "step-dist", len),
+        generic |_, _, _, _, len| len;
+    /// (att) x his flash-step gain on a hit (SP-ATK-HIT!).
+    sp_gain_mult "sp-gain-mult": fn(&mut Match, Entity) -> f32 = stub |m, e| unp(m, e, "sp-gain-mult", 1.0), generic |_, _| 1.0;
+    /// (e m) the dead zone, M or NIL, of his window whose :min-reach is M, now (COLLECT-MELEE, the CPU's MV-MIN-REACH).
+    min_reach "min-reach": fn(&mut Match, Entity, f32) -> Option<f32> = stub |m, e, mn| unp(m, e, "min-reach", Some(mn)),
+        generic |_, _, mn| Some(mn);
+    /// (e f n) the move the AS press N starts and the pointer it writes (CORE-AS-START!).
+    as_pick "as-pick": fn(&mut Match, Entity, i64) -> Option<(MoveId, Option<i64>)> = stub |m, e, _| unp(m, e, "as-pick", None),
+        generic |_, _, _| None;
+    /// (e) his level cap (CORE-SNAP-LV!).
+    lv "lv": fn(&mut Match, Entity) -> i64 = stub |m, e| unp(m, e, "lv", 99), generic |_, _| 99;
+    /// (e) the Konpaku his Kikon would take now (KIKON-WORTH).
+    kikon_worth "kikon-worth": fn(&mut Match, Entity) -> i64 = stub |m, e| {
+        let v = crate::fighter::kit_of(m, e).kikon_konpaku as i64;
+        unp(m, e, "kikon-worth", v)
+    }, generic |m, e| crate::fighter::kit_of(m, e).kikon_konpaku as i64;
+    /// (att n) -> n the Konpaku a core Kikon takes (CORE-SET-KIKON-N!).
+    kikon_n "kikon-n": fn(&mut Match, Entity, i64) -> i64 = stub |m, e, n| unp(m, e, "kikon-n", n), generic |_, _, n| n;
+    /// (e other mv hz) his move or hazard took part in a triangle cancel (CORE-CANCEL-HOOK!).
+    cancel "cancel": fn(&mut Match, Entity, Entity, Option<MoveId>, Option<Entity>) = stub |m, e, _, _, _| unp(m, e, "cancel", ()),
+        generic |_, _, _, _, _| {};
+    /// (def lost left) a Kikon / Soul Break settled on him (SETTLE-KONPAKU).
+    settled "settled": fn(&mut Match, Entity, i64, i64) = stub |m, e, _, _| unp(m, e, "settled", ()), generic |_, _, _, _| {};
+    /// (e o slack) the frames and class of his soonest classed hit no window of his move shows (PRACTICE's dummy: M5, no site yet).
+    threat "threat": fn(&mut Match, Entity, Entity, f32) -> Option<(i64, Cls)> = stub |m, e, _, _| unp(m, e, "threat", None),
+        generic |_, _, _, _| None;
+    /// (o e) read off the opponent's kit at every gain of E: true, O takes it (SIPHON-OF). A stub can't stop a read-only call: it panics
+    /// (no unregistered kit's data names one).
+    siphon "siphon": fn(&Match, Entity, Entity) -> bool = stub |m, o, _| {
+        panic!("{}: a :siphon hook of a kit not registered", sym_of(m, o, "siphon"))
+    }, generic |_, _, _| false;
+    /// (e) his part of the state-hash line (STATE-HASH-LINE: Task 4 calls it). The stub writes nothing, as the H line does today.
+    hash "hash": fn(&Match, Entity, &mut String) = stub |_, _, _| {}, generic |_, _, _| {};
+    /// (x) true while X binds (BIND-OF). A stub panics, as :siphon's.
+    bind "bind": fn(&Match, Entity) -> bool = stub |m, x| panic!("{}: a :bind hook of a kit not registered", sym_of(m, x, "bind")),
+        generic |_, _| false;
+    /// (b att def dmg) ATT dealt DMG inside the bind (DEAL-DAMAGE).
+    bind_damage "bind-damage": fn(&mut Match, Entity, Entity, Entity, i64) = stub |m, b, _, _, _| unp(m, b, "bind-damage", ()),
+        generic |_, _, _, _, _| {};
+    /// (b e n) E was healed N for real (HEAL!).
+    bind_heal "bind-heal": fn(&mut Match, Entity, Entity, i64) = stub |m, b, _, _| unp(m, b, "bind-heal", ()), generic |_, _, _, _| {};
+    /// (b phase) the bind's fixed points of the step, PHASE "release" / "hits" (BIND-STEP!).
+    bind_step "bind-step": fn(&mut Match, Entity, &'static str) = stub |m, b, _| unp(m, b, "bind-step", ()), generic |_, _, _| {};
+    /// (b) time-up inside the bind (BIND-RESOLVE!).
+    bind_resolve "bind-resolve": fn(&mut Match, Entity) = stub |m, b| unp(m, b, "bind-resolve", ()), generic |_, _| {};
+    /// (b e) E's Reishi and Konpaku at the bind's start (BIND-SNAPSHOT-OF).
+    bind_snapshot "bind-snapshot": fn(&mut Match, Entity, Entity) -> Option<(i64, i64)> = stub |m, b, _| unp(m, b, "bind-snapshot", None),
+        generic |_, _, _| None;
+}
+
+/// A move's hook (MV-ON-FRAME's, :tick, :release, :on-land) or a form's :enter-hook / :exit-hook: FUNCALL on fighter E alone.
+pub type MoveHook = fn(&mut Match, Entity);
+/// A hit window's :seg-fn: ATT's capsule this frame, (sx sy sz bx by bz r).
+pub type SegFn = fn(&mut Match, Entity) -> [f32; 7];
+
+/// A hazard hook's :touches: does hazard H's volume touch the hurt cylinder at (TX TY TZ), radius TR, height TH?
+pub type HzTouches = fn(&Match, Entity, f32, f32, f32, f32, f32) -> bool;
+
+/// A hazard's :hook: its :step (T skips the generic step) and its :touches.
+#[derive(Clone, Copy)]
+pub struct HzHooks {
+    pub step: Option<fn(&mut Match, Entity) -> bool>,
+    pub touches: Option<HzTouches>,
+}
+
+/// A resolved hazard hook (`Hazard.hz`): the registry's entry; equal when it is the same entry.
+#[derive(Clone, Copy)]
+pub struct HzRef(pub &'static HzHooks);
+
+impl PartialEq for HzRef {
+    fn eq(&self, o: &HzRef) -> bool {
+        std::ptr::eq(self.0, o.0)
     }
 }
 
-/// A resolved hook function. Each hook point has its own signature: a hook that takes only the fighter runs through
-/// `fighter::call_hook`, a typed one (:armor, :dmg-mult, :lv, :as-pick, :link-ok, :hit) at its own call site.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum HookFn {
-    /// Not ported yet (Hisagi's / Yamamoto's: M4): its caller hits `unported!`.
-    Unported,
-    /// A look the data names as a hook (`:draw`, `:hit-fx`, `:pose`, `:deck`, `:hud-tag`): the sim never calls it.
-    Look,
-    /// A cinematic's name in a hook slot (`:soul-break-cine`: KIT-KIKON-CINE reads the symbol, never calls it).
-    Cine,
-    Ken(crate::ken::Hook),
-    Ichigo(crate::ichigo::Hook),
-}
-
-/// A kit's hook table: one slot per hook key.
-#[derive(Debug, Clone)]
-pub struct Hooks(pub [Option<HookFn>; 33]);
-
-impl Default for Hooks {
-    fn default() -> Self {
-        Hooks([None; 33])
+impl std::fmt::Debug for HzRef {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "HzRef({:p})", self.0)
     }
 }
 
-// port: the symbol a defkit's :hooks (or a move's hook slot) names → its function. Kenpachi's and Ichigo's resolve to their ports
-// (their looks to `Look`, a cinematic to `Cine`); anything else of theirs is None, so `hooks_of` fails at load naming it; a Hisagi /
-// Yamamoto symbol is an `Unported` stub (M4).
-pub fn resolve(name: &str) -> Option<HookFn> {
-    if let Some(h) = crate::ken::Hook::from_name(name) {
-        return Some(HookFn::Ken(h));
-    }
-    if let Some(h) = crate::ichigo::Hook::from_name(name) {
-        return Some(HookFn::Ichigo(h));
-    }
-    if crate::ken::LOOKS.contains(&name) || crate::ichigo::LOOKS.contains(&name) {
-        return Some(HookFn::Look);
-    }
-    if crate::cine::CineName::from_lisp(name).is_some() {
-        return Some(HookFn::Cine);
-    }
-    const LATER: [&str; 4] = ["HS-", "HISAGI-", "YAMA-", "YAMAMOTO-"];
-    LATER.iter().any(|p| name.starts_with(p)).then_some(HookFn::Unported)
+/// A kit's cinematics: its DEFCINE symbols (FROM-LISP), each one's (symbol, `:len`, `:hold`) (INFO), their step-mode sim events
+/// (SCRIPT) and draw-mode sim forms (DRAW, CINE-DRAW). INFO answers None, SCRIPT / DRAW do nothing, for a cinematic not the kit's.
+#[derive(Clone, Copy)]
+pub struct Cines {
+    pub from_lisp: fn(&str) -> Option<CineName>,
+    pub info: fn(CineName) -> Option<(&'static str, i64, i64)>,
+    pub script: fn(CineName, i64, Entity, Entity, &mut Match),
+    pub draw: fn(CineName, i64, Entity, Entity, &mut Match),
 }
 
-/// The kit's hook table from its data (`Kit.hooks`, key → symbol), or an error naming a key / symbol that does not resolve.
-pub fn hooks_of(kit: &Kit) -> Result<Hooks, String> {
-    let mut h = Hooks::default();
+/// One character's registration: his forms' hook tables, his moves' and forms' hooks by symbol, his windows' :seg-fns, his hazards'
+/// hooks, his cinematics, the symbols of his looks the data names as hooks (`:draw`, `:pose`, `:deck`, …; the sim never calls them).
+pub struct Reg {
+    pub character: Character,
+    pub hooks: fn(form: &str) -> Hooks,
+    pub move_hooks: &'static [(&'static str, MoveHook)],
+    pub segs: &'static [(&'static str, SegFn)],
+    pub hz_hooks: &'static [(&'static str, HzHooks)],
+    pub cines: Cines,
+    pub looks: &'static [&'static str],
+}
+
+/// Every ported kit. Adding one is its module and an entry here; a character not here (Hisagi until Task 3, Yamamoto until M4b) gets
+/// the `unported!` stubs of the hook keys his data names.
+pub const REGISTRY: &[&Reg] = &[&crate::ken::REG, &crate::ichigo::REG];
+
+/// CHARACTER's registration, if his kit is ported.
+pub fn reg_of(c: Character) -> Option<&'static Reg> {
+    REGISTRY.iter().copied().find(|r| r.character == c)
+}
+
+/// The :hooks keys that name a look (`Reg.looks` holds their symbols).
+const LOOK_KEYS: [&str; 8] = ["draw", "pose", "hit-fx", "armored-fx", "planted", "victim-look", "hud-tag", "deck"];
+
+/// A registered kit's table against its data (`Kit.hooks`, key → symbol): every sim key set and every set field named by the data,
+/// every look's symbol in `Reg.looks`, the Soul Break cinematic (:soul-break-cine) one of the kit's; else an error naming the kit,
+/// the key and the symbol.
+pub fn check_hooks(kit: &Kit, h: &Hooks, reg: &Reg) -> Result<(), String> {
+    let at = |what: String| format!("kit {} {}: {what}", kit.character, kit.form);
     for (key, sym) in &kit.hooks {
-        let k = HookKey::from_name(key).ok_or_else(|| format!("kit {} {}: unknown hook key {key}", kit.character, kit.form))?;
-        h.0[k as usize] = Some(resolve(sym).ok_or_else(|| format!("kit {} {}: hook {key} names {sym}, not ported", kit.character, kit.form))?);
+        let ok = match h.is_set(key) {
+            Some(set) => set,
+            None if LOOK_KEYS.contains(&key.as_str()) => reg.looks.contains(&sym.as_str()),
+            None if key == "soul-break-cine" => (reg.cines.from_lisp)(sym).is_some(),
+            None => return Err(at(format!("unknown hook key {key}"))),
+        };
+        if !ok {
+            return Err(at(format!("hook {key} names {sym}, not in its table")));
+        }
+    }
+    match Hooks::KEYS.iter().find(|k| h.is_set(k) == Some(true) && !kit.hooks.contains_key(**k)) {
+        Some(k) => Err(at(format!("its table sets {k}, which its data does not name"))),
+        None => Ok(()),
+    }
+}
+
+/// KIT's hook table (CHARACTER's, None for a name `Character` lacks): his registered table for its form, checked against the data; for
+/// a character not registered, every sim key the data names set to its point's stub. An error names a key no point has or a mismatch
+/// (`check_hooks`).
+pub fn hooks_for(c: Option<Character>, kit: &Kit) -> Result<Hooks, String> {
+    if let Some(r) = c.and_then(reg_of) {
+        let h = (r.hooks)(&kit.form);
+        check_hooks(kit, &h, r)?;
+        return Ok(h);
+    }
+    let mut h = Hooks::NONE;
+    for key in kit.hooks.keys() {
+        if !h.set_stub(key) && !LOOK_KEYS.contains(&key.as_str()) && key != "soul-break-cine" {
+            return Err(format!("kit {} {}: unknown hook key {key}", kit.character, kit.form));
+        }
     }
     Ok(h)
 }
 
-// port: kit.lisp KIT-HOOK — takes the kit's resolved `Hooks` table (`hooks_of`), not the kit: the symbols are resolved once at load.
-pub fn kit_hook(hooks: &Hooks, key: HookKey) -> Option<HookFn> {
-    hooks.0[key as usize]
+/// A move's (or form's) hook symbol resolved at load: its function, or None for a kit not registered yet.
+#[derive(Clone, Copy)]
+pub struct MoveCall {
+    pub sym: &'static str,
+    pub f: Option<MoveHook>,
+}
+
+impl MoveCall {
+    /// FUNCALL on E: true when the run goes on; an unresolved one records `unported!(its symbol)` and gives false (the caller returns).
+    pub fn call(self, m: &mut Match, e: Entity) -> bool {
+        match self.f {
+            Some(f) => {
+                f(m, e);
+                m.unported.is_none()
+            }
+            None => crate::unported!(m, self.sym, false),
+        }
+    }
+}
+
+/// A window's :seg-fn resolved at load, as `MoveCall`.
+#[derive(Clone, Copy)]
+pub struct SegCall {
+    pub sym: &'static str,
+    pub f: Option<SegFn>,
+}
+
+impl SegCall {
+    /// ATT's capsule now; None (and `unported!(its symbol)`) for an unresolved one.
+    pub fn call(self, m: &mut Match, att: Entity) -> Option<[f32; 7]> {
+        match self.f {
+            Some(f) => Some(f(m, att)),
+            None => crate::unported!(m, self.sym, None),
+        }
+    }
+}
+
+/// The move / form hook named SYM through the registry.
+pub fn resolve_call(sym: &'static str) -> MoveCall {
+    MoveCall { sym, f: REGISTRY.iter().find_map(|r| r.move_hooks.iter().find(|(n, _)| *n == sym)).map(|&(_, f)| f) }
+}
+
+/// The :seg-fn named SYM through the registry.
+pub fn resolve_seg(sym: &'static str) -> SegCall {
+    SegCall { sym, f: REGISTRY.iter().find_map(|r| r.segs.iter().find(|(n, _)| *n == sym)).map(|&(_, f)| f) }
+}
+
+/// A move's hook symbols, resolved at load (`KitTable.moves`, by move index).
+#[derive(Clone)]
+pub struct MoveHooks {
+    /// MV-ON-FRAME: (frame, hook).
+    pub on_frame: Vec<(i64, MoveCall)>,
+    pub tick: Option<MoveCall>,
+    pub release: Option<MoveCall>,
+    pub on_land: Option<MoveCall>,
+    /// Each hit window's :seg-fn, by window index (empty when no window has one).
+    pub seg: Vec<Option<SegCall>>,
+}
+
+/// MV's hooks resolved.
+pub fn move_hooks_of(mv: &'static Move) -> MoveHooks {
+    let call = |s: &'static Option<String>| s.as_deref().map(resolve_call);
+    let frame = |x: &'static Vec<duel_data::Datum>| (x[0].as_f32().expect("a frame") as i64, resolve_call(x[1].as_str().expect("a hook symbol")));
+    let segs = mv.hits.iter().any(|w| w.seg.is_some());
+    MoveHooks {
+        on_frame: mv.on_frame.iter().map(frame).collect(),
+        tick: call(&mv.tick),
+        release: call(&mv.release),
+        on_land: call(&mv.on_land),
+        seg: if segs { mv.hits.iter().map(|w| w.seg.as_deref().map(resolve_seg)).collect() } else { Vec::new() },
+    }
+}
+
+/// MV's resolved hooks (O(1): its index in the data).
+pub fn move_hooks<'m>(m: &'m Match, mv: &Move) -> &'m MoveHooks {
+    &m.kits.moves[crate::fighter::id_of(m, mv).0 as usize]
+}
+
+// port: kit.lisp WINDOW-TOUCHES-P — does hit window I of MV (ATT's, at AX AY AZ facing FX 0 FZ) touch the hurt cylinder at (TX TY TZ),
+// radius TR, height TH? Its :seg-fn's capsule this frame, else any of its volumes.
+#[allow(clippy::too_many_arguments)]
+pub fn window_touches_p(
+    m: &mut Match, mv: &'static Move, i: usize, att: Entity, ax: f32, ay: f32, az: f32, fx: f32, fz: f32, tx: f32, ty: f32, tz: f32,
+    tr: f32, th: f32,
+) -> bool {
+    match move_hooks(m, mv).seg.get(i).copied().flatten() {
+        Some(seg) => seg
+            .call(m, att)
+            .is_some_and(|[sx, sy, sz, bx, by, bz, r]| crate::hitvol::capsule_cyl_hit_p(sx, sy, sz, bx, by, bz, r, tx, ty, tz, tr, th)),
+        None => mv.hits[i].vols.iter().any(|v| crate::hitvol::vol_hit_p(v, ax, ay, az, fx, fz, tx, ty, tz, tr, th, 0.0)),
+    }
+}
+
+// port: kit.lisp SEG-GAP — how far (TX TZ) is from MV's :seg-fn capsules (ATT's, this frame) on the ground, their radius taken off;
+// None when no window of MV has a :seg-fn (every Kenpachi / Ichigo move), or (`unported!`) one is not resolved.
+pub fn seg_gap(m: &mut Match, mv: &'static Move, att: Entity, tx: f32, tz: f32) -> Option<f32> {
+    use crate::cl::{max_f32, min_f32};
+    let mut best: Option<f32> = None;
+    for i in 0..move_hooks(m, mv).seg.len() {
+        let Some(seg) = move_hooks(m, mv).seg[i] else { continue };
+        let [ax, _, az, bx, _, bz, r] = seg.call(m, att)?;
+        let (dx, dz) = (bx - ax, bz - az);
+        let u = max_f32(0.0, min_f32(1.0, ((tx - ax) * dx + (tz - az) * dz) / max_f32(1e-8, dx * dx + dz * dz)));
+        let g = crate::math::hypot(tx - (ax + u * dx), tz - (az + u * dz)) - r;
+        if best.is_none_or(|b| g < b) {
+            best = Some(g);
+        }
+    }
+    best
 }
 
 /// port: duel/lisp/kit.lisp KIT-MOVE-CLIP — the clip a fighter in KIT plays for a move's CLIP: the form's :clip-map entry, else CLIP.

@@ -32,10 +32,12 @@ pub fn start_step(m: &mut Match, e: Entity) {
     let (to, st) = stick_relative(m, e);
     let (to, st) = step_direction(to, st, -1.0);
     let (dx, dz) = world_dir(m, e, to, st);
-    if kit_of(m, e).hooks.contains_key("step-dist") {
-        crate::unported!(m, "HS-STEP-DIST") // (a form's own landing: Hisagi's Bankai, M4)
-    }
-    set_slide(m, e, m.knobs.step_distance, 12, dx, dz);
+    let len = m.knobs.step_distance;
+    let len = match hooks_of(m, e).step_dist {
+        Some(h) => h(m, e, to, st, len), // (a form's own landing: Hisagi's chain tips)
+        None => len,
+    };
+    set_slide(m, e, len, 12, dx, dz);
     let f = fighter_mut(m, e);
     (f.state, f.sf, f.mv, f.queued) = (State::Step, 0, None, None);
     halt(m, e);
