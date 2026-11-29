@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 """gen.py — the Bevy port's answer key into build/oracle/ (git-ignored; docs/bevy/BEVY_PORT.md §6.1, M0 plan Task 7: the sim traces).
 
-  python3 tools/port/oracle/gen.py sim [NAME ...]    (NAMEs: record and replay only those, then merge the entries of those whose replay
-                                                     passed into INDEX.json by name; a cvctag-* among them rewrites its own lines of
-                                                     cvc-tag.txt, the rest of the file kept)
+  python3 tools/port/oracle/gen.py sim [NAME ...] [--a-only]
+                                                     (NAMEs: record and replay only those, in traces/.new/; each whose replay passed
+                                                     moves into traces/ and its entry is merged into INDEX.json by name (a failed one
+                                                     stays in .new, the pinned file and entry kept); a cvctag-* among them rewrites its
+                                                     own lines of cvc-tag.txt / cvc-tag-h.txt, the rest of the file kept. --a-only
+                                                     (M4a-R5): a trace is accepted only if, its A lines and "# A fields:" line removed,
+                                                     its sha1 is the pinned one)
                                                      record every trace (record.lisp on the recorder's image, build-rec.lisp), check
                                                      each against a plain run of the stock image (non-perturbation), write
-                                                     build/oracle/INDEX.json and cvc-tag.txt, then replay three (one per kind)
+                                                     build/oracle/INDEX.json, cvc-tag.txt and cvc-tag-h.txt, then replay three (one per
+                                                     kind)
   python3 tools/port/oracle/gen.py replay [--live] [NAME ...]
                                                      replay.lisp on the stock image (default: every trace in INDEX.json); --live: the
                                                      brains think and the whole A line is compared (a vs-* trace on the recorder's image,
@@ -28,9 +33,10 @@
                                                      and PCM) and, with a human side, <scene>.vpad; a scene may script devices and page values
 
 The set: seeded CPU vs CPU for every ordered pairing of Yamamoto (0), Kenpachi (1), Ichigo (3), Hisagi (7), seeds 1-3 (the pairing gate's
-match: debug 30000+s-1, 31101, 200000+100 c1+10 c2), plus KI seed 1 at HARD and at EASY (cvc-ki-s1-hard / -easy: debug 81022 / 81020
-first, the gates' difficulty); G2's --cvc II / IK / KK (seed 7, debug 2102 + 3007 / 4007 / 5007), whose hash and
-RESULTS lines are cvc-tag.txt (tests/style-cvc-ref.txt's format, checked equal to it); every combo trial file of tools/simgate/trial.lisp
+match: debug 30000+s-1, 31101, 200000+100 c1+10 c2), plus seed 1 at another difficulty (DIF_ROWS: KI at HARD and EASY, since M4a the
+five Hisagi pairings at HARD and HK at EASY; cvc-<pair>-s1-<dif>: debug 81022 / 81020 first, the gates' difficulty); G2's --cvc II / IK /
+KK (seed 7, debug 2102 + 3007 / 4007 / 5007), whose hash and RESULTS lines are cvc-tag.txt (tests/style-cvc-ref.txt's format, checked
+equal to it), and since M4a Hisagi's (TAG_H: debug 2102 then 2000+s), whose lines are cvc-tag-h.txt; every combo trial file of tools/simgate/trial.lisp
 (tests/trials, the research trial files of the live fighters, tests/sp-costs-check.py's scenes), one trace per file (one match carries
 its trials); the scripted outcome traces, trial files in tools/port/oracle/scenarios/ (scr-<file name>); the vs-human traces (M2 Task 1),
 scenarios/vs-*.lisp (record.lisp's vs driver; the name is the file's), whose non-perturbation run is the same driver on the recorder's
@@ -48,7 +54,12 @@ TRACES = os.path.join(OUT, 'traces')
 REC_FAS = os.path.join(OUT, 'rec/duel.fas')
 FIGHTERS = {'y': (0, 'YAMAMOTO'), 'k': (1, 'KENPACHI'), 'i': (3, 'ICHIGO'), 'h': (7, 'HISAGI')}
 TAG = {'ii': 3007, 'ik': 4007, 'kk': 5007}
-DIF_ROWS = (('k', 'i', 'hard'), ('k', 'i', 'easy'))   # cvc-ki-s1-<dif>: the pairing gate's KI seed 1 at another difficulty (debug 81020+i)
+# Hisagi's G2-style lines (M4a-R6): debug 2102 then 2000+s, the pair START-CVC draws from seed s; KH / HK the looks gate's LOOKS_SEEDS,
+# HI / IH / HH the lowest s < 100 that draws each (scanned in the frozen image, M4A_NOTES §1). Their lines go to cvc-tag-h.txt
+# (cvc-tag.txt stays equal to tests/style-cvc-ref.txt).
+TAG_H = {'kh': 2012, 'hk': 2041, 'hi': 2018, 'ih': 2002, 'hh': 2004}
+DIF_ROWS = (('k', 'i', 'hard'), ('k', 'i', 'easy'),   # cvc-<pair>-s1-<dif>: the pairing gate's seed 1 at another difficulty (debug 81020+i)
+            ('h', 'k', 'hard'), ('k', 'h', 'hard'), ('h', 'i', 'hard'), ('i', 'h', 'hard'), ('h', 'h', 'hard'), ('h', 'k', 'easy'))
 RESEARCH_TRIALS = {'ki-ai-kenpachi': 'docs/research/ki-ai/kenpachi/trials.lisp', 'ki-ai-ichigo': 'docs/research/ki-ai/ichigo/trials.lisp',
                    'sp-kits-kenpachi': 'docs/research/strategy-drsi/sp/kits/kenpachi/trials.lisp',
                    'sp-kits-ichigo': 'docs/research/strategy-drsi/sp/kits/ichigo/trials.lisp',
@@ -114,6 +125,9 @@ def jobs():
     for p, c in TAG.items():
         out.append({'name': f'cvctag-{p}', 'kind': 'cvc-tag', 'pair': [FIGHTERS[p[0]][1], FIGHTERS[p[1]][1]], 'seed': 7,
                     'start': ['cmds', 2102, c]})
+    for p, c in TAG_H.items():
+        out.append({'name': f'cvctag-{p}', 'kind': 'cvc-tag', 'pair': [FIGHTERS[p[0]][1], FIGHTERS[p[1]][1]], 'seed': c - 2000,
+                    'start': ['cmds', 2102, c]})
     files = {f'trial-{os.path.splitext(os.path.basename(p))[0]}': p for p in sorted(glob.glob('tests/trials/*.lisp', root_dir=ROOT))}
     files |= {f'trial-{k}': p for k, p in RESEARCH_TRIALS.items()}
     files['trial-sp-costs'] = sp_costs_file()
@@ -132,14 +146,14 @@ def compared(out, kind):
     return [l for l in out.splitlines() if re.match(pat, l)]
 
 
-def record(j):
-    trace = os.path.join(TRACES, j['name'] + '.trace')
+def record(j, into=TRACES):
+    trace = os.path.join(into, j['name'] + '.trace')
     rec = lisp('tools/port/oracle/record.lisp', REC_FAS, [trace] + j['start'])
     plain = (lisp('tools/simgate/trial.lisp', FAS, [j['file']]) if j['kind'] == 'trials'
              else lisp('tools/port/oracle/record.lisp', REC_FAS, ['-', 'vs', j['file']]) if j['kind'] == 'vs'
              else lisp('tools/simgate/run.lisp', FAS, j['start'][1:]))
     m = re.search(r'^rec steps (\d+) start-miss (\d+).* post-draw (\d+)', rec.stdout, re.M)
-    j = dict(j, path=os.path.relpath(trace, OUT))
+    j = dict(j, path=os.path.relpath(os.path.join(TRACES, j['name'] + '.trace'), OUT))   # (where it lives once accepted)
     if rec.returncode or plain.returncode or not m:
         return dict(j, error=f'record exit {rec.returncode}, plain exit {plain.returncode}: ' + (rec.stdout + rec.stderr)[-1500:])
     got, want = compared(rec.stdout, j['kind']), compared(plain.stdout, j['kind'])
@@ -173,10 +187,10 @@ def p1_presses(text):
     return n
 
 
-def replay(names, live=False):
+def replay(names, live=False, into=TRACES):
     def one(n):
         fas = REC_FAS if live and n.startswith('vs-') else FAS
-        r = lisp('tools/port/oracle/replay.lisp', fas, [os.path.join(TRACES, n + '.trace')] + (['live'] if live else []))
+        r = lisp('tools/port/oracle/replay.lisp', fas, [os.path.join(into, n + '.trace')] + (['live'] if live else []))
         line = next((l for l in r.stdout.splitlines() if l.startswith('replay ')), f'replay: no verdict (exit {r.returncode})')
         return n, r.returncode, line
     bad = []
@@ -188,58 +202,107 @@ def replay(names, live=False):
     return bad
 
 
+TAG_FILES = (('cvc-tag.txt', TAG), ('cvc-tag-h.txt', TAG_H))
+
+
+def tag_head(fname, head, freeze, same):
+    """A cvc-tag file's header line."""
+    what = ("G2's three CPU matches, seed 7 II / IK / KK (debug 2102 + 3007 / 4007 / 5007), their RESULTS and 600-tick hash lines in "
+            "tests/style-cvc-ref.txt's format (M2's reference; equal to that file at the tag)." if fname == 'cvc-tag.txt' else
+            "Hisagi's G2-style CPU matches (M4a-R6): debug 2102 then 2000+s (" + ', '.join(f'{p.upper()} {c}' for p, c in TAG_H.items())
+            + "), their RESULTS and 600-tick hash lines in cvc-tag.txt's format.")
+    return (f'# {fname} (tools/port/oracle/gen.py, {datetime.date.today()}, at {head}; lisp-freeze {freeze}, sources equal to the tag: '
+            f'{same}; the native image): {what}')
+
+
+def strip_a(data):
+    """A trace's bytes without its A lines and its "# A fields:" header line (M4a-R5's check against a trace pinned before M2's A line)."""
+    return b'\n'.join(l for l in data.split(b'\n') if not (l.startswith(b'A ') or l.startswith(b'# A fields:')))
+
+
 def sim(names=()):
     build()
     build_rec()
     os.makedirs(TRACES, exist_ok=True)
     js = jobs()
     if names:   # a subset: those recorded and replayed, their INDEX.json entries replaced or added by name (the rest kept as it is)
+        a_only = '--a-only' in names   # (M4a-R5: a re-record is accepted only if, A lines and header removed, it is the pinned file)
+        names = [n for n in names if n != '--a-only']
         js = [j for j in js if j['name'] in names]
+        if len(js) != len(names):
+            sys.exit(f'[oracle] unknown traces: {sorted(set(names) - {j["name"] for j in js})}')
+        stage = os.path.join(TRACES, '.new')   # (recorded and replayed here; a trace moves into traces/ only once it passed)
+        os.makedirs(stage, exist_ok=True)
         with cf.ThreadPoolExecutor(JOBS) as ex:
-            done = list(ex.map(record, js))
+            done = list(ex.map(lambda j: record(j, stage), js))
         for j in done:
             print(f"{j['name']}: {j.get('steps')} steps, last tick {j.get('last_tick')}, sha1 {j.get('sha1')}{', ERROR ' + j['error'] if 'error' in j else ''}", flush=True)
         recorded = [j for j in done if 'error' not in j]
-        failed = set(replay([j['name'] for j in recorded]))
-        good = [j for j in recorded if j['name'] not in failed]
+        failed = set(replay([j['name'] for j in recorded], into=stage))
         path = os.path.join(OUT, 'INDEX.json')
         index = json.load(open(path))
+        pinned = {t['name']: t for t in index['traces']}
+        good = []
+        for j in recorded:
+            src = os.path.join(stage, j['name'] + '.trace')
+            if j['name'] in failed:
+                print(f"{j['name']}: replay FAILED, left in {os.path.relpath(src, ROOT)}; INDEX and traces/ keep the pinned one", flush=True)
+                continue
+            if a_only:
+                got = hashlib.sha1(strip_a(open(src, 'rb').read())).hexdigest()
+                want = pinned.get(j['name'], {}).get('sha1')
+                print(f"{j['name']}: without A, sha1 {got} {'==' if got == want else '!='} pinned {want}", flush=True)
+                if got != want:
+                    continue
+            os.replace(src, os.path.join(TRACES, j['name'] + '.trace'))
+            good.append(j)
+        if not os.listdir(stage):
+            os.rmdir(stage)
         new = {j['name']: j for j in good}
         tags = {j['name'][-2:]: [f'{j["name"][-2:]} {l}' for l in j.pop('tag_lines', [])] for j in good if j['kind'] == 'cvc-tag'}
         index['traces'] = [new.pop(t['name'], t) for t in index['traces']] + list(new.values())
+        if tags.keys() & TAG_H.keys():
+            index['cvc_tag_h'] = 'cvc-tag-h.txt'
         with open(path, 'w') as f:
             json.dump(index, f, indent=1)
-        if tags:   # (its own pair's lines replaced, the header and the other pairs kept)
-            with open(os.path.join(OUT, 'cvc-tag.txt')) as f:
-                lines = f.read().splitlines()
-            head, body = [l for l in lines if l.startswith('#')], [l for l in lines if not l.startswith('#')]
-            body = [l for p in TAG for l in (tags[p] if p in tags else [x for x in body if x.startswith(p + ' ')])]
-            with open(os.path.join(OUT, 'cvc-tag.txt'), 'w') as f:
-                f.write('\n'.join(head + body) + '\n')
-        print(f'[oracle] merged {len(good)} of {len(names)} into INDEX.json; cvc-tag.txt pairs rewritten: {sorted(tags) or "none"}', flush=True)
+        head = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+        for fname, table in TAG_FILES:   # (its own pair's lines replaced, the header and the other pairs kept)
+            if not tags.keys() & table.keys():
+                continue
+            tpath = os.path.join(OUT, fname)
+            lines = open(tpath).read().splitlines() if os.path.exists(tpath) else [tag_head(fname, head, *provenance())]
+            hd, body = [l for l in lines if l.startswith('#')], [l for l in lines if not l.startswith('#')]
+            body = [l for p in table for l in (tags[p] if p in tags else [x for x in body if x.startswith(p + ' ')])]
+            with open(tpath, 'w') as f:
+                f.write('\n'.join(hd + body) + '\n')
+        print(f'[oracle] merged {len(good)} of {len(names)} into INDEX.json; cvc-tag pairs rewritten: {sorted(tags) or "none"}', flush=True)
         sys.exit(0 if len(good) == len(names) else 1)
     with cf.ThreadPoolExecutor(JOBS) as ex:
         done = list(ex.map(record, js))
     for j in done:
         print(f"{j['name']}: {j.get('steps')} steps, {j.get('bytes', 0) / 1e6:.1f} MB, start-miss {j.get('start_miss')}, "
               f"post-draw {j.get('post_draw')}{', ERROR ' + j['error'] if 'error' in j else ''}", flush=True)
-    tag_lines = [f'{j["name"][-2:]} {l}' for j in done if j['kind'] == 'cvc-tag' for l in j.pop('tag_lines', [])]
+    tag_lines = {fname: [f'{j["name"][-2:]} {l}' for j in done if j['kind'] == 'cvc-tag' and j['name'][-2:] in table
+                         for l in j.get('tag_lines', [])] for fname, table in TAG_FILES}
+    for j in done:
+        j.pop('tag_lines', None)
     head = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     freeze, same = provenance()
-    with open(os.path.join(OUT, 'cvc-tag.txt'), 'w') as f:
-        f.write(f'# cvc-tag.txt (tools/port/oracle/gen.py, {datetime.date.today()}, at {head}; lisp-freeze {freeze}, sources equal to the tag: {same}; the native image): G2\'s three CPU matches, '
-                'seed 7 II / IK / KK (debug 2102 + 3007 / 4007 / 5007), their RESULTS and 600-tick hash lines in tests/style-cvc-ref.txt\'s '
-                'format (M2\'s reference; equal to that file at the tag).\n' + '\n'.join(tag_lines) + '\n')
+    for fname, _t in TAG_FILES:
+        with open(os.path.join(OUT, fname), 'w') as f:
+            f.write(tag_head(fname, head, freeze, same) + '\n' + '\n'.join(tag_lines[fname]) + '\n')
     with open(os.path.join(ROOT, 'tests/style-cvc-ref.txt')) as f:
         ref = [l.rstrip('\n') for l in f if not l.startswith('#')]
-    print(f'[oracle] cvc-tag.txt: {len(tag_lines)} lines, {"equal to" if tag_lines == ref else "DIFFERENT from"} tests/style-cvc-ref.txt\'s', flush=True)
+    ok = tag_lines['cvc-tag.txt'] == ref
+    print(f'[oracle] cvc-tag.txt: {len(tag_lines["cvc-tag.txt"])} lines, {"equal to" if ok else "DIFFERENT from"} tests/style-cvc-ref.txt\'s; '
+          f'cvc-tag-h.txt: {len(tag_lines["cvc-tag-h.txt"])} lines', flush=True)
     index = {'generated': str(datetime.date.today()), 'commit': head, 'lisp_freeze': freeze, 'sources_equal_tag': same, 'format': 'tools/port/oracle/trace.lisp (header)',
              'image': 'build/simgate/duel.fas (replay); build/oracle/rec/duel.fas (record: the same unit plus *oracle-brain-hook*)',
-             'cvc_tag': 'cvc-tag.txt', 'traces': done, 'excluded': EXCLUDED,
+             'cvc_tag': 'cvc-tag.txt', 'cvc_tag_h': 'cvc-tag-h.txt', 'traces': done, 'excluded': EXCLUDED,
              'deferred': 'tests/scripts/*.json (browser scripts): M1 brings the scripted-input path on the native image'}
     with open(os.path.join(OUT, 'INDEX.json'), 'w') as f:
         json.dump(index, f, indent=1)
-    errors = [j['name'] for j in done if 'error' in j] + ([] if tag_lines == ref else ['cvc-tag.txt'])
+    errors = [j['name'] for j in done if 'error' in j] + ([] if ok else ['cvc-tag.txt'])
     total = sum(j.get('bytes', 0) for j in done)
     print(f'[oracle] {len(done)} traces, {sum(j.get("steps", 0) for j in done)} steps, {total / 1e6:.0f} MB; errors: {errors or "none"}')
     bad = replay([p for p in PICKS if p not in errors])
@@ -478,7 +541,9 @@ def draw_run(sc, out):
     if sc.get('dt', 'raw') == 'page':   # (the frozen page's whole-ms clock: stubs-draw.c DRAW_DT; every scene before it: the stub's)
         env['DRAW_DT'] = 'page'
     env |= draw_devices(sc)[0]
-    args = [max(frames[-1], au_frames[-1]) + 120] + [c if f == 0 else f'{f}:{c}' for f, c in draw_cmds(sc)]
+    # the commands through env DRAW_CMDS, only the budget on argv: argv's length moves the startup's weapon mesh ids (draw.lisp *DW-CMDS*)
+    env['DRAW_CMDS'] = ' '.join(str(c) if f == 0 else f'{f}:{c}' for f, c in draw_cmds(sc))
+    args = [max(frames[-1], au_frames[-1]) + 120]
     for p in (out, au, vpad):
         if os.path.exists(p):
             os.remove(p)
@@ -515,11 +580,13 @@ def draw_scene(sc):
         return j | {'error': e1 or e2}
     with open(os.path.join(DRAW, name + '.log'), 'w') as f:   # run 1's stdout: the per-frame state lines (draw.lisp's header)
         f.write(o1)
-    same = []
+    differ = []
+    for p in glob.glob(glob.escape(out[:-4]) + '.run2.*'):   # (an earlier failed run's diagnosis files: this run replaces them)
+        os.remove(p)
     for ext in ('.bin', '.au', '.vpad'):
         a, b = out[:-4] + ext, out2[:-4] + ext
         if os.path.exists(a) != os.path.exists(b) or (os.path.exists(a) and open(a, 'rb').read() != open(b, 'rb').read()):
-            same.append(ext)
+            differ.append(ext)
             if os.path.exists(b):   # (kept for the diagnosis beside run 1's: <scene>.run2.bin / .au / .vpad, and run 2's log)
                 shutil.copy2(b, out[:-4] + '.run2' + ext)
                 with open(out[:-4] + '.run2.log', 'w') as f:
@@ -530,7 +597,7 @@ def draw_scene(sc):
             data = open(a, 'rb').read()
             j[ext[1:]] = {'bytes': len(data), 'sha1': hashlib.sha1(data).hexdigest()}
     data = open(out, 'rb').read()
-    j['identical'] = not same
+    j['identical'] = not differ
     mesh = lambda o: {int(m[1]): (int(m[2]), m[3]) for m in re.finditer(r'^draw mesh (\d+) (\d+) (.+)$', o, re.M)}
     m = re.search(r'draw: (\d+) meshes made, (\d+) drawn, (\d+) frames', o1)
     j |= {'n_frames': int(m[3]), 'meshes_made': int(m[1]), 'meshes_drawn': int(m[2]), 'bytes': len(data),
@@ -540,8 +607,8 @@ def draw_scene(sc):
           'inputs_read': sorted(set(re.findall(r'^draw inputs \S+ (.+)$', o1, re.M))),
           'seconds': round((datetime.datetime.now() - t0).total_seconds(), 1), '_meshes': mesh(o1),
           '_inputs': re.findall(r'^draw inputs \S+ (.+)$', o1, re.M)}
-    if same or mesh(o1) != mesh(o2):
-        j['error'] = 'the two runs differ' + (f' (the {" ".join(same)} files)' if same else '')
+    if differ or mesh(o1) != mesh(o2):
+        j['error'] = 'the two runs differ' + (f' (the {" ".join(differ)} files)' if differ else '')
     return j
 
 
@@ -633,7 +700,7 @@ HUMAN = re.compile(r'^duel match seed -?\d+ (VS-CPU|VS-PLAYER|PRACTICE) ', re.M)
 def draw_check():
     """Counts and sanity: every scene of INDEX present with its sha1; fu 160 and p 30 per frame; every stream a whole number of its
     records; every dq record's mesh id in the file and in meshes.json (and every mesh a whole number of vertices); no NaN; the keyed
-    frames are the scene's list; hb non-empty in every BATTLE frame of a battle scene with no cinematic running at its end or the frame's before (per its log)."""
+    frames are the scene's list; hb non-empty in every BATTLE frame of a battle scene with no cinematic running at its end or the two frames' before (per its log)."""
     import math
     bad = []
     index = json.load(open(os.path.join(DRAW, 'INDEX.json')))
@@ -669,7 +736,9 @@ def draw_check():
             ids = {int(f['dq'][32 * r + 23]) for r in range(len(f['dq']) // 32)}
             if ids - meshes.keys():
                 bad.append(f'{n} frame {f["frame"]}: dq draws meshes {sorted(ids - meshes.keys())[:5]} not in the file')
-            quiet = all(flow.get(f['frame'] - d) == ('BATTLE', '-') for d in (0, 1))   # (no HUD in a cinematic, nor on the frame it ends)
+            # (no HUD in a cinematic, nor on the frame it ends, nor the next: the HUD's boxes come back on the second step after it,
+            # which only a scene keyed on every frame after a cinematic sees, M4a's battles after HS-AWAKEN-CINE: M4A_NOTES §1)
+            quiet = all(flow.get(f['frame'] - d) == ('BATTLE', '-') for d in (0, 1, 2))
             if sc.get('group') == 'battle' and quiet and not f['hb']:
                 bad.append(f'{n} frame {f["frame"]}: hb empty in a battle frame')
         # the shell key (M3b Task 1): the .au's mix lengths follow the audio rule, every play names a loaded slot; a .vpad for every
@@ -722,7 +791,7 @@ def draw(names=()):
     for j in done:
         print(f"{j['name']}: " + (f"ERROR {j['error']}" if 'error' in j else
                                   f"draw OK twice, identical, {j['n_frames']} frames, {j['bytes'] / 1e6:.1f} MB, {j['seconds']} s"), flush=True)
-    os.rmdir(os.path.join(DRAW, '.run2'))
+    shutil.rmtree(os.path.join(DRAW, '.run2'), ignore_errors=True)   # (a scene that stopped early leaves its run 2 files there)
     errors = [j['name'] for j in done if 'error' in j]
     # meshes.json: id -> what made it, the same in every scene and both runs (ids are per process: a lazily built mesh could differ)
     mpath = os.path.join(DRAW, 'meshes.json')

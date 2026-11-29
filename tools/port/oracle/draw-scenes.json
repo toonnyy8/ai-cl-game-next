@@ -81,7 +81,37 @@
   "11100": "as 11030, continued to 100",
   "16010": "debug.lisp CINE-AT k 6 f 10: soul-break-cine from frame 0, held at 10",
   "35030": "debug.lisp 35000+f: the Bankai cinematic (ken-bankai-cine) held at frame 30",
-  "74007": "ichigo.lisp ICHIGO-DEBUG 74000+k (k 7): human P1 Ichigo in KESSA with three clones 8 m from Kenpachi (P2's CPU off)"
+  "74007": "ichigo.lisp ICHIGO-DEBUG 74000+k (k 7): human P1 Ichigo in KESSA with three clones 8 m from Kenpachi (P2's CPU off)",
+  "83000": "hisagi.lisp HISAGI-TEST 83000+k (k 0): human P1 Hisagi (brain off) in the Shikai 2 m from an idle Kenpachi (VS CPU, P2's CPU off), both gauges full, the sickle in; a `duel probe hisagi` line",
+  "83001": "as 83000, k 1: 6 m from him",
+  "83002": "as 83000, k 2: 4 m from him, the sickle out (anchored 3 m ahead, the timer at 0)",
+  "83010": "as 83000, k 10: the Bankai's ranged mode 6 m from him (P1 awakened without the cinematic)",
+  "83012": "as 83000, k 12: a bind 1.6 m from him, P1's Reishi 400 against his 1300",
+  "2012": "as 2005, seed 12: KENPACHI vs HISAGI",
+  "2041": "as 2005, seed 41: HISAGI vs KENPACHI",
+  "2018": "as 2005, seed 18: HISAGI vs ICHIGO",
+  "2004": "as 2005, seed 4: HISAGI vs HISAGI",
+  "83965": "hisagi-stills.lisp HISAGI-CINE-DEBUG 83965: c 0, the awakening 卍解 風死絞縄: P1 in his Shikai 6 m from an idle Kenpachi; hs-awaken-cine (len 168) played through (not held)",
+  "83966": "hisagi-stills.lisp HISAGI-CINE-DEBUG 83966: c 1, the Shikai Kikon 刈れ, 4 m from him; hs-kare-cine (len 180) played through (not held)",
+  "83996": "hisagi-stills.lisp HISAGI-CINE-DEBUG 83996: c 2, the rebuilt 聚 降鎖 KOSA, the ranged mode 7.5 m from him (also a duel hisagi cine consing line); hs-kosa-cine (len 150) played through (not held)",
+  "83968": "hisagi-stills.lisp HISAGI-CINE-DEBUG 83968: c 3, KOSHU, a bind 2 m from him; hs-koshu-cine (len 180) played through (not held)",
+  "83969": "hisagi-stills.lisp HISAGI-CINE-DEBUG 83969: c 4, pointer 2's Kikon 首掛 KUBIKAKE, the Shikai 4 m from him; hs-kubikake-cine (len 150) played through (not held)",
+  "83977": "hisagi-stills.lisp HISAGI-CINE-DEBUG 83977: c 5, pointer 3's Kikon 綴雷電 TSUZURI RAIDEN, the Shikai 4 m from him; hs-raiden-cine (len 150) played through (not held)",
+  "83978": "hisagi-stills.lisp HISAGI-CINE-DEBUG 83978: c 6, pointer 2's Kikon 刈 KARI, the Shikai 4 m from him; hs-kari-cine (len 150) played through (not held)",
+  "83997": "hisagi-stills.lisp HISAGI-CINE-DEBUG 83997: c 7, the bind kit's pointer 1 Kikon 鎌 鉤刈 KAGI-GARI from c 3's bind scene; hs-kagi-gari-cine (len 150) played through (not held)",
+  "83995": "hisagi-stills.lisp HISAGI-CINE-DEBUG 83995: c 9, the ranged pointer 1 散's Kikon 鎖雨 KUSARI-AME, KOSA's scene (also a duel hisagi cine consing line); hs-kusari-ame-cine (len 150) played through (not held)",
+  "83980": "hisagi-stills.lisp HISAGI-LOOK-SCENE 83980+k (k 0): the Shikai's model sheet, the front, on a white card, held 4 s, then the match",
+  "83986": "hisagi-stills.lisp HISAGI-BANKAI-LOOK 83986+k (k 0): the Bankai's model sheet, the front, on a white card, held 4 s, then the match",
+  "83910": "hisagi-stills.lisp HISAGI-STRIP 83910+k: the Shikai's strip slot k of *hs-strips* (0-27); 83500+k *hs-bk-strips* (0-46), 83560+k *hs-r2-strips* (0-16), 83580+k *hs-kb-strips* (0-7)",
+  "83946": "hisagi-stills.lisp HISAGI-STRIP 83940+3i+v (i 2, v 0): the slot's frame i of 8 from view 0 (his right side), him alone on a white card, held; 83952 i 4, 83955 i 5",
+  "83964": "hisagi-stills.lisp HISAGI-STRIP: lets the strip still go",
+  "83901": "hisagi-stills.lisp HISAGI-ART-DEBUG 83901: `duel hisagi look consing` lines (10 calls of each of his looks, 0 B wanted)",
+  "83902": "hisagi-stills.lisp HISAGI-ART-DEBUG 83902: P1 awakened 3 m from Kenpachi; a `duel hisagi tip` line per Bankai move (and its base / hook checks)",
+  "2404": "debug.lisp LM-RESULTS-SCENE k 3 (2404): SELECT with P1 Hisagi and P2 Ichigo (VS CPU), each card focused without cycling the picks",
+  "2325": "debug.lisp 2322-2325 (k 3): ENSURE-BATTLE Ichigo vs Kenpachi 3.5 m apart, P1's flash step full, *one-hand* from ONE-HAND-EFFECTIVE-P, no Burst",
+  "2441": "as 2440, k 1: both SP pointers 2",
+  "2442": "as 2440, k 2: both SP pointers 3",
+  "2445": "as 2440, k 5: the flash step at half (a Hoho, no Burst)"
  },
  "scenes": [
   {
@@ -1903,6 +1933,2252 @@
    ],
    "frames": "0-2100/30",
    "au_frames": "0-2100"
+  },
+  {
+   "name": "quiet-83000",
+   "group": "quiet",
+   "about": "hisagi.lisp HISAGI-TEST 0 (83000): human P1 Hisagi, the Shikai 2 m from an idle Kenpachi; P2's CPU off, cinematics skipped, both idle",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    83000
+   ],
+   "frames": "0-600/5"
+  },
+  {
+   "name": "quiet-83001",
+   "group": "quiet",
+   "about": "hisagi.lisp HISAGI-TEST 1 (83001): human P1 Hisagi, the Shikai 6 m from an idle Kenpachi; P2's CPU off, cinematics skipped, both idle",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    83001
+   ],
+   "frames": "0-600/5"
+  },
+  {
+   "name": "quiet-83002",
+   "group": "quiet",
+   "about": "hisagi.lisp HISAGI-TEST 2 (83002): human P1 Hisagi, the Shikai 4 m from an idle Kenpachi, the sickle out (anchored 3 m ahead, the timer at 0); P2's CPU off, cinematics skipped, both idle",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    83002
+   ],
+   "frames": "0-600/5"
+  },
+  {
+   "name": "quiet-83010",
+   "group": "quiet",
+   "about": "hisagi.lisp HISAGI-TEST 10 (83010): human P1 Hisagi, the Bankai's ranged mode 6 m from an idle Kenpachi (P1 awakened without the cinematic); P2's CPU off, cinematics skipped, both idle",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    83010
+   ],
+   "frames": "0-600/5"
+  },
+  {
+   "name": "quiet-83012",
+   "group": "quiet",
+   "about": "hisagi.lisp HISAGI-TEST 12 (83012): human P1 Hisagi, a bind 1.6 m from an idle Kenpachi, P1's Reishi 400 against his 1300; P2's CPU off, cinematics skipped, both idle",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    83012
+   ],
+   "frames": "0-600/5"
+  },
+  {
+   "name": "forms-hisagi",
+   "group": "forms",
+   "about": "P1 Hisagi in the Shikai (83000), the Bankai's ranged mode (83010 at 80), a bind (83012 at 160), each keyed on 3 frames 20 apart",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    83000,
+    [
+     80,
+     83010
+    ],
+    [
+     160,
+     83012
+    ]
+   ],
+   "frames": "0,30,50,70,110,130,150,190,210,230",
+   "named": {
+    "base (the Shikai)": "30-70/20",
+    "bankai (the ranged mode)": "110-150/20",
+    "bankai-bind": "190-230/20"
+   }
+  },
+  {
+   "name": "battle-2012",
+   "group": "battle",
+   "about": "seeded CPU vs CPU KH: KENPACHI vs HISAGI (2000+s, s 12) with the intro and every cinematic played (the battle starts at frame 300; frame = 300 + match tick, one step a frame): every 10th frame of the first 60 s, every 5th frame of each mid-match cinematic and the 30 frames after it, every frame of the first awakening (HS-AWAKEN-CINE) and of each bind's start; no bind ends before the match does (no BIND END line in the log)",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    2012
+   ],
+   "frames": "0-3600/10,7508-7718/5,10217-10355/5,11212-11410,14527-14847/5,19648-19968/5,23280-23480/5,24191-24391/5,24361-24541/5,17753-17793",
+   "named": {
+    "intro": "0-299/10",
+    "every 10th frame of the first 60 s": "0-3600/10",
+    "HS-KARE-CINE (match tick 7208, 180 frames, then 30)": "7508-7718/5",
+    "KEN-NOZARASHI-CINE (match tick 9917, 108 frames, then 30)": "10217-10355/5",
+    "HS-AWAKEN-CINE (match tick 10912, the first awakening: every frame, 168 frames, then 30)": "11212-11410",
+    "KEN-S-KIKON2-CINE (match tick 14227, 290 frames, then 30)": "14527-14847/5",
+    "KEN-S-KIKON2-CINE (match tick 19348, 290 frames, then 30)": "19648-19968/5",
+    "KEN-S-KIKON1-CINE (match tick 22980, 170 frames, then 30)": "23280-23480/5",
+    "KEN-S-KIKON1-CINE (match tick 23891, 170 frames, then 30)": "24191-24391/5",
+    "KO-CINE (match tick 24061, 150 frames, then 30)": "24361-24541/5",
+    "P2 BIND START (match tick 17463): every frame from 10 before to 30 after": "17753-17793"
+   }
+  },
+  {
+   "name": "battle-2041",
+   "group": "battle",
+   "about": "seeded CPU vs CPU HK: HISAGI vs KENPACHI (2000+s, s 41) with the intro and every cinematic played (the battle starts at frame 300; frame = 300 + match tick, one step a frame): every 10th frame of the first 60 s, every 5th frame of each mid-match cinematic and the 30 frames after it, every frame of the first awakening (HS-AWAKEN-CINE) and of each bind's start; no bind ends before the match does (no BIND END line in the log)",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    2041
+   ],
+   "frames": "0-3600/10,4946-5126/5,6000-6138/5,7391-7589,12503-12703/5,16076-16256/5,17088-17288/5,20116-20296/5,22290-22490/5,24220-24420/5,24390-24570/5,12344-12384",
+   "named": {
+    "intro": "0-299/10",
+    "every 10th frame of the first 60 s": "0-3600/10",
+    "HS-KARI-CINE (match tick 4646, 150 frames, then 30)": "4946-5126/5",
+    "KEN-NOZARASHI-CINE (match tick 5700, 108 frames, then 30)": "6000-6138/5",
+    "HS-AWAKEN-CINE (match tick 7091, the first awakening: every frame, 168 frames, then 30)": "7391-7589",
+    "KEN-S-KIKON1-CINE (match tick 12203, 170 frames, then 30)": "12503-12703/5",
+    "HS-KAGI-GARI-CINE (match tick 15776, 150 frames, then 30)": "16076-16256/5",
+    "KEN-S-KIKON1-CINE (match tick 16788, 170 frames, then 30)": "17088-17288/5",
+    "HS-KAGI-GARI-CINE (match tick 19816, 150 frames, then 30)": "20116-20296/5",
+    "KEN-S-KIKON1-CINE (match tick 21990, 170 frames, then 30)": "22290-22490/5",
+    "KEN-S-KIKON1-CINE (match tick 23920, 170 frames, then 30)": "24220-24420/5",
+    "KO-CINE (match tick 24090, 150 frames, then 30)": "24390-24570/5",
+    "P1 BIND START (match tick 12054): every frame from 10 before to 30 after": "12344-12384"
+   }
+  },
+  {
+   "name": "battle-2018",
+   "group": "battle",
+   "about": "seeded CPU vs CPU HI: HISAGI vs ICHIGO (2000+s, s 18) with the intro and every cinematic played (the battle starts at frame 300; frame = 300 + match tick, one step a frame): every 10th frame of the first 60 s, every 5th frame of each mid-match cinematic and the 30 frames after it, every frame of the first awakening (HS-AWAKEN-CINE) and of each bind's start; no bind ends before the match does (no BIND END line in the log)",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    2018
+   ],
+   "frames": "0-3600/10,3251-3461/5,6130-6328,9830-10028/5,12821-13031/5,16972-17152/5,17449-17659/5,22975-23185/5,23382-23562/5,23992-24172/5,25142-25292/5,9805-9845",
+   "named": {
+    "intro": "0-299/10",
+    "every 10th frame of the first 60 s": "0-3600/10",
+    "IC-HEAVY-KIKON-CINE (match tick 2951, 180 frames, then 30)": "3251-3461/5",
+    "HS-AWAKEN-CINE (match tick 5830, the first awakening: every frame, 168 frames, then 30)": "6130-6328",
+    "IC-KESSA-CINE (match tick 9530, 168 frames, then 30)": "9830-10028/5",
+    "IC-CHAIN-KIKON-CINE (match tick 12521, 180 frames, then 30)": "12821-13031/5",
+    "HS-KAGI-GARI-CINE (match tick 16672, 150 frames, then 30)": "16972-17152/5",
+    "IC-CHAIN-KIKON-CINE (match tick 17149, 180 frames, then 30)": "17449-17659/5",
+    "IC-CHAIN-KIKON-CINE (match tick 22675, 180 frames, then 30)": "22975-23185/5",
+    "HS-KAGI-GARI-CINE (match tick 23082, 150 frames, then 30)": "23382-23562/5",
+    "HS-KAGI-GARI-CINE (match tick 23692, 150 frames, then 30)": "23992-24172/5",
+    "TIME-CINE (match tick 24842, 120 frames, then 30)": "25142-25292/5",
+    "P1 BIND START (match tick 9515): every frame from 10 before to 30 after": "9805-9845"
+   }
+  },
+  {
+   "name": "battle-2004",
+   "group": "battle",
+   "about": "seeded CPU vs CPU HH: HISAGI vs HISAGI (2000+s, s 4) with the intro and every cinematic played (the battle starts at frame 300; frame = 300 + match tick, one step a frame): every 10th frame of the first 60 s, every 5th frame of each mid-match cinematic and the 30 frames after it, every frame of the first awakening (HS-AWAKEN-CINE) and of each bind's start; no bind ends before the match does (no BIND END line in the log)",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    2004
+   ],
+   "frames": "0-3600/10,4542-4752/5,5557-5767/5,6573-6771,8309-8507/5,11695-11875/5,15324-15504/5,17612-17792/5,18039-18219/5,18189-18369/5,10408-10448,12926-12966",
+   "named": {
+    "intro": "0-299/10",
+    "every 10th frame of the first 60 s": "0-3600/10",
+    "HS-KARE-CINE (match tick 4242, 180 frames, then 30)": "4542-4752/5",
+    "HS-KARE-CINE (match tick 5257, 180 frames, then 30)": "5557-5767/5",
+    "HS-AWAKEN-CINE (match tick 6273, the first awakening: every frame, 168 frames, then 30)": "6573-6771",
+    "HS-AWAKEN-CINE (match tick 8009, 168 frames, then 30)": "8309-8507/5",
+    "HS-KUSARI-AME-CINE (match tick 11395, 150 frames, then 30)": "11695-11875/5",
+    "HS-KAGI-GARI-CINE (match tick 15024, 150 frames, then 30)": "15324-15504/5",
+    "HS-KAGI-GARI-CINE (match tick 17312, 150 frames, then 30)": "17612-17792/5",
+    "HS-KAGI-GARI-CINE (match tick 17739, 150 frames, then 30)": "18039-18219/5",
+    "KO-CINE (match tick 17889, 150 frames, then 30)": "18189-18369/5",
+    "P2 BIND START (match tick 10118): every frame from 10 before to 30 after": "10408-10448",
+    "P1 BIND START (match tick 12636): every frame from 10 before to 30 after": "12926-12966"
+   }
+  },
+  {
+   "name": "portrait-2041",
+   "group": "portrait",
+   "about": "2041 (HK) in a 390x844 window",
+   "viewport": [
+    390,
+    844,
+    1
+   ],
+   "cmds": [
+    2041
+   ],
+   "frames": "0-1800/30"
+  },
+  {
+   "name": "cine-hs-awaken",
+   "group": "cinematics",
+   "about": "hisagi-stills.lisp HISAGI-CINE-DEBUG 83965: c 0, the awakening 卍解 風死絞縄: P1 in his Shikai 6 m from an idle Kenpachi; hs-awaken-cine (len 168) played through, then 30 frames of the scene after it",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    83965
+   ],
+   "frames": "0-198/5"
+  },
+  {
+   "name": "cine-hs-kare",
+   "group": "cinematics",
+   "about": "hisagi-stills.lisp HISAGI-CINE-DEBUG 83966: c 1, the Shikai Kikon 刈れ, 4 m from him; hs-kare-cine (len 180) played through, then 30 frames of the scene after it",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    83966
+   ],
+   "frames": "0-210/5"
+  },
+  {
+   "name": "cine-hs-kosa",
+   "group": "cinematics",
+   "about": "hisagi-stills.lisp HISAGI-CINE-DEBUG 83996: c 2, the rebuilt 聚 降鎖 KOSA, the ranged mode 7.5 m from him (also a duel hisagi cine consing line); hs-kosa-cine (len 150) played through, then 30 frames of the scene after it",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    83996
+   ],
+   "frames": "0-180/5"
+  },
+  {
+   "name": "cine-hs-koshu",
+   "group": "cinematics",
+   "about": "hisagi-stills.lisp HISAGI-CINE-DEBUG 83968: c 3, KOSHU, a bind 2 m from him; hs-koshu-cine (len 180) played through, then 30 frames of the scene after it",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    83968
+   ],
+   "frames": "0-210/5"
+  },
+  {
+   "name": "cine-hs-kubikake",
+   "group": "cinematics",
+   "about": "hisagi-stills.lisp HISAGI-CINE-DEBUG 83969: c 4, pointer 2's Kikon 首掛 KUBIKAKE, the Shikai 4 m from him; hs-kubikake-cine (len 150) played through, then 30 frames of the scene after it",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    83969
+   ],
+   "frames": "0-180/5"
+  },
+  {
+   "name": "cine-hs-raiden",
+   "group": "cinematics",
+   "about": "hisagi-stills.lisp HISAGI-CINE-DEBUG 83977: c 5, pointer 3's Kikon 綴雷電 TSUZURI RAIDEN, the Shikai 4 m from him; hs-raiden-cine (len 150) played through, then 30 frames of the scene after it",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    83977
+   ],
+   "frames": "0-180/5"
+  },
+  {
+   "name": "cine-hs-kari",
+   "group": "cinematics",
+   "about": "hisagi-stills.lisp HISAGI-CINE-DEBUG 83978: c 6, pointer 2's Kikon 刈 KARI, the Shikai 4 m from him; hs-kari-cine (len 150) played through, then 30 frames of the scene after it",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    83978
+   ],
+   "frames": "0-180/5"
+  },
+  {
+   "name": "cine-hs-kagi-gari",
+   "group": "cinematics",
+   "about": "hisagi-stills.lisp HISAGI-CINE-DEBUG 83997: c 7, the bind kit's pointer 1 Kikon 鎌 鉤刈 KAGI-GARI from c 3's bind scene; hs-kagi-gari-cine (len 150) played through, then 30 frames of the scene after it",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    83997
+   ],
+   "frames": "0-180/5"
+  },
+  {
+   "name": "cine-hs-kusari-ame",
+   "group": "cinematics",
+   "about": "hisagi-stills.lisp HISAGI-CINE-DEBUG 83995: c 9, the ranged pointer 1 散's Kikon 鎖雨 KUSARI-AME, KOSA's scene (also a duel hisagi cine consing line); hs-kusari-ame-cine (len 150) played through, then 30 frames of the scene after it",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    83995
+   ],
+   "frames": "0-180/5"
+  },
+  {
+   "name": "cine-hs-kare-portrait",
+   "group": "cinematics",
+   "about": "as cine-hs-kare in a 390x844 window (portrait framing, the letterbox)",
+   "viewport": [
+    390,
+    844,
+    1
+   ],
+   "cmds": [
+    83966
+   ],
+   "frames": "0-210/5"
+  },
+  {
+   "name": "sheet-83980",
+   "group": "sheets",
+   "about": "hisagi-stills.lisp HISAGI-LOOK-SCENE k 0 (83980): the Shikai's model sheet, the front: him alone on a white card 8 m from an idle Kenpachi, held 4 s (hs-look-cine, 240 frames) in a cinematic shot, then the match",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    83980
+   ],
+   "frames": "0-270/5"
+  },
+  {
+   "name": "sheet-83986",
+   "group": "sheets",
+   "about": "hisagi-stills.lisp HISAGI-BANKAI-LOOK k 0 (83986): the Bankai's model sheet, the front: P1 awakened (the ranged mode) alone on a white card 8 m from an idle Kenpachi, held 4 s (hs-bk-look-cine, 240 frames), then the match",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    83986
+   ],
+   "frames": "0-270/5"
+  },
+  {
+   "name": "strips-hs-s",
+   "group": "strips",
+   "about": "hisagi-stills.lisp HISAGI-STRIP: the 28 slots of *hs-strips*, the Shikai (83910+k at frame 10 + 6 k); per slot 83940 + 3 i from view 0 (him alone on a white card, held) for i = 2, 4, 5 (a strike's 2S/3, S, S+A; else even steps) at frames 10 + 6 k, +2, +4, each keyed the frame after; 83964 at 178 lets go (keyed at 179)",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    [
+     10,
+     83910
+    ],
+    [
+     10,
+     83946
+    ],
+    [
+     12,
+     83952
+    ],
+    [
+     14,
+     83955
+    ],
+    [
+     16,
+     83911
+    ],
+    [
+     16,
+     83946
+    ],
+    [
+     18,
+     83952
+    ],
+    [
+     20,
+     83955
+    ],
+    [
+     22,
+     83912
+    ],
+    [
+     22,
+     83946
+    ],
+    [
+     24,
+     83952
+    ],
+    [
+     26,
+     83955
+    ],
+    [
+     28,
+     83913
+    ],
+    [
+     28,
+     83946
+    ],
+    [
+     30,
+     83952
+    ],
+    [
+     32,
+     83955
+    ],
+    [
+     34,
+     83914
+    ],
+    [
+     34,
+     83946
+    ],
+    [
+     36,
+     83952
+    ],
+    [
+     38,
+     83955
+    ],
+    [
+     40,
+     83915
+    ],
+    [
+     40,
+     83946
+    ],
+    [
+     42,
+     83952
+    ],
+    [
+     44,
+     83955
+    ],
+    [
+     46,
+     83916
+    ],
+    [
+     46,
+     83946
+    ],
+    [
+     48,
+     83952
+    ],
+    [
+     50,
+     83955
+    ],
+    [
+     52,
+     83917
+    ],
+    [
+     52,
+     83946
+    ],
+    [
+     54,
+     83952
+    ],
+    [
+     56,
+     83955
+    ],
+    [
+     58,
+     83918
+    ],
+    [
+     58,
+     83946
+    ],
+    [
+     60,
+     83952
+    ],
+    [
+     62,
+     83955
+    ],
+    [
+     64,
+     83919
+    ],
+    [
+     64,
+     83946
+    ],
+    [
+     66,
+     83952
+    ],
+    [
+     68,
+     83955
+    ],
+    [
+     70,
+     83920
+    ],
+    [
+     70,
+     83946
+    ],
+    [
+     72,
+     83952
+    ],
+    [
+     74,
+     83955
+    ],
+    [
+     76,
+     83921
+    ],
+    [
+     76,
+     83946
+    ],
+    [
+     78,
+     83952
+    ],
+    [
+     80,
+     83955
+    ],
+    [
+     82,
+     83922
+    ],
+    [
+     82,
+     83946
+    ],
+    [
+     84,
+     83952
+    ],
+    [
+     86,
+     83955
+    ],
+    [
+     88,
+     83923
+    ],
+    [
+     88,
+     83946
+    ],
+    [
+     90,
+     83952
+    ],
+    [
+     92,
+     83955
+    ],
+    [
+     94,
+     83924
+    ],
+    [
+     94,
+     83946
+    ],
+    [
+     96,
+     83952
+    ],
+    [
+     98,
+     83955
+    ],
+    [
+     100,
+     83925
+    ],
+    [
+     100,
+     83946
+    ],
+    [
+     102,
+     83952
+    ],
+    [
+     104,
+     83955
+    ],
+    [
+     106,
+     83926
+    ],
+    [
+     106,
+     83946
+    ],
+    [
+     108,
+     83952
+    ],
+    [
+     110,
+     83955
+    ],
+    [
+     112,
+     83927
+    ],
+    [
+     112,
+     83946
+    ],
+    [
+     114,
+     83952
+    ],
+    [
+     116,
+     83955
+    ],
+    [
+     118,
+     83928
+    ],
+    [
+     118,
+     83946
+    ],
+    [
+     120,
+     83952
+    ],
+    [
+     122,
+     83955
+    ],
+    [
+     124,
+     83929
+    ],
+    [
+     124,
+     83946
+    ],
+    [
+     126,
+     83952
+    ],
+    [
+     128,
+     83955
+    ],
+    [
+     130,
+     83930
+    ],
+    [
+     130,
+     83946
+    ],
+    [
+     132,
+     83952
+    ],
+    [
+     134,
+     83955
+    ],
+    [
+     136,
+     83931
+    ],
+    [
+     136,
+     83946
+    ],
+    [
+     138,
+     83952
+    ],
+    [
+     140,
+     83955
+    ],
+    [
+     142,
+     83932
+    ],
+    [
+     142,
+     83946
+    ],
+    [
+     144,
+     83952
+    ],
+    [
+     146,
+     83955
+    ],
+    [
+     148,
+     83933
+    ],
+    [
+     148,
+     83946
+    ],
+    [
+     150,
+     83952
+    ],
+    [
+     152,
+     83955
+    ],
+    [
+     154,
+     83934
+    ],
+    [
+     154,
+     83946
+    ],
+    [
+     156,
+     83952
+    ],
+    [
+     158,
+     83955
+    ],
+    [
+     160,
+     83935
+    ],
+    [
+     160,
+     83946
+    ],
+    [
+     162,
+     83952
+    ],
+    [
+     164,
+     83955
+    ],
+    [
+     166,
+     83936
+    ],
+    [
+     166,
+     83946
+    ],
+    [
+     168,
+     83952
+    ],
+    [
+     170,
+     83955
+    ],
+    [
+     172,
+     83937
+    ],
+    [
+     172,
+     83946
+    ],
+    [
+     174,
+     83952
+    ],
+    [
+     176,
+     83955
+    ],
+    [
+     178,
+     83964
+    ]
+   ],
+   "frames": "11,13,15,17,19,21,23,25,27,29,31,33,35,37,39,41,43,45,47,49,51,53,55,57,59,61,63,65,67,69,71,73,75,77,79,81,83,85,87,89,91,93,95,97,99,101,103,105,107,109,111,113,115,117,119,121,123,125,127,129,131,133,135,137,139,141,143,145,147,149,151,153,155,157,159,161,163,165,167,169,171,173,175,177,179"
+  },
+  {
+   "name": "strips-hs-bk",
+   "group": "strips",
+   "about": "hisagi-stills.lisp HISAGI-STRIP: the 47 slots of *hs-bk-strips*, the Bankai (the ranged slots awakened, the bind's with a bind on) (83500+k at frame 10 + 6 k); per slot 83940 + 3 i from view 0 (him alone on a white card, held) for i = 2, 4, 5 (a strike's 2S/3, S, S+A; else even steps) at frames 10 + 6 k, +2, +4, each keyed the frame after; 83964 at 292 lets go (keyed at 293)",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    [
+     10,
+     83500
+    ],
+    [
+     10,
+     83946
+    ],
+    [
+     12,
+     83952
+    ],
+    [
+     14,
+     83955
+    ],
+    [
+     16,
+     83501
+    ],
+    [
+     16,
+     83946
+    ],
+    [
+     18,
+     83952
+    ],
+    [
+     20,
+     83955
+    ],
+    [
+     22,
+     83502
+    ],
+    [
+     22,
+     83946
+    ],
+    [
+     24,
+     83952
+    ],
+    [
+     26,
+     83955
+    ],
+    [
+     28,
+     83503
+    ],
+    [
+     28,
+     83946
+    ],
+    [
+     30,
+     83952
+    ],
+    [
+     32,
+     83955
+    ],
+    [
+     34,
+     83504
+    ],
+    [
+     34,
+     83946
+    ],
+    [
+     36,
+     83952
+    ],
+    [
+     38,
+     83955
+    ],
+    [
+     40,
+     83505
+    ],
+    [
+     40,
+     83946
+    ],
+    [
+     42,
+     83952
+    ],
+    [
+     44,
+     83955
+    ],
+    [
+     46,
+     83506
+    ],
+    [
+     46,
+     83946
+    ],
+    [
+     48,
+     83952
+    ],
+    [
+     50,
+     83955
+    ],
+    [
+     52,
+     83507
+    ],
+    [
+     52,
+     83946
+    ],
+    [
+     54,
+     83952
+    ],
+    [
+     56,
+     83955
+    ],
+    [
+     58,
+     83508
+    ],
+    [
+     58,
+     83946
+    ],
+    [
+     60,
+     83952
+    ],
+    [
+     62,
+     83955
+    ],
+    [
+     64,
+     83509
+    ],
+    [
+     64,
+     83946
+    ],
+    [
+     66,
+     83952
+    ],
+    [
+     68,
+     83955
+    ],
+    [
+     70,
+     83510
+    ],
+    [
+     70,
+     83946
+    ],
+    [
+     72,
+     83952
+    ],
+    [
+     74,
+     83955
+    ],
+    [
+     76,
+     83511
+    ],
+    [
+     76,
+     83946
+    ],
+    [
+     78,
+     83952
+    ],
+    [
+     80,
+     83955
+    ],
+    [
+     82,
+     83512
+    ],
+    [
+     82,
+     83946
+    ],
+    [
+     84,
+     83952
+    ],
+    [
+     86,
+     83955
+    ],
+    [
+     88,
+     83513
+    ],
+    [
+     88,
+     83946
+    ],
+    [
+     90,
+     83952
+    ],
+    [
+     92,
+     83955
+    ],
+    [
+     94,
+     83514
+    ],
+    [
+     94,
+     83946
+    ],
+    [
+     96,
+     83952
+    ],
+    [
+     98,
+     83955
+    ],
+    [
+     100,
+     83515
+    ],
+    [
+     100,
+     83946
+    ],
+    [
+     102,
+     83952
+    ],
+    [
+     104,
+     83955
+    ],
+    [
+     106,
+     83516
+    ],
+    [
+     106,
+     83946
+    ],
+    [
+     108,
+     83952
+    ],
+    [
+     110,
+     83955
+    ],
+    [
+     112,
+     83517
+    ],
+    [
+     112,
+     83946
+    ],
+    [
+     114,
+     83952
+    ],
+    [
+     116,
+     83955
+    ],
+    [
+     118,
+     83518
+    ],
+    [
+     118,
+     83946
+    ],
+    [
+     120,
+     83952
+    ],
+    [
+     122,
+     83955
+    ],
+    [
+     124,
+     83519
+    ],
+    [
+     124,
+     83946
+    ],
+    [
+     126,
+     83952
+    ],
+    [
+     128,
+     83955
+    ],
+    [
+     130,
+     83520
+    ],
+    [
+     130,
+     83946
+    ],
+    [
+     132,
+     83952
+    ],
+    [
+     134,
+     83955
+    ],
+    [
+     136,
+     83521
+    ],
+    [
+     136,
+     83946
+    ],
+    [
+     138,
+     83952
+    ],
+    [
+     140,
+     83955
+    ],
+    [
+     142,
+     83522
+    ],
+    [
+     142,
+     83946
+    ],
+    [
+     144,
+     83952
+    ],
+    [
+     146,
+     83955
+    ],
+    [
+     148,
+     83523
+    ],
+    [
+     148,
+     83946
+    ],
+    [
+     150,
+     83952
+    ],
+    [
+     152,
+     83955
+    ],
+    [
+     154,
+     83524
+    ],
+    [
+     154,
+     83946
+    ],
+    [
+     156,
+     83952
+    ],
+    [
+     158,
+     83955
+    ],
+    [
+     160,
+     83525
+    ],
+    [
+     160,
+     83946
+    ],
+    [
+     162,
+     83952
+    ],
+    [
+     164,
+     83955
+    ],
+    [
+     166,
+     83526
+    ],
+    [
+     166,
+     83946
+    ],
+    [
+     168,
+     83952
+    ],
+    [
+     170,
+     83955
+    ],
+    [
+     172,
+     83527
+    ],
+    [
+     172,
+     83946
+    ],
+    [
+     174,
+     83952
+    ],
+    [
+     176,
+     83955
+    ],
+    [
+     178,
+     83528
+    ],
+    [
+     178,
+     83946
+    ],
+    [
+     180,
+     83952
+    ],
+    [
+     182,
+     83955
+    ],
+    [
+     184,
+     83529
+    ],
+    [
+     184,
+     83946
+    ],
+    [
+     186,
+     83952
+    ],
+    [
+     188,
+     83955
+    ],
+    [
+     190,
+     83530
+    ],
+    [
+     190,
+     83946
+    ],
+    [
+     192,
+     83952
+    ],
+    [
+     194,
+     83955
+    ],
+    [
+     196,
+     83531
+    ],
+    [
+     196,
+     83946
+    ],
+    [
+     198,
+     83952
+    ],
+    [
+     200,
+     83955
+    ],
+    [
+     202,
+     83532
+    ],
+    [
+     202,
+     83946
+    ],
+    [
+     204,
+     83952
+    ],
+    [
+     206,
+     83955
+    ],
+    [
+     208,
+     83533
+    ],
+    [
+     208,
+     83946
+    ],
+    [
+     210,
+     83952
+    ],
+    [
+     212,
+     83955
+    ],
+    [
+     214,
+     83534
+    ],
+    [
+     214,
+     83946
+    ],
+    [
+     216,
+     83952
+    ],
+    [
+     218,
+     83955
+    ],
+    [
+     220,
+     83535
+    ],
+    [
+     220,
+     83946
+    ],
+    [
+     222,
+     83952
+    ],
+    [
+     224,
+     83955
+    ],
+    [
+     226,
+     83536
+    ],
+    [
+     226,
+     83946
+    ],
+    [
+     228,
+     83952
+    ],
+    [
+     230,
+     83955
+    ],
+    [
+     232,
+     83537
+    ],
+    [
+     232,
+     83946
+    ],
+    [
+     234,
+     83952
+    ],
+    [
+     236,
+     83955
+    ],
+    [
+     238,
+     83538
+    ],
+    [
+     238,
+     83946
+    ],
+    [
+     240,
+     83952
+    ],
+    [
+     242,
+     83955
+    ],
+    [
+     244,
+     83539
+    ],
+    [
+     244,
+     83946
+    ],
+    [
+     246,
+     83952
+    ],
+    [
+     248,
+     83955
+    ],
+    [
+     250,
+     83540
+    ],
+    [
+     250,
+     83946
+    ],
+    [
+     252,
+     83952
+    ],
+    [
+     254,
+     83955
+    ],
+    [
+     256,
+     83541
+    ],
+    [
+     256,
+     83946
+    ],
+    [
+     258,
+     83952
+    ],
+    [
+     260,
+     83955
+    ],
+    [
+     262,
+     83542
+    ],
+    [
+     262,
+     83946
+    ],
+    [
+     264,
+     83952
+    ],
+    [
+     266,
+     83955
+    ],
+    [
+     268,
+     83543
+    ],
+    [
+     268,
+     83946
+    ],
+    [
+     270,
+     83952
+    ],
+    [
+     272,
+     83955
+    ],
+    [
+     274,
+     83544
+    ],
+    [
+     274,
+     83946
+    ],
+    [
+     276,
+     83952
+    ],
+    [
+     278,
+     83955
+    ],
+    [
+     280,
+     83545
+    ],
+    [
+     280,
+     83946
+    ],
+    [
+     282,
+     83952
+    ],
+    [
+     284,
+     83955
+    ],
+    [
+     286,
+     83546
+    ],
+    [
+     286,
+     83946
+    ],
+    [
+     288,
+     83952
+    ],
+    [
+     290,
+     83955
+    ],
+    [
+     292,
+     83964
+    ]
+   ],
+   "frames": "11,13,15,17,19,21,23,25,27,29,31,33,35,37,39,41,43,45,47,49,51,53,55,57,59,61,63,65,67,69,71,73,75,77,79,81,83,85,87,89,91,93,95,97,99,101,103,105,107,109,111,113,115,117,119,121,123,125,127,129,131,133,135,137,139,141,143,145,147,149,151,153,155,157,159,161,163,165,167,169,171,173,175,177,179,181,183,185,187,189,191,193,195,197,199,201,203,205,207,209,211,213,215,217,219,221,223,225,227,229,231,233,235,237,239,241,243,245,247,249,251,253,255,257,259,261,263,265,267,269,271,273,275,277,279,281,283,285,287,289,291,293"
+  },
+  {
+   "name": "strips-hs-r2",
+   "group": "strips",
+   "about": "hisagi-stills.lisp HISAGI-STRIP: the 17 slots of *hs-r2-strips*, the core ranged mode (awakened) (83560+k at frame 10 + 6 k); per slot 83940 + 3 i from view 0 (him alone on a white card, held) for i = 2, 4, 5 (a strike's 2S/3, S, S+A; else even steps) at frames 10 + 6 k, +2, +4, each keyed the frame after; 83964 at 112 lets go (keyed at 113)",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    [
+     10,
+     83560
+    ],
+    [
+     10,
+     83946
+    ],
+    [
+     12,
+     83952
+    ],
+    [
+     14,
+     83955
+    ],
+    [
+     16,
+     83561
+    ],
+    [
+     16,
+     83946
+    ],
+    [
+     18,
+     83952
+    ],
+    [
+     20,
+     83955
+    ],
+    [
+     22,
+     83562
+    ],
+    [
+     22,
+     83946
+    ],
+    [
+     24,
+     83952
+    ],
+    [
+     26,
+     83955
+    ],
+    [
+     28,
+     83563
+    ],
+    [
+     28,
+     83946
+    ],
+    [
+     30,
+     83952
+    ],
+    [
+     32,
+     83955
+    ],
+    [
+     34,
+     83564
+    ],
+    [
+     34,
+     83946
+    ],
+    [
+     36,
+     83952
+    ],
+    [
+     38,
+     83955
+    ],
+    [
+     40,
+     83565
+    ],
+    [
+     40,
+     83946
+    ],
+    [
+     42,
+     83952
+    ],
+    [
+     44,
+     83955
+    ],
+    [
+     46,
+     83566
+    ],
+    [
+     46,
+     83946
+    ],
+    [
+     48,
+     83952
+    ],
+    [
+     50,
+     83955
+    ],
+    [
+     52,
+     83567
+    ],
+    [
+     52,
+     83946
+    ],
+    [
+     54,
+     83952
+    ],
+    [
+     56,
+     83955
+    ],
+    [
+     58,
+     83568
+    ],
+    [
+     58,
+     83946
+    ],
+    [
+     60,
+     83952
+    ],
+    [
+     62,
+     83955
+    ],
+    [
+     64,
+     83569
+    ],
+    [
+     64,
+     83946
+    ],
+    [
+     66,
+     83952
+    ],
+    [
+     68,
+     83955
+    ],
+    [
+     70,
+     83570
+    ],
+    [
+     70,
+     83946
+    ],
+    [
+     72,
+     83952
+    ],
+    [
+     74,
+     83955
+    ],
+    [
+     76,
+     83571
+    ],
+    [
+     76,
+     83946
+    ],
+    [
+     78,
+     83952
+    ],
+    [
+     80,
+     83955
+    ],
+    [
+     82,
+     83572
+    ],
+    [
+     82,
+     83946
+    ],
+    [
+     84,
+     83952
+    ],
+    [
+     86,
+     83955
+    ],
+    [
+     88,
+     83573
+    ],
+    [
+     88,
+     83946
+    ],
+    [
+     90,
+     83952
+    ],
+    [
+     92,
+     83955
+    ],
+    [
+     94,
+     83574
+    ],
+    [
+     94,
+     83946
+    ],
+    [
+     96,
+     83952
+    ],
+    [
+     98,
+     83955
+    ],
+    [
+     100,
+     83575
+    ],
+    [
+     100,
+     83946
+    ],
+    [
+     102,
+     83952
+    ],
+    [
+     104,
+     83955
+    ],
+    [
+     106,
+     83576
+    ],
+    [
+     106,
+     83946
+    ],
+    [
+     108,
+     83952
+    ],
+    [
+     110,
+     83955
+    ],
+    [
+     112,
+     83964
+    ]
+   ],
+   "frames": "11,13,15,17,19,21,23,25,27,29,31,33,35,37,39,41,43,45,47,49,51,53,55,57,59,61,63,65,67,69,71,73,75,77,79,81,83,85,87,89,91,93,95,97,99,101,103,105,107,109,111,113"
+  },
+  {
+   "name": "strips-hs-kb",
+   "group": "strips",
+   "about": "hisagi-stills.lisp HISAGI-STRIP: the 8 slots of *hs-kb-strips*, the core bind (a bind on) (83580+k at frame 10 + 6 k); per slot 83940 + 3 i from view 0 (him alone on a white card, held) for i = 2, 4, 5 (a strike's 2S/3, S, S+A; else even steps) at frames 10 + 6 k, +2, +4, each keyed the frame after; 83964 at 58 lets go (keyed at 59)",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    [
+     10,
+     83580
+    ],
+    [
+     10,
+     83946
+    ],
+    [
+     12,
+     83952
+    ],
+    [
+     14,
+     83955
+    ],
+    [
+     16,
+     83581
+    ],
+    [
+     16,
+     83946
+    ],
+    [
+     18,
+     83952
+    ],
+    [
+     20,
+     83955
+    ],
+    [
+     22,
+     83582
+    ],
+    [
+     22,
+     83946
+    ],
+    [
+     24,
+     83952
+    ],
+    [
+     26,
+     83955
+    ],
+    [
+     28,
+     83583
+    ],
+    [
+     28,
+     83946
+    ],
+    [
+     30,
+     83952
+    ],
+    [
+     32,
+     83955
+    ],
+    [
+     34,
+     83584
+    ],
+    [
+     34,
+     83946
+    ],
+    [
+     36,
+     83952
+    ],
+    [
+     38,
+     83955
+    ],
+    [
+     40,
+     83585
+    ],
+    [
+     40,
+     83946
+    ],
+    [
+     42,
+     83952
+    ],
+    [
+     44,
+     83955
+    ],
+    [
+     46,
+     83586
+    ],
+    [
+     46,
+     83946
+    ],
+    [
+     48,
+     83952
+    ],
+    [
+     50,
+     83955
+    ],
+    [
+     52,
+     83587
+    ],
+    [
+     52,
+     83946
+    ],
+    [
+     54,
+     83952
+    ],
+    [
+     56,
+     83955
+    ],
+    [
+     58,
+     83964
+    ]
+   ],
+   "frames": "11,13,15,17,19,21,23,25,27,29,31,33,35,37,39,41,43,45,47,49,51,53,55,57,59"
+  },
+  {
+   "name": "probe-hs",
+   "group": "probe",
+   "about": "hisagi-stills.lisp HISAGI-ART-DEBUG: 83901 at frame 30 (on the title: its `duel hisagi look consing` lines, 10 calls each of his looks, 0 B wanted), 83902 at 60 (P1 awakened 3 m from Kenpachi: a `duel hisagi tip` line per move, its tip and base checks); the lines are in the log",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    [
+     30,
+     83901
+    ],
+    [
+     60,
+     83902
+    ]
+   ],
+   "frames": "0-120/10"
+  },
+  {
+   "name": "touch-menus-h",
+   "group": "touch",
+   "about": "390x844 DPR 1, coarse (0=1): the looks gate's mobile steps (title / MODE / SELECT taps, the intro skipped by a tap, 2105, 2393, the pause chip and RESUME, 11060 held then released, 2440+k HUD states, 74007, a finger held on the pad, 2209 into RESULTS); the script's own SELECT taps at 195,600, Hisagi's card on the Lisp menus (M4a-R8: the taps M3b moved to Kenpachi's card come back: SELECT stays up with Hisagi picked (frames 124-719), and the match is 11060's, KENPACHI vs ICHIGO, then 74007's)",
+   "viewport": [
+    390,
+    844,
+    1
+   ],
+   "page": {
+    "0": 1
+   },
+   "from_looks": "mobile",
+   "frames": "0-1500/3"
+  },
+  {
+   "name": "touch-fight-h",
+   "group": "touch",
+   "about": "390x844 DPR 1, coarse: tests/scripts/duel-touch.json (ONE-HAND by touch: menus by taps, the J J K string, the O chip, rest, flicks, a drag, Hoho, the pause chip; 2105 / 2393 / 2107); the script's own SELECT taps at 195,600, Hisagi's card on the Lisp menus (M4a-R8: the taps M3b moved to Kenpachi's card come back; 2505 at 360 and 2105 at 361 kept, as touch-fight's: SELECT with Hisagi picked until 2505 starts ICHIGO vs KENPACHI at 360)",
+   "viewport": [
+    390,
+    844,
+    1
+   ],
+   "page": {
+    "0": 1
+   },
+   "from_script": "tests/scripts/duel-touch.json",
+   "frames": "0-2040/2",
+   "cmds": [
+    [
+     360,
+     2505
+    ],
+    [
+     361,
+     2105
+    ]
+   ]
+  },
+  {
+   "name": "select-2404",
+   "group": "shell",
+   "about": "debug.lisp LM-RESULTS-SCENE k 3 (2404): SELECT with P1 Hisagi and P2 Ichigo (VS CPU), Enter at 60 / 100 / 140 (P1's confirm, P2's, START: the intro), Enter at 200 skips the intro, then 300 frames of the fight",
+   "viewport": [
+    1280,
+    720,
+    1
+   ],
+   "cmds": [
+    2404
+   ],
+   "press": [
+    [
+     60,
+     "Enter"
+    ],
+    [
+     100,
+     "Enter"
+    ],
+    [
+     140,
+     "Enter"
+    ],
+    [
+     200,
+     "Enter"
+    ]
+   ],
+   "frames": "0-500/2"
+  },
+  {
+   "name": "deck-83000",
+   "group": "touch",
+   "about": "390x844 DPR 1, coarse (0=1): 2325 at 0 (Ichigo vs Kenpachi, *one-hand* set from ONE-HAND-EFFECTIVE-P: the only debug path that sets it besides 2505 / 2322-2325), then 83000 at 1 (the Shikai 2 m from an idle Kenpachi): the one-hand deck with his :deck hook",
+   "viewport": [
+    390,
+    844,
+    1
+   ],
+   "page": {
+    "0": 1
+   },
+   "cmds": [
+    2325,
+    [
+     1,
+     83000
+    ]
+   ],
+   "frames": "5-600/5"
+  },
+  {
+   "name": "deck-83010",
+   "group": "touch",
+   "about": "390x844 DPR 1, coarse (0=1): 2325 at 0 (Ichigo vs Kenpachi, *one-hand* set from ONE-HAND-EFFECTIVE-P: the only debug path that sets it besides 2505 / 2322-2325), then 83010 at 1 (the Bankai's ranged mode 6 m from an idle Kenpachi (P1 awakened without the cinematic)): the one-hand deck with his :deck hook",
+   "viewport": [
+    390,
+    844,
+    1
+   ],
+   "page": {
+    "0": 1
+   },
+   "cmds": [
+    2325,
+    [
+     1,
+     83010
+    ]
+   ],
+   "frames": "5-600/5"
+  },
+  {
+   "name": "hud-hs",
+   "group": "shell",
+   "about": "83000 (P1 Hisagi in the Shikai vs Kenpachi), then LHUD-REVIEW 2440-2446 a second apart (60 ... 420: the base state, SP pointers 2 / 3, Reishi 15 %, the flash step empty / half, the awakening ready; 2447 is left out: it forces P1 into Ichigo's KESSA and the frozen frame stops), then 83010 at 540 and 83012 at 600 (the Bankai's and the bind's form tags and seals)",
+   "viewport": [
+    1280,
+    720,
+    1
+   ],
+   "cmds": [
+    83000,
+    [
+     60,
+     2440
+    ],
+    [
+     120,
+     2441
+    ],
+    [
+     180,
+     2442
+    ],
+    [
+     240,
+     2443
+    ],
+    [
+     300,
+     2444
+    ],
+    [
+     360,
+     2445
+    ],
+    [
+     420,
+     2446
+    ],
+    [
+     540,
+     83010
+    ],
+    [
+     600,
+     83012
+    ]
+   ],
+   "frames": "0-660/5"
   }
  ],
  "devices": {

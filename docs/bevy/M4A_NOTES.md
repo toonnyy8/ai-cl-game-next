@@ -1,0 +1,236 @@
+# M4a notes: Hisagi
+
+Plan: `docs/bevy/plans/2026-11-29-m4a-hisagi.md`. Each task writes its own section.
+
+## 1. The baseline heap and Hisagi's answer key (Task 1)
+
+### 1.1 The startup heap on `main`'s tree (M4a-R2)
+
+`tools/port/build-web.sh duel-app dist/rs-m4a-base release` on bevy-m4a at 6210c335 (main plus the plan only: main's code;
+`index.wasm` 39,322,053 B, `index.gzip.wasm` 10,421,865 B). Three runs of `tools/port/page-smoke.sh dist/rs-m4a-base`, each followed by
+`tools/run.mjs` on the title (12 s, wall clock) and on a 24 s fight (debug 2005 at virtual 1.0 s, `--secs 25`, wall clock). The figure is
+the wasm memory (`startup:` and `perf:` lines; it never shrinks).
+
+| run | page-smoke | row 1 `startup:` | row 1's last `perf:` | the title's last `perf:` | the 24 s fight's last `perf:` |
+|---|---|---|---|---|---|
+| 1 | 12/13 | 106.6 MB | 106.6 MB | 106.6 MB | 106.9 MB |
+| 2 | 13/13 | 106.7 MB | 106.7 MB | 106.6 MB | 106.9 MB |
+| 3 | 13/13 | 106.7 MB | 106.7 MB | 106.6 MB | 106.9 MB |
+| M3b (M3B_NOTES §the numbers) | 13/13 | 106.8 MB | 106.8 MB | 106.7 MB | 106.8 MB |
+
+Every run is under page-smoke's 110 MB. Run 1's one failure was row 1, the wall-clock row (one `perf:` line in 8 s: its startup took
+5.2 s at a load average of 14 while other lanes built); runs 2 and 3 passed it, and so did a rerun of row 1 alone (§1.9). The fight's
+106.9 MB is also its `startup:` figure: under the wall clock the page starts at about 3 s, so the 2005 queued at virtual 1.0 s runs at
+the first game frame.
+
+### 1.2 gen.py
+
+- **The carried faults** (M1 T14, M3b Task 1). The INDEX half of M1 T14 was already fixed in M2 Task 1 (only entries whose replay
+  passed were merged), but the trace file itself was overwritten before its replay ran. A names-subset `gen.py sim` now records into
+  `build/oracle/traces/.new/`, replays there, and moves a trace into `traces/` (and merges its INDEX entry) only once its replay passed;
+  a failed one stays in `.new` with the pinned file and entry untouched. A scene's `<scene>.run2.*` diagnosis files are removed when the
+  scene next runs to the end, and `.run2/` is removed with `rmtree` (a scene that stopped early used to leave files that made `os.rmdir`
+  throw). The draw mismatch list `same` is now `differ`.
+- **`--a-only`** (M4a-R5): a subset run accepts a trace only if, with its `A` lines and its `# A fields:` line removed, its sha1 is the
+  INDEX pin.
+- **`TAG_H`** (M4a-R6): `{'kh': 2012, 'hk': 2041, 'hi': 2018, 'ih': 2002, 'hh': 2004}`, `cvctag-<pair>` traces started by debug 2102
+  then 2000+s. Their RESULTS and hash lines go to `cvc-tag-h.txt` (a subset run rewrites only its own pairs' lines; the full run writes
+  both files and still checks `cvc-tag.txt` against `tests/style-cvc-ref.txt`). INDEX gains `cvc_tag_h`.
+- **`DIF_ROWS`** gains `('h','k','hard')`, `('k','h','hard')`, `('h','i','hard')`, `('i','h','hard')`, `('h','h','hard')` and
+  `('h','k','easy')`.
+- **The draw commands go through env `DRAW_CMDS`** (draw.lisp reads it after the fas is loaded; only the budget stays on argv). This
+  is a change to the M3b recorder, which the brief expected unchanged; why: §1.6. The 61 earlier scenes were regenerated through the new
+  path into a scratch key (`ORACLE_OUT=build/oracle2`, the same draw image copied): all 61 `.bin`, 61 `.au`, 56 `.vpad` and meshes.json
+  are byte-identical to the pinned files (179 of 179 sha1s).
+- **`draw --check`'s hb rule** now allows two quiet frames after a cinematic, not one: the HUD's boxes come back on the second step
+  after a cinematic ends (frames 11380 and 11381 of battle-2012 have no hb, 11382 has). No earlier scene keyed every frame after a
+  cinematic, so none ever met it; this only loosens the check.
+
+### 1.3 The 15 cvc traces re-recorded (M4a-R5)
+
+`gen.py sim cvc-kh-s1 … cvc-hh-s3 --a-only` on the recorder's image. Each replayed OK (plain replay in the run; the live replay in
+§1.8), and each, without its A lines and `# A fields:` line, hashes to its pin: **15 of 15 identical**. Steps and last ticks are
+unchanged.
+
+| trace | steps | sha1 now (with A) | sha1 without A = the pin |
+|---|---|---|---|
+| cvc-kh-s1 | 25526 | 503ad907da6f | 3edbe21dc7d5 |
+| cvc-kh-s2 | 24053 | 95afc40730ac | fe39ce65d933 |
+| cvc-kh-s3 | 25121 | 6b9193829145 | 67c2f1e6e60b |
+| cvc-ih-s1 | 15739 | 3e0c755f25ef | 224c04e43464 |
+| cvc-ih-s2 | 23558 | e6fbf935cdfd | 584405fbf650 |
+| cvc-ih-s3 | 20159 | e3832d991096 | fb4909896a61 |
+| cvc-hk-s1 | 24675 | 610f29139416 | 7e77457141fc |
+| cvc-hk-s2 | 25610 | da6975cf5e3f | c20ae4e43421 |
+| cvc-hk-s3 | 24124 | fb967d2ee2c8 | f9b71a7d0b8d |
+| cvc-hi-s1 | 20216 | 6b355fb5866f | bf3ec7c4d2a6 |
+| cvc-hi-s2 | 23195 | 4d020b747c4b | 5c3f76d3cb3d |
+| cvc-hi-s3 | 24623 | 94306e5bf54f | d96681beb177 |
+| cvc-hh-s1 | 23047 | 0895784b7cd5 | 8b6044d91f94 |
+| cvc-hh-s2 | 20157 | 971d90021065 | 5fc45bed6488 |
+| cvc-hh-s3 | 17112 | 4c80e6d2bc07 | 1df8a8484934 |
+
+### 1.4 The new traces
+
+**The scan for `TAG_H`** (a scratch script on the stock image: for s in 0-99, `start-cvc s nil`, then `*picks*`): the lowest s that draws
+each pair is KH 0, HK 41, HI 18, IH 2, HH 4 (and 5 IK, 6 II, 12 KH as known). KH stays 12 and HK 41 (the looks gate's seeds, R6); HI
+2018, IH 2002, HH 2004. Each match's own log names the pair (`duel match seed 18 CPU-CPU HISAGI vs ICHIGO NORMAL`, …, in the battle
+scenes' logs; `cvc-tag-h.txt`'s RESULTS lines name only the winner, in `tests/style-cvc-ref.txt`'s format).
+
+`gen.py sim` on the 13 names: all recorded, all non-perturbing (the compared lines equal the plain run's), all replayed OK, merged.
+
+| trace | start | steps | MB |
+|---|---|---|---|
+| cvctag-kh | 2102 2012 | 24511 | 183.4 |
+| cvctag-hk | 2102 2041 | 24540 | 183.3 |
+| cvctag-hi | 2102 2018 | 25262 | 198.1 |
+| cvctag-ih | 2102 2002 | 23558 | 191.8 |
+| cvctag-hh | 2102 2004 | 18339 | 139.7 |
+| cvc-hk-s1-hard | 81022 30000 31101 200710 | 21061 | 152.3 |
+| cvc-kh-s1-hard | 81022 30000 31101 200170 | 11368 | 83.2 |
+| cvc-hi-s1-hard | 81022 30000 31101 200730 | 19829 | 153.7 |
+| cvc-ih-s1-hard | 81022 30000 31101 200370 | 19701 | 154.4 |
+| cvc-hh-s1-hard | 81022 30000 31101 200770 | 23478 | 179.5 |
+| cvc-hk-s1-easy | 81020 30000 31101 200710 | 24127 | 186.6 |
+| vs-hisagi | `E vs-start :HISAGI :ICHIGO :NORMAL 4243`, P1's device seed 1729 | 12679 | 75.2 |
+| vs-cpu-hisagi | `E vs-start :KENPACHI :HISAGI :NORMAL 4243`, P1's device seed 1729 | 14752 | 78.8 |
+
+`cvc-tag-h.txt`: **193 lines** (5 RESULTS, 188 hash lines): KH P1 8-0 at tick 24211, HK P2 0-2 at 24240, HI P2 2-3 at 24962, IH P2
+2-7 at 23258, HH P1 8-0 at 18039. `cvc-tag.txt` is unchanged: 88 lines, equal to `tests/style-cvc-ref.txt`.
+
+The two vs traces: the human Hisagi of vs-hisagi presses 532 times and reaches the Bankai's ranged mode (`HS-R-J1` ×22, `HS-R-N1A` ×10,
+the Shikai's `HS-J1` ×22, `HS-N1A` ×21, `HS-SA-KIRI` ×12, …); vs-cpu-hisagi's human Kenpachi presses 572 times. **Neither queues an
+MCTS job** (table below): the NORMAL Ichigo of vs-hisagi never plays Hisagi's seat with the stand-in brain, so the brief's expectation
+does not hold in this seed. vs-cpu-ichigo's rollouts against a human Kenpachi stay the only keyed stand-in brain.
+
+### 1.5 The HARD search (M4a-R7)
+
+Counted off the recorder's A lines (M2_NOTES §11's quantities): a plan is `*mc-plan*[5k]` going from 0 to 1 (MC-FULL-REQUEST), a job
+an action-job entry that appears with n 0, a deferral `*mc-next*[k]` set to a new tick (MC-NEUTRAL's `*mc-sure*` branch: the tick + 6,
+e.g. 5504 → 5510 in cvc-hi-s1-hard). At HARD each plan and each deferral follows one decoupled-UCT search (`*mc-select-by*` `:hard
+:duct`). The counter gives M2's figures on cvc-ki-s1-easy (19 plans and 19 jobs by P2) and cvc-ki-s1-hard (none).
+
+| trace | plans P1 / P2 | jobs P1 / P2 | `*mc-sure*` deferrals P1 / P2 |
+|---|---|---|---|
+| cvc-hk-s1-hard | 0 / 0 | 0 / 0 | 0 / 0 |
+| cvc-kh-s1-hard | 0 / 0 | 0 / 0 | 0 / 0 |
+| cvc-hi-s1-hard | **6** / 0 | **6** / 0 | **11** / 0 |
+| cvc-ih-s1-hard | 0 / **5** | 0 / **5** | 0 / **19** |
+| cvc-hh-s1-hard | 0 / **1** | 0 / **1** | **199** / **218** |
+| cvc-hk-s1-easy | 0 / 0 | 0 / 0 | 0 / 0 |
+| vs-hisagi (NORMAL Ichigo) | 0 / 0 | 0 / 0 | 0 / 0 |
+| vs-cpu-hisagi (NORMAL Hisagi) | 0 / 0 | 0 / 0 | 0 / 0 |
+
+The jobs carry `:HARD` (`0 1 7 :HARD 0 …`). **R7's verdict: the HARD search is reached** by a HARD Hisagi against Ichigo (HI, IH) and
+in the mirror (HH): at least 6 + 11, 5 + 19 and 1 + 417 decoupled-UCT searches, the deferral path and the HARD full-sim jobs all keyed.
+Against Kenpachi (HK, KH) a HARD Hisagi never searches. So the search is not carried to M4b: Task 5's HARD rows key it
+(`duct_search_matches_the_lisp` and `hard_defers_on_a_thin_margin` stay as host tests besides).
+
+### 1.6 The draw scenes
+
+`gen.py draw <the 34 names>`: every scene `draw OK` twice, byte-identical, and `draw --check` PASS on all 95 (18282 keyed frames, 670
+named meshes, 20312 `.au` frames, 1188 plays). The 61 earlier scenes' `.bin` / `.au` / `.vpad` and meshes.json are untouched (179 sha1s
+compared before and after) and their pins in `docs/bevy/oracle-index.json` are unchanged. The 34 hold 7385 keyed frames, 1745 MB of
+`.bin`, 47 MB of `.au`, 29 `.vpad` (0.3 MB); the key is now 3497 MB.
+
+**The mesh ids and argv.** The first run gave strips-hs-s, -bk and -r2 another startup mesh order (mesh 1 KE-BROKEN's or ZANKA's,
+KAZESHINI's at 24-27), so gen.py's meshes.json merge failed. WEAPON-LOAD-STEPS walks `*weapons*`, an EQ hash table over keywords, and
+an EQ table's order follows the symbols' addresses, which move with how much the boot allocated before the fas loaded: argv's strings.
+Measured with no scene, only 1:2107 repeated on argv: 0, 1, 5, 20 and 40 commands gave KAZESHINI at 1, 69 gave ZANKA. The strips
+carry 33-189 commands. With the commands in `DRAW_CMDS` (§1.2) every scene has the canonical order; the three strips were re-recorded
+(only their `.bin` changed: the other 31 scenes' files are byte-identical between the two recorders).
+
+| scene | frames | MB | s | Hisagi's meshes drawn (meshes.json ids) |
+|---|---|---|---|---|
+| `quiet-83000` | 121 | 14.8 | 11.6 | HISAGI 218-255; KAZESHINI 1-4 |
+| `quiet-83001` | 121 | 14.5 | 12.7 | HISAGI 218-255; KAZESHINI 1-4 |
+| `quiet-83002` | 121 | 14.7 | 13.1 | HISAGI 218-255; KAZESHINI 1-4 |
+| `quiet-83010` | 121 | 32.1 | 6.8 | HISAGI-BANKAI 462-499; HS-ORB 16-17; KAZESHINI 1-4 |
+| `quiet-83012` | 121 | 37.1 | 7.0 | HISAGI-BANKAI 462-499; HS-ORB 16-17; KAZESHINI 1-4 |
+| `forms-hisagi` | 10 | 5.2 | 5.9 | HISAGI 218-255; HISAGI-BANKAI 462-499; HS-ORB 16-17; KAZESHINI 1-4 |
+| `battle-2012` | 914 | 281.7 | 23.8 | HISAGI 218-255; HISAGI-BANKAI 462-499; HS-ORB 16-17; HS-SEALED 5-7; KAZESHINI 1-4 |
+| `battle-2041` | 934 | 231.9 | 27.5 | HISAGI 218-255; HISAGI-BANKAI 462-499; HS-ORB 16-17; HS-SEALED 5-7; KAZESHINI 1-4 |
+| `battle-2018` | 951 | 248.4 | 29.1 | HISAGI 218-255; HISAGI-BANKAI 462-499; HS-ORB 16-17; HS-SEALED 5-7; KAZESHINI 1-4 |
+| `battle-2004` | 946 | 333.8 | 33.9 | HISAGI 218-255; HISAGI-BANKAI 462-499; HS-ORB 16-17; HS-SEALED 5-7; KAZESHINI 1-4 |
+| `portrait-2041` | 61 | 14.3 | 4.2 | HISAGI 218-255; HS-SEALED 5-7; KAZESHINI 1-4 |
+| `cine-hs-awaken` | 40 | 12.0 | 4.0 | HISAGI 218-255; HISAGI-BANKAI 462-499; HS-ORB 16-17; KAZESHINI 1-4 |
+| `cine-hs-kare` | 43 | 4.4 | 2.8 | HISAGI 218-255; KAZESHINI 1-4 |
+| `cine-hs-kosa` | 37 | 15.9 | 3.6 | HISAGI-BANKAI 462-499; HS-ORB 16-17; KAZESHINI 1-4 |
+| `cine-hs-koshu` | 43 | 12.4 | 3.8 | HISAGI-BANKAI 462-499; HS-ORB 16-17; KAZESHINI 1-4 |
+| `cine-hs-kubikake` | 37 | 6.4 | 7.6 | HISAGI 218-255; KAZESHINI 1-4 |
+| `cine-hs-raiden` | 37 | 7.4 | 9.5 | HISAGI 218-255; KAZESHINI 1-4 |
+| `cine-hs-kari` | 37 | 5.3 | 9.2 | HISAGI 218-255; KAZESHINI 1-4 |
+| `cine-hs-kagi-gari` | 37 | 12.4 | 9.2 | HISAGI-BANKAI 462-499; HS-ORB 16-17; KAZESHINI 1-4 |
+| `cine-hs-kusari-ame` | 37 | 14.2 | 5.5 | HISAGI-BANKAI 462-499; HS-ORB 16-17; KAZESHINI 1-4 |
+| `cine-hs-kare-portrait` | 43 | 4.7 | 4.0 | HISAGI 218-255; KAZESHINI 1-4 |
+| `sheet-83980` | 55 | 3.0 | 5.1 | HISAGI 218-255; KAZESHINI 1-4 |
+| `sheet-83986` | 55 | 11.0 | 3.6 | HISAGI-BANKAI 462-499; HS-ORB 16-17; KAZESHINI 1-4 |
+| `strips-hs-s` | 85 | 3.1 | 4.7 | HISAGI 218-255; HS-SEALED 5-7; KAZESHINI 1-4 |
+| `strips-hs-bk` | 142 | 22.0 | 4.2 | HISAGI 218-255; HISAGI-BANKAI 462-499; HS-ORB 16-17; KAZESHINI 1-4 |
+| `strips-hs-r2` | 52 | 11.2 | 3.2 | HISAGI-BANKAI 462-499; HS-ORB 16-17; KAZESHINI 1-4 |
+| `strips-hs-kb` | 25 | 8.1 | 4.6 | HISAGI-BANKAI 462-499; HS-ORB 16-17; KAZESHINI 1-4 |
+| `probe-hs` | 13 | 6.8 | 3.6 | HISAGI-BANKAI 462-499; HS-ORB 16-17; KAZESHINI 1-4 |
+| `touch-menus-h` | 501 | 84.8 | 6.2 | HISAGI 218-255; KAZESHINI 1-4 |
+| `touch-fight-h` | 1021 | 158.4 | 7.5 | HISAGI 218-255; KAZESHINI 1-4 |
+| `select-2404` | 251 | 31.1 | 3.7 | HISAGI 218-255; HS-SEALED 5-7; KAZESHINI 1-4 |
+| `deck-83000` | 120 | 19.5 | 3.6 | HISAGI 218-255; KAZESHINI 1-4 |
+| `deck-83010` | 120 | 36.4 | 5.2 | HISAGI-BANKAI 462-499; HS-ORB 16-17; KAZESHINI 1-4 |
+| `hud-hs` | 133 | 26.6 | 5.0 | HISAGI 218-255; HISAGI-BANKAI 462-499; HS-ORB 16-17; KAZESHINI 1-4 |
+
+(s: the second run's wall time, with three scenes at a time.) Each command's meaning is in its scene's `about` and in
+draw-scenes.json's `commands`, from DUEL_GAMEPLAY's 83000-83999 row and the handlers (hisagi.lisp HISAGI-TEST, hisagi-stills.lisp).
+
+**Where a scene differs from the brief, and why:**
+- **battle-\***: every 5th frame of each mid-match cinematic and the 30 frames after it (as battle-2005), every frame of the first
+  HS-AWAKEN-CINE and its 30 frames, and every frame from 10 before to 30 after each `BIND START`; the brief's "every frame of each
+  cinematic's window" read so because the matches run to about tick 24000 with 7-10 cinematics each: every frame of all of them would
+  add about 1200 frames, some 250 MB, per scene (the four are 232-334 MB now). The intro is every 10th frame (in 0-3600/10). **No bind
+  ends before its match does**: no `BIND END` line in any of the four logs (the bound side stays in BANKAI-BIND to the K.O. / time-out),
+  so no bind-end window is keyed. HI was chosen over IH (2018: Hisagi P1 awakens at tick 5830, binds at 9515). The frames are read off
+  probe runs of each seed (`draw f` lines) and the windows are labelled in `named`.
+- **strips-hs-\***: 304 keyed frames, not 300: per slot 3 (i = 2, 4, 5, each keyed the frame after its command, 2 frames apart),
+  plus one frame after the closing 83964 per scene, which a scene must key for the let-go to run at all (the recorder stops at the last
+  keyed frame).
+- **deck-83000 / -83010**: 2325 at frame 0 first. 83000's ENSURE-BATTLE leaves `*one-hand*` NIL (only the MODE menu, 2505 / 2506 and
+  2322-2325 set it from ONE-HAND-EFFECTIVE-P), so without it no deck is drawn; with it the log's `draw inputs end` reads `coarse T
+  one-hand T`. Keyed 5-600/5.
+- **hud-hs**: 2440-2446 only. **2447 stops the frozen image**: `simgate fatal: game-frame: unknown kit :HISAGI :KESSA` (LHUD-REVIEW
+  k 7 forces P1 into Ichigo's KESSA).
+- **select-2404**: three Enters (60, 100, 140: P1's confirm, P2's, START) before the intro, then Enter at 200 skips it (`duel match
+  seed 2350 VS-CPU HISAGI vs ICHIGO NORMAL`); 0-500/2.
+- **touch-menus-h / touch-fight-h** (R8): the scripts' own SELECT taps at 195,600. **Neither starts a Hisagi match**: SELECT stays up
+  with Hisagi picked (touch-menus-h frames 124-719), and the matches are the commands' (touch-menus-h: 11060's KENPACHI vs ICHIGO, then
+  74007's; touch-fight-h: 2505's ICHIGO vs KENPACHI at 360, M3b's 2505 / 2105 kept as touch-fight has them). What they key of Hisagi is
+  SELECT's card and body.
+- **probe-hs**: 83901 at 30 runs on the title (its five `duel hisagi look consing` lines, every count 0 B); 83902 at 60 starts its match
+  and prints the `duel hisagi tip` lines.
+- **sheets**: 0-270/5 (the 240-frame card, then the match).
+
+### 1.7 His debug range: 83018, 83020, 83021 (M4a-R9)
+
+Each run as a 600-frame scene in the draw image:
+- **83018 is not a no-op**: HISAGI-TEST k 18 (`(setup :ichigo 4.0 :cpu t) (hs-awaken-now! *p1*)`, Rukia's scene with Ichigo in her
+  place) starts a fresh CPU-CPU battle, `duel match seed 1 CPU-CPU HISAGI vs ICHIGO NORMAL`, P1 in the Bankai (`P1 form BANKAI`), both
+  CPUs playing (P1's HS-R-N1A at tick 16, P2's IC-J1 at 26, …). By R9 it stays `unported!`.
+- **83020 and 83021 do nothing but log**: HISAGI-TEST falls through its `t` clause (k < 50), so the only effect is the two probe lines
+  (`duel probe hisagi test 20 t 0 p1 BASE INTRO …` and `duel probe hisagi-bind test 20 …`; 21 the same); the flow stays on TITLE, no
+  match starts, nothing changes. The lead rules whether "a no-op that prints two probe lines" counts as R9's no-op.
+
+### 1.8 The Lisp replays of the 28 Hisagi traces
+
+`gen.py replay` and `gen.py replay --live` on the 15 + 13: **28 of 28 OK each** (the plain replay on the stock image, brains
+detached; the live one with the brains thinking and the whole A line compared, the two vs traces on the recorder's image). Expected:
+pass on the 28: met.
+
+### 1.9 Final counts
+
+- Traces: 85 in INDEX (72 + 13), 2.29 M steps, 10.9 GB; `cvc-tag-h.txt` 193 lines; `cvc-tag.txt` 88 lines, unchanged.
+- Draw: 95 scenes (61 + 34), 18282 keyed frames, 3497 MB; meshes.json unchanged (670 meshes, sha1 ed3d3fec…).
+- page-smoke row 1 alone, rerun at the end at a load average of 5.5: PASS (`startup: heap 106.7 MB`, its last `perf:` 106.7 MB).
+- **The Rust gates and the bigger key.** Every Rust gate reads a fixed list of scenes / traces (replay-gate.sh's names, duel-tools'
+  tests/draw.rs lists, `cvc --check $ORACLE/cvc-tag.txt`, which is unchanged), but one: duel-look's `tests/mesh.rs` `key_meshes` walks
+  `$ORACLE/draw/*.bin` and asserts 61 files. With the 95 it fails (`left: 95, right: 61`, run on this key); its other assertion, one set of
+  bits per mesh id over every scene, holds on the 95 (408 ids, 0 differ, checked by a scratch reader). The count is Task 6's or the lead's
+  to raise to 95 (this task does not touch `rs/`); until then `cargo test --release --workspace` with this `$ORACLE` shows 1 failure.
+- Pins: `docs/bevy/oracle-index.json` (the 15 with `sha1` the new file and `sha1_no_a` the old pin; the 13 new; the 34 scenes;
+  `cvc_tag_h`), `docs/bevy/cvc-tag-h.txt`.
