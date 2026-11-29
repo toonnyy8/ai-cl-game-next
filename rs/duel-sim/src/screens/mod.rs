@@ -2,7 +2,8 @@
 //! PAUSE-DO, SETTINGS-STEP), WEBUI-COMMAND (webui.lisp: the Lisp menus' pointer commands) and the SETTINGS / CONTROLS writes they make
 //! (onehand.lisp SET-SETTING / SAVE-BINDINGS). `flow::flow_update` runs them in FLOW-SCREENS' slot (ruling R30's hook), on the frame's
 //! presses (`ScreenInput`); never in a rollout. Their sounds and LOG-MSG lines go out as looks (`LookEvent::Sfx`, `LookEvent::Log`).
-//! Ruling M3b-R1: a pick of an unported fighter (Hisagi, Yamamoto: M4) or PRACTICE (M5) is refused (`:back`, a log line), never stopped.
+//! Ruling M3b-R1: a pick of an unported fighter (Yamamoto: M4b, M4a-R1; Hisagi plays since M4a Task 10) or PRACTICE (M5) is refused
+//! (`:back`, a log line), never stopped.
 use crate::components::{Character, Difficulty, Flow};
 use crate::control::Dev;
 use crate::cpu::Search;
@@ -220,9 +221,9 @@ pub fn vs_cpu_p(m: &Match) -> bool {
     matches!(m.mode, Mode::VsCpu | Mode::Practice)
 }
 
-/// Ruling M3b-R1: the fighters this port plays (the others are M4's).
+/// Ruling M3b-R1: the fighters this port plays (Hisagi since M4a Task 10; Yamamoto is M4b's, M4a-R1).
 pub fn ported(c: Character) -> bool {
-    matches!(c, Character::Kenpachi | Character::Ichigo)
+    matches!(c, Character::Kenpachi | Character::Ichigo | Character::Hisagi)
 }
 
 // ---------------------------------------------------------------- the presses (flow.lisp's predicates)

@@ -102,7 +102,7 @@ pub fn hazard_draw(c: &mut Ctx, m: &Match, kn: &KenKnobs, at: impl Fn(duel_sim::
                         _ => un = un.or(Some("an echo look without its echo")),
                     },
                     "ICHIGO-FLARE-LOOK" => crate::draw::ichigo::flare_look(c, bodies, m, &hz, pos(hz.owner)),
-                    _ => un = un.or(Some("a Yamamoto / Hisagi hazard look (M4)")),
+                    _ => un = un.or(Some("a Yamamoto hazard look (M4b)")),
                 }
             }
             _ => {

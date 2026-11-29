@@ -262,6 +262,16 @@ impl Game {
         self.kb.deck.fingers.focus_lost(ns);
     }
 
+    /// The window's messages of an update (`input::window_lost`'s arguments) at NOW_MS: platform.c's FOCUS_LOST / WINDOW_HIDDEN when
+    /// they mean a loss (`focus_lost`). True when they did. `drive` and the tests both go through it.
+    pub fn window_events(&mut self, focused: impl IntoIterator<Item = bool>, occluded: impl IntoIterator<Item = bool>, went_hidden: bool, page_hidden: impl FnOnce() -> bool, now_ms: f64) -> bool {
+        let lost = crate::input::window_lost(focused, occluded, went_hidden, page_hidden);
+        if lost {
+            self.focus_lost(now_ms);
+        }
+        lost
+    }
+
     /// A touch pointer event at the page time NOW_MS (`Keyboard::touch`, stamped by `stamp_ns`).
     pub fn touch(&mut self, id: u64, ph: duel_look::touch::Phase, x: f32, y: f32, css: (f64, f64), now_ms: f64) {
         let ns = self.stamp_ns(now_ms);

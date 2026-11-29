@@ -123,6 +123,9 @@ for (const k of ['log', 'info', 'warn', 'error']) {
     const t = performance.now(), n = ph === 1 && coalesced ? e.getCoalescedEvents().length : 1;
     for (let i = 0; i < n; i++) wasm.touch_stamp(e.pointerId, ph, t);
   }, true));
+  // a page hidden (bridge.rs page_went_hidden, Task 10 fix round 1): latched now, read by the game's next update, which a hidden tab does
+  // not run until it is shown again (SDL queues its WINDOW_HIDDEN the same way: platform.c:117)
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') wasm.page_went_hidden(); });
   for (const [n, t] of early.splice(0)) wasm.debug_cmd_at(n, t);   // (each applies at its arrival frame under ?stills)
   startAudio();
   // one count per browser frame, from here on (not during the download and compile: under run.mjs --fixed-dt a rAF user moves the

@@ -79,7 +79,7 @@ fn cine_draw_per_rendered_frame() {
 
 /// Review Focus 5: a pick the port has not got (Yamamoto, M4b; Hisagi until M4a Task 7, whose fight now runs) stops the fight with its
 /// reason, logged once by the page and drawn on it; the frames after it return false at once (the page keeps drawing the stopped
-/// frame: no panic, no silent freeze). The page half, `?p2=hisagi` under run.mjs, is tools/port/page-log-check.sh's.
+/// frame: no panic, no silent freeze). The page half, `?p2=yamamoto` under run.mjs, is tools/port/page-log-check.sh's row 2.
 #[test]
 fn unported_surfaces_on_page() {
     let mut g = Game::new(data(), inputs());
@@ -187,17 +187,12 @@ fn rollout_reads_the_held_keys() {
     assert_eq!(kb.held_seen, kb.reads, "every P1 read inside a rollout left the held W on the vpad");
 }
 
-/// tools/port/page-log-check.sh row 9 (ruling R31's page-side check): its script (debug 2501 at virtual 1.0 s, 2105 at 1.2 s, then 7
-/// rounds of W held with two J, Shift+J, A held, Space) replayed natively through `Game` as run.mjs drives the page (`--fixed-dt
-/// 16.666667`: a step at virtual t applies in the frame after the last one not past t; the renderer ready at browser frame 15 under
-/// `?stills`). The NORMAL Ichigo's full-sim rollouts (`Search::mc_stats[1]`) run inside the row's compared window, so the page row
-/// shows the rollouts' play, the human's held keys read inside them (DIVERGENCES §1), equal on both pages. ROW9_LOG=FILE writes the
-/// combat log and hash lines (the page row's `.lines`) for a comparison by hand.
-#[test]
-fn row_9_runs_rollouts() {
+/// page-log-check's row 9 / row 12 script natively: CMDS at their virtual seconds, then row 9's 7 key rounds, 3600 frames as run.mjs
+/// drives the page (below); the game, its log lines and the match tick of the first full-sim rollout.
+fn drive_key_rounds(cmds: &[(f64, i64)]) -> (Game, Vec<String>, Option<i64>) {
     use duel_sim::screens::sc;
     const SHIFT: u16 = 225; // (SDL_SCANCODE_LSHIFT: input.rs)
-    let mut ev: Vec<(f64, u16, bool)> = Vec::new(); // (virtual s, scancode, down); scancode 0 = the commands
+    let mut ev: Vec<(f64, u16, bool)> = Vec::new(); // (virtual s, scancode, down)
     let tap = |ev: &mut Vec<(f64, u16, bool)>, t: f64, k| ev.extend([(t, k, true), (t + 0.05, k, false)]);
     for c in 0..7 {
         let b = 2.0 + 8.0 * c as f64;
@@ -224,7 +219,7 @@ fn row_9_runs_rollouts() {
         if frame < 15 {
             continue;
         }
-        for (t, c) in [(1.0, 2501), (1.2, 2105)] {
+        for &(t, c) in cmds {
             if due(t, frame) {
                 g.queue_cmd(c);
             }
@@ -242,6 +237,18 @@ fn row_9_runs_rollouts() {
             first = Some(g.m.match_tick);
         }
     }
+    (g, lines, first)
+}
+
+/// tools/port/page-log-check.sh row 9 (ruling R31's page-side check): its script (debug 2501 at virtual 1.0 s, 2105 at 1.2 s, then 7
+/// rounds of W held with two J, Shift+J, A held, Space) replayed natively through `Game` as run.mjs drives the page (`--fixed-dt
+/// 16.666667`: a step at virtual t applies in the frame after the last one not past t; the renderer ready at browser frame 15 under
+/// `?stills`). The NORMAL Ichigo's full-sim rollouts (`Search::mc_stats[1]`) run inside the row's compared window, so the page row
+/// shows the rollouts' play, the human's held keys read inside them (DIVERGENCES §1), equal on both pages. ROW9_LOG=FILE writes the
+/// combat log and hash lines (the page row's `.lines`) for a comparison by hand.
+#[test]
+fn row_9_runs_rollouts() {
+    let (g, lines, first) = drive_key_rounds(&[(1.0, 2501), (1.2, 2105)]);
     if let Ok(f) = std::env::var("ROW9_LOG") {
         std::fs::write(f, lines.iter().filter(|l| l.starts_with('[') || l.starts_with("duel hash t=")).map(|l| format!("{l}\n")).collect::<String>()).unwrap();
     }
@@ -262,11 +269,30 @@ fn row_9_runs_rollouts() {
     assert!(first.is_some_and(|t| t < 3000), "a rollout runs below the page row's cut (tick ~3500)");
 }
 
-/// Ruling M3b-R1 on the menus (duel-flow.json's path, Task 9b): Hisagi's card on SELECT (KeyD from Ichigo), then Esc back to MODE and
-/// TITLE. The plaza keeps the last cursor's fighter, Hisagi, whose body is M4's: not drawn on any menu screen, as on SELECT; the page
-/// goes on (it stopped at MODE's first frame with `a Yamamoto / Hisagi fighter's look (M4)`).
+/// page-log-check row 12 natively (Review Focus 4, M4a Task 10; M4A_NOTES §1.4's ruling: no trace keys the stand-in brain in a human
+/// Hisagi's seat, the row is its check): debug 83048 (a human Hisagi in the ranged mode, 3.0 m from Ichigo) at 1.0 s, 2105 (the NORMAL
+/// Ichigo's brain) at 1.2 s, row 9's key rounds for 60 s. Measured (M4A_NOTES §10): the NORMAL Ichigo makes no MCTS decision in these
+/// 60 s (no job, no plan, no `*mc-sure*` deferral; his guard passes: idle or running, under `*mc-far*`, not awakening), as vs-hisagi's
+/// (§1.4); so the row compares a human Hisagi's play on both pages but runs no rollout, and the stand-in brain in his seat stays
+/// unchecked. Pinned here: if a later change makes this run rollouts, the row starts checking the brain (update §10).
 #[test]
-fn hisagi_on_the_plaza_after_select_is_not_a_stop() {
+fn row_12_human_hisagi_runs_no_rollout() {
+    let (g, lines, first) = drive_key_rounds(&[(1.0, 83048), (1.2, 2105)]);
+    let p1 = g.m.fighter.get(g.m.p1).and_then(|f| f.character);
+    let s = &g.s;
+    let n = |p: &str| lines.iter().filter(|l| l.starts_with(p)).count();
+    println!("row 12: P1 {p1:?}; first rollout at match tick {first:?}; by tick {}: {} jobs, {} rollouts; {} combat, {} hash, {} trace lines", g.m.match_tick, s.mc_stats[0], s.mc_stats[1], n("["), n("duel hash t="), n("duel trace t "));
+    assert_eq!(p1, Some(duel_sim::components::Character::Hisagi));
+    assert_eq!((n("duel hash t="), n("duel trace t ") > 2000), (5, true), "the match ran its 60 s with the per-tick trace");
+    assert_eq!((s.mc_stats[0], s.mc_stats[1], g.m.mc_next[1]), (0, 0, 0), "no MCTS job, rollout or deferral (M4A_NOTES §10)");
+}
+
+/// Ruling M3b-R1 on the menus (duel-flow.json's path, Task 9b; M4a-R1: Yamamoto only since M4a Task 10): Hisagi's card on SELECT
+/// (KeyD from Ichigo: drawn since Task 10), then Yamamoto's (KeyD again), then Esc back to MODE and TITLE. The plaza keeps the last
+/// cursor's fighter, Yamamoto, whose body is M4b's: not drawn on any menu screen, as on SELECT; the page goes on (in M3b it stopped at
+/// MODE's first frame with `a Yamamoto / Hisagi fighter's look (M4)`).
+#[test]
+fn yamamoto_on_the_plaza_after_select_is_not_a_stop() {
     use duel_sim::components::{Character, Flow};
     use duel_sim::screens::sc;
     let mut g = Game::new(data(), inputs());
@@ -290,6 +316,9 @@ fn hisagi_on_the_plaza_after_select_is_not_a_stop() {
     tap(&mut g, sc::D);
     run(&mut g, 20);
     assert_eq!(g.m.fighter.get(g.m.p1).and_then(|f| f.character), Some(Character::Hisagi), "the cursor on Hisagi");
+    tap(&mut g, sc::D);
+    run(&mut g, 20);
+    assert_eq!(g.m.fighter.get(g.m.p1).and_then(|f| f.character), Some(Character::Yamamoto), "the cursor on Yamamoto");
     for (k, want) in [(sc::ESCAPE, Flow::Mode), (sc::ESCAPE, Flow::Title)] {
         tap(&mut g, k);
         run(&mut g, 40);
@@ -378,12 +407,11 @@ fn touch_events_keep_their_own_stamps() {
     }
 }
 
-/// The final review's I2: a page hidden without a blur (winit's `Occluded` from `visibilitychange`, Bevy's `WindowOccluded`) is
-/// platform.c's WINDOW_HIDDEN: the same focus loss as FOCUS_LOST. The fight pauses and the held finger leaves its slot.
-#[test]
-fn occlusion_is_a_focus_loss() {
+/// A one-handed fight (debug 2505 on a phone), a thumb held on the pad from frame 300; at frame 330 EV gets the game and the page time
+/// (the window's messages of that update, through `Game::window_events` as `drive` sends them); 400 frames. The game and its match
+/// tick at frame 330.
+fn fight_with_window_event(ev: impl FnOnce(&mut Game, f64)) -> (Game, i64) {
     use duel_look::touch::Phase::Start;
-    assert!(!duel_app::input::window_lost([], [false]), "shown again: nothing lost");
     let inputs = SceneInputs { width: 390, height: 844, coarse: true, ..inputs() };
     let mut g = Game::new(data(), inputs);
     g.kb.deck.page.coarse = true;
@@ -391,6 +419,7 @@ fn occlusion_is_a_focus_loss() {
     g.queue_cmd(2505);
     let mut out = FrameOut::default();
     let (t0, css) = (3000.0, (390.0, 844.0));
+    let (mut ev, mut tick) = (Some(ev), 0);
     for f in 0..400i64 {
         let now = t0 + f as f64 * 16.666667;
         if f == 300 {
@@ -398,9 +427,8 @@ fn occlusion_is_a_focus_loss() {
         }
         if f == 330 {
             assert!(g.kb.deck.tr.gid >= 0 && !g.m.paused, "the thumb is down, the fight runs");
-            if duel_app::input::window_lost([], [true]) {
-                g.focus_lost(now - 4.0);
-            }
+            (ev.take().unwrap())(&mut g, now - 4.0);
+            tick = g.m.match_tick;
         }
         let n = g.refresh(f as u64 + 1, now);
         for i in 1..=n {
@@ -408,6 +436,50 @@ fn occlusion_is_a_focus_loss() {
             assert!(g.frame(&mut out, rdt), "{:?}", g.stopped);
         }
     }
+    (g, tick)
+}
+
+/// The final review's I2: a page hidden without a blur (winit's `Occluded` from `visibilitychange`, Bevy's `WindowOccluded`) read while
+/// the page is hidden is platform.c's WINDOW_HIDDEN: the same focus loss as FOCUS_LOST. The fight pauses and the held finger leaves its
+/// slot. (Natively `bridge::page_hidden` is true: a desktop window's occlusion is a real hide.)
+#[test]
+fn occlusion_is_a_focus_loss() {
+    assert!(!duel_app::input::window_lost([], [false], false, || true), "shown again: nothing lost");
+    let (g, _) = fight_with_window_event(|g, now| assert!(g.window_events([], [true], false, duel_app::bridge::page_hidden, now)));
     assert!(g.m.paused, "occluded: the pause opened");
     assert!(g.kb.deck.tr.gid < 0, "no finger held after the occlusion");
+}
+
+/// Task 10 fix round 1 (the review's I1): a hidden tab runs no update, so the hide's `Occluded(true)` (and the show's `Occluded(false)`)
+/// reach the game at the first update after the page is visible again, when `page_hidden` is false. index.html's `visibilitychange`
+/// listener latched the hide (`bridge::page_went_hidden`); that update reads the latch (`take_went_hidden`) and pauses, as the frozen
+/// page does on return (SDL's queued WINDOW_HIDDEN, platform.c:117). Before the latch the occlusion was dropped and the fight ran on.
+/// The latch alone (no message at all) is a loss too; a read clears it.
+#[test]
+fn hidden_then_shown_is_a_focus_loss() {
+    let _ = duel_app::bridge::take_went_hidden();
+    duel_app::bridge::page_went_hidden(); // (the tab hidden; then shown again before any update)
+    let (g, _) = fight_with_window_event(|g, now| {
+        let went = duel_app::bridge::take_went_hidden();
+        assert!(went, "the hide latched");
+        assert!(g.window_events([], [true, false], went, || false, now), "read after the show: still a loss");
+    });
+    assert!(g.m.paused, "hidden and shown: the pause opened");
+    assert!(g.kb.deck.tr.gid < 0, "no finger held after the hide");
+    assert!(!duel_app::bridge::take_went_hidden(), "the read cleared the latch");
+    assert!(duel_app::input::window_lost([], [], true, || false), "the latch alone is a loss");
+}
+
+/// Ruling M4a-R11: winit's web `Occluded(true)` also fires when the canvas is scrolled out of view in a visible page (its
+/// IntersectionObserver); that is no WINDOW_HIDDEN, and nothing was latched. The fight runs on, the thumb stays in its slot, no pause
+/// (before the ruling the occlusion was a loss here and the pause opened). A blur still is one.
+#[test]
+fn scrolled_out_canvas_is_not_a_focus_loss() {
+    assert!(duel_app::input::window_lost([false], [true], false, || false), "a blur is still a focus loss");
+    let asked = std::cell::Cell::new(false);
+    assert!(!duel_app::input::window_lost([true], [false], false, || { asked.set(true); true }) && !asked.get(), "visibility read only on an occlusion");
+    let (g, tick) = fight_with_window_event(|g, now| assert!(!g.window_events([], [true], false, || false, now), "scrolled out, page visible: nothing lost"));
+    assert!(!g.m.paused, "scrolled out: no pause");
+    assert!(g.kb.deck.tr.gid >= 0, "the thumb still held");
+    assert!(g.m.match_tick >= tick + 60, "the fight ran on ({} -> {})", tick, g.m.match_tick);
 }

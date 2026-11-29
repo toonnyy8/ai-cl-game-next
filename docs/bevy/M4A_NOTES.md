@@ -754,3 +754,124 @@ without a panic or an unported path: duel-look tests/hisagi_stills.rs.
   (the Lisp restores it to NIL only at the end). Only probe-hs sends 83901, on the title, where P1 is Ichigo and HISAGI-DRAW draws
   nothing.
 - 83902's hook rows place the victim through `pi` as a double (the native image's long-float): no keyed value moved.
+
+## 10. Hisagi on SELECT and on the page (Task 10)
+
+### 10.1 M3b-R1 lifted for Hisagi (M4a-R1: Yamamoto still refused)
+
+- `screens::ported` gains Hisagi: SELECT takes his confirm (`:confirm`, his intro clip, no log line) and START-MATCH plays him; a
+  confirm on Yamamoto still plays `:back`, stays and logs `duel: YAMAMOTO is not ported yet (M4)` once (the `(M4)` kept, R1).
+- `draw/fighter.rs`: the menus' mask is Yamamoto's only (his body is not built: in a match his look stops the page as before, now
+  worded `a Yamamoto fighter's look (M4b)`); Hisagi is drawn on all five menu screens.
+- `duel-tools draw`: the mask names Yamamoto's kits only, applies on all five menu screens (TITLE, MODE, SETTINGS, CONTROLS, SELECT:
+  Task 9b's minor; it was SELECT only), and his one contiguous FX run per stream is checked as whole triangles (27 floats: three
+  vertices of the fx stride 9; M3b Task 5's minor): the run starts on a triangle at or before the longest common prefix's end, its
+  length is a multiple of 27, the longest common suffix covers the rest. `menus` now masks 552 dq records on 12 frames (12,960
+  fxa / fxb / ft floats), Yamamoto's frames only; its Hisagi frames (M3b masked 1,116 records on 24 frames) are compared whole.
+- Tests (TDD): duel-sim `tests/screens.rs` `hisagi_confirms_yamamoto_refused` (Review Focus 5: VS CPU, P1 confirms Hisagi, the CPU's
+  cursor cycles to Yamamoto and is refused, Esc with his card up back to P1's pick, then Hisagi vs Kenpachi starts and plays 600
+  frames; CPU VS CPU, Yamamoto refused as CPU 1 and as CPU 2, Esc from the first page with his card up to MODE, 60 frames with him
+  on the plaza) and `results_scene_hisagi_starts` (was `results_scene_hisagi_refused`: 2404's confirm taken, P2, difficulty, Intro):
+  both RED at the base (`select_phase` 0 after the confirm), GREEN after. `unported_pick_is_refused` now cycles to Yamamoto. duel-app
+  `tests/game.rs` `yamamoto_on_the_plaza_after_select_is_not_a_stop` (was Hisagi's: Hisagi's card, then Yamamoto's, Esc to MODE and
+  TITLE). duel-tools `tests/draw.rs` `hisagi_select_scenes_match`.
+- Scenes, `draw --check --exact`, every array, every vpad read, 0 allocations: `select-2404` (251 frames, 360 vpad reads, 16 plays),
+  `touch-menus-h` (501, 719), `touch-fight-h` (1021, 1680), nothing masked. Before: select-2404 stopped at frame 60 (`:back` against the
+  key's `:confirm`), touch-menus-h at 246, touch-fight-h at 250.
+
+### 10.2 Two generic debug commands Hisagi's scripts send
+
+duel-hisagi-bankai.json sends debug 2510-2512 (debug.lisp: P1's SP pointer 1-3) and 2311 (FORCE-SPECIAL 11: `*cine-hold*` off, both
+awakening gauges full); neither was ported, so page-log-check row 10 stopped the Rust page at tick 149 (`unported debug 2511`). Ported
+in `debug.rs` (`hisagi_script_helpers`; test `awaken_full_and_pointer_commands`).
+
+### 10.3 M4a-R11: a canvas scrolled out of view is no focus loss
+
+`input::window_lost(focused, occluded, page_hidden)`: an `Occluded(true)` counts only when `bridge::page_hidden()` (web-sys
+`document.visibilityState == "hidden"`, the features `Document` and `VisibilityState` added to duel-app's web-sys: no new crate;
+natively true, a desktop window's occlusion is a real hide), asked only when an occlusion came. Native test
+`scrolled_out_canvas_is_not_a_focus_loss` (a thumb held in a one-handed fight, an occlusion with the page visible: no pause, the thumb
+held, the match runs on; a blur still a loss) beside `occlusion_is_a_focus_loss`.
+
+**In headless Chrome** (page-smoke row 14): the page made scrollable with a 4000 px spacer under the canvas and scrolled to 3000 px
+(canvas bottom at -2640 px, `visibilityState` "visible"). Chrome's IntersectionObserver reports it (a probe observer on the canvas logged
+`[true, false]`), and winit sends `Occluded(true)`: with a CPU vs CPU fight (2005) nothing showed (a focus loss pauses only a fight with
+a human in it), so the row runs 2501 (a human Kenpachi). On Task 7's dist (before the ruling) the row **fails**: the match tick held at
+61 (paused); after, it runs on 180 ticks (89 -> 269, frames done 142 -> 322). So the row is a real check, not only the native test.
+
+**Fix round 1 (the review's I1): a hide without a blur.** A hidden tab runs no rAF, so no Bevy update: the hide's `Occluded(true)` (and
+the show's `Occluded(false)`) reach the game at the first update after the page is visible again, when `page_hidden()` is false, so the
+R11 rule above dropped it and the page no longer paused on return, where the frozen page does (SDL queues WINDOW_HIDDEN, platform.c:117).
+Now index.html's `visibilitychange` listener latches the hide (`bridge::page_went_hidden`, an `AtomicBool`); each update reads and clears
+it (`take_went_hidden`), and `window_lost(focused, occluded, went_hidden, page_hidden)` counts it as a loss whatever the messages say. An
+occlusion with the page visible the whole time (nothing latched) is still no loss. `drive` and the tests go through `Game::window_events`.
+Tests: `hidden_then_shown_is_a_focus_loss` (latched, shown, the update reads `[true, false]` with the page visible: paused, the thumb
+released; the latch alone is a loss; the read clears it), `scrolled_out_canvas_is_not_a_focus_loss` (now through `window_events`: with the
+pre-R11 rule it would pause), `occlusion_is_a_focus_loss`. **Headless Chrome cannot hide its only page**, so page-smoke row 15 hides it
+in the page: `document.visibilityState` / `hidden` redefined to "hidden", a `visibilitychange` dispatched, then "visible" and a second
+one, in one script step (no update between, the hidden tab's case), in a human fight (2501): the match tick stands (the pause) and the
+frames go on (59 -> 59, frames done 143 -> 323). On the dist before the latch (rs-t10c) the row fails: the tick ran on, 89 -> 269.
+Fix round 1's gates: page-smoke 15/15 (startup heap 105.4-109.7 MB), page-log-check rows 1-13 PASS, cargo test 429 / 0 / 3, clippy 0
+(also --release, wasm32).
+
+Known edge (not fixed; **carried to M5**, the lead's ruling): winit's web backend may send `Occluded` only on a change of its combined state, so a canvas
+already scrolled out whose tab is then hidden may get no second `Occluded(true)`; a tab switch blurs the window too, which still opens
+the pause.
+
+### 10.4 page-log-check
+
+- Row 2 runs `?p2=yamamoto`, its run / log / shot named `yamamoto`; the Rust page runs under `--max-heap 113.3` (M4a-R2), the frozen
+  page under run.mjs's default 110.
+- The compared streams gain Hisagi's lines: §30's per-tick `duel trace t N` lines go into the tick stream (cut by tick with the combat
+  and hash lines: both are made in the step, in order), the `duel probe ...` lines into the LOG-MSG stream (a command's, whole).
+- Rows 6-8 play the scripts' Hisagi picks as written (flow's KeyD at 10.6 s, the taps at 195,600, mobile's 195,451). Flow keeps its
+  2106 at 1.0 s (the frozen page's combat log switch) and its check now wants `VS-CPU HISAGI vs KENPACHI HARD`; duel-touch keeps the
+  touch scenes' 2505 / 2105 at 11.9 / 11.92 s (**not "unmodified"**: as written its taps leave SELECT up with Hisagi picked on both
+  pages and no match starts, 0 combat lines, as M4A_NOTES §1.6 found for touch-fight-h; the 2505 is its fight, not a moved pick;
+  accepted by the lead).
+- Rows 10-13 run Hisagi's scripts unmodified (their shots dropped); row 12 is generated (83048 at 1.0 s, 2105 at 1.2 s, row 9's 7 key
+  rounds, 60 s). Each row's minimum counts are the frozen run's.
+- **Row 12 checks no rollout** (Review Focus 4): natively (duel-app `tests/game.rs` `row_12_human_hisagi_runs_no_rollout`, the page
+  row's script through `Game`) the NORMAL Ichigo makes no MCTS decision in the 60 s: no job, no rollout, no `*mc-sure*` deferral
+  (`*mc-next*` stays 0), though MC-NEUTRAL's guard passes (idle or running, 0.7-4.4 m, under `*mc-far*` 7.0, not awakening). The same
+  holds with 83000, 83001, 83002, 83010, 83011, 83012 and 83017 in place of 83048 (vs-hisagi, §1.4, is the same). So the row keys a
+  human Hisagi's play against a thinking NORMAL Ichigo on both pages (399 combat, 5 hash, 2877 trace lines equal) but the stand-in
+  brain in his seat is still unchecked by any key; the test pins the zero so a change that starts rollouts there shows. **Carried to
+  Task 12** (the lead's ruling): a time-boxed check whether the frozen build ever runs a rollout against a human Hisagi (HARD, say).
+- **83901's lines and the page** (Task 9's review): 83901's `duel hisagi look consing` lines go to `m.log`, which the Rust page prints
+  only with `?log` (the frozen page prints every LOG-MSG line); 83902's tip lines print. No page row sends 83901 / 83902 (no script
+  in tests/scripts does): row 10's 118 probe lines are 83900's (`duel probe hisagi probe` / `hisagi-bind probe`, 40 each) and the
+  83000+k scenes' (`… test`, 19 each), all in `m.log` on both pages and equal under `?log`. So it does not matter for any row; the
+  general point (a probe line made in the sim reaches the default page's console only with `?log`) is the page's `?log` rule.
+
+### 10.5 Results
+
+page-log-check on dist/rs-t10b against the frozen dist, every row PASS (frozen lines = Rust lines in every row; "below tick" is the cut):
+
+| row | script | compared | LOG-MSG (probe) |
+|---|---|---|---|
+| 1 | 2005, 60 s | 410 combat, 5 hash below 3212 | 4 |
+| 2 | `?p2=yamamoto` | stopped once (`:intro-weapon … Yamamoto's cane: M4b`), frames done 232 -> 352 | |
+| 3 | keyboard VS CPU 36 s | 268 combat (7 P1), 3 hash below 2099 | 4 |
+| 4 | 120 Hz Kikon | 2 combat, 1 hash below 1200 | 4 |
+| 5 | saved data | 35 `soulduel.*` items equal; J 0 / K 3 P1 moves; CAMERA BEHIND | |
+| 6 | duel-flow (Hisagi picked) | 15 combat below 107 | 14 (`VS-CPU HISAGI vs KENPACHI HARD`) |
+| 7 | duel-mobile (Hisagi taps) | 22 combat, 1 hash | 15 |
+| 8 | duel-touch (+2505 / 2105) | 131 combat (14 P1), 4 hash below 1664 | 6 |
+| 9 | keyboard VS CPU 60 s | 382 combat (14 P1), 5 hash below 3535 | 4 |
+| 10 | duel-hisagi-bankai | 310 combat (57 P1), 6 hash below 1203 | 126 (118) |
+| 11 | duel-hisagi-kin; duel-hisagi-ns2 | 99 combat (18 P1), 2 hash below 1274; 86 combat, 1 hash, 1332 trace below 330 | 82 (78); 24 (14) |
+| 12 | 83048 + 2105 + key rounds, 60 s | 399 combat (20 P1), 5 hash, 2877 trace below 3539 | 6 (2) |
+| 13 | duel-switch-routes; duel-shikai-dswitch | 185 combat (44 P1), 14 hash below 2609; 53 combat, 2 hash below 474 | 202 (198); 4 |
+
+- page-smoke 14/14 (startup heap 105.4-109.7 MB across the rows, under the 113.3 gate; row 14 above).
+- `duel-tools draw --check --exact` on the 95 scenes: 74 PASS (the 61 old: 60 `--exact`, cine-ic-kessa-getsuga 2.05e-7; and select-2404,
+  touch-menus-h, touch-fight-h, quiet-83000 / -83001 / -83002 / -83010 / -83012, forms-hisagi, hud-hs, deck-83000 / -83010,
+  portrait-2041), 0 allocations. Waiting for Task 8: battle-2004 / -2012 / -2018 / -2041 (first keyed frame after his first own
+  cinematic: 4542, 7508, 6130, 4946, as §7.6) and the ten cine-hs-* (their 83965-83978 / 83995-83998 commands). Waiting for Task 9:
+  probe-hs (83901), sheet-83980 / -83986, strips-hs-s / -bk / -r2 / -kb (83910 / 83500 / 83560 / 83580).
+- cargo test --release --workspace 421 / 0 / 3; clippy 0 (also --release, the four crates on wasm32).
+- **After merging Tasks 8 and 9** (bevy-m4a a2711663, merge c5c7b26e): `draw --check --exact` **95 of 95** (94 `--exact`,
+  cine-ic-kessa-getsuga 2.05e-7), 0 allocations in every scene; the 21 that waited (the four battles whole, the ten cine-hs-*, probe-hs,
+  the sheets, the strips) pass. page-log-check rows 1-13 PASS with the same counts as the table; page-smoke 14/14 (startup heap
+  105.4-109.7 MB); cargo test --release --workspace 428 / 0 / 3; clippy 0 (also --release, wasm32).

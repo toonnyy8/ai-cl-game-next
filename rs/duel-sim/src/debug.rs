@@ -92,6 +92,9 @@ pub fn debug_command(m: &mut Match, s: &mut Search, c: i64) {
         74904 => ichigo_ns3_clones(m), // (trial-sp-costs' WAVE clone replay: M4a Task 4)
         2508 => lhud_p2_form(m),
         2513 => m.time.slowmo(m.knobs.core_clash_slowmo_scale, 3.0, false),
+        // (the Lisp's (fighter *p1*) on NIL is an error: 2510-2512 read P1 only; 2311's gauges loop takes each side that has one)
+        2311 | 2510..=2512 if m.fighter.get(m.p1).is_some() => hisagi_script_helpers(m, c),
+        2311 | 2510..=2512 => crate::unported!(m, "debug 2311 / 2510-2512 without P1"),
         84000 | 84001 | 84004 | 84005 => ken_core_scene(m, s, c),
         83000..=83999 => crate::hisagi::debug::hisagi_debug(m, s, c),
         // ponytail: leaked once per run, on the path that stops it
@@ -207,6 +210,23 @@ fn force_special(m: &mut Match, s: &mut Search, k: i64) {
         9 => force_cmd(m, p1, "sp1"),
         10 => force_cmd(m, p1, "sp2"),
         _ => unreachable!("debug 2300+{k}: the dispatch sends 5, 6, 8-10"),
+    }
+}
+
+/// port: debug.lisp FORCE-SPECIAL 11 (2311: `*cine-hold*` off, both awakening gauges full) and 2510-2512 (P1's SP pointer 1 / 2 / 3), the
+/// generic commands Hisagi's scripts send (duel-hisagi-bankai.json; page-log-check row 10, M4a Task 10).
+fn hisagi_script_helpers(m: &mut Match, c: i64) {
+    if c == 2311 {
+        m.cine_hold = false;
+        let max = m.knobs.awaken_max;
+        for e in [m.p1, m.p2] {
+            if let Some(g) = m.gauges.get_mut(e) {
+                g.awaken = max;
+            }
+        }
+    } else {
+        let p1 = m.p1;
+        m.fighter.get_mut(p1).expect("P1").ptr = c - 2509;
     }
 }
 
@@ -786,6 +806,26 @@ mod tests {
         assert_eq!(m.unported, Some("debug 2393 without fighters"));
     }
 
+    /// 2311 (both awakening gauges full, `*cine-hold*` off) and 2510-2512 (P1's SP pointer), on the title's plaza and in a battle.
+    #[test]
+    fn awaken_full_and_pointer_commands() {
+        let (mut m, mut s) = title();
+        debug_command(&mut m, &mut s, 2311); // (the title's plaza fighters: the Lisp's *p1* / *p2* are set there too)
+        debug_command(&mut m, &mut s, 2512);
+        assert_eq!(m.unported, None);
+        let (mut m, mut s) = title();
+        debug_command(&mut m, &mut s, 83000);
+        m.cine_hold = true;
+        debug_command(&mut m, &mut s, 2311);
+        let max = m.knobs.awaken_max;
+        assert!(!m.cine_hold && [m.p1, m.p2].iter().all(|&e| m.gauges.get(e).unwrap().awaken == max));
+        for (c, p) in [(2510, 1), (2512, 3), (2511, 2)] {
+            debug_command(&mut m, &mut s, c);
+            assert_eq!(m.fighter.get(m.p1).unwrap().ptr, p);
+        }
+        assert_eq!(m.unported, None);
+    }
+
     /// FORCE-SPECIAL 5, 6, 8, 9, 10 (2305-2310): P1 Kenpachi against an idle Ichigo at the scene's distance; the kit command's move
     /// started (2305: the Shikai's SP1 is NIL, nothing starts); 2306 holds P2's guard (state, guard-t 30, the brain's :GUARD for 120).
     #[test]
@@ -899,8 +939,8 @@ mod tests {
         }
     }
 
-    /// LM-RESULTS-SCENE 3 (debug 2404, the brief's "2403": 2401-2403 are the three outcomes) puts SELECT up with P1 Hisagi; ruling
-    /// M3b-R1 refuses his confirm (`:back`, one log line, SELECT stays): `duel-sim/tests/screens.rs` `results_scene_hisagi_refused`.
+    /// LM-RESULTS-SCENE 3 (debug 2404, the brief's "2403": 2401-2403 are the three outcomes) puts SELECT up with P1 Hisagi; since M4a
+    /// Task 10 his confirm is taken and the match starts: `duel-sim/tests/screens.rs` `results_scene_hisagi_starts`.
     #[test]
     fn debug_2404_selects_hisagi() {
         let (mut m, mut s) = title();
