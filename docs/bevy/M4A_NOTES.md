@@ -328,3 +328,93 @@ pass on the 28: met.
   rest of 83000-83999 is Task 4's / M5's. (Fix round 1, the lead's ruling.)
 - HS-KAZA-TICK's `(decf (anim-time an) 1/60)` (a hold frozen while a catch holds the K) has no look event; the windmill is dormant
   under the core system (no L press), so no trace or scene reaches it.
+
+## 6. The look hook table, his body and his HUD bits (Task 6)
+
+### 6.1 The look registry (M4a-R4)
+
+`rs/duel-look/src/kits.rs`:
+- **`LOOKS: &[(&str, Look)]`** is the one place a look symbol is bound to a function. `Look` has one variant per hook point (`Draw`,
+  `Pose`, `HitFx`, `ArmoredFx`, `Planted`, `VictimLook`, `BodyAlpha`, `Charge`, `Deck`, `HudTag`, `MeterLabel`) plus `Aura`.
+- **`LookHooks`** holds the eleven `Option<fn>` fields, the kit's `:aura` function, and an `unported` bitmask:
+  - `None` with the bit clear is KIT-HOOK's NIL;
+  - `None` with the bit set is a Hisagi / Yamamoto look not ported yet, and its site keeps its old `look_unported` text;
+  - any other unresolved symbol fails the load. A kit's upper-case `:aura` is checked the same way; a lower-case one is VFX-AURA's
+    own kind.
+- **`LookTable`** is `[[LookHooks; NF]; NC]` by (Character, Form), the sim `KitTable`'s twin. It is resolved once in
+  `LookTable::new`; `of(m, e)` / `get(KitId)` index it. No look site reads `kit.hooks` per frame, and DRAW-AURA's crossfade carries
+  the resolved function (`fx::Aura`), not a string to look up.
+- **The brief named `look_hooks(kit) -> &'static LookHooks`.** A `&'static` from a `&Kit` needs either a global cache or a per-frame
+  resolve, so the table is held by `FighterLooks` and `Web` instead (Task 6 review: accepted).
+- **The kits' knobs and per-side state** are `KitKnobs` / `KitState`. Kit cinematics' looks go through `cine_at` / `cine_during`.
+- **`tests/kits.rs` `no_kit_arm_in_generic_looks`** fails if any of the five generic look modules (`draw/fighter.rs`, `hud/webhud.rs`,
+  `canvas.rs`, `fx/feedback.rs`, `cine/mod.rs`) contains:
+  - a `"KEN-`, `"ICHIGO-`, `"HS-`, `"HISAGI-`, `"YAMA-` or `"YAMAMOTO-` literal;
+  - a `CineName::` kit arm;
+  - a `.hooks.` read;
+  - a kit module path.
+
+### 6.2 His bodies and weapons
+
+`mesh::PORTED` is `[("kenpachi", []), ("ichigo", []), ("hisagi", ["hs-orb"])]`. It selects:
+- the bodies (`hisagi`, `hisagi-bankai`);
+- the kits' weapons (`kazeshini`) and `:intro-weapon` props (`hs-sealed`);
+- the weapons a character's own look draws that no kit names (`hs-orb`).
+
+No mesh builder was needed. `meshes_match_key` over the 95 scenes:
+- 453 ids in scope, 363 drawn;
+- his 85 meshes all drawn; 477,900 floats, 1,216 not bit-equal, worst 1.84e-16 (near-zero long-float `pi` noise, M3A_NOTES §3).
+
+The test reads each scene's ids through its `.log`'s `draw mesh` lines. It fails naming any scene whose image numbers the meshes
+unlike meshes.json; Task 1's first strips scenes did, before they were re-recorded.
+
+`art_lisp_reach_matches_the_art` covers his three forms:
+- `*hs-strike-reach*` both ways and `*hs-grip*`, both read from tuning.json;
+- 84 links.
+
+`fk_matches_key` already covered his 139 `hs-*` clips.
+
+### 6.3 His HUD bits
+
+`rs/duel-look/src/hud/hisagi.rs`:
+- HS-HUD-TAG and HS-BK-HUD-TAG (`HudTag`);
+- HS-HUD-LABEL (`MeterLabel`);
+- HS-DECK (`Deck`: the dot above the thumb, lit with the sickle in hand).
+
+All read `Match.hss` without writing; a fighter without HSS reads the defaults. The Bankai's seals 散 / 聚 and 鎌 / 絞 need no code:
+`hud/data.rs` `seals` picks `*lhud-fighters*`' "FUSHI NO KOJO RANGED" / "... BIND" rows by the plate form plus the tag (RANGED /
+BIND, its " KIN" stripped). Debug 2325 (the deck scenes' setup: Ichigo vs Kenpachi 3.5 m, P1's flash step full, `*one-hand*`) is
+ported in `duel-sim/src/debug.rs` `deck_scene`; 2322-2324 stay unported.
+- **`hud::hisagi::tests::tags_and_deck_follow_his_state`** checks every tag on each sickle state, mode and unlock, and the dot's place
+  and colour.
+- **The draw key**, with `--arrays hb,hk`. Every Hisagi frame stops at M3b-R1's gate in `draw_fighter` ("a Yamamoto / Hisagi fighter's
+  look"), so the comparison ran with a local, uncommitted patch to `duel-tools draw` that ignores the look's `look_unported` (the sim's
+  still stops):
+  - `hud-hs` frames 0-535: `draw OK hud-hs 108 [hb,hk]`, `--exact`, 0 allocations. These are the Shikai's plate, tag 風死 · IN HAND,
+    the seals 投 / 刈 / 雷 and the review states 2440-2446.
+  - `deck-83000`: `draw OK deck-83000 120`, `--exact`, 0 allocations (the sickle dot).
+  - A mutation proves both checks: the tag as OUT gives hud-hs frame 0 hb[1440] 399.848 against 391.848; the dot's blue at 0.8 gives
+    deck-83000 frame 5 hb[4992].
+  - **These wait for Task 4's sim:** `hud-hs` from frame 540 (debug 83010 / 83012, the Bankai's and the bind's tags and seals), and
+    `deck-83010` (debug 83010) whole.
+  - **They wait for the gate's lift (Task 7) to run without the patch:** all three.
+
+### 6.4 The startup heap (M4a-R2)
+
+`tools/port/build-web.sh duel-app DIST release`, then the wall-clock `startup:` line of page-smoke row 1. All figures are the wasm
+memory.
+
+| tree | startup |
+|---|---|
+| main 6210c335 (§1.1) | 106.7 MB |
+| 780fb25e (Tasks 2, 3, 6 Steps 1-3 merged) | 109.2 MB |
+| b34857c3 (Task 6b) | 109.3 MB (three runs: 109.3, 109.4, 109.3) |
+| b34857c3 with `PORTED` without hisagi (diagnostic build) | 106.6 MB (two runs) |
+
+- **What grew:** the whole +2.6 MB is his 85 meshes, built at startup (Step 2). Task 6b's HUD bits add about 0.1 MB.
+- **The gate:** the measurement came in under page-smoke's old 110 MB, 0.7 MB to spare. Its row 1 failed once at a load average of 40
+  and passed alone.
+- **The lead's ruling (M4a-R2, 109.3 + 4):** the growth is needed (his meshes), so page-smoke's limit is now 113.3 MB, passed as
+  `--max-heap` to every `tools/run.mjs` run in `tools/port/page-smoke.sh`. It may never go above 128.0. run.mjs's own default stays
+  110, the frozen page's.
+- **page-smoke on b34857c3:** 13/13, then 12/13 at load 40 (row 1), then row 1 alone PASS.

@@ -44,6 +44,14 @@ pub const P_T_SHARD: f32 = 9.0;
 pub const RING_N: usize = 16;
 pub const RING_STRIDE: usize = 13;
 
+/// A form's `:aura` as DRAW-AURA crossfades it: its kind (the keyword, or the kit function's symbol) and the kit function it resolved
+/// to at load (`kits::LookHooks::aura`; None: VFX-AURA's own kind).
+#[derive(Clone, Copy)]
+pub struct Aura<'d> {
+    pub kind: &'d str,
+    pub kit: Option<crate::kits::AuraFn>,
+}
+
 /// The FX state a match's frames keep (fx.lisp's pools, vfx.lisp's lights and auras, the stage's marks, stamps.lisp's stamps),
 /// all preallocated: no frame allocates.
 pub struct FxState<'d> {
@@ -57,8 +65,8 @@ pub struct FxState<'d> {
     pub flash: [f32; 8],
     /// The body auras (vfx.lisp / draw.lisp): `*aura-now*`, `*aura-was*` (a kit's :aura name or none), `*aura-t*`, `*oni-k*`,
     /// `*aura-cap*`.
-    pub aura_now: [Option<&'d str>; 2],
-    pub aura_was: [Option<&'d str>; 2],
+    pub aura_now: [Option<Aura<'d>>; 2],
+    pub aura_was: [Option<Aura<'d>>; 2],
     pub aura_t: [f32; 2],
     pub oni_k: [f32; 2],
     pub aura_cap: f32,

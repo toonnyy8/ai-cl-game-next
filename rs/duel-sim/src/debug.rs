@@ -87,6 +87,7 @@ pub fn debug_command(m: &mut Match, s: &mut Search, c: i64) {
         // FORCE-SPECIAL's Kenpachi scenes (the other k are retired kits' or no-ops; 2320-2329 / 2390-2397 are narrower ranges, unported)
         2305 | 2306 | 2308..=2310 => force_special(m, s, c - 2300),
         2440..=2449 => lhud_review(m, c - 2440),
+        2325 => deck_scene(m, s),
         74007 => ichigo_test(m, s, 7), // (the in-scope scripts' only ICHIGO-TEST row; the others stay unported)
         2508 => lhud_p2_form(m),
         2513 => m.time.slowmo(m.knobs.core_clash_slowmo_scale, 3.0, false),
@@ -206,6 +207,17 @@ fn force_special(m: &mut Match, s: &mut Search, k: i64) {
         10 => force_cmd(m, p1, "sp2"),
         _ => unreachable!("debug 2300+{k}: the dispatch sends 5, 6, 8-10"),
     }
+}
+
+/// port: debug.lisp 2322-2325's 2325 row — Ichigo vs Kenpachi 3.5 m apart, P1's flash step full and no burst, `*one-hand*`
+/// ONE-HAND-EFFECTIVE-P (the one-hand deck's scenes, deck-83000 / deck-83010). 2322-2324 (a burst on P1 too) stay unported.
+fn deck_scene(m: &mut Match, s: &mut Search) {
+    ensure_battle(m, s, Ichigo, Kenpachi, false);
+    place(m, 3.5);
+    let fs = m.knobs.fs_max;
+    let g = m.gauges.get_mut(m.p1).expect("P1's gauges");
+    (g.fs, g.burst) = (fs, None);
+    m.settings.one_hand = m.settings.one_hand_effective_p();
 }
 
 /// port: debug.lisp LHUD-REVIEW (2440+k) — the handheld screen's review states on the running battle: both 2.2 m apart, idle, full
