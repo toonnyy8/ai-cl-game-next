@@ -341,8 +341,8 @@ fn absent_hook_is_the_generic_rule() {
 /// No generic module names a kit: in kit.rs, fighter/*, combat.rs, core_sim.rs, round.rs, hazards.rs, cine.rs, gauges.rs and flow.rs
 /// (comments and `#[cfg(test)]` modules aside) no kit path (`ken::`, `ichigo::`, `hisagi::`, `yama…::`), no arm on a kit's cinematic
 /// variant (`CineName::Ken(` …), no `Character::<a fighter>` and no kit hook symbol in a string (`"HS-`, `"YAMA-`, `"KEN-`, `"ICHIGO-`,
-/// `"IC-`). The lines left are in ALLOWED, each with its reason; the list shrinks as the tasks land. (Outside these files, by name:
-/// state.rs's `Icc`, hashline.rs's ICS / clone fields, debug.rs.)
+/// `"IC-`). The lines left are in ALLOWED, each with its reason; the list shrinks as the tasks land. state.rs and hashline.rs are
+/// scanned too (their kit stores and B fields, by name). (Outside these files: debug.rs.)
 #[test]
 fn no_kit_arm_in_generic_modules() {
     let files = [
@@ -359,8 +359,10 @@ fn no_kit_arm_in_generic_modules() {
         ("cine.rs", include_str!("../src/cine.rs")),
         ("gauges.rs", include_str!("../src/gauges.rs")),
         ("flow.rs", include_str!("../src/flow.rs")),
+        ("state.rs", include_str!("../src/state.rs")),
+        ("hashline.rs", include_str!("../src/hashline.rs")),
     ];
-    const ALLOWED: [(&str, &str); 7] = [
+    const ALLOWED: [(&str, &str); 14] = [
         // the registry: the one place that names the kits
         ("kit.rs", "pub static REGISTRY: &[&Reg] = &[&crate::ken::REG, &crate::ichigo::REG, &crate::hisagi::REG];"),
         // CineName's declaration: a kit's cinematic id held in Match.cine (as state.rs holds Icc); duel-look and debug.rs match these
@@ -373,6 +375,19 @@ fn no_kit_arm_in_generic_modules() {
         ("flow.rs", "\"YAMA-TICK\" => {"),
         // Task 4: TIME-UP's BIND-RESOLVE! (flow.lisp 180) with Hisagi's bind; until then a match with him stops here
         ("flow.rs", "if [m.p1, m.p2].iter().any(|&e| m.fighter.get(e).is_some_and(|f| f.character == Some(Character::Hisagi))) {"),
+        // the kits' state stores in the match (the Lisp's components on his entity / ICC structs shared by hazards): the snapshot
+        // (`match_clone!`) and `destroy` need them by type
+        ("state.rs", "pub hss: Store<crate::hisagi::state::Hss>,"),
+        ("state.rs", "pub iccs: Vec<crate::ichigo::clones::Icc>,"),
+        // `*picks*`' initial value (flow.lisp's defvar: (:ichigo :kenpachi))
+        ("state.rs", "picks: [Character::Ichigo, Character::Kenpachi],"),
+        // the B line prints every kit component slot by slot, in the recorder's order (TR-B-LINE): ICC's queued presses, HSS's
+        // sickle keyword, and HSS for his fighter in every line (the recorder's H line ran HS-HASH, whose (hs e) attaches it; the
+        // port's :hash hook takes &Match: checked on every gate trace, present iff the fighter is Hisagi)
+        ("hashline.rs", "let q: Vec<Sym> = c.queued.iter().map(|w| Sym(if *w == crate::ichigo::clones::Weight::Q { \":Q\" } else { \":F\" })).collect();"),
+        ("hashline.rs", "impl Enc for crate::hisagi::state::Sickle {"),
+        ("hashline.rs", "if m.fighter.get(e).is_some_and(|f| f.character == Some(Character::Hisagi)) || m.hss.has(e) {"),
+        ("hashline.rs", "let h = crate::hisagi::state::hs_ref(m, e);"),
     ];
     const KIT: [&str; 18] = [
         "ken::", "ichigo::", "hisagi::", "yama::", "yamamoto::", "CineName::Ken", "CineName::Ichigo", "CineName::Hisagi",

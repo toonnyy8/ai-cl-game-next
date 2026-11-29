@@ -7,10 +7,18 @@ use duel_data::{Data, Kit, Move, MoveClass};
 // when no kit holds that very object (a kit's derived copy: Kenpachi's KE-Z-N2A hs 10 vs the registry's 8; a move in no kit), else as
 // the kit's own entry (`character/form/NAME`); a `var/<table>/` copy of another table (`*hs-k1-scaled*`, Yamamoto's reach / garb
 // copies) is never the registry's.
-// ponytail: a linear scan over 549 moves; index by name if a hot path calls it.
+// ponytail: one linear scan over 549 moves (no allocation); index by name if a hot path calls it.
 pub fn find_move<'d>(data: &'d Data, name: &str) -> Option<&'d Move> {
-    let named = || data.moves.iter().filter(|m| mv_name(m) == name);
-    named().find(|m| m.id.starts_with("var/moves/")).or_else(|| named().find(|m| !m.id.starts_with("var/")))
+    let mut own = None;
+    for m in data.moves.iter().filter(|m| mv_name(m) == name) {
+        if m.id.starts_with("var/moves/") {
+            return Some(m);
+        }
+        if own.is_none() && !m.id.starts_with("var/") {
+            own = Some(m);
+        }
+    }
+    own
 }
 
 /// MV-NAME: a move's symbol name (`Move.name`; the data id is `character/form/name`, or `var/moves/name#0` for a move in no

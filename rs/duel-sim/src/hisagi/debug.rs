@@ -1,6 +1,6 @@
-//! port: duel/lisp/hisagi.lisp HISAGI-DEBUG (83000-83999) — the Shikai's part: HISAGI-TEST's Shikai scenes 83000-83009 and 83019 (but
-//! 83003, M4b, and 83007, whose `:sig` latch MOVE-COMMANDS' dead clause would read), 83100+k / 83200+k (the Shikai's damage dealt /
-//! taken x), 83900's probe lines. The rest of the range (the Bankai's scenes, 833xx / 834xx, the switch routes, PRACTICE's) is Task
+//! port: duel/lisp/hisagi.lisp HISAGI-DEBUG (83000-83999) — the Shikai's part: HISAGI-TEST's Shikai scenes 83000-83009 and 83019
+//! (83003 sets up Ichigo, whatever its docstring says; 83007's `:sig` latch reaches MOVE-COMMANDS' L release), 83100+k / 83200+k (the
+//! Shikai's damage dealt / taken x), 83900's probe lines. The rest of the range (the Bankai's scenes, 833xx / 834xx, the switch routes, PRACTICE's) is Task
 //! 4's and M5's: `unported!` names the command.
 use super::hooks;
 use super::state::{hs, hs_ref, Sickle};
@@ -12,7 +12,7 @@ use crate::state::Match;
 /// The command's scene, or `unported!` for one outside this task's part.
 pub fn hisagi_debug(m: &mut Match, s: &mut Search, c: i64) {
     match c {
-        83000..=83002 | 83004..=83006 | 83008 | 83009 | 83019 => test(m, s, c - 83000),
+        83000..=83009 | 83019 => test(m, s, c - 83000),
         83100..=83199 => set_kit_x(m, Form::Base, Some(0.5 + (c - 83100) as f32 / 100.0), None),
         83200..=83299 => set_kit_x(m, Form::Base, None, Some(0.5 + (c - 83200) as f32 / 100.0)),
         83900 => probe_line(m, "probe"),
@@ -55,8 +55,8 @@ fn setup(m: &mut Match, s: &mut Search, c2: Character, dist: f32, cpu: bool) {
 }
 
 /// port: HISAGI-TEST's Shikai scenes (83000+k): 0 / 1 / 2 2 / 6 / 4 m from an idle Kenpachi (2: the sickle out, anchored 3 m ahead);
-/// 4 5 m, NAGI started; 5 the mirror, both CPUs, 6 m; 6 2 m, J1 started; 8 8 m, the windmill started; 9 / 19 5 m, K1 started with J /
-/// K latched. Then the probe lines.
+/// 3 8 m from Ichigo, his L then the windmill started; 4 5 m, NAGI started; 5 the mirror, both CPUs, 6 m; 6 2 m, J1 started; 7 2 m, J1
+/// started with L latched (the bridge); 8 8 m, the windmill started; 9 / 19 5 m, K1 started with J / K latched. Then the probe lines.
 fn test(m: &mut Match, s: &mut Search, k: i64) {
     let ken = Character::Kenpachi;
     match k {
@@ -71,6 +71,11 @@ fn test(m: &mut Match, s: &mut Search, k: i64) {
             let (x, z) = super::chain::anchor_point(&m.knobs, p[0], p[2], yaw, 3.0);
             super::chain::set_anchor(m, p1, x, z);
         }
+        3 => {
+            setup(m, s, Character::Ichigo, 8.0, false);
+            force_cmd(m, m.p2, "sig");
+            force_cmd(m, m.p1, "sig");
+        }
         4 => {
             setup(m, s, ken, 5.0, false);
             force_cmd(m, m.p1, "f");
@@ -79,6 +84,12 @@ fn test(m: &mut Match, s: &mut Search, k: i64) {
         6 => {
             setup(m, s, ken, 2.0, false);
             force_cmd(m, m.p1, "q");
+        }
+        7 => {
+            setup(m, s, ken, 2.0, false);
+            force_cmd(m, m.p1, "q");
+            let p1 = m.p1;
+            m.fighter.get_mut(p1).unwrap().queued = Some(Queued::Sig);
         }
         8 => {
             setup(m, s, ken, 8.0, false);
@@ -90,7 +101,7 @@ fn test(m: &mut Match, s: &mut Search, k: i64) {
             let p1 = m.p1;
             m.fighter.get_mut(p1).unwrap().queued = Some(if k == 9 { Queued::Q } else { Queued::F });
         }
-        _ => unreachable!("debug 83000+{k}: the dispatch sends 0-2, 4-6, 8, 9, 19"),
+        _ => unreachable!("debug 83000+{k}: the dispatch sends 0-9, 19"),
     }
     probe_line(m, &format!("test {k}"));
 }

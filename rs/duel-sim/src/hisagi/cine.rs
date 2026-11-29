@@ -50,9 +50,6 @@ fn round(m: &mut Match, a: Entity, v: Entity, d: f32, ang: f32) {
     t.yaw = dir_yaw(q[0] - p[0], q[2] - p[2]);
 }
 
-/// hisagi-cine.lisp `*hs-kari-cuts*`: (cine frame, side, distance) of 刈's flash-step cuts (the clip and its start frame are looks).
-const KARI_CUTS: [(i64, f32, f32); 5] = [(26, 1.0, 2.5), (34, -1.0, 1.7), (42, 1.0, 2.4), (50, -1.0, 2.4), (58, 1.0, 3.0)];
-
 /// port: HS-KARI-BEARING — 刈's orbit bearing at cine frame CF, degrees.
 fn kari_bearing(cf: i64) -> f32 {
     70.0 - 3.5 * (cf - 25) as f32
@@ -77,9 +74,13 @@ pub fn script(c: HsCine, cf: i64, a: Entity, v: Entity, m: &mut Match) {
             }
         }
         (HsCine::Kari, _) => {
-            // HS-KARI-CUT: the flash step round the victim, at each cut's frame
-            if let Some(&(f, side, d)) = KARI_CUTS.iter().find(|x| x.0 == cf) {
-                round(m, a, v, d, kari_bearing(f) - side * 90.0);
+            // HS-KARI-CUT: the flash step round the victim at each `*hs-kari-cuts*` row's frame (its side, its distance; the clip and its
+            // start frame are looks)
+            let cuts = std::sync::Arc::clone(&m.knobs);
+            let c = &cuts.hs_kari_cuts;
+            if let Some(i) = (0..c.0.len()).find(|&i| c.int(i, 0) == cf) {
+                let (f, side, d) = (c.int(i, 0), c.int(i, 1), c.real(i, 2));
+                round(m, a, v, d, kari_bearing(f) - (side * 90) as f32);
             }
         }
         _ => {}

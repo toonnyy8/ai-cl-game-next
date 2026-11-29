@@ -889,6 +889,51 @@ fn shikai_debug_scenes() {
     assert!(near(duel_sim::fighter::kit_of(&mm0, mm0.p1).mult, 1.15), "the snapshot keeps the old kit");
     duel_sim::debug::debug_command(&mut mm, &mut s, 83900);
     assert!(mm.log.last().unwrap().starts_with("duel probe hisagi-bind probe t "));
+    duel_sim::debug::debug_command(&mut mm, &mut s, 83010);
+    assert_eq!(mm.unported, Some("debug 83010")); // (the Bankai's scenes: Task 4)
+}
+
+/// HISAGI-TEST 3: Hisagi 8 m from Ichigo (the frozen code's `(setup :ichigo 8.0)`; its docstring's Yamamoto is stale), Ichigo's L
+/// (TSUKI) then his windmill started, both gauges full, the probe lines.
+#[test]
+fn debug_83003_windmill_against_ichigo() {
+    let mut mm = Match::new(data());
+    let mut s = duel_sim::cpu::Search::new();
+    duel_sim::flow::go_title(&mut mm);
     duel_sim::debug::debug_command(&mut mm, &mut s, 83003);
-    assert_eq!(mm.unported, Some("debug 83003"));
+    assert_eq!(mm.unported, None);
+    let name = |mm: &Match, e: Entity| mm.fighter.get(e).unwrap().mv.map(|i| duel_sim::fighter::mv(mm, i).name.clone());
+    let (p1, p2) = (mm.p1, mm.p2);
+    assert_eq!(mm.fighter.get(p2).unwrap().character, Some(Character::Ichigo));
+    assert_eq!((name(&mm, p1).as_deref(), mm.fighter.get(p1).unwrap().state), (Some("hs-kaza"), State::Move));
+    assert_eq!((name(&mm, p2).as_deref(), mm.fighter.get(p2).unwrap().state), (Some("ic-tsuki"), State::Move));
+    assert!(near(duel_sim::fighter::pos_of(&mm, p2)[0] - duel_sim::fighter::pos_of(&mm, p1)[0], 8.0)); // (PLACE: 8 m on the x axis)
+    assert!(mm.log.iter().rev().nth(1).unwrap().starts_with("duel probe hisagi test 3 t "));
+}
+
+/// HISAGI-TEST 7: 2 m from Kenpachi, J1 started with L latched (`(setf (fighter-queued f) :sig)`); MOVE-COMMANDS' L release (fighter.lisp
+/// 804-805) then starts the J bridge windmill off J1 once its chain opens (here J1 whiffs: the release waits for `landed`, so the latch
+/// holds through J1 and J1 ends; with J1's hit forced the bridge starts, chained).
+#[test]
+fn debug_83007_bridge_latch() {
+    let mut mm = Match::new(data());
+    let mut s = duel_sim::cpu::Search::new();
+    duel_sim::flow::go_title(&mut mm);
+    duel_sim::debug::debug_command(&mut mm, &mut s, 83007);
+    assert_eq!(mm.unported, None);
+    let p1 = mm.p1;
+    let f = mm.fighter.get(p1).unwrap();
+    assert_eq!(f.queued, Some(duel_sim::components::Queued::Sig));
+    assert_eq!(f.mv.map(|i| duel_sim::fighter::mv(&mm, i).name.as_str()), Some("hs-j1"));
+    assert!(mm.log.iter().rev().nth(1).unwrap().starts_with("duel probe hisagi test 7 t "));
+    // the release: J1 landed a hit, its chain open → the bridge (HS-KAZA-J) starts as a chained follow-up
+    let j1 = m("hs-j1");
+    let f = mm.fighter.get_mut(p1).unwrap();
+    (f.contact, f.land_sf, f.sf) = (Some(duel_sim::components::Contact::Hit), j1.hits[0].from as i64, (j1.s + j1.a) as i64);
+    let id = f.mv.unwrap();
+    let sf = f.sf;
+    duel_sim::fighter::move_commands(&mut mm, p1, id, sf);
+    let f = mm.fighter.get(p1).unwrap();
+    assert_eq!(f.mv.map(|i| duel_sim::fighter::mv(&mm, i).name.as_str()), Some("hs-kaza-j"));
+    assert!(f.chained && f.queued.is_none() && mm.unported.is_none());
 }

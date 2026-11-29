@@ -408,7 +408,7 @@ fn queued_cmd(q: Queued) -> &'static str {
 /// port: MOVE-COMMANDS: chains and cancels during move ID, in `*commands*` order (a refused one doesn't hide the next), then the Kikon
 /// hold's let-go, the core latch, the latched string link once the chain opens. T when a new move / action started. Of `*commands*`
 /// only :hoho :burst :sp :q are in its list: the :kikon (O ender, SKIP-AURA), :f, :sig (the L link latch), :sp1 / :sp2 clauses
-/// can't be reached (FIGHTER-QUEUED never holds :sig).
+/// can't be reached. FIGHTER-QUEUED holds :sig only by Hisagi's debug 83007 (HISAGI-TEST 7 sets it): its release is ported.
 pub fn move_commands(m: &mut Match, e: Entity, id: MoveId, sf: i64) -> bool {
     let mvd = mv(m, id);
     let (kit, name) = (kit_of(m, e), mvd.name.as_str());
@@ -455,6 +455,20 @@ pub fn move_commands(m: &mut Match, e: Entity, id: MoveId, sf: i64) -> bool {
     }
     let f = fighter(m, e);
     let Some(q) = f.queued else { return false };
+    if q == Queued::Sig {
+        // L after a K link: its own checks and costs, a follow-up (no live press latches it: MOVE-COMMANDS' :sig clause is dead under
+        // the core system; Hisagi's debug 83007 sets it)
+        if !chain_open_p(&m.knobs, sf, mvd.s as i64, mvd.a as i64, mvd.r as i64, landed) {
+            return false;
+        }
+        fighter_mut(m, e).queued = None;
+        let l = crate::kit::kit_l_link(m.data, kit, name);
+        let started = try_kit_command_with(m, e, "sig", None, l);
+        if started {
+            fighter_mut(m, e).chained = true;
+        }
+        return started;
+    }
     let contact = landed.or(f.chained.then_some(Contact::Block)); // ((or landed chained): a T takes the block timing)
     if matches!(q, Queued::Ns | Queued::Sa | Queued::Sw | Queued::SwNs)
         || !chain_open_p(&m.knobs, sf, mvd.s as i64, mvd.a as i64, mvd.r as i64, contact)

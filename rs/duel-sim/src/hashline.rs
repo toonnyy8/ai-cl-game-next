@@ -417,10 +417,11 @@ pub fn state_hash_line(m: &Match) -> String {
             write!(s, " x{}{}", f.xch, if f.xch_done { "*" } else { "" }).unwrap();
         }
         if let Some(h) = crate::fighter::hooks_of(m, e).hash {
+            s.push(' '); // (`~@[ ~a~]`: the kit's own state, Hisagi's sickle; a hook that writes nothing is NIL)
             let at = s.len();
             h(m, e, &mut s);
-            if s.len() > at {
-                s.insert(at, ' '); // (`~@[ ~a~]`: the kit's own state, Hisagi's sickle; a hook that writes nothing is NIL)
+            if s.len() == at {
+                s.pop();
             }
         }
         write!(s, " p{}", f.ptr).unwrap();

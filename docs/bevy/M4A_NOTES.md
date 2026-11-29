@@ -255,8 +255,8 @@ pass on the 28: met.
   740-779 and §27 / §29), `chain.rs` (the sim hand, the anchor, HS-CHAIN-SEG / HS-FOE-SEG / HS-CORE-SEG), `hooks.rs` (the Shikai's kit
   hooks HS-TICK, HS-OK, HS-COMMAND, HS-HIT, HS-STRUCK, HS-RESET, HS-HASH, HS-LINK-OK, HS-CORE-DMG-MULT, HS-CLASH, HS-MIN-REACH; the
   moves' HS-THROW-OUT, HS-SICKLE-IN, HS-KAZA-START / -UP / -TICK, HS-LEAP-TICK, HS-YOSE, HS-AS1-HOP; 餘電; the cancel's unlock),
-  `cine.rs` (the step events of the Shikai's three Kikon cinematics), `debug.rs` (83000-83002, 83004-83006, 83008, 83009, 83019,
-  83100+k, 83200+k, 83900), `mod.rs` (`REG`, `&hisagi::REG` in `kit::REGISTRY`).
+  `cine.rs` (the step events of the Shikai's three Kikon cinematics, 刈's cuts read from `*hs-kari-cuts*`), `debug.rs` (83000-83009,
+  83019, 83100+k, 83200+k, 83900), `mod.rs` (`REG`, `&hisagi::REG` in `kit::REGISTRY`).
 - `Match.hss` (snapshot, destroy, the per-match reset through the fighter entity). The B line prints HSS for his fighter in every line
   (the recorder's H line, written just before B, runs HS-HASH, whose `(hs e)` attaches it; every gate trace has HSS present iff the
   fighter is Hisagi). The H line calls a kit's `:hash` hook (`~@[ ~a~]`: a hook writing nothing prints nothing).
@@ -322,7 +322,9 @@ pass on the 28: met.
   rows play HS-KARE-CINE / HS-KARI-CINE / HS-RAIDEN-CINE before the awakening, and their AT events move the actors (the staging's
   CINE-PLACE, 刈れ's FACE-EACH-OTHER at f84 and its three flash steps at f120-128, 刈's five cuts and its pass at f70), which show in H and
   B: without them each row would diverge in its first Kikon instead of stopping at the awakening. Their DURING forms write no sim state.
-- 83003 (Yamamoto in the docstring; the frozen code sets up Ichigo) and 83007 (its `:sig` latch: `Queued` has no `:sig`, MOVE-COMMANDS'
-  `:sig` clause is a dropped dead branch) stay `unported!`; the rest of 83000-83999 is Task 4's / M5's.
+- 83003 is ported although R9 excluded it: the frozen code sets up Ichigo (`(setup :ichigo 8.0)`, hisagi.lisp 1384; the docstring's
+  Yamamoto is stale). 83007 sets `(fighter-queued f) :sig`, so `Queued::Sig` and MOVE-COMMANDS' L release (fighter.lisp 804-805,
+  `try_kit_command_with`: TRY-COMMAND's WITH) are ported; no live press latches `:sig` (the release is reached only by 83007). The
+  rest of 83000-83999 is Task 4's / M5's. (Fix round 1, the lead's ruling.)
 - HS-KAZA-TICK's `(decf (anim-time an) 1/60)` (a hold frozen while a catch holds the K) has no look event; the windmill is dormant
   under the core system (no L press), so no trace or scene reaches it.

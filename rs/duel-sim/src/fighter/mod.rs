@@ -418,8 +418,21 @@ pub fn try_command(m: &mut Match, e: Entity, cmd: Cmd, button: Option<Button>) -
 /// port: TRY-COMMAND's T clause for kit command CMD (`q`, `sig`, `sp1`, … of `*kit-commands*`): the form's move for it, under
 /// KIT-COMMAND-OK-P, its cooldown set, started with BUTTON. (`*commands*` maps a press only to :q; debug's FORCE-CMD names the rest.)
 pub fn try_kit_command(m: &mut Match, e: Entity, cmd: &str, button: Option<Button>) -> bool {
-    let Some(Command::Move(mvd)) = kit_command_move_e(m, e, cmd) else { return false }; // (:HOLD: nothing starts, the press stays)
-    if !kit_command_ok_p(m, e, cmd, None) {
+    try_kit_command_with(m, e, cmd, button, None)
+}
+
+/// TRY-COMMAND's T clause with WITH (a chained L inside a combo: that move, checked with it as KIT-COMMAND-OK-P's COMBO), else as
+/// `try_kit_command`.
+pub fn try_kit_command_with(m: &mut Match, e: Entity, cmd: &str, button: Option<Button>, with: Option<&'static Move>) -> bool {
+    let mvd = match with {
+        Some(w) => w,
+        None => match kit_command_move_e(m, e, cmd) {
+            Some(Command::Move(x)) => x,
+            _ => return false, // (:HOLD: nothing starts, the press stays)
+        },
+    };
+    let combo = with.map(|w| id_of(m, w));
+    if !kit_command_ok_p(m, e, cmd, combo) {
         return false;
     }
     if mvd.cooldown > 0

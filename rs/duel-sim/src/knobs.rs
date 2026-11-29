@@ -582,6 +582,7 @@ knobs! {
     hs_k_string: Names,
     hs_kazas: Names,
     hs_leaps: Names,
+    hs_kari_cuts: Rows, // hisagi-cine.lisp (刈's flash-step cuts: frame, side, distance, clip, its start frame)
 }
 
 /// An integer knob that may be the keyword :DASH instead (`*core-kikon-confirm-touch*`): None = :DASH.
@@ -906,5 +907,28 @@ impl duel_data::tuning::Knob for OptNames {
     fn from_value(v: &duel_data::tuning::Value) -> Option<OptNames> {
         let name = |x: &duel_data::tuning::Value| if x.is_null() { Some(None) } else { x.as_str().map(|s| Some(s.to_string())) };
         v.as_array()?.iter().map(name).collect::<Option<Vec<_>>>().map(OptNames)
+    }
+}
+
+/// A list knob of rows, each a list of numbers and symbols kept as the data's tokens (`*hs-kari-cuts*` `((26 1 2.5 :hs-kr-tan 13) …)`);
+/// the reader picks its columns.
+#[derive(Debug, Clone, Default)]
+pub struct Rows(pub Vec<Vec<duel_data::tuning::Value>>);
+
+impl Rows {
+    /// Row I's column J as an integer token.
+    pub fn int(&self, i: usize, j: usize) -> i64 {
+        self.0[i][j].as_i64().unwrap_or_else(|| panic!("row {i} column {j}: not an integer"))
+    }
+    /// Row I's column J as a single-float (an integer token made a single, CL contagion in its reader's arithmetic).
+    pub fn real(&self, i: usize, j: usize) -> f32 {
+        self.0[i][j].as_f64().unwrap_or_else(|| panic!("row {i} column {j}: not a number")) as f32
+    }
+}
+
+impl duel_data::tuning::Knob for Rows {
+    const KIND: &'static str = "a list of lists";
+    fn from_value(v: &duel_data::tuning::Value) -> Option<Rows> {
+        v.as_array()?.iter().map(|r| r.as_array().cloned()).collect::<Option<Vec<_>>>().map(Rows)
     }
 }
