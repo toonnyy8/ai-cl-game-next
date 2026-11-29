@@ -99,7 +99,14 @@ pub fn stamp(c: &mut Em, kind: Kind, x: f32, y: f32, z: f32, dx: f32, dy: f32, d
 
 /// port: vfx-stamps.lisp STAMPS-CLEAR.
 pub fn stamps_clear(c: &mut Ctx) {
-    c.fx.stamps.s = [0.0; STAMP_N * STAMP_STRIDE];
+    c.fx.stamps.clear();
+}
+
+impl Stamps {
+    /// port: vfx-stamps.lisp STAMPS-CLEAR on the stamps themselves.
+    pub fn clear(&mut self) {
+        self.s = [0.0; STAMP_N * STAMP_STRIDE];
+    }
 }
 
 /// A stamp's slot as WITH-STAMP names it.

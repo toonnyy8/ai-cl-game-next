@@ -151,7 +151,7 @@ fn crack(c: &mut Ctx, x0: f32, z0: f32, x1: f32, z1: f32, w: f32, kg: f32, kc: f
 /// port: vfx.lisp VFX-LINE-CUT (:meteor: the split, the heave, the light sheet, rocks and dust; :enjo / :kyoku / :south / :kyokko:
 /// Yamamoto's old lane of fire walls, heat sheet, ring crack and ray (only debug 2328's consing rows draw them: unkeyed); :crack /
 /// anything else: Buttagiru's crack). DT feeds the particles.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::approx_constant)]
 pub fn vfx_line_cut(c: &mut Ctx, x0: f32, z0: f32, x1: f32, z1: f32, age: f32, life: f32, kind: &str, dt: f32) -> Option<&'static str> {
     let (dx, dz) = (x1 - x0, z1 - z0);
     let l = duel_sim::math::f_max(1e-3, f_hypot(dx, dz));

@@ -380,7 +380,7 @@ pub(crate) fn cine_during(sc: &mut Scene, m: &Match, name: CineName, cf: i64, a:
 pub(crate) fn probe(sc: &mut Scene, m: &Match, who: Character, code: i64) {
     match who {
         Character::Hisagi => hisagi::probe::probe(sc, m, code),
-        Character::Yamamoto => {} // look: YAMA-CINE-AT's STAMPS-CLEAR (debug 87450-87452, 87482-87487): Tasks 6-7
+        Character::Yamamoto => yama::probe::probe(sc, m, code),
         _ => unreachable!("no kit probe of {who:?}"),
     }
 }

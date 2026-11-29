@@ -749,10 +749,67 @@ brief's `a kit's :draw hook` text was the gate's next message.
 | hud-ya frames 0-355 (Task 5's carry) | 72 | equal on every array; frame 360 stops at debug 87446 (Task 3) |
 | portrait-2028 | 61 (0-1800) | equal, largest error 0, 7 plays (the intro's cane, then the Shikai's fight) |
 
-No draw-path fix was needed after the first port. The battle scenes run equal up to his awakening, where the sim stops on
-YAMA-BANKAI-ENTER (Task 3): battle-2028 to frame 4557, battle-2016 to 6462 (both checked here).
+No draw-path fix was needed after the first port.
 
-### 6.4 Gates run on this lane (before Task 3)
+### 6.4 The Bankai's scenes (Step 3, after Task 3's merge)
+
+Task 3's `LookEvent::KitProbe` of Yamamoto is filled (`draw/yama/probe.rs`): YAMA-CINE-AT's STAMPS-CLEAR (87450-87452, 87482-87487),
+YAMA-TOPDOWN-CAM (87480: a CINE-CAM shot, toggled), the footprints' toggle (87481); `yama/debug.rs`'s 87480 / 87481 arm now sends
+that event instead of `unported!` (one arm in Task 3's file). Tower / heap hazards' :level / :garb are read from Task 3's
+`YaData::Tower` / `Heap`: the first run of segs-ya-bankai differed at frame 595 (fu[73], a light's height: NS3b's tower climbing to
+level 2 read as level 1) until they were.
+
+| scene | keyed frames | result |
+|---|---|---|
+| quiet-87446 | 121 | equal, largest error 0 (西's garb as the form aura, East's smoke) |
+| forms-yamamoto | 10 | equal (Shikai, 爆炎, Bankai) |
+| segs-ya-bankai | 389 | equal, largest error 0, 38.1 M floats (the lance, 東's tear and dust, the flares, the tower, its climb, cut and topple, the hands, the swarm, AS4's burn / band / split / cinders, the shatter) |
+| segs-ya-bk-as | 225 | equal, largest error 0, 23.4 M floats (AS1's notch, the grab and throw with the planted blade, 西's flame arc and ring, AS3b's ring of the dead, the pile) |
+| topdown-ya | 51 | equal (87480's camera) |
+| footprints-ya | 51 | equal (87481's outlines) |
+| hud-ya (whole, Task 5's carry) | 121 | equal on every array (the Bankai's tag and marks frames 420-600 included) |
+| deck-87446 (Task 5's carry) | 120 | equal on every array |
+
+Every one: sound bit for bit, 0 allocations a frame (steps and `draw_frame`).
+
+**Waiting:** probe-ya stops at debug 87448 / 87449 (the consing probes): each row runs a look 20 times (10 warm-up, 10 measured),
+rewinding only the draw queue and the fx streams, so the cosmetic stream, the particles and the lights it leaves are in the key; and
+both probes also run the Kikon cinematics' looks (YAMA-HIGASHI- / -NISHI- / -MINAMI-LOOK, YAMA-SHIRANUI- / -ENNETSU- /
+-NADEGIRI-CINE-LOOK), which are Task 7's. The cine-ya-* and hold-ya-* scenes are Task 7's.
+
+### 6.5 The battles (Step 4, after Task 4's merge)
+
+`duel-tools draw --check --exact`, every array, `--frames` from 0 to the frame before each scene's first Yamamoto cinematic (the
+other kits' cinematics before it included: KEN-Z-KIKON2 in 2028, IC-HEAVY-KIKON / IC-KIKON in 2025, HS-KARE x3 in 2016, HS-KARE in 2003):
+
+| scene | frames | stops before | keyed frames | result |
+|---|---|---|---|---|
+| battle-2028 (YK) | 0-4556 | YAMA-BANKAI-CINE 4557 | 409 | equal, largest error 0, 34 plays |
+| battle-2047 (KY) | 0-3601 | YAMA-SHIRANUI-CINE 3602 | 361 | equal, 25 plays |
+| battle-2001 (YI) | 0-919 | YAMA-SHIRANUI-CINE 920 | 92 | equal, 6 plays |
+| battle-2025 (IY) | 0-8562 | YAMA-BANKAI-CINE 8563 | 404 | equal, 27 plays |
+| battle-2016 (YH) | 0-6461 | YAMA-BANKAI-CINE 6462 | 469 | equal, 42 plays |
+| battle-2003 (HY) | 0-7135 | YAMA-BANKAI-CINE 7136 | 404 | equal, 21 plays |
+| battle-2011 (YY) | 0-5484 | YAMA-SHIRANUI-CINE 5485 | 361 | equal, 19 plays |
+| portrait-2028 | 0-1800 (whole) | - | 61 | equal, 7 plays |
+
+0 allocations a frame in every run. No fix was needed in the draw path. Run whole, battle-2028 differs at 4557 on the awakening's
+sound (YAMA-BANKAI-CINE's AT forms: Task 7's), as expected. After each scene's first Yamamoto cinematic nothing is keyed until Task 7.
+
+### 6.6 Step 5: `yamamoto_frames_allocate_nothing`
+
+duel-app `tests/alloc.rs`: debug 2011 (battle-2011's CPU-vs-CPU mirror; cvctag-yy's 2102 2011 runs headless in turbo, so not that),
+both fighters put into the Bankai at frame 310 as debug 87446 does for P1, drawn through `Game::frame` + `copy_frame` for 600 frames
+after a 300-frame warm-up from there: 0 allocations, both in the Bankai all 600 frames, the toon batch at most 15 174 floats.
+
+### 6.7 Gates run on this lane
 
 - `duel-tools draw --check --exact` over the 95 old scenes: 94 exact, cine-ic-kessa-getsuga at 3.73e-9 (frame 110 fxa, as before).
-- `cargo clippy -p duel-look --all-targets`: 0 warnings.
+- `cargo clippy --workspace --all-targets` (also `--release`; duel-app / -look / -sim / -data on wasm32 with build-web.sh's RUSTFLAGS): 0.
+- `ORACLE=… cargo test --release --workspace --no-fail-fast`: 460 passed, 1 failed (below), 3 ignored.
+- **duel-app `tests/game.rs` `unported_surfaces_on_page` fails** (Kenpachi vs Yamamoto never stops in 3600 frames): its premise, a pick
+  the port has not got, is gone with his draw, as M4A_NOTES §8.4 foresaw (it named Yamamoto as the last such pick). For the lead /
+  Task 8 (the page lane): retire it or point it at a PRACTICE path.
+- Not ported, unreachable by any keyed path: yama-vfx.lisp's wrappers no live code calls (VFX-BLADE-EMBERS, -FIREBALL, -FIRE-CONE,
+  -KYOKU-SLIT, -NISHI, -PARRY-UP, -GARB-FLARE, -SKELETON-DUST, -NADEGIRI); their stamps (17-22, 27, 29) and the old line cuts (:enjo
+  :kyoku :south :kyokko, only debug 2328's consing rows, not ported) are ported but unkeyed. VFX-TENCHI-SLASH (UI) is Task 7's.

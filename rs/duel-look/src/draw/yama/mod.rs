@@ -12,6 +12,7 @@
 #![allow(clippy::approx_constant, clippy::excessive_precision, clippy::too_many_arguments)]
 pub mod bankai;
 pub mod blaze;
+pub mod probe;
 pub mod shikai;
 pub mod vfx;
 
@@ -235,7 +236,8 @@ pub(crate) fn ya_seg(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], w0: f32, w1: f32, 
 /// `(getf (hazard-data hz) KEY 0)` of his fire's plist (:garb, :level, :tower-garb; 0 when absent).
 pub(crate) fn hz_get(hz: &duel_sim::components::Hazard, key: &str) -> i64 {
     match (&hz.data, key) {
-        (HzData::Ya(YaData::Fire { garb, .. }), "garb") => *garb,
+        (HzData::Ya(YaData::Fire { garb, .. } | YaData::Tower { garb, .. } | YaData::Heap { garb, .. }), "garb") => *garb,
+        (HzData::Ya(YaData::Tower { level, .. } | YaData::Heap { level, .. }), "level") => *level,
         (HzData::Ya(YaData::Fire { fall: Some((lv, _)), .. }), "level") => *lv,
         (HzData::Ya(YaData::Fire { fall: Some((_, tg)), .. }), "tower-garb") => *tg,
         _ => 0,

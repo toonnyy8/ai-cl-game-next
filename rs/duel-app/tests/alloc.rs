@@ -472,3 +472,45 @@ fn hisagi_frames_allocate_nothing() {
     assert!(fxa > 40_000, "both Bankai curtains drew (one alone: about 32 000 fxa floats a frame, quiet-83010)");
     assert_eq!(n, 0);
 }
+
+/// M4b Task 6 Step 5: a Yamamoto mirror (CPU vs CPU, debug 2011: battle-2011's match), both put into the Bankai at frame 310 as
+/// debug 87446 does for P1 (awakened, SET-FORM, idle), drawn through `Game::frame` and `copy_frame` for 600 frames after a 300-frame
+/// warm-up from there (his garb, 南's dead, 東's tear, 天地灰尽's band when they come up), allocates nothing.
+#[test]
+fn yamamoto_frames_allocate_nothing() {
+    use duel_sim::components::Form;
+    let data: &'static Data = Box::leak(Box::new(Data::embedded()));
+    let inputs = SceneInputs { width: 640, height: 360, density: 1.0, msaa: 4, render_scale: 1.0, pixel_lights: 8, coarse: false, scene_scale_cap: 1.0, safe_top: 0.0, safe_bottom: 0.0 };
+    let mut g = Game::new(data, inputs);
+    let mut out = FrameOut::default();
+    let mut mir = Mirror::default();
+    g.queue_cmd(2011);
+    let (mut n, mut frames, mut bankai, mut ft) = (0u64, 0u64, 0u64, 0usize);
+    for f in 1..=1210 {
+        if f == 310 {
+            for e in [g.m.p1, g.m.p2] {
+                g.m.gauges.get_mut(e).expect("gauges").awakened = true;
+                duel_sim::gauges::set_form(&mut g.m, e, Form::Bankai);
+                duel_sim::fighter::to_idle(&mut g.m, e, 0.0);
+            }
+        }
+        let a0 = count();
+        assert!(g.frame(&mut out, duel_sim::flow::raw_dt(f)), "stopped: {:?}", g.stopped);
+        copy_frame(&out, &mut mir);
+        if f == 1 {
+            g.m.log_on = false;
+            g.m.log.clear();
+        }
+        if f > 610 {
+            n += count() - a0;
+            frames += 1;
+            bankai += [g.m.p1, g.m.p2].iter().all(|&e| g.m.fighter.get(e).is_some_and(|x| x.form == Form::Bankai)) as u64;
+            ft = ft.max(out.ft.len());
+        }
+    }
+    println!("yamamoto frames: {n} allocations in {frames} frames after the warm-up ({bankai} with both in the Bankai; the busiest ft: {ft} floats, match tick {})", g.m.match_tick);
+    assert!(g.m.match_tick > 600, "the mirror ran");
+    assert!(bankai > 0, "both in the Bankai");
+    assert!(ft > 10_000, "his looks drew (the toon batch: 15 174 floats at its busiest)");
+    assert_eq!(n, 0);
+}
