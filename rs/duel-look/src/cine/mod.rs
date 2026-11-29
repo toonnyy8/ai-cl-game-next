@@ -513,15 +513,20 @@ impl<'d> Scene<'d> {
         }
     }
 
-    /// port: cinema.lisp INTRO-WEAPON — the intro prop until the kit's hand-off frame (no in-scope kit has one: `unported`), then the
-    /// weapon.
-    fn intro_weapon(&mut self, m: &Match, e: Entity, _frame: i64) {
+    /// port: cinema.lisp INTRO-WEAPON — the intro prop (`:intro-weapon` (prop frames)) in hand on FRAME 0 .. frames - 1 of E's part,
+    /// then the kit's weapon. A prop whose meshes are not built (Yamamoto's cane: M4b) is reported as not ported.
+    fn intro_weapon(&mut self, m: &Match, e: Entity, frame: i64) {
         let kit = duel_sim::fighter::kit_of(m, e);
-        if kit.intro_weapon.is_some() {
-            self.unported.get_or_insert("a kit's :intro-weapon (Yamamoto's cane, Hisagi's sealed blade: M4)");
+        let prop = match kit.intro_weapon.as_deref() {
+            Some([w, n, ..]) => w.as_str().filter(|_| 0 <= frame && n.as_f32().is_some_and(|n| (frame as f32) < n)),
+            _ => None,
+        };
+        let w = prop.unwrap_or(&kit.weapon);
+        if !self.fl.ids.weapons.contains_key(w) {
+            self.unported.get_or_insert("a kit's :intro-weapon or weapon whose meshes are not built (Yamamoto's cane: M4b)");
             return;
         }
-        self.set_weapon(e, &kit.weapon);
+        self.set_weapon(e, w);
     }
 
     /// port: cinema.lisp KO-CINE's AT forms.

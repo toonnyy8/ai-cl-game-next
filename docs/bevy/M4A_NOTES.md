@@ -553,3 +553,11 @@ his clips' addresses, sorted at load.
   six probe lines (t 0, t 539, t 599) and forms-hisagi's six (t 0, t 79, t 159) equal to the key's `.log`, line for line.
 - select-2404 stops at frame 60 on SELECT's sound (Task 10's), before its match: its fight frames are not reached.
 - Waiting for Task 5: the battle scenes, portrait-2041 (and Task 8's `:intro-weapon` / cinematic windows), Step 5.
+
+### 7.5 The intro's prop (`:intro-weapon`, the lead's ruling: Task 7 takes it from Task 8)
+
+- `cine/mod.rs` INTRO-WEAPON (cinema.lisp): the kit's `:intro-weapon` (prop frames) in hand on frames 0 .. frames - 1 of E's part of the
+  intro (A from cf 0, V from cf 120), then the kit's weapon; generic, no kit named. A prop or weapon whose meshes are not built
+  (Yamamoto's `ya-cane`, M4b) is still reported as not ported.
+- Hisagi's `hs-sealed` (70 frames): battle-2041 (Hisagi P1), battle-2012 (P2), battle-2018, battle-2004 and portrait-2041 equal on every array `--exact` over frames
+  0-300 (the intro whole), 0 allocations; the run stops at frame 301 on `style HISAGI-OWN-STYLE` (his CPU, Task 5).
