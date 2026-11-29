@@ -99,6 +99,8 @@ pub static LOOKS: &[(&str, Look)] = &[
     ("HS-BK-HUD-TAG", Look::HudTag(crate::hud::hisagi::bk_hud_tag)),
     ("HS-HUD-LABEL", Look::MeterLabel(crate::hud::hisagi::hud_label)),
     ("HS-DECK", Look::Deck(crate::hud::hisagi::deck)),
+    // Yamamoto's HUD bits (yama.lisp; YAMA-BK-TAG waits for his YSS: M4b Task 2's store, LATER until it merges)
+    ("YAMA-HUD-LABEL", Look::MeterLabel(crate::hud::yama::hud_label)),
 ];
 
 /// The symbols of the kits whose looks are not ported yet (the sim's `kit::resolve` LATER list): their fields stay `None`, marked

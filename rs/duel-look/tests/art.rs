@@ -1,7 +1,7 @@
 //! The looks' host checks M1 left for M3 (rs/duel-sim/tests/PORTED.md): tests/duel-rules/art.lisp's reach against the art for
-//! the Kenpachi / Ichigo / Hisagi forms (its Yamamoto checks are M4b), and the clip / look reads of triangle.lisp, core.lisp and
-//! ken.lisp; hisagi.lisp's look checks (lines 786-930: his tables' drawn reaches, lashes, let-outs, reels, grips; M4a Task 12b). Each
-//! check names its Lisp line; expected values are the Lisp test's.
+//! the Kenpachi / Ichigo / Hisagi forms and its own block of Yamamoto checks (lines 107-345: his reach and planted windows, M4b Task
+//! 5), and the clip / look reads of triangle.lisp, core.lisp and ken.lisp; hisagi.lisp's look checks (lines 786-930: his tables'
+//! drawn reaches, lashes, let-outs, reels, grips; M4a Task 12b). Each check names its Lisp line; expected values are the Lisp test's.
 use duel_data::{Data, Kit, Move};
 use duel_look::anim::{fighter_stance_clip, kit_move_clip, sample, Pose, POSE_N};
 use duel_look::rig::{joint_index, joint_point, pose_fk, Mat4, Proportions, NJ, WEAPON_R};
@@ -163,6 +163,189 @@ fn art_lisp_j_short_k_long() {
         }
     }
     assert_eq!(checked, 9);
+}
+
+// ---------------------------------------------------------------- art.lisp's Yamamoto checks (lines 107-345, M4b Task 5)
+// *FORMS* has no Yamamoto, so lines 99 / 100 / 413 never walk him: art.lisp checks his reach in its own block (DUEL_YAMA_CORE §15.2.3,
+// §16, §22). Ported here: the three forms' drawn reach against the volume (each row also against the frozen run's printed table, to its
+// two decimals) and the planted windows. Not here (they read look constants or hooks the looks port: M4B_NOTES §5): 西's flame edge
+// (YA-FLAME-OUT!), the cast checks, NSc's cut and the head top (the tower's constants), the clip frames and root turns, the source walk.
+
+/// art.lisp's YA-POSE: CLIP of kit K's body at frame SF x SPEED (60 Hz), the FK at the origin facing -Z.
+fn ya_pose(d: &Data, k: &Kit, clip: &str, sf: i64, speed: f32, pose: &mut Pose, jm: &mut [Mat4; NJ]) {
+    let body = &d.bodies[&k.body];
+    sample(&d.clips[clip], (sf as f32 * speed) / 60.0, 0, pose);
+    pose_fk(pose, &Proportions::of(&d.rig, body), 0.0, 0.0, 0.0, 0.0, body.scale, body.hunch, jm);
+}
+
+/// What strikes in art.lisp's YA-TIP: the blade's tip (YA-WTIP), the right hand, or the pommel (MB-BLADE's kashira end).
+#[derive(Clone, Copy)]
+enum Striker {
+    Tip,
+    Hand,
+    Pommel,
+}
+
+/// port: art.lisp YA-TIP — the farthest the striker reaches over MV's first window (radial for an arc, ahead for a capsule), and the
+/// volume's end.
+fn ya_tip(d: &Data, k: &Kit, mv: &Move, what: Striker) -> (f32, f32) {
+    let (mut pose, mut jm): (Pose, [Mat4; NJ]) = ([0.0; POSE_N], [[0.0; 16]; NJ]);
+    let hw = &mv.hits[0];
+    let vol = hw.vols[0];
+    let cap = vol[0] > 0.5;
+    let clip = kit_move_clip(k, &mv.clip);
+    let wlen = d.weapons[&k.weapon].len;
+    let art = (hw.from..hw.to)
+        .map(|sf| {
+            ya_pose(d, k, clip, sf as i64, mv.clip_speed, &mut pose, &mut jm);
+            let v = match what {
+                Striker::Hand => joint_point(&jm[joint_index(&d.rig, "hand-r")], [0.0, 0.0, 0.0]),
+                Striker::Pommel => joint_point(&jm[WEAPON_R], [0.0, 0.0, 0.285]),
+                Striker::Tip => joint_point(&jm[WEAPON_R], [0.0, 0.0, -wlen]),
+            };
+            if cap { -v[2] } else { (v[0] * v[0] + v[2] * v[2]).sqrt() }
+        })
+        .fold(f32::NEG_INFINITY, f32::max);
+    (art, if cap { vol[2] + vol[4] } else { vol[1] })
+}
+
+/// One form's reach rows: each within 0.15 m both ways, or short (never over) when ONE-SIDED; and at the frozen run's printed art / edge
+/// (art.lisp's `~,2f`) to half a centimetre. WANT: (move, art, edge), the moves walked in this order.
+fn ya_reach(d: &Data, form: &str, walked: &[&Move], want: &[(&str, f32, f32)], one_sided: &[&str], what: impl Fn(&str) -> Striker) {
+    let k = kit(d, "yamamoto", form);
+    let names: Vec<&str> = walked.iter().map(|m| duel_sim::kit::mv_name(m)).collect();
+    assert_eq!(names, want.iter().map(|r| r.0).collect::<Vec<_>>(), "{form}: the moves walked");
+    let mut bad = Vec::new();
+    for (mv, &(n, wart, wedge)) in walked.iter().zip(want) {
+        let (art, edge) = ya_tip(d, k, mv, what(n));
+        let dd = art - edge;
+        println!("yamamoto {form} {n} | {art:.2} | {edge:.2} | {dd:+.2}");
+        if !(dd <= 0.15 && (dd >= -0.15 || one_sided.contains(&n))) {
+            bad.push(format!("yamamoto {form} {n}: the volume ends {edge:.2} m, the art {art:.2} m"));
+        }
+        if (art - wart).abs() > 0.0051 || (edge - wedge).abs() > 0.0051 {
+            bad.push(format!("yamamoto {form} {n}: art {art:.4} edge {edge:.4}, the frozen run printed {wart:.2} / {wedge:.2}"));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// art.lisp lines 122-145: the Bankai's J links and swinging segments, within 0.15 m both ways; ONE-SIDED where a look carries the rest
+/// (KYOKKO's lance, KYOKUJITSUJIN's void line, 西's burn, the garb's flame); HAND: AS2's grab and throw strike with the free hand.
+/// KNOWN-OFF is empty (art K3).
+#[test]
+fn art_lisp_yamamoto_bankai_reach() {
+    let d = Data::embedded();
+    let k = kit(&d, "yamamoto", "bankai");
+    let want: [(&str, f32, f32); 14] = [
+        ("ya-e-j1", 1.52, 1.52),
+        ("ya-e-j2", 1.59, 1.59),
+        ("ya-e-j3", 1.71, 1.71),
+        ("ya-e-j4", 1.52, 1.52),
+        ("ya-e-n1a", 2.39, 4.90),
+        ("ya-e-n1b", 1.91, 1.91),
+        ("ya-e-n1c", 1.86, 5.20),
+        ("ya-e-as1", 1.55, 1.60),
+        ("ya-e-n2c", 1.94, 3.60),
+        ("ya-e-as2", 1.60, 1.60),
+        ("ya-e-as2b", 0.84, 2.00),
+        ("ya-e-as4", 2.44, 2.40),
+        ("ya-e-sa", 1.96, 2.00),
+        ("ya-e-ns-strike", 1.52, 1.60),
+    ];
+    let walked: Vec<&Move> = want.iter().map(|r| kit_move(&d, k, r.0).unwrap_or_else(|| panic!("bankai {}", r.0))).collect();
+    let one_sided = ["ya-e-n1a", "ya-e-n1c", "ya-e-n2c", "ya-e-as2b"];
+    ya_reach(&d, "bankai", &walked, &want, &one_sided, |n| if n == "ya-e-as2" || n == "ya-e-as2b" { Striker::Hand } else { Striker::Tip });
+}
+
+/// art.lisp lines 270-292: the Shikai and 爆炎, every move with a hit window and a clip, by name: ±0.15 m both ways, ONE-SIDED where a
+/// look carries the rest (NADEGIRI's seam, TAIMATSU's halo); TSUKABI (J3) strikes with the pommel, 爆炎's IKKOTSU with the fist.
+#[test]
+fn art_lisp_yamamoto_shikai_blaze_reach() {
+    let d = Data::embedded();
+    // the frozen run's tables (move, drawn tip, volume end), sorted by name as it walks them
+    let base: [(&str, f32, f32); 15] = [
+        ("ya-as-strike", 1.62, 1.60),
+        ("ya-as1", 1.60, 1.60),
+        ("ya-as2", 1.90, 2.00),
+        ("ya-as3", 1.77, 1.80),
+        ("ya-as3b", 1.91, 2.00),
+        ("ya-as3c", 1.95, 2.40),
+        ("ya-j1", 1.39, 1.40),
+        ("ya-j2", 1.35, 1.40),
+        ("ya-j3", 1.40, 1.40),
+        ("ya-n2a", 2.41, 2.40),
+        ("ya-n3a", 1.68, 1.60),
+        ("ya-n3b", 1.65, 1.60),
+        ("ya-n3c", 1.95, 2.40),
+        ("ya-ns-strike", 1.62, 1.60),
+        ("ya-sa", 1.45, 2.40),
+    ];
+    let blaze: [(&str, f32, f32); 19] = [
+        ("ya-as-strike", 1.62, 1.60),
+        ("ya-b-as1", 1.60, 1.60),
+        ("ya-b-as2", 1.90, 2.00),
+        ("ya-b-as3", 1.77, 1.80),
+        ("ya-b-as3b", 1.91, 2.00),
+        ("ya-b-as3c", 1.95, 2.40),
+        ("ya-b-j1", 1.39, 1.40),
+        ("ya-b-j2", 1.35, 1.40),
+        ("ya-b-j3", 1.36, 1.40),
+        ("ya-b-n2a", 2.41, 2.40),
+        ("ya-b-n3a", 1.68, 1.60),
+        ("ya-b-n3b", 1.65, 1.60),
+        ("ya-b-n3c", 1.95, 2.40),
+        ("ya-b-sa", 1.45, 3.20),
+        ("ya-j1", 1.39, 1.40),
+        ("ya-j2", 1.35, 1.40),
+        ("ya-j3", 1.40, 1.40),
+        ("ya-ns-strike", 1.62, 1.60),
+        ("ya-sa", 1.45, 2.40),
+    ];
+    let one_sided = ["ya-n3c", "ya-as3c", "ya-sa", "ya-b-n3c", "ya-b-as3c", "ya-b-sa"];
+    for (form, want) in [("base", &base[..]), ("blaze", &blaze[..])] {
+        let k = kit(&d, "yamamoto", form);
+        // the Lisp's walk: (kit-moves k)'s values with a window and a clip found, sorted by name (move_ix is)
+        let walked: Vec<&Move> = k
+            .move_ix
+            .iter()
+            .filter_map(|(_, i)| i.map(|i| &d.moves[i as usize]))
+            .filter(|m| !m.hits.is_empty() && d.clips.contains_key(kit_move_clip(k, &m.clip)))
+            .collect();
+        ya_reach(&d, form, &walked, want, &one_sided, |n| match n {
+            "ya-j3" => Striker::Pommel,
+            "ya-b-j3" => Striker::Hand,
+            _ => Striker::Tip,
+        });
+    }
+}
+
+/// art.lisp lines 255-266: every planted window of `*YA-PLANTS*` (tuning.json) opens and closes with the clip's grip on the planted spot,
+/// within 0.1 m (the grip 0.76 m up; a :carried row only at its close; a move not in the Bankai is 爆炎's).
+#[test]
+fn art_lisp_yamamoto_plants() {
+    let d = Data::embedded();
+    let bk = kit(&d, "yamamoto", "bankai");
+    let rows = d.tuning.get("*YA-PLANTS*").and_then(|v| v.as_array()).expect("tuning *YA-PLANTS*");
+    let (mut pose, mut jm): (Pose, [Mat4; NJ]) = ([0.0; POSE_N], [[0.0; 16]; NJ]);
+    let mut checked = 0;
+    for r in rows {
+        let r = r.as_array().unwrap();
+        let n = r[0].as_str().unwrap();
+        let (from, to) = (r[1].as_i64().unwrap(), r[2].as_i64().unwrap());
+        let (ahead, right) = (r[3][0].as_f64().unwrap() as f32, r[3][1].as_f64().unwrap() as f32);
+        let k = if kit_move(&d, bk, n).is_some() { bk } else { kit(&d, "yamamoto", "blaze") };
+        let mv = kit_move(&d, k, n).unwrap_or_else(|| panic!("{n}"));
+        for sf in if r.len() > 4 { vec![to] } else { vec![from, to] } {
+            ya_pose(&d, k, kit_move_clip(k, &mv.clip), sf, mv.clip_speed, &mut pose, &mut jm);
+            let v = joint_point(&jm[WEAPON_R], [0.0, 0.0, 0.0]);
+            let off = ((v[0] - right).powi(2) + (v[1] - 0.76).powi(2) + (v[2] + ahead).powi(2)).sqrt();
+            println!("{n} f{sf} the grip on the planted spot: {off:.2} m off");
+            assert!(off <= 0.1, "{n} f{sf}: the grip {off:.2} m off the planted spot");
+            checked += 1;
+        }
+    }
+    assert_eq!(checked, 8, "the frozen run's eight rows");
 }
 
 /// triangle.lisp lines 120, 121, 122, 124: FIGHTER-STANCE-CLIP by SP pointer; with no :stances, the kit's :stance.

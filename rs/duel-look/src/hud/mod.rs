@@ -29,6 +29,7 @@ pub mod text;
 pub mod tween;
 pub mod webhud;
 pub mod webui;
+pub mod yama;
 
 pub use battle::Hud;
 pub use hot::Hot;
