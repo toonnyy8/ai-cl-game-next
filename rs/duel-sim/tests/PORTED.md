@@ -81,7 +81,8 @@ M4a Task 3 (Hisagi's Shikai): hisagi.lisp's row is new (+214 checks, 110 ported)
 
 M4a Task 4 (Hisagi's Bankai): hisagi.lisp 110 → 193 ported, sim.lisp 48 → 69 (the binder kit). Not Lisp checks: `tests/hisagi.rs`
 `form_change_clears_the_chain` (Review Focus 1: every HSS slot and HS-HASH's string after six form changes, against the frozen image's
-lines), `bankai_cinematics`, `bankai_debug_scenes`; `duel-tools replay.rs` `hisagi_bench_allocs`.
+lines, `tests/fixtures/hisagi-oracle.lisp`), `kubikake_cine_step_events` (the one unplayed cinematic's step events against the same fixture),
+`bankai_cinematics`, `bankai_debug_scenes`; `duel-tools replay.rs` `hisagi_bench_allocs`.
 
 M3a Task 2 (clip sampling, rig FK): `rs/duel-look/tests/fk.rs` `fk_matches_key` (every clip of `$ORACLE/fk` against the port, no
 Lisp check), `sample_key_ease_modes`, `anim_crossfade_blends` are not Lisp checks; art.lisp's row is new (+46 checks, 4 ported).

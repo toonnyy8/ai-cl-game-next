@@ -372,18 +372,21 @@ steps of cvc-hk-s1 (24,480), cvc-hh-s1 (22,920) and cvc-hi-s1 (20,040) under the
 
 ### 4.3 Host checks
 
-`tests/hisagi.rs` (34 tests) now holds 193 of hisagi.lisp's 214 checks: the Bankai's 83 (`bankai_kits`, `bankai_moves`, `bind_even_pure`,
+`tests/hisagi.rs` (35 tests) now holds 193 of hisagi.lisp's 214 checks: the Bankai's 83 (`bankai_kits`, `bankai_moves`, `bind_even_pure`,
 `bankai_switch_on_stand_ins`, `bankai_pointer_and_as`, `bankai_dead_zones_and_annulus`, `bankai_tip`, `bankai_links_and_volumes`,
 `bankai_r_cancel`, `bankai_step_length`, `bankai_kin`, which also completes 1049 / 1051's HS-DMG-MULT halves). Not here: 18 checks of
 drawn reaches, lashes, let-outs, grips, reels and clip marks (Task 7), 1007 / 1110 (the HUD's labels and tags: Task 6) and 400 (`fboundp`
 of functions the Lisp removed). sim.lisp's test binder kit: 21 of its 22 checks in `tests/fighter.rs` `test_binder_kit` (its hooks put
 on a stand-in kit row of the match's table; 84, REGISTER-KIT's roster check, needs a test kit in the data). Also not Lisp checks:
-`form_change_clears_the_chain` (Review Focus 1), `bankai_cinematics`, `bankai_debug_scenes` (83010's / 83012's probe lines equal to
+`form_change_clears_the_chain` (Review Focus 1), `kubikake_cine_step_events`, `bankai_cinematics`, `bankai_debug_scenes` (83010's / 83012's probe lines equal to
 `quiet-83010.log` / `quiet-83012.log`), `hisagi_bench_allocs`.
 
-`form_change_clears_the_chain`'s oracle is the frozen Lisp itself: `build/fc/fc.lisp` (scratch, not committed) loads
+`form_change_clears_the_chain`'s oracle is the frozen Lisp itself: `rs/duel-sim/tests/fixtures/hisagi-oracle.lisp` loads
 `build/simgate/duel.fas` (prelude.lisp's SG-INIT), runs six cases through HISAGI-DEBUG, AWAKEN!, RESET-ROUND and SIM-STEP-LEAN, and prints
 every HSS slot and HS-HASH's string; the port prints the same 13 lines. What the Lisp keeps across a change is DIVERGENCES §1's new row.
+The same fixture plays 首掛 (HS-KUBIKAKE-CINE) from 83000's scene and prints both actors' x y z yaw after each frame with a step event;
+`kubikake_cine_step_events` prints the same 26 lines. Every other cinematic of his is played in the 47 rows (`cine HS-…` lines in the
+traces: AWAKEN 26, KARE 33, KARI 6, RAIDEN 5, KOSA 12, KUSARI-AME 22, KAGI-GARI 27, KOSHU 3), so their step events are keyed by H / B.
 
 ### 4.4 Deviations
 

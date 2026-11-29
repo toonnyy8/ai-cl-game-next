@@ -1563,7 +1563,8 @@ fn bankai_kin() {
     assert!(st(&mm, h).kin && mm.unported.is_none());
 }
 
-/// HSS as hisagi-oracle prints it: the slots in order and HS-HASH's string (build/fc/fc.lisp's DUMP: the frozen Lisp's oracle).
+/// HSS as hisagi-oracle prints it: the slots in order and HS-HASH's string (tests/fixtures/hisagi-oracle.lisp's DUMP: the frozen
+/// Lisp's oracle).
 fn hss_dump(mm: &Match, tag: &str, e: Entity) -> String {
     use duel_sim::cl::fmt_fixed_f32 as fx;
     let (h, f) = (hs_ref(mm, e), mm.fighter.get(e).unwrap());
@@ -1580,8 +1581,8 @@ fn hss_dump(mm: &Match, tag: &str, e: Entity) -> String {
 
 /// Review Focus 1: a form change while the chain is busy — the awakening (its cinematic played), the Bankai's AS3 switch, the bind's end,
 /// a Kikon / round reset in the Shikai, in the ranged mode with the bind armed, inside the bind — each with the sickle out, the windmill's
-/// charge, 餘電 ticking, the unlock on. Every HSS slot and the :hash string equal to the frozen Lisp's after each (build/fc/fc.lisp on
-/// build/simgate/duel.fas, its lines below); then each case against a fresh fighter in the new form: the slots the Lisp clears are the
+/// charge, 餘電 ticking, the unlock on. Every HSS slot and the :hash string equal to the frozen Lisp's after each
+/// (tests/fixtures/hisagi-oracle.lisp on build/simgate/duel.fas, its lines below); then each case against a fresh fighter in the new form: the slots the Lisp clears are the
 /// fresh ones; the ones it keeps (the Shikai's sickle, charge, 餘電 across the awakening and the bind's switches; the marks HS-RESET
 /// leaves) are DIVERGENCES §1's row "Hisagi's HSS across his form changes" (to rule on).
 #[test]
@@ -1811,4 +1812,62 @@ impl duel_sim::flow::PilotInput for NoInput {
     fn read(&mut self, _: &mut Match, _: usize) {}
     fn step_end(&mut self, _: &mut Match, _: &mut duel_sim::cpu::Search) {}
     fn rollout_read(&mut self, _: &mut Match, _: usize) {}
+}
+
+/// 首掛 (HS-KUBIKAKE-CINE): no kit plays it, so no trace keys its step events (the staging, HS-KUBI-ARC's heave f58-81 with the victim's
+/// height, f100's FACE-EACH-OTHER). Played from 83000's scene, both actors' x y z yaw after each such frame equal the frozen image's
+/// (tests/fixtures/hisagi-oracle.lisp, lines k<cf>).
+#[test]
+fn kubikake_cine_step_events() {
+    use duel_sim::cl::fmt_fixed_f32 as fx;
+    use duel_sim::cine::CineName;
+    let want = [
+        "k0 -2.40000 0.00000 0.00000 -1.57080 | 1.00000 0.00000 0.00000 1.57080",
+        "k58 -2.40000 0.00000 0.00000 -1.57080 | 1.00000 0.00000 0.00000 1.57080",
+        "k59 -2.40000 0.00000 0.00000 -1.57080 | 0.76957 0.50112 0.00000 1.57080",
+        "k60 -2.40000 0.00000 0.00000 -1.57080 | 0.53913 0.96099 0.00000 1.57080",
+        "k61 -2.40000 0.00000 0.00000 -1.57080 | 0.30870 1.37962 0.00000 1.57080",
+        "k62 -2.40000 0.00000 0.00000 -1.57080 | 0.07826 1.75700 0.00000 1.57080",
+        "k63 -2.40000 0.00000 0.00000 -1.57080 | -0.15217 2.09314 0.00000 1.57080",
+        "k64 -2.40000 0.00000 0.00000 -1.57080 | -0.38261 2.38804 0.00000 1.57080",
+        "k65 -2.40000 0.00000 0.00000 -1.57080 | -0.61304 2.64169 0.00000 1.57080",
+        "k66 -2.40000 0.00000 0.00000 -1.57080 | -0.84348 2.85410 0.00000 1.57080",
+        "k67 -2.40000 0.00000 0.00000 -1.57080 | -1.07391 3.02526 0.00000 1.57080",
+        "k68 -2.40000 0.00000 0.00000 -1.57080 | -1.30435 3.15518 0.00000 1.57080",
+        "k69 -2.40000 0.00000 0.00000 -1.57080 | -1.53478 3.24386 0.00000 1.57080",
+        "k70 -2.40000 0.00000 0.00000 -1.57080 | -1.76522 3.29129 0.00000 1.57080",
+        "k71 -2.40000 0.00000 0.00000 -1.57080 | -1.99565 3.29623 0.00000 1.57080",
+        "k72 -2.40000 0.00000 0.00000 -1.57080 | -2.22609 3.24386 0.00000 1.57080",
+        "k73 -2.40000 0.00000 0.00000 -1.57080 | -2.45652 3.12987 -0.00000 1.57080",
+        "k74 -2.40000 0.00000 0.00000 -1.57080 | -2.68696 2.95428 -0.00000 1.57080",
+        "k75 -2.40000 0.00000 0.00000 -1.57080 | -2.91739 2.71708 -0.00000 1.57080",
+        "k76 -2.40000 0.00000 0.00000 -1.57080 | -3.14783 2.41826 -0.00000 1.57080",
+        "k77 -2.40000 0.00000 0.00000 -1.57080 | -3.37826 2.05783 -0.00000 1.57080",
+        "k78 -2.40000 0.00000 0.00000 -1.57080 | -3.60870 1.63579 -0.00000 1.57080",
+        "k79 -2.40000 0.00000 0.00000 -1.57080 | -3.83913 1.15214 -0.00000 1.57080",
+        "k80 -2.40000 0.00000 0.00000 -1.57080 | -4.06957 0.60688 -0.00000 1.57080",
+        "k81 -2.40000 0.00000 0.00000 -1.57080 | -4.30000 0.00000 -0.00000 1.57080",
+        "k100 -2.90000 0.00000 -0.00000 1.57080 | -4.30000 0.00000 -0.00000 -1.57080"
+    ];
+    let mut mm = Match::new(data());
+    let mut s = duel_sim::cpu::Search::new();
+    duel_sim::flow::go_title(&mut mm);
+    duel_sim::hisagi::debug::hisagi_debug(&mut mm, &mut s, 83000);
+    let actors = |mm: &Match, tag: &str| {
+        let (p, q) = (duel_sim::fighter::pos_of(mm, mm.p1), duel_sim::fighter::pos_of(mm, mm.p2));
+        let (a, b) = (duel_sim::fighter::yaw_of(mm, mm.p1), duel_sim::fighter::yaw_of(mm, mm.p2));
+        format!("{tag} {} {} {} {} | {} {} {} {}", fx(p[0], 5), fx(p[1], 5), fx(p[2], 5), fx(a, 5), fx(q[0], 5), fx(q[1], 5), fx(q[2], 5), fx(b, 5))
+    };
+    let c = CineName::from_lisp("HS-KUBIKAKE-CINE").unwrap();
+    let (p1, p2) = (mm.p1, mm.p2);
+    duel_sim::cine::start_cine(&mut mm, c, p1, p2, None);
+    let mut got = vec![actors(&mm, "k0")];
+    for cf in 1..=101 {
+        duel_sim::flow::sim_step_lean(&mut mm, &mut s, &mut NoInput);
+        if (58..=81).contains(&cf) || cf == 100 {
+            got.push(actors(&mm, &format!("k{cf}")));
+        }
+    }
+    assert_eq!(mm.unported, None);
+    assert_eq!(got, want);
 }
