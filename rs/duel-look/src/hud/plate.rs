@@ -1,7 +1,7 @@
 //! port: duel/lisp/lhud-plate.lisp — the plates: the name row, the Reishi bar with its ghost, the nine soul flames, the flash-step and
 //! awakening meters, the pointer seals, Kenpachi's kit strip, the phone's ink pool. The system (PLATE-UPDATE: the model's changes
 //! into the plates' transitions) and the views. The row drawers take their floats as arguments (the Lisp's `*lhud-a*` lanes).
-//! Your plate on the deck's line (LHUD-PLATE-LINE) is the deck's: Task 7. Yamamoto's heat strip (LHUD-HEAT): M4.
+//! Your plate on the deck's line (LHUD-PLATE-LINE) is the deck's: Task 7. Yamamoto's heat strip (LHUD-HEAT): M4b Task 5.
 use super::battle::{Hud, TR_SIDE};
 use super::data::seal;
 use super::geom::{cell_burn, deck_bottom};
@@ -436,13 +436,65 @@ impl<'d> Hud<'d> {
         self.marks_at(out, side, if mir { px - 0.5 * u } else { (px + pw) + 0.5 * u }, cy, u, mir);
     }
 
+    /// port: LHUD-HEAT — Yamamoto's heat strip from X (MIR: the right) centred on CY: kind 4 the Shikai's 炎 and the heat bar (0-100,
+    /// a tick at each NS segment's 25; pulsing white at the top: 爆炎 at his next neutral), kind 5 爆炎's 爆炎 and the bar white-hot,
+    /// then the Reishi drain's word: -2%/s, or MIN 1 pulsing once the drain is held at its floor (V o+21 = 2).
+    fn heat(&mut self, out: &mut FrameOut, side: usize, mir: bool, mut x: f32, cy: f32, u: f32) {
+        let (now, o, dpr) = (self.now(), side_o(side), self.lay.dpr());
+        let blaze = self.sides[side].kind == 5;
+        let v = self.model.hv(o + 15).max(0);
+        let mx = self.model.hv(o + 16).max(1);
+        let held = self.model.hv(o + 21) == 2;
+        let k = f_min(1.0, v as f32 / mx as f32);
+        let dir = if mir { -1.0 } else { 1.0 };
+        let (kz, bw, bh) = (1.15 * u, 6.5 * u, 0.55 * u);
+        let by = cy - 0.5 * bh;
+        let kn = if blaze { "爆炎" } else { "炎" };
+        let kw = self.p.text_w(kn, F_KANJI, kz, 0.0);
+        let ky = (cy - 0.5 * kz) + self.p.line_baseline(F_KANJI, kz, 1.0);
+        let pulse = 0.5 - 0.5 * f_cos(7.854 * now);
+        let (p, c) = (&mut self.p, &self.c);
+        p.pen(ffl(if mir { x - kw } else { x }), ffl(ky) + dpr, kz);
+        p.text(out, kn, F_KANJI, c.shade);
+        p.pen(ffl(if mir { x - kw } else { x }), ffl(ky), kz);
+        p.text(out, kn, F_KANJI, if blaze { c.heat_hot } else { c.burst_o });
+        x += dir * (kw + 0.7 * u);
+        let bx = if mir { x - bw } else { x };
+        p.rect(out, bx, by, bw, bh, c.cell, None);
+        if k > 0.001 {
+            let col = if blaze {
+                col_mix(c.burst_o, c.heat_hot, 0.5 + 0.5 * k)
+            } else if v >= mx {
+                col_mix(c.burst_o, c.white, 0.6 * pulse)
+            } else {
+                c.burst_o
+            };
+            p.rect(out, if mir { bx + bw * (1.0 - k) } else { bx }, by, bw * k, bh, col, None);
+        }
+        if !blaze {
+            // the NS segment's price: a tick each 25
+            for i in 0..3 {
+                p.rect(out, (bx + (bw * 0.25) * (i + 1) as f32) - 0.5 * dpr, by, dpr, bh, c.ink, None);
+            }
+        } else {
+            // the Reishi drain, and its floor
+            let s = if held { "MIN 1" } else { "-2%/s" };
+            let sz = 0.7 * u;
+            let sw = p.text_w(s, F_MONO, sz, 0.12);
+            let tx = x + dir * (bw + 0.6 * u);
+            let col = alpha(if held { c.redlab } else { c.steel }, if held { 0.55 + 0.45 * pulse } else { 0.85 });
+            let ty = (cy - 0.5 * sz) + p.line_baseline(F_MONO, sz, 1.0);
+            p.pen(ffl(if mir { tx - sw } else { tx }), ffl(ty), sz).spacing(0.12);
+            p.text(out, s, F_MONO, col);
+        }
+    }
+
     /// port: LHUD-KIT — Kenpachi's kit strip from X0 (MIR: the right) centred on CY: KAIHO (解, three pips, L n / MAX) or UDE (腕, four
-    /// claw pips). Yamamoto's heat (kinds 4 / 5, LHUD-HEAT): M4.
-    pub(crate) fn kit(&mut self, out: &mut FrameOut, side: usize, mir: bool, x0: f32, cy: f32, u: f32) {
+    /// claw pips); Yamamoto's heat (kinds 4 / 5: LHUD-HEAT).
+    pub fn kit(&mut self, out: &mut FrameOut, side: usize, mir: bool, x0: f32, cy: f32, u: f32) {
         let kind = self.sides[side].kind;
         if kind == 4 || kind == 5 {
-            self.unported.get_or_insert("Yamamoto's heat strip (lhud-plate.lisp LHUD-HEAT: M4)");
-            return;
+            return self.heat(out, side, mir, x0, cy, u);
         }
         if kind != 2 && kind != 3 {
             return;

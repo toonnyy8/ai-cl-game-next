@@ -40,7 +40,7 @@ fn key_meshes(names: &BTreeMap<u32, (String, u32)>) -> BTreeMap<u32, (String, Ve
     let mut out: BTreeMap<u32, (String, Vec<f32>)> = BTreeMap::new();
     let mut files: Vec<_> = std::fs::read_dir(draw_dir()).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|x| x == "bin")).collect();
     files.sort();
-    assert_eq!(files.len(), 95, "95 scenes (M3A_NOTES §1: 44; the 3 page-dt ones since Task 9 fix round 2, §9; M3B_NOTES §1: the 17 shell scenes; M4a Task 1: Hisagi's 34)");
+    assert_eq!(files.len(), 130, "130 scenes (M3A_NOTES §1: 44; the 3 page-dt ones since Task 9 fix round 2, §9; M3B_NOTES §1: the 17 shell scenes; M4a Task 1: Hisagi's 34; M4b Task 1: Yamamoto's 35)");
     for p in files {
         let scene = p.file_stem().unwrap().to_string_lossy().to_string();
         let log = std::fs::read_to_string(p.with_extension("log")).unwrap_or_else(|e| panic!("{scene}.log: {e}"));
@@ -83,13 +83,16 @@ fn key_meshes(names: &BTreeMap<u32, (String, u32)>) -> BTreeMap<u32, (String, Ve
     out
 }
 
-/// The ids built: the Kenpachi, Ichigo and Hisagi bodies, their kits' weapons and props, the stage and the ink shadow (Yamamoto and
-/// the skeleton are M4b).
+/// The ids built: the Kenpachi, Ichigo, Hisagi and Yamamoto bodies and 南's skeleton, their kits' weapons and props, the stage and the
+/// ink shadow: every id of the registry since M4b Task 5.
 fn in_scope(name: &str) -> bool {
-    const WEAPONS: [&str; 8] = ["KEN-KATANA", "NOZARASHI", "KE-BROKEN", "ZANGETSU-LONG", "TENSA", "KAZESHINI", "HS-SEALED", "HS-ORB"];
+    const WEAPONS: [&str; 11] =
+        ["KEN-KATANA", "NOZARASHI", "KE-BROKEN", "ZANGETSU-LONG", "TENSA", "KAZESHINI", "HS-SEALED", "HS-ORB", "RYUJIN-JAKKA", "ZANKA", "YA-CANE"];
     name.starts_with("*BODIES*{:KENPACHI")
         || name.starts_with("*BODIES*{:ICHIGO")
         || name.starts_with("*BODIES*{:HISAGI")
+        || name.starts_with("*BODIES*{:YAMAMOTO")
+        || name.starts_with("*BODIES*{:SKELETON")
         || WEAPONS.iter().any(|w| name.starts_with(&format!("*WEAPONS*{{:{w}}}")))
         || name.starts_with("*ST-")
         || name == "*SHADOW-MESH*"
@@ -114,7 +117,7 @@ fn meshes_match_key() {
     // the filled ids are exactly the in-scope names
     let want: Vec<u32> = names.iter().filter(|(_, (n, _))| in_scope(n)).map(|(id, _)| *id).collect();
     let got: Vec<u32> = m.filled().collect();
-    assert_eq!(want.len(), 453, "368 before M4a, Hisagi's 85");
+    assert_eq!(want.len(), 670, "368 before M4a, Hisagi's 85, Yamamoto's and the skeleton's 217 (M4b): the whole registry");
     let extra: Vec<_> = got.iter().filter(|id| !want.contains(id)).map(|id| &names[id].0).collect();
     let missing: Vec<_> = want.iter().filter(|id| !got.contains(id)).map(|id| &names[id].0).collect();
     assert!(extra.is_empty() && missing.is_empty(), "{} filled but out of scope: {:?}; {} in scope but empty: {:?}", extra.len(), &extra[..extra.len().min(10)], missing.len(), &missing[..missing.len().min(10)]);
@@ -143,6 +146,6 @@ fn meshes_match_key() {
         }
         floats += ours.len();
     }
-    assert_eq!(drawn, 363, "the in-scope meshes the scenes draw (277 in the 44 M3a scenes; the shell scenes add one, M3B_NOTES §1; Hisagi's 85)");
+    assert_eq!(drawn, 558, "the in-scope meshes the scenes draw (277 in the 44 M3a scenes; the shell scenes add one, M3B_NOTES §1; Hisagi's 85; Yamamoto's and the skeleton's 195 of 217, M4b)");
     println!("meshes_match_key: {drawn} drawn meshes, {floats} floats ({inexact} not bit-equal); {} undrawn by count only; largest |a-b|/max(1,|b|) {worst:e} at {worst_at}", want.len() - drawn);
 }
