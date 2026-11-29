@@ -897,3 +897,42 @@ pub fn hs_tip_fx(sc: &mut Scene, m: &Match, att: Entity, def: Entity, x: f32, y:
 pub(crate) fn jp(jm: &[Mat4; NJ], j: usize, x: f32, y: f32, z: f32) -> [f32; 3] {
     joint_point(&jm[j], [x, y, z])
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// CLIP-NAME through his clips' addresses: every clip key of the clip-keyed tables is one of his clips ("hs-…", so `clip_name`
+    /// finds it) and resolves back to its own name; a let-out row is found by its clip and side.
+    #[test]
+    fn clip_keyed_tables_resolve() {
+        let d = Data::embedded();
+        let kn = Knobs::new(&d);
+        let mut keys: Vec<&str> = Vec::new();
+        keys.extend(kn.letout.iter().map(|r| r.0));
+        keys.extend(kn.grip.iter().map(|r| r.0));
+        keys.extend(kn.bolts.iter().map(|r| r.0));
+        keys.extend(kn.kb_reels.iter().map(|r| r.0));
+        keys.extend(kn.kb_wraps.iter().map(|r| r.0));
+        keys.extend(kn.spins.iter().map(|r| r.0));
+        keys.extend(kn.waves.iter().map(|r| r.0));
+        keys.extend(kn.bk_chains.iter().map(|r| r.0));
+        keys.extend(kn.kb_grips.iter().map(|r| r.0));
+        keys.extend(kn.foe_paths.iter().map(|r| r.0));
+        keys.extend(kn.g_looks.iter().map(|r| r.0));
+        keys.extend(kn.lo_trails.iter().copied());
+        keys.extend(KARI_CLIPS);
+        keys.extend(["hs-s-kubikake", "hs-kb-koshu", "hs-st-bind", "hs-st-raiden", "hs-k-jibashiri", "hs-kb-unwind"]);
+        for k in keys {
+            let c = d.clips.get(k).unwrap_or_else(|| panic!("{k}: not a clip"));
+            assert_eq!(kn.clip_name(Some(c)), Some(k), "{k}");
+        }
+        // (the name-or-clip tables: each key a clip of his or a move)
+        for k in kn.bundled.iter().map(|r| r.0).chain(kn.lashes.iter().map(|r| r.0)) {
+            assert!(d.clips.get(k).is_some_and(|c| kn.clip_name(Some(c)) == Some(k)) || d.moves.iter().any(|m| m.name == k), "{k}");
+        }
+        assert!(kn.letout_of(Some("hs-s-sen"), false).is_some());
+        assert!(kn.letout_of(Some("hs-s-sen"), true).is_none());
+        assert_eq!(kn.clip_name(None), None);
+    }
+}
