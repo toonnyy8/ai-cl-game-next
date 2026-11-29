@@ -241,3 +241,26 @@ pub fn bk_hit_fx(sc: &mut crate::scene::Scene, _m: &Match, _att: Entity, _def: E
 pub fn hud_label(kit: &duel_data::Kit) -> &str {
     kit.meter.name.as_deref().unwrap_or("")
 }
+
+// ---------------------------------------------------------------- his hazard looks, as `kits::LOOKS` binds them (`kits::HzLookFn`)
+
+/// port: ken-art.lisp KEN-CHIGIRI-LOOK (fx/hazard.rs draws it).
+pub fn hz_chigiri(c: &mut Ctx, _w: &mut crate::fx::hazard::HzBodies, _m: &duel_sim::state::Match, hz: &duel_sim::components::Hazard, _pos: &dyn Fn(Entity) -> [f32; 3], _rdt: f32) -> Option<&'static str> {
+    let kn = c.fx.ken;
+    crate::fx::hazard::chigiri_look(c, &kn, hz);
+    None
+}
+
+/// port: ken-art.lisp KEN-TATEGOTO-LOOK (fx/hazard.rs draws it).
+pub fn hz_tategoto(c: &mut Ctx, _w: &mut crate::fx::hazard::HzBodies, _m: &duel_sim::state::Match, hz: &duel_sim::components::Hazard, _pos: &dyn Fn(Entity) -> [f32; 3], _rdt: f32) -> Option<&'static str> {
+    let kn = c.fx.ken;
+    crate::fx::hazard::tategoto_look(c, &kn, hz);
+    None
+}
+
+/// port: ken-art.lisp KEN-TATEGOTO-WAVE (fx/hazard.rs's KEN-TATEGOTO-WAVE-AT at the hazard).
+pub fn hz_tategoto_wave(c: &mut Ctx, _w: &mut crate::fx::hazard::HzBodies, _m: &duel_sim::state::Match, hz: &duel_sim::components::Hazard, _pos: &dyn Fn(Entity) -> [f32; 3], _rdt: f32) -> Option<&'static str> {
+    let len = c.fx.ken.tategoto_wave_len;
+    crate::fx::hazard::tategoto_wave_at(c, hz.x, hz.z, hz.yaw, hz.age, len);
+    None
+}

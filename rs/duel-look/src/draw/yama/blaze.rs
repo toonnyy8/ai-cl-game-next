@@ -36,7 +36,7 @@ pub fn scar_glow(c: &mut Ctx, kn: &Knobs, jm: &[Mat4; NJ], heat: f32) {
 
 /// port: yama-look.lisp YAMA-ENNETSU-LOOK — 爆炎 NS2c's ground fire round him (the :ya-col r 2.5): a bed of low tongues, the rim's curtain,
 /// six fountains (%YA-PILLAR) throwing sparks, a FIRE line on the rim over the EMBER footprint ring, a patchy scorch.
-pub fn ennetsu_look(c: &mut Ctx, m: &Match, hz: &Hazard, rdt: f32) {
+pub fn ennetsu_look(c: &mut Ctx, kn: &Knobs, m: &Match, hz: &Hazard, rdt: f32) {
     let (x, z, r, age, life) = (hz.x, hz.z, hz.size, hz.age, hz.life);
     let ti = hz_tier(m, hz);
     let (hf, dr) = (hf(ti), flow_ph(c.clock));
@@ -66,12 +66,12 @@ pub fn ennetsu_look(c: &mut Ctx, m: &Match, hz: &Hazard, rdt: f32) {
         let (cs, s) = (f_cos(an), f_sin(an));
         let (bx, bz) = (x + (r - 0.15) * cs, z + (r - 0.15) * s);
         let q = near_cam(c.cam, bx, bz, 2.0, 6.0);
-        let hh = hs * (0.15 + 0.85 * q) * 2.4 * (0.3 + 0.45 * flow01(c.clock, f, 4.7));
+        let hh = hs * (0.15 + 0.85 * q) * kn.fire_h * (0.3 + 0.45 * flow01(c.clock, f, 4.7));
         if hash01(f, 8.9) <= hf {
             ya_tongue(c, [bx, 0.02, bz], [0.22 * hh * cs, hh, 0.22 * hh * s], 0.22, ti, k, 430.0 + f, dr + f, 4, false, PAL_FIRE);
         }
     }
-    let (as_, ls, ph) = (age as f32 / 60.0, life as f32 / 60.0, 2.4 * hf * (0.3 + 0.7 * die));
+    let (as_, ls, ph) = (age as f32 / 60.0, life as f32 / 60.0, kn.fire_h * hf * (0.3 + 0.7 * die));
     for i in 0..6 {
         let an = 0.2618 + 1.0472 * i as f32;
         let (cs, s) = (f_cos(an), f_sin(an));
@@ -98,7 +98,7 @@ pub fn ennetsu_look(c: &mut Ctx, m: &Match, hz: &Hazard, rdt: f32) {
 /// port: yama-look.lisp YAMA-RING-CLOSE — 爆炎 NS2b, the ring coiling in (f12-15) round the spot its dome will take (his live ring's,
 /// else the victim's bearing 0-3 m inside the arena), low T2 tongues on SL5's band. (The live ring's place is the sim's: SLOW-DRAW's
 /// drawn place of a hazard differs only while the sim is slowed.)
-pub fn ring_close(c: &mut Ctx, m: &Match, e: Entity, sides: &Sides, sf: i64) {
+pub fn ring_close(c: &mut Ctx, kn: &Knobs, m: &Match, e: Entity, sides: &Sides, sf: i64) {
     let ring = duel_sim::yama::fire::live_hz(m, e, HazardKind::YaRing).and_then(|r| m.hazard.get(r));
     let (p, _) = sides.at(m, e);
     let (q, _) = sides.at(m, duel_sim::fighter::opp_of(m, e));
@@ -107,17 +107,17 @@ pub fn ring_close(c: &mut Ctx, m: &Match, e: Entity, sides: &Sides, sf: i64) {
         None => {
             let (dx, dz) = (q[0] - p[0], q[2] - p[2]);
             let d = f_hypot(dx, dz);
-            let rr = f_clamp(d, 0.0, 3.0);
+            let rr = f_clamp(d, kn.dome_near, kn.dome_far);
             let (ux, uz) = if d > 1e-4 { (dx / d, dz / d) } else { (0.0, 1.0) };
             let (cx, cz) = (p[0] + rr * ux, p[2] + rr * uz);
             let cd = f_hypot(cx, cz);
-            if cd <= 14.5 { (cx, cz) } else { (cx * (14.5 / cd), cz * (14.5 / cd)) }
+            if cd <= kn.arena_in { (cx, cz) } else { (cx * (kn.arena_in / cd), cz * (kn.arena_in / cd)) }
         }
     };
     let coil = f_min(1.0, (sf - 11) as f32 / 4.0);
     let (dr, seed) = (flow_ph(c.clock), 3.7);
     let a0 = f_atan2(p[2] - z, p[0] - x);
-    tring(c, x, 0.0, z, 1.6, 0.25, PAL_EMBER, 0.8, seed + 1.0, 32);
+    tring(c, x, 0.0, z, 1.6, kn.ring_band, PAL_EMBER, 0.8, seed + 1.0, 32);
     for i in 0..24 {
         let f = i as f32;
         let u = f / 24.0;
@@ -125,7 +125,7 @@ pub fn ring_close(c: &mut Ctx, m: &Match, e: Entity, sides: &Sides, sf: i64) {
         let (cs, s) = (f_cos(an), f_sin(an));
         let hh = 0.55 * (0.7 + 0.3 * flow01(c.clock, f, seed));
         if u <= coil {
-            ya_tongue4(c, [x + 1.6 * cs, 0.02, z + 1.6 * s], [0.1 * hh * cs, hh, 0.1 * hh * s], 0.8 * 0.25, 2, 0.95, 100.0 + f + seed, dr + f);
+            ya_tongue4(c, [x + 1.6 * cs, 0.02, z + 1.6 * s], [0.1 * hh * cs, hh, 0.1 * hh * s], 0.8 * kn.ring_band, 2, 0.95, 100.0 + f + seed, dr + f);
         }
     }
     c.light(x, 0.6, z, 1.0, 0.45, 0.12, 3.0, 0.7, 6);

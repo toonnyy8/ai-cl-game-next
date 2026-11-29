@@ -3,7 +3,7 @@
 //! (YAMA-SK-MOVES), and the fire hazards' looks: NS1a's spiral, NS2a's wave, NS1b's column, NS1c's tornado, the burning ring, the
 //! dome (%YA-PILLAR shared with 爆炎's ENNETSU); and yama.lisp YAMA-FOOTPRINTS (debug 87481).
 #![allow(clippy::approx_constant, clippy::excessive_precision, clippy::too_many_arguments)]
-use super::{core, hf, hz_tier, rib, up, ya_k, ya_seg, ya_tongue, ya_tongue4};
+use super::{core, hf, hz_tier, rib, up, ya_k, ya_seg, ya_tongue, ya_tongue4, Knobs};
 use crate::fx::shapes::*;
 use crate::fx::stamps::{boom, f_atan2};
 use crate::fx::vfx::{n_of, t_blob};
@@ -13,9 +13,6 @@ use duel_sim::components::{Hazard, HazardKind, HzData};
 use duel_sim::ecs::Entity;
 use duel_sim::math::{f_abs, f_cos, f_hypot, f_max, f_min, f_sin, f_sqrt};
 use duel_sim::state::Match;
-
-/// +YA-WAVE-HALF+: a :wave's box half-length along its travel.
-const WAVE_HALF: f32 = 0.5;
 
 /// port: yama-look.lisp YAMA-BLADE-FIRE — SL0, Ryujin Jakka engulfed: a FIRE sheath along BASE .. TIP, three tongues, a warm line, the
 /// tier's white core; scraps only inside a move. MODE 0 at rest, 1 a move's startup to S + A, 2 an NS (the tier's share), + 10 in 爆炎.
@@ -306,7 +303,8 @@ pub fn sk_moves(c: &mut Ctx, pos: [f32; 3], yaw: f32, code: i64, sf: i64, ti: i6
 
 /// port: yama-look.lisp YAMA-SPIRAL-LOOK — NS1a's spiral (SL1, the :wave 2 x size wide): two strands wound round the lane's axis over an
 /// EMBER backing, a rolling head, an EMBER strip on the floor; T2 the scorch.
-pub fn spiral_look(c: &mut Ctx, m: &Match, hz: &Hazard) {
+pub fn spiral_look(c: &mut Ctx, kn: &Knobs, m: &Match, hz: &Hazard) {
+    let wave_half = kn.wave_half;
     let (x, z, w, yaw, age, life) = (hz.x, hz.z, hz.size, hz.yaw, hz.age, hz.life);
     let ti = hz_tier(m, hz);
     let hf = hf(ti);
@@ -314,16 +312,16 @@ pub fn spiral_look(c: &mut Ctx, m: &Match, hz: &Hazard) {
     let (px, pz) = (-fz, fx);
     let dr = flow_ph(c.clock);
     let k = f_clamp(0.98 * ((life - age) as f32 / 6.0), 0.0, 0.98);
-    let tail = f_min(2.5, age as f32 * (14.0 / 60.0));
-    let len = WAVE_HALF + tail;
-    let (hx, hz2) = (x + WAVE_HALF * fx, z + WAVE_HALF * fz);
+    let tail = f_min(2.5, age as f32 * (kn.spiral_speed / 60.0));
+    let len = wave_half + tail;
+    let (hx, hz2) = (x + wave_half * fx, z + wave_half * fz);
     let rv = 0.75 * hf;
     let yc = 0.2 + rv;
     let spin = flow_ph_at(c.clock, 18.849556);
     let seed = 7.0 * yaw;
     ground_seg(c, hx, hz2, hx - len * fx, hz2 - len * fz, 0.012, w, 1.0, 0.3, 20.0 + seed, 0.2, toon_a(PAL_EMBER, 0.5 * k));
     if ti == 2 {
-        let sc = age.min(30) as f32 * (14.0 / 60.0);
+        let sc = age.min(30) as f32 * (kn.spiral_speed / 60.0);
         if sc > len {
             ground_seg(c, hx - len * fx, hz2 - len * fz, hx - sc * fx, hz2 - sc * fz, 0.011, 0.6 * w, 0.8, 0.1, 21.0 + seed, 0.3, toon_a(PAL_EMBER, 0.5 * k));
         }
@@ -335,7 +333,7 @@ pub fn spiral_look(c: &mut Ctx, m: &Match, hz: &Hazard) {
             let u0 = 0.1 * i as f32;
             let u1 = u0 + 0.1;
             let ph = 3.1416 * st as f32;
-            let (s0, s1) = (WAVE_HALF - 0.12 - u0 * len, WAVE_HALF - 0.12 - u1 * len);
+            let (s0, s1) = (wave_half - 0.12 - u0 * len, wave_half - 0.12 - u1 * len);
             let (a0, a1) = (spin + ph + 2.6 * s0, spin + ph + 2.6 * s1);
             let (r0, r1) = (0.85 * w * (1.0 - 0.55 * u0), 0.85 * w * (1.0 - 0.55 * u1));
             let (v0, v1) = (rv * (1.0 - 0.45 * u0), rv * (1.0 - 0.45 * u1));
@@ -381,14 +379,15 @@ fn wave_line(xs: &mut [f32; 9], zs: &mut [f32; 9], x: f32, z: f32, sx: f32, sz: 
 
 /// port: yama-look.lisp YAMA-LANCE-LOOK — NS2a's stream (the :wave 1.2 m wide): batch 1's fire wave, an EMBER backing wall, the tier's
 /// white wall, camera-facing tongues seen edge-on, a FIRE lens, an EMBER scorch, T光 along the base, scraps.
-pub fn lance_look(c: &mut Ctx, m: &Match, hz: &Hazard, rdt: f32) {
+pub fn lance_look(c: &mut Ctx, kn: &Knobs, m: &Match, hz: &Hazard, rdt: f32) {
+    let wave_half = kn.wave_half;
     let (yaw, age, life, size, x0, z0) = (hz.yaw, hz.age, hz.life, hz.size, hz.x, hz.z);
     let width = 2.0 * size;
     let ti = hz_tier(m, hz);
     let (up, cw) = (up(ti), core(ti));
     let (fx, fz) = (-f_sin(yaw), -f_cos(yaw));
     let (sx, sz) = (-fz, fx);
-    let (x, z) = (x0 + WAVE_HALF * fx, z0 + WAVE_HALF * fz);
+    let (x, z) = (x0 + wave_half * fx, z0 + wave_half * fz);
     let (dr, fp) = (drawing_no(c.clock, 12.0), flow_ph(c.clock));
     let a = sage(c.clock, age as f32 / 60.0, 2.0);
     let hold = f_max(0.0, life as f32 - 22.0);
@@ -449,7 +448,7 @@ pub fn lance_look(c: &mut Ctx, m: &Match, hz: &Hazard, rdt: f32) {
 
 /// port: yama-look.lisp YAMA-COLUMN-LOOK — NS1b's 'unknown fire' (the :ya-col): through the delay an EMBER ring pulsing and five ghost
 /// lights circling in; on the eruption one FIRE column, EMBER behind, the tier's core, a crown of tongues.
-pub fn column_look(c: &mut Ctx, m: &Match, hz: &Hazard) {
+pub fn column_look(c: &mut Ctx, kn: &Knobs, m: &Match, hz: &Hazard) {
     let (x, z, r, d, age, life) = (hz.x, hz.z, hz.size, hz.delay, hz.age, hz.life);
     let ti = hz_tier(m, hz);
     let (hf, cw, dr) = (hf(ti), core(ti), flow_ph(c.clock));
@@ -458,7 +457,7 @@ pub fn column_look(c: &mut Ctx, m: &Match, hz: &Hazard) {
     let ws = f_max(0.15, near_cam(c.cam, x, z, 0.0, 9.0));
     let k = if d > 0 { 0.98 } else { f_clamp(0.98 * ((life - age) as f32 / 18.0), 0.0, 0.98) };
     if d > 0 {
-        let p = 1.0 - d as f32 / 13.0;
+        let p = 1.0 - d as f32 / kn.col_delay;
         let pulse = 0.75 + 0.2 * f_cos(flow_ph_at(c.clock, 37.699112));
         tring(c, x, 0.0, z, r, 0.05, PAL_EMBER, pulse, seed + 1.0, 32);
         for i in 0..5 {
@@ -470,7 +469,7 @@ pub fn column_look(c: &mut Ctx, m: &Match, hz: &Hazard) {
             ya_tongue(c, [lx, y - 0.06, lz], [0.0, 0.22 * (0.7 + 0.3 * pulse), 0.0], 0.06, 0, 0.9 * pulse, 80.0 + f + seed, dr + f, 3, false, PAL_FIRE);
         }
     } else {
-        let h = 2.4 * hf * (0.4 + 0.6 * q);
+        let h = kn.fire_h * hf * (0.4 + 0.6 * q);
         let sd = -3.0 - f_abs(seed);
         tring(c, x, 0.0, z, r, 0.06, PAL_EMBER, k, seed + 1.0, 32);
         if ti == 2 {
@@ -498,7 +497,8 @@ pub fn column_look(c: &mut Ctx, m: &Match, hz: &Hazard) {
 /// port: yama-look.lisp YAMA-TORNADO-LOOK — NS1c's tornado (the :wave 3.5 m wide): four stacked tilted bands turning, FIRE on the
 /// camera's side, INK on the far one, an EMBER stripe climbing round them, the box on the floor; 爆炎's (:track) leans toward the
 /// victim's side. POS the drawn place of a fighter.
-pub fn tornado_look(c: &mut Ctx, m: &Match, hz: &Hazard, pos: &dyn Fn(Entity) -> [f32; 3]) {
+pub fn tornado_look(c: &mut Ctx, kn: &Knobs, m: &Match, hz: &Hazard, pos: &dyn Fn(Entity) -> [f32; 3]) {
+    let wave_half = kn.wave_half;
     let (x, z, w, yaw, age, life) = (hz.x, hz.z, hz.size, hz.yaw, hz.age, hz.life);
     let ti = hz_tier(m, hz);
     let hf = hf(ti);
@@ -519,17 +519,17 @@ pub fn tornado_look(c: &mut Ctx, m: &Match, hz: &Hazard, pos: &dyn Fn(Entity) ->
         let bl = f_max(0.01, f_hypot(bx, bz));
         lean = (bx * px + bz * pz) / bl;
     }
-    ground_seg(c, x - WAVE_HALF * fx, z - WAVE_HALF * fz, x + WAVE_HALF * fx, z + WAVE_HALF * fz, 0.013, w, 1.0, 0.5, 24.0 + seed, 0.2, toon_a(PAL_EMBER, 0.55 * k));
+    ground_seg(c, x - wave_half * fx, z - wave_half * fz, x + wave_half * fx, z + wave_half * fz, 0.013, w, 1.0, 0.5, 24.0 + seed, 0.2, toon_a(PAL_EMBER, 0.55 * k));
     if ti == 2 {
-        let sc = age.min(30) as f32 * (10.0 / 60.0);
-        if sc > WAVE_HALF {
-            ground_seg(c, x - WAVE_HALF * fx, z - WAVE_HALF * fz, x - sc * fx, z - sc * fz, 0.011, 0.7 * w, 0.8, 0.1, 25.0 + seed, 0.3, toon_a(PAL_EMBER, 0.5 * k));
+        let sc = age.min(30) as f32 * (kn.tornado_speed / 60.0);
+        if sc > wave_half {
+            ground_seg(c, x - wave_half * fx, z - wave_half * fz, x - sc * fx, z - sc * fz, 0.011, 0.7 * w, 0.8, 0.1, 25.0 + seed, 0.3, toon_a(PAL_EMBER, 0.5 * k));
         }
     }
     for b in 0..4 {
         let bf = b as f32;
         let ra = w * (1.0 - 0.22 * bf);
-        let rl = if b == 0 { WAVE_HALF } else { f_min(ra, 0.5 + 0.2 * bf) };
+        let rl = if b == 0 { wave_half } else { f_min(ra, 0.5 + 0.2 * bf) };
         let yb = hs * (0.18 + 0.85 * bf);
         let tk = 0.17 * hs;
         let spin = flow_ph_at(c.clock, 6.6) + 0.9 * bf;
@@ -611,7 +611,7 @@ pub fn pillar(c: &mut Ctx, x: f32, z: f32, age: f32, life: f32, hgt: f32, w0: f3
 
 /// port: yama-look.lisp YAMA-RING-LOOK — 城郭炎上's burning ring (:ya-ring): an EMBER ring on the band and six pillars on the circle by
 /// its charge (hits left: 2 full, 1 lower, 0 only the embers); its last 15 f gutter.
-pub fn ring_look(c: &mut Ctx, m: &Match, hz: &Hazard, rdt: f32) {
+pub fn ring_look(c: &mut Ctx, kn: &Knobs, m: &Match, hz: &Hazard, rdt: f32) {
     let (x, z, r, age, life, hl) = (hz.x, hz.z, hz.size, hz.age, hz.life, hz.hits_left);
     let ti = hz_tier(m, hz);
     let up = up(ti);
@@ -625,8 +625,8 @@ pub fn ring_look(c: &mut Ctx, m: &Match, hz: &Hazard, rdt: f32) {
         _ => 1.0,
     };
     let h = 1.4 * up * ch;
-    let w0 = 0.25 * if hl == 1 { 0.8 } else { 1.0 };
-    tring(c, x, 0.0, z, r, 0.25, PAL_EMBER, (if hl == 0 { 0.6 } else { 0.75 }) * k, seed + 1.0, 32);
+    let w0 = kn.ring_band * if hl == 1 { 0.8 } else { 1.0 };
+    tring(c, x, 0.0, z, r, kn.ring_band, PAL_EMBER, (if hl == 0 { 0.6 } else { 0.75 }) * k, seed + 1.0, 32);
     if ch > 0.0 {
         for i in 0..6 {
             let an = 1.0472 * i as f32;
@@ -760,7 +760,7 @@ fn draw_circle(c: &mut Ctx, x: f32, y: f32, z: f32, r: f32, rgb: [f32; 3], segme
 
 /// port: yama.lisp YAMA-FOOTPRINTS — debug 87481: E's fire hazards' sim footprints on the floor in cyan (a :wave's box, a disc of its
 /// size, the ring's band).
-pub fn footprints(c: &mut Ctx, m: &Match, e: Entity) {
+pub fn footprints(c: &mut Ctx, kn: &Knobs, m: &Match, e: Entity) {
     const CYAN: [f32; 3] = [0.2, 1.0, 1.0];
     for s in 0..m.ents.top {
         let Some(h) = m.ents.at(s) else { continue };
@@ -771,7 +771,7 @@ pub fn footprints(c: &mut Ctx, m: &Match, e: Entity) {
         let (x, z, s, yaw) = (hz.x, hz.z, hz.size, hz.yaw);
         match hz.kind {
             Some(HazardKind::Wave) => {
-                let (l, fx, fz) = (WAVE_HALF, duel_sim::math::fwd_x(yaw), duel_sim::math::fwd_z(yaw));
+                let (l, fx, fz) = (kn.wave_half, duel_sim::math::fwd_x(yaw), duel_sim::math::fwd_z(yaw));
                 let (px, pz) = (-fz, fx);
                 let cs = [
                     (l * fx + s * px, l * fz + s * pz),
@@ -785,8 +785,8 @@ pub fn footprints(c: &mut Ctx, m: &Match, e: Entity) {
                 }
             }
             Some(HazardKind::YaRing) => {
-                draw_circle(c, x, 0.04, z, s - 0.25, CYAN, 48, 0.02, 1.0);
-                draw_circle(c, x, 0.04, z, s + 0.25, CYAN, 48, 0.02, 1.0);
+                draw_circle(c, x, 0.04, z, s - kn.ring_band, CYAN, 48, 0.02, 1.0);
+                draw_circle(c, x, 0.04, z, s + kn.ring_band, CYAN, 48, 0.02, 1.0);
             }
             _ => draw_circle(c, x, 0.04, z, s, CYAN, 48, 0.02, 1.0),
         }
