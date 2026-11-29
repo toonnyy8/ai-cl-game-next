@@ -112,8 +112,8 @@ fn page_dt_scenes_match() {
 /// M3b Task 5: the shell scenes driven by keys (M3B_NOTES §5): the menus (TITLE, MODE, SETTINGS stepped, CONTROLS, SELECT cycling
 /// all four cards, VS PLAYER and CPU VS CPU through the pause's TITLE), the pause rows, RESULTS' three outcomes and rows, CONTROLS'
 /// rebinding and the fight with K, the saved SETTINGS (both since Task 8: `saved_and_pad_scenes_match`), the focus loss's pause, the sound scene's draw frames: every array, bit for
-/// bit, 0 allocations in steady state. On SELECT frames with Hisagi or Yamamoto on the plaza their meshes' records are masked and the
-/// FX streams not compared (ruling M3b-R1; `menus` only).
+/// bit, 0 allocations in steady state. On menu frames with Yamamoto on the plaza his meshes' records are masked and his FX run left out
+/// as whole triangles (ruling M3b-R1, M4a-R1; `menus` only); Hisagi's frames are compared whole since M4a Task 10.
 #[test]
 fn shell_keys_scenes_match() {
     for s in ["menus", "pause", "results-0", "results-1", "results-2", "focus", "sound"] {
@@ -217,6 +217,17 @@ fn phone_values_scenes_match() {
     for scene in ["insets", "touch-menus"] {
         let out = check_with(scene, &[]);
         all_vpad_equal(scene, &out);
+    }
+}
+
+/// M4a Task 10 (M3b-R1 lifted for Hisagi; R8): SELECT with P1 Hisagi (debug 2404) confirmed and started into his match, and the touch
+/// scripts' own taps on his card (touch-menus-h, touch-fight-h): every array, every frame, every vpad read, his SELECT body unmasked.
+#[test]
+fn hisagi_select_scenes_match() {
+    for scene in ["select-2404", "touch-menus-h", "touch-fight-h"] {
+        let out = check_with(scene, &[]);
+        all_vpad_equal(scene, &out);
+        assert!(!out.contains("masked"), "{scene}: nothing masked: {out}");
     }
 }
 

@@ -36,11 +36,13 @@ impl Keyboard {
 }
 
 /// Did the window lose the player this update? Bevy's `WindowFocused` (FOCUSED: each message's `focused`) and `WindowOccluded`
-/// (OCCLUDED: each message's `occluded`, winit's `visibilitychange`): platform.c treats FOCUS_LOST, WINDOW_HIDDEN and WINDOW_MINIMIZED
-/// alike (platform.c:117-118).
-pub fn window_lost(focused: impl IntoIterator<Item = bool>, occluded: impl IntoIterator<Item = bool>) -> bool {
-    let hidden = occluded.into_iter().fold(false, |a, o| a | o); // (every message read)
-    focused.into_iter().fold(false, |a, f| a | !f) | hidden
+/// (OCCLUDED: each message's `occluded`): platform.c treats FOCUS_LOST, WINDOW_HIDDEN and WINDOW_MINIMIZED alike (platform.c:117-118).
+/// winit's web `Occluded(true)` comes from `visibilitychange` but also from its IntersectionObserver, when the canvas is scrolled out of
+/// view in a visible page; ruling M4a-R11: an occlusion counts only when PAGE_HIDDEN (`bridge::page_hidden`, `document.visibilityState`
+/// "hidden": what emscripten's WINDOW_HIDDEN means), asked only when an occlusion came.
+pub fn window_lost(focused: impl IntoIterator<Item = bool>, occluded: impl IntoIterator<Item = bool>, page_hidden: impl FnOnce() -> bool) -> bool {
+    let occ = occluded.into_iter().fold(false, |a, o| a | o); // (every message read)
+    focused.into_iter().fold(false, |a, f| a | !f) | (occ && page_hidden())
 }
 
 /// The SDL scancode of a physical key (SDL_scancode.h: the USB HID usage ids, what the draw key's `key_map` lists); None for a key the

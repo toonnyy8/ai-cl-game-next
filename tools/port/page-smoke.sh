@@ -4,7 +4,7 @@
 #   tools/port/build-web.sh duel-app dist/rs-m3a [release|web-dev]; tools/port/page-smoke.sh [DIST]   (DIST: dist/rs-m3a)
 #   ROWS="6 8" tools/port/page-smoke.sh DIST: only those rows (row 1, the wall clock, fails at a load average above about 27: rerun it
 #   alone before calling it a failure). Rows 6-9 (M3b Task 9b): the wasm magic, the ready watchdog, unfocused pacing, ?stills' early
-#   commands
+#   commands. Row 14 (M4a Task 10): a canvas scrolled out of view is no focus loss (M4a-R11)
 # run.mjs exits 0 on a lost device, a Bevy rendering error and the page's own `engine fatal:` (docs/bevy/M0_NOTES.md §1), so
 # every row but ?nogpu and the hook's also fails on any of them in its log. Exit 0 = every row passed; logs and stills stay in the tmp dir.
 set -uo pipefail
@@ -189,6 +189,27 @@ grep -q '^EXCEPTION:.*stray (probe)' "$tmp/stray.log" && grep -q '^EXCEPTION:.*r
   && [ "$(echo "$o5" | cut -c1-9)" = '[eval] "|' ] && [ "${d5:-0}" -ge $(( ${d35:-0} + 60 )) ] && ! grep -q '^duel: stopped\|DeviceLost' "$tmp/stray.log" \
   && grep '^\[eval\]' "$tmp/stray.log" | sed -n 5p | grep -q '^\[eval\] "The game stopped: Caught rendering error: Validation Error (probe)\. Reload to continue\."$'
 row "a stray error, a rejected promise and Script error. after the start leave the game running; a stop after the start says so" $?
+fi
+
+if want 14; then
+# 14. ruling M4a-R11: a canvas scrolled out of view in a visible page is no focus loss. winit's web `Occluded(true)` comes from
+# `visibilitychange` and also from its IntersectionObserver; the page counts it only when `document.visibilityState` is "hidden"
+# (bridge.rs page_hidden, input.rs window_lost). After 2501 starts a human Kenpachi's fight (a focus loss pauses a fight with a human
+# in it; 2005's CPU vs CPU would not show one), at 2.0 s the page is made scrollable with a tall spacer under the canvas and scrolled
+# past it; the canvas is out of view (its bottom above the viewport), the page still "visible"; the match tick (2107's hash lines at
+# 2.5 s and 5.5 s) goes on by at least 150 ticks (a pause would hold it) and the GPU finishes frames. Headless Chrome's
+# IntersectionObserver does report the scroll: on the dist before the ruling (Task 7's) the row fails, the tick held (61 -> 61)
+cat > "$tmp/scroll.json" <<'JSON'
+[{"at":1.0,"eval":"Module._debug_cmd(2501)"},{"at":2.0,"eval":"(() => { for (const e of [document.documentElement, document.body]) { e.style.overflow = 'auto'; e.style.height = 'auto'; } const d = document.createElement('div'); d.style.height = '4000px'; document.body.appendChild(d); scrollTo(0, 3000); return 'scrolled'; })()"},{"at":2.5,"eval":"[document.visibilityState, Math.round(document.getElementById('bevy').getBoundingClientRect().bottom), Module._frames_done()].join(' ')"},{"at":2.5,"eval":"Module._debug_cmd(2107)"},{"at":5.5,"eval":"Module._debug_cmd(2107)"},{"at":5.5,"eval":"Module._frames_done()"}]
+JSON
+RUN_QUERY='?stills&log' run scroll --size 640x360 --fixed-dt 16.666667 --timeout 600 --script "$tmp/scroll.json" --secs 6; e=$?
+read -r vis bot f25 <<< "$(grep '^\[eval\]' "$tmp/scroll.log" | sed -n 3p | tr -d '"' | cut -d' ' -f2-)"
+f55=$(grep '^\[eval\]' "$tmp/scroll.log" | tail -1 | tr -dc 0-9)
+t1=$(grep -o '^duel hash t=[0-9]*' "$tmp/scroll.log" | sed -n 1p | tr -dc 0-9); t2=$(grep -o '^duel hash t=[0-9]*' "$tmp/scroll.log" | sed -n 2p | tr -dc 0-9)
+echo "  at 2.5 s: visibility ${vis:-?}, canvas bottom ${bot:-?} px; match tick ${t1:-?} -> ${t2:-?}; frames done ${f25:-?} -> ${f55:-?}"
+[ $e = 0 ] && clean scroll && grep -qx '\[eval\] "scrolled"' "$tmp/scroll.log" && [ "$vis" = visible ] && [ "${bot:-1}" -le 0 ] \
+  && [ "${t2:-0}" -ge $(( ${t1:-0} + 150 )) ] && [ "${f55:-0}" -ge $(( ${f25:-0} + 150 )) ] && ! grep -q '^duel: stopped' "$tmp/scroll.log"
+row "a canvas scrolled out of view in a visible page: no pause, the match runs on (M4a-R11)" $?
 fi
 
 [ $fails = 0 ] && echo "page-smoke: all rows pass ($tmp)" || echo "page-smoke: $fails row(s) failed ($tmp)"

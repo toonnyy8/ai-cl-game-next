@@ -8,6 +8,7 @@
 //! - Its pads half (ruling M3b-R3): index.html's requestAnimationFrame tick copies `navigator.getGamepads()` into `pads_buffer` (raw
 //!   W3C state, no allocation on either side of the call) and the frame maps it as SDL3 does (duel-sim pads.rs).
 //! - Its fingers half (the final review's I1): each touch pointer event's dispatch time (`touch_stamp`, `take_touch_stamp`).
+//! - The page's visibility (ruling M4a-R11): `page_hidden`.
 use duel_look::audio::Mixer;
 use duel_look::touch::Phase;
 use duel_sim::pads::{Pads, W3cPad, PF_NPAD, W3C_NA, W3C_NB};
@@ -96,6 +97,19 @@ pub fn page_set(k: i64, v: i64) {
     #[cfg(not(target_arch = "wasm32"))]
     if k >= duel_sim::settings::PG_SETTING {
         NATIVE_PAGE.with(|p| p.borrow_mut().insert(k, v)); // (pwa.js stores from 10 on; set 0 / 1 are the wake lock and the manual)
+    }
+}
+
+/// Ruling M4a-R11: is the page hidden (`document.visibilityState` "hidden", emscripten's WINDOW_HIDDEN)? Natively a window's occlusion
+/// is a real hide (minimized, covered): true.
+pub fn page_hidden() -> bool {
+    #[cfg(target_arch = "wasm32")]
+    {
+        web_sys::window().and_then(|w| w.document()).is_some_and(|d| d.visibility_state() == web_sys::VisibilityState::Hidden)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        true
     }
 }
 

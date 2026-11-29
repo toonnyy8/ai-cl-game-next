@@ -748,22 +748,18 @@ fn model_and_joints<'a, 'd>(models: &'a mut [crate::scene::Model<'d>], mi: usize
 }
 
 /// port: draw.lisp DRAW-FIGHTER — pose and queue fighter E: body, weapon (or the planted one), the hooks, the blade's trail, the
-/// auras. RDT = this frame's effect seconds. Returns the first look not ported (a Yamamoto / Hisagi fighter, hook or aura: M4).
+/// auras. RDT = this frame's effect seconds. Returns the first look not ported (a Yamamoto fighter: M4b; a hook or aura not ported).
 pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f32, out: &mut FrameOut) -> Option<&'static str> {
     let Scene { data, models, cos, fx, draw, fl, sounds, hums, cine, .. } = sc;
     let data: &Data = data;
     let f = m.fighter.get(e)?;
     if !f.character.is_some_and(duel_sim::screens::ported) {
-        // ruling M3b-R1: SELECT shows every card, but Hisagi's and Yamamoto's 3D bodies are M4's: not drawn there, nor on the other
-        // menu screens, whose plaza keeps SELECT's last cursor after an Esc (duel-flow.json: Hisagi's card, Esc to MODE and TITLE).
-        // M4a Task 7: in a match a fighter whose body is built is drawn (his kit's hooks say what is not ported yet); the menus' mask
-        // is Task 10's.
+        // ruling M3b-R1 (M4a-R1): SELECT shows every card, but Yamamoto's 3D body is M4b's: not drawn there, nor on the other menu
+        // screens, whose plaza keeps SELECT's last cursor after an Esc; in a match his look stops the page (his body is not built).
+        // Hisagi is drawn everywhere since M4a Task 10.
         use duel_sim::components::Flow;
         let menus = matches!(m.flow, Flow::Title | Flow::Mode | Flow::Settings | Flow::Controls | Flow::Select);
-        let built = models.iter().find(|md| md.e == e).is_some_and(|md| fl.ids.bodies.contains_key(md.body));
-        if menus || !built {
-            return (!menus).then_some("a Yamamoto / Hisagi fighter's look (M4)");
-        }
+        return (!menus).then_some("a Yamamoto fighter's look (M4b)");
     }
     let kit = duel_sim::fighter::kit_of(m, e);
     let mi = models.iter().position(|md| md.e == e)?;

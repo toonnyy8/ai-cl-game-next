@@ -80,8 +80,9 @@ fn drive(
         g.pointer.mouse = p;
     }
     g.pointer.click |= mouse.just_pressed(MouseButton::Left);
-    // platform.c's FOCUS_LOST / WINDOW_HIDDEN (the touch slots cleared too): a blur, or a page hidden without one (the final review's I2)
-    if duel_app::input::window_lost(focus.read().map(|f| f.focused), occluded.read().map(|o| o.occluded)) {
+    // platform.c's FOCUS_LOST / WINDOW_HIDDEN (the touch slots cleared too): a blur, or a page hidden without one (the final review's I2;
+    // a canvas scrolled out of view in a visible page is neither: M4a-R11)
+    if duel_app::input::window_lost(focus.read().map(|f| f.focused), occluded.read().map(|o| o.occluded), duel_app::bridge::page_hidden) {
         g.focus_lost(now_ms());
     }
     // the fingers (SDL3 emscripten's touch events: CSS px over the window's client size), each stamped when the browser dispatched it
