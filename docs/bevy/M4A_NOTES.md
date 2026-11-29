@@ -1122,18 +1122,21 @@ Counts that differ from the plan: page-smoke has 15 rows (row 14 the scrolled-ou
 
 ### 12.6 The release dist (Step 5; not published: the lead publishes the Artifact)
 
-`tools/port/build-web.sh duel-app dist/rs-m4a-release release` on 8d0cd769 (bevy-m4a 48692d56 with Task 12's tidy commit; the tidy
-changed comments only, so a dist from 11ece549 would differ only in what a comment line moves: panic locations). `index.gzip.wasm` is
-10,588,389 B (under the Artifact's 15 MB) and decompresses to `index.wasm` byte for byte (39,902,941 B; not published). sw.js's
-`FILES` names index.gzip.wasm and not index.wasm (M3B_NOTES §8's ruling). The files the Artifact publishes:
+`tools/port/build-web.sh duel-app dist/rs-m4a-release release` on 0cbf0aea (the final review's fix pass, bevy-m4a-fix: its code
+commit; the docs commit after it changes no built file). It replaces Task 12's dist from 8d0cd769, which predated Task 12b's
+`BUNSHIN` visibility change and the fix pass's `Params::parse` (the review's M3). `index.gzip.wasm` is 10,587,427 B (under the
+Artifact's 15 MB) and decompresses to `index.wasm` byte for byte (39,903,559 B; not published). sw.js's `FILES` names
+index.gzip.wasm and not index.wasm (M3B_NOTES §8's ruling). `tools/port/page-smoke.sh dist/rs-m4a-release` on it: 15/15 at load
+4.7, startup heap 105.4-109.7 MB (under 113.3). The `stills.py --twice` run of §12.5 belongs to 11ece549's dist and was not rerun
+here. The files the Artifact publishes:
 
 | file | bytes | sha256 |
 |---|---|---|
 | index.html | 13,322 | `3f4dc53869bc0e464a4633c2b24b9d50d139709d8d36fe7a05960b9aecf395e8` |
 | index.js | 114,483 | `fb22f680c1bd36fcf503ff726e17df96ceffef974b3ef7c038a574c670d60dc6` |
-| index.gzip.wasm | 10,588,389 | `360481d28418e09b891b27046d95e9de4b6a51a6f1b38dda12d0d97abb08823f` |
+| index.gzip.wasm | 10,587,427 | `7c45bf01057e4b8cd9100bd60070c1c1d01809be1304a60a1d2f9769ffcf2f9e` |
 | pwa.js | 9,715 | `45bd19341866be4d8a5b0bf9ab29e7130b72d0d5fe5b67c99117e5cf66baa7ce` |
-| sw.js | 1,888 | `a68fa295ab85ca0cbb7583d6363a29ee484ad9c6dfbe2d67c9a555e10c9f30ec` |
+| sw.js | 1,888 | `b8aa84159795d311c3483dba8fdbd0ca4aa1cb4ff90bdfee0b08372a4614a22c` |
 | manifest.webmanifest | 584 | `fd1ac6e20cd7ce95f71fde3643e7c030a4a986e2e9396da97b3298d50b395b97` |
 | apple-touch-icon.png | 15,112 | `01977fb64663b2a5b3fef847aa997d4669af9370d8113f7f10f6c1adfec53951` |
 | icon-192.png | 17,704 | `350d602b8bcb3424b2ff512531323e87ddf64f6322cc8164631a5f087aec3c03` |
