@@ -240,7 +240,9 @@ none was dropped. Each command's meaning is in its scene's `about` and in draw-s
 
 ### 1.7 The Lisp replays of the 39 traces
 
-`gen.py replay` and `gen.py replay --live` on the 21 + 18 (the 38 Yamamoto traces and vs-hisagi-mirror): see §1.8 for the result.
+`gen.py replay` and `gen.py replay --live` on the 21 + 18 (the 38 Yamamoto traces and vs-hisagi-mirror): **39 of 39 OK each** (the
+plain replay on the stock image, brains detached; the live one with the brains thinking and the whole A line compared, the three vs
+traces on the recorder's image). Expected: pass on the 39 Yamamoto traces and the mirror: met.
 
 ### 1.8 Final counts
 
