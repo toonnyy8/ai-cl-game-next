@@ -1,4 +1,4 @@
-//! The meshes against the draw key ($ORACLE/draw, tools/port/oracle/stubs-draw.c's header): every Kenpachi / Ichigo / stage mesh a
+//! The meshes against the draw key ($ORACLE/draw, tools/port/oracle/stubs-draw.c's header): every Kenpachi / Ichigo / Hisagi / stage mesh a
 //! keyed scene draws equals, float for float (the key's tolerance), what the frozen build passed to r_mesh_new; duel-data's mesh
 //! registry (tables.json mesh_ids) equals the key's meshes.json. The tests fail when ORACLE is unset; they never skip.
 use duel_data::Data;
@@ -29,22 +29,38 @@ fn u32le(r: &mut impl Read) -> u32 {
     u32::from_le_bytes(b)
 }
 
-/// Every mesh any scene draws (the .bin files' mesh blocks; the frames are not read): id -> (scene, floats). A mesh in two scenes
-/// must be the same bits (ids are per process, but every scene's image makes the same meshes in the same order).
-fn key_meshes() -> BTreeMap<u32, (String, Vec<f32>)> {
+/// Every mesh any scene draws (the .bin files' mesh blocks; the frames are not read): meshes.json's id -> (scene, floats). A mesh in
+/// two scenes must be the same bits. Ids are per process: a scene's own ids are read through its `.log`'s `draw mesh ID VERTS NAME`
+/// lines to meshes.json's by name (a scene's image may make them in another order: Task 1's first strips-hs-bk / -r2 / -s did).
+fn key_meshes(names: &BTreeMap<u32, (String, u32)>) -> BTreeMap<u32, (String, Vec<f32>)> {
+    let by_name: BTreeMap<&str, (u32, u32)> = names.iter().map(|(id, (n, v))| (n.as_str(), (*id, *v))).collect();
     let mut out: BTreeMap<u32, (String, Vec<f32>)> = BTreeMap::new();
     let mut files: Vec<_> = std::fs::read_dir(draw_dir()).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|x| x == "bin")).collect();
     files.sort();
-    assert_eq!(files.len(), 61, "61 scenes (M3A_NOTES §1: 44; the 3 page-dt ones since Task 9 fix round 2, §9; M3B_NOTES §1: the 17 shell scenes)");
+    assert_eq!(files.len(), 95, "95 scenes (M3A_NOTES §1: 44; the 3 page-dt ones since Task 9 fix round 2, §9; M3B_NOTES §1: the 17 shell scenes; M4a Task 1: Hisagi's 34)");
     for p in files {
         let scene = p.file_stem().unwrap().to_string_lossy().to_string();
+        let log = std::fs::read_to_string(p.with_extension("log")).unwrap_or_else(|e| panic!("{scene}.log: {e}"));
+        let ids: BTreeMap<u32, u32> = log
+            .lines()
+            .filter_map(|l| l.strip_prefix("draw mesh "))
+            .map(|l| {
+                let mut w = l.split_whitespace();
+                let (id, verts, name) = (w.next().unwrap().parse().unwrap(), w.next().unwrap().parse::<u32>().unwrap(), w.next().unwrap());
+                let &(key, kv) = by_name.get(name).unwrap_or_else(|| panic!("{scene}: mesh {id} {name} is not in meshes.json"));
+                assert_eq!(verts, kv, "{scene}: mesh {id} {name}");
+                (id, key)
+            })
+            .collect();
+        assert_eq!(ids.len(), names.len(), "{scene}: its log names every mesh once");
         let mut r = std::io::BufReader::new(std::fs::File::open(&p).unwrap());
         let mut magic = [0u8; 8];
         r.read_exact(&mut magic).unwrap();
         assert_eq!(&magic, b"SDDRW1\0\0", "{scene}");
         let (_w, _h, n, _frames) = (u32le(&mut r), u32le(&mut r), u32le(&mut r), u32le(&mut r));
         for _ in 0..n {
-            let (id, nf) = (u32le(&mut r), u32le(&mut r) as usize);
+            let (own, nf) = (u32le(&mut r), u32le(&mut r) as usize);
+            let id = ids[&own];
             let mut b = vec![0u8; nf * 4];
             r.read_exact(&mut b).unwrap();
             let f: Vec<f32> = b.as_chunks::<4>().0.iter().map(|c| f32::from_le_bytes(*c)).collect();
@@ -59,12 +75,13 @@ fn key_meshes() -> BTreeMap<u32, (String, Vec<f32>)> {
     out
 }
 
-/// The ids this task builds: the Kenpachi and Ichigo bodies, their kits' weapons, the stage and the ink shadow (Hisagi, Yamamoto and
-/// the skeleton are M4).
+/// The ids built: the Kenpachi, Ichigo and Hisagi bodies, their kits' weapons and props, the stage and the ink shadow (Yamamoto and
+/// the skeleton are M4b).
 fn in_scope(name: &str) -> bool {
-    const WEAPONS: [&str; 5] = ["KEN-KATANA", "NOZARASHI", "KE-BROKEN", "ZANGETSU-LONG", "TENSA"];
+    const WEAPONS: [&str; 8] = ["KEN-KATANA", "NOZARASHI", "KE-BROKEN", "ZANGETSU-LONG", "TENSA", "KAZESHINI", "HS-SEALED", "HS-ORB"];
     name.starts_with("*BODIES*{:KENPACHI")
         || name.starts_with("*BODIES*{:ICHIGO")
+        || name.starts_with("*BODIES*{:HISAGI")
         || WEAPONS.iter().any(|w| name.starts_with(&format!("*WEAPONS*{{:{w}}}")))
         || name.starts_with("*ST-")
         || name == "*SHADOW-MESH*"
@@ -83,13 +100,13 @@ fn mesh_table_matches_key() {
 fn meshes_match_key() {
     let d = Data::embedded();
     let names = key_names();
-    let key = key_meshes();
+    let key = key_meshes(&names);
     let m = Meshes::build(&d);
 
     // the filled ids are exactly the in-scope names
     let want: Vec<u32> = names.iter().filter(|(_, (n, _))| in_scope(n)).map(|(id, _)| *id).collect();
     let got: Vec<u32> = m.filled().collect();
-    assert_eq!(want.len(), 368);
+    assert_eq!(want.len(), 453, "368 before M4a, Hisagi's 85");
     let extra: Vec<_> = got.iter().filter(|id| !want.contains(id)).map(|id| &names[id].0).collect();
     let missing: Vec<_> = want.iter().filter(|id| !got.contains(id)).map(|id| &names[id].0).collect();
     assert!(extra.is_empty() && missing.is_empty(), "{} filled but out of scope: {:?}; {} in scope but empty: {:?}", extra.len(), &extra[..extra.len().min(10)], missing.len(), &missing[..missing.len().min(10)]);
@@ -118,6 +135,6 @@ fn meshes_match_key() {
         }
         floats += ours.len();
     }
-    assert_eq!(drawn, 278, "the in-scope meshes the scenes draw (277 in the 44 M3a scenes; the shell scenes add one, M3B_NOTES §1)");
+    assert_eq!(drawn, 363, "the in-scope meshes the scenes draw (277 in the 44 M3a scenes; the shell scenes add one, M3B_NOTES §1; Hisagi's 85)");
     println!("meshes_match_key: {drawn} drawn meshes, {floats} floats ({inexact} not bit-equal); {} undrawn by count only; largest |a-b|/max(1,|b|) {worst:e} at {worst_at}", want.len() - drawn);
 }

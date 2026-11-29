@@ -7,6 +7,7 @@ pub mod cine;
 pub mod draw;
 pub mod fx;
 pub mod hud;
+pub mod kits;
 pub mod mesh;
 pub mod rig;
 pub mod rng;

@@ -484,17 +484,17 @@ pub fn ichigo_draw(c: &mut Ctx, mut shake: (&mut [f32; 8], f32), m: &Match, e: E
     let mv = (f.state == State::Move && f.phase == Some(Phase::Main)).then_some(f.mv).flatten().map(|id| duel_sim::fighter::mv(m, id));
     let sf = if mv.is_some() { f.sf } else { -1 };
     let prev = ic_frame(&mut ic.look, o + 28, sf);
-    let edge = mv.and_then(|mv| kn.ic.edge_moves.iter().find(|(n, _)| n.eq_ignore_ascii_case(&mv.name)));
+    let edge = mv.and_then(|mv| kn.kits.ic.edge_moves.iter().find(|(n, _)| n.eq_ignore_ascii_case(&mv.name)));
     let (p, yaw) = sides.at(m, e);
     if !kessa {
-        hem_step(&mut ic.look, o, rdt, &kn.ic.hem);
+        hem_step(&mut ic.look, o, rdt, &kn.kits.ic.hem);
     }
     charged_blades(c, m, f, md, ic, kn, d, kessa, yaw);
     if kessa {
-        chain_lash(c, m, f, md, &kn.ic, p, yaw);
-        chain_rest(c, f, md, &kn.ic, p);
+        chain_lash(c, m, f, md, &kn.kits.ic, p, yaw);
+        chain_rest(c, f, md, &kn.kits.ic, p);
         if md.alpha > 0.5 {
-            red_wisps(c, md, &kn.ic, m.motion.get(e).map_or([0.0; 3], |mo| mo.vel));
+            red_wisps(c, md, &kn.kits.ic, m.motion.get(e).map_or([0.0; 3], |mo| mo.vel));
         }
     }
     let (Some(mv), Some((_, short_ws))) = (mv, edge) else { return };
@@ -517,8 +517,8 @@ pub fn ichigo_draw(c: &mut Ctx, mut shake: (&mut [f32; 8], f32), m: &Match, e: E
             && from - 2 <= sf
             && sf < to + 4
         {
-            let ground = i == 0 && prev < from && from <= sf && kn.ic.ground_moves.iter().any(|g| g.eq_ignore_ascii_case(&mv.name));
-            ic_hit_look(c, &mut shake, &kn.ic, st, if short { o + 25 } else { o + 22 }, v, p, yaw, if short { tip_l } else { tip }, sf, from, to, kessa, ground);
+            let ground = i == 0 && prev < from && from <= sf && kn.kits.ic.ground_moves.iter().any(|g| g.eq_ignore_ascii_case(&mv.name));
+            ic_hit_look(c, &mut shake, &kn.kits.ic, st, if short { o + 25 } else { o + 22 }, v, p, yaw, if short { tip_l } else { tip }, sf, from, to, kessa, ground);
         }
     }
 }
@@ -602,7 +602,8 @@ fn ic_ghost(c: &mut Ctx, w: &mut HzBodies, m: &Match, hz: &duel_sim::components:
     let d = w.data;
     let b = &d.bodies["ichigo-kessa"];
     let (x, z, yaw) = (hz.x, hz.z, hz.yaw);
-    let super::fighter::FighterLooks { ids, props, kn, toon_y, ic, .. } = &mut *w.fl;
+    let super::fighter::FighterLooks { ids, props, kn, toon_y, kits, .. } = &mut *w.fl;
+    let ic = &mut kits.ic;
     let an = &mut ic.clone_anim[side];
     an.play(&d.clips[clip], 0.0, 1.0, duel_sim::cl::max_f32(0.0, tm), true);
     let pr = &props.iter().find(|q| q.0 == "ichigo-kessa").expect("KESSA's proportions").1;
@@ -615,8 +616,8 @@ fn ic_ghost(c: &mut Ctx, w: &mut HzBodies, m: &Match, hz: &duel_sim::components:
             ids: &ids.bodies["ichigo-kessa"],
             weapon: ids.weapons.get("tensa").map(Vec::as_slice),
             hide,
-            tint: mist.then_some(kn.ic.mist_tint),
-            rim: Some(if mist { kn.ic.mist_rim } else { kn.ic.clone_rim }),
+            tint: mist.then_some(kn.kits.ic.mist_tint),
+            rim: Some(if mist { kn.kits.ic.mist_rim } else { kn.kits.ic.clone_rim }),
             flash: if mist { 0.25 } else { 0.35 },
             alpha: a,
             shadow: false,
@@ -646,7 +647,8 @@ fn ic_ghost(c: &mut Ctx, w: &mut HzBodies, m: &Match, hz: &duel_sim::components:
 pub(crate) fn ic_body_at<'d>(c: &mut Ctx, fl: &mut super::fighter::FighterLooks<'d>, d: &'d Data, x: f32, y: f32, z: f32, yaw: f32, clip: &str, tm: f32, alpha: f32, shikai: bool) {
     let bname = if shikai { "ichigo" } else { "ichigo-kessa" };
     let b = &d.bodies[bname];
-    let super::fighter::FighterLooks { ids, props, kn, toon_y, ic, .. } = fl;
+    let super::fighter::FighterLooks { ids, props, kn, toon_y, kits, .. } = fl;
+    let ic = &mut kits.ic;
     ic.clone_anim[0].play(&d.clips[clip], 0.0, 1.0, duel_sim::cl::max_f32(0.0, tm), true);
     let pose = *ic.clone_anim[0].eval(kn.key_ease);
     let pr = &props.iter().find(|q| q.0 == bname).expect("Ichigo's proportions").1;
@@ -656,8 +658,8 @@ pub(crate) fn ic_body_at<'d>(c: &mut Ctx, fl: &mut super::fighter::FighterLooks<
         ids: &ids.bodies[bname],
         weapon: ids.weapons.get(if shikai { "zangetsu-long" } else { "tensa" }).map(Vec::as_slice),
         hide: super::fighter::Hide { tags: &[], extra: if shikai { &["kessa", "mark"] } else { &["shikai", "mark"] }, face: kn.face_hides[0] },
-        tint: Some(kn.ic.mist_tint),
-        rim: Some(kn.ic.mist_rim),
+        tint: Some(kn.kits.ic.mist_tint),
+        rim: Some(kn.kits.ic.mist_rim),
         flash: 0.12,
         alpha,
         shadow: false,
@@ -712,5 +714,47 @@ pub fn flare_look(c: &mut Ctx, w: &HzBodies, m: &Match, hz: &duel_sim::component
         let l = duel_sim::cl::max_f32(0.05, duel_sim::math::hypot(dx, dz));
         let r = 0.9 * g;
         vfx_ic_chain(c, [x, y, z], [x + r * (dx / l), y + 0.3 * g, z + r * (dz / l)], k);
+    }
+}
+
+// ---------------------------------------------------------------- the HUD bits (ichigo.lisp: KESSA's clones on the plate and the deck)
+
+/// ICHIGO-HUD-TAG's labels (ichigo.lisp `*ic-bunshin-labels*`).
+const BUNSHIN: [&str; 4] = ["BUNSHIN x0", "BUNSHIN x1", "BUNSHIN x2", "BUNSHIN x3"];
+
+/// port: ichigo.lisp ICHIGO-HUD-TAG's count: E's live clones (CLONE-COUNT without its list).
+pub fn clones_live(m: &Match, e: Entity) -> usize {
+    m.hazard
+        .iter()
+        .filter(|(h, hz)| {
+            m.ents.alive(*h)
+                && hz.owner == e
+                && duel_sim::ichigo::clones::clone_p(hz)
+                && match hz.data {
+                    duel_sim::components::HzData::Icc(i) => duel_sim::ichigo::clones::clone_live_p(&m.iccs[i]),
+                    _ => false,
+                }
+        })
+        .count()
+}
+
+/// port: ichigo.lisp ICHIGO-HUD-TAG — KESSA's plate tag: the live clones.
+pub fn hud_tag(m: &Match, e: Entity) -> &'static str {
+    BUNSHIN[clones_live(m, e).min(3)]
+}
+
+/// port: ichigo.lisp ICHIGO-HUD-LABEL.
+pub fn hud_label(_kit: &duel_data::Kit) -> &str {
+    "BUNSHIN"
+}
+
+/// port: ichigo.lisp ICHIGO-DECK — three BLOOD dots round the thumb (CX CY, D the CSS px), lit per live clone.
+pub fn deck(ui: &mut Vec<f32>, m: &Match, e: Entity, cx: f32, cy: f32, d: f32) {
+    let (n, r) = (clones_live(m, e), d * 52.0);
+    for i in 0..3usize {
+        let a = -0.5 * std::f32::consts::PI + (i as f32 - 1.0) * 0.45;
+        let (x, y) = (cx + r * f_cos(a), cy + r * f_sin(a));
+        let c = if i < n { [0.82, 0.06, 0.11, 1.0] } else { [0.3, 0.3, 0.32, 0.6] };
+        crate::canvas::ui_rect(ui, x - 3.0 * d, y - 3.0 * d, 6.0 * d, 6.0 * d, c);
     }
 }

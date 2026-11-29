@@ -3,6 +3,7 @@
 //! at FLOW-UPDATE's end (`LookSink::flow_sync`); the HUD only reads it. Outside the sim step; reads the match, writes nothing of it.
 use super::model::HudModel;
 use crate::canvas::Bcap;
+use crate::kits::{kit_meter, Key, LookHooks, LookTable};
 use duel_data::tuning::Value;
 use duel_data::Data;
 use duel_sim::cine::CineName;
@@ -22,9 +23,6 @@ fn fighter(m: &Match, e: Entity) -> &duel_sim::components::Fighter {
 fn hround(x: f32) -> i64 {
     x.round_ties_even() as i64
 }
-
-/// ICHIGO-HUD-TAG's labels (ichigo.lisp `*ic-bunshin-labels*`).
-const BUNSHIN: [&str; 4] = ["BUNSHIN x0", "BUNSHIN x1", "BUNSHIN x2", "BUNSHIN x3"];
 
 /// webhud.lisp's state: the serials it publishes and what it saw last frame.
 pub struct Web<'d> {
@@ -49,6 +47,8 @@ pub struct Web<'d> {
     seen_f: [f32; 2],
     /// The HAND row's place in the SETTINGS (`*hand*` :left = option 0).
     hand_row: usize,
+    /// The kits' look hooks (WEBHUD-TAG's :hud-tag and the meter's :label).
+    looks: LookTable,
 }
 
 /// port: control.lisp BIND-LABEL — how a bound key / pad button NAME reads on screen: `*bind-labels*`' own, KP1 for :kp-1, else its
@@ -67,7 +67,7 @@ impl<'d> Web<'d> {
         let rows = d.tuning["*SETTINGS*"].as_array().expect("*SETTINGS*");
         let hand_row = rows.iter().position(|r| r[0] == "hand").expect("the HAND row");
         let keys = Default::default();
-        Web { refused: [0; 2], brk: [0; 2], seen: [0; 8], callout: [None; 2], paused: false, pause_seen: 0, caption: None, keys, keys_of: None, seen_f: [0.0; 2], hand_row }
+        Web { refused: [0; 2], brk: [0; 2], seen: [0; 8], callout: [None; 2], paused: false, pause_seen: 0, caption: None, keys, keys_of: None, seen_f: [0.0; 2], hand_row, looks: LookTable::new(d) }
     }
 
     /// port: control.lisp KEY-PROMPT's cache — the prompt's key strings from M's live bindings, made again only when they changed since
@@ -316,8 +316,7 @@ impl<'d> Web<'d> {
             md.put_str(2 + 4 * side, s);
         }
         (self.callout[side], self.seen[side]) = (st, ct);
-        let base = m.data.kits.kits.get(&kit.character).and_then(|f| f.get("base"));
-        let meter = Some(&kit.meter).filter(|x| !meter_nil(x)).or(base.map(|b| &b.meter).filter(|x| !meter_nil(x)));
+        let meter = kit_meter(m.data, kit);
         let v = &mut md.v;
         v[o + 15] = if meter.is_some() { hround(g.meter) } else { 0 };
         v[o + 16] = meter.and_then(|x| x.max).unwrap_or(0) as i64;
@@ -336,7 +335,7 @@ impl<'d> Web<'d> {
                 s.push_str(&kit.form_name);
             }
         }
-        let (tag, un) = webhud_tag(m, e, kit, meter);
+        let (tag, un) = webhud_tag(m, e, kit, self.looks.of(m, e), meter);
         md.put_str(1 + 4 * side, tag);
         un
     }
@@ -381,48 +380,24 @@ impl<'d> Web<'d> {
     }
 }
 
-/// An empty `Meter` is the Lisp's NIL (the form has none).
-fn meter_nil(x: &duel_data::kits::Meter) -> bool {
-    x.name.is_none() && x.label.is_none() && x.max.is_none() && x.start.is_none() && x.lv.is_none()
-}
-
 /// The label's part after the name equals KIT-HUD's ("" for the base form, "  FORM" else).
 fn label_rest_eq(rest: &str, kit: &duel_data::Kit) -> bool {
     if kit.form == "base" { rest.is_empty() } else { rest.len() == 2 + kit.form_name.len() && rest.starts_with("  ") && rest.ends_with(kit.form_name.as_str()) }
 }
 
-/// port: WEBHUD-TAG — side E's status tag: his kit's :hud-tag hook, else the kit meter's :label, else its :name, else "". The kits'
-/// hooks port here per kit (Hisagi's / Yamamoto's: M4).
-fn webhud_tag<'a>(m: &'a Match, e: Entity, kit: &'a duel_data::Kit, meter: Option<&'a duel_data::kits::Meter>) -> (&'a str, Option<&'static str>) {
-    match kit.hooks.get("hud-tag").map(|s| s.as_str()) {
-        Some("ICHIGO-HUD-TAG") => return (BUNSHIN[ichigo_clones_live(m, e).min(3)], None),
-        Some(_) => return ("", Some("a :hud-tag hook of an unported kit (Hisagi / Yamamoto: M4)")),
+/// port: WEBHUD-TAG — side E's status tag: his kit's :hud-tag hook, else the kit meter's :label, else its :name, else "" (the hooks:
+/// `kits::LookHooks`; a kit's look not ported yet returns its `look_unported` text).
+fn webhud_tag<'a>(m: &'a Match, e: Entity, kit: &'a duel_data::Kit, lh: &LookHooks, meter: Option<&'a duel_data::kits::Meter>) -> (&'a str, Option<&'static str>) {
+    match lh.hud_tag {
+        Some(h) => return (h(m, e), None),
+        None if lh.unported(Key::HudTag) => return ("", Some("a :hud-tag hook of an unported kit (Hisagi / Yamamoto: M4)")),
         None => {}
     }
-    match meter.and_then(|x| x.label.as_deref()) {
-        // port: ken-meter.lisp KEN-HUD-LABEL — the meter's name, NOME or UDE: the CURRENT kit's meter (its own, not inherited)
-        Some("KEN-HUD-LABEL") => (kit.meter.name.as_deref().unwrap_or(""), None),
-        // port: ichigo.lisp ICHIGO-HUD-LABEL
-        Some("ICHIGO-HUD-LABEL") => ("BUNSHIN", None),
-        Some(_) => ("", Some("a meter :label of an unported kit (Hisagi / Yamamoto: M4)")),
-        None => (meter.and_then(|x| x.name.as_deref()).unwrap_or(""), None),
+    match (lh.meter_label, meter.and_then(|x| x.label.as_deref())) {
+        (Some(h), _) => (h(kit), None),
+        (None, Some(_)) => ("", Some("a meter :label of an unported kit (Hisagi / Yamamoto: M4)")),
+        (None, None) => (meter.and_then(|x| x.name.as_deref()).unwrap_or(""), None),
     }
-}
-
-/// port: ichigo.lisp ICHIGO-HUD-TAG's count: E's live clones (CLONE-COUNT without its list).
-pub(crate) fn ichigo_clones_live(m: &Match, e: Entity) -> usize {
-    m.hazard
-        .iter()
-        .filter(|(h, hz)| {
-            m.ents.alive(*h)
-                && hz.owner == e
-                && duel_sim::ichigo::clones::clone_p(hz)
-                && match hz.data {
-                    duel_sim::components::HzData::Icc(i) => duel_sim::ichigo::clones::clone_live_p(&m.iccs[i]),
-                    _ => false,
-                }
-        })
-        .count()
 }
 
 /// port: webhud.lisp AT-STAKE — E's Konpaku flames the opponent's Kikon would take if it landed now (a core kit's: CORE-KIKON-STAKE).

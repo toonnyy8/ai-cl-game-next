@@ -1,8 +1,9 @@
 //! port: duel/lisp/draw.lisp DRAW-FIGHTER and what it calls (docs/bevy/M3A_NOTES.md §7): the pose (the clip, the held pose, the
 //! head-back beat, POSE-FK!), the kit's :pose hook, the two-handed grip (GRIP-STEP / GRIP-LEFT!), the smear and the Hoho afterimage,
 //! the face, the body (duel/lisp/body.lisp DRAW-BODY, engine/lisp/body.lisp DRAW-PARTS, DRAW-WEAPON, DRAW-SHADOW), the kit's :draw
-//! hook (`ken.rs`, `ichigo.rs`), the weapon's trail and smear, and the auras (the form's, EVOLUTION, a burst, the Breaker, the Kikon
-//! rush; ICHIGO-AURA-BASE / -KESSA). Everything reads the places this frame draws (`Scene::drawn_pos` / `drawn_yaw`), never the sim's.
+//! hook (the kits' looks through `kits::LookHooks`), the weapon's trail and smear, and the auras (the form's, EVOLUTION, a burst, the
+//! Breaker, the Kikon rush; a kit's aura function through `kits::aura`). Everything reads the places this frame draws
+//! (`Scene::drawn_pos` / `drawn_yaw`), never the sim's.
 use super::frame::FrameOut;
 use super::queue::{draw_mesh, DrawOpts};
 use super::stage::TOON_GROUND;
@@ -10,6 +11,7 @@ use crate::anim::Pose;
 use crate::fx::shapes::{drawing_no, fx_shard, hash01, sage, PAL_BLACK_SMOKE, PAL_HIT};
 use crate::fx::vfx::{trail_decay, trail_push, vfx_aura, vfx_breaker_ring, vfx_smear};
 use crate::fx::Ctx;
+use crate::kits::{Key, KitKnobs, KitState, LookTable};
 use crate::mesh::{BodyIds, Ids, WeaponPartId};
 use crate::rig::{body_weapon_point, joint_index, joint_point, pose_fk, Mat4, Proportions, NJ};
 use crate::scene::{push_sound, Face, Model, Rim, Scene, SoundReq};
@@ -77,8 +79,8 @@ pub struct Knobs<'d> {
     /// The game's *KEY-EASE* (rig.json).
     pub key_ease: u8,
     pub ji: Ji,
-    pub ken: super::ken::Knobs,
-    pub ic: super::ichigo::Knobs<'d>,
+    /// The kits' own look knobs (`kits::KitKnobs`).
+    pub kits: KitKnobs<'d>,
 }
 
 impl<'d> Knobs<'d> {
@@ -107,8 +109,7 @@ impl<'d> Knobs<'d> {
             mirror_tint: f3(d.tables.get("mirror_tint").expect("tables.json mirror_tint")),
             key_ease: d.rig.key_ease as u8,
             ji: Ji::new(d),
-            ken: super::ken::Knobs::new(d),
-            ic: super::ichigo::Knobs::new(d),
+            kits: KitKnobs::new(d),
         }
     }
 }
@@ -127,10 +128,10 @@ pub struct FighterLooks<'d> {
     pub kn: Knobs<'d>,
     /// body.lisp `*toon-body*`'s lane 1: the feet height of the last DRAW-BODY (0 after a planted weapon); a global the next draw reads.
     pub toon_y: f32,
-    /// ken-look.lisp `*ke-look*`.
-    pub ke_look: [f32; 32],
-    /// ichigo-look.lisp's per-side state.
-    pub ic: super::ichigo::IcState<'d>,
+    /// The kits' own draw state (`kits::KitState`).
+    pub kits: KitState<'d>,
+    /// Every kit's look hooks, resolved once from the data.
+    pub looks: LookTable,
 }
 
 impl<'d> FighterLooks<'d> {
@@ -140,7 +141,7 @@ impl<'d> FighterLooks<'d> {
             let (name, b) = d.bodies.get_key_value(n.as_str()).expect("a body of the data");
             (name.as_str(), Proportions::of(&d.rig, b))
         });
-        FighterLooks { props: props.collect(), ids, kn: Knobs::new(d), toon_y: 0.0, ke_look: [0.0; 32], ic: super::ichigo::IcState::new() }
+        FighterLooks { props: props.collect(), ids, kn: Knobs::new(d), toon_y: 0.0, kits: KitState::new(), looks: LookTable::new(d) }
     }
     pub fn props(&self, body: &str) -> Option<&Proportions> {
         self.props.iter().find(|p| p.0 == body).map(|p| &p.1)
@@ -606,7 +607,7 @@ pub struct AuraIn<'a> {
     pub look: Option<&'a str>,
 }
 
-/// The fighters' state an aura function (ICHIGO-AURA-BASE / -KESSA) reaches: the models, the knobs, the sides' drawn places.
+/// The fighters' state a kit's aura function (`kits::aura`) reaches: the models, the knobs, the sides' drawn places.
 pub struct AuraWorld<'a, 'd> {
     pub models: &'a mut [Model<'d>],
     pub kn: &'a Knobs<'d>,
@@ -626,17 +627,12 @@ fn oni_aura_k(c: &mut Ctx, i: usize, attacking: bool, rdt: f32) -> f32 {
 /// kind.
 #[allow(clippy::too_many_arguments)]
 fn aura(c: &mut Ctx, w: &mut AuraWorld, x: f32, y: f32, z: f32, h: f32, kind: &str, dt: f32, k: f32) -> Option<&'static str> {
-    match kind {
-        "ICHIGO-AURA-BASE" => {
-            super::ichigo::aura_base(w, x, z);
+    match crate::kits::aura(kind) {
+        Some(f) => {
+            f(c, w, x, y, z, h, dt, k);
             None
         }
-        "ICHIGO-AURA-KESSA" => {
-            let ka = crate::fx::vfx::aura_ka(c, x, y, z, h, k);
-            super::ichigo::aura_kessa(c, w, x, z, ka, dt);
-            None
-        }
-        _ => vfx_aura(c, x, y, z, h, kind, dt, k),
+        None => vfx_aura(c, x, y, z, h, kind, dt, k),
     }
 }
 
@@ -752,11 +748,15 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
     let mv = duel_sim::fighter::current_move(f).map(|id| duel_sim::fighter::mv(m, id));
     let look = mv.filter(|mv| mv.kind == "kikon" || f.phase == Some(Phase::Follow)).and_then(|mv| mv.params.look.as_deref());
     let flashing = look == Some("flash-step") && rush_dashing(m, f);
-    let planted: Option<(f32, f32)> = if kit.hooks.contains_key("planted") {
-        un = un.or(Some("a kit's :planted hook (Yamamoto's Bankai: M4)"));
-        None
-    } else {
-        mv.filter(|mv| mv.planted && f.phase == Some(Phase::Main)).map(|_| (0.7, 0.0))
+    let lh = *fl.looks.of(m, e);
+    // port: draw.lisp PLANTED-AT
+    let planted: Option<(f32, f32)> = match lh.planted {
+        Some(h) => h(m, e, f, mv),
+        None if lh.unported(Key::Planted) => {
+            un = un.or(Some("a kit's :planted hook (Yamamoto's Bankai: M4)"));
+            None
+        }
+        None => mv.filter(|mv| mv.planted && f.phase == Some(Phase::Main)).map(|_| (0.7, 0.0)),
     };
     let dsc = if cine.draw_scale_e == Some(e) { cine.draw_scale } else { 1.0 };
     let body_name = models[mi].body;
@@ -767,7 +767,7 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
     let weapon = if planted.is_some() || flashing || wname.is_empty() { None } else { Some(wname) };
     let (x, z) = (p[0], p[2]);
     let y = p[1] + 0.0 + if dsc == 1.0 { body_lift } else { dsc * body_lift };
-    let FighterLooks { ids, props, kn, toon_y, ke_look, ic } = fl;
+    let FighterLooks { ids, props, kn, toon_y, kits, looks } = fl;
     let ji = kn.ji;
     {
         let md = &mut models[mi];
@@ -778,10 +778,10 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
         let pr = &props.iter().find(|q| q.0 == body_name).expect("a ported body's proportions").1;
         pose_fk(&pose, pr, x, y, z, yaw, if dsc == 1.0 { b.scale } else { dsc * b.scale }, b.hunch, &mut md.joints);
     }
-    match kit.hooks.get("pose").map(String::as_str) {
+    match lh.pose {
+        Some(h) => h(m, e, &mut models[mi], kits, kn, [x, y, z, yaw], draw.post.fx_clock, rdt),
+        None if lh.unported(Key::Pose) => un = un.or(Some("a kit's :pose hook (M4)")),
         None => {}
-        Some("ICHIGO-CLOAK-POSE") => super::ichigo::cloak_pose(&mut models[mi].joints, ic, f.side as usize, draw.post.fx_clock),
-        Some(_) => un = un.or(Some("a kit's :pose hook (M4)")),
     }
     {
         let md = &mut models[mi];
@@ -821,14 +821,31 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
     let mut c = Ctx { out: &mut *out, cam: &draw.camera, cos, fx, clock };
     draw_ghost(&mut c, &mut models[mi], ids, kn, toon_y, data, rdt);
     if models[mi].alpha >= 0.999 && !flashing {
-        // (VICTIM-LOOK: the opponent kit's :victim-look hook: Yamamoto's Bankai only)
+        // port: draw.lisp VICTIM-LOOK — the opponent kit's :victim-look hook (Yamamoto's Bankai only): a tint and a flash
         let o = if e == m.p1 { m.p2 } else { m.p1 };
-        if m.ents.alive(o) && m.fighter.get(o).is_some() && duel_sim::fighter::kit_of(m, o).hooks.contains_key("victim-look") {
-            un = un.or(Some("an opponent kit's :victim-look hook (Yamamoto's Bankai: M4)"));
-        }
-        if kit.hooks.contains_key("body-alpha") {
-            un = un.or(Some("a kit's :body-alpha hook (M4)"));
-        }
+        let (vt, vf) = if m.ents.alive(o) && m.fighter.get(o).is_some() {
+            let lo = looks.of(m, o);
+            match lo.victim_look {
+                Some(h) => h(m, o, e),
+                None => {
+                    if lo.unported(Key::VictimLook) {
+                        un = un.or(Some("an opponent kit's :victim-look hook (Yamamoto's Bankai: M4)"));
+                    }
+                    (None, None)
+                }
+            }
+        } else {
+            (None, None)
+        };
+        let alpha = match lh.body_alpha {
+            Some(h) => h(m, e),
+            None => {
+                if lh.unported(Key::BodyAlpha) {
+                    un = un.or(Some("a kit's :body-alpha hook (M4)"));
+                }
+                1.0
+            }
+        };
         let face = face_of(m, kn, e, f, kit, &models[mi], mv);
         let face = face_accent(&mut c, m, &mut models[mi], &ji, face);
         let md = &models[mi];
@@ -852,10 +869,13 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
             ids: &ids.bodies[body_name],
             weapon: weapon.and_then(|w| ids.weapons.get(w)).map(Vec::as_slice),
             hide: Hide { tags: md.hide, extra: md.hide_x, face: kn.face_hides[fi] },
-            tint: md.tint.then_some(kn.mirror_tint),
+            tint: vt.or(md.tint.then_some(kn.mirror_tint)),
             rim,
-            flash: if md.flash > 0.0 { 0.45 } else { 0.0 },
-            alpha: 1.0,
+            flash: {
+                let hf = if md.flash > 0.0 { 0.45 } else { 0.0 };
+                vf.filter(|&v| v > hf).unwrap_or(hf)
+            },
+            alpha,
             shadow: dsc == 1.0,
         };
         draw_body(c.out, &mut BodyCtx { ids, weapon_m: &kn.weapon_m, weapon_r: ji.weapon_r, toon_y }, &md.joints, x, y, z, &args);
@@ -864,11 +884,10 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
         }
     }
     let shake = (&mut draw.cam.shake, draw.knobs.shake_mult);
-    match kit.hooks.get("draw").map(String::as_str) {
+    match lh.draw {
+        Some(h) => h(&mut c, shake, m, e, sides, &models[mi], kits, kn, data, rdt),
+        None if lh.unported(Key::Draw) => un = un.or(Some("a kit's :draw hook (Hisagi / Yamamoto: M4)")),
         None => {}
-        Some("KEN-DRAW") => super::ken::ken_draw(&mut c, shake, m, e, sides, &models[mi], ke_look, &kn.ken, data),
-        Some("ICHIGO-DRAW") => super::ichigo::ichigo_draw(&mut c, shake, m, e, sides, &models[mi], ic, kn, data, rdt),
-        Some(_) => un = un.or(Some("a kit's :draw hook (Hisagi / Yamamoto: M4)")),
     }
     let md = &mut models[mi];
     if let Some((ahead, right)) = planted
@@ -886,11 +905,13 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
             && f.phase == Some(Phase::Hold)
             && !mv.flags.iter().any(|x| x == "stance")
         {
-            if kit.hooks.contains_key("charge") {
-                un = un.or(Some("a kit's :charge hook (M4)"));
-            } else {
-                let full = mv.hold.as_ref().map_or(1, |h| h[1]) as f32;
-                crate::fx::stamps::vfx_charge(&mut c, tip[0], tip[1], tip[2], min_f32(1.0, f.hold as f32 / full), rdt);
+            match lh.charge {
+                Some(h) => h(&mut c, m, e, rdt),
+                None if lh.unported(Key::Charge) => un = un.or(Some("a kit's :charge hook (M4)")),
+                None => {
+                    let full = mv.hold.as_ref().map_or(1, |h| h[1]) as f32;
+                    crate::fx::stamps::vfx_charge(&mut c, tip[0], tip[1], tip[2], min_f32(1.0, f.hold as f32 / full), rdt);
+                }
             }
         }
         if let Some(mv) = mv

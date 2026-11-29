@@ -697,21 +697,13 @@ impl<'d> Scene<'d> {
         if !(m.ents.alive(p1) && m.fighter.get(p1).is_some()) {
             return;
         }
-        match duel_sim::fighter::kit_of(m, p1).hooks.get("deck").map(String::as_str) {
-            None => {}
-            Some("ICHIGO-DECK") => {
-                // port: ichigo.lisp ICHIGO-DECK — three BLOOD dots round the thumb, lit per live clone
-                let (n, r) = (crate::hud::webhud::ichigo_clones_live(m, p1), d * 52.0);
-                for i in 0..3usize {
-                    let a = -0.5 * std::f32::consts::PI + (i as f32 - 1.0) * 0.45;
-                    let (x, y) = (cx + r * duel_sim::math::f_cos(a), cy + r * duel_sim::math::f_sin(a));
-                    let c = if i < n { [0.82, 0.06, 0.11, 1.0] } else { [0.3, 0.3, 0.32, 0.6] };
-                    ui_rect(ui, x - 3.0 * d, y - 3.0 * d, 6.0 * d, 6.0 * d, c);
-                }
-            }
-            Some(_) => {
+        let lh = *self.fl.looks.of(m, p1);
+        match lh.deck {
+            Some(h) => h(ui, m, p1, cx, cy, d),
+            None if lh.unported(crate::kits::Key::Deck) => {
                 self.unported.get_or_insert("a kit's :deck hook (Hisagi's sickle dot: M4)");
             }
+            None => {}
         }
     }
 

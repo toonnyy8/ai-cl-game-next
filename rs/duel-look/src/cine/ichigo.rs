@@ -824,8 +824,8 @@ impl<'d> Scene<'d> {
 
     /// port: ichigo-look.lisp IC-CHAIN-KIKON-CINE's DURING forms.
     fn ic_chain_during(&mut self, m: &Match, cf: i64, a: Entity, v: Entity, out: &mut FrameOut) {
-        let n = self.fl.kn.ic.chain_roots.len();
-        let root = |sc: &Scene, i: usize| sc.fl.kn.ic.chain_roots[i];
+        let n = self.fl.kn.kits.ic.chain_roots.len();
+        let root = |sc: &Scene, i: usize| sc.fl.kn.kits.ic.chain_roots[i];
         if let Some(u) = during(cf, 12, 52) {
             // the chains uncoiling round him
             let p = pos_of(m, a);
@@ -880,8 +880,8 @@ impl<'d> Scene<'d> {
     /// on the way; presence K.
     fn vfx_ic_chain_bind(&mut self, a: Entity, v: Entity, reach: f32, k: f32, out: &mut FrameOut) {
         let grips = ["upper-arm-l", "upper-arm-r", "thigh-l", "thigh-r"].map(|n| joint_index(&self.data.rig, n)); // (*cine-chain-grips*)
-        for (i, g) in grips.into_iter().enumerate().take(self.fl.kn.ic.chain_roots.len()) {
-            let (j, l) = self.fl.kn.ic.chain_roots[i];
+        for (i, g) in grips.into_iter().enumerate().take(self.fl.kn.kits.ic.chain_roots.len()) {
+            let (j, l) = self.fl.kn.kits.ic.chain_roots[i];
             let r = self.ic_joint(a, j, l);
             let w = self.ic_joint(v, g, [0.0; 3]);
             let s = min_f32(1.0, max_f32(0.0, 1.2 * reach - 0.05 * i as f32));

@@ -1,5 +1,5 @@
 //! The looks' host checks M1 left for M3 (rs/duel-sim/tests/PORTED.md): tests/duel-rules/art.lisp's reach against the art for
-//! the Kenpachi / Ichigo forms (its Hisagi / Yamamoto checks are M4), and the clip / look reads of triangle.lisp, core.lisp and
+//! the Kenpachi / Ichigo / Hisagi forms (its Yamamoto checks are M4b), and the clip / look reads of triangle.lisp, core.lisp and
 //! ken.lisp. Each check names its Lisp line; expected values are the Lisp test's.
 use duel_data::{Data, Kit, Move};
 use duel_look::anim::{fighter_stance_clip, kit_move_clip, sample, Pose, POSE_N};
@@ -60,7 +60,8 @@ fn trace_form_p(d: &Data, k: &Kit) -> bool {
     kit_command_move(d, k, "q").expect("J1").hits.is_empty()
 }
 
-/// art.lisp lines 59, 99, 100 for the Kenpachi / Ichigo forms (key ease 0: the host load keeps the engine default), and line 413.
+/// art.lisp lines 59, 99, 100 for every form (key ease 0: the host load keeps the engine default): Hisagi's thrown sickle's drawn reach
+/// is `*hs-strike-reach*`'s (both ways), his J strings' tip the rod slid back by `*hs-grip*` (hisagi-art.lisp, read at line 46).
 #[test]
 fn art_lisp_reach_matches_the_art() {
     let d = Data::embedded();
@@ -71,9 +72,15 @@ fn art_lisp_reach_matches_the_art() {
     // line 59: the lunge stops outside two hurt cylinders' push-apart
     assert!(kn.lunge_stop > 2.0 * max_hurt);
     let (mut pose, mut jm): (Pose, [Mat4; NJ]) = ([0.0; POSE_N], [[0.0; 16]; NJ]);
-    let mut rows = 0;
     let mut bad = Vec::new();
-    for (c, f) in FORMS.iter().filter(|(c, _)| *c != "hisagi") {
+    // art.lisp line 46: *HS-STRIKE-REACH* (clip sickle|chain reach) and *HS-GRIP* (clip grip), from tuning.json; line 66's
+    // *HS-R-CLIP-STAND-INS* is empty since the art pass drew them (a stand-in clip would be skipped)
+    let table = |k: &str| d.tuning.get(k).and_then(|v| v.as_array()).unwrap_or_else(|| panic!("tuning {k}"));
+    let strike: Vec<(&str, f32)> = table("*HS-STRIKE-REACH*").iter().map(|r| (r[0].as_str().unwrap(), r[2].as_f64().unwrap() as f32)).collect();
+    let grips: Vec<(&str, f32)> = table("*HS-GRIP*").iter().map(|r| (r[0].as_str().unwrap(), r[1].as_f64().unwrap() as f32)).collect();
+    assert!(d.tuning.get("*HS-R-CLIP-STAND-INS*").is_none_or(|v| v.as_array().is_none_or(|a| a.is_empty())), "a stand-in clip: skip its moves");
+    let mut rows = 0;
+    for (c, f) in FORMS.iter() {
         let k = kit(&d, c, f);
         assert!(!trace_form_p(&d, k));
         let body = &d.bodies[&k.body];
@@ -96,18 +103,20 @@ fn art_lisp_reach_matches_the_art() {
             let clip_name = kit_move_clip(k, mclip);
             let clip = &d.clips[clip_name];
             let st = STRIKERS.iter().find(|s| s.0 == clip_name);
+            let thrown = strike.iter().find(|s| s.0 == clip_name).map(|s| s.1);
+            let grip = grips.iter().find(|g| g.0 == clip_name).map_or(0.0, |g| g.1);
             assert!(hw.from < hw.to, "{f} {}: an empty window", mv.name);
-            let art = (hw.from..hw.to)
+            let art = thrown.unwrap_or_else(|| (hw.from..hw.to)
                 .map(|sf| {
                     sample(clip, (sf as f32 * mv.clip_speed) / 60.0, 0, &mut pose);
                     pose_fk(&pose, &props, 0.0, 0.0, 0.0, 0.0, body.scale, body.hunch, &mut jm);
                     let v = match st {
                         Some((_, j, y)) => joint_point(&jm[joint_index(&d.rig, j)], [0.0, *y, 0.0]),
-                        None => joint_point(&jm[WEAPON_R], [0.0, 0.0, 0.0 - wlen]),
+                        None => joint_point(&jm[WEAPON_R], [0.0, 0.0, grip - wlen]),
                     };
                     if cap { -v[2] } else { (v[0] * v[0] + v[2] * v[2]).sqrt() }
                 })
-                .fold(f32::NEG_INFINITY, f32::max);
+                .fold(f32::NEG_INFINITY, f32::max));
             let dd = art - edge;
             println!("{c} {f} {} {clip_name} art {art:.4} edge {edge:.4} d {dd:+.4}", mv.name);
             rows += 1;
@@ -115,8 +124,10 @@ fn art_lisp_reach_matches_the_art() {
             if mv.kind == "quick" {
                 assert!(kn.lunge_stop.max(mv.reach - kn.chase_margin) <= (mv.reach + min_hurt) - 0.02, "{f} {}", mv.name);
             }
-            // line 100: within 0.15 m both ways, or short (never over) for the one-sided forms, the K (flash) and the Breaker
-            let ok = dd <= 0.15 && (dd >= -0.15 || REACH_ONE_SIDED.contains(&(c, f)) || mv.kind == "flash" || mv.kind == "breaker");
+            // line 100: within 0.15 m both ways, or short (never over) for the one-sided forms, the K (flash) and the Breaker; a thrown
+            // sickle's drawn reach both ways
+            let one_sided = thrown.is_none() && (REACH_ONE_SIDED.contains(&(c, f)) || mv.kind == "flash" || mv.kind == "breaker");
+            let ok = dd <= 0.15 && (dd >= -0.15 || one_sided);
             if !ok {
                 bad.push(format!("{f} {}: the volume ends {edge:.2} m, the art {art:.2} m", mv.name));
             }
