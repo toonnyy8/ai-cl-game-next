@@ -314,6 +314,12 @@ macro_rules! hook_table {
                     _ => false,
                 }
             }
+            /// A table holding only KEY's stub (the test of review focus 3 proves each site reaches its hook). Panics on a key no point has.
+            pub fn stubbed(key: &str) -> Hooks {
+                let mut h = Hooks::NONE;
+                assert!(h.set_stub(key), "no hook point {key}");
+                h
+            }
             /// A table holding only KEY, as a hook that answers the generic rule (KIT-HOOK's NIL branch written as a function; the
             /// test of review focus 3 runs each site with it and without). Panics on a key no point has.
             pub fn generic(key: &str) -> Hooks {

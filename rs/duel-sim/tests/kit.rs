@@ -157,8 +157,11 @@ fn hook_tables_cover_the_data() {
 /// Review Focus 3: a hook point a kit does not have runs the generic rule, exactly as KIT-HOOK's NIL does, and never reads as "not
 /// ported". For each of `Hooks::KEYS` its site runs twice on a Kenpachi / Ichigo pair: every table empty (`Hooks::NONE`), and every
 /// table holding only that key, as a hook that answers the generic rule (`Hooks::generic`: KIT-HOOK's NIL branch written as a
-/// function). The two runs give the same value and the same H and B lines, with `m.unported` None in both. (:threat and :hash have no
-/// site yet: PRACTICE's dummy, M5, and Task 4's H line.)
+/// function). The two runs give the same value and the same H and B lines, with `m.unported` None in both. A third run with only that
+/// key's `unported!` stub (`Hooks::stubbed`) proves the scenario reaches the hook (else the first two would match vacuously). The bind's
+/// five fixed points run with P1 binding (a `bind` hook in every table of the three runs). Not reached, by name: :threat and :hash have
+/// no site yet (PRACTICE's dummy, M5; Task 4's H line), and :siphon / :bind are read-only hooks whose stubs can't record (the first two
+/// runs still compare them).
 #[test]
 fn absent_hook_is_the_generic_rule() {
     use duel_sim::combat::{apply_hit, deal_damage, HitKeys, HwRef};
@@ -191,7 +194,11 @@ fn absent_hook_is_the_generic_rule() {
         let r = apply_hit(m, a, b, HwRef::Move(j1, 0), p[0], p[2], k);
         format!("{r:?} {:?} {}", m.gauges.get(b).unwrap().reishi, m.gauges.get(a).unwrap().fs)
     }
-    fn site(key: &str, h: &'static Hooks) -> String {
+    const BIND_POINTS: [&str; 5] = ["bind-damage", "bind-heal", "bind-step", "bind-resolve", "bind-snapshot"];
+    fn site(key: &str, h: Hooks) -> (String, Option<&'static str>) {
+        // (P1 binds while a bind point is checked: its hook is asked only inside a bind)
+        let h = if BIND_POINTS.contains(&key) { Hooks { bind: Some(|m, x| m.fighter.get(x).is_some_and(|f| f.side == 0)), ..h } } else { h };
+        let h: &'static Hooks = Box::leak(Box::new(h));
         let mut m = Match::new(d());
         m.picks = [Character::Kenpachi, Character::Ichigo];
         duel_sim::flow::spawn_pair(&mut m, true, true);
@@ -291,12 +298,15 @@ fn absent_hook_is_the_generic_rule() {
             "threat" | "hash" => String::new(),
             k => panic!("no generic-rule check for the hook key {k}"),
         };
-        assert_eq!(m.unported, None, "{key}");
-        format!("{v} | {} | {}", duel_sim::hashline::state_hash_line(&m), duel_sim::hashline::bits_line(&m))
+        (format!("{v} | {} | {}", duel_sim::hashline::state_hash_line(&m), duel_sim::hashline::bits_line(&m)), m.unported)
     }
     for &key in Hooks::KEYS {
-        let generic: &'static Hooks = Box::leak(Box::new(Hooks::generic(key)));
-        assert_eq!(site(key, &Hooks::NONE), site(key, generic), "{key}");
+        let (none, generic) = (site(key, Hooks::NONE), site(key, Hooks::generic(key)));
+        assert_eq!((none.1, generic.1), (None, None), "{key}");
+        assert_eq!(none.0, generic.0, "{key}");
+        if !["threat", "hash", "siphon", "bind"].contains(&key) {
+            assert!(site(key, Hooks::stubbed(key)).1.is_some(), "{key}: its scenario never reaches the hook");
+        }
     }
 }
 
