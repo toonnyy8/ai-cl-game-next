@@ -8,29 +8,29 @@ use crate::combat::{HwRef, Pending};
 use crate::components::{Cls, Hazard, HazardKind, HitWin, HzData, MoveId, Sym};
 use crate::ecs::Entity;
 use crate::fighter::{defender_state, kit_of, pos_of, yaw_of};
-use crate::kit::HzHooks;
+use crate::kit::{HzHooks, HzRef};
 use crate::kit::sp_move_p;
 use crate::math::{fwd_x, fwd_z};
 use crate::state::Match;
 use crate::time::STEP;
 
 /// The generic delayed hit's hook (DELAY-HIT, combat.rs): its :step only.
-const DELAY_HIT: HzHooks = HzHooks { step: Some(crate::combat::delay_hit_hook), touches: None };
+static DELAY_HIT: HzHooks = HzHooks { step: Some(crate::combat::delay_hit_hook), touches: None };
 
-/// The hazard hook named NAME: the generic DELAY-HIT-HOOK, else a registered kit's.
-// ponytail: a scan of a few names per hooked hazard and step (as the match on the name was); a slot in `Hazard` if the kits grow many
-pub fn hz_hook(name: &str) -> Option<HzHooks> {
+/// The hazard hook named NAME: the generic DELAY-HIT-HOOK, else a registered kit's (resolved once, when the hazard spawns).
+pub fn hz_hook(name: &str) -> Option<HzRef> {
     if name == "DELAY-HIT-HOOK" {
-        return Some(DELAY_HIT);
+        return Some(HzRef(&DELAY_HIT));
     }
-    crate::kit::REGISTRY.iter().find_map(|r| r.hz_hooks.iter().find(|(n, _)| *n == name)).map(|&(_, h)| h)
+    crate::kit::REGISTRY.iter().find_map(|r| r.hz_hooks.iter().find(|(n, _)| *n == name)).map(|(_, h)| HzRef(h))
 }
 
-/// HZ's hook, if it has one; an unresolved symbol records `unported!(its name)` and gives None (the caller then checks `m.unported`).
-fn hook_of(m: &mut Match, hz: Entity) -> Option<HzHooks> {
-    let name = m.hazard.get(hz)?.hook?.0;
-    match hz_hook(name) {
-        Some(k) => Some(k),
+/// HZ's hook, if it has one; one not ported records `unported!(its name)` and gives None (the caller then checks `m.unported`).
+fn hook_of(m: &mut Match, hz: Entity) -> Option<&'static HzHooks> {
+    let h = m.hazard.get(hz)?;
+    let name = h.hook?.0;
+    match h.hz {
+        Some(k) => Some(k.0),
         None => crate::unported!(m, name, None),
     }
 }
@@ -128,6 +128,7 @@ pub fn spawn_hazard(m: &mut Match, kind: HazardKind, owner: Entity, a: HzArgs) -
             hw: a.hw,
             src: a.src,
             hook: a.hook,
+            hz: a.hook.and_then(|s| hz_hook(s.0)),
             data: a.data,
             sp,
             sp_mv,

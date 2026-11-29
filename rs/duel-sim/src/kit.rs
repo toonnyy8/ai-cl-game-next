@@ -435,11 +435,28 @@ pub struct HzHooks {
     pub touches: Option<HzTouches>,
 }
 
-/// A kit's cinematics: its DEFCINE symbols (FROM-LISP), their step-mode sim events (SCRIPT) and draw-mode sim forms (DRAW, CINE-DRAW).
-/// SCRIPT / DRAW skip a cinematic that is not the kit's.
+/// A resolved hazard hook (`Hazard.hz`): the registry's entry; equal when it is the same entry.
+#[derive(Clone, Copy)]
+pub struct HzRef(pub &'static HzHooks);
+
+impl PartialEq for HzRef {
+    fn eq(&self, o: &HzRef) -> bool {
+        std::ptr::eq(self.0, o.0)
+    }
+}
+
+impl std::fmt::Debug for HzRef {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "HzRef({:p})", self.0)
+    }
+}
+
+/// A kit's cinematics: its DEFCINE symbols (FROM-LISP), each one's (symbol, `:len`, `:hold`) (INFO), their step-mode sim events
+/// (SCRIPT) and draw-mode sim forms (DRAW, CINE-DRAW). INFO answers None, SCRIPT / DRAW do nothing, for a cinematic not the kit's.
 #[derive(Clone, Copy)]
 pub struct Cines {
     pub from_lisp: fn(&str) -> Option<CineName>,
+    pub info: fn(CineName) -> Option<(&'static str, i64, i64)>,
     pub script: fn(CineName, i64, Entity, Entity, &mut Match),
     pub draw: fn(CineName, i64, Entity, Entity, &mut Match),
 }
@@ -490,10 +507,11 @@ pub fn check_hooks(kit: &Kit, h: &Hooks, reg: &Reg) -> Result<(), String> {
     }
 }
 
-/// KIT's hook table (CHARACTER's): his registered table for its form, checked against the data; for a character not registered, every
-/// sim key the data names set to its point's stub. An error names a key no point has or a mismatch (`check_hooks`).
-pub fn hooks_for(c: Character, kit: &Kit) -> Result<Hooks, String> {
-    if let Some(r) = reg_of(c) {
+/// KIT's hook table (CHARACTER's, None for a name `Character` lacks): his registered table for its form, checked against the data; for
+/// a character not registered, every sim key the data names set to its point's stub. An error names a key no point has or a mismatch
+/// (`check_hooks`).
+pub fn hooks_for(c: Option<Character>, kit: &Kit) -> Result<Hooks, String> {
+    if let Some(r) = c.and_then(reg_of) {
         let h = (r.hooks)(&kit.form);
         check_hooks(kit, &h, r)?;
         return Ok(h);
@@ -555,6 +573,7 @@ pub fn resolve_seg(sym: &'static str) -> SegCall {
 }
 
 /// A move's hook symbols, resolved at load (`KitTable.moves`, by move index).
+#[derive(Clone)]
 pub struct MoveHooks {
     /// MV-ON-FRAME: (frame, hook).
     pub on_frame: Vec<(i64, MoveCall)>,
@@ -580,7 +599,7 @@ pub fn move_hooks_of(mv: &'static Move) -> MoveHooks {
 }
 
 /// MV's resolved hooks (O(1): its index in the data).
-pub fn move_hooks(m: &Match, mv: &Move) -> &'static MoveHooks {
+pub fn move_hooks<'m>(m: &'m Match, mv: &Move) -> &'m MoveHooks {
     &m.kits.moves[crate::fighter::id_of(m, mv).0 as usize]
 }
 
@@ -604,7 +623,8 @@ pub fn window_touches_p(
 pub fn seg_gap(m: &mut Match, mv: &'static Move, att: Entity, tx: f32, tz: f32) -> Option<f32> {
     use crate::cl::{max_f32, min_f32};
     let mut best: Option<f32> = None;
-    for seg in move_hooks(m, mv).seg.iter().flatten() {
+    for i in 0..move_hooks(m, mv).seg.len() {
+        let Some(seg) = move_hooks(m, mv).seg[i] else { continue };
         let [ax, _, az, bx, _, bz, r] = seg.call(m, att)?;
         let (dx, dz) = (bx - ax, bz - az);
         let u = max_f32(0.0, min_f32(1.0, ((tx - ax) * dx + (tz - az) * dz) / max_f32(1e-8, dx * dx + dz * dz)));

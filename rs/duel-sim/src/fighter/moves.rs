@@ -15,7 +15,8 @@ use crate::rules::{
 
 /// Runs MVD's frame hooks of frame FR on E; false once one is unported.
 fn run_on_frame(m: &mut Match, e: Entity, mvd: &'static Move, fr: i64) -> bool {
-    for &(hf, hook) in &move_hooks(m, mvd).on_frame {
+    for i in 0..move_hooks(m, mvd).on_frame.len() {
+        let (hf, hook) = move_hooks(m, mvd).on_frame[i];
         if hf == fr && !hook.call(m, e) {
             return false;
         }

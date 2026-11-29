@@ -154,7 +154,7 @@ fn hit_system_lands_a_j1() {
     let d: &'static Data = Box::leak(Box::new(Data::embedded()));
     let mut m = Match::new(d);
     // (his base form's table emptied: a registered kit's data must match its table, so the swap is on the match's)
-    m.kits.row_mut(Character::Kenpachi, duel_sim::components::Form::Base).unwrap().hooks = &duel_sim::kit::Hooks::NONE;
+    std::sync::Arc::make_mut(&mut m.kits).row_mut(Character::Kenpachi, duel_sim::components::Form::Base).unwrap().hooks = duel_sim::kit::Hooks::NONE;
     m.picks = [Character::Kenpachi, Character::Kenpachi];
     duel_sim::flow::spawn_pair(&mut m, true, true);
     m.log_on = true;
@@ -202,7 +202,7 @@ fn destroyed_hazard_still_hits() {
     let d: &'static Data = Box::leak(Box::new(Data::embedded()));
     let mut m = Match::new(d);
     // (his base form's table emptied: a registered kit's data must match its table, so the swap is on the match's)
-    m.kits.row_mut(Character::Kenpachi, duel_sim::components::Form::Base).unwrap().hooks = &duel_sim::kit::Hooks::NONE;
+    std::sync::Arc::make_mut(&mut m.kits).row_mut(Character::Kenpachi, duel_sim::components::Form::Base).unwrap().hooks = duel_sim::kit::Hooks::NONE;
     m.picks = [Character::Kenpachi, Character::Kenpachi];
     duel_sim::flow::spawn_pair(&mut m, true, true);
     m.log_on = true;

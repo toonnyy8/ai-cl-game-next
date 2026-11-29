@@ -158,10 +158,12 @@ fn hook_tables_cover_the_data() {
 /// ported". For each of `Hooks::KEYS` its site runs twice on a Kenpachi / Ichigo pair: every table empty (`Hooks::NONE`), and every
 /// table holding only that key, as a hook that answers the generic rule (`Hooks::generic`: KIT-HOOK's NIL branch written as a
 /// function). The two runs give the same value and the same H and B lines, with `m.unported` None in both. A third run with only that
-/// key's `unported!` stub (`Hooks::stubbed`) proves the scenario reaches the hook (else the first two would match vacuously). The bind's
-/// five fixed points run with P1 binding (a `bind` hook in every table of the three runs). Not reached, by name: :threat and :hash have
-/// no site yet (PRACTICE's dummy, M5; Task 4's H line), and :siphon / :bind are read-only hooks whose stubs can't record (the first two
-/// runs still compare them).
+/// key's `unported!` stub (`Hooks::stubbed`) proves the scenario reaches the hook (else the first two would match vacuously). A key with
+/// two sites runs both: :min-reach COLLECT-MELEE's and the CPU's MV-MIN-REACH (KE-Z-J1's window given a 1.5 m dead zone, the opponent
+/// 1 m away), :ok KIT-COMMAND-OK-P's and REFUSED-CUE's, :command TRY-COMMAND's, ENDER-PUSH's and STRING-OPENER-P's (APPLY-HIT's
+/// opener pull). The bind's five fixed points run with P1 binding (a `bind` hook in every table of the three runs). Not reached, by
+/// name: :threat and :hash have no site yet (PRACTICE's dummy, M5; Task 4's H line), and :siphon / :bind are read-only hooks whose
+/// stubs can't record (the first two runs still compare them).
 #[test]
 fn absent_hook_is_the_generic_rule() {
     use duel_sim::combat::{apply_hit, deal_damage, HitKeys, HwRef};
@@ -173,7 +175,12 @@ fn absent_hook_is_the_generic_rule() {
     use duel_sim::state::Match;
     fn d() -> &'static Data {
         static D: std::sync::OnceLock<Data> = std::sync::OnceLock::new();
-        D.get_or_init(Data::embedded)
+        D.get_or_init(|| {
+            let mut d = Data::embedded();
+            let j1 = d.moves.iter_mut().find(|x| x.id == "kenpachi/base/ke-z-j1").expect("KE-Z-J1");
+            j1.hits[0].min = Some(1.5); // (a :min-reach dead zone for COLLECT-MELEE's site)
+            d
+        })
     }
     fn id(m: &Match, c: &str, f: &str, n: &str) -> MoveId {
         let k = &m.data.kits.kits[c][f];
@@ -198,14 +205,13 @@ fn absent_hook_is_the_generic_rule() {
     fn site(key: &str, h: Hooks) -> (String, Option<&'static str>) {
         // (P1 binds while a bind point is checked: its hook is asked only inside a bind)
         let h = if BIND_POINTS.contains(&key) { Hooks { bind: Some(|m, x| m.fighter.get(x).is_some_and(|f| f.side == 0)), ..h } } else { h };
-        let h: &'static Hooks = Box::leak(Box::new(h));
         let mut m = Match::new(d());
         m.picks = [Character::Kenpachi, Character::Ichigo];
         duel_sim::flow::spawn_pair(&mut m, true, true);
         let (a, b) = (m.p1, m.p2);
         for &c in Character::ALL {
             for &f in Form::ALL {
-                if let Some(r) = m.kits.row_mut(c, f) {
+                if let Some(r) = std::sync::Arc::make_mut(&mut m.kits).row_mut(c, f) {
                     r.hooks = h;
                 }
             }
@@ -231,9 +237,18 @@ fn absent_hook_is_the_generic_rule() {
                 put(&mut m, a, Character::Kenpachi, Form::Base, Some(j1), 0);
                 format!("{}", own_armor_p(&mut m, a, j1))
             }
-            "ok" => format!("{}", kit_command_ok_p(&mut m, a, "q", None)),
+            "ok" => {
+                let ok = kit_command_ok_p(&mut m, a, "q", None);
+                format!("{ok} {}", refused_cue(&mut m, a, Cmd::Q, duel_sim::components::Button::Quick))
+            }
             "p" => format!("{}", try_command(&mut m, a, Cmd::Awaken, None)),
-            "command" => format!("{} {:?}", try_kit_command(&mut m, a, "q", None), m.fighter.get(a).unwrap().mv),
+            "command" => {
+                let started = try_kit_command(&mut m, a, "q", None);
+                let mv0 = m.fighter.get(a).unwrap().mv;
+                let j1 = id(&m, "kenpachi", "base", "ke-z-j1");
+                ender_push(&mut m, a, b, j1);
+                format!("{started} {mv0:?} {}", hit(&mut m, a, b, DefState::Neutral))
+            }
             "link-ok" | "link-move" => {
                 let j1 = id(&m, "kenpachi", "base", "ke-z-j1");
                 let mvd = mv(&m, j1);
@@ -254,8 +269,15 @@ fn absent_hook_is_the_generic_rule() {
                 format!("{}", m.gauges.get(a).unwrap().fs)
             }
             "min-reach" => {
-                let w = d().moves.iter().find(|x| x.hits.first().is_some_and(|w| w.min.is_some())).expect("a :min-reach window");
-                format!("{}", duel_sim::cpu::core_ai::mv_min_reach(&mut m, w, Some(a)))
+                let j1 = id(&m, "kenpachi", "base", "ke-z-j1");
+                m.transform.get_mut(a).unwrap().pos = [0.0, 0.0, 0.0];
+                m.transform.get_mut(b).unwrap().pos = [1.0, 0.0, 0.0];
+                duel_sim::cine::face_each_other(&mut m, a, b, None);
+                put(&mut m, a, Character::Kenpachi, Form::Base, Some(j1), 9); // (its window [9, 12))
+                duel_sim::combat::collect_melee(&mut m, a);
+                let pending = m.pending.is_empty();
+                let w = mv(&m, j1);
+                format!("{pending} {}", duel_sim::cpu::core_ai::mv_min_reach(&mut m, w, Some(a)))
             }
             "as-pick" | "lv" => {
                 let j1 = id(&m, "kenpachi", "nozarashi", "ke-z-j1");
@@ -310,10 +332,11 @@ fn absent_hook_is_the_generic_rule() {
     }
 }
 
-/// No generic module names a kit: no `ken::` / `ichigo::` path in kit.rs (but its `REGISTRY` line), fighter/*, combat.rs, core_sim.rs,
-/// round.rs, hazards.rs, cine.rs, gauges.rs or flow.rs (comments aside). Allowed by name: cine.rs's two `CineName` variants that carry a
-/// kit's cinematic id (held in `Match.cine` as state.rs holds Ichigo's `Icc`; duel-look and debug.rs match them until Task 6).
-/// (Outside this list, also by name: state.rs's `Icc`, hashline.rs's ICS / clone fields, debug.rs.)
+/// No generic module names a kit: in kit.rs, fighter/*, combat.rs, core_sim.rs, round.rs, hazards.rs, cine.rs, gauges.rs and flow.rs
+/// (comments and `#[cfg(test)]` modules aside) no kit path (`ken::`, `ichigo::`, `hisagi::`, `yama…::`), no arm on a kit's cinematic
+/// variant (`CineName::Ken(` …), no `Character::<a fighter>` and no kit hook symbol in a string (`"HS-`, `"YAMA-`, `"KEN-`, `"ICHIGO-`,
+/// `"IC-`). The lines left are in ALLOWED, each with its reason; the list shrinks as the tasks land. (Outside these files, by name:
+/// state.rs's `Icc`, hashline.rs's ICS / clone fields, debug.rs.)
 #[test]
 fn no_kit_arm_in_generic_modules() {
     let files = [
@@ -331,20 +354,40 @@ fn no_kit_arm_in_generic_modules() {
         ("gauges.rs", include_str!("../src/gauges.rs")),
         ("flow.rs", include_str!("../src/flow.rs")),
     ];
-    const ALLOWED: [(&str, &str); 3] = [
+    const ALLOWED: [(&str, &str); 6] = [
+        // the registry: the one place that names the kits
         ("kit.rs", "pub const REGISTRY: &[&Reg] = &[&crate::ken::REG, &crate::ichigo::REG];"),
+        // CineName's declaration: a kit's cinematic id held in Match.cine (as state.rs holds Icc); duel-look and debug.rs match these
+        // variants until Task 6; every reader in cine.rs goes through Reg.cines
         ("cine.rs", "Ken(crate::ken::cine::KenCine),"),
         ("cine.rs", "Ichigo(crate::ichigo::cine::IcCine),"),
+        // the replay's stubbed mode (docs/bevy/M1_NOTES.md §3): the unregistered kits' :tick skipped by symbol; goes with their ports
+        ("flow.rs", "\"HS-TICK\" => true,"),
+        ("flow.rs", "\"YAMA-TICK\" => {"),
+        // Task 4: TIME-UP's BIND-RESOLVE! (flow.lisp 180) with Hisagi's bind; until then a match with him stops here
+        ("flow.rs", "if [m.p1, m.p2].iter().any(|&e| m.fighter.get(e).is_some_and(|f| f.character == Some(Character::Hisagi))) {"),
     ];
+    const KIT: [&str; 18] = [
+        "ken::", "ichigo::", "hisagi::", "yama::", "yamamoto::", "CineName::Ken", "CineName::Ichigo", "CineName::Hisagi",
+        "CineName::Yama", "Character::Hisagi", "Character::Kenpachi", "Character::Ichigo", "Character::Yamamoto", "\"HS-", "\"YAMA-",
+        "\"KEN-", "\"ICHIGO-", "\"IC-",
+    ];
+    let mut seen = Vec::new();
     for (name, src) in files {
         for (i, line) in src.lines().enumerate() {
+            if line.trim_start().starts_with("#[cfg(test)]") {
+                break; // (the file's test module)
+            }
             let code = line.split("//").next().unwrap();
-            if (code.contains("ken::") || code.contains("ichigo::")) && !ALLOWED.contains(&(name, line.trim())) {
-                panic!("{name}:{}: a kit path in a generic module: {}", i + 1, line.trim());
+            if KIT.iter().any(|k| code.contains(k)) {
+                assert!(ALLOWED.contains(&(name, line.trim())), "{name}:{}: a kit named in a generic module: {}", i + 1, line.trim());
+                seen.push((name, line.trim()));
             }
         }
     }
-    assert!(include_str!("../src/kit.rs").lines().any(|l| l.trim() == ALLOWED[0].1));
+    for a in ALLOWED {
+        assert!(seen.contains(&a), "a stale ALLOWED line: {a:?}");
+    }
 }
 
 #[test]

@@ -83,6 +83,11 @@ pub const REG: Reg = Reg {
     move_hooks: &MOVE_HOOKS,
     segs: &[],
     hz_hooks: &[],
-    cines: Cines { from_lisp: |s| cine::KenCine::from_lisp(s).map(CineName::Ken), script: cine_script, draw: cine_draw },
+    cines: Cines {
+        from_lisp: |s| cine::KenCine::from_lisp(s).map(CineName::Ken),
+        info: |c| if let CineName::Ken(k) = c { Some((k.lisp(), k.frames(), k.hold_frame())) } else { None },
+        script: cine_script,
+        draw: cine_draw,
+    },
     looks: &LOOKS,
 };

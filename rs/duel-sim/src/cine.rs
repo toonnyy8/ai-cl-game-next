@@ -14,19 +14,23 @@ pub enum CineName {
     Ko,
     SoulBreak,
     Time,
+    // (a registered kit's cinematic: its own id type; every reader goes through `kit::Reg.cines`)
     Ken(crate::ken::cine::KenCine),
     Ichigo(crate::ichigo::cine::IcCine),
 }
 
 impl CineName {
+    /// A kit cinematic's (symbol, `:len`, `:hold`), from its registration.
+    fn kit_info(self) -> (&'static str, i64, i64) {
+        crate::kit::REGISTRY.iter().find_map(|r| (r.cines.info)(self)).unwrap_or_else(|| panic!("{self:?}: no registered kit's cinematic"))
+    }
     pub fn frames(self) -> i64 {
         match self {
             CineName::Intro => 300,
             CineName::Ko => 150,
             CineName::SoulBreak => 96,
             CineName::Time => 120,
-            CineName::Ken(c) => c.frames(),
-            CineName::Ichigo(c) => c.frames(),
+            _ => self.kit_info().1,
         }
     }
     /// `:hold` (CINE-HOLD-FRAME: the debug freeze START-CINE takes while `*cine-hold*`).
@@ -36,8 +40,7 @@ impl CineName {
             CineName::Ko => 40,
             CineName::SoulBreak => 44,
             CineName::Time => 60,
-            CineName::Ken(c) => c.hold_frame(),
-            CineName::Ichigo(c) => c.hold_frame(),
+            _ => self.kit_info().2,
         }
     }
     /// The Lisp symbol (CINE-BEGIN's log line).
@@ -47,8 +50,7 @@ impl CineName {
             CineName::Ko => "KO-CINE",
             CineName::SoulBreak => "SOUL-BREAK-CINE",
             CineName::Time => "TIME-CINE",
-            CineName::Ken(c) => c.lisp(),
-            CineName::Ichigo(c) => c.lisp(),
+            _ => self.kit_info().0,
         }
     }
     /// The cinematic of symbol S, if ported (the generic Soul Break's, a registered kit's).
@@ -195,7 +197,7 @@ pub fn script(name: CineName, cf: i64, a: Entity, v: Entity, m: &mut Match) {
         }
         // look: the caption, the negative frame, the shot (`CineLook::forms`)
         CineName::Time => {}
-        CineName::Ken(_) | CineName::Ichigo(_) => {
+        _ => {
             for r in crate::kit::REGISTRY {
                 (r.cines.script)(name, cf, a, v, m); // (each kit's skips the others')
             }

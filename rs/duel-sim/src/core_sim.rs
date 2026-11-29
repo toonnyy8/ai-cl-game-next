@@ -194,7 +194,7 @@ pub fn core_as_start(m: &mut Match, e: Entity) -> bool {
     let n = core_next_as(m, e);
     let pick = match hooks_of(m, e).as_pick {
         Some(h) => {
-            let pick = h(m, e, n); // (Hisagi's may also answer :TAKEN: his task widens the answer)
+            let pick = h(m, e, n); // (CORE-AS-START!'s :TAKEN answer is not in the type: no kit's :as-pick gives it)
             if m.unported.is_some() {
                 return false;
             }

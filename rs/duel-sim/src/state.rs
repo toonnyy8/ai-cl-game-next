@@ -88,7 +88,7 @@ pub struct Match {
     pub data: &'static Data,
     /// `data`'s kits by (character, form), their hook tables and every move's hooks, resolved and checked at load (not a Lisp
     /// special: an index of the data for `kit_of` / `hurt_r` / `hooks_of` / `kit::move_hooks`).
-    pub kits: crate::fighter::KitTable,
+    pub kits: std::sync::Arc<crate::fighter::KitTable>,
     /// body.lisp `*mirror-rim*` (`Data::mirror_rim`), read and checked once at load: a mirror match P2's model rim (PARRY-WATCH).
     pub mirror_rim: [f32; 3],
     /// `*pending*`: hits collected this step, applied together (combat.rs).
@@ -280,7 +280,7 @@ impl Match {
             gate_seeds: 20,
             knobs: std::sync::Arc::new(Knobs::from(data).expect("knobs")),
             data,
-            kits: crate::fighter::KitTable::new(data),
+            kits: std::sync::Arc::new(crate::fighter::KitTable::new(data)),
             mirror_rim: data.mirror_rim(),
             pending: Default::default(),
             kikons: Default::default(),
