@@ -100,8 +100,8 @@ pub fn yama_debug(m: &mut Match, s: &mut Search, c: i64) {
             let l = format!("duel yamamoto switch t {} open {open} form {}", m.match_tick, fighter(m, p1).form);
             m.log.push(l); // log-msg
         }
-        87448 | 87449 => unp(m), // (looks: the consing lines: Tasks 6-7)
-        87480 | 87481 => m.look(LookEvent::KitProbe { who: Character::Yamamoto, code: c }), // (looks: the top-down camera, the footprints)
+        // (looks: the consing probes and their lines, the top-down camera, the footprints)
+        87448 | 87449 | 87480 | 87481 => m.look(LookEvent::KitProbe { who: Character::Yamamoto, code: c }),
         87500..=87600 => m.gauges.get_mut(p1).expect("gauges").meter = (c - 87500) as f32,
         87701..=87799 => m.gauges.get_mut(p1).expect("gauges").reishi = (c - 87700).into(),
         87801..=87899 => {

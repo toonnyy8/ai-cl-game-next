@@ -1904,6 +1904,22 @@ impl<'d> Scene<'d> {
         }
     }
 
+    /// One of his Kikon cinematics' looks at frame CF with P1 as the actor and P2 as the victim, into OUT (debug 87448 / 87449's rows:
+    /// draw/yama/probe.rs).
+    pub(crate) fn yama_probe_look(&mut self, m: &Match, k: YaCine, cf: i64, out: &mut FrameOut) {
+        let (a, v) = (m.p1, m.p2);
+        let y = &mut self.ya(out);
+        match k {
+            YaCine::Higashi => higashi_look(y, line(m, a, v), cf),
+            YaCine::Nishi => nishi_look(y, m, a, v, cf),
+            YaCine::Minami => minami_look(y, m, a, v, cf),
+            YaCine::Shiranui => shiranui_look(y, m, a, v, cf),
+            YaCine::Ennetsu => ennetsu_look(y, m, a, v, cf),
+            YaCine::Nadegiri => nadegiri_look(y, m, a, v, cf),
+            YaCine::Tenchi | YaCine::Bankai => unreachable!("no probe row runs {k:?}"),
+        }
+    }
+
     /// Yamamoto's scripts' draw-mode look forms (their DURINGs, in script order) at frame CF, into OUT; DT is CINE-DT.
     pub(crate) fn yama_during(&mut self, m: &Match, k: YaCine, cf: i64, a: Entity, v: Entity, out: &mut FrameOut, dt: f32) {
         match k {
