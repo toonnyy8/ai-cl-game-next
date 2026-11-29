@@ -81,9 +81,28 @@ Not run: blocked by the other lanes, as planned.
 - The replay needs Yamamoto's sim (Task 2: YAMA-TICK; Task 3: the Bankai's marks for `deck-87446` and hud-ya's Bankai
   frames), and every Yamamoto frame stops at the YAMA-DRAW `look_unported` gate (Task 6). M4a ran its HUD check with a local,
   uncommitted patch to `duel-tools draw` ignoring the look's `look_unported` (M4A_NOTES §6.3); the same applies here.
-- So the heat strip (`Hud::heat`) is proven by no key yet. The check, after Tasks 1-3 (and Task 6's gate lift, or the local patch):
+- So the full scenes are not replayed yet (the strip alone is keyed: below). The check, after Tasks 1-3 (and Task 6's gate lift, or the local patch):
   `duel-tools draw --check $ORACLE/draw/hud-ya --arrays hb,hk` and the same on `deck-87030`, `deck-87446`; a mutation (the strip's
   tick colour, the bar's fill) should move `hb`.
+
+**Fix round 1 (the review's Important 2): the strip against the key without the sim.** `rs/duel-look/tests/heat.rs`
+`heat_strip_matches_key` draws `Hud::kit` alone (made `pub` for it) at P1's desktop plate lane, and requires the records to be a
+contiguous run of `hud-ya`'s keyed `hb`, within the tolerance.
+- The lane: LHUD-PLATE's top, name row, bar and souls' row at 1280 x 720, dpr 1.
+- The paint state the plate leaves before the strip: PAINT-RESET, then LHUD-BAR's stripes switched off. PAINT-PATTERN-OFF! keeps their
+  width and origin, which every later vertex carries in its unused pattern lanes: the first try differed only there.
+- The frame's heat, the drain's floor and the UI clock are searched, and the heats the scene sets are asserted. Each frame matched:
+  | frame | kind | heat | floats | tier |
+  |---|---|---|---|---|
+  | 115 | 4 | 0 | 960 | the empty bar |
+  | 175 / 235 / 295 | 4 | 30 / 60 / 99 | 1,152 | a partial fill and the ticks |
+  | 300 | 4 | 100 | 1,152 | the full bar pulsing white (clock 301 frames) |
+  | 305 / 325 | 5 | 100 | 1,248 | 爆炎 white-hot, full |
+  | 330 / 355 | 5 | 99 / 95 | 1,248 | 爆炎 draining, -2%/s |
+- Then each strip draws again with 0 heap allocations (a counting allocator, the test alone in its binary).
+- Two mutations fail it: the ticks' colour (frame 115) and 爆炎's mix 0.5 + 0.4k (frame 305).
+- **Still unkeyed:** the drain's floor (MIN 1 pulsing: the scene never holds the Reishi at 1) and the mirrored strip (P2, or the phone
+  deck's left hand). They wait for the full replay of `hud-ya` / `deck-87030` / `deck-87446` above.
 
 ### 5.5 The startup heap (M4b-R2)
 

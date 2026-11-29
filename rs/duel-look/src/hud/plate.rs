@@ -491,7 +491,7 @@ impl<'d> Hud<'d> {
 
     /// port: LHUD-KIT — Kenpachi's kit strip from X0 (MIR: the right) centred on CY: KAIHO (解, three pips, L n / MAX) or UDE (腕, four
     /// claw pips); Yamamoto's heat (kinds 4 / 5: LHUD-HEAT).
-    pub(crate) fn kit(&mut self, out: &mut FrameOut, side: usize, mir: bool, x0: f32, cy: f32, u: f32) {
+    pub fn kit(&mut self, out: &mut FrameOut, side: usize, mir: bool, x0: f32, cy: f32, u: f32) {
         let kind = self.sides[side].kind;
         if kind == 4 || kind == 5 {
             return self.heat(out, side, mir, x0, cy, u);

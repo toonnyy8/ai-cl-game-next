@@ -14,6 +14,7 @@ const BK_TAGS: [&str; 8] = ["", "MARK 1", "MARK 2", "MARK 12", "MARK 3", "MARK 1
 /// port: yama.lisp YAMA-BK-TAG over the marks held (None: the fighter has no YSS yet) — the tag, else "" (NIL: no fall-through to the
 /// meter's name in WEBHUD-TAG).
 pub fn bk_tag_of(marks: Option<i64>) -> &'static str {
+    // (marks outside 0-7 panic, as the Lisp's SVREF errs: YAMA-MARK! sets only bits 1 / 2 / 4)
     marks.map_or("", |n| BK_TAGS[n as usize])
 }
 
