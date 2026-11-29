@@ -65,7 +65,7 @@ pub fn ya_dead(c: &mut Ctx, fl: &mut FighterLooks, clip: &Clip, frame: i64, at: 
 
 /// port: yama-look.lisp %YA-CRACK-STAR — the ground broken round a disc of radius R: an INK ring with an EMBER hairline (PULSE), six
 /// radial INK cracks with ember cores.
-fn crack_star(c: &mut Ctx, x: f32, z: f32, r: f32, k: f32, pulse: f32, seed: f32) {
+pub(crate) fn crack_star(c: &mut Ctx, x: f32, z: f32, r: f32, k: f32, pulse: f32, seed: f32) {
     tring(c, x, 0.0, z, r, 0.08, PAL_INK, k, seed + 1.0, 32);
     tring(c, x, 0.006, z, 0.94 * r, 0.022, PAL_EMBER, k * pulse, seed + 2.0, 32);
     for i in 0..6 {
@@ -344,7 +344,7 @@ fn cone_draw(c: &mut Ctx, a: &Cone) {
 }
 
 /// port: yama-look.lisp %YA-TOWER-ASH — ash shed off the crumbling band of a heap.
-fn tower_ash(c: &mut Ctx, bx: f32, bz: f32, h: f32, r0: f32, crum: f32, rdt: f32) {
+pub(crate) fn tower_ash(c: &mut Ctx, bx: f32, bz: f32, h: f32, r0: f32, crum: f32, rdt: f32) {
     let yc = h * (1.0 - 1.15 * crum);
     let c = &mut c.em();
     let n = n_of(c, 90.0 * crum, rdt);
@@ -779,7 +779,7 @@ fn flare(c: &mut Ctx, x: f32, z: f32, u: f32, k: f32, seed: f32) {
 }
 
 /// %YA-TENT: 東's tear's rhombus profile at C (0 at both ends, 1 at the middle).
-fn tent(c: f32) -> f32 {
+pub(crate) fn tent(c: f32) -> f32 {
     f_max(0.0, 1.0 - f_abs(2.0 * c - 1.0))
 }
 

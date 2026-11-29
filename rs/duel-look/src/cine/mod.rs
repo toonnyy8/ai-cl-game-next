@@ -7,6 +7,7 @@ pub mod hisagi;
 pub mod hisagi_stills;
 pub mod ichigo;
 pub mod ken;
+pub mod yama;
 
 use crate::canvas::Bcap;
 use crate::draw::FrameOut;
