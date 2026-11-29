@@ -138,13 +138,14 @@ fn art_lisp_reach_matches_the_art() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
-/// art.lisp line 413: J short, K long — every K link reaches at least 0.5 m further than any J link at the same position (reach
-/// + slide); the Kenpachi / Ichigo forms (Kenpachi's are all exempt, so Ichigo's two; Hisagi's base form is M4).
+/// art.lisp line 413: J short, K long — every K link reaches at least 0.5 m further than any J link at the same position (its
+/// reach plus its slide); over *FORMS* but Kenpachi's base / Shikai and the trace forms, the Bankai forms (Kenpachi's two, Hisagi's
+/// two: no K) computed, never checked: Ichigo's two forms and Hisagi's base.
 #[test]
 fn art_lisp_j_short_k_long() {
     let d = Data::embedded();
     let mut checked = 0;
-    for (c, f) in FORMS.iter().filter(|(c, f)| *c != "hisagi" && !(*c == "kenpachi" && (*f == "base" || *f == "nozarashi"))) {
+    for (c, f) in FORMS.iter().filter(|(c, f)| !(*c == "kenpachi" && (*f == "base" || *f == "nozarashi"))) {
         let k = kit(&d, c, f);
         if trace_form_p(&d, k) {
             continue;
@@ -152,7 +153,7 @@ fn art_lisp_j_short_k_long() {
         let lm = link_moves(&d, k);
         for n in 1..=3 {
             let at = |kind: &'static str| lm.iter().filter(move |(m, l)| *l == n && m.kind == kind).map(|(m, _)| m.reach + m.slide);
-            if *c == "kenpachi" && (*f == "bankai" || *f == "bankai-2") {
+            if matches!((*c, *f), ("kenpachi", "bankai") | ("kenpachi", "bankai-2") | ("hisagi", "bankai") | ("hisagi", "bankai-bind")) {
                 continue; // (no K: the Lisp computes, never checks)
             }
             let j = at("quick").reduce(f32::max).unwrap_or_else(|| panic!("{f} link {n}: no J (the Lisp's MAXIMIZE would be NIL)"));
@@ -161,7 +162,7 @@ fn art_lisp_j_short_k_long() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 6);
+    assert_eq!(checked, 9);
 }
 
 /// triangle.lisp lines 120, 121, 122, 124: FIGHTER-STANCE-CLIP by SP pointer; with no :stances, the kit's :stance.

@@ -29,7 +29,7 @@ pub fn siphon_of(m: &Match, e: Entity) -> Option<Entity> {
 }
 
 /// port: BIND-OF: the binder while E is in a bind (E himself or his opponent X: X's form's :bind hook (x) is true while X binds), else
-/// NIL. (No live kit has one: Hisagi's bind mode registers it.)
+/// NIL. (No live kit registers `:bind`: Hisagi's bind is his own HSS state.)
 pub fn bind_of(m: &Match, e: Entity) -> Option<Entity> {
     let binds = |x: Entity| m.ents.alive(x) && hooks_of(m, x).bind.is_some_and(|h| h(m, x));
     let o = opp_of(m, e);

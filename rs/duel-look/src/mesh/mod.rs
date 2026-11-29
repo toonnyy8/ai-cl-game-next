@@ -1,4 +1,4 @@
-//! The meshes: every Kenpachi / Ichigo / stage mesh the frozen build makes at startup, built in pure Rust into the ids of the
+//! The meshes: every Kenpachi / Ichigo / Hisagi / stage mesh the frozen build makes at startup, built in pure Rust into the ids of the
 //! frozen image's own mesh registry (duel-data tables.json `mesh_ids`), so a draw record's mesh id is the Lisp's.
 //! - `meshgen` (the brief's `gen.rs`: `gen` is a reserved word in edition 2024): engine/lisp/meshgen.lisp (the builder, its primitives, the ink hull);
 //! - `body`: the bodies' parts, tagged parts, glows and hulls (engine/lisp/body.lisp BUILD-PARTS over bodies.json's spec);
@@ -6,7 +6,7 @@
 //!   as BUILD-WEAPON does), plus their hulls (duel/lisp/body.lisp BUILD-WEAPON);
 //! - the ink shadow (body.lisp BODIES-INIT) and `stage` (stage.lisp STAGE-INIT).
 //!
-//! Hisagi's and Yamamoto's bodies and weapons and the skeleton stay empty: M4 (M3A_NOTES §3).
+//! Yamamoto's bodies and weapons and the skeleton stay empty: M4b (M3A_NOTES §3; Hisagi's built in M4a Task 6, `PORTED`).
 pub mod body;
 pub mod meshgen;
 pub mod stage;

@@ -960,8 +960,15 @@ file, with what else names or runs each (test names found by grep, not traced):
   `hisagi_hk_style`, `hkk_step` (HISAGI-HK-STYLE: `:t0-kh-hisagi`'s arms do not name it), `hisagi_own.rs` `hb_ich`; host test: none.
   The style structs' `default` (5: `hisagi_hk.rs`, `hisagi_ih.rs`, `hisagi_own.rs`, `hisagi_range.rs` ×2) are trait impls the
   encoders never call.
-- **Shikai mechanics no live row reaches** (so no live match throws the sickle through `throw_out` / `sickle_in`; the cause not
-  traced): the windmill and the leap (`hooks.rs` `kaza_start`, `kaza_tick`,
+- **Shikai mechanics no live row reaches** (so no live match throws the sickle through `throw_out` / `sickle_in`). The cause (the
+  final review's M5, checked against hisagi.lisp and moves.json): HS-THROW-OUT, HS-SICKLE-IN, the windmill's HS-KAZA-START / -UP /
+  -TICK, HS-LEAP-TICK and HS-CHAIN-SEG are named only by moves of the old K / L / SP1 commands: `hs-kaza` / `hs-kaza-j` (L, L after a
+  J), `hs-raiden` (SP1), `hs-j2k` / `hs-j3k` (J after a K) and the `var/moves/` entries `hs-k2s`, `hs-k3h`, `hs-modoshi`, which no kit's
+  move list holds. The core system binds no device to K / L (control.lisp: `:flash nil :sig nil`) and no core route, segment SA or
+  Kikon strike of his three forms names one of them, so they are dormant in play. At most the debug scenes that force `:f` / `:sig`,
+  latch a command or set the sickle out reach them (83002-83004, 83007-83009, 83019; with the sickle out, HS-COMMAND turns K into
+  MODOSHI): no Lisp form outside the stills' tables names `hs-k2s` or `hs-k3h`, so the throw's OUT and HODOKI may be reached by none.
+  The functions: the windmill and the leap (`hooks.rs` `kaza_start`, `kaza_tick`,
   `kaza_k_free_p`, `leap_tick`; `state.rs` `kaza_release_p`, `leap_speed`), the throw's helpers `throw_out`, `sickle_in`, `cur_name`,
   `tick_brain`, `scaled` (hooks.rs), `out_next`, `charge_next`, `charge_scale`, `scaled_tip` (state.rs), `chain.rs` `chain_seg`,
   `foe_seg`, `hand_dist`. Named in `tests/hisagi.rs` (by a grep of the names, not traced call by call; its Shikai tests are
@@ -1026,7 +1033,7 @@ Each item of M1_NOTES §10 "M4" and its M4 minors, M2_NOTES §12 "Carries to M4"
 | the kit `:hash` hook and HSS / YSS in `hashline.rs` | HSS done (Task 4, HS-HASH through the `:hash` hook); YSS M4b |
 | `kit::find_move` returns the kit's copy; 7 Yamamoto names have a `var/` entry first | the registry rule done (Task 3: one pass, `var/moves/` first, else the kit's own entry); the 7 Yamamoto names are checked with his moves in M4b |
 | `E core-start`'s lower-case lookup for their moves | moot for Hisagi: no trace starts one of his moves through `core-start` (the Hisagi trials do not); trial-yamamoto-bankai does: M4b |
-| SIPHON-OF / BIND-OF no-ops until their hook keys exist | done: `gauges::siphon_of` / `bind_of` read the `:siphon` / `:bind` hooks (Task 2); his bind mode registers `:bind` (Task 4); no live kit has `:siphon` |
+| SIPHON-OF / BIND-OF no-ops until their hook keys exist | done: `gauges::siphon_of` / `bind_of` read the `:siphon` / `:bind` hooks (Task 2); no live kit registers `:bind` (his bind is his own HSS state: BIND-OF is NIL for every live kit, as the Lisp's "no :bind hook since §17's bookkeeping went") or `:siphon` |
 | PULL-OPP-TO moves to fighter | done (`fighter::pull_opp_to`; Ichigo's hooks re-export it, Hisagi's Bankai calls it) |
 | `trial-sp-costs` and `trial-sp-kits-*` join the gate | done: Task 4 (the default 47) |
 | M4 minors: `cd[0]` / `Some(2)` hard-coded, `refused_cue`'s `"q"` | done: Task 2 (`kit_command_index`, `KIT_COMMANDS[i]`) |
@@ -1036,12 +1043,13 @@ Each item of M1_NOTES §10 "M4" and its M4 minors, M2_NOTES §12 "Carries to M4"
 | `kit.rs` takes `&mut Match` only for Hisagi's `:seg-fn` | done: Task 2 / 3 (the `:seg-fn` resolves through `Reg.segs`) |
 | `Params` f32 keys holding integer tokens: audit each key when its reader is ported (M1 T3; also M4) | Hisagi: his 151 `*hs-*` and 9 `*hr-*` knobs are typed fields read from the data (constraints), and every row he plays is byte-identical; no separate audit was written: carried to M4b with Yamamoto's readers |
 
-**PORTED.md's other entries owed to Hisagi (M4):** art.lisp 99 / 100 over his forms: done (Task 6: `art_lisp_reach_matches_the_art`
-takes his three forms), PORTED.md's row still says M4 (stale); art.lisp 413 (`art_lisp_j_short_k_long`): still skips him (art.rs:146),
-carried to M4b; core.lisp 203 (his Bankai's `:unscaled` is HS-TIP-NOW-P): his kit row binds it (`hisagi/mod.rs` `unscaled:
-Some(bankai::tip_now_p)`) and `hook_tables_cover_the_data` requires every data hook key bound, but the check itself is not ported;
-core.lisp 86 / 137 / 658 (his forms), 199 (his clause) and triangle.lisp 183 / 194 (his forms): `tests/kit.rs`' loops still walk
-Kenpachi's and Ichigo's kits only: not extended in M4a, carried to M4b (with Yamamoto's forms). His rows replay bit for bit meanwhile.
+**PORTED.md's other entries owed to Hisagi (M4):** all done. art.lisp 99 / 100 over his forms: Task 6 (`art_lisp_reach_matches_the_art`
+takes his three forms). The final review's fix pass (I1): art.lisp 413 (`art_lisp_j_short_k_long` checks his base form, 9 links in
+all; his two Bankai forms computed, never checked, as the Lisp); core.lisp 203 (`tests/kit.rs` `unscaled_only_hisagi_bankai`: the data
+names HS-TIP-NOW-P, his Bankai row binds `bankai::tip_now_p`, no other kit has the hook); core.lisp 86 / 137 / 259 / 260 / 658 and
+systems.lisp 33 over his three forms (`tests/kit.rs`' `live` walks *FORMS*: Kenpachi, Ichigo, Hisagi; Yamamoto's M4b), 199's Hisagi
+clause, triangle.lisp 194 over his three forms (its list); triangle.lisp 183's list names Ichigo's forms only, as the Lisp. Each holds
+for him as in the Lisp; none needed an exemption.
 
 **M2_NOTES §12, carries to M4:** Hisagi's CPU done (Task 5: five styles, `cpu-hisagi-*` / `cpu-ih-*` / `cpu-hk-*`); Yamamoto's M4b.
 CAI-NEUTRAL's finish without E and STRAT-FEATS' `:q`: done (Task 5, `core_ai::cpu_q_move` at the Lisp's with-E sites). CAI-DSWITCH:
@@ -1083,6 +1091,9 @@ it; no key file holds it). Tidied here: shikai.rs:223, `geo()`'s note, cl.rs / �
 
 ### 12.5 The gates (Step 4; the final tree 8d0cd769, release dist `dist/rs-m4a-release`)
 
+The final review's fix pass (bevy-m4a-fix) reran the cargo test, clippy and `replay-gate.sh --live` rows at 0cbf0aea (and the
+cargo test row after its last test edit); its rebuilt dist and that dist's page-smoke run are in §12.6. The other rows are Task 12's.
+
 | gate | expected | result |
 |---|---|---|
 | `cargo clippy --workspace --all-targets` (also `--release`; duel-app / -look / -sim / -data on wasm32 with build-web.sh's RUSTFLAGS) | 0 warnings | 0 / 0 / 0 |
@@ -1092,7 +1103,7 @@ it; no key file holds it). Tidied here: shikai.rs:223, `geo()`'s note, cl.rs / �
 | `tools/port/replay-gate.sh --wasm` / `--wasm --live` | 47 OK / 48 OK | 47 OK / 48 OK |
 | `duel-tools cvc --check $ORACLE/cvc-tag.txt` | 88 lines equal | 88 lines equal |
 | `duel-tools cvc --pairs kh,hk,hi,ih,hh --check $ORACLE/cvc-tag-h.txt` | Task 1's 193 lines | 193 lines equal |
-| `ORACLE=… cargo test --release --workspace` | 0 failed; 365 + the new; 3 ignored | **429 passed, 0 failed, 3 ignored** (M3b's 365 + 64 M4a tests) |
+| `ORACLE=… cargo test --release --workspace` | 0 failed; 365 + the new; 3 ignored | **435 passed, 0 failed, 3 ignored** (M3b's 365 + 70 M4a tests: 429 at Task 12's close, 434 after Task 12b's five, 435 after the final review's fix pass, its one new test `unscaled_only_hisagi_bankai`) |
 | `tests/duel-rules/hisagi.lisp`'s 214 checks | ported, or in PORTED.md with a reason | **213 ported since Task 12b (below); at Task 12's close 193 ported; 21 in PORTED.md, of which 1 with a reason (400: `fboundp` of removed functions) and 20 named as owed by Tasks 7 / 6 (18 looks: 786-930, the drawn reaches, lashes, waves, let-outs, grips, reels; 2 HUD: 1007, 1110) that those tasks did not port.** Their reasons are stale: not ported, and not written up (checked over all of `rs/`, in-source `#[cfg(test)]` modules included: the
 nearest are `hud/hisagi.rs` `tags_and_deck_follow_his_state`, HS-HUD-TAG's strings but not LHUD-TAG-KIN / LHUD-SEALS, and
 `draw/hisagi/mod.rs` `clip_keyed_tables_resolve`, his tables' keys but not the lash masks, reaches, reels or grips). The looks they
@@ -1109,25 +1120,28 @@ window's `*hs-strike-reach*`), `hisagi_lisp_bind_clips` (836, 839, 846, 851, 866
 bind's clips on their frames, the reels, wraps, grips, sweeps and chain strikes) and `hisagi_lisp_k_string_clips` (923, 930: K1 NAGI on
 its x1.0 / x1.6 arc, K2 / K2J / K3 / AS1 on the victim's path); `rs/duel-look/src/hud/hisagi.rs` `hisagi_lisp_bunshin_labels` (1007),
 `hisagi_lisp_lhud_tag_kin` (1110). Like the Lisp, they read hisagi-art.lisp's raw tables (off tuning.json) and the test's own LASH-END
-(ported), no FK. The only non-test change: draw/ichigo.rs `BUNSHIN` `pub(crate)`.
+(ported), no FK. The only non-test change: draw/ichigo.rs `BUNSHIN` `pub(crate)`. Tests after it: 434 passed, 0 failed, 3 ignored.
 
 Counts that differ from the plan: page-smoke has 15 rows (row 14 the scrolled-out canvas, M4a-R11; row 15 the hidden-page latch, Task
 10's fix round), not 14; the startup-heap gate is 113.3 MB (M4a-R2); the HARD search is keyed (R7 flipped), not carried.
 
 ### 12.6 The release dist (Step 5; not published: the lead publishes the Artifact)
 
-`tools/port/build-web.sh duel-app dist/rs-m4a-release release` on 8d0cd769 (bevy-m4a 48692d56 with Task 12's tidy commit; the tidy
-changed comments only, so a dist from 11ece549 would differ only in what a comment line moves: panic locations). `index.gzip.wasm` is
-10,588,389 B (under the Artifact's 15 MB) and decompresses to `index.wasm` byte for byte (39,902,941 B; not published). sw.js's
-`FILES` names index.gzip.wasm and not index.wasm (M3B_NOTES §8's ruling). The files the Artifact publishes:
+`tools/port/build-web.sh duel-app dist/rs-m4a-release release` on 0cbf0aea (the final review's fix pass, bevy-m4a-fix: its code
+commit; the docs commit after it changes no built file). It replaces Task 12's dist from 8d0cd769, which predated Task 12b's
+`BUNSHIN` visibility change and the fix pass's `Params::parse` (the review's M3). `index.gzip.wasm` is 10,587,427 B (under the
+Artifact's 15 MB) and decompresses to `index.wasm` byte for byte (39,903,559 B; not published). sw.js's `FILES` names
+index.gzip.wasm and not index.wasm (M3B_NOTES §8's ruling). `tools/port/page-smoke.sh dist/rs-m4a-release` on it: 15/15 at load
+4.7, startup heap 105.4-109.7 MB (under 113.3). The `stills.py --twice` run of §12.5 belongs to 11ece549's dist and was not rerun
+here. The files the Artifact publishes:
 
 | file | bytes | sha256 |
 |---|---|---|
 | index.html | 13,322 | `3f4dc53869bc0e464a4633c2b24b9d50d139709d8d36fe7a05960b9aecf395e8` |
 | index.js | 114,483 | `fb22f680c1bd36fcf503ff726e17df96ceffef974b3ef7c038a574c670d60dc6` |
-| index.gzip.wasm | 10,588,389 | `360481d28418e09b891b27046d95e9de4b6a51a6f1b38dda12d0d97abb08823f` |
+| index.gzip.wasm | 10,587,427 | `7c45bf01057e4b8cd9100bd60070c1c1d01809be1304a60a1d2f9769ffcf2f9e` |
 | pwa.js | 9,715 | `45bd19341866be4d8a5b0bf9ab29e7130b72d0d5fe5b67c99117e5cf66baa7ce` |
-| sw.js | 1,888 | `a68fa295ab85ca0cbb7583d6363a29ee484ad9c6dfbe2d67c9a555e10c9f30ec` |
+| sw.js | 1,888 | `b8aa84159795d311c3483dba8fdbd0ca4aa1cb4ff90bdfee0b08372a4614a22c` |
 | manifest.webmanifest | 584 | `fd1ac6e20cd7ce95f71fde3643e7c030a4a986e2e9396da97b3298d50b395b97` |
 | apple-touch-icon.png | 15,112 | `01977fb64663b2a5b3fef847aa997d4669af9370d8113f7f10f6c1adfec53951` |
 | icon-192.png | 17,704 | `350d602b8bcb3424b2ff512531323e87ddf64f6322cc8164631a5f087aec3c03` |
