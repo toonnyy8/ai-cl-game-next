@@ -655,7 +655,8 @@ fn find_kit_lookup() {
 }
 
 /// triangle.lisp 255 (Task 12): an AS writes its pointer unless the kit's :as-writes says none, and no :no-kikon segment, but in the
-/// listed forms; over the Kenpachi and Ichigo kits (Hisagi's Bankai / Yamamoto's: M4). CORE-MOVE-NAMES: :also, every route's
+/// listed forms (Hisagi's two Bankai forms, Kenpachi's Bankai, Nozarashi's burst AS); over the Kenpachi, Ichigo and Hisagi kits
+/// (Yamamoto's Bankai, the Lisp's other exemption: M4b). CORE-MOVE-NAMES: :also, every route's
 /// segments with their :kikon-strike moves, the segments' SAs, the SA.
 #[test]
 fn as_writes_and_no_kikon() {
@@ -675,9 +676,10 @@ fn as_writes_and_no_kikon() {
         v
     };
     let no_kikon = |k: &Kit| -> Vec<String> { names(k).into_iter().filter(|n| find_move(&d, n).unwrap().params.no_kikon).collect() };
-    for (c, forms) in [("kenpachi", &d.kits.kits["kenpachi"]), ("ichigo", &d.kits.kits["ichigo"])] {
-        for (f, k) in forms {
-            let ok = (c == "kenpachi" && (f == "bankai" || f == "bankai-2"))
+    for c in ["kenpachi", "ichigo", "hisagi"] {
+        for (f, k) in &d.kits.kits[c] {
+            let ok = (c == "hisagi" && (f == "bankai" || f == "bankai-bind"))
+                || (c == "kenpachi" && (f == "bankai" || f == "bankai-2"))
                 || (c == "kenpachi" && f == "nozarashi" && k.core.as_writes.is_none() && no_kikon(k) == ["ke-s-bankai"])
                 || (k.core.as_writes.is_none() && no_kikon(k).is_empty());
             assert!(ok, "{c} {f}");

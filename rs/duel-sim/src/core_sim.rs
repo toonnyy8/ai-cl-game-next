@@ -549,7 +549,7 @@ pub fn core_cancel_hook(m: &mut Match, e: Entity, other: Entity, mv: Option<Move
     }
 }
 
-/// port: CORE-CLASH!: each side's kit :clash hook, once a step for the pair (Hisagi's, M4).
+/// port: CORE-CLASH!: each side's kit :clash hook, once a step for the pair (Hisagi's three forms have one).
 pub fn core_clash(m: &mut Match, a: Entity, b: Entity) {
     let tick = m.match_tick;
     if fighter(m, a).clash_t == tick || fighter(m, b).clash_t == tick {

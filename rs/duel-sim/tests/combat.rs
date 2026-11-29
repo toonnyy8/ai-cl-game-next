@@ -104,7 +104,7 @@ fn sp_atk_hit_pays_a_j() {
 
 /// GAIN-GAUGES: the dealer's Fighting Spirit by HIT-GAINS (dealt) into the awakening gauge, his SUBLIMATION by SUB-ATTACK-GAIN once the
 /// gauge is full; the victim's flash-step and awakening by what he took. The siphoned split (xs 0, the gain to the siphon) needs a
-/// binder (SIPHON-OF is NIL until Hisagi's bind, M4): checked on HIT-GAINS itself.
+/// binder (SIPHON-OF is NIL: no live kit registers `:siphon`): checked on HIT-GAINS itself.
 #[test]
 fn gain_gauges_split() {
     let (mut m, a, b) = t_pair(Character::Kenpachi, Character::Ichigo);

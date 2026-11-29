@@ -965,8 +965,10 @@ file, with what else names or runs each (test names found by grep, not traced):
   -TICK, HS-LEAP-TICK and HS-CHAIN-SEG are named only by moves of the old K / L / SP1 commands: `hs-kaza` / `hs-kaza-j` (L, L after a
   J), `hs-raiden` (SP1), `hs-j2k` / `hs-j3k` (J after a K) and the `var/moves/` entries `hs-k2s`, `hs-k3h`, `hs-modoshi`, which no kit's
   move list holds. The core system binds no device to K / L (control.lisp: `:flash nil :sig nil`) and no core route, segment SA or
-  Kikon strike of his three forms names one of them, so they are dormant in play, reached only by the debug scenes that force `:f` /
-  `:sig`, queue K / L or set the sickle out (83002-83004, 83006-83009, 83019). The functions: the windmill and the leap (`hooks.rs` `kaza_start`, `kaza_tick`,
+  Kikon strike of his three forms names one of them, so they are dormant in play. At most the debug scenes that force `:f` / `:sig`,
+  latch a command or set the sickle out reach them (83002-83004, 83007-83009, 83019; with the sickle out, HS-COMMAND turns K into
+  MODOSHI): no Lisp form outside the stills' tables names `hs-k2s` or `hs-k3h`, so the throw's OUT and HODOKI may be reached by none.
+  The functions: the windmill and the leap (`hooks.rs` `kaza_start`, `kaza_tick`,
   `kaza_k_free_p`, `leap_tick`; `state.rs` `kaza_release_p`, `leap_speed`), the throw's helpers `throw_out`, `sickle_in`, `cur_name`,
   `tick_brain`, `scaled` (hooks.rs), `out_next`, `charge_next`, `charge_scale`, `scaled_tip` (state.rs), `chain.rs` `chain_seg`,
   `foe_seg`, `hand_dist`. Named in `tests/hisagi.rs` (by a grep of the names, not traced call by call; its Shikai tests are
@@ -1088,6 +1090,9 @@ Task 10's process-global latch static; Task 11's three cosmetic minors; HISAGI-A
 it; no key file holds it). Tidied here: shikai.rs:223, `geo()`'s note, cl.rs / §8.3's wording, M3B_NOTES §11's 13/13.
 
 ### 12.5 The gates (Step 4; the final tree 8d0cd769, release dist `dist/rs-m4a-release`)
+
+The final review's fix pass (bevy-m4a-fix) reran the cargo test, clippy and `replay-gate.sh --live` rows at 0cbf0aea (and the
+cargo test row after its last test edit); its rebuilt dist and that dist's page-smoke run are in §12.6. The other rows are Task 12's.
 
 | gate | expected | result |
 |---|---|---|
