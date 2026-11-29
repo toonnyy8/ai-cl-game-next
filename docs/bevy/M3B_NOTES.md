@@ -1486,7 +1486,7 @@ Every refusal M3b added is in a row that says which milestone removes it:
 | `duel-tools cvc --check $ORACLE/cvc-tag.txt` | 88 lines equal |
 | `ORACLE=build/oracle cargo test --release --workspace` | 363 passed, 0 failed, 3 ignored (362 at the base, + `touch_stamps_share_the_clocks_origin`); also 362 / 0 / 3 after the clippy commit alone |
 | `duel-tools draw --check --exact` on all 61 scenes | 60 OK; cine-ic-kessa-getsuga at the tolerance (fxa 2.05e-7, DIVERGENCES §3's long-float `pi`, as since M3a; `--exact` stops at frame 110 with 3.7e-9); 0 allocations in every scene (122 allocation lines, all 0) |
-| `tools/port/page-smoke.sh dist/rs-m3b-release` | 12/12 at load 2-5 (row 1: 1,007 frames done at virtual 16.9 s; startup heap 106.8 MB) |
+| `tools/port/page-smoke.sh dist/rs-m3b-release` | 13/13 (12/12 at load 2-5 before the final review added row 13; row 1: 1,007 frames done at virtual 16.9 s; startup heap 106.8 MB) |
 | `tools/port/page-log-check.sh dist/rs-m3b-release` | rows 1-9 PASS at load 5-21: row 1 410 combat + 5 hash; row 2 Hisagi stopped once; row 3 268 + 3; row 4 (120 Hz) 2 + 1; row 5 the 35 `soulduel.*` items equal; row 6 (duel-flow) 15 combat, 14 LOG-MSG; row 7 (duel-mobile) 22 + 1, 15 LOG-MSG; row 8 (duel-touch) 128 + 4 (14 P1), 6 LOG-MSG; row 9 (past the rollouts) 382 + 5 |
 | `stills.py --rust dist/rs-m3b-release --twice` (61 stills, 8 scenarios) | 61 of 61 byte-identical over two renders; 55 at SSIM 0.9983-1.0000; under 0.98 only the 6 M4 stills: menus select-1 (Hisagi) 0.9748, select-2 (Yamamoto) 0.9645, mobile intro / neutral / close / paused (Hisagi on the frozen page) 0.9243 / 0.6777 / 0.5136 / 0.5392. No other still under 0.98 (sheets in build/port/stills-m3b-close/) |
 

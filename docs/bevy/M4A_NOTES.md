@@ -679,7 +679,8 @@ his clips' addresses, sorted at load.
 battle-2004 frame 4642 (刈れ's slam, cf 100) drew another ink splash: IMPACT-SPLASH's seed `(mod (* 13.7 x) 50.0)` at x -0.31547165.
 `cl::mod_f32_x87` computed `(p - floorf(p)) * y`, which equals the x87 libecl's `p*n - q*n` rounded once only where `p - q` is exact
 in a single; for -1 < p < 0 it is not (1 - |p| needs more bits): 45.678036 against the key's 45.67804. It now forms both products and
-their difference in a double (exact there) and rounds once. Every earlier scene is unchanged (where `p - q` was exact the two agree);
+their difference in a double and rounds once: exact for |x/y| >= ~1/32; below that a double rounding (53 bits, then 24) that matches
+the x87's (64, then 24) except on a midpoint (odds ~2^-29; the Task 8 review's correction, reworded at Task 12). Every earlier scene is unchanged (where `p - q` was exact the two agree);
 the test `mod_f32_both_libecls_on_the_stamp_seed` gains this seed. The wasm form (DIVERGENCES §3) is untouched.
 
 ### 8.4 Results (`duel-tools draw --check --exact`, every array, largest error 0, 0 allocations a frame)
