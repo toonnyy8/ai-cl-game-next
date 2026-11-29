@@ -1084,6 +1084,32 @@ mod tests {
         assert_eq!(allocs, 0, "allocations in {steps} battle steps");
     }
 
+    /// The 0 B / step rule with Hisagi (M4a Task 4): cvc-hk-s1, cvc-hh-s1 and cvc-hi-s1 under `--bench`'s brainless driver (the combat log
+    /// off) allocate nothing in any frame that starts and ends in the battle: his Shikai, the awakening, both Bankai modes, his Kikons.
+    #[test]
+    fn hisagi_bench_allocs() {
+        let data: &'static duel_data::Data = Box::leak(Box::new(duel_data::Data::embedded()));
+        for name in ["cvc-hk-s1", "cvc-hh-s1", "cvc-hi-s1"] {
+            let Some(path) = oracle_trace(name) else { return };
+            let (mut m, mut s, mut inp, _) = bench_setup(&path, data, false).unwrap();
+            let (mut steps, mut allocs) = (0, 0);
+            loop {
+                let (s0, a0, before) = (inp.steps, crate::alloc_count::count(), flow::battle_p(&m));
+                let go = bench_frame(&mut m, &mut s, &mut inp);
+                if before && flow::battle_p(&m) {
+                    (steps, allocs) = (steps + inp.steps - s0, allocs + crate::alloc_count::count() - a0);
+                }
+                if !go {
+                    break;
+                }
+            }
+            assert_eq!(m.unported, None, "{name}");
+            eprintln!("hisagi_bench_allocs {name}: {allocs} allocations in {steps} battle steps");
+            assert!(!m.log_on && steps >= 10_000, "{name}: log {} steps {steps}", m.log_on);
+            assert_eq!(allocs, 0, "{name}: allocations in {steps} battle steps");
+        }
+    }
+
     /// The 0 B / step rule with both CPUs thinking (ruling R8): each of the 17 cvc rows' commands (its S line) run live (no
     /// reader, the combat log off after the commands' frame) allocate nothing in any frame that starts and ends in the battle: the styles, the strategies, the
     /// MCTS's snapshots into the preallocated slots and its rollouts on the scratch match, Ichigo's clones (fixed-capacity `Few` lists
@@ -1322,7 +1348,7 @@ mod tests {
         let o = parse_args(&args("t.trace --max-steps 5")).unwrap();
         assert_eq!((o.live, o.resync, o.inject_side, o.inject_plan, o.max), (false, false, None, false, Some(5)));
         for bad in ["t --resync", "t --inject-plan", "t --inject-side 1", "t --live --inject-side 2", "t --live --inject-side", "t --snap 0",
-                    "t --live --mask a", "t --live --stub HS-TICK", "t --bogus", "t --snap", "--live",
+                    "t --live --mask a", "t --live --stub YAMA-TICK", "t --bogus", "t --snap", "--live",
                     "t --bench --snap 40", "t 40"] {
             assert_eq!(parse_args(&args(bad)).err().map(|e| e.0), Some(2), "{bad}");
         }

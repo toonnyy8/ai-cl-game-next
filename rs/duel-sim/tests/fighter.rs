@@ -322,3 +322,180 @@ fn act_start_of_moves() {
     let f = m.fighter.get(a).unwrap();
     assert!(f.pre == 6 && act_start(f) == press && act_start(f) > 65); // 291
 }
+
+// ---------------------------------------------------------------- sim.lisp's test binder kit (M4a Task 4)
+
+/// The dummy binder's state (sim.lisp's `*tb-on*` `*tb-pool*` `*tb-snap*` `*tb-release*`, `*tp-call*`): the hooks are plain fns, so it
+/// lives here, one per test thread.
+#[derive(Default)]
+struct Tb {
+    on: bool,
+    pool: f32,
+    snap: Vec<(Entity, duel_sim::cl::Num, i64)>,
+    release: bool,
+    binder: Option<Entity>,
+    p_call: Option<(Entity, bool)>,
+}
+thread_local! {
+    static TB: std::cell::RefCell<Tb> = std::cell::RefCell::new(Tb::default());
+}
+fn tb<R>(f: impl FnOnce(&mut Tb) -> R) -> R {
+    TB.with(|t| f(&mut t.borrow_mut()))
+}
+fn tb_start(m: &Match, b: Entity) {
+    let o = opp_of(m, b);
+    let snap = [b, o].map(|x| (x, m.gauges.get(x).unwrap().reishi, m.gauges.get(x).unwrap().konpaku)).to_vec();
+    tb(|t| (t.snap, t.pool, t.on, t.binder) = (snap, 400.0, true, Some(b)));
+}
+/// tb-step: the release (the snapshot back) and the drained end (the grey turns real, his Soul Break queued first).
+fn tb_step(m: &mut Match, b: Entity, phase: &'static str) {
+    let o = opp_of(m, b);
+    if phase == "release" && tb(|t| t.release) {
+        let snap = tb(|t| {
+            (t.on, t.release) = (false, false);
+            t.snap.clone()
+        });
+        for (x, r, k) in snap {
+            let g = m.gauges.get_mut(x).unwrap();
+            (g.reishi, g.konpaku) = (r, k);
+        }
+    } else if phase == "hits" && tb(|t| t.pool <= 0.0) {
+        tb(|t| t.on = false);
+        for x in [o, b] {
+            if duel_sim::rules::soul_break_p(m.gauges.get(x).unwrap().reishi) {
+                duel_sim::combat::queue_soul_break(m, opp_of(m, x), x);
+            }
+        }
+    }
+}
+/// The binder's hooks (sim.lisp's REGISTER-KIT :t-bind: :bind :bind-damage :bind-heal :bind-step :bind-resolve :bind-snapshot :p), put
+/// on Kenpachi's base row of this match's table (no test kit in the data: the row stands in for :t-binder).
+fn binder_hooks(m: &mut Match) {
+    let row = std::sync::Arc::make_mut(&mut m.kits).row_mut(Character::Kenpachi, duel_sim::components::Form::Base).unwrap();
+    row.hooks = duel_sim::kit::Hooks {
+        bind: Some(|_, x| tb(|t| t.on && t.binder == Some(x))),
+        bind_damage: Some(|_, _, _, _, n| tb(|t| t.pool = f32::max(0.0, t.pool - 0.5 * n as f32))),
+        bind_heal: Some(|m, _, e, n| {
+            let max = m.gauges.get(e).unwrap().reishi_max;
+            tb(|t| {
+                let s = t.snap.iter_mut().find(|s| s.0 == e).unwrap();
+                s.1 = duel_sim::cl::Num::I(max).min(s.1 + n);
+            })
+        }),
+        bind_snapshot: Some(|_, _, e| tb(|t| t.snap.iter().find(|s| s.0 == e).map(|s| (s.1.int().unwrap(), s.2)))),
+        bind_step: Some(tb_step),
+        bind_resolve: Some(|m, b| {
+            tb(|t| t.pool = 0.0);
+            tb_step(m, b, "hits");
+            let sb: Vec<_> = m.soul_breaks.iter().collect();
+            for (att, def) in sb {
+                duel_sim::round::settle_konpaku(m, att, def, true);
+            }
+            m.soul_breaks.clear();
+        }),
+        p: Some(|_, e, free| {
+            tb(|t| t.p_call = Some((e, free)));
+            true
+        }),
+        ..row.hooks
+    };
+}
+
+/// sim.lisp 84-155: the bind's shared readers with a dummy binder (B binds A, Ichigo): BIND-OF either side; DEAL-DAMAGE's grey drain (1
+/// per 2), no Soul Break inside; PAY-GAUGES / SPEND-FS / REFUND-FS in a bind; HEAL! raising the snapshot, the grey band and souls; a
+/// Kikon inside (the grey Konpaku floors at 0, no K.O.); :p taking P (free / not free); the release (the snapshot back); the drained end
+/// (both Soul Breaks, the opponent's first); time-up in a bind (drained first, then the winner). (84's REGISTER-KIT / roster check: no
+/// test kit in the data.)
+#[test]
+fn test_binder_kit() {
+    use duel_sim::cl::Num::I;
+    use duel_sim::components::Burst;
+    let (mut m, a, b) = t_pair(Character::Ichigo, Character::Kenpachi);
+    binder_hooks(&mut m);
+    tb(|t| *t = Tb::default());
+    m.gauges.get_mut(a).unwrap().reishi = I(1000);
+    m.gauges.get_mut(a).unwrap().konpaku = 9;
+    assert!(bind_of(&m, a).is_none()); // 88
+    tb_start(&m, b);
+    assert!(bind_of(&m, a) == Some(b) && bind_of(&m, b) == Some(b)); // 90
+    assert!(!duel_sim::combat::deal_damage(&mut m, b, a, 7, 0)); // 92
+    assert_eq!(tb(|t| t.pool), 396.5); // 93
+    let (ga, gb) = (m.gauges.get(a).unwrap(), m.gauges.get(b).unwrap());
+    assert!(ga.reishi == 993 && gb.grey == 7 && duel_sim::gauges::dealt_real(&m, b) == 0 && gb.dealt == 7); // 94
+    assert!(!duel_sim::combat::deal_damage(&mut m, b, a, 2000, 0)); // 95
+    assert!(m.gauges.get(a).unwrap().reishi == 0 && m.soul_breaks.iter().next().is_none() && tb(|t| t.pool) == 0.0); // 96
+    tb(|t| t.pool = 396.5);
+    m.gauges.get_mut(a).unwrap().fs = 50.0;
+    pay_gauges(&mut m, a, 10.0);
+    assert_eq!(m.gauges.get(a).unwrap().fs, 60.0); // 101
+    let (refund, sub_max, fs_max) = (m.knobs.kikon_fs_refund, m.knobs.sub_max, m.knobs.fs_max);
+    m.gauges.get_mut(a).unwrap().burst = Some(Burst::White);
+    pay_gauges(&mut m, a, refund);
+    pay_gauges(&mut m, a, 50.0);
+    assert_eq!(m.gauges.get(a).unwrap().fs, 60.0); // 105
+    m.gauges.get_mut(a).unwrap().burst = None;
+    pay_gauges(&mut m, a, refund);
+    assert_eq!(m.gauges.get(a).unwrap().fs, 165.0); // 108
+    spend_fs(&mut m, a, 30.0);
+    assert!(m.gauges.get(a).unwrap().fs == 135.0 && m.gauges.get(a).unwrap().fs_idle == 0); // 110
+    let g = m.gauges.get_mut(a).unwrap();
+    (g.fs_idle, g.burst, g.sub) = (17, Some(Burst::Orange), sub_max);
+    refund_fs(&mut m, a, 40.0);
+    assert!(m.gauges.get(a).unwrap().fs == 175.0 && m.gauges.get(a).unwrap().fs_idle == 17); // 114
+    refund_fs(&mut m, a, 200.0);
+    assert_eq!(m.gauges.get(a).unwrap().fs, fs_max); // 116
+    let g = m.gauges.get_mut(a).unwrap();
+    (g.burst, g.sub, g.fs) = (None, 0.0, 60.0);
+    // a real heal raises the snapshot; the grey band and souls read it
+    m.gauges.get_mut(a).unwrap().reishi = I(0);
+    tb(|t| t.snap.iter_mut().find(|s| s.0 == a).unwrap().1 = I(1000));
+    heal(&mut m, a, 100);
+    assert!(m.gauges.get(a).unwrap().reishi == 100 && tb(|t| t.snap.iter().find(|s| s.0 == a).unwrap().1) == 1100); // 122
+    let max = m.gauges.get(a).unwrap().reishi_max;
+    assert!(bind_grey_frac(&mut m, a) == 1100.0 / max as f32 && bind_grey_souls(&mut m, a) == 9); // 123
+    // a Kikon inside: the grey Konpaku floors at 0, never a K.O.
+    m.gauges.get_mut(a).unwrap().konpaku = 2;
+    m.fighter.get_mut(b).unwrap().kikon_n = 3;
+    assert!(!duel_sim::round::settle_konpaku(&mut m, b, a, false)); // 126
+    let ga = m.gauges.get(a).unwrap();
+    assert!(ga.konpaku == 0 && ga.reishi == ga.reishi_max && bind_grey_souls(&mut m, a) == 9); // 127
+    // :p takes P once nothing else does
+    m.gauges.get_mut(b).unwrap().awakened = true;
+    m.gauges.get_mut(a).unwrap().awaken = 0.0;
+    assert!(try_command(&mut m, b, Cmd::Awaken, None) && tb(|t| t.p_call) == Some((b, true))); // 130
+    let f = m.fighter.get_mut(b).unwrap();
+    (f.state, f.combo_hits) = (State::Stun, 1);
+    assert!(try_command(&mut m, b, Cmd::Awaken, None) && tb(|t| t.p_call) == Some((b, true))); // 132
+    m.fighter.get_mut(b).unwrap().lock = 5;
+    assert!(try_command(&mut m, b, Cmd::Awaken, None) && tb(|t| t.p_call) == Some((b, false))); // 134
+    let f = m.fighter.get_mut(b).unwrap();
+    (f.state, f.combo_hits, f.lock) = (State::Idle, 0, 0);
+    assert!(!try_command(&mut m, a, Cmd::Awaken, None)); // 136
+    // the release: the snapshot back
+    tb(|t| (t.release, t.pool) = (true, 450.0));
+    bind_step(&mut m, a, "release");
+    assert!(bind_of(&m, a).is_none() && m.gauges.get(a).unwrap().reishi == 1100 && m.gauges.get(a).unwrap().konpaku == 9); // 140
+    // the drained end: both at 0 Reishi, the opponent's Soul Break first
+    tb_start(&m, b);
+    m.gauges.get_mut(a).unwrap().reishi = I(1);
+    m.gauges.get_mut(b).unwrap().reishi = I(1);
+    tb(|t| t.pool = 2.0);
+    assert!(!duel_sim::combat::deal_damage(&mut m, b, a, 3, 0) && !duel_sim::combat::deal_damage(&mut m, a, b, 1, 0)); // 144
+    assert!(tb(|t| t.pool) == 0.0 && m.soul_breaks.iter().next().is_none()); // 145
+    bind_step(&mut m, a, "hits");
+    assert!(bind_of(&m, a).is_none() && m.soul_breaks.iter().collect::<Vec<_>>() == [(b, a), (a, b)]); // 147
+    m.gauges.get_mut(a).unwrap().konpaku = 1;
+    m.fighter.get_mut(b).unwrap().kikon_n = 2;
+    assert!(duel_sim::round::settle_konpaku(&mut m, b, a, true)); // 149
+    // time-up during a bind: drained first, then the winner
+    tb_start(&m, b);
+    m.soul_breaks.clear();
+    let g = m.gauges.get_mut(a).unwrap();
+    (g.konpaku, g.reishi) = (3, I(0));
+    let g = m.gauges.get_mut(b).unwrap();
+    (g.konpaku, g.reishi) = (2, I(1300));
+    assert_eq!(duel_sim::rules::time_up_winner(3, 0, 1300, 2, 1300, 1300), Some(0)); // 153
+    duel_sim::flow::time_up(&mut m);
+    assert!(bind_of(&m, a).is_none() && m.gauges.get(a).unwrap().konpaku == 0 && m.winner == Some(duel_sim::state::Winner::Side(1))); // 155
+    assert_eq!(m.unported, None);
+}

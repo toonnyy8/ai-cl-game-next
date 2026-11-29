@@ -111,6 +111,8 @@ pub struct Match {
     pub pacing_log: bool,
     /// The first unported path the sim took (`unported!`), if any.
     pub unported: Option<&'static str>,
+    /// hisagi.lisp `*hs-trace*` (a defvar: no match resets it): his Bankai tick's per-tick `duel trace` line (the §30 debug scenes).
+    pub hs_trace: bool,
     /// `*mc-plan*` (cpu-mcts.lisp; a snapshot root, sim-state.lisp): per side 5 slots (state, best / second action, their values x 1000).
     pub mc_plan: [i64; 10],
     /// `*mc-next*` (a root): per side, the tick before which a deferred search does not run again.
@@ -235,7 +237,7 @@ match_clone!(
     ents, transform, motion, fighter, gauges, pilot, hazard, ics, hss, p1, p2, rng, time, match_tick, flow, timer, winner, slow_acc, cine,
     cine_placed, log_on, log, skip_cines, cine_hold, turbo, cine_placed_e, cine_serial, frame_n, ft, paused, mode, picks, match_seed, cmds, gate,
     gate_results, gate_busy, gate_seed0, gate_seeds, knobs, data, kits, mirror_rim, pending, kikons, soul_breaks, hz_keep, hz_dead, iccs,
-    pacing_log, unported, mc_plan, mc_next, difficulty, gate_difficulty, stubs, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
+    pacing_log, unported, hs_trace, mc_plan, mc_next, difficulty, gate_difficulty, stubs, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
     view_behind, settings, fq_end, looks, scr, binds, thumb,
 );
 
@@ -293,6 +295,7 @@ impl Match {
             iccs: Vec::with_capacity(ICC_RESERVE),
             pacing_log: false,
             unported: None,
+            hs_trace: false,
             stubs: Vec::new(),
             mc_plan: [0; 10],
             mc_next: [0; 2],

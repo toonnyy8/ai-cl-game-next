@@ -89,6 +89,7 @@ pub fn debug_command(m: &mut Match, s: &mut Search, c: i64) {
         2440..=2449 => lhud_review(m, c - 2440),
         2325 => deck_scene(m, s),
         74007 => ichigo_test(m, s, 7), // (the in-scope scripts' only ICHIGO-TEST row; the others stay unported)
+        74904 => ichigo_ns3_clones(m), // (trial-sp-costs' WAVE clone replay: M4a Task 4)
         2508 => lhud_p2_form(m),
         2513 => m.time.slowmo(m.knobs.core_clash_slowmo_scale, 3.0, false),
         84000 | 84001 | 84004 | 84005 => ken_core_scene(m, s, c),
@@ -334,6 +335,21 @@ fn ichigo_set_clones(m: &mut Match, e: Entity, n: usize) {
     for i in 0..n {
         let a = yaw + (i as f32 - 1.0) * 0.9; // ((+ yaw (* (- i 1) 0.9)))
         clone_spawn(m, e, p[0] + 1.2 * crate::math::fwd_x(a), p[2] + 1.2 * crate::math::fwd_z(a), Src::Debug);
+    }
+}
+
+/// port: ichigo.lisp ICHIGO-DEBUG 74904 — P1's clones replaced by two NS3 clones (they replay his J / AS: the steal scene), at his
+/// right (`:ns-a`) and his left (`:ns-b`) (ICHIGO-NS-SLOT).
+fn ichigo_ns3_clones(m: &mut Match) {
+    use crate::ichigo::clones::{clone_spawn, ichigo_clones, ns_slot, Src};
+    let e = m.p1;
+    for h in ichigo_clones(m, e) {
+        m.destroy(h);
+    }
+    for (src, side) in [(Src::NsA, 1), (Src::NsB, -1)] {
+        let (p, yaw) = (crate::fighter::pos_of(m, e), crate::fighter::yaw_of(m, e));
+        let (x, z) = ns_slot(m, side, p[0], p[2], yaw);
+        clone_spawn(m, e, x, z, src);
     }
 }
 

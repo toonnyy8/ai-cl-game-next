@@ -1,6 +1,7 @@
-//! M4a Task 3: the Shikai's part of tests/duel-rules/hisagi.lisp (§7-§8 lines 26-213, S1 / S2 lines 225-358, §24.4 lines 943-963,
-//! §29 lines 1033-1089 but the Bankai's clauses), the same expected values (line numbers in the comments; the Bankai's checks and
-//! the HUD tags are Task 4's / Task 6's: PORTED.md), and Review Focus 2's `hss_survives_a_rollout`.
+//! tests/duel-rules/hisagi.lisp, the same expected values (line numbers in the comments): M4a Task 3's Shikai part (§7-§8 lines 26-213,
+//! S1 / S2 lines 225-358, §24.4 lines 943-963, §29 lines 1033-1089) and Review Focus 2's `hss_survives_a_rollout`; M4a Task 4's Bankai
+//! part (lines 360-1029, 1049 / 1051's other halves, 1099-1107; the looks' and the HUD's checks: PORTED.md) and Review Focus 1's
+//! `form_change_clears_the_chain`.
 use duel_data::{Data, Kit, Move};
 use duel_sim::combat::{hw_of, HwRef};
 use duel_sim::components::{Button, Character, Form, MoveId, Phase, State};
@@ -890,7 +891,7 @@ fn shikai_debug_scenes() {
     duel_sim::debug::debug_command(&mut mm, &mut s, 83900);
     assert!(mm.log.last().unwrap().starts_with("duel probe hisagi-bind probe t "));
     duel_sim::debug::debug_command(&mut mm, &mut s, 83010);
-    assert_eq!(mm.unported, Some("debug 83010")); // (the Bankai's scenes: Task 4)
+    assert_eq!(mm.unported, None); // (the Bankai's scenes: M4a Task 4, `bankai_debug_scenes`)
 }
 
 /// HISAGI-TEST 3: Hisagi 8 m from Ichigo (the frozen code's `(setup :ichigo 8.0)`; its docstring's Yamamoto is stale), Ichigo's L
@@ -936,4 +937,948 @@ fn debug_83007_bridge_latch() {
     let f = mm.fighter.get(p1).unwrap();
     assert_eq!(f.mv.map(|i| duel_sim::fighter::mv(&mm, i).name.as_str()), Some("hs-kaza-j"));
     assert!(f.chained && f.queued.is_none() && mm.unported.is_none());
+}
+
+// ================================================================ M4a Task 4: the Bankai (hisagi.lisp 360-938, 968-1029, 1099-1107)
+
+use duel_sim::hisagi::bankai;
+
+fn kr() -> &'static Kit {
+    kit("hisagi", "bankai")
+}
+fn kb() -> &'static Kit {
+    kit("hisagi", "bankai-bind")
+}
+fn knobs() -> duel_sim::knobs::Knobs {
+    duel_sim::knobs::Knobs::from(data()).unwrap()
+}
+/// A tuning value as a number (a knob no sim reader holds).
+fn tun(n: &str) -> f32 {
+    data().tuning[n].as_f64().unwrap_or_else(|| panic!("{n}")) as f32
+}
+/// E's kit and form set directly (the Lisp's `(setf (fighter-kit f) k (fighter-form f) form)`).
+fn kit_form(mm: &mut Match, e: Entity, form: Form) {
+    let f = mm.fighter.get_mut(e).unwrap();
+    (f.kit, f.form) = (Some(duel_sim::components::KitId { character: Character::Hisagi, form }), form);
+}
+fn cx_at(mm: &Match, att: Entity, def: Entity, res: Option<Res>, x: &'static Move, i: usize) -> HitCx {
+    HitCx { e: att, other: def, res, hw: hw_of(mm, HwRef::Move(id(mm, x), i)), mv: Some(x), hazard: None, ranged: false }
+}
+fn has_flag(x: &Move, f: &str) -> bool {
+    x.flags.iter().any(|g| g == f)
+}
+/// A window's far edge (an arc's r, a line's end + its r).
+fn edge(x: &Move) -> f32 {
+    let v = x.hits[0].vols[0];
+    if v[0] > 0.5 { v[2] + v[4] } else { v[1] }
+}
+
+/// hisagi.lisp 384, 391, 395, 404, 408, 415, 418, 420, 421, 423 (400, `fboundp` of removed functions, not ported): both forms awakened (Kikon 3), their stats, the Shikai awakening into the ranged mode; no bind / P / KUBIKAKE hooks
+/// on either form, the clash / link-move / min-reach hooks his alone; the ranged pointers' cinematics; the grammar of both forms (two
+/// pointers, AS3 the switch with no pointer and no Kikon, five J ending in an ender, S - enter >= 14 for the openers); the segments.
+#[test]
+fn bankai_kits() {
+    let d = data();
+    let (r, b, base) = (kr(), kb(), base());
+    assert!(r.awakening && b.awakening && r.kikon_konpaku == 3 && b.kikon_konpaku == 3);
+    assert!(near(r.walk, 2.8) && near(r.run, 8.5) && near(b.walk, 3.8) && near(b.run, 9.0));
+    assert!(base.awaken_form.as_deref() == Some("bankai"));
+    for k in [r, b] {
+        for h in ["bind", "bind-damage", "bind-pool", "bind-heal", "bind-step", "bind-resolve", "bind-snapshot", "p", "p-label", "ok", "command"] {
+            assert!(!k.hooks.contains_key(h), "{} {h}", k.form);
+        }
+    }
+    fn hk<'a>(k: &'a Kit, h: &str) -> Option<&'a str> {
+        k.hooks.get(h).map(String::as_str)
+    }
+    assert_eq!((hk(b, "clash"), hk(r, "clash"), hk(base, "clash")), (Some("HS-BK-CLASH"), Some("HS-CLASH"), Some("HS-CLASH")));
+    assert_eq!((hk(r, "link-move"), hk(b, "link-move")), (Some("HS-R-LINK-MOVE"), None));
+    for (c, forms) in &d.kits.kits {
+        if c != "hisagi" {
+            for k in forms.values() {
+                assert!(["clash", "link-move", "min-reach"].iter().all(|h| !k.hooks.contains_key(*h)), "{c} {}", k.form);
+            }
+        }
+    }
+    assert_eq!(r.core.kikon_cines, ["HS-KUSARI-AME-CINE", "HS-KOSA-CINE"]);
+    let (mm, a, _) = pair(Character::Kenpachi);
+    for k in [r, b] {
+        let c = &k.core;
+        assert!(c.ns.len() == 2 && c.as_segs.len() == 3 && c.as_writes == Some(vec![Some(1), Some(2), None]));
+        assert!(c.as_by_press == Some(vec![1, 1, 2, 2, 3]) && c.stances.len() == 2 && c.kikon_cines.len() == 2 && near(c.mult, 1.7));
+        assert_eq!(c.ns.iter().map(|n| core_segments(d, n).len()).collect::<Vec<_>>(), [3, 3]);
+        assert_eq!(c.as_segs.iter().map(|n| core_segments(d, n).len()).collect::<Vec<_>>(), [1, 2, 3]);
+        let mut x = kit_command_move(d, k, "q").unwrap(); // (five J, the last an ender)
+        let mut n = 1;
+        while let Some(nx) = kit_next(d, k, &x.name, "q").filter(|_| n < 9) {
+            (x, n) = (nx, n + 1);
+        }
+        assert!(n == 5 && has_flag(x, "ender"), "{}", k.form);
+        for seg in core_segments(d, &c.as_segs[2]) {
+            let x = kit_move(d, k, &seg).unwrap();
+            assert!(x.params.no_kikon && kit_class(k, Some(x)) == Some(duel_data::MoveClass::As), "{seg}");
+        }
+        let mut mm = mm.clone();
+        let form = if std::ptr::eq(k, r) { Form::Bankai } else { Form::BankaiBind };
+        kit_form(&mut mm, a, form);
+        for seg in core_segments(d, &c.as_segs[2]) {
+            assert!(!duel_sim::core_sim::core_kikon_p(&mm, a, kit_move(d, k, &seg)));
+        }
+        assert!(duel_sim::core_sim::core_kikon_p(&mm, a, kit_core_move(d, k, Role::As, 1)));
+        let opener = |n: &str| kit_move(d, k, n).map(|x| x.s - x.enter).unwrap();
+        assert!(std::iter::once(k.commands["q"].as_deref().unwrap()).chain(c.ns.iter().map(String::as_str)).all(|n| opener(n) >= 14));
+    }
+    let segs = |_: &Kit, v: &[String]| v.iter().map(|n| core_segments(d, n)).collect::<Vec<_>>();
+    assert_eq!(segs(r, &r.core.ns), [vec!["hs-r-n1a", "hs-r-n1b", "hs-r-n1c"], vec!["hs-r-n2a", "hs-r-n2b", "hs-r-n2c"]]);
+    assert_eq!(segs(r, &r.core.as_segs), [vec!["hs-r-as1"], vec!["hs-r-as2", "hs-r-as2b"], vec!["hs-r-as3", "hs-r-as3b", "hs-r-as3c"]]);
+    assert_eq!(segs(b, &b.core.ns), [vec!["hs-b-n1a", "hs-b-n1b", "hs-b-n1c"], vec!["hs-b-n2a", "hs-b-n2b", "hs-b-n2c"]]);
+    assert_eq!(segs(b, &b.core.as_segs), [vec!["hs-b-as1"], vec!["hs-b-as2", "hs-b-as2b"], vec!["hs-b-as3", "hs-b-as3b", "hs-b-as3c"]]);
+}
+
+/// hisagi.lisp 430, 434, 442, 450, 468; 781, 805, 859, 860, 906 (the clips each move names: data): §28.3's effective startups, damage and reactions; the ranged volumes' bands (§28.7), the close-in pushes, the
+/// switch's 7 m line, the links along the chain; the SA by its state, the 聚 flag, the gathered J's strings, the switch flags.
+#[test]
+fn bankai_moves() {
+    let d = data();
+    let (r, b) = (kr(), kb());
+    let eff = |n: &str| fm(n).s - fm(n).enter;
+    let names = ["hs-r-j1", "hs-r-j2", "hs-r-na3", "hs-r-na4", "hs-r-j3", "hs-r-j2s", "hs-r-j3g", "hs-r-sa", "hs-r-sa-g", "hs-r-n1a", "hs-r-n1b",
+        "hs-r-n1c", "hs-r-n2a", "hs-r-n2b", "hs-r-n2c", "hs-r-as3", "hs-b-na1", "hs-b-na2", "hs-b-na5", "hs-b-sa", "hs-b-n1a", "hs-b-n1b",
+        "hs-b-n1c", "hs-b-n2a", "hs-b-n2b", "hs-b-n2c"];
+    assert_eq!(names.map(eff), [14, 10, 10, 10, 10, 19, 19, 10, 13, 14, 17, 14, 25, 21, 23, 18, 14, 8, 9, 10, 18, 12, 14, 20, 16, 18]);
+    let dmg = ["hs-r-j1", "hs-r-j2", "hs-r-na3", "hs-r-na4", "hs-r-j3", "hs-r-j2s", "hs-r-j3g", "hs-r-sa", "hs-r-sa-g", "hs-r-n1a", "hs-r-n1b",
+        "hs-r-n1c", "hs-r-n2a", "hs-r-n2b", "hs-r-n2c", "hs-r-as1", "hs-r-as2", "hs-r-as2b", "hs-r-as3", "hs-r-as3b", "hs-r-as3c", "hs-b-na1",
+        "hs-b-na2", "hs-b-na3", "hs-b-na4", "hs-b-na5", "hs-b-sa", "hs-b-n1a", "hs-b-n1b", "hs-b-n1c", "hs-b-n2a", "hs-b-n2b", "hs-b-n2c",
+        "hs-b-as1", "hs-b-as2", "hs-b-as2b", "hs-b-as3", "hs-b-as3b", "hs-b-as3c"];
+    assert_eq!(
+        dmg.map(|n| fm(n).dmg as i64),
+        [19, 16, 16, 16, 22, 29, 39, 30, 45, 26, 31, 48, 50, 57, 86, 43, 57, 70, 30, 30, 40, 32, 32, 32, 32, 40, 40, 35, 45, 75, 40, 60, 95, 55, 55, 70,
+            40, 40, 100]
+    );
+    let react = |n: &str| fm(n).hits.last().unwrap().react.clone();
+    let kd = ["hs-r-n1c", "hs-r-n2c", "hs-r-as1", "hs-r-as2b", "hs-b-n1c", "hs-b-n2c", "hs-b-as1", "hs-b-as2b", "hs-b-as3c"];
+    let sg = ["hs-r-n1a", "hs-r-n2a", "hs-r-as2", "hs-r-as3", "hs-r-as3c", "hs-b-n1a", "hs-b-n2a", "hs-b-as3", "hs-b-as3b"];
+    assert_eq!(kd.map(react), ["knockdown", "knockdown", "knockdown", "knockdown", "knockdown", "knockdown", "knockdown", "launch", "knockdown"]);
+    assert!(sg.iter().all(|n| react(n) == "stagger"));
+    let w = |n: &str| &fm(n).hits[0];
+    for n in ["hs-r-j1", "hs-r-j2", "hs-r-na3", "hs-r-na4", "hs-r-j3", "hs-r-n1b", "hs-r-n1c", "hs-r-as1", "hs-r-sa"] {
+        assert!(w(n).min == Some(3.0) && near(edge(fm(n)), 6.0) && w(n).seg.is_none(), "{n}");
+    }
+    for n in ["hs-r-j2s", "hs-r-j3g", "hs-r-n2a", "hs-r-n2c", "hs-r-as2", "hs-r-as2b", "hs-r-sa-g"] {
+        assert!(w(n).min == Some(2.5) && near(edge(fm(n)), 4.5) && w(n).seg.is_none(), "{n}");
+    }
+    for n in ["hs-r-n1a", "hs-r-n2b"] {
+        assert!(w(n).min.is_none() && near(edge(fm(n)), 3.0) && fm(n).params.no_tip, "{n}");
+    }
+    assert_eq!((fm("hs-r-n1a").on_land.as_deref(), fm("hs-r-n2b").on_land.as_deref()), (Some("HS-R-WA-PUSH"), Some("HS-R-TATAKI-PUSH")));
+    assert_eq!((fm("hs-r-n1a").params.ns_next.as_deref(), fm("hs-r-n1b").params.ns_next.as_deref()), (Some("hs-r-n1b"), Some("hs-r-n1c")));
+    assert!(near(fm("hs-r-as3").reach, 7.0) && w("hs-r-as3").min.is_none());
+    assert_eq!((w("hs-r-as2").stun, w("hs-r-n2a").stun, w("hs-r-n2b").stun), (Some(36), Some(38), Some(40)));
+    for (n, s) in [("hs-r-as3b", "HS-R-LINK-SEG"), ("hs-r-as3c", "HS-R-LINK-SEG"), ("hs-b-n1a", "HS-B-HOOK-SEG"), ("hs-b-as1", "HS-B-HOOK-SEG")] {
+        assert_eq!(w(n).seg.as_deref(), Some(s));
+    }
+    assert!(near(edge(fm("hs-b-as3b")), 3.0));
+    assert_eq!(on_frame(fm("hs-b-sa")), [(0, "HS-B-YOSE".to_string())]);
+    assert_eq!(fm("hs-b-sa").enter, 0);
+    assert_eq!((fm("hs-b-n1a").on_land.as_deref(), fm("hs-b-n2a").on_land.as_deref()), (Some("HS-B-HOOK"), Some("HS-B-DRAG")));
+    assert!(fm("hs-r-n1b").on_land.is_none() && fm("hs-r-as3").on_frame.is_empty() && fm("hs-r-as3c").on_land.is_none());
+    // 468: the SA, the 聚 flag, the gathered J's strings, the AS pointers, the switch flags
+    assert!(r.core.sa == "hs-r-sa" && b.core.sa == "hs-b-sa");
+    assert_eq!(mv_sa_move(d, r, fm("hs-r-n2a")).map(|x| x.id.as_str()), Some(fm("hs-r-sa-g").id.as_str()));
+    assert_eq!(mv_sa_move(d, r, fm("hs-r-n2b")).map(|x| x.id.as_str()), Some(fm("hs-r-sa-g").id.as_str()));
+    assert!(mv_sa_move(d, r, fm("hs-r-n1a")).is_none() && kit_class(r, Some(fm("hs-r-sa-g"))) == Some(duel_data::MoveClass::Sa));
+    assert!(["hs-r-n2a", "hs-r-n2b", "hs-r-n2c", "hs-r-as2", "hs-r-as2b"].iter().all(|n| fm(n).params.gather));
+    assert!(["hs-r-n1a", "hs-r-n1b", "hs-r-n1c", "hs-r-as1", "hs-r-as3", "hs-r-sa"].iter().all(|n| !fm(n).params.gather));
+    let next = |a: &str| kit_next(d, r, a, "q").map(|x| x.name.as_str());
+    assert_eq!((next("hs-r-sa"), next("hs-r-sa-g"), next("hs-r-j2s"), next("hs-r-j3g")), (Some("hs-r-j2"), Some("hs-r-j2"), Some("hs-r-j3g"), None));
+    assert!(["hs-r-j2s", "hs-r-j3g"].iter().all(|n| kit_class(r, Some(fm(n))) == Some(duel_data::MoveClass::Na)));
+    assert_eq!(["hs-r-sa-g", "hs-r-j2s", "hs-r-j3g"].map(|n| fm(n).params.as_ptr), [Some(1), Some(2), Some(3)]);
+    assert!(["hs-r-sa", "hs-r-j1", "hs-r-j2", "hs-r-na3", "hs-r-na4", "hs-r-j3"].iter().all(|n| fm(n).params.as_ptr.is_none()));
+    for x in &d.moves {
+        let named = matches!(x.name.as_str(), "hs-r-as3c" | "hs-b-as3c");
+        assert!(named || !(x.params.bind_start || x.params.bind_end), "{}", x.id);
+    }
+    assert!(fm("hs-r-as3c").params.bind_start && fm("hs-b-as3c").params.bind_end);
+    // 781, 805: the five J and the gathered SA / J2 / J3 each on its own clip; 859, 860: the bind's stances and its segments' clips; 906
+    let clips = |ns: &[&str]| ns.iter().map(|n| fm(n).clip.clone()).collect::<std::collections::BTreeSet<_>>().len();
+    assert_eq!(clips(&["hs-r-j1", "hs-r-j2", "hs-r-na3", "hs-r-na4", "hs-r-j3"]), 5);
+    assert_eq!(clips(&["hs-r-sa", "hs-r-sa-g", "hs-r-j2s", "hs-r-j3g"]), 4);
+    assert_eq!(b.core.stances, ["hs-kb-stance", "hs-kb-st-shibori"]);
+    assert_eq!(
+        ["hs-b-n1a", "hs-b-n1b", "hs-b-n1c", "hs-b-as1", "hs-b-n2a", "hs-b-n2b", "hs-b-n2c", "hs-b-as2", "hs-b-as2b"].map(|n| fm(n).clip.as_str()),
+        ["hs-kb-kagiyose", "hs-kb-makigiri", "hs-kb-juji", "hs-kb-kagiyose-giri", "hs-kb-matoi", "hs-kb-shime", "hs-kb-shibori", "hs-kb-shime", "hs-kb-tsuri"]
+    );
+    assert_eq!(b.core.kikon_cines, ["HS-KAGI-GARI-CINE", "HS-KOSHU-CINE"]);
+}
+
+/// hisagi.lisp 485: HS-BIND-EVEN — the gap -25 %, half from each side, the total kept exactly, either order, clamped at the lower's
+/// max, nothing on an even pair (CL ROUND: 112.5 -> 112).
+#[test]
+fn bind_even_pure() {
+    use duel_sim::cl::Num::I;
+    let k = knobs();
+    assert!(k.hs_bind_even == 0.25);
+    let e = |a, b, ma, mb| bankai::bind_even(I(a), I(b), ma, mb, 0.25);
+    assert_eq!(e(1300, 400, 1300, 1300), (I(1188), I(512)));
+    assert_eq!(e(400, 1300, 1300, 1300), (I(512), I(1188)));
+    assert_eq!(e(1000, 200, 1300, 1300), (I(900), I(300)));
+    assert_eq!(e(1000, 200, 1300, 250), (I(950), I(250)));
+    assert_eq!(e(700, 700, 1300, 1300), (I(700), I(700)));
+    for (a, b) in [(1300, 1), (999, 3), (5, 1290), (640, 641), (1, 2)] {
+        let (a2, b2) = e(a, b, 1300, 1300);
+        let (a2, b2) = (a2.int().unwrap(), b2.int().unwrap());
+        assert!(a + b == a2 + b2 && (a2 - b2).abs() <= (a - b).abs());
+    }
+}
+
+/// hisagi.lisp 502-559 (20 checks) on stand-ins, Hisagi in the ranged mode against Kenpachi: the 聚 flag and the J link it swaps; the bind armed only by
+/// a real hit of the ranged AS3's KAKE (the yank), started out of the move (the bind mode); no grey (a K.O. inside); a clash's balance
+/// once an exchange; a Kikon reset keeps the bind; the release at the bind AS3c's end; outside the bind no balance; the mirror's one balance.
+#[test]
+fn bankai_switch_on_stand_ins() {
+    use duel_sim::cl::Num::I;
+    let (mut mm, h, o) = pair(Character::Kenpachi);
+    mm.match_tick = 100;
+    kit_form(&mut mm, h, Form::Bankai);
+    mm.gauges.get_mut(h).unwrap().awakened = true;
+    at(&mut mm, h, 0.0, 0.0, 0.0);
+    at(&mut mm, o, 0.0, -5.0, 0.0);
+    let x = |n: &str| kit_move(data(), kr(), n).or_else(|| kit_move(data(), kb(), n)).unwrap_or_else(|| fm(n));
+    let swap = |mm: &mut Match, n: &str| bankai::r_link_move(mm, h, x(n)).name.clone();
+    put(&mut mm, h, x("hs-r-n2a"), 10);
+    bankai::bk_tick(&mut mm, h);
+    assert!(st(&mm, h).gather && swap(&mut mm, "hs-r-j2") == "hs-r-j2s" && swap(&mut mm, "hs-r-na4") == "hs-r-na4");
+    assert_eq!(swap(&mut mm, "hs-r-j2s"), "hs-r-j2s");
+    for n in ["hs-r-sa-g", "hs-r-j2s"] {
+        put(&mut mm, h, x(n), 5);
+        bankai::bk_tick(&mut mm, h);
+    }
+    assert!(st(&mm, h).gather);
+    idle(&mut mm, h);
+    bankai::bk_tick(&mut mm, h);
+    assert!(!st(&mm, h).gather && swap(&mut mm, "hs-r-j2") == "hs-r-j2");
+    put(&mut mm, h, x("hs-r-n1a"), 5);
+    bankai::bk_tick(&mut mm, h);
+    assert!(!st(&mm, h).gather);
+    // the arm: a block, another segment: nothing; KAKE's hit: armed and the yank
+    put(&mut mm, h, x("hs-r-as3c"), 25);
+    let cx = cx_at(&mm, h, o, Some(Res::Blocked), x("hs-r-as3c"), 0);
+    bankai::bk_hit(&mut mm, &cx);
+    assert!(!st(&mm, h).bind_arm);
+    put(&mut mm, h, x("hs-r-as3b"), 25);
+    let cx = cx_at(&mm, h, o, Some(Res::Hit), x("hs-r-as3b"), 0);
+    bankai::bk_hit(&mut mm, &cx);
+    assert!(!st(&mm, h).bind_arm);
+    put(&mut mm, h, x("hs-r-as3c"), 25);
+    let cx = cx_at(&mm, h, o, Some(Res::Hit), x("hs-r-as3c"), 0);
+    bankai::bk_hit(&mut mm, &cx);
+    assert!(st(&mm, h).bind_arm && !st(&mm, h).bound && mm.motion.get(o).unwrap().kb_left > 0);
+    bankai::bk_tick(&mut mm, h); // (still in the move)
+    assert!(st(&mm, h).bind_arm && !st(&mm, h).bound && mm.fighter.get(h).unwrap().form == Form::Bankai);
+    idle(&mut mm, h);
+    bankai::bk_tick(&mut mm, h);
+    let f = mm.fighter.get(h).unwrap();
+    assert!(st(&mm, h).bound && !st(&mm, h).bind_arm && f.form == Form::BankaiBind && f.kit.unwrap().form == Form::BankaiBind);
+    // no grey: BIND-OF NIL, real damage, a Soul Break
+    mm.gauges.get_mut(o).unwrap().reishi = I(50);
+    mm.soul_breaks.clear();
+    assert!(duel_sim::gauges::bind_of(&mm, h).is_none() && duel_sim::gauges::bind_of(&mm, o).is_none());
+    assert!(duel_sim::combat::deal_damage(&mut mm, h, o, 60, 0) && mm.gauges.get(o).unwrap().reishi == I(0));
+    assert_eq!(mm.soul_breaks.iter().collect::<Vec<_>>(), [(h, o)]);
+    mm.soul_breaks.clear();
+    // the clash's balance: one a step, once an exchange
+    mm.gauges.get_mut(h).unwrap().reishi = I(400);
+    mm.gauges.get_mut(o).unwrap().reishi = I(1300);
+    duel_sim::core_sim::core_clash(&mut mm, h, o);
+    duel_sim::core_sim::core_clash(&mut mm, o, h);
+    let rei = |mm: &Match| (mm.gauges.get(h).unwrap().reishi, mm.gauges.get(o).unwrap().reishi);
+    assert_eq!(rei(&mm), (I(512), I(1188)));
+    mm.match_tick = 101;
+    duel_sim::core_sim::core_clash(&mut mm, o, h);
+    assert_eq!(rei(&mm), (I(512), I(1188)));
+    mm.match_tick = 102;
+    mm.fighter.get_mut(h).unwrap().cls_t = 102;
+    duel_sim::core_sim::core_clash(&mut mm, o, h);
+    assert_eq!(rei(&mm), (I(596), I(1104)));
+    hooks::reset(&mut mm, h);
+    assert!(st(&mm, h).bound);
+    // the release: the bind AS3's last segment, once it ends
+    put(&mut mm, h, x("hs-b-as3b"), 5);
+    bankai::bk_tick(&mut mm, h);
+    assert!(st(&mm, h).bound && !st(&mm, h).unbind);
+    put(&mut mm, h, x("hs-b-as3c"), 5);
+    bankai::bk_tick(&mut mm, h);
+    assert!(st(&mm, h).bound && st(&mm, h).unbind && mm.fighter.get(h).unwrap().form == Form::BankaiBind);
+    idle(&mut mm, h);
+    bankai::bk_tick(&mut mm, h);
+    assert!(!st(&mm, h).bound && !st(&mm, h).unbind && mm.fighter.get(h).unwrap().form == Form::Bankai);
+    // outside the bind no balance
+    mm.match_tick = 103;
+    mm.fighter.get_mut(h).unwrap().cls_t = 103;
+    duel_sim::core_sim::core_clash(&mut mm, h, o);
+    mm.fighter.get_mut(h).unwrap().cls_t = 104;
+    bankai::bk_clash(&mut mm, h, o);
+    assert_eq!(rei(&mm), (I(596), I(1104)));
+    assert_eq!(mm.unported, None);
+    // the mirror, both bound: one balance a step for the pair
+    let (mut mm, a, b) = pair(Character::Hisagi);
+    mm.match_tick = 200;
+    kit_form(&mut mm, a, Form::BankaiBind);
+    kit_form(&mut mm, b, Form::BankaiBind);
+    (hs(&mut mm, a).bound, hs(&mut mm, b).bound) = (true, true);
+    mm.gauges.get_mut(a).unwrap().reishi = I(1300);
+    mm.gauges.get_mut(b).unwrap().reishi = I(500);
+    duel_sim::core_sim::core_clash(&mut mm, a, b);
+    duel_sim::core_sim::core_clash(&mut mm, b, a);
+    assert_eq!((mm.gauges.get(a).unwrap().reishi, mm.gauges.get(b).unwrap().reishi), (I(1200), I(600)));
+}
+
+/// hisagi.lisp 565, 568, 572, 577, 579: SET-FORM clamps the pointer to the ranged mode's two NS; AS3 keeps the pointer and the SP profile; the gathered
+/// route's AS by the move he is in (SA -> AS1, J2 -> AS2, J3 -> AS3).
+#[test]
+fn bankai_pointer_and_as() {
+    let (mut mm, a, _) = pair(Character::Kenpachi);
+    mm.fighter.get_mut(a).unwrap().ptr = 3;
+    duel_sim::gauges::set_form(&mut mm, a, Form::Bankai);
+    let f = mm.fighter.get(a).unwrap();
+    assert!(f.ptr == 2 && f.kit.unwrap().form == Form::Bankai);
+    let mv_name = |mm: &Match| duel_sim::fighter::mv(mm, mm.fighter.get(a).unwrap().mv.unwrap()).name.clone();
+    let f = mm.fighter.get_mut(a).unwrap();
+    (f.presses, f.ptr) = (5, 1);
+    duel_sim::core_sim::core_as_start(&mut mm, a);
+    let f = mm.fighter.get(a).unwrap();
+    assert!(f.ptr == 1 && f.sp_ptr == 1 && mv_name(&mm) == "hs-r-as3", "{} {} {}", f.ptr, f.sp_ptr, mv_name(&mm));
+    idle(&mut mm, a);
+    let f = mm.fighter.get_mut(a).unwrap();
+    (f.presses, f.as_done) = (3, false);
+    duel_sim::core_sim::core_as_start(&mut mm, a);
+    let f = mm.fighter.get(a).unwrap();
+    assert!(f.ptr == 2 && f.sp_ptr == 1 && mv_name(&mm) == "hs-r-as2");
+    for (from, n, to) in [("hs-r-sa-g", 1, "hs-r-as1"), ("hs-r-j2s", 2, "hs-r-as2"), ("hs-r-j3g", 3, "hs-r-as3")] {
+        put(&mut mm, a, kit_move(data(), kr(), from).unwrap(), 5);
+        let f = mm.fighter.get_mut(a).unwrap();
+        (f.presses, f.as_done) = (1, false);
+        assert_eq!(duel_sim::core_sim::core_next_as(&mm, a), n);
+        duel_sim::core_sim::core_as_start(&mut mm, a);
+        assert_eq!(mv_name(&mm), to);
+    }
+    assert_eq!(mm.unported, None);
+}
+
+/// hisagi.lisp 588, 593, 599, 611, 614, 620: B4a's dead zones (the ranged openers' only, no other move of the game but §28's bands and the Shikai's K1 / NS1);
+/// the :dmg-mult hook his alone; J1's annulus 3.0-6.0 m 100 deg; J1 / J2 / J3's clip speeds; no placement, J3's ender push; the knobs.
+#[test]
+fn bankai_dead_zones_and_annulus() {
+    let d = data();
+    let dz = ["hs-r-j1", "hs-r-k1", "hs-r-sp1", "hs-r-kikon", "hs-r-kubikake", "hs-r-kubikake-c"];
+    for n in dz {
+        let want = match n {
+            "hs-r-j1" => 3.0,
+            "hs-r-k1" => 2.5,
+            _ => 2.0,
+        };
+        assert!(!fm(n).hits.is_empty() && fm(n).hits.iter().all(|w| w.min == Some(want)), "{n}");
+    }
+    let banded = ["hs-k1", "hs-n1a", "hs-n1b", "hs-n1c", "hs-r-n1b", "hs-r-n1c", "hs-r-as1", "hs-r-sa", "hs-r-n2a", "hs-r-n2c", "hs-r-as2",
+        "hs-r-as2b", "hs-r-sa-g", "hs-r-j2", "hs-r-j3", "hs-r-na3", "hs-r-na4", "hs-r-j2s", "hs-r-j3g"];
+    for x in &d.moves {
+        assert!(dz.contains(&x.name.as_str()) || banded.contains(&x.name.as_str()) || x.hits.iter().all(|w| w.min.is_none()), "{}", x.id);
+    }
+    for (c, forms) in &d.kits.kits {
+        for (f, k) in forms {
+            let want = match c.as_str() {
+                "hisagi" if f == "bankai" || f == "bankai-bind" => Some("HS-DMG-MULT"),
+                "hisagi" => Some("HS-CORE-DMG-MULT"),
+                "kenpachi" => Some("KEN-DMG-MULT"),
+                "yamamoto" => Some("YAMA-DMG-MULT"),
+                _ => None,
+            };
+            assert_eq!(k.hooks.get("dmg-mult").map(String::as_str), want, "{c} {f}");
+        }
+    }
+    let reach_p = |n: &str, dd: f32, behind: bool| {
+        let w = &fm(n).hits[0];
+        dd >= w.min.unwrap() && duel_sim::hitvol::vol_hit_p(&w.vols[0], 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, if behind { dd } else { -dd }, 0.36, 1.8, 0.0)
+    };
+    assert!(!reach_p("hs-r-j1", 2.9, false) && reach_p("hs-r-j1", 3.0, false) && reach_p("hs-r-j1", 6.35, false));
+    assert!(!reach_p("hs-r-j1", 6.4, false) && !reach_p("hs-r-j1", 4.0, true) && near(fm("hs-r-j1").hits[0].vols[0][2], deg(50.0)));
+    assert!(fm("hs-r-j1").s == 14 && fm("hs-r-j2").s == 10 && near(fm("hs-r-j1").clip_speed, 12.0 / 14.0));
+    assert!(near(fm("hs-r-j2").clip_speed, 1.0) && near(fm("hs-r-j3").clip_speed, 1.0));
+    for n in ["hs-r-j1", "hs-r-j2", "hs-r-k1", "hs-r-j2s", "hs-r-k2", "hs-r-k2s", "hs-r-k3", "hs-r-k3g"] {
+        assert!(fm(n).on_land.is_none(), "{n}");
+    }
+    assert!(fm("hs-r-j3").on_land.as_deref() == Some("HS-R-J3-PUSH") && fm("hs-r-j3g").on_land.as_deref() == Some("HS-R-J3-PUSH"));
+    let k = knobs();
+    assert!(near(k.hs_r_link_reach, 7.0) && near(k.hs_r_j3_push, 6.6) && near(tun("*HS-R-J-DEAD*"), 3.0) && near(k.hs_r_j_reach, 6.0));
+    assert!(near(tun("*HS-R-K-DEAD*"), 2.5) && near(k.hs_r_k_reach, 4.5));
+    assert!(k.hs_r_j3_push > k.hs_r_j_reach + 0.45 + k.ender_push && k.hs_r_j3_push + 0.45 < 9.0);
+}
+
+/// hisagi.lisp 629, 636, 647, 657, 662, 664, 666, 668, 671, 684, 686; 977, 989-997, 1004: the tip (HS-DIST-MULT) and the bind's close x; the K string on the tip; HS-DMG-MULT on stand-ins (an
+/// opener's read, its links carrying it, §28.7's classes), HS-SP-GAIN-MULT's factor, the lines' tips, the bind's x1.3; the tip table.
+#[test]
+fn bankai_tip() {
+    let k = knobs();
+    let dm = |f, cap, e: Option<f32>, dd, al| bankai::dist_mult(&k, f, cap, e, dd, al);
+    let (bk, bb) = (Form::Bankai, Form::BankaiBind);
+    assert!(near(k.hs_r_tip, 0.5) && near(dm(bk, false, Some(4.5), 4.0, 0.0), 1.71) && near(dm(bk, false, Some(4.5), 3.99, 0.0), 1.0));
+    assert!(near(dm(bk, false, Some(4.5), 4.8, 0.0), 1.71) && near(dm(bk, true, Some(9.0), 3.0, 8.5), 1.71));
+    assert!(near(dm(bk, true, Some(9.0), 3.0, 8.4), 1.0) && near(dm(bk, true, Some(9.0), 8.5, 7.9), 1.0) && near(dm(bk, false, None, 7.0, 7.0), 1.0));
+    assert!(near(dm(bb, false, None, 1.2, 0.0), 1.3) && near(dm(bb, false, None, 1.21, 0.0), 1.0) && near(dm(Form::Base, false, Some(4.5), 4.0, 4.0), 1.0));
+    assert!(near(k.hs_r_tip_mult, 1.71) && near(k.hs_b_close_mult, 1.3));
+    assert!(near(dm(bk, false, Some(6.0), 5.5, 0.0), 1.71) && near(dm(bk, false, Some(4.5), 3.95, 0.0), 1.0) && near(dm(bk, false, Some(6.0), 5.45, 0.0), 1.0));
+    let sum: i64 = ["hs-r-k1", "hs-r-k2", "hs-r-k3g"].iter().flat_map(|n| fm(n).hits.iter()).map(|w| duel_sim::cl::round_f32(w.dmg as f32 * k.hs_r_tip_mult)).sum();
+    assert!(sum as f32 >= 1.3 * 240.3);
+    let (mut mm, h, o) = pair(Character::Kenpachi);
+    kit_form(&mut mm, h, Form::Bankai);
+    at(&mut mm, h, 0.0, 0.0, 0.0);
+    at(&mut mm, o, 0.0, -4.0, 0.0);
+    let mv = |n: &str| kit_move(data(), kr(), n).or_else(|| kit_move(data(), kb(), n)).unwrap_or_else(|| fm(n));
+    let x = |mm: &mut Match, n: &str, d2: f32, i: usize| {
+        if ["hs-r-j1", "hs-r-k1", "hs-r-sp1", "hs-r-sp2", "hs-r-kubikake", "hs-r-kikon"].contains(&n) {
+            hs(mm, h).route_tip = false;
+        }
+        let cx = cx_at(mm, h, o, None, mv(n), i);
+        bankai::dmg_mult(mm, &cx, d2)
+    };
+    for (n, d2, i, want) in [("hs-r-j1", 33.0625, 0, 1.71), ("hs-r-j3", 1.0, 0, 1.71), ("hs-r-k3", 1.0, 0, 1.71), ("hs-r-j1", 29.0, 0, 1.0),
+        ("hs-r-j3", 25.0, 0, 1.0), ("hs-r-k2s", 25.0, 0, 1.0), ("hs-r-k1", 18.0625, 0, 1.71), ("hs-r-k2", 1.0, 1, 1.71), ("hs-r-j2s", 1.0, 0, 1.71),
+        ("hs-r-k3g", 1.0, 0, 1.71), ("hs-r-k1", 4.0, 0, 1.0), ("hs-r-j3g", 9.0, 0, 1.0), ("hs-r-l", 4.0, 0, 1.0), ("hs-breaker", 1.0, 0, 1.0),
+        ("hs-r-sp1", 16.0, 0, 1.0)]
+    {
+        assert!(near(x(&mut mm, n, d2, i), want), "{n} {d2}");
+    }
+    let nomv = HitCx { e: h, other: o, res: None, hw: hw_of(&mm, HwRef::Perfect), mv: None, hazard: Some(o), ranged: true };
+    assert!(near(bankai::dmg_mult(&mut mm, &nomv, 16.0), 1.0)); // (a mark: no move)
+    let sx = |mm: &mut Match, n: &str, d2: f32| {
+        x(mm, n, d2, 0);
+        bankai::sp_gain_mult(mm, h)
+    };
+    for (n, d2, want) in [("hs-r-j1", 33.0625, 1.69), ("hs-r-j3", 1.0, 1.69), ("hs-r-j1", 29.0, 1.3), ("hs-r-j3", 25.0, 1.3), ("hs-r-k1", 18.0625, 1.3),
+        ("hs-r-j2s", 1.0, 1.3), ("hs-r-k1", 4.0, 1.0), ("hs-r-j3g", 9.0, 1.0), ("hs-r-l", 4.0, 1.0), ("hs-breaker", 1.0, 1.0)]
+    {
+        assert!(near(sx(&mut mm, n, d2), want), "{n} {d2}");
+    }
+    assert!(near(k.hs_r_tip_sp_mult, 1.3) && near(k.hs_r_spread_sp_mult, 1.3) && kr().hooks["sp-gain-mult"] == "HS-SP-GAIN-MULT");
+    at(&mut mm, o, 0.0, -9.0, 0.0);
+    assert!(near(x(&mut mm, "hs-r-sp1", 81.0, 0), 1.71) && near(x(&mut mm, "hs-r-kubikake", 81.0, 0), 1.71) && near(x(&mut mm, "hs-r-sp2", 81.0, 1), 1.0));
+    at(&mut mm, o, 0.0, -4.25, 0.0);
+    assert!(near(x(&mut mm, "hs-r-k1", 18.0625, 0), 1.71) && near(x(&mut mm, "hs-r-k1", 20.25, 0), 1.71));
+    at(&mut mm, o, 0.0, -3.9, 0.0);
+    assert!(near(x(&mut mm, "hs-r-k1", 15.21, 0), 1.0) && near(x(&mut mm, "hs-r-k1", 12.25, 0), 1.0));
+    at(&mut mm, o, 0.0, -10.5, 0.0);
+    assert!(near(x(&mut mm, "hs-r-sp2", 110.25, 1), 1.71) && near(x(&mut mm, "hs-r-kikon", 110.25, 0), 1.71));
+    at(&mut mm, o, 0.0, -1.0, 0.0);
+    mm.fighter.get_mut(h).unwrap().form = Form::BankaiBind;
+    for (n, d2, want) in [("hs-b-j1", 1.0, 1.3), ("hs-b-l", 1.0, 1.3), ("hs-b-sp2", 1.0, 1.0), ("hs-b-j1", 1.96, 1.0), ("hs-breaker", 1.0, 1.0)] {
+        assert!(near(x(&mut mm, n, d2, 0), want), "{n}");
+    }
+    mm.fighter.get_mut(h).unwrap().form = Form::Bankai;
+    let at_ = |mm: &mut Match, dd: f32, n: &str, last: bool| {
+        hs(mm, h).route_tip = last;
+        at(mm, o, 0.0, -dd, 0.0);
+        x(mm, n, dd * dd, 0)
+    };
+    for (want, dd, n, last) in [(1.0, 2.75, "hs-r-n1a", false), (1.71, 4.0, "hs-r-n1a", true), (1.71, 5.75, "hs-r-n1b", false), (1.71, 4.0, "hs-r-n1c", true),
+        (1.0, 4.0, "hs-r-n1b", false), (1.71, 5.75, "hs-r-n1c", false), (1.0, 2.75, "hs-r-n2b", false), (1.71, 4.25, "hs-r-n2c", false),
+        (1.71, 2.75, "hs-r-n2b", true), (1.71, 4.25, "hs-r-n2a", false), (1.0, 3.9, "hs-r-n2a", false), (1.0, 5.75, "hs-r-as1", false),
+        (1.71, 4.0, "hs-r-as1", true), (1.71, 3.0, "hs-r-as2", true), (1.71, 3.0, "hs-r-as3", true), (1.0, 4.0, "hs-r-sa", true), (1.71, 5.75, "hs-r-sa", false),
+        (1.71, 4.25, "hs-r-sa-g", false), (1.0, 3.0, "hs-r-sa-g", true), (1.71, 5.75, "hs-r-j1", false)]
+    {
+        assert!(near(at_(&mut mm, dd, n, last), want), "{n} {dd} {last}");
+    }
+    let then = |mm: &mut Match, dd: f32, n: &str| {
+        at(mm, o, 0.0, -dd, 0.0);
+        x(mm, n, dd * dd, 0)
+    };
+    at_(&mut mm, 5.75, "hs-r-j1", false);
+    assert!(near(then(&mut mm, 3.5, "hs-r-j2"), 1.71));
+    at_(&mut mm, 4.0, "hs-r-sa", true);
+    assert!(near(then(&mut mm, 4.0, "hs-r-na3"), 1.0));
+    at_(&mut mm, 4.25, "hs-r-sa-g", false);
+    assert!(near(then(&mut mm, 3.0, "hs-r-j2s"), 1.71));
+    // 989-997: the tip table with the :hit hook after each (each a new combo)
+    at(&mut mm, o, 0.0, -4.5, 0.0);
+    let try_ = |mm: &mut Match, n: &str, d2: f32| {
+        hs(mm, h).route_tip = false;
+        let cx = cx_at(mm, h, o, None, mv(n), 0);
+        let v = bankai::dmg_mult(mm, &cx, d2);
+        let cx = cx_at(mm, h, o, Some(Res::Hit), mv(n), 0);
+        bankai::bk_hit(mm, &HitCx { ranged: true, ..cx });
+        v
+    };
+    assert!(near(try_(&mut mm, "hs-r-k1", 18.0625), 1.71) && near(try_(&mut mm, "hs-r-k1", 9.0), 1.0));
+    at(&mut mm, o, 0.0, -3.0, 0.0);
+    assert!(near(try_(&mut mm, "hs-r-k2", 9.0), 1.0));
+    at(&mut mm, o, 0.0, -5.75, 0.0);
+    assert!(near(try_(&mut mm, "hs-r-j1", 33.0625), 1.71));
+    at(&mut mm, o, 0.0, -5.0, 0.0);
+    assert!(near(try_(&mut mm, "hs-r-j1", 25.0), 1.0) && near(try_(&mut mm, "hs-r-k2s", 9.0), 1.0));
+    assert!(near(tun("*HS-R-GATHER-GUARD-MULT*"), 1.3));
+    for (n, g0) in [("hs-r-k1", 14), ("hs-r-k2", 14), ("hs-r-j2s", 8), ("hs-r-k3g", 18), ("hs-r-j3g", 12)] {
+        assert!(fm(n).hits.iter().all(|w| w.guard == Some(duel_sim::cl::round_f32(g0 as f32 * 1.3) as i32)), "{n}");
+    }
+    assert_eq!(mm.unported, None);
+}
+
+/// hisagi.lisp 691 (its `fboundp` half not ported), 704, 708, 717, 732, 735: the openers' volumes and the route links along the chain (HS-R-LINK-SEG out to 7 m); K1's annulus, the bind's
+/// rain from his feet, gathered K2's two windows; its launch carries K3G / J3G; the block gaps of the J links.
+#[test]
+fn bankai_links_and_volumes() {
+    let (mut mm, h, o) = pair(Character::Kenpachi);
+    kit_form(&mut mm, h, Form::Bankai);
+    for n in ["hs-r-j1", "hs-r-k1"] {
+        assert!(fm(n).on_frame.is_empty() && !fm(n).hits.is_empty() && fm(n).hits.iter().all(|w| w.seg.is_none()), "{n}");
+    }
+    for n in ["hs-r-k2s", "hs-r-k3", "hs-r-k2", "hs-r-k3g"] {
+        let x = fm(n);
+        assert!(x.on_frame.is_empty() && !x.hits.is_empty() && near(x.reach, 7.0), "{n}");
+        assert!(x.hits.iter().all(|w| w.seg.as_deref() == Some("HS-R-LINK-SEG") && w.min.is_none()), "{n}");
+    }
+    at(&mut mm, h, 0.0, 0.0, 0.0);
+    at(&mut mm, o, 0.0, -5.0, 0.0);
+    let s = bankai::r_link_seg(&mut mm, h);
+    assert!(near(s[0], 0.0) && near(s[2], -5.0));
+    at(&mut mm, o, 0.0, -9.0, 0.0);
+    let s = bankai::r_link_seg(&mut mm, h);
+    assert!(near(s[0], 0.0) && near(s[2], -7.0));
+    let in_p = |n: &str, dd: f32, i: usize, side: f32, behind: bool| {
+        let w = &fm(n).hits[i];
+        (dd * dd + side * side).sqrt() >= w.min.unwrap_or(0.0)
+            && duel_sim::hitvol::vol_hit_p(&w.vols[0], 0.0, 0.0, 0.0, 0.0, -1.0, side, 0.0, if behind { dd } else { -dd }, 0.36, 1.8, 0.0)
+    };
+    assert!(!in_p("hs-r-k1", 0.5, 0, 0.0, false) && !in_p("hs-r-k1", 2.4, 0, 0.0, true) && in_p("hs-r-k1", 2.5, 0, 0.0, false));
+    assert!(in_p("hs-r-k1", 3.0, 0, 0.0, true) && in_p("hs-r-k1", 4.8, 0, 0.0, false) && !in_p("hs-r-k1", 4.9, 0, 0.0, false));
+    assert!(in_p("hs-r-k1", 0.0, 0, 3.5, false) && fm("hs-r-k1").hits[0].min == Some(2.5));
+    assert!(in_p("hs-r-sp2", 0.3, 0, 0.0, false) && in_p("hs-r-sp2", 0.8, 1, 0.0, false) && in_p("hs-r-sp2c", 1.0, 0, 0.0, false));
+    assert!(in_p("hs-r-sp2", 10.3, 1, 0.0, false) && fm("hs-r-sp2").hits.iter().chain(&fm("hs-r-sp2c").hits).all(|w| w.min.is_none()));
+    let k2 = fm("hs-r-k2");
+    assert!(fm("hs-r-k1").hits[0].react == "stagger");
+    assert_eq!(k2.hits.iter().map(|w| (w.from, w.to, w.react.as_str())).collect::<Vec<_>>(), [(27, 31, "stagger"), (33, 37, "launch")]);
+    assert_eq!(k2.s + k2.a, 37);
+    let kn = knobs();
+    let (vy, g) = (kn.air_vy.get("launch"), kn.gravity);
+    let air = (60.0 * (2.0 * vy / g)).ceil();
+    for n in ["hs-r-k3g", "hs-r-j3g"] {
+        let tl = ((k2.s + k2.a + (fm(n).s - fm(n).enter)) - k2.hits[1].from) as f32 / 60.0;
+        let y = vy * tl - 0.5 * g * tl * tl;
+        assert!(60.0 * tl < air && 0.2 < y && y < 1.6, "{n} {y}");
+    }
+    // 735: the block gaps (core.lisp BLOCKED-GAP: FREE-STEPS' defender)
+    let free_def = |x: &Move| {
+        use duel_sim::rules::blockstun;
+        let enter = x.enter as i64;
+        let h = mv_first_hit(x) - enter;
+        let adv = match x.adv_block {
+            Some(duel_data::moves::AdvBlock::Frames(n)) => n as i64,
+            _ => panic!("{} has no block advantage", x.name),
+        };
+        let stun = blockstun(mv_total(x), mv_first_hit(x), adv);
+        (h + 1..).zip(1..).find(|&(_, sf)| sf >= stun).map(|(step, _)| step + 1).unwrap()
+    };
+    let gap = |a: &str, b: &str| (mv_total(fm(a)) - fm(a).enter as i64 - kn.chain_lead) + (fm(b).s - fm(b).enter) as i64 - free_def(fm(a));
+    assert_eq!(
+        [gap("hs-r-j1", "hs-r-j2"), gap("hs-r-j2", "hs-r-j3"), gap("hs-r-k1", "hs-r-j2s"), gap("hs-r-j2s", "hs-r-j3g"), gap("hs-r-k2", "hs-r-j3g")],
+        [8, 8, 18, 17, 18]
+    );
+}
+
+/// hisagi.lisp 968 (§25.5, §25.10): the ranged L's and the bind's SENGEN's recovery cancels, no other move's.
+#[test]
+fn bankai_r_cancel() {
+    assert_eq!(fm("hs-r-l").params.r_cancel.as_deref(), Some(&["q".to_string(), "f".to_string()][..]));
+    assert_eq!(fm("hs-b-sj").params.r_cancel.as_deref(), Some(&["q".to_string()][..]));
+    assert!(data().moves.iter().all(|x| matches!(x.name.as_str(), "hs-r-l" | "hs-b-sj") || x.params.r_cancel.is_none()));
+}
+
+/// hisagi.lisp 1012 (§25.32): the ranged Step lands on a chain tip (HS-STEP-LENGTH): forward the nearest band inward, back the
+/// nearest outward, 1.75-2.5 m; a side Step or no band in reach 2.5; the hook on the ranged mode only.
+#[test]
+fn bankai_step_length() {
+    let k = knobs();
+    let l = |d0: f32, c: f32| bankai::step_length(&k, d0, c, k.step_distance);
+    let land = |d0: f32, c: f32, l: f32| (d0 * d0 + -2.0 * l * d0 * c + l * l).sqrt();
+    assert!(near(k.hs_step_min, 1.75) && kr().hooks.get("step-dist").map(String::as_str) == Some("HS-STEP-DIST") && !kb().hooks.contains_key("step-dist"));
+    assert!(near(l(8.0, 1.0), 2.25) && near(l(6.5, 1.0), 2.25) && near(l(7.0, 1.0), 2.5));
+    assert!(near(l(2.0, -1.0), 2.25) && near(l(3.0, -1.0), 2.5) && near(l(3.5, -1.0), 2.25) && near(l(3.9, -1.0), 1.85));
+    assert!(near(l(5.0, 0.0), 2.5) && near(l(5.0, 0.6), 2.5) && near(l(10.0, 1.0), 2.5) && near(l(4.25, -1.0), 2.5));
+    assert!(near(bankai::step_length(&k, 8.0, 1.0, 1.5), 1.5) && (5.75 - land(7.4, 0.8, l(7.4, 0.8))).abs() < 0.01);
+    let (k0, j0) = (k.hs_r_k_reach - k.hs_r_tip, k.hs_r_j_reach - k.hs_r_tip);
+    for i in 0..=100 {
+        let d0 = 0.1 * i as f32;
+        for c in [1.0, 0.8, -0.8, -1.0] {
+            let x = l(d0, c);
+            let dd = land(d0, c, x);
+            let ok = x == k.step_distance
+                || ((1.75..=2.5).contains(&x)
+                    && ((k0 + 0.04..=k.hs_r_k_reach - 0.04).contains(&dd) || (j0 + 0.04..=k.hs_r_j_reach - 0.04).contains(&dd)));
+            assert!(ok, "d0 {d0} c {c}: hop {x} lands {dd}");
+        }
+    }
+}
+
+/// hisagi.lisp 1049 / 1051 (their HS-DMG-MULT halves), 1099, 1101, 1105, 1107 (§29's Bankai; 1053's hooks again): the unlock's x0.5 through the Bankai's hook;
+/// every form's :min-reach / :hud-tag hook; the ranged tick ends the unlock in neutral; inside the bind the clash unlocks and balances
+/// (400 / 1300 -> 512 / 1188) and a move keeps it.
+#[test]
+fn bankai_kin() {
+    use duel_sim::cl::Num::I;
+    let (mut mm, h, o) = pair(Character::Kenpachi);
+    let (p, n1a) = (duel_sim::fighter::pos_of(&mm, h), m("hs-n1a"));
+    at(&mut mm, o, p[0], p[2] + 2.0, 0.0);
+    let x = |mm: &mut Match| {
+        let cx = cx_at(mm, h, o, None, n1a, 0);
+        bankai::dmg_mult(mm, &cx, 4.0)
+    };
+    hs(&mut mm, h).kin = false;
+    assert!(near(x(&mut mm), 1.0));
+    hs(&mut mm, h).kin = true;
+    assert!(near(x(&mut mm), 0.5));
+    for k in [base(), kr(), kb()] {
+        assert_eq!(k.hooks.get("min-reach").map(String::as_str), Some("HS-MIN-REACH"));
+    }
+    assert_eq!((base().hooks["hud-tag"].as_str(), kr().hooks["hud-tag"].as_str(), kb().hooks["hud-tag"].as_str()), ("HS-HUD-TAG", "HS-BK-HUD-TAG", "HS-BK-HUD-TAG"));
+    let (mut mm, h, o) = pair(Character::Kenpachi);
+    mm.match_tick = 400;
+    kit_form(&mut mm, h, Form::Bankai);
+    mm.gauges.get_mut(h).unwrap().awakened = true;
+    put(&mut mm, h, kit_move(data(), kr(), "hs-r-n2a").unwrap(), 5);
+    mm.match_tick = 401;
+    duel_sim::core_sim::core_clash(&mut mm, h, o);
+    bankai::bk_tick(&mut mm, h);
+    assert!(st(&mm, h).kin && hooks::min_reach(&mut mm, h, 2.5).is_none());
+    idle(&mut mm, h);
+    bankai::bk_tick(&mut mm, h);
+    assert!(!st(&mm, h).kin);
+    hs(&mut mm, h).bound = true;
+    kit_form(&mut mm, h, Form::BankaiBind);
+    put(&mut mm, h, kit_move(data(), kb(), "hs-b-n1a").unwrap(), 5);
+    mm.gauges.get_mut(h).unwrap().reishi = I(400);
+    mm.gauges.get_mut(o).unwrap().reishi = I(1300);
+    mm.fighter.get_mut(h).unwrap().cls_t = 410;
+    mm.match_tick = 410;
+    duel_sim::core_sim::core_clash(&mut mm, o, h);
+    assert!(st(&mm, h).kin && mm.gauges.get(h).unwrap().reishi == I(512) && mm.gauges.get(o).unwrap().reishi == I(1188));
+    bankai::bk_tick(&mut mm, h);
+    assert!(st(&mm, h).kin && mm.unported.is_none());
+}
+
+/// HSS as hisagi-oracle prints it: the slots in order and HS-HASH's string (tests/fixtures/hisagi-oracle.lisp's DUMP: the frozen
+/// Lisp's oracle).
+fn hss_dump(mm: &Match, tag: &str, e: Entity) -> String {
+    use duel_sim::cl::fmt_fixed_f32 as fx;
+    let (h, f) = (hs_ref(mm, e), mm.fighter.get(e).unwrap());
+    let b = |x: bool| if x { "T" } else { "NIL" };
+    let mut hash = String::new();
+    hooks::hash(mm, e, &mut hash);
+    format!(
+        "{tag} form {} state {} | {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} | {hash}",
+        f.form, f.state, h.state.name(), fx(h.anchor[0], 4), fx(h.anchor[1], 4), b(h.anchored), h.out_t, h.ret_t, h.throw_t, b(h.kaza), h.charge,
+        b(h.kstr), b(h.kz_let), b(h.leapt), h.zan, b(h.zan_pend), b(h.route_tip), b(h.tip_hit), b(h.tip_now), fx(h.sp_x, 3), h.throw_n, b(h.bound),
+        b(h.bind_arm), b(h.unbind), b(h.gather), h.even_a, h.even_b, b(h.kin), h.kin_t, h.bind_from, fx(h.aim_yaw, 4)
+    )
+}
+
+/// Review Focus 1: a form change while the chain is busy — the awakening (its cinematic played), the Bankai's AS3 switch, the bind's end,
+/// a Kikon / round reset in the Shikai, in the ranged mode with the bind armed, inside the bind — each with the sickle out, the windmill's
+/// charge, 餘電 ticking, the unlock on. Every HSS slot and the :hash string equal to the frozen Lisp's after each
+/// (tests/fixtures/hisagi-oracle.lisp on build/simgate/duel.fas, its lines below); then each case against a fresh fighter in the new form: the slots the Lisp clears are the
+/// fresh ones; the ones it keeps (the Shikai's sickle, charge, 餘電 across the awakening and the bind's switches; the marks HS-RESET
+/// leaves) are DIVERGENCES §1's row "Hisagi's HSS across his form changes" (to rule on).
+#[test]
+fn form_change_clears_the_chain() {
+    let want = [
+        "a0 form BASE state IDLE | OUT 1.5000 -2.0000 T 3 2 9 T 7 T T T 100 T T T T 1.690 4 NIL NIL NIL T -1 -1 T 5 -1 0.0000 | sO 150 -200 o3 r2 b0--G k7KL4 z100P n1",
+        "a1 form BANKAI state CINE | OUT 1.5000 -2.0000 T 3 2 9 T 7 T T T 100 T T T T 1.690 4 NIL NIL NIL T -1 -1 T 5 -1 0.0000 | sO 150 -200 o3 r2 b0--G k7KL4 z100P n1",
+        "a2 form BANKAI state IDLE | IN 1.5000 -2.0000 T 3 2 9 T 7 T T T 100 T NIL T T 1.690 4 NIL NIL NIL NIL -1 -1 NIL 5 -1 0.0000 | sI 150 -200 o3 r2 b0--- k7KL4 z100P n0",
+        "b0 form BANKAI state IDLE | OUT 1.5000 -2.0000 T 3 2 9 T 7 T T T 100 T T T T 1.690 4 NIL T NIL T -1 -1 T 5 -1 0.0000 | sO 150 -200 o3 r2 b0A-G k7KL4 z100P n1",
+        "b1 form BANKAI-BIND state IDLE | IN 1.5000 -2.0000 T 3 2 9 T 7 T T T 100 T NIL T T 1.690 4 T NIL NIL NIL -1 -1 NIL 5 176 0.0000 | sI 150 -200 o3 r2 b1--- k7KL4 z100P n0",
+        "c0 form BANKAI-BIND state MOVE | OUT 1.5000 -2.0000 T 3 2 9 T 7 T T T 100 T T T T 1.690 4 T NIL NIL T -1 -1 T 5 177 0.0000 | sO 150 -200 o3 r2 b1--G k7KL4 z100P n1",
+        "c1 form BANKAI-BIND state IDLE | IN 1.5000 -2.0000 T 3 2 9 T 7 T T T 100 T NIL T T 1.690 4 T NIL NIL NIL -1 -1 NIL 5 177 0.0000 | sI 150 -200 o3 r2 b1--- k7KL4 z100P n0",
+        "d1 form BASE state IDLE | IN 1.5000 -2.0000 NIL 0 0 9 T 0 NIL T NIL 0 NIL T T T 1.690 4 NIL NIL NIL NIL -1 -1 NIL 5 177 0.0000 | sI 150 -200 o0 r0 b0--- k0-L4 z0- n0",
+        "d2 form BASE state IDLE | IN 1.5000 -2.0000 NIL 0 0 9 NIL 0 NIL T NIL 0 NIL T T T 1.690 4 NIL NIL NIL NIL -1 -1 NIL 5 177 0.0000 | sI 150 -200 o0 r0 b0--- k0-L4 z0- n0",
+        "e1 form BANKAI state IDLE | IN 1.5000 -2.0000 NIL 0 0 9 T 0 NIL T NIL 0 NIL T T T 1.690 4 NIL T NIL NIL -1 -1 NIL 5 177 0.0000 | sI 150 -200 o0 r0 b0A-- k0-L4 z0- n0",
+        "e2 form BANKAI-BIND state IDLE | IN 1.5000 -2.0000 NIL 0 0 9 T 0 NIL T NIL 0 NIL NIL T T 1.690 4 T NIL NIL NIL -1 -1 NIL 5 300 0.0000 | sI 150 -200 o0 r0 b1--- k0-L4 z0- n0",
+        "f1 form BANKAI-BIND state IDLE | IN 1.5000 -2.0000 NIL 0 0 9 T 0 NIL T NIL 0 NIL T T T 1.690 4 T NIL NIL NIL -1 -1 NIL 5 301 0.0000 | sI 150 -200 o0 r0 b1--- k0-L4 z0- n0",
+        "f2 form BANKAI-BIND state IDLE | IN 1.5000 -2.0000 NIL 0 0 9 T 0 NIL T NIL 0 NIL NIL T T 1.690 4 T NIL NIL NIL -1 -1 NIL 5 301 0.0000 | sI 150 -200 o0 r0 b1--- k0-L4 z0- n0",
+    ];
+    struct Still;
+    impl duel_sim::screens::ScreenInput for Still {}
+    impl duel_sim::flow::PilotInput for Still {
+        fn read(&mut self, _: &mut Match, _: usize) {}
+        fn step_end(&mut self, _: &mut Match, _: &mut duel_sim::cpu::Search) {}
+        fn rollout_read(&mut self, _: &mut Match, _: usize) {}
+    }
+    let mut mm = Match::new(data());
+    let mut s = duel_sim::cpu::Search::new();
+    duel_sim::flow::go_title(&mut mm);
+    let dirty = |mm: &mut Match| {
+        let p1 = mm.p1;
+        let h = hs(mm, p1);
+        (h.state, h.out_t, h.ret_t, h.anchored, h.charge, h.kstr, h.kz_let, h.leapt, h.zan, h.zan_pend) = (Sickle::Out, 3, 2, true, 7, true, true, true, 100, true);
+        (h.gather, h.kin, h.kin_t, h.throw_n, h.route_tip, h.tip_hit, h.tip_now, h.sp_x, h.kaza, h.throw_t) = (true, true, 5, 4, true, true, true, 1.69, true, 9);
+        set_anchor(mm, p1, 1.5, -2.0);
+    };
+    let steps = |mm: &mut Match, s: &mut duel_sim::cpu::Search, n| {
+        for _ in 0..n {
+            duel_sim::flow::sim_step_lean(mm, s, &mut Still);
+        }
+    };
+    let dbg = |mm: &mut Match, s: &mut duel_sim::cpu::Search, c| duel_sim::hisagi::debug::hisagi_debug(mm, s, c);
+    let mut got = Vec::new();
+    let mut snap = |mm: &Match, tag: &str| got.push(hss_dump(mm, tag, mm.p1));
+    dbg(&mut mm, &mut s, 83000);
+    dirty(&mut mm);
+    snap(&mm, "a0");
+    let (p1, p2) = (mm.p1, mm.p2); // (the match keeps its fighters through the scenes: ENSURE-BATTLE)
+    duel_sim::gauges::awaken(&mut mm, p1);
+    snap(&mm, "a1");
+    steps(&mut mm, &mut s, 175);
+    snap(&mm, "a2");
+    let after_awaken = mm.clone();
+    dbg(&mut mm, &mut s, 83011);
+    dirty(&mut mm);
+    hs(&mut mm, p1).bind_arm = true;
+    snap(&mm, "b0");
+    steps(&mut mm, &mut s, 2);
+    snap(&mm, "b1");
+    let after_bind_start = mm.clone();
+    dbg(&mut mm, &mut s, 83014);
+    dirty(&mut mm);
+    hs(&mut mm, p1).bound = true;
+    snap(&mm, "c0");
+    steps(&mut mm, &mut s, 120);
+    snap(&mm, "c1");
+    let after_bind_end = mm.clone();
+    dbg(&mut mm, &mut s, 83000);
+    dirty(&mut mm);
+    duel_sim::round::reset_round(&mut mm, p1, p2);
+    snap(&mm, "d1");
+    steps(&mut mm, &mut s, 2);
+    snap(&mm, "d2");
+    let after_reset = mm.clone();
+    dbg(&mut mm, &mut s, 83011);
+    dirty(&mut mm);
+    hs(&mut mm, p1).bind_arm = true;
+    duel_sim::round::reset_round(&mut mm, p1, p2);
+    snap(&mm, "e1");
+    steps(&mut mm, &mut s, 2);
+    snap(&mm, "e2");
+    let after_armed_reset = mm.clone();
+    dbg(&mut mm, &mut s, 83012);
+    dirty(&mut mm);
+    duel_sim::round::reset_round(&mut mm, p1, p2);
+    snap(&mm, "f1");
+    steps(&mut mm, &mut s, 2);
+    snap(&mm, "f2");
+    let after_bind_reset = mm.clone();
+    assert_eq!(mm.unported, None);
+    for (g, w) in got.iter().zip(want) {
+        assert_eq!(g, w);
+    }
+    assert_eq!(got.len(), want.len());
+    // against a fresh fighter in the new form: what the transition clears is the fresh value
+    let fresh = Hss::default();
+    let a = hs_ref(&after_awaken, after_awaken.p1); // the awakening, then his Bankai ticks
+    assert!(a.state == fresh.state && a.kin == fresh.kin && a.gather == fresh.gather && a.route_tip == fresh.route_tip && a.bound == fresh.bound);
+    let kept = (a.out_t, a.ret_t, a.anchored, a.charge, a.kstr, a.kz_let, a.leapt, a.zan, a.zan_pend, a.throw_n); // (DIVERGENCES §1)
+    assert_eq!(kept, (3, 2, true, 7, true, true, true, 100, true, 4));
+    // the bind's start / end and the resets in the Bankai: the slots HS-BK-TICK clears are the fresh ones, the bind flag carried
+    for (tag, mmx, bound) in [("b1", &after_bind_start, true), ("c1", &after_bind_end, true), ("e2", &after_armed_reset, true), ("f2", &after_bind_reset, true)] {
+        let x = hs_ref(mmx, mmx.p1);
+        assert!(x.state == fresh.state && x.kin == fresh.kin && x.gather == fresh.gather && x.route_tip == fresh.route_tip, "{tag}");
+        assert!(x.bound == bound && x.bind_arm == fresh.bind_arm && x.unbind == fresh.unbind, "{tag}");
+        assert_eq!(mmx.fighter.get(mmx.p1).unwrap().form, Form::BankaiBind, "{tag}");
+    }
+    let r = hs_ref(&after_reset, after_reset.p1); // HS-RESET, then his Shikai ticks
+    assert!(r.state == fresh.state && r.out_t == 0 && r.ret_t == 0 && !r.anchored && r.charge == 0 && !r.kstr && !r.leapt && !r.kaza);
+    assert!(r.zan == 0 && !r.zan_pend && !r.gather && !r.kin);
+    let kept = (r.kz_let, r.throw_n, r.route_tip, r.tip_hit, r.tip_now, r.sp_x, r.anchor); // (HS-RESET leaves them: DIVERGENCES §1)
+    assert_eq!(kept, (true, 4, true, true, true, 1.69, [1.5, -2.0]));
+}
+
+/// The awakening's and the Bankai's cinematics (Reg.cines): every one of his nine named, with its `:len` / `:hold`; HS-KG-HAUL-D's ends.
+#[test]
+fn bankai_cinematics() {
+    use duel_sim::cine::CineName;
+    for (s, len, hold) in [("HS-AWAKEN-CINE", 168, 150), ("HS-KARE-CINE", 180, 160), ("HS-KOSA-CINE", 150, 130), ("HS-KOSHU-CINE", 180, 150),
+        ("HS-KUBIKAKE-CINE", 150, 125), ("HS-RAIDEN-CINE", 150, 128), ("HS-KARI-CINE", 150, 128), ("HS-KAGI-GARI-CINE", 150, 128),
+        ("HS-KUSARI-AME-CINE", 150, 128)]
+    {
+        let c = CineName::from_lisp(s).unwrap_or_else(|| panic!("{s}"));
+        assert_eq!((c.lisp(), c.frames(), c.hold_frame()), (s, len, hold));
+    }
+    for k in [base(), kr(), kb()] {
+        for c in k.core.kikon_cines.iter().chain(k.cine.iter()) {
+            assert!(CineName::from_lisp(c).is_some(), "{c}");
+        }
+    }
+    use duel_sim::hisagi::cine::haul_d;
+    assert!(near(haul_d(8, 8, 3.0, 0.75, 3, 7), 3.0) && near(haul_d(29, 8, 3.0, 0.75, 3, 7), 0.75) && near(haul_d(50, 32, 4.5, 1.4, 3, 6), 1.4));
+    assert!(near(haul_d(15, 8, 3.0, 0.75, 3, 7), 2.25)); // (one full jerk of three: 3.0 - 2.25 / 3)
+}
+
+/// His Bankai's debug scenes (HISAGI-TEST 83010-83099, 83300+k / 83400+k, the switch routes 83600+d / 83700+d, the steal scene 83815 /
+/// 83816, the fallback line). 83010's and 83012's probe lines are the key's (`$ORACLE/draw/quiet-83010.log`, `quiet-83012.log`: Task 1's
+/// scenes, the frozen page's lines copied here); the others run with nothing unported, their probe lines and their state.
+#[test]
+fn bankai_debug_scenes() {
+    let mut mm = Match::new(data());
+    let mut s = duel_sim::cpu::Search::new();
+    duel_sim::flow::go_title(&mut mm);
+    let mut run = |mm: &mut Match, c: i64| {
+        mm.log.clear();
+        duel_sim::debug::debug_command(mm, &mut s, c);
+        assert_eq!(mm.unported, None, "{c}");
+        mm.log.iter().filter(|l| !l.starts_with('[')).cloned().collect::<Vec<_>>()
+    };
+    let key = [
+        (83010, "duel probe hisagi test 10 t 0 p1 BANKAI IDLE sickle IN anchor 0.00 0.00 out 0 ret 0 charge 0 | p2 IDLE r1300 gg 100 | d 0.00",
+            "duel probe hisagi-bind test 10 t 0 form BANKAI bound NIL arm NIL unbind NIL gather NIL ptr 1 kin NIL | p1 rei 1300 k 9 | p2 rei 1300 k 9 IDLE"),
+        (83012, "duel probe hisagi test 12 t 0 p1 BANKAI-BIND IDLE sickle IN anchor 0.00 0.00 out 0 ret 0 charge 0 | p2 IDLE r1300 gg 100 | d 0.00",
+            "duel probe hisagi-bind test 12 t 0 form BANKAI-BIND bound T arm NIL unbind NIL gather NIL ptr 1 kin NIL | p1 rei 400 k 9 | p2 rei 1300 k 9 IDLE"),
+    ];
+    for (c, a, b) in key {
+        let mut fresh = Match::new(data());
+        duel_sim::flow::go_title(&mut fresh);
+        let l = run(&mut fresh, c);
+        assert_eq!(&l[l.len() - 2..], [a, b], "{c}");
+    }
+    let name = |mm: &Match, e: Entity| mm.fighter.get(e).unwrap().mv.map(|i| duel_sim::fighter::mv(mm, i).name.clone());
+    let form = |mm: &Match, e: Entity| mm.fighter.get(e).unwrap().form;
+    let gap = |mm: &Match| duel_sim::fighter::pos_of(mm, mm.p2)[0] - duel_sim::fighter::pos_of(mm, mm.p1)[0];
+    for k in [10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 40, 41, 42, 43, 44, 45, 46, 47, 48, 50, 75, 99] {
+        let l = run(&mut mm, 83000 + k);
+        let n = l.len();
+        assert!(l[n - 2].starts_with(&format!("duel probe hisagi test {k} t ")) && l[n - 1].starts_with(&format!("duel probe hisagi-bind test {k} t ")), "{k}: {l:?}");
+        let (p1, p2) = (mm.p1, mm.p2);
+        let h = hs_ref(&mm, p1);
+        match k {
+            10 | 11 | 16 | 17 | 22 | 23 | 18 => assert!(form(&mm, p1) == Form::Bankai && mm.gauges.get(p1).unwrap().awakened, "{k}"),
+            12 | 13 => assert!(h.bound && form(&mm, p1) == Form::BankaiBind && mm.gauges.get(p1).unwrap().reishi == 400, "{k}"),
+            14 => assert_eq!(name(&mm, p1).as_deref(), Some("hs-b-as3")),
+            15 | 24 => assert!(form(&mm, p1) == Form::Bankai && form(&mm, p2) == Form::Bankai),
+            40 | 41 => assert_eq!(name(&mm, p1).as_deref(), Some("hs-n1a")),
+            42 | 47 => assert_eq!(name(&mm, p1).as_deref(), Some("hs-r-n1b")),
+            43 | 44 => assert_eq!(name(&mm, p1).as_deref(), Some("hs-r-n2a")),
+            45 => {
+                let (f1, f2) = (mm.fighter.get(p1).unwrap(), mm.fighter.get(p2).unwrap());
+                let s1 = duel_sim::fighter::mv(&mm, f1.mv.unwrap()).s as i64 - duel_sim::fighter::mv(&mm, f2.mv.unwrap()).s as i64;
+                assert_eq!(f1.sf, s1);
+            }
+            48 | 50 | 75 | 99 => assert!(mm.hs_trace && form(&mm, p1) == Form::Bankai && mm.fighter.get(p1).unwrap().ptr == 2),
+            _ => {}
+        }
+        if matches!(k, 40 | 42 | 43) {
+            assert_eq!(name(&mm, p2).as_deref(), Some("ke-z-j1"), "{k}");
+        }
+        if k == 13 {
+            assert!(mm.gauges.get(p2).unwrap().konpaku == 1 && mm.gauges.get(p2).unwrap().reishi == 10);
+        }
+        if matches!(k, 20 | 21 | 25) {
+            assert_eq!(n, 2, "{k}: the probe lines only");
+        }
+    }
+    // the trace line, then 30 / 31: P2 starts his NS1 / J1 in the scene as it is
+    run(&mut mm, 83050);
+    duel_sim::flow::sim_step_lean(&mut mm, &mut duel_sim::cpu::Search::new(), &mut NoInput);
+    assert!(mm.log.iter().any(|l| l.starts_with(&format!("duel trace t {} p1 IDLE - sf ", mm.match_tick))), "{:?}", mm.log);
+    run(&mut mm, 83031);
+    assert_eq!(name(&mm, mm.p2).as_deref(), Some("ke-z-j1"));
+    assert!(!mm.hs_trace);
+    run(&mut mm, 83000);
+    run(&mut mm, 83030);
+    assert_eq!(mm.fighter.get(mm.p2).unwrap().cls, Some(duel_sim::components::Cls::Ns));
+    // 83300+k / 83400+k: the ranged mode's damage dealt / taken x, in this match only
+    run(&mut mm, 83010);
+    run(&mut mm, 83325);
+    run(&mut mm, 83430);
+    let k = duel_sim::fighter::kit_of(&mm, mm.p1);
+    assert!(near(k.mult, 0.75) && near(k.taken, 0.8));
+    // the switch routes: HISAGI-TEST 1's lines, then d / 10 m, pointer 1, the switch line
+    let l = run(&mut mm, 83625);
+    assert!(l[l.len() - 2].starts_with("duel probe hisagi switch 83625 t ") && l.iter().any(|x| x.starts_with("duel probe hisagi test 1 t ")));
+    assert!(near(gap(&mm), 2.5) && form(&mm, mm.p1) == Form::Base && near(mm.gauges.get(mm.p1).unwrap().sub, 60.0));
+    let l = run(&mut mm, 83740);
+    assert!(l[l.len() - 1].starts_with("duel probe hisagi-bind switch 83740 t ") && l[l.len() - 1].contains(" form BANKAI "));
+    assert!(near(gap(&mm), 4.0) && near(mm.gauges.get(mm.p1).unwrap().drive, 60.0) && mm.fighter.get(mm.p1).unwrap().ptr == 1);
+    let l = run(&mut mm, 83555); // ((mod -45 100) = 55: 5.5 m, the Shikai's route)
+    assert!(near(gap(&mm), 5.5) && l.last().unwrap().starts_with("duel probe hisagi-bind switch 83555 t "));
+    // the steal scene: HISAGI-TEST 0, P1's flash-step 100, P2's 300; its end line
+    let l = run(&mut mm, 83815);
+    assert_eq!(l.last().unwrap(), &format!("duel steal tsumuji t {} fs p1 100.0 p2 300.0", mm.match_tick));
+    let l = run(&mut mm, 83816);
+    assert_eq!(l, [format!("duel steal end t {} fs p1 100.0 p2 300.0", mm.match_tick)]);
+    assert_eq!(run(&mut mm, 83899), ["duel hisagi: no debug command 83899"]);
+    for c in [83500, 83800, 83811, 83901, 83970] {
+        let mut m2 = mm.clone();
+        duel_sim::debug::debug_command(&mut m2, &mut duel_sim::cpu::Search::new(), c);
+        assert!(m2.unported.is_some(), "{c}: another lane's");
+    }
+}
+
+struct NoInput;
+impl duel_sim::screens::ScreenInput for NoInput {}
+impl duel_sim::flow::PilotInput for NoInput {
+    fn read(&mut self, _: &mut Match, _: usize) {}
+    fn step_end(&mut self, _: &mut Match, _: &mut duel_sim::cpu::Search) {}
+    fn rollout_read(&mut self, _: &mut Match, _: usize) {}
+}
+
+/// 首掛 (HS-KUBIKAKE-CINE): no kit plays it, so no trace keys its step events (the staging, HS-KUBI-ARC's heave f58-81 with the victim's
+/// height, f100's FACE-EACH-OTHER). Played from 83000's scene, both actors' x y z yaw after each such frame equal the frozen image's
+/// (tests/fixtures/hisagi-oracle.lisp, lines k<cf>).
+#[test]
+fn kubikake_cine_step_events() {
+    use duel_sim::cl::fmt_fixed_f32 as fx;
+    use duel_sim::cine::CineName;
+    let want = [
+        "k0 -2.40000 0.00000 0.00000 -1.57080 | 1.00000 0.00000 0.00000 1.57080",
+        "k58 -2.40000 0.00000 0.00000 -1.57080 | 1.00000 0.00000 0.00000 1.57080",
+        "k59 -2.40000 0.00000 0.00000 -1.57080 | 0.76957 0.50112 0.00000 1.57080",
+        "k60 -2.40000 0.00000 0.00000 -1.57080 | 0.53913 0.96099 0.00000 1.57080",
+        "k61 -2.40000 0.00000 0.00000 -1.57080 | 0.30870 1.37962 0.00000 1.57080",
+        "k62 -2.40000 0.00000 0.00000 -1.57080 | 0.07826 1.75700 0.00000 1.57080",
+        "k63 -2.40000 0.00000 0.00000 -1.57080 | -0.15217 2.09314 0.00000 1.57080",
+        "k64 -2.40000 0.00000 0.00000 -1.57080 | -0.38261 2.38804 0.00000 1.57080",
+        "k65 -2.40000 0.00000 0.00000 -1.57080 | -0.61304 2.64169 0.00000 1.57080",
+        "k66 -2.40000 0.00000 0.00000 -1.57080 | -0.84348 2.85410 0.00000 1.57080",
+        "k67 -2.40000 0.00000 0.00000 -1.57080 | -1.07391 3.02526 0.00000 1.57080",
+        "k68 -2.40000 0.00000 0.00000 -1.57080 | -1.30435 3.15518 0.00000 1.57080",
+        "k69 -2.40000 0.00000 0.00000 -1.57080 | -1.53478 3.24386 0.00000 1.57080",
+        "k70 -2.40000 0.00000 0.00000 -1.57080 | -1.76522 3.29129 0.00000 1.57080",
+        "k71 -2.40000 0.00000 0.00000 -1.57080 | -1.99565 3.29623 0.00000 1.57080",
+        "k72 -2.40000 0.00000 0.00000 -1.57080 | -2.22609 3.24386 0.00000 1.57080",
+        "k73 -2.40000 0.00000 0.00000 -1.57080 | -2.45652 3.12987 -0.00000 1.57080",
+        "k74 -2.40000 0.00000 0.00000 -1.57080 | -2.68696 2.95428 -0.00000 1.57080",
+        "k75 -2.40000 0.00000 0.00000 -1.57080 | -2.91739 2.71708 -0.00000 1.57080",
+        "k76 -2.40000 0.00000 0.00000 -1.57080 | -3.14783 2.41826 -0.00000 1.57080",
+        "k77 -2.40000 0.00000 0.00000 -1.57080 | -3.37826 2.05783 -0.00000 1.57080",
+        "k78 -2.40000 0.00000 0.00000 -1.57080 | -3.60870 1.63579 -0.00000 1.57080",
+        "k79 -2.40000 0.00000 0.00000 -1.57080 | -3.83913 1.15214 -0.00000 1.57080",
+        "k80 -2.40000 0.00000 0.00000 -1.57080 | -4.06957 0.60688 -0.00000 1.57080",
+        "k81 -2.40000 0.00000 0.00000 -1.57080 | -4.30000 0.00000 -0.00000 1.57080",
+        "k100 -2.90000 0.00000 -0.00000 1.57080 | -4.30000 0.00000 -0.00000 -1.57080"
+    ];
+    let mut mm = Match::new(data());
+    let mut s = duel_sim::cpu::Search::new();
+    duel_sim::flow::go_title(&mut mm);
+    duel_sim::hisagi::debug::hisagi_debug(&mut mm, &mut s, 83000);
+    let actors = |mm: &Match, tag: &str| {
+        let (p, q) = (duel_sim::fighter::pos_of(mm, mm.p1), duel_sim::fighter::pos_of(mm, mm.p2));
+        let (a, b) = (duel_sim::fighter::yaw_of(mm, mm.p1), duel_sim::fighter::yaw_of(mm, mm.p2));
+        format!("{tag} {} {} {} {} | {} {} {} {}", fx(p[0], 5), fx(p[1], 5), fx(p[2], 5), fx(a, 5), fx(q[0], 5), fx(q[1], 5), fx(q[2], 5), fx(b, 5))
+    };
+    let c = CineName::from_lisp("HS-KUBIKAKE-CINE").unwrap();
+    let (p1, p2) = (mm.p1, mm.p2);
+    duel_sim::cine::start_cine(&mut mm, c, p1, p2, None);
+    let mut got = vec![actors(&mm, "k0")];
+    for cf in 1..=101 {
+        duel_sim::flow::sim_step_lean(&mut mm, &mut s, &mut NoInput);
+        if (58..=81).contains(&cf) || cf == 100 {
+            got.push(actors(&mm, &format!("k{cf}")));
+        }
+    }
+    assert_eq!(mm.unported, None);
+    assert_eq!(got, want);
 }
