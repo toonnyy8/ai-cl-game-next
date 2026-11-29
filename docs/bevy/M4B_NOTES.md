@@ -249,9 +249,9 @@ traces on the recorder's image). Expected: pass on the 39 Yamamoto traces and th
 - Traces: 103 in INDEX (85 + 18), 2.67 M steps, 15.6 GB; `cvc-tag-y.txt` 224 lines; `cvc-tag.txt` 88 and `cvc-tag-h.txt` 193, unchanged.
 - Draw: 130 scenes (95 + 35), 27950 keyed frames, 6040 MB; meshes.json unchanged.
 - **The Rust gates and the bigger key.** duel-look's `tests/mesh.rs` `key_meshes` walks `$ORACLE/draw/*.bin` and asserts 95 files: with
-  the 130 it fails (as M4A_NOTES §1.9 found at 61 -> 95). Its other checks hold (meshes.json is unchanged, so every scene's log still
-  names every mesh once). The count is the lead's or Task 5 / 6's to raise to 130 (this task does not touch `rs/`); until then
-  `cargo test --release --workspace` on this `$ORACLE` shows 1 failure. Every other Rust gate reads fixed lists (replay-gate.sh's names,
+  the 130 it should fail (as M4A_NOTES §1.9 found at 61 -> 95; read from the assert, the test not run here). Its other checks should
+  hold (meshes.json is unchanged, so every scene's log still names every mesh once). The count is the lead's or Task 5 / 6's to raise to
+  130 (this task does not touch `rs/`); until then `cargo test --release --workspace` on this `$ORACLE` is expected to show 1 failure. Every other Rust gate reads fixed lists (replay-gate.sh's names,
   `duel-tools` tests/draw.rs's scene lists, the cvc-tag files by name).
 - Pins: `docs/bevy/oracle-index.json` (the 21 with `sha1` the new file and `sha1_no_a` the old pin; the 18 new; the 35 scenes;
   `cvc_tag_y`), `docs/bevy/cvc-tag-y.txt` (a copy, as M4a pinned `cvc-tag-h.txt`).
