@@ -92,4 +92,38 @@ mod tests {
         }
         assert_eq!(hud_label(&d.kits.kits["hisagi"]["base"]), "KAZESHINI");
     }
+
+    /// tests/duel-rules/hisagi.lisp line 1007: the tag labels made once (ichigo.lisp `*ic-bunshin-labels*`, draw/ichigo.rs BUNSHIN)
+    /// are the strings `(format nil "BUNSHIN x~d" n)` made.
+    #[test]
+    fn hisagi_lisp_bunshin_labels() {
+        assert!((0..4).all(|n| crate::draw::ichigo::BUNSHIN[n] == format!("BUNSHIN x{n}")));
+    }
+
+    /// tests/duel-rules/hisagi.lisp line 1110: LHUD-TAG-KIN strips " KIN" (`(lhud-tag-kin nil)`: the Rust's NIL tag is ""), LHUD-SEALS
+    /// picks 散 / 聚 and 鎌 / 絞 by the tag with " KIN" on it, LHUD-TAG-SEGMENTS draws 近 after the tag.
+    #[test]
+    fn hisagi_lisp_lhud_tag_kin() {
+        use crate::hud::data::{seal, tag_kin, tag_segments, HudData, Segs};
+        let d = Data::embedded();
+        let hd = HudData::new(&d);
+        let seals = |tag: &str| hd.seals(hd.fighter(8), "FUSHI NO KOJO", tag).iter().map(|s| seal(s).0).collect::<Vec<_>>();
+        let segs = |label: &str, tag: &str| {
+            let mut s = Segs::default();
+            tag_segments(label, tag, &mut s);
+            s.iter().map(|(a, b)| (a.to_string(), b)).collect::<Vec<_>>()
+        };
+        let sg = |v: &[(&str, bool)]| v.iter().map(|(a, b)| (a.to_string(), *b)).collect::<Vec<_>>();
+        assert_eq!(tag_kin("RANGED KIN"), ("RANGED", true));
+        assert_eq!(tag_kin("RANGED"), ("RANGED", false));
+        assert_eq!(tag_kin(""), ("", false));
+        assert_eq!(seals("RANGED KIN"), ["散", "聚"]);
+        assert_eq!(seals("BIND KIN"), ["鎌", "絞"]);
+        assert_eq!(
+            segs("HISAGI  FUSHI NO KOJO", "RANGED KIN"),
+            sg(&[("FUSHI NO KOJO", false), (" · ", true), ("RANGED", false), (" · ", true), ("近", false)])
+        );
+        assert_eq!(segs("HISAGI", "KAZESHINI IN KIN"), sg(&[("風死", false), (" · ", true), ("IN HAND", false), (" · ", true), ("近", false)]));
+        assert_eq!(segs("HISAGI", "KAZESHINI IN"), sg(&[("風死", false), (" · ", true), ("IN HAND", false)]));
+    }
 }
