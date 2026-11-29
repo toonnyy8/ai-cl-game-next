@@ -1282,3 +1282,232 @@ Not re-rendered: mobile (Task 8's coarse pointer and M4).
 - M4: 6 stills, and 3 scenarios skipped.
 
 The sheets are in build/port/stills/ (`<scene>-<still>.png`: Lisp | Rust | diff x4; stills.tsv).
+
+## 11. Closing M3b (Task 11, 2026-11-29)
+
+`rs/` (clippy's lints and `#![forbid(unsafe_code)]`, commit 402df898), `rs/duel-sim/src/flow.rs` + `rs/duel-app/src/{game,input,main}.rs`
+(the finger stamp, commit 36d50f7b), and the docs: this section, BEVY_PORT §7, DIVERGENCES §2, docs/README.md.
+
+**Result.** M3b is done. The Rust page is the whole game for Kenpachi and Ichigo: the HUD, the menus and screens, the sound, the touch
+deck and the phone's values, saving, CONTROLS and the pads, and every debug command the in-scope scripts send. Every keyed frame of the
+61 draw scenes equals the answer key (60 bit for bit, cine-ic-kessa-getsuga within 2.05e-7: the native key's long-float `pi`,
+DIVERGENCES §3), with its sound bit for bit and 0 allocations a frame. On the page, nine scripts' combat log, hash and LOG-MSG lines equal
+the frozen page's. Hisagi and Yamamoto (M4) and PRACTICE (M5) stay refused (ruling M3b-R1, DIVERGENCES §2).
+
+### The numbers (BEVY_PORT §6.4; the frozen build `build/oracle/frozen-dist`; M3A_NOTES §11's table, re-measured on the final tree)
+
+| measure | frozen Lisp | Rust release, opt-level 3 (M3b's final tree) | M3a's close (M3A_NOTES §11) |
+|---|---|---|---|
+| native sim with both CPUs on, steps/s (cvc-kk-s1 / cvc-ki-s1 / cvc-ii-s1) | 144,046 / 117,702 / 75,275 | 916,734 / 806,284 / 554,727 (**6.36 / 6.85 / 7.37×**; the gate is 3×) | 928,777 / 810,909 / 552,595 (6.46 / 6.82 / 7.15×) |
+| wasm32 sim (node, `replay-wasm.mjs --live --bench`), steps/s | (none) | 628,534 / 562,637 / 377,720 | 636,612 / 559,285 / 374,917 |
+| headless frame time, SwiftShader 1280x720, wall clock (`perf:` windows of 2 s, the first, which holds the load, left out) | `stats:` fps, not comparable (its loop does not wait for the GPU: M3A_NOTES §11) | a fight (debug 2005, the CPU-CPU match, HUD and sound on) 41.8-55.4 ms (18.1-23.9 fps); the title (the plaza, the menu HUD) 57.0-61.7 ms (16.2-17.6 fps); load average 14-21 | the VS fight 36.0-49.8 ms, no HUD |
+| startup: the `startup:` line, seconds after navigation (640x360, wall clock, 3 runs each, load 11-19) | 2.60, 2.62, 3.00 (at its title) | 2.45, 2.65, 2.81 (after its first title frame) | frozen 2.47, Rust 2.46 (`?stills`) |
+| startup to the first battle frame: Enter every 0.25 s from 0.5 s (TITLE, MODE's VS CPU, SELECT, START, the intro skipped), `duel -> BATTLE` | 4.27, 4.28, 4.79 | 4.27, 4.51, 4.78 | §9b (load 15-17): frozen 4.26-4.27, Rust 3.51-3.76 |
+| peak heap: the wasm memory (`perf:` line; it never shrinks) | 128.0 MB (M3A_NOTES §11) | 106.8 MB at the end of a 24 s fight and at the end of page-smoke row 1; 106.7 MB on the title (page-smoke's startup budget 110 MB) | 89.6 MB |
+| `index.wasm` / `index.gzip.wasm` | 11,899,490 / 3,761,550 B | 39,320,662 / 10,421,905 B (under the Artifact's 15 MB) | 37,316,478 / 9,348,870 B |
+| allocations per frame | (Lisp: 1,410-12,585 B consed a frame) | 0: `draw --check` in all 61 scenes (every frame after the command frame, and `draw_frame` from frame 1); duel-app's alloc tests (the CPU fight, the VS page with keys, the one-handed touch battle) | 0 |
+
+- **The sim** moved by under 1.5 % against M3a's close on every trace and in both builds (noise: one process's 11 runs spread 3-6 %),
+  as the profile above predicts (M3b added ~5 k instructions to the whole loop). The Lisp moved 0.2-2.6 % against M3a's session.
+- **The startup to the first battle frame** is set by the Enter cadence: both pages reach INTRO on the same 0.25 s beat in all three
+  runs (4.00-4.02 s, 4.02-4.28 s, 4.51-4.52 s), so the menus' frames do not show in it. §9b's Rust run reached it a beat or three
+  earlier, at a lighter load; this run's `startup:` lines are 0.1-0.3 s later than §9b's on both pages. The difference between the
+  two pages is under the measure's grain (one 0.25 s beat).
+- **The wasm** grew 2.0 MB (gzip 1.07 MB) since M3a: M3b's code (the HUD, the menus, the sound, the touch deck, saving) and the HUD's SDF
+  atlas, embedded in duel-data (`include_bytes!`); not broken down further.
+- **The frame time** is GPU-bound under SwiftShader: the HUD's pass adds to M3a's figure; the title costs more than the fight here (not broken
+  down). The page's real speed is the phone's (the user's playtest).
+- **The peak heap** grew 17.2 MB since M3a (M3b's HUD, sound and menus; Task 6 measured 106.4 MB at startup; not broken down further):
+  the ruled like-for-like comparison is the frozen page's 128.0 MB wasm memory (Task 6's ruling), and run.mjs's startup budget of 110 MB holds.
+
+### The ~5 % sim loss since M2 (Step 2: profiled)
+
+A profile ran in parallel with Tasks 8-10, against M2 (e21a3a05), M3a (8dc3d100) and M3b (c547453b). It used callgrind on the timed loop
+(`--toggle-collect=duel_sim::flow::frame`; `perf` is not allowed on this machine) and an interleaved, pinned wall clock.
+- **At opt-level 3 (shipped) HEAD runs +1.4-1.6 % instructions against M2** (KK 3,979.3 M → 4,041.5 M Ir over 11 runs), within noise
+  on the wall clock (each trace's fastest run −1 to −2 %).
+- **What the 1.5 % is:**
+  - the look queue, about 1 % (`Match::look`'s pushes ~0.5 %, measured by muting them; the sim work done only to feed looks,
+    SLOW-SNAPSHOT's slot scan and `kit_of` for look payloads, ~0.45 %);
+  - `cl::musl_powf` no longer inlined into `expt2` (y = 2.0) since duel-look calls it too, 0.3-0.4 %;
+  - the fq arena (Task 10's pool), 0.06 %.
+- **Ruled out:** the counting allocator (≤ 0.01 %: the loop allocates nothing), the snapshots, the no-op look hooks (M3b's `flow_sync` /
+  `ui_commands`: ~5 k Ir in the whole loop).
+- **The rest of M3A_NOTES' 5 %** (450,895 → 429,671 on KK at "z") was the M3a "z" binary's code layout (+11-17 % I1 misses against M2's
+  with the same instruction mix; HEAD at "z" runs more instructions than M3a and is back within ~1 % of M2) and cross-session noise (the
+  frozen Lisp itself moved 1-3 % between the two sessions with no source change).
+- **Not applied (the lead's ruling):** the `musl_powf` inline fix (an `#[inline(always)]` body that `expt2` calls with y = 2.0,
+  bit-exact by construction): 0.3 % at 6.4-7.4× the Lisp does not pay for a codegen change in a determinism-critical function this late.
+  Carried to M4 as optional (it reruns replay, `--live`, `--wasm` and `--cvc` if applied). A headless `wants_looks()` flag for the look
+  queue (~1 %) is a new interface for little: noted, not planned.
+
+### Code health (the lead's two items)
+
+**`cargo clippy --workspace --all-targets` at zero warnings**, also with `--release`, and `duel-app` / `duel-look` / `duel-sim` /
+`duel-data` for `wasm32-unknown-unknown` with build-web.sh's `RUSTFLAGS` (the page's own cfg paths). The gates below prove nothing moved.
+Before: 57 diagnostics (33 of them deny-level `approx_constant` errors that stopped the lint before duel-app and duel-tools), then 6 more in
+duel-app and 2 in duel-look's tests once those compiled.
+
+Local allows, each with its one-line reason in the code:
+
+| lint | where | reason |
+|---|---|---|
+| `approx_constant` | 25 functions in duel-look (cine/ichigo, cine/ken, draw/ichigo, draw/ken, fx/crack, fx/feedback, fx/hazard, fx/shapes, fx/stamps, hud/plate) | the Lisp's literals as written (6.2832, 3.1416, 1.5708, 0.5236, 1.0472, 6.28, 3.14 ...): none is the f32 constant's value, and the CL float rules keep them |
+| `excessive_precision` | `portrait_camera` (draw/camera.rs); duel-sim cl.rs test `mod_f32_both_libecls_on_the_stamp_seed` | the Lisp's `0.0087266462` as written; the key's and the page's floats as printed, to the bit |
+| `too_many_arguments` | plate.rs `meters`, `seal_row`; duel-app pipes.rs `d` (the pipeline table's const constructor) | ports of the Lisp's signatures / one row of the table; the codebase's existing convention (rig.rs, canvas.rs, ...) |
+| `type_complexity` | canvas.rs `tris_clip` | the two cut cases' closures take the triangle sink as a `dyn FnMut` |
+| `match_overlapping_arm` | none: rewritten (below) | |
+| `manual_clamp` | touch.rs `hi_at_p` | the Lisp's compares in their order (flow.rs's existing `(CL MIN / MAX, in their order)` precedent) |
+| `module_inception` | `touch::touch` | engine/lisp/touch.lisp's port, named after it |
+| `new_without_default` | duel-app pipes.rs `Layouts::new` | built once by the GPU setup; no `Default` user |
+| `needless_range_loop` | duel-look tests/fk.rs | `k` also names the matrix cell in the message and the key's index |
+| `dead_code`, `clippy::all` | spikes/m0a (crate level) | the M0a spike, kept as measured (M0A_SPEED.md): not linted |
+
+Code edits, each evaluation-equal:
+- cine/mod.rs `camera_side`: a cast of an `f32` to `f32` dropped;
+- hud/data.rs `marks`: the explicit lifetime elided (the same signature);
+- hud/model.rs: two tuple-of-unit expressions split into four statements (the same calls in the same order);
+- hud/webhud.rs: the intro's `match c.cf { ..120, ..225, ..250, _ }` written as `..120, 120..225, 225..250, _` (an integer, first match
+  wins: the same arms); a single-arm `match` on `burst_ok_p` as `if let` (the same pattern, the same early return);
+- duel-app render/frame.rs: `&**dst` → `dst` (auto-deref, the same reference);
+- tests: duel-look audio.rs's return type as a `type` alias; duel-app tests/game.rs an unneeded `mut`, an unused binding `_`, and
+  `extend(drain(..))` → `append` (the same lines in the same order).
+
+**`#![forbid(unsafe_code)]`** at the top of duel-sim's, duel-look's and duel-data's lib.rs: none had any `unsafe` (checked by grep before).
+duel-app keeps its commented web-boundary `unsafe` (the pads buffer, the audio memory).
+
+### The finger stamp (the ledger's carry from the RNG chase: not moot, fixed)
+
+- **What reads it.** TOUCH-NOW is `(* 1000f0 (aref *input* 10))`, ELAPSED-TIME in ms (platform.lisp TOUCH-POLL), and touch.lisp's clock
+  compares it with the events' stamps: the press-tap (`now - t0 >= press-ms` 40), the flick window, the rest (`now - pt >= tap-ms` 120,
+  the resting thumb's guard) and the chip holds (`now - chip-t >= hold`). Taps on a lift compare stamp with stamp.
+- **The frozen page** stamps a finger `ts - pf_t0` and counts ELAPSED-TIME `now - pf_t0` (platform.c:39, :130): one origin, no offset.
+- **The Rust page** stamped the absolute `page_ns(now_ms)` while TOUCH-NOW counted from the page clock's origin. Under `?stills` the origin
+  is one browser frame (the 17 ms the chase saw); on the default page it is the first ready frame (Task 9b's fix round 1), i.e. the whole
+  load. A thumb held still on a phone rested **3,125 ms** after it went down after a 3 s load, instead of 120 ms; the press-taps and the
+  chip holds (爆, the pause tab) were as late.
+- **The fix** (duel-app and one `PageClock` method): `PageClock::stamp_ns(now_ms)` is `page_ns(now_ms) - origin` (0 before the clock
+  starts: an event during the load counts from the first frame); `Game::touch` stamps with it and calls `Keyboard::touch`, which now takes
+  the stamp; main.rs's focus loss uses it too. `Fingers` and `duel-tools draw` are unchanged: the key's scenes with fingers are not
+  `"dt": "page"` scenes, so their stamps and ELAPSED-TIME both count from the stub's clock at 0 (no page scene has a finger).
+- **Test** duel-app `tests/game.rs` `touch_stamps_share_the_clocks_origin`: the default page's path (`refresh` first at 3,000 ms), debug
+  2505 (a one-handed fight on a phone), a finger still in the flow pad; the rest must come 120-150 ms after the finger went down. HEAD
+  before the fix: 3,124.7 ms (fails); after: passes. The alloc test's touches go through `Game::touch` too (its clock's origin is 0).
+- page-log-check rows 7 / 8 (`?stills`) stay equal with the 17 ms gone (gates below).
+
+### The carries (M3A_NOTES §11 "Carries to M3b"), checked off
+
+| carry | outcome |
+|---|---|
+| The HUD (`hb` / `hk` drawn, the pause grade `p[8]`, the ko floor; the Lisp HUD's host tests) | done: Tasks 2-4 (§2-§4; hud-engine 74 + paint-shapes 9 + lhud-geom 58 + lhud-menu 51 + lhud-charset 5 ported) |
+| The sound (`Scene.sounds` played; `:select` on pause) | done: Task 6 (§6: every sound and the mixer's PCM bit for bit, 53 scenes' sound equal; pause's `:select` in the `pause` scene's `.au`) |
+| The touch deck, its sim branches, input-test's 7 device checks, touch-test's 95 | done: Task 7 (§7) |
+| The phone values as live inputs (coarse, one-hand, the scene scale, the auto render scale) | done but the auto render scale: Tasks 7-8; `*auto-render-scale*` is a DIVERGENCES §2 row (M5 or a ruling) |
+| Saving and the `soulduel.*` protocol | done: Task 8 (§8) |
+| The menus, their camera (R23) and idle clips (R10) | done: Task 5 (§5) |
+| The debug commands the looks gate's scenes need | done: Task 9a (§9a: the in-scope scripts' 45 distinct commands; 2106 a no-op, DIVERGENCES §2) |
+| The dev line | done: removed with the HUD (Tasks 3-5; no `// dev:` site left) |
+| The whole stills sheet | done: Task 10 (§10), keys kept on both pages; re-rendered below |
+| The screens' keys after `flow_update` (R30) | done: Task 5 (§5 "FLOW-UPDATE's order and the two hooks") |
+| The console's other LOG-MSG lines | done: Task 9b (page-log-check rows 6-9 compare them; the in-frame order is DIVERGENCES §4's port choice) |
+| The overlay on a real failure; the 30 s watchdog | the watchdog done (Task 9b: page-smoke rows 10 / 11 fire it and keep an earlier overlay); a real GPU failure stays undriven (no headless run makes one): carried to M5 (the phone check) |
+| index.html's non-gzip branch (the wasm magic) | done: Task 9b (page-smoke row 6); its "server already decoded" branch is undriven (9b's Minor 5, carried) |
+| run.mjs's `cancelAnimationFrame`, then the page-side rollout check | done: Task 9a (the wrap) and 9b (`row_9_runs_rollouts` 390 / 390, page-log-check row 9 past a rollout) |
+| Startup to the first battle frame on both pages | done: Task 9b (§9b, frozen 4.26 s, Rust 3.51 s); re-measured below |
+| Profile the ~5 % sim loss | done: profiled (above) |
+| The portrait band beyond 390x844 DPR 1 | partly: the draw key's touch-fight-dpr (1024x2216, DPR 2.625) is equal natively; the page rows run at DPR 1 (9b's Minor 9): carried to M5 (the phone) |
+| ken-nozarashi-026's held pose | closed: the page clock's start (§10, the RNG chase; 0.8277 → 0.9992) |
+| render/mod.rs split | done: Task 4 (§4) |
+| The final review's deferred minors: `SlowDraw.now` never cleared; scene.rs's CSS-pixel comment; the `perf:` line's constant pixel-lights / draws / tris; `Scene.sounds` drained per frame | the last done (Task 6's Player drains each frame); the first three still true: carried to M4 |
+| The final re-review's minors: unfocused pacing; the watchdog's overwrite and wall-seconds count; early commands under `?stills` | done: Task 9b (§9b's carries table) |
+| The ledger's M3a deferred minors (gen.py's `.run2` / INDEX `-dirty` / partial runs / the default settings line / `f[10]`; 86110's hold frame; `anim_crossfade_blends`; the Nomi body, Oni's glows and Task 7's unreached looks; `LookQueue::push` `pub`; draw's INDEX unwraps; `Kind::of_hit`'s panic; AURA-CAP-UPDATE and `*no-draw*`; `kit.face`; SLOW-DRAW's prose proofs; `hint_on`'s scan) | still true, none in a file this task touched: carried to M4 as one list (M3A_NOTES §11) |
+| The page clock's first-frame dt | closed: §10 (`?stills`) and §9b (the default page) |
+
+### The deferred minors of M3b's tasks (the ledger's `minor (deferred)`), carried to M4
+
+None sits in a file this task touched with a trivial fix, except Task 5's Minor 7 (input.rs's header said the keys are copied "once per
+update (`Game::keys`)"; it is `Game::key` events now): fixed here. The rest, by task (each review's file in the lead's ledger):
+- **Task 1:** idle scenes share `.au` / `.vpad` hashes (not coverage); gen.py's mismatch list named `same`, `.run2.*` never cleaned;
+  page code 1's one-shot and exit-7 paths unexercised; no match-end vpad read after RESULTS in touch-hold.
+- **Task 3:** stale comments (tests/draw.rs:103, draw.rs:18's exit-2 line); the charset check scans Rust literals (fine while the menus
+  live in the same directory).
+- **Task 4:** `HudGpu::draw`'s `back: bool`; hud.rs and gpu.rs import each other; c084f0de's subject names the split; the blend test
+  checks blend 4's colour factors only.
+- **Task 5:** a refused PRACTICE plays `confirm` then `back` in one frame (SELECT's refusal only `back`); the `flow::set_flow` row's
+  rollout wording; `floats_but_one_run` accepts any contiguous span (not whole records); the alloc test's warm-up comment and its
+  missing post-warm rollout count; draw.rs re-implements ONEHAND-INIT's settings; the `ScreenInput` composite-device constraint
+  (stated, met); ten `self.md.clone()` `Rc` bumps a frame in the menu views.
+- **Task 6:** index.html makes a `Float32Array` view per pull; the bank-into-mixer loop written three times and the keyed-frame compare
+  twice; `audio::key` and the recorder ship in the page library; a double blank line in play.rs; no `startup:` line if the game stops
+  before its first frame.
+- **Task 7:** the recogniser's default knobs hand-copied; PORTRAIT-P from two sources, ONE-HAND-EFFECTIVE-P twice; CORE-TOUCH-P three
+  ways in core_sim.rs; `rv_holding_p` dead; RF5's mid-match DPR / insets change unkeyed; canvas.rs and core_sim.rs over ~600 lines;
+  `Match.thumb` carries look-only data; `ring`'s underflow with no seals (no kit).
+- **Task 8:** no automated wake-lock / MANUAL check; the pads-buffer layout as literals; `pads_buffer`'s pointer outlives its guard
+  (commented); menu.rs's hard-coded pad buttons; the HAND row searched three times; the page store in `cpu::fq`; the W3C pad shape in
+  duel-sim; a circular part of `pad_axes_hat_and_slots`; the non-number `soulduel.*` case unexercised; `sdl_of_w3c`'s slice past
+  `W3C_NB`; `TouchDeck::read`'s `expect` for P2; the `pads: off` line not asserted.
+- **Task 9a:** FORCE-CMD presses a default button for kit commands outside its list (the Lisp presses nothing; matters once ICHIGO-TEST's
+  P2-action rows port); `force_special`'s dummy distance; a missing battle handled two ways; a third `View` construction; coverage notes;
+  the 182-step script's provenance; `try_kit_command` `pub`.
+- **Task 9b:** the early-command test recomputes its formula; page-smoke row 6 drives only the fallback branch; the cut model against
+  `PageClock` past `TITLE_CATCH_UP`; rows 7 / 8 at DPR 1; the draw gate's mask covers SELECT only (the look hides the two on all five
+  menu screens); row 9's `t=1` reasoned, not measured on the frozen page; the startup measure's Enter cadence (noted in §9b).
+- **Task 10:** stills.py does not clear stale output directories; no 0.98 threshold in the tool; no test of the tool's own logic.
+- **The RNG chase:** the wasm branch of `mod_f32` has no wasm-run test (both forms are tested natively by name); the catch-up assumes
+  `now_ms == raf x frame`; draw-scenes.json lost its trailing newline. (Its Minor 5, the touch stamps' origin, is fixed above.)
+
+### DIVERGENCES §2's temporary M3b-R1 rows, audited
+
+Every refusal M3b added is in a row that says which milestone removes it:
+- the Hisagi / Yamamoto picks on SELECT, PRACTICE on MODE, debug 2404 (SELECT with P1 Hisagi; named in the row now) and the touch scenes
+  re-keyed on Kenpachi's card: the `screens.rs` row, **temporary: M4 / M5 remove them**;
+- Hisagi / Yamamoto undrawn on TITLE / MODE / SELECT / SETTINGS / CONTROLS: the `draw/fighter.rs` row, **M4 removes it, with the draw
+  tool's mask** (wording made explicit);
+- `*auto-render-scale*`: its own row, temporary, M5 or a ruling.
+
+### Carried, in short
+
+- **M4:** Hisagi and Yamamoto (the M3b-R1 rows above; the 6 M4 stills; cvc-kh / cvc-hk / cvc-yk skipped); the `musl_powf` inline
+  (optional, profile above); M3a's final review's three minors still true and the ledger's M3a minors (the carries table); every M3b
+  task's deferred minor (the list above).
+- **M5:** PRACTICE; `*auto-render-scale*` (or a ruling); the overlay on a real GPU failure; the portrait band past DPR 1 on the page and a
+  real pad: the phone and the user's playtest.
+
+### The gates (the final tree, release dist `dist/rs-m3b-release`)
+
+| gate | result |
+|---|---|
+| `cargo clippy --workspace --all-targets` (also `--release`; duel-app / -look / -sim / -data on wasm32) | 0 warnings |
+| `tools/port/replay-gate.sh` | 22 OK |
+| `tools/port/replay-gate.sh --live` | 20 OK |
+| `tools/port/replay-gate.sh --wasm` / `--wasm --live` | 22 OK / 20 OK |
+| `duel-tools cvc --check $ORACLE/cvc-tag.txt` | 88 lines equal |
+| `ORACLE=build/oracle cargo test --release --workspace` | 363 passed, 0 failed, 3 ignored (362 at the base, + `touch_stamps_share_the_clocks_origin`); also 362 / 0 / 3 after the clippy commit alone |
+| `duel-tools draw --check --exact` on all 61 scenes | 60 OK; cine-ic-kessa-getsuga at the tolerance (fxa 2.05e-7, DIVERGENCES §3's long-float `pi`, as since M3a; `--exact` stops at frame 110 with 3.7e-9); 0 allocations in every scene (122 allocation lines, all 0) |
+| `tools/port/page-smoke.sh dist/rs-m3b-release` | 12/12 at load 2-5 (row 1: 1,007 frames done at virtual 16.9 s; startup heap 106.8 MB) |
+| `tools/port/page-log-check.sh dist/rs-m3b-release` | rows 1-9 PASS at load 5-21: row 1 410 combat + 5 hash; row 2 Hisagi stopped once; row 3 268 + 3; row 4 (120 Hz) 2 + 1; row 5 the 35 `soulduel.*` items equal; row 6 (duel-flow) 15 combat, 14 LOG-MSG; row 7 (duel-mobile) 22 + 1, 15 LOG-MSG; row 8 (duel-touch) 128 + 4 (14 P1), 6 LOG-MSG; row 9 (past the rollouts) 382 + 5 |
+| `stills.py --rust dist/rs-m3b-release --twice` (61 stills, 8 scenarios) | 61 of 61 byte-identical over two renders; 55 at SSIM 0.9983-1.0000; under 0.98 only the 6 M4 stills: menus select-1 (Hisagi) 0.9748, select-2 (Yamamoto) 0.9645, mobile intro / neutral / close / paused (Hisagi on the frozen page) 0.9243 / 0.6777 / 0.5136 / 0.5392. No other still under 0.98 (sheets in build/port/stills-m3b-close/) |
+
+Rows 7 / 8 (`?stills`) gave the same counts as Task 9b's with the finger stamp's 17 ms gone: no logged event sat within 17 ms of a
+threshold in those scripts. The sim gates ran on the tree with the stamp fix; nothing in them reads a stamp.
+
+### The release dist (Step 5; not published)
+
+`tools/port/build-web.sh duel-app dist/rs-m3b-release release` on the final tree. `index.gzip.wasm` is 10,421,905 B (under the Artifact's
+15 MB), and it decompresses to `index.wasm` byte for byte (39,320,662 B; not published: over 15 MB). sw.js's precache list (`FILES`)
+names index.gzip.wasm and not index.wasm (the lead's ruling, DIVERGENCES §2). The files the Artifact publishes:
+
+| file | bytes | sha256 |
+|---|---|---|
+| index.html | 11,408 | `95beb72d4481f268f45200a9af15aafd24a2616ee40ca20dcc820b8130c2dffb` |
+| index.js | 113,999 | `78507c9d448aa98419f48c3504f2e05ad7b5e85519d07e278cc0b6c98c81d17e` |
+| index.gzip.wasm | 10,421,905 | `c46d178adbda89e049caf2c4345e71ea7fb24f7ee835fcebb89ddafd82232ab1` |
+| pwa.js | 9,715 | `45bd19341866be4d8a5b0bf9ab29e7130b72d0d5fe5b67c99117e5cf66baa7ce` |
+| sw.js | 1,888 | `f8afd25f5f40cd8e7a30a6b3affdfb8814f61e5e0c1dfa5b50bcbea28a63cf25` |
+| manifest.webmanifest | 584 | `fd1ac6e20cd7ce95f71fde3643e7c030a4a986e2e9396da97b3298d50b395b97` |
+| apple-touch-icon.png | 15,112 | `01977fb64663b2a5b3fef847aa997d4669af9370d8113f7f10f6c1adfec53951` |
+| icon-192.png | 17,704 | `350d602b8bcb3424b2ff512531323e87ddf64f6322cc8164631a5f087aec3c03` |
+| icon-512.png | 50,036 | `a8e1c62508da2f00a381b26543de679f2f93b6dd699b481a57b5958972630e20` |
+| icon-maskable-512.png | 38,385 | `f27a8839077d0126a924b67c77dc3b19c366f7910bc32e074a239872707e6c50` |
+| manual.html | 110,540 | `504139a7f6f06adda3c9d98b66ae8194ab65bf3e06852739a7deb876ea3c4ade` |
