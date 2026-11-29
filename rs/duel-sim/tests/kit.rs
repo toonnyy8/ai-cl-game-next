@@ -124,11 +124,11 @@ fn move_syms(mv: &duel_data::Move) -> Vec<&str> {
 /// Review Focus 3's other half: for every kit of a registered character, each sim key of `Kit.hooks` is `Some` in its table and each
 /// `Some` is in the data, a look key names one of `Reg.looks`, the Soul Break cinematic resolves (`check_hooks`); every move hook symbol
 /// of the data resolves through the registry but the ones still to port (Hisagi's Bankai moves' hooks, Task 4, by name; Yamamoto's
-/// `YAMA-`, M4b), and so do the kits' :enter / :exit hooks and the hazards' hook symbols the code spawns.
+/// Bankai's, M4b Task 3, by name), and so do the kits' :enter / :exit hooks and the hazards' hook symbols the code spawns.
 #[test]
 fn hook_tables_cover_the_data() {
     let d = Data::embedded();
-    assert_eq!(REGISTRY.len(), 3);
+    assert_eq!(REGISTRY.len(), 4);
     for reg in REGISTRY {
         let c = reg.character.name().to_lowercase();
         for (form, k) in &d.kits.kits[&c] {
@@ -140,7 +140,9 @@ fn hook_tables_cover_the_data() {
         "HS-B-DRAG", "HS-B-HOOK", "HS-B-HOOK-SEG", "HS-B-YOSE", "HS-R-AME-AIM", "HS-R-J3-PUSH", "HS-R-LINK-SEG", "HS-R-PUSH",
         "HS-R-TATAKI-PUSH", "HS-R-WA-PUSH",
     ];
-    let later = |s: &str| HS_BANKAI.contains(&s) || s.starts_with("YAMA-");
+    // (Yamamoto's Bankai moves' hooks and :enter-hook: M4b Task 3)
+    const YA_BANKAI: [&str; 6] = ["YAMA-TOWER-FIRE", "YAMA-TOPPLE-FIRE", "YAMA-SHATTER-FIRE", "YAMA-GARB-SET", "YAMA-AS4-START", "YAMA-BANKAI-ENTER"];
+    let later = |s: &str| HS_BANKAI.contains(&s) || YA_BANKAI.contains(&s);
     let d: &'static Data = Box::leak(Box::new(d));
     for mv in &d.moves {
         for s in move_syms(mv) {
@@ -153,7 +155,7 @@ fn hook_tables_cover_the_data() {
             assert!(later(s) || resolve_call(s).f.is_some(), "{} {}: {s}", k.character, k.form);
         }
     }
-    for s in ["DELAY-HIT-HOOK", "ICHIGO-CLONE-HZ", "ICHIGO-STRIKE-HZ", "ICHIGO-ECHO-HZ"] {
+    for s in ["DELAY-HIT-HOOK", "ICHIGO-CLONE-HZ", "ICHIGO-STRIKE-HZ", "ICHIGO-ECHO-HZ", "YAMA-HZ"] {
         assert!(duel_sim::hazards::hz_hook(s).is_some(), "{s}");
     }
     assert!(duel_sim::hazards::hz_hook("HS-NOT-A-HAZARD").is_none());
@@ -362,19 +364,21 @@ fn no_kit_arm_in_generic_modules() {
         ("state.rs", include_str!("../src/state.rs")),
         ("hashline.rs", include_str!("../src/hashline.rs")),
     ];
-    const ALLOWED: [(&str, &str); 13] = [
+    const ALLOWED: [(&str, &str); 15] = [
         // the registry: the one place that names the kits
-        ("kit.rs", "pub static REGISTRY: &[&Reg] = &[&crate::ken::REG, &crate::ichigo::REG, &crate::hisagi::REG];"),
+        ("kit.rs", "pub static REGISTRY: &[&Reg] = &[&crate::ken::REG, &crate::ichigo::REG, &crate::hisagi::REG, &crate::yama::REG];"),
         // CineName's declaration: a kit's cinematic id held in Match.cine (as state.rs holds Icc); duel-look and debug.rs match these
         // variants until Task 6; every reader in cine.rs goes through Reg.cines
         ("cine.rs", "Ken(crate::ken::cine::KenCine),"),
         ("cine.rs", "Ichigo(crate::ichigo::cine::IcCine),"),
         ("cine.rs", "Hisagi(crate::hisagi::cine::HsCine),"),
+        ("cine.rs", "Yama(crate::yama::cine::YaCine),"),
         // the replay's stubbed mode (docs/bevy/M1_NOTES.md §3): the unregistered kit's :tick skipped by symbol; goes with its port (M4b)
         ("flow.rs", "\"YAMA-TICK\" => {"),
         // the kits' state stores in the match (the Lisp's components on his entity / ICC structs shared by hazards): the snapshot
         // (`match_clone!`) and `destroy` need them by type
         ("state.rs", "pub hss: Store<crate::hisagi::state::Hss>,"),
+        ("state.rs", "pub yss: Store<crate::yama::state::Yss>,"),
         ("state.rs", "pub hs_stills: crate::hisagi::stills::Stills,"),
         ("state.rs", "pub iccs: Vec<crate::ichigo::clones::Icc>,"),
         // `*picks*`' initial value (flow.lisp's defvar: (:ichigo :kenpachi))
@@ -483,8 +487,11 @@ fn kenpachi_ichigo_data_rules() {
     let k = &Knobs::from(&d).unwrap();
     let kb = kit(&d, "kenpachi", "base");
     let mb = |n: &str| kit_move(&d, kb, n).unwrap();
-    // core.lisp's *FORMS*: every live kit's forms (Kenpachi, Ichigo, Hisagi; Yamamoto's M4b)
-    let live = || ["kenpachi", "ichigo", "hisagi"].into_iter().flat_map(|c| d.kits.kits[c].values());
+    // core.lisp's *FORMS*: every live kit's forms (Kenpachi, Ichigo, Hisagi), and Yamamoto's Shikai and 爆炎 (M4b Task 2; the frozen *FORMS*
+    // never listed him, his Bankai is Task 3's)
+    let live = || {
+        ["kenpachi", "ichigo", "hisagi"].into_iter().flat_map(|c| d.kits.kits[c].values()).chain(["base", "blaze"].map(|f| &d.kits.kits["yamamoto"][f]))
+    };
     // core.lisp line 53
     assert!((find_move(&d, "ke-buttagiru").unwrap().params.melee_range.unwrap() - 2.6).abs() < 1e-3);
     // line 71
@@ -547,11 +554,11 @@ fn kenpachi_ichigo_data_rules() {
     }
     // line 625
     assert_eq!(find_move(&d, "ke-stance").unwrap().hold, Some(vec![6, 60]));
-    // lines 259-260, 658: each live form's :kikon move (none: Kenpachi)
+    // lines 259-260, 658: each live form's :kikon move (none: Kenpachi; nor Yamamoto, whom the frozen *FORMS* never listed: no O rush)
     let kk1 = mb("ke-k1").reach;
     for kt in live() {
         let m = kit_command_move(&d, kt, "kikon");
-        assert!(m.is_some() || kt.character == "kenpachi");
+        assert!(m.is_some() || kt.character == "kenpachi" || kt.character == "yamamoto");
         if let Some(m) = m {
             let s = m.s as i64;
             assert_eq!(kikon_follow_stun(k, false, s), kikon_follow_stun(k, true, s));
@@ -655,8 +662,8 @@ fn find_kit_lookup() {
 }
 
 /// triangle.lisp 255 (Task 12): an AS writes its pointer unless the kit's :as-writes says none, and no :no-kikon segment, but in the
-/// listed forms (Hisagi's two Bankai forms, Kenpachi's Bankai, Nozarashi's burst AS); over the Kenpachi, Ichigo and Hisagi kits
-/// (Yamamoto's Bankai, the Lisp's other exemption: M4b). CORE-MOVE-NAMES: :also, every route's
+/// listed forms (Hisagi's two Bankai forms, Kenpachi's Bankai, Nozarashi's burst AS, Yamamoto's Bankai); over the Kenpachi, Ichigo,
+/// Hisagi and Yamamoto kits (his Shikai and 爆炎 checked since M4b Task 2). CORE-MOVE-NAMES: :also, every route's
 /// segments with their :kikon-strike moves, the segments' SAs, the SA.
 #[test]
 fn as_writes_and_no_kikon() {
@@ -676,9 +683,10 @@ fn as_writes_and_no_kikon() {
         v
     };
     let no_kikon = |k: &Kit| -> Vec<String> { names(k).into_iter().filter(|n| find_move(&d, n).unwrap().params.no_kikon).collect() };
-    for c in ["kenpachi", "ichigo", "hisagi"] {
+    for c in ["kenpachi", "ichigo", "hisagi", "yamamoto"] {
         for (f, k) in &d.kits.kits[c] {
             let ok = (c == "hisagi" && (f == "bankai" || f == "bankai-bind"))
+                || (c == "yamamoto" && f == "bankai")
                 || (c == "kenpachi" && (f == "bankai" || f == "bankai-2"))
                 || (c == "kenpachi" && f == "nozarashi" && k.core.as_writes.is_none() && no_kikon(k) == ["ke-s-bankai"])
                 || (k.core.as_writes.is_none() && no_kikon(k).is_empty());

@@ -79,6 +79,17 @@ fn kit_command_index(c: Cmd) -> Option<usize> {
 
 // ---------------------------------------------------------------- small helpers (components.lisp / ecs.lisp readers)
 
+/// port: fighter.lisp MOVE-PARAM (the hooks' reader): E's current move's :params.
+pub fn move_param(m: &Match, e: Entity) -> &'static duel_data::moves::Params {
+    &mv(m, fighter(m, e).mv.expect("a hook's move")).params
+}
+
+/// port: fighter.lisp AHEAD: values x z of the point D metres in front of fighter E.
+pub fn ahead(m: &Match, e: Entity, d: f32) -> (f32, f32) {
+    let (p, yaw) = (pos_of(m, e), yaw_of(m, e));
+    (p[0] + d * crate::math::fwd_x(yaw), p[2] + d * crate::math::fwd_z(yaw))
+}
+
 /// port: components.lisp OPP-OF.
 pub fn opp_of(m: &Match, e: Entity) -> Entity {
     m.fighter.get(e).map_or(Entity::NIL, |f| f.opp)

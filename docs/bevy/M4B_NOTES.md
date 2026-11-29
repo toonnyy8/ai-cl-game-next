@@ -1,5 +1,366 @@
 # M4b notes: Yamamoto
 
+Plan: `docs/bevy/plans/2026-11-30-m4b-yamamoto.md`. Each task writes its own section.
+
+## 1. The baseline heap and Yamamoto's answer key (Task 1)
+
+The key is the shared `build/oracle` (written with `ORACLE_OUT` set to its absolute path from the lane's worktree). The worktree's
+stock image `build/simgate/` is a copy of the main worktree's (same sources, `lisp-freeze`); the recorder (`rec/`) and draw
+(`draw-img/`) images are the key's own, not rebuilt (the draw INDEX's `image_sha1` 1f941ffe… is unchanged).
+
+### 1.1 The startup heap on `main`'s tree (M4b-R2)
+
+`tools/port/build-web.sh duel-app dist/rs-m4b-base release` on bevy-m4b-t1 at 9ba4d278 (main: the plan only), a cold build in the
+lane's own `rs/target`: `index.wasm` 39,903,677 B. Three runs of `tools/port/page-smoke.sh dist/rs-m4b-base`, each followed by
+`tools/run.mjs` on the title (12 s, wall clock) and on a 24 s fight (debug 2005 at virtual 1.0 s, `--secs 25`, wall clock); the figure
+is the wasm memory (`startup:` and `perf:` lines).
+
+| run | page-smoke | row 1 `startup:` | row 1's last `perf:` | the title's last `perf:` | the 24 s fight's last `perf:` |
+|---|---|---|---|---|---|
+| 1 | 15/15 | 109.2 MB | 109.2 MB | 109.4 MB | 109.8 MB |
+| 2 | 15/15 | 109.2 MB | 109.2 MB | 109.4 MB | 109.8 MB |
+| 3 | 15/15 | 109.3 MB | 109.3 MB | 109.3 MB | 109.8 MB |
+| M4a's close (M4A_NOTES §12) | 15/15 | | | | 105.4-109.8 MB |
+
+Every run is under page-smoke's 113.3 MB gate (M4a-R2). Expected: 15/15, each under 113.3 MB: met.
+
+### 1.2 gen.py
+
+- **`TAG_Y`** (M4b-R4): `{'yk': 2028, 'ky': 2047, 'yi': 2001, 'iy': 2025, 'yh': 2016, 'hy': 2003, 'yy': 2011}`, `cvctag-<pair>` traces
+  started by debug 2102 then 2000+s, their RESULTS and 600-tick hash lines into `cvc-tag-y.txt` (`TAG_FILES` gains it: a subset run
+  rewrites only its own pairs' lines, the full run writes all three files; INDEX gains `cvc_tag_y`).
+- **`DIF_ROWS`** gains `('y','k','hard')`, `('k','y','hard')`, `('y','i','hard')`, `('i','y','hard')`, `('y','h','hard')`,
+  `('h','y','hard')`, `('y','y','hard')` and `('y','k','easy')`.
+- The recorder, the replayer and draw.lisp are unchanged.
+
+### 1.3 The 21 cvc traces re-recorded (M4b-R3)
+
+`gen.py sim cvc-yy-s1 … cvc-hy-s3 --a-only` on the recorder's image. Each replayed OK and each, without its A lines and `# A fields:`
+line, hashes to its pin: **21 of 21 identical**. Steps and last ticks are unchanged.
+
+| trace | steps | sha1 now (with A) | sha1 without A = the pin |
+|---|---|---|---|
+| cvc-yy-s1 | 24631 | d6731d73c8f2 | 25c57265b80d |
+| cvc-yy-s2 | 23774 | 66570095dc0c | 516da0e9dbfa |
+| cvc-yy-s3 | 24684 | 1bf523518a11 | 8904dad2bb66 |
+| cvc-yk-s1 | 24864 | 1696c3910623 | 9aeda1a21d31 |
+| cvc-yk-s2 | 25101 | 8421bcc258c3 | 69a0c7e5e2db |
+| cvc-yk-s3 | 23453 | 0b91f356f819 | ebf6f4d20a78 |
+| cvc-yi-s1 | 19368 | 00d56c85c228 | 584f88f39d2d |
+| cvc-yi-s2 | 22292 | cd4bbb750518 | 67cb05358461 |
+| cvc-yi-s3 | 21058 | 02ebdd13a70f | 2b572efa9898 |
+| cvc-yh-s1 | 15622 | fef07ed43a65 | 71639d9e28cf |
+| cvc-yh-s2 | 17026 | 0317773c4853 | 9b791612ac29 |
+| cvc-yh-s3 | 22991 | 11c2653cfb4e | 7623cfda7eb7 |
+| cvc-ky-s1 | 24828 | 24dfdeda28f8 | 5f97f96f6e64 |
+| cvc-ky-s2 | 21165 | 4ed6fd1f189a | 3ef5f275e90d |
+| cvc-ky-s3 | 15340 | 6354c5c93d77 | 0b4287c73180 |
+| cvc-iy-s1 | 22101 | 07a454b9e009 | 87e4123aa74e |
+| cvc-iy-s2 | 23565 | a1ecb8b22595 | 152585a4e03a |
+| cvc-iy-s3 | 16076 | 33e70b8fdaca | 1b86f34eef8e |
+| cvc-hy-s1 | 23875 | 05d11b731db2 | 1f3c5d739108 |
+| cvc-hy-s2 | 22789 | ff1780f24e28 | 5e7a5753ecb9 |
+| cvc-hy-s3 | 16795 | 033dbedc3d4b | 8a1d0fbd6f20 |
+
+### 1.4 The new traces
+
+**The scan for `TAG_Y`** (`build/m4b-t1/scan.lisp` on the stock image: for s in 0-99, `start-cvc s nil`, then `*picks*`; the same
+100 lines as M4a's scan): the lowest s that draws each pair is YI 1, HY 3, YY 11, YH 16, IY 25, KY 47 (and YK 28 as known, the looks
+gate's LOOKS_SEEDS). Each match's log names the pair (`duel match seed 47 CPU-CPU KENPACHI vs YAMAMOTO NORMAL`, … in the battle
+scenes' logs).
+
+**Two of them are pairing-gate matches.** As cvctag-ih was cvc-ih-s2's (M4A_NOTES §1.4), **cvctag-yi is cvc-yi-s1's match and
+cvctag-hy is cvc-hy-s3's**: the same steps (19368, 16795), and with the `#` and `S` lines dropped the traces differ only in one console
+line (`[ 0] cine INTRO-CINE`); every T / H / B / A line is equal. Valid R4 lines, but no new sim coverage: no later task should count
+them as YI / HY rows independent of those two.
+
+**The R11 scan** (`build/m4b-t1/scan-vs.lisp`: record.lisp's `REC-VS-DEVICE` and `REC-RUN-VS` read out of record.lisp and run plain on
+the recorder's image, then `*mc-full-stats*`): a human Yamamoto (device seed 1729) against each NORMAL CPU, match seeds 4243 and 1-3;
+full-sim jobs (each two rollouts, each playing the human's seat with the stand-in brain) and steps:
+
+| CPU (P2) | 4243 | 1 | 2 | 3 | sum |
+|---|---|---|---|---|---|
+| Kenpachi | **172** (23,823 steps) | 109 | 120 | 84 | 485 |
+| Ichigo | 103 | 103 | 137 | 125 | 468 |
+| Hisagi | 51 | 113 | 121 | 117 | 402 |
+| Yamamoto | 147 | 140 | 132 | 125 | 544 |
+| controls: human Kenpachi vs NORMAL Yamamoto, 4243 | 176 (24,751 steps) | | | | |
+| controls: human Hisagi vs NORMAL Hisagi, 4243 | 77 (17,789 steps: M4A_NOTES §12.3's figures) | | | | |
+
+Unlike a human Hisagi (M4A_NOTES §12.3: only a CPU Hisagi searched), **every NORMAL CPU runs full-sim jobs against a human Yamamoto**.
+`vs-yamamoto` takes the one with the most jobs at the scenario's seed 4243, **Kenpachi (172)**; summed over the four seeds the mirror has
+more (544), so a `vs-yamamoto-mirror` would be the choice if the lead reads R11 as the sum (one more trace; the counts above are its
+evidence).
+
+`gen.py sim` on the 18 names: all recorded, all non-perturbing (the compared lines equal the plain run's), all replayed OK, merged.
+
+| trace | start | steps | MB |
+|---|---|---|---|
+| cvctag-yk | 2102 2028 | 20075 | 143.2 |
+| cvctag-ky | 2102 2047 | 18628 | 129.5 |
+| cvctag-yi | 2102 2001 | 19368 | 145.1 |
+| cvctag-iy | 2102 2025 | 23406 | 181.6 |
+| cvctag-yh | 2102 2016 | 12368 | 89.4 |
+| cvctag-hy | 2102 2003 | 16795 | 117.9 |
+| cvctag-yy | 2102 2011 | 24718 | 179.6 |
+| cvc-yk-s1-hard | 81022 30000 31101 200010 | 18233 | 119.7 |
+| cvc-ky-s1-hard | 81022 30000 31101 200100 | 19848 | 129.2 |
+| cvc-yi-s1-hard | 81022 30000 31101 200030 | 24068 | 187.3 |
+| cvc-iy-s1-hard | 81022 30000 31101 200300 | 24024 | 189.2 |
+| cvc-yh-s1-hard | 81022 30000 31101 200070 | 22206 | 158.8 |
+| cvc-hy-s1-hard | 81022 30000 31101 200700 | 20177 | 141.4 |
+| cvc-yy-s1-hard | 81022 30000 31101 200000 | 25080 | 181.6 |
+| cvc-yk-s1-easy | 81020 30000 31101 200010 | 23252 | 165.0 |
+| vs-yamamoto | `E vs-start :YAMAMOTO :KENPACHI :NORMAL 4243`, P1's device seed 1729 | 23823 | 129.4 |
+| vs-cpu-yamamoto | `E vs-start :KENPACHI :YAMAMOTO :NORMAL 4243`, P1's device seed 1729 | 24751 | 134.2 |
+| vs-hisagi-mirror | `E vs-start :HISAGI :HISAGI :NORMAL 4243`, P1's device seed 1729 (M4A_NOTES §12.3's form verbatim) | 17789 | 98.5 |
+
+`cvc-tag-y.txt`: **224 lines** (7 RESULTS, 217 hash lines): YK P2 0-4 at tick 19775, KY P1 1-0 at 18328, YI P2 0-3 at 19068, IY P1 5-0
+at 23106, YH P2 0-9 at 12068, HY P1 7-0 at 16495, YY P1 1-1 at 24418. `cvc-tag.txt` (88 lines) and `cvc-tag-h.txt` (193) are unchanged.
+
+The vs traces' humans press 971 (vs-yamamoto), 995 (vs-cpu-yamamoto) and 721 (vs-hisagi-mirror) times.
+
+### 1.5 The HARD rows (M2_NOTES §11's counts, M4A_NOTES §1.5's counter)
+
+Counted off the recorder's A lines: a plan is `*mc-plan*[5k]` going from 0 to 1, a job an action-job entry that appears with n 0, a
+deferral `*mc-next*[k]` set to a new tick (MC-NEUTRAL's `*mc-sure*` branch). The counter gives M4a's figures on cvc-hi-s1-hard (6 / 6 /
+11 for P1) and M2's on cvc-ki-s1-easy (19 plans and jobs by P2).
+
+| trace | plans P1 / P2 | jobs P1 / P2 | `*mc-sure*` deferrals P1 / P2 |
+|---|---|---|---|
+| cvc-yk-s1-hard | 2 / 6 | 2 / 6 | 197 / 261 |
+| cvc-ky-s1-hard | 6 / 2 | 6 / 2 | 338 / 205 |
+| cvc-yi-s1-hard | 8 / 0 | 8 / 0 | 489 / 0 |
+| cvc-iy-s1-hard | 0 / 9 | 0 / 9 | 0 / 645 |
+| cvc-yh-s1-hard | 10 / 13 | 10 / 13 | 396 / 315 |
+| cvc-hy-s1-hard | 11 / 2 | 11 / 2 | 345 / 304 |
+| cvc-yy-s1-hard | 1 / 2 | 1 / 2 | 592 / 526 |
+| cvc-yk-s1-easy | 97 / 109 | 97 / 109 | 0 / 0 |
+| vs-yamamoto (NORMAL Kenpachi) | 0 / 172 | 0 / 172 | 0 / 0 |
+| vs-cpu-yamamoto (NORMAL Yamamoto) | 0 / 176 | 0 / 176 | 0 / 1 |
+| vs-hisagi-mirror (NORMAL Hisagi) | 0 / 77 | 0 / 77 | 0 / 0 |
+
+A HARD Yamamoto searches in every pairing, and so does each HARD opponent against him (a HARD Kenpachi too: 6 + 261 in YK, 6 + 338 in
+KY; against Hisagi he never searched, M4A_NOTES §1.5). The HARD decoupled-UCT search, the deferral path and the HARD jobs are keyed
+by all seven rows.
+
+**爆炎 in the key.** A natural 爆炎 entry (`GOKUEN: the entry pose`) and its decay out (`GOKUEN over`) are in five of the 39 traces:
+cvc-yy-s2, cvc-yk-s1, cvc-yi-s3, cvc-ky-s1-hard (one each) and cvc-yk-s1-hard (two), and in trial-yamamoto-blaze (two entries, one
+`over`). No match trace enters 爆炎 and then awakens from it (each entry has its `over`); only the trial file and the debug scenes reach
+that.
+
+### 1.6 The draw scenes
+
+`gen.py draw <the 35 names>`: every scene `draw OK` twice, byte-identical, and `draw --check` PASS on all 130 (27950 keyed frames, 670
+named meshes, 29980 `.au` frames, 1830 plays). The 95 earlier scenes' `.bin` / `.au` / `.vpad` and meshes.json are untouched (276 sha1s
+compared before and after, and every pin in `docs/bevy/oracle-index.json` checked against the files on disk); **meshes.json is
+unchanged** (670 meshes, sha1 ed3d3fec…: every scene makes all 670 at startup, `draw: 670 meshes made`, none lazily). The 35 hold 9668
+keyed frames, 2480 MB of `.bin`, 62 MB of `.au`, 26 `.vpad` (0.3 MB); the key is now 6040 MB.
+
+| scene | frames | MB | s | Yamamoto's meshes drawn (meshes.json ids) |
+|---|---|---|---|---|
+| `quiet-87000` | 121 | 16.1 | 5.4 | RYUJIN-JAKKA 12-15; YAMAMOTO 31-45,50-75 |
+| `quiet-87201` | 121 | 16.0 | 5.6 | RYUJIN-JAKKA 12-15; YAMAMOTO 31-45,50-75 |
+| `quiet-87600` | 121 | 22.9 | 3.3 | RYUJIN-JAKKA 12-15; YAMAMOTO 31-45,50-75; YAMAMOTO-BARE 256-257,260-261,264-267,272-285,288-289,292-293,296-297,300-303,306-307,310-324 |
+| `quiet-87446` | 121 | 19.1 | 7.9 | YAMAMOTO-TYBW 325-326,329-332,335-339,344-371; ZANKA 20-23 |
+| `forms-yamamoto` | 10 | 4.6 | 6.9 | RYUJIN-JAKKA 12-15; YAMAMOTO 31-45,50-75; YAMAMOTO-BARE 256-257,260-261,264-267,272-283,288-289,292-293,296-297,300-303,306-307,310-324; YAMAMOTO-TYBW 325-326,329-332,335-339,344-371; ZANKA 20-23 |
+| `segs-ya-shikai` | 587 | 82.5 | 9.0 | RYUJIN-JAKKA 12-15; YAMAMOTO 31-47,50-75 |
+| `segs-ya-blaze` | 399 | 73.5 | 9.7 | RYUJIN-JAKKA 12-15; YAMAMOTO-BARE 256-257,260-261,264-267,272-285,288-289,292-293,296-297,300-303,306-307,310-324 |
+| `segs-ya-bankai` | 389 | 154.2 | 10.7 | YAMAMOTO-TYBW 325-326,329-332,335-341,344-371; ZANKA 20-23 |
+| `segs-ya-bk-as` | 225 | 95.4 | 10.1 | YAMAMOTO-TYBW 325-326,329-332,335-341,344-371; ZANKA 20-23 |
+| `battle-2028` | 901 | 241.9 | 43.2 | RYUJIN-JAKKA 12-15; YA-CANE 18-19; YAMAMOTO 31-75; YAMAMOTO-TYBW 325-326,329-332,335-371; ZANKA 20-23 |
+| `battle-2047` | 1034 | 281.8 | 42.8 | RYUJIN-JAKKA 12-15; YA-CANE 18-19; YAMAMOTO 31-75; YAMAMOTO-TYBW 325-326,329-332,335-371; ZANKA 20-23 |
+| `battle-2001` | 915 | 232.5 | 45.2 | RYUJIN-JAKKA 12-15; YA-CANE 18-19; YAMAMOTO 31-75; YAMAMOTO-TYBW 325-326,329-332,335-371; ZANKA 20-23 |
+| `battle-2025` | 833 | 218.4 | 61.5 | RYUJIN-JAKKA 12-15; YA-CANE 18-19; YAMAMOTO 31-75; YAMAMOTO-TYBW 325-326,329-332,335-371; ZANKA 20-23 |
+| `battle-2016` | 782 | 194.6 | 31.3 | RYUJIN-JAKKA 12-15; YA-CANE 18-19; YAMAMOTO 31-75; YAMAMOTO-TYBW 325-326,328-332,334-371; ZANKA 20-23 |
+| `battle-2003` | 880 | 213.5 | 42.5 | RYUJIN-JAKKA 12-15; YA-CANE 18-19; YAMAMOTO 31-75; YAMAMOTO-TYBW 325-326,329-332,335-371; ZANKA 20-23 |
+| `battle-2011` | 918 | 258.7 | 57.9 | RYUJIN-JAKKA 12-15; YA-CANE 18-19; YAMAMOTO 31-75; YAMAMOTO-TYBW 325-326,328-332,334-371; ZANKA 20-23 |
+| `portrait-2028` | 61 | 13.2 | 9.9 | RYUJIN-JAKKA 12-15; YA-CANE 18-19; YAMAMOTO 31-75 |
+| `cine-ya-awaken` | 34 | 11.0 | 7.9 | RYUJIN-JAKKA 12-15; YAMAMOTO-TYBW 325-326,329-332,335-341,344-371; ZANKA 20-23 |
+| `cine-ya-higashi` | 40 | 15.7 | 7.3 | YAMAMOTO-TYBW 325-326,329-332,335-341,344-371; ZANKA 20-23 |
+| `cine-ya-nishi` | 61 | 22.0 | 9.0 | YAMAMOTO-TYBW 325-326,329-332,335-341,344-371; ZANKA 20-23 |
+| `cine-ya-minami` | 67 | 46.1 | 9.6 | YAMAMOTO-TYBW 325-326,329-332,335-341,344-371; ZANKA 20-23 |
+| `cine-ya-shiranui` | 41 | 12.1 | 7.3 | RYUJIN-JAKKA 12-15; YAMAMOTO 31-47,50-75 |
+| `cine-ya-ennetsu` | 44 | 18.7 | 7.2 | RYUJIN-JAKKA 12-15; YAMAMOTO 31-47,50-75 |
+| `cine-ya-nadegiri` | 38 | 9.7 | 6.6 | RYUJIN-JAKKA 12-15; YAMAMOTO 31-45,50-75 |
+| `cine-ya-blaze-shiranui` | 41 | 15.6 | 9.1 | RYUJIN-JAKKA 12-15; YAMAMOTO-BARE 256-257,260-261,264-267,272-285,288-289,292-293,296-297,300-303,306-307,310-324 |
+| `cine-ya-tenchi` | 55 | 16.2 | 9.5 | YAMAMOTO-TYBW 325-326,329-332,335-341,344-371; ZANKA 20-23 |
+| `hold-ya-87650` | 37 | 18.1 | 8.4 | YAMAMOTO-TYBW 325-326,329-332,335-338,340-341,344-371; ZANKA 20-23 |
+| `hold-ya-87930` | 65 | 27.7 | 9.2 | YAMAMOTO-TYBW 325-326,329-332,335-338,340-341,344-371; ZANKA 20-23 |
+| `probe-ya` | 13 | 4.7 | 6.6 | (none: on the title) |
+| `topdown-ya` | 51 | 16.5 | 6.9 | YAMAMOTO-TYBW 325-326,329-332,335-341,344-371; ZANKA 20-23 |
+| `footprints-ya` | 51 | 7.8 | 8.2 | RYUJIN-JAKKA 12-15; YAMAMOTO 31-47,50-75 |
+| `deck-87030` | 120 | 21.2 | 9.0 | RYUJIN-JAKKA 12-15; YAMAMOTO 31-45,50-75 |
+| `deck-87446` | 120 | 23.9 | 9.0 | YAMAMOTO-TYBW 325-326,329-332,335-339,344-371; ZANKA 20-23 |
+| `hud-ya` | 121 | 23.5 | 8.2 | RYUJIN-JAKKA 12-15; YAMAMOTO 31-45,50-75; YAMAMOTO-BARE 256-257,260-261,264-267,272-285,288-289,292-293,296-297,300-303,306-307,310-324; YAMAMOTO-TYBW 325-326,329-332,335-339,344-371; ZANKA 20-23 |
+| `select-ya` | 251 | 30.6 | 7.9 | RYUJIN-JAKKA 12-15; YA-CANE 18-19; YAMAMOTO 31-45,50-75 |
+
+(s: the second run's wall time, three scenes at a time.) The scene count is the brief's: 4 + 1 + 4 + 7 + 1 + 9 + 2 + 3 + 2 + 1 + 1 = 35;
+none was dropped. Each command's meaning is in its scene's `about` and in draw-scenes.json's `commands`, quoted from DUEL_GAMEPLAY's
+87000-87999 row (yama.lisp YAMA-DEBUG). How each scene was built, where it differs from the brief, and why:
+- **quiet-87000** is 87030 (87000+k, k 30: 3 m from Kenpachi; the brief's name kept). quiet-87600 and quiet-87446 start from 87030 (87600
+  and 87446 act on an existing battle); quiet-87600's log shows the entry (`[ 1] P1 GOKUEN: the entry pose, invulnerable 24 f`).
+- **forms-yamamoto**: 87030 at 0, 87600 at 80 (爆炎 at the next neutral: `[ 80] P1 form BLAZE`), 87446 at 200; frames 0, 30-70/20,
+  110-150/20, 230-270/20.
+- **segs-ya-\***: per segment a block at frame F: 87030 (PLACE clears the hazards and fx; ENSURE-BATTLE keeps the match and the form),
+  the form's command, then the segment's; keyed F to F + length + 20 every 2nd frame, the next block 10 frames later. The lengths (frames
+  until P1 is back in :idle / :run) were measured in the stock image by `build/m4b-t1/seglen.lisp` and are in each scene's `named`:
+  31-98 frames. segs-ya-bankai and -bk-as add 87446 to each block. **segs-ya-blaze** issues 87030 + 87600 at frame 0 (the entry pose done
+  by frame 25), then 87030 + 87600 + the segment per block: 87470+i takes the move from P1's current kit, so P1 must already be in 爆炎,
+  and 87600 refills the heat that decays over the scene (the form stays BLAZE through all ten). Every block's log line names the move
+  the brief lists (YA-N1A … YA-AS3C, YA-B-N1A … YA-B-SA, YA-E-N1A … YA-E-SA3, YA-E-AS1 … YA-E-AS4).
+- **battle-\***: as battle-2041: every 10th frame of 0-3600 (the intro is 0-299), every 5th frame of each cinematic and the 30 frames
+  after it (the closing KO-CINE / TIME-CINE too), every frame of the first YAMA-BANKAI-CINE and its 30; the windows are read off probe
+  runs of each seed and labelled in `named`. **No 爆炎 entry in any of the seven matches**, so none is keyed: no `GOKUEN: the entry pose`
+  line in any log; the highest heat reached is 40 (2028), 60 (2047), 60 (2001), 42 (2025), 70 (2016), 24 (2003) and 62 (2011), and each
+  awakening (ZANKA NO TACHI) sets it to 0. 爆炎 is keyed by quiet-87600, forms-yamamoto, segs-ya-blaze, cine-ya-blaze-shiranui and hud-ya
+  in the draw key, and by the five traces of §1.5 in the sim key.
+- **cine-ya-\***: each played through plus 30 frames, every 5th. cine-ya-awaken is 87030 then 87440 (AWAKEN! needs a battle; the
+  kit's `:cine` yama-bankai-cine, len 138). The others run from their own command (YAMA-CINE-AT sets the battle up); each log shows its
+  cinematic from frame 0 to its length.
+- **cine-ya-tenchi (Ruling P2 does not hold as ruled).** 87446 87441 87442 87443 87436 alone, from the title, stops the frozen image
+  (exit 3, no `draw:` line: there is no battle); with 87030 first, AS4 whiffs at 3 m (`[ 48] P1 AS4 spent`, no hit) and nothing plays.
+  YAMA-TENCHI-CINE is ya-e-as4's `:cine`, which SETTLE-SOULS (round.lisp 65) plays only for a confirmed Kikon: the hold must be kept from
+  the segment's start to its hit (CORE-HOLD-STEP clears FIGHTER-SP-HELD on a let-go). The real path: **87020 (2 m), 87446, 87441-87443,
+  87436 at frame 0 with the J key held 0-150**: `[ 10] P1 YA-E-AS4 -> P2 HIT 200`, `[ 10] P1 KIKON FOLLOW-UP on P2`, `[ 71] P1 KIKON on
+  P2: -5 konpaku`, `[ 71] cine YAMA-TENCHI-CINE` (frames 71-238), keyed 0-270/5. A probe of the same commands without the hold hits at
+  tick 10 and plays nothing (`[ 50] P1 AS4 spent`). In the matches it plays in battle-2047 (KY, frame 17109).
+- **hold-ya-87650 / -87930**: 87450 / 87451 at 0, the hold command at 1; the logs show the cinematic held from frame 100 / 240 (`cf`
+  stays, held 1), keyed 0-180/5 and 0-320/5.
+- **probe-ya** runs on the title (as probe-hs): its `yama look consing (10 draws, B): …` and `yama shikai consing …` lines (every count
+  0 B) and three `duel probe yamamoto` lines are in the log. **topdown-ya** / **footprints-ya**: 87030 (+ 87446 for the Bankai), the
+  toggle at 1, the segment at 10, 0-100/2.
+- **deck-87030 / -87446**: 390x844, coarse (page 0=1), 87901 at 1 sets `*one-hand*` (the log's `draw inputs end … coarse T one-hand T`);
+  no 2325 needed (M4a's deck scenes needed it because 83000 has no such command). 5-600/5.
+- **hud-ya**: 1280x720; 87030, 87500 / 87530 / 87560 / 87599 / 87600 at 60 … 300 (爆炎 at 300), 87446 at 360, 87441-87443 at 420 / 480 /
+  540; 0-600/5.
+- **select-ya (Ruling P1)**: no frozen command puts P1 Yamamoto on SELECT (2401+k is the RESULTS review; k 3 is SELECT with P1 Hisagi).
+  2404, then ArrowRight at 40 (SELECT-UPDATE cycles P1's pick through PLAYABLE-ROSTER, YAMAMOTO KENPACHI ICHIGO HISAGI: HISAGI ->
+  YAMAMOTO), then select-2404's Enters at 60 / 100 / 140 / 200: `duel match seed 2350 VS-CPU YAMAMOTO vs ICHIGO NORMAL`; 0-500/2.
+
+### 1.7 The Lisp replays of the 39 traces
+
+`gen.py replay` and `gen.py replay --live` on the 21 + 18 (the 38 Yamamoto traces and vs-hisagi-mirror): **39 of 39 OK each** (the
+plain replay on the stock image, brains detached; the live one with the brains thinking and the whole A line compared, the three vs
+traces on the recorder's image). Expected: pass on the 39 Yamamoto traces and the mirror: met.
+
+### 1.8 Final counts
+
+- Traces: 103 in INDEX (85 + 18), 2.67 M steps, 15.6 GB; `cvc-tag-y.txt` 224 lines; `cvc-tag.txt` 88 and `cvc-tag-h.txt` 193, unchanged.
+- Draw: 130 scenes (95 + 35), 27950 keyed frames, 6040 MB; meshes.json unchanged.
+- **The Rust gates and the bigger key.** duel-look's `tests/mesh.rs` `key_meshes` walks `$ORACLE/draw/*.bin` and asserts 95 files: with
+  the 130 it should fail (as M4A_NOTES §1.9 found at 61 -> 95; read from the assert, the test not run here). Its other checks should
+  hold (meshes.json is unchanged, so every scene's log still names every mesh once). The count is the lead's or Task 5 / 6's to raise to
+  130 (this task does not touch `rs/`); until then `cargo test --release --workspace` on this `$ORACLE` is expected to show 1 failure. Every other Rust gate reads fixed lists (replay-gate.sh's names,
+  `duel-tools` tests/draw.rs's scene lists, the cvc-tag files by name).
+- Pins: `docs/bevy/oracle-index.json` (the 21 with `sha1` the new file and `sha1_no_a` the old pin; the 18 new; the 35 scenes;
+  `cvc_tag_y`), `docs/bevy/cvc-tag-y.txt` (a copy, as M4a pinned `cvc-tag-h.txt`).
+
+## 2. YSS, the Shikai, heat and 爆炎 (Task 2)
+
+### 2.1 What is ported
+
+- `rs/duel-sim/src/yama/`:
+  - `state.rs`: YSS (`Yss`, its 9 slots in the Lisp's order; `ys` attaches as YS does, `yss` reads without attaching) and the pure rules
+    of yama.lisp 402-494 (YA-BEARING-POINT … YA-AS4-KONPAKU) and YA-TOPPLE-DIR (767).
+  - `heat.rs`: YAMA-SEG-X, YAMA-DMG-MULT (every branch: the hazard's frozen :x, AS4's marks, 東's garb), YAMA-NS-START, YAMA-PART,
+    YAMA-HEAT-GAIN!, YAMA-HIT, YAMA-CANCEL, YAMA-SEG-HEAT, YAMA-HEAT-BACK!, YAMA-BURN!, YAMA-FREE-P, YAMA-TICK, YAMA-BLAZE-IN!.
+  - `fire.rs`: YAMA-FIRE-HW, YAMA-FIRE, YAMA-HZ (:step and :touches, the topple's :ya-fall line included), YAMA-WAVE-FIRE,
+    YAMA-COLUMN-FIRE, YAMA-LIVE-HZ, YAMA-RING-AT / -FIRE / -SNAP, YAMA-DOME-FIRE, YAMA-NADE-SPLIT.
+  - `cine.rs`: the step events of the Shikai's three Kikon cinematics (YAMA-SHIRANUI-CINE, YAMA-ENNETSU-CINE, YAMA-NADEGIRI-CINE; 爆炎
+    plays the same three): CINE-PLACE at f0 (6 / 3 / 2 m) and 撫斬's YAMA-TURN-BACK at f44. Every other AT form and every DURING is a look.
+  - `debug.rs`: 87000-87419, 87460-87479, 87490, 87500-87600, 87700-87899, 87900 (YAMA-PROBE-LINE), 87901's sim side; the Bankai's,
+    the looks' and the cinematics' numbers stop `unported!`; any other number logs "no debug command" as the Lisp; every command ends
+    with the probe line (its YS attaches P1's YSS).
+  - `mod.rs`: `REG` (in `kit::REGISTRY`): the base and blaze tables (YAMA-TICK, YAMA-HIT, YAMA-CANCEL, YAMA-DMG-MULT); the Bankai's table
+    with YAMA-DMG-MULT and `unported!` entries for YAMA-BK-TICK, YAMA-BK-HIT, YAMA-KIKON-N; the 7 move hooks; `YAMA-HZ`; the 6 look
+    symbols his :hooks name. YAMA-BANKAI-ENTER and the Bankai moves' hooks stay unresolved (Task 3).
+- `Match.yss` (snapshot by `match_clone!`, cleared by `destroy`, so a new match's fighter starts without one). The B line prints YSS's
+  9 slots when attached, `:ABSENT` otherwise: he has **no :hash hook** (`kits.json` names none for any of his forms; the Lisp H line
+  prints nothing of his), so YSS appears at the first YS (an NS segment's frame 0, a gain / refund / burn attempt, a fire, the probe
+  line), not every step as Hisagi's HSS does.
+- `HzData::Ya(YaData)`: his fire's plist, one shape per spawner in the Lisp's key order (`Fire` `(:hot :x :heat :mark :garb)` plus the
+  topple's `(:level :tower-garb)`; `Wave` `(:hot :x :heat :track :mark)`), Copy (no allocation at a spawn). `HazardKind` gains
+  `YA-COL`, `YA-RING`, `YA-DOME`, `YA-FALL`. `look::Event::Hellfire` (YAMA-BLAZE-IN!'s `(emit :hellfire e)`).
+- Generic sides: AHEAD and MOVE-PARAM moved to `fighter/` (fighter.lisp's; ichigo re-exports them, as `pull_opp_to`); `knobs.rs` his 18
+  knobs (all in tuning.json: no extraction needed); `debug.rs` routes 87000-87999.
+- `:sp-free` (爆炎's free NS / AS) and the cancel hook's site were already generic (core_sim.rs CORE-START!, CORE-CANCEL-HOOK!): nothing to add.
+
+### 2.2 FIND-MOVE's 7 names
+
+The frozen image answers `(eq (find-move n) (kit-move (find-kit :yamamoto :bankai) n))` T for all 7 names with a `var/` copy (E-J2,
+E-J3, E-J4, E-AS1, E-AS2, E-AS2B and E-N1C; base reaches 1.59 / 1.71 / 1.52 / 1.60 / 1.60 / 2.00 / 4.50), and the entry pose's
+FIND-MOVE is 爆炎's own. `kit::find_move` already gives `yamamoto/bankai/NAME` (M4a Task 3's rule): checked by
+`tests/yamamoto.rs` `find_move_his_names`. YA-REACH-COPY's level 1 / 2 are `var/ya-reach-copies/NAME#0` / `#1`.
+
+### 2.3 Params audit (M1 T3, M4A_NOTES §12.4's carry)
+
+Every :params key his hooks read, over every Yamamoto move of moves.json: the f32 fields (`speed width range kb track near far radius`)
+hold float tokens only, the integer fields (`dmg delay life hits ring-dmg stun mark garb level dmg-2 steal-fs sp-cost`) integers only. No
+integer token in a float field.
+
+### 2.4 The gate (Step 4): his 34 rows, brainless, also `--snap`
+
+`NAMES="<every cvc-*y* / cvc-y* / *yamamoto* trace>" tools/port/replay-gate.sh --allow-unported`, and again with `--snap`: the same 34
+rows both ways, no DIVERGED, no SNAP-UNP. Task 1 had already added the HARD / EASY rows and the two vs traces to the key: they are in.
+Each stop is the step his awakening runs SET-FORM's :enter-hook (the trace's `P… AWAKEN` / `ZANKA NO TACHI` lines at that tick).
+
+| trace | result | stop step (tick) |
+|---|---|---|
+| cvc-hy-s1 / -s2 / -s3 | UNPORTED YAMA-BANKAI-ENTER | 6604 (6304) / 6188 (5888) / 7136 (6836) |
+| cvc-hy-s1-hard | UNPORTED YAMA-BANKAI-ENTER | 10108 (9808) |
+| cvc-iy-s1 / -s2 / -s3 | UNPORTED YAMA-BANKAI-ENTER | 10125 (9825) / 6995 (6695) / 6325 (6025) |
+| cvc-iy-s1-hard | UNPORTED YAMA-BANKAI-ENTER | 9782 (9482) |
+| cvc-ky-s1 / -s2 / -s3 | UNPORTED YAMA-BANKAI-ENTER | 6515 (6215) / 8616 (8316) / 6430 (6130) |
+| cvc-ky-s1-hard | UNPORTED YAMA-BANKAI-ENTER | 7309 (7009) |
+| cvc-yh-s1 / -s2 / -s3 | UNPORTED YAMA-BANKAI-ENTER | 10802 (10502) / 6562 (6262) / 7219 (6919) |
+| cvc-yh-s1-hard | UNPORTED YAMA-BANKAI-ENTER | 6862 (6562) |
+| cvc-yi-s1 / -s2 / -s3 | UNPORTED YAMA-BANKAI-ENTER | 9921 (9621) / 8468 (8168) / 12141 (11841) |
+| cvc-yi-s1-hard | UNPORTED YAMA-BANKAI-ENTER | 6231 (5931) |
+| cvc-yk-s1 / -s2 / -s3 | UNPORTED YAMA-BANKAI-ENTER | 7648 (7348) / 5802 (5502) / 8410 (8110) |
+| cvc-yk-s1-easy / -hard | UNPORTED YAMA-BANKAI-ENTER | 7145 (6845) / 4973 (4673) |
+| cvc-yy-s1 / -s2 / -s3 | UNPORTED YAMA-BANKAI-ENTER | 9150 (8850) / 10005 (9705) / 7563 (7263) |
+| cvc-yy-s1-hard | UNPORTED YAMA-BANKAI-ENTER | 9124 (8824) |
+| vs-yamamoto / vs-cpu-yamamoto | UNPORTED YAMA-BANKAI-ENTER | 6624 (6324) / 8753 (8453) |
+| cvctag-hy / -iy / -ky / -yh / -yi / -yk / -yy (Task 1's, recorded while this task ran: the full 103-row run below) | UNPORTED YAMA-BANKAI-ENTER | 7136 / 8563 / 7057 / 6462 / 9921 / 4557 / 7186 |
+| trial-yamamoto-core | **OK** | 3049 ticks |
+| trial-yamamoto-blaze | **OK** | 3199 ticks |
+| trial-yamamoto-sp30 | UNPORTED YAMA-BANKAI-ENTER | 1 (0: its first trial's `E form 0 :BANKAI`) |
+| trial-yamamoto-bankai | UNPORTED YAMA-BANKAI-ENTER | 1 (1) |
+
+Before this task every one of them stopped at its first Yamamoto step (YAMA-TICK at step 301, YAMA-NS-START / YAMA-TICK /
+YAMA-BANKAI-ENTER at step 1). Every trace of the key brainless with `--allow-unported` (85 before, 103 after Task 1's additions): every
+row without him is OK both times (vs-hisagi-mirror, new, OK), his 40 stop at YAMA-BANKAI-ENTER, his two trials are OK; no DIVERGED.
+
+### 2.5 Deviations
+
+- **The Shikai's three Kikon cinematics' step events are ported here** (the lanes give `yama/cine.rs` to Task 3), as M4a Task 3 did for
+  Hisagi's: without them 20 of the 30 match rows stop at YAMA-SHIRANUI-CINE / -ENNETSU-CINE / -NADEGIRI-CINE before the awakening, and
+  trial-yamamoto-core at its NADEGIRI Kikon (step 1809). `CineName::Yama(YaCine)` is the one new line in `cine.rs`; duel-look's
+  `kits.rs` takes it with two no-op arms (`// look:` Task 7).
+- **The replay's E-line comparison now keeps the combat log lines only** (`duel-tools/src/replay.rs`, RP-DRIVE's
+  `(remove-if-not #'tr-log-p …)`, which the port had left out): his trials send `E cmd 87411` … and every 87xxx command prints a
+  `duel probe yamamoto` log-msg line, which the recorder never keeps as an e line. No earlier trace sent a command that prints one.
+- `look::Event::Hellfire` makes duel-look's FEEDBACK-SYSTEM match one arm longer: a no-op arm in `fx/feedback.rs` (`// look:` Task 6).
+- `tests/fighter.rs` `awaken_command_without_p` tested the stub path of a kit not registered with Yamamoto's; every live kit is
+  registered now, so it uses a copy of his Shikai under the retired Rukia's name (the same path, the same `unported!`).
+- The core.lisp checks over `*FORMS*` (86, 137, 259 / 260 / 658) now walk his Shikai and 爆炎 too (the plan's "his base and blaze
+  forms"), though the frozen `*FORMS*` never listed him: 86 and 137 hold on his data; 658 needs his kit exempt from the :kikon move,
+  as Kenpachi's is (he has no O rush).
+
+### 2.6 Gates (Step 5)
+
+| gate | result |
+|---|---|
+| `tools/port/replay-gate.sh` (also `--snap`) | 47 OK / 47 OK |
+| `tools/port/replay-gate.sh --live` (also `--snap`) | 48 OK / 48 OK |
+| `duel-tools cvc --check $ORACLE/cvc-tag.txt` | 88 lines equal |
+| `duel-tools cvc --pairs kh,hk,hi,ih,hh --check $ORACLE/cvc-tag-h.txt` | 193 lines equal |
+| `duel-tools draw --check --exact`, the 95 pinned scenes | 94 exact, cine-ic-kessa-getsuga's fxa 3.73e-9 (the same with `main`'s binary); 0 allocations |
+| `tools/port/replay-gate.sh --wasm` / `--wasm --live` | 47 OK / 48 OK |
+| `ORACLE=… cargo test --release --workspace --no-fail-fast` | 444 passed, 1 failed, 3 ignored: the failure is duel-look `tests/mesh.rs` `meshes_match_key`'s file count (130 scenes in `$ORACLE/draw` since Task 1's new scenes, against its 95), independent of this code; new: `tests/yamamoto.rs` 8, `replay.rs` `yamamoto_bench_allocs` (0 allocations up to the awakening in cvc-yk-s1, -yy-s1, -yh-s1) |
+| `cargo clippy --workspace --all-targets` (also `--release`; duel-sim / -data / -look / -app on wasm32 with build-web.sh's RUSTFLAGS) | 0 warnings |
+
 ## 5. His look rows, bodies and HUD bits (Task 5)
 
 ### 5.1 His bodies and weapons

@@ -74,6 +74,8 @@ pub enum Event {
     Awaken { e: Entity },
     Form { e: Entity, form: crate::components::Form },
     Evolution { e: Entity },
+    /// `(:hellfire e)`: 爆炎's entry (YAMA-BLAZE-IN!).
+    Hellfire { e: Entity },
     /// `(:sfx key e)`: KEY the sound's keyword name (lower case, no colon, as the data names keywords).
     Sfx { key: &'static str, e: Entity },
     /// `(:ground-scar x z yaw ds r)`: DS the first N of `ds` (the Lisp's list: at most six in the data).

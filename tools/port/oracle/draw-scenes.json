@@ -111,7 +111,49 @@
   "2325": "debug.lisp 2322-2325 (k 3): ENSURE-BATTLE Ichigo vs Kenpachi 3.5 m apart, P1's flash step full, *one-hand* from ONE-HAND-EFFECTIVE-P, no Burst",
   "2441": "as 2440, k 1: both SP pointers 2",
   "2442": "as 2440, k 2: both SP pointers 3",
-  "2445": "as 2440, k 5: the flash step at half (a Hoho, no Burst)"
+  "2445": "as 2440, k 5: the flash step at half (a Hoho, no Burst)",
+  "87030": "DUEL_GAMEPLAY 87000-87999: \"87000+k human P1 Yamamoto vs an idle Kenpachi (both CPUs off, full gauges), k / 10 m apart (k 0–199)\": k 30, 3 m",
+  "87020": "as 87030, k 20: 2 m",
+  "87201": "DUEL_GAMEPLAY 87000-87999: \"87200 / 87201 the same vs Ichigo / Hisagi 2.0 m apart\": vs Hisagi",
+  "87600": "DUEL_GAMEPLAY 87000-87999: \"87500+h P1's heat h (h 0–100; 100 enters 爆炎 at his next neutral)\": h 100",
+  "87500": "as 87600: P1's heat 0",
+  "87530": "as 87600: P1's heat 30",
+  "87560": "as 87600: P1's heat 60",
+  "87599": "as 87600: P1's heat 99",
+  "87446": "DUEL_GAMEPLAY 87000-87999: \"87446 P1 into the Bankai at once (awakened, no cinematic)\"",
+  "87440": "DUEL_GAMEPLAY 87000-87999: \"87440 P1 awakens now (AWAKEN!, the cinematic)\"",
+  "87441": "DUEL_GAMEPLAY 87000-87999: \"87441–87443 P1 gets mark 東 / 西 / 南 (they power AS4, DUEL_YAMA_CORE §31)\": 東",
+  "87442": "as 87441: mark 西",
+  "87443": "as 87441: mark 南",
+  "87410": "DUEL_GAMEPLAY 87000-87999: \"87410+i P1 starts NS segment i of NS1a / b / c, NS2a / b / c (i 0–5) on its own (CORE-START!, paid as a press: the column without the wave first, the dome with no ring)\"; \"87416+i P1 starts NS3a / b / c or the SA (i 0–3) on its own\"; 87410-87419 = YA-N1A YA-N1B YA-N1C YA-N2A YA-N2B YA-N2C YA-N3A YA-N3B YA-N3C YA-SA",
+  "87460": "DUEL_GAMEPLAY 87000-87999: \"87460+i the Shikai's AS segment i of AS1, AS2a / b, AS3a / b / c (i 0–5)\": YA-AS1 YA-AS2 YA-AS2B YA-AS3 YA-AS3B YA-AS3C",
+  "87470": "DUEL_GAMEPLAY 87000-87999: \"87470+i 爆炎's segment i of NS1a–c, NS2a–c, NS3a–c, the SA (i 0–9; P1 in 爆炎)\": YA-B-N1A ... YA-B-N3C, YA-B-SA",
+  "87420": "DUEL_GAMEPLAY 87000-87999: \"87420+i P1 starts Bankai segment i of 東 a / b / c, 西 a / b / c, 南 a / b / c, AS4 (i 0–9 ...) on its own (CORE-START!, P1 in the Bankai)\": YA-E-N1A ... YA-E-N3C, YA-E-AS4",
+  "87438": "DUEL_GAMEPLAY 87000-87999: \"87438 P1 starts 南's SA, the shatter, on its own (DUEL_YAMA_CORE §30.3, 2026-11-21: CORE-START!, P1 in the Bankai; it spends a standing tower)\"",
+  "87430": "DUEL_GAMEPLAY 87000-87999: \"87430+i P1 starts Bankai AS segment i of AS1, AS2a / b, AS3a / b / c, AS4 (i 0–6 ...) on its own (CORE-START!)\": YA-E-AS1 YA-E-AS2 YA-E-AS2B YA-E-AS3 YA-E-AS3B YA-E-AS3C YA-E-AS4",
+  "87436": "as 87430, i 6: AS4 (YA-E-AS4, whose :cine is YAMA-TENCHI-CINE: yama.lisp 340), played by its Kikon when the hold is kept to the hit",
+  "87450": "DUEL_GAMEPLAY 87000-87999: \"87450+i the Bankai's Kikon cinematic i (東 / 西 / 南, i 0–2) from frame 0, P1 in the Bankai 3 m from an idle Kenpachi, both set down mid-stage as a Kikon is (yama-cine-at; nothing when it already runs)\": 東 YAMA-HIGASHI-CINE (len 168)",
+  "87451": "as 87450, i 1: 西 YAMA-NISHI-CINE (len 272)",
+  "87452": "as 87450, i 2: 南 YAMA-MINAMI-CINE (len 300)",
+  "87482": "DUEL_GAMEPLAY 87000-87999: \"87482+i the Shikai's Kikon cinematic i (不知火 / 焱熱地獄 / 撫斬, i 0–2) from frame 0, P1 in the Shikai, and 87485+i the same in 爆炎 (heat 100, the scars lit), 3 m from an idle Kenpachi, both set down mid-stage as a Kikon is\": 不知火 YAMA-SHIRANUI-CINE (len 174)",
+  "87483": "as 87482, i 1: 焱熱地獄 YAMA-ENNETSU-CINE (len 186)",
+  "87484": "as 87482, i 2: 撫斬 YAMA-NADEGIRI-CINE (len 156)",
+  "87485": "as 87482, 87485+i i 0: 不知火 in 爆炎 (heat 100), YAMA-SHIRANUI-CINE (len 174)",
+  "87650": "DUEL_GAMEPLAY 87000-87999: \"87601–87699 the running cinematic held at frame 2 × (c − 87600) (it runs on to it ...)\": frame 100",
+  "87930": "DUEL_GAMEPLAY 87000-87999: \"87910–87999 the same at frame 2 × (c − 87810) (frames 200–378: the 西 Kikon, 272 f ...)\": frame 240",
+  "87448": "DUEL_GAMEPLAY 87000-87999: \"87448 a `yama look consing (10 draws, B): …` line (every Bankai look, 0 B wanted ...)\"",
+  "87449": "DUEL_GAMEPLAY 87000-87999: \"87449 a `yama shikai consing (10 draws, B): …` line (every Shikai / 爆炎 look per heat tier, 0 B wanted)\"",
+  "87900": "DUEL_GAMEPLAY 87000-87999: \"87900 the probe line only\"",
+  "87480": "DUEL_GAMEPLAY 87000-87999: \"87480 the top-down camera on / off (a shot 9.5 m over the stage 4.5 m ahead of P1; the next cinematic drops it)\"",
+  "87481": "DUEL_GAMEPLAY 87000-87999: \"87481 his fire hazards' sim footprints outlined in cyan on / off\"",
+  "87901": "DUEL_GAMEPLAY 87000-87999: \"87901 the phone's deck on (run with `--mobile --size 390x844`)\" (*one-hand* from ONE-HAND-EFFECTIVE-P)",
+  "2028": "as 2005, seed 28: YAMAMOTO vs KENPACHI",
+  "2047": "as 2005, seed 47: KENPACHI vs YAMAMOTO",
+  "2001": "as 2005, seed 1: YAMAMOTO vs ICHIGO",
+  "2025": "as 2005, seed 25: ICHIGO vs YAMAMOTO",
+  "2016": "as 2005, seed 16: YAMAMOTO vs HISAGI",
+  "2003": "as 2005, seed 3: HISAGI vs YAMAMOTO",
+  "2011": "as 2005, seed 11: YAMAMOTO vs YAMAMOTO"
  },
  "scenes": [
   {
@@ -4179,6 +4221,1260 @@
     ]
    ],
    "frames": "0-660/5"
+  },
+  {
+   "name": "quiet-87000",
+   "group": "quiet",
+   "about": "yama.lisp YAMA-DEBUG: human P1 Yamamoto, P1 in the Shikai 3 m from Kenpachi (87000+k, k 30); P2's CPU off, cinematics skipped, both idle; 87030: DUEL_GAMEPLAY 87000-87999: \"87000+k human P1 Yamamoto vs an idle Kenpachi (both CPUs off, full gauges), k / 10 m apart (k 0–199)\": k 30, 3 m",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    87030
+   ],
+   "frames": "0-600/5"
+  },
+  {
+   "name": "quiet-87201",
+   "group": "quiet",
+   "about": "yama.lisp YAMA-DEBUG: human P1 Yamamoto, P1 in the Shikai 2 m from an idle Hisagi (87201); P2's CPU off, cinematics skipped, both idle; 87201: DUEL_GAMEPLAY 87000-87999: \"87200 / 87201 the same vs Ichigo / Hisagi 2.0 m apart\": vs Hisagi",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    87201
+   ],
+   "frames": "0-600/5"
+  },
+  {
+   "name": "quiet-87600",
+   "group": "quiet",
+   "about": "yama.lisp YAMA-DEBUG: human P1 Yamamoto, 87030, then heat 100 (87500+h, h 100): 爆炎 at his next neutral (its entry pose, 24 f); P2's CPU off, cinematics skipped, both idle; 87030: DUEL_GAMEPLAY 87000-87999: \"87000+k human P1 Yamamoto vs an idle Kenpachi (both CPUs off, full gauges), k / 10 m apart (k 0–199)\": k 30, 3 m; 87600: DUEL_GAMEPLAY 87000-87999: \"87500+h P1's heat h (h 0–100; 100 enters 爆炎 at his next neutral)\": h 100",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    87030,
+    87600
+   ],
+   "frames": "0-600/5"
+  },
+  {
+   "name": "quiet-87446",
+   "group": "quiet",
+   "about": "yama.lisp YAMA-DEBUG: human P1 Yamamoto, 87030, then the Bankai at once (87446); P2's CPU off, cinematics skipped, both idle; 87030: DUEL_GAMEPLAY 87000-87999: \"87000+k human P1 Yamamoto vs an idle Kenpachi (both CPUs off, full gauges), k / 10 m apart (k 0–199)\": k 30, 3 m; 87446: DUEL_GAMEPLAY 87000-87999: \"87446 P1 into the Bankai at once (awakened, no cinematic)\"",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    87030,
+    87446
+   ],
+   "frames": "0-600/5"
+  },
+  {
+   "name": "forms-yamamoto",
+   "group": "forms",
+   "about": "P1 Yamamoto in the Shikai (87030), heat 100 at 80 (87600: 爆炎 at his next neutral), the Bankai at once at 200 (87446), each keyed on 3 frames 20 apart; 87030: DUEL_GAMEPLAY 87000-87999: \"87000+k human P1 Yamamoto vs an idle Kenpachi (both CPUs off, full gauges), k / 10 m apart (k 0–199)\": k 30, 3 m; 87600: DUEL_GAMEPLAY 87000-87999: \"87500+h P1's heat h (h 0–100; 100 enters 爆炎 at his next neutral)\": h 100; 87446: DUEL_GAMEPLAY 87000-87999: \"87446 P1 into the Bankai at once (awakened, no cinematic)\"",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    87030,
+    [
+     80,
+     87600
+    ],
+    [
+     200,
+     87446
+    ]
+   ],
+   "frames": "0,30,50,70,110,130,150,230,250,270",
+   "named": {
+    "base (the Shikai)": "30-70/20",
+    "blaze (爆炎)": "110-150/20",
+    "bankai": "230-270/20"
+   }
+  },
+  {
+   "name": "segs-ya-shikai",
+   "group": "segments",
+   "about": "yama.lisp YAMA-DEBUG segments of the Shikai (87410-87419, 87460-87465): each from a fresh 87030 at its block's first frame (place: hazards and fx cleared, both idle 3 m apart), then the segment's command; every 2nd frame of the segment (P1 back to neutral, measured in the stock image) plus 20; 87030: DUEL_GAMEPLAY 87000-87999: \"87000+k human P1 Yamamoto vs an idle Kenpachi (both CPUs off, full gauges), k / 10 m apart (k 0–199)\": k 30, 3 m; 87410: DUEL_GAMEPLAY 87000-87999: \"87410+i P1 starts NS segment i of NS1a / b / c, NS2a / b / c (i 0–5) on its own (CORE-START!, paid as a press: the column without the wave first, the dome with no ring)\"; \"87416+i P1 starts NS3a / b / c or the SA (i 0–3) on its own\"; 87410-87419 = YA-N1A YA-N1B YA-N1C YA-N2A YA-N2B YA-N2C YA-N3A YA-N3B YA-N3C YA-SA; 87460: DUEL_GAMEPLAY 87000-87999: \"87460+i the Shikai's AS segment i of AS1, AS2a / b, AS3a / b / c (i 0–5)\": YA-AS1 YA-AS2 YA-AS2B YA-AS3 YA-AS3B YA-AS3C",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    [
+     10,
+     87030
+    ],
+    [
+     10,
+     87410
+    ],
+    [
+     96,
+     87030
+    ],
+    [
+     96,
+     87411
+    ],
+    [
+     183,
+     87030
+    ],
+    [
+     183,
+     87412
+    ],
+    [
+     271,
+     87030
+    ],
+    [
+     271,
+     87413
+    ],
+    [
+     365,
+     87030
+    ],
+    [
+     365,
+     87414
+    ],
+    [
+     433,
+     87030
+    ],
+    [
+     433,
+     87415
+    ],
+    [
+     521,
+     87030
+    ],
+    [
+     521,
+     87416
+    ],
+    [
+     610,
+     87030
+    ],
+    [
+     610,
+     87417
+    ],
+    [
+     681,
+     87030
+    ],
+    [
+     681,
+     87418
+    ],
+    [
+     783,
+     87030
+    ],
+    [
+     783,
+     87419
+    ],
+    [
+     877,
+     87030
+    ],
+    [
+     877,
+     87460
+    ],
+    [
+     950,
+     87030
+    ],
+    [
+     950,
+     87461
+    ],
+    [
+     1017,
+     87030
+    ],
+    [
+     1017,
+     87462
+    ],
+    [
+     1105,
+     87030
+    ],
+    [
+     1105,
+     87463
+    ],
+    [
+     1166,
+     87030
+    ],
+    [
+     1166,
+     87464
+    ],
+    [
+     1231,
+     87030
+    ],
+    [
+     1231,
+     87465
+    ]
+   ],
+   "frames": "10-86/2,96-173/2,183-261/2,271-355/2,365-423/2,433-511/2,521-600/2,610-671/2,681-773/2,783-867/2,877-940/2,950-1007/2,1017-1095/2,1105-1156/2,1166-1221/2,1231-1309/2",
+   "named": {
+    "87410 YA-N1A (56 frames, then 20)": "10-86/2",
+    "87411 YA-N1B (57 frames, then 20)": "96-173/2",
+    "87412 YA-N1C (58 frames, then 20)": "183-261/2",
+    "87413 YA-N2A (64 frames, then 20)": "271-355/2",
+    "87414 YA-N2B (38 frames, then 20)": "365-423/2",
+    "87415 YA-N2C (58 frames, then 20)": "433-511/2",
+    "87416 YA-N3A (59 frames, then 20)": "521-600/2",
+    "87417 YA-N3B (41 frames, then 20)": "610-671/2",
+    "87418 YA-N3C (72 frames, then 20)": "681-773/2",
+    "87419 YA-SA (64 frames, then 20)": "783-867/2",
+    "87460 YA-AS1 (43 frames, then 20)": "877-940/2",
+    "87461 YA-AS2 (37 frames, then 20)": "950-1007/2",
+    "87462 YA-AS2B (58 frames, then 20)": "1017-1095/2",
+    "87463 YA-AS3 (31 frames, then 20)": "1105-1156/2",
+    "87464 YA-AS3B (35 frames, then 20)": "1166-1221/2",
+    "87465 YA-AS3C (58 frames, then 20)": "1231-1309/2"
+   }
+  },
+  {
+   "name": "segs-ya-blaze",
+   "group": "segments",
+   "about": "yama.lisp YAMA-DEBUG segments of 爆炎 (87470-87479; 87030 and 87600 at frame 0, the entry pose done by 25, then 87030 + 87600 before each: heat back to 100): each from a fresh 87030 at its block's first frame (place: hazards and fx cleared, both idle 3 m apart), then the segment's command; every 2nd frame of the segment (P1 back to neutral, measured in the stock image) plus 20; 87030: DUEL_GAMEPLAY 87000-87999: \"87000+k human P1 Yamamoto vs an idle Kenpachi (both CPUs off, full gauges), k / 10 m apart (k 0–199)\": k 30, 3 m; 87470: DUEL_GAMEPLAY 87000-87999: \"87470+i 爆炎's segment i of NS1a–c, NS2a–c, NS3a–c, the SA (i 0–9; P1 in 爆炎)\": YA-B-N1A ... YA-B-N3C, YA-B-SA; 87600: DUEL_GAMEPLAY 87000-87999: \"87500+h P1's heat h (h 0–100; 100 enters 爆炎 at his next neutral)\": h 100",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    [
+     0,
+     87030
+    ],
+    [
+     0,
+     87600
+    ],
+    [
+     40,
+     87030
+    ],
+    [
+     40,
+     87600
+    ],
+    [
+     40,
+     87470
+    ],
+    [
+     126,
+     87030
+    ],
+    [
+     126,
+     87600
+    ],
+    [
+     126,
+     87471
+    ],
+    [
+     213,
+     87030
+    ],
+    [
+     213,
+     87600
+    ],
+    [
+     213,
+     87472
+    ],
+    [
+     301,
+     87030
+    ],
+    [
+     301,
+     87600
+    ],
+    [
+     301,
+     87473
+    ],
+    [
+     395,
+     87030
+    ],
+    [
+     395,
+     87600
+    ],
+    [
+     395,
+     87474
+    ],
+    [
+     471,
+     87030
+    ],
+    [
+     471,
+     87600
+    ],
+    [
+     471,
+     87475
+    ],
+    [
+     551,
+     87030
+    ],
+    [
+     551,
+     87600
+    ],
+    [
+     551,
+     87476
+    ],
+    [
+     640,
+     87030
+    ],
+    [
+     640,
+     87600
+    ],
+    [
+     640,
+     87477
+    ],
+    [
+     711,
+     87030
+    ],
+    [
+     711,
+     87600
+    ],
+    [
+     711,
+     87478
+    ],
+    [
+     839,
+     87030
+    ],
+    [
+     839,
+     87600
+    ],
+    [
+     839,
+     87479
+    ]
+   ],
+   "frames": "40-116/2,126-203/2,213-291/2,301-385/2,395-461/2,471-541/2,551-630/2,640-701/2,711-829/2,839-911/2",
+   "named": {
+    "87470 YA-B-N1A (56 frames, then 20)": "40-116/2",
+    "87471 YA-B-N1B (57 frames, then 20)": "126-203/2",
+    "87472 YA-B-N1C (58 frames, then 20)": "213-291/2",
+    "87473 YA-B-N2A (64 frames, then 20)": "301-385/2",
+    "87474 YA-B-N2B (46 frames, then 20)": "395-461/2",
+    "87475 YA-B-N2C (50 frames, then 20)": "471-541/2",
+    "87476 YA-B-N3A (59 frames, then 20)": "551-630/2",
+    "87477 YA-B-N3B (41 frames, then 20)": "640-701/2",
+    "87478 YA-B-N3C (98 frames, then 20)": "711-829/2",
+    "87479 YA-B-SA (52 frames, then 20)": "839-911/2"
+   }
+  },
+  {
+   "name": "segs-ya-bankai",
+   "group": "segments",
+   "about": "yama.lisp YAMA-DEBUG segments of the Bankai (87420-87429, 87438; 87446 with each 87030): each from a fresh 87030 at its block's first frame (place: hazards and fx cleared, both idle 3 m apart), then the segment's command; every 2nd frame of the segment (P1 back to neutral, measured in the stock image) plus 20; 87030: DUEL_GAMEPLAY 87000-87999: \"87000+k human P1 Yamamoto vs an idle Kenpachi (both CPUs off, full gauges), k / 10 m apart (k 0–199)\": k 30, 3 m; 87420: DUEL_GAMEPLAY 87000-87999: \"87420+i P1 starts Bankai segment i of 東 a / b / c, 西 a / b / c, 南 a / b / c, AS4 (i 0–9 ...) on its own (CORE-START!, P1 in the Bankai)\": YA-E-N1A ... YA-E-N3C, YA-E-AS4; 87438: DUEL_GAMEPLAY 87000-87999: \"87438 P1 starts 南's SA, the shatter, on its own (DUEL_YAMA_CORE §30.3, 2026-11-21: CORE-START!, P1 in the Bankai; it spends a standing tower)\"; 87446: DUEL_GAMEPLAY 87000-87999: \"87446 P1 into the Bankai at once (awakened, no cinematic)\"",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    [
+     10,
+     87030
+    ],
+    [
+     10,
+     87446
+    ],
+    [
+     10,
+     87420
+    ],
+    [
+     97,
+     87030
+    ],
+    [
+     97,
+     87446
+    ],
+    [
+     97,
+     87421
+    ],
+    [
+     177,
+     87030
+    ],
+    [
+     177,
+     87446
+    ],
+    [
+     177,
+     87422
+    ],
+    [
+     264,
+     87030
+    ],
+    [
+     264,
+     87446
+    ],
+    [
+     264,
+     87423
+    ],
+    [
+     346,
+     87030
+    ],
+    [
+     346,
+     87446
+    ],
+    [
+     346,
+     87424
+    ],
+    [
+     413,
+     87030
+    ],
+    [
+     413,
+     87446
+    ],
+    [
+     413,
+     87425
+    ],
+    [
+     490,
+     87030
+    ],
+    [
+     490,
+     87446
+    ],
+    [
+     490,
+     87426
+    ],
+    [
+     579,
+     87030
+    ],
+    [
+     579,
+     87446
+    ],
+    [
+     579,
+     87427
+    ],
+    [
+     649,
+     87030
+    ],
+    [
+     649,
+     87446
+    ],
+    [
+     649,
+     87428
+    ],
+    [
+     737,
+     87030
+    ],
+    [
+     737,
+     87446
+    ],
+    [
+     737,
+     87429
+    ],
+    [
+     815,
+     87030
+    ],
+    [
+     815,
+     87446
+    ],
+    [
+     815,
+     87438
+    ]
+   ],
+   "frames": "10-87/2,97-167/2,177-254/2,264-336/2,346-403/2,413-480/2,490-569/2,579-639/2,649-727/2,737-805/2,815-872/2",
+   "named": {
+    "87420 YA-E-N1A (57 frames, then 20)": "10-87/2",
+    "87421 YA-E-N1B (50 frames, then 20)": "97-167/2",
+    "87422 YA-E-N1C (57 frames, then 20)": "177-254/2",
+    "87423 YA-E-N2A (52 frames, then 20)": "264-336/2",
+    "87424 YA-E-N2B (37 frames, then 20)": "346-403/2",
+    "87425 YA-E-N2C (47 frames, then 20)": "413-480/2",
+    "87426 YA-E-N3A (59 frames, then 20)": "490-569/2",
+    "87427 YA-E-N3B (40 frames, then 20)": "579-639/2",
+    "87428 YA-E-N3C (58 frames, then 20)": "649-727/2",
+    "87429 YA-E-AS4 (48 frames, then 20)": "737-805/2",
+    "87438 YA-E-SA3 (37 frames, then 20)": "815-872/2"
+   }
+  },
+  {
+   "name": "segs-ya-bk-as",
+   "group": "segments",
+   "about": "yama.lisp YAMA-DEBUG segments of the Bankai's AS (87430-87436; 87446 with each 87030): each from a fresh 87030 at its block's first frame (place: hazards and fx cleared, both idle 3 m apart), then the segment's command; every 2nd frame of the segment (P1 back to neutral, measured in the stock image) plus 20; 87030: DUEL_GAMEPLAY 87000-87999: \"87000+k human P1 Yamamoto vs an idle Kenpachi (both CPUs off, full gauges), k / 10 m apart (k 0–199)\": k 30, 3 m; 87430: DUEL_GAMEPLAY 87000-87999: \"87430+i P1 starts Bankai AS segment i of AS1, AS2a / b, AS3a / b / c, AS4 (i 0–6 ...) on its own (CORE-START!)\": YA-E-AS1 YA-E-AS2 YA-E-AS2B YA-E-AS3 YA-E-AS3B YA-E-AS3C YA-E-AS4; 87436: as 87430, i 6: AS4 (YA-E-AS4, whose :cine is YAMA-TENCHI-CINE: yama.lisp 340), played by its Kikon when the hold is kept to the hit; 87446: DUEL_GAMEPLAY 87000-87999: \"87446 P1 into the Bankai at once (awakened, no cinematic)\"",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    [
+     10,
+     87030
+    ],
+    [
+     10,
+     87446
+    ],
+    [
+     10,
+     87430
+    ],
+    [
+     83,
+     87030
+    ],
+    [
+     83,
+     87446
+    ],
+    [
+     83,
+     87431
+    ],
+    [
+     150,
+     87030
+    ],
+    [
+     150,
+     87446
+    ],
+    [
+     150,
+     87432
+    ],
+    [
+     225,
+     87030
+    ],
+    [
+     225,
+     87446
+    ],
+    [
+     225,
+     87433
+    ],
+    [
+     292,
+     87030
+    ],
+    [
+     292,
+     87446
+    ],
+    [
+     292,
+     87434
+    ],
+    [
+     360,
+     87030
+    ],
+    [
+     360,
+     87446
+    ],
+    [
+     360,
+     87435
+    ],
+    [
+     443,
+     87030
+    ],
+    [
+     443,
+     87446
+    ],
+    [
+     443,
+     87436
+    ]
+   ],
+   "frames": "10-73/2,83-140/2,150-215/2,225-282/2,292-350/2,360-433/2,443-511/2",
+   "named": {
+    "87430 YA-E-AS1 (43 frames, then 20)": "10-73/2",
+    "87431 YA-E-AS2 (37 frames, then 20)": "83-140/2",
+    "87432 YA-E-AS2B (45 frames, then 20)": "150-215/2",
+    "87433 YA-E-AS3 (37 frames, then 20)": "225-282/2",
+    "87434 YA-E-AS3B (38 frames, then 20)": "292-350/2",
+    "87435 YA-E-AS3C (53 frames, then 20)": "360-433/2",
+    "87436 YA-E-AS4 (48 frames, then 20)": "443-511/2"
+   }
+  },
+  {
+   "name": "battle-2028",
+   "group": "battle",
+   "about": "seeded CPU vs CPU YK: YAMAMOTO vs KENPACHI (2000+s, s 28) with the intro and every cinematic played (the battle starts at frame 300; frame = 300 + match tick, one step a frame): every 10th frame of the first 60 s, every 5th frame of each cinematic and the 30 frames after it, every frame of the first awakening (YAMA-BANKAI-CINE) and its 30; no 爆炎 entry in this match (no `GOKUEN: the entry pose` line: his heat never reaches 100 before he awakens)",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    2028
+   ],
+   "frames": "0-3600/10,3813-4049/5,4557-4725,7431-7569/5,7987-8187/5,11485-11787/5,13040-13240/5,15988-16188/5,17518-17716/5,19755-19955/5,19925-20105/5",
+   "named": {
+    "intro": "0-299/10",
+    "every 10th frame of the first 60 s": "0-3600/10",
+    "KEN-Z-KIKON2-CINE (match tick 3513, 206 frames, then 30)": "3813-4049/5",
+    "YAMA-BANKAI-CINE (match tick 4257, the first awakening: every frame, 138 frames, then 30)": "4557-4725",
+    "KEN-NOZARASHI-CINE (match tick 7131, 108 frames, then 30)": "7431-7569/5",
+    "KEN-S-KIKON1-CINE (match tick 7687, 170 frames, then 30)": "7987-8187/5",
+    "YAMA-NISHI-CINE (match tick 11185, 272 frames, then 30)": "11485-11787/5",
+    "KEN-S-KIKON1-CINE (match tick 12740, 170 frames, then 30)": "13040-13240/5",
+    "KEN-S-KIKON1-CINE (match tick 15688, 170 frames, then 30)": "15988-16188/5",
+    "YAMA-HIGASHI-CINE (match tick 17218, 168 frames, then 30)": "17518-17716/5",
+    "KEN-S-KIKON1-CINE (match tick 19455, 170 frames, then 30)": "19755-19955/5",
+    "KO-CINE (match tick 19625, 150 frames, then 30)": "19925-20105/5"
+   }
+  },
+  {
+   "name": "battle-2047",
+   "group": "battle",
+   "about": "seeded CPU vs CPU KY: KENPACHI vs YAMAMOTO (2000+s, s 47) with the intro and every cinematic played (the battle starts at frame 300; frame = 300 + match tick, one step a frame): every 10th frame of the first 60 s, every 5th frame of each cinematic and the 30 frames after it, every frame of the first awakening (YAMA-BANKAI-CINE) and its 30; no 爆炎 entry in this match (no `GOKUEN: the entry pose` line: his heat never reaches 100 before he awakens)",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    2047
+   ],
+   "frames": "0-3600/10,3602-3806/5,6315-6541/5,7057-7225,7460-7696/5,9138-9468/5,10008-10206/5,10998-11136/5,13795-13995/5,14381-14581/5,17109-17307/5,17987-18187/5,18308-18508/5,18478-18658/5",
+   "named": {
+    "intro": "0-299/10",
+    "every 10th frame of the first 60 s": "0-3600/10",
+    "YAMA-SHIRANUI-CINE (match tick 3302, 174 frames, then 30)": "3602-3806/5",
+    "KEN-Z-KIKON1-CINE (match tick 6015, 196 frames, then 30)": "6315-6541/5",
+    "YAMA-BANKAI-CINE (match tick 6757, the first awakening: every frame, 138 frames, then 30)": "7057-7225",
+    "KEN-Z-KIKON2-CINE (match tick 7160, 206 frames, then 30)": "7460-7696/5",
+    "YAMA-MINAMI-CINE (match tick 8838, 300 frames, then 30)": "9138-9468/5",
+    "YAMA-HIGASHI-CINE (match tick 9708, 168 frames, then 30)": "10008-10206/5",
+    "KEN-NOZARASHI-CINE (match tick 10698, 108 frames, then 30)": "10998-11136/5",
+    "KEN-S-KIKON1-CINE (match tick 13495, 170 frames, then 30)": "13795-13995/5",
+    "KEN-S-KIKON1-CINE (match tick 14081, 170 frames, then 30)": "14381-14581/5",
+    "YAMA-TENCHI-CINE (match tick 16809, 168 frames, then 30)": "17109-17307/5",
+    "KEN-S-KIKON1-CINE (match tick 17687, 170 frames, then 30)": "17987-18187/5",
+    "KEN-S-KIKON1-CINE (match tick 18008, 170 frames, then 30)": "18308-18508/5",
+    "KO-CINE (match tick 18178, 150 frames, then 30)": "18478-18658/5"
+   }
+  },
+  {
+   "name": "battle-2001",
+   "group": "battle",
+   "about": "seeded CPU vs CPU YI: YAMAMOTO vs ICHIGO (2000+s, s 1) with the intro and every cinematic played (the battle starts at frame 300; frame = 300 + match tick, one step a frame): every 10th frame of the first 60 s, every 5th frame of each cinematic and the 30 frames after it, every frame of the first awakening (YAMA-BANKAI-CINE) and its 30; no 爆炎 entry in this match (no `GOKUEN: the entry pose` line: his heat never reaches 100 before he awakens)",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    2001
+   ],
+   "frames": "0-3600/10,920-1124/5,2170-2380/5,5497-5713/5,9921-10089,11329-11527/5,13760-13970/5,14522-14720/5,15088-15390/5,17763-17973/5,19038-19248/5,19218-19398/5",
+   "named": {
+    "intro": "0-299/10",
+    "every 10th frame of the first 60 s": "0-3600/10",
+    "YAMA-SHIRANUI-CINE (match tick 620, 174 frames, then 30)": "920-1124/5",
+    "IC-HEAVY-KIKON-CINE (match tick 1870, 180 frames, then 30)": "2170-2380/5",
+    "IC-KIKON-CINE (match tick 5197, 186 frames, then 30)": "5497-5713/5",
+    "YAMA-BANKAI-CINE (match tick 9621, the first awakening: every frame, 138 frames, then 30)": "9921-10089",
+    "YAMA-HIGASHI-CINE (match tick 11029, 168 frames, then 30)": "11329-11527/5",
+    "IC-RUSH-KIKON-CINE (match tick 13460, 180 frames, then 30)": "13760-13970/5",
+    "IC-KESSA-CINE (match tick 14222, 168 frames, then 30)": "14522-14720/5",
+    "YAMA-NISHI-CINE (match tick 14788, 272 frames, then 30)": "15088-15390/5",
+    "IC-KESSA-GETSUGA-CINE (match tick 17463, 180 frames, then 30)": "17763-17973/5",
+    "IC-CHAIN-KIKON-CINE (match tick 18738, 180 frames, then 30)": "19038-19248/5",
+    "KO-CINE (match tick 18918, 150 frames, then 30)": "19218-19398/5"
+   }
+  },
+  {
+   "name": "battle-2025",
+   "group": "battle",
+   "about": "seeded CPU vs CPU IY: ICHIGO vs YAMAMOTO (2000+s, s 25) with the intro and every cinematic played (the battle starts at frame 300; frame = 300 + match tick, one step a frame): every 10th frame of the first 60 s, every 5th frame of each cinematic and the 30 frames after it, every frame of the first awakening (YAMA-BANKAI-CINE) and its 30; no 爆炎 entry in this match (no `GOKUEN: the entry pose` line: his heat never reaches 100 before he awakens)",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    2025
+   ],
+   "frames": "0-3600/10,5826-6036/5,8563-8731,10596-10794/5,14739-14949/5,15132-15434/5,18771-18981/5,23076-23286/5,23256-23436/5",
+   "named": {
+    "intro": "0-299/10",
+    "every 10th frame of the first 60 s": "0-3600/10",
+    "IC-HEAVY-KIKON-CINE (match tick 5526, 180 frames, then 30)": "5826-6036/5",
+    "YAMA-BANKAI-CINE (match tick 8263, the first awakening: every frame, 138 frames, then 30)": "8563-8731",
+    "IC-KESSA-CINE (match tick 10296, 168 frames, then 30)": "10596-10794/5",
+    "IC-CHAIN-KIKON-CINE (match tick 14439, 180 frames, then 30)": "14739-14949/5",
+    "YAMA-NISHI-CINE (match tick 14832, 272 frames, then 30)": "15132-15434/5",
+    "IC-CHAIN-KIKON-CINE (match tick 18471, 180 frames, then 30)": "18771-18981/5",
+    "IC-KESSA-GETSUGA-CINE (match tick 22776, 180 frames, then 30)": "23076-23286/5",
+    "KO-CINE (match tick 22956, 150 frames, then 30)": "23256-23436/5"
+   }
+  },
+  {
+   "name": "battle-2016",
+   "group": "battle",
+   "about": "seeded CPU vs CPU YH: YAMAMOTO vs HISAGI (2000+s, s 16) with the intro and every cinematic played (the battle starts at frame 300; frame = 300 + match tick, one step a frame): every 10th frame of the first 60 s, every 5th frame of each cinematic and the 30 frames after it, every frame of the first awakening (YAMA-BANKAI-CINE) and its 30; no 爆炎 entry in this match (no `GOKUEN: the entry pose` line: his heat never reaches 100 before he awakens)",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    2016
+   ],
+   "frames": "0-3600/10,1035-1245/5,1556-1766/5,2197-2407/5,6462-6630,9072-9270/5,9426-9606/5,12068-12248/5,12218-12398/5",
+   "named": {
+    "intro": "0-299/10",
+    "every 10th frame of the first 60 s": "0-3600/10",
+    "HS-KARE-CINE (match tick 735, 180 frames, then 30)": "1035-1245/5",
+    "HS-KARE-CINE (match tick 1256, 180 frames, then 30)": "1556-1766/5",
+    "HS-KARE-CINE (match tick 1897, 180 frames, then 30)": "2197-2407/5",
+    "YAMA-BANKAI-CINE (match tick 6162, the first awakening: every frame, 138 frames, then 30)": "6462-6630",
+    "HS-AWAKEN-CINE (match tick 8772, 168 frames, then 30)": "9072-9270/5",
+    "HS-KOSA-CINE (match tick 9126, 150 frames, then 30)": "9426-9606/5",
+    "HS-KOSA-CINE (match tick 11768, 150 frames, then 30)": "12068-12248/5",
+    "KO-CINE (match tick 11918, 150 frames, then 30)": "12218-12398/5"
+   }
+  },
+  {
+   "name": "battle-2003",
+   "group": "battle",
+   "about": "seeded CPU vs CPU HY: HISAGI vs YAMAMOTO (2000+s, s 3) with the intro and every cinematic played (the battle starts at frame 300; frame = 300 + match tick, one step a frame): every 10th frame of the first 60 s, every 5th frame of each cinematic and the 30 frames after it, every frame of the first awakening (YAMA-BANKAI-CINE) and its 30; no 爆炎 entry in this match (no `GOKUEN: the entry pose` line: his heat never reaches 100 before he awakens)",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    2003
+   ],
+   "frames": "0-3600/10,6518-6728/5,7136-7304,7630-7840/5,8262-8472/5,9525-9723/5,9843-10041/5,13987-14167/5,16119-16299/5,16495-16675/5,16645-16825/5",
+   "named": {
+    "intro": "0-299/10",
+    "every 10th frame of the first 60 s": "0-3600/10",
+    "HS-KARE-CINE (match tick 6218, 180 frames, then 30)": "6518-6728/5",
+    "YAMA-BANKAI-CINE (match tick 6836, the first awakening: every frame, 138 frames, then 30)": "7136-7304",
+    "HS-KARE-CINE (match tick 7330, 180 frames, then 30)": "7630-7840/5",
+    "HS-KARE-CINE (match tick 7962, 180 frames, then 30)": "8262-8472/5",
+    "YAMA-HIGASHI-CINE (match tick 9225, 168 frames, then 30)": "9525-9723/5",
+    "HS-AWAKEN-CINE (match tick 9543, 168 frames, then 30)": "9843-10041/5",
+    "HS-KAGI-GARI-CINE (match tick 13687, 150 frames, then 30)": "13987-14167/5",
+    "HS-KAGI-GARI-CINE (match tick 15819, 150 frames, then 30)": "16119-16299/5",
+    "HS-KAGI-GARI-CINE (match tick 16195, 150 frames, then 30)": "16495-16675/5",
+    "KO-CINE (match tick 16345, 150 frames, then 30)": "16645-16825/5"
+   }
+  },
+  {
+   "name": "battle-2011",
+   "group": "battle",
+   "about": "seeded CPU vs CPU YY: YAMAMOTO vs YAMAMOTO (2000+s, s 11) with the intro and every cinematic played (the battle starts at frame 300; frame = 300 + match tick, one step a frame): every 10th frame of the first 60 s, every 5th frame of each cinematic and the 30 frames after it, every frame of the first awakening (YAMA-BANKAI-CINE) and its 30; no 爆炎 entry in this match (no `GOKUEN: the entry pose` line: his heat never reaches 100 before he awakens)",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    2011
+   ],
+   "frames": "0-3600/10,5485-5689/5,7186-7354,7861-8059/5,8305-8473/5,14245-14547/5,14809-15111/5,17911-18109/5,20647-20845/5,23885-24083/5,24598-24748/5",
+   "named": {
+    "intro": "0-299/10",
+    "every 10th frame of the first 60 s": "0-3600/10",
+    "YAMA-SHIRANUI-CINE (match tick 5185, 174 frames, then 30)": "5485-5689/5",
+    "YAMA-BANKAI-CINE (match tick 6886, the first awakening: every frame, 138 frames, then 30)": "7186-7354",
+    "YAMA-HIGASHI-CINE (match tick 7561, 168 frames, then 30)": "7861-8059/5",
+    "YAMA-BANKAI-CINE (match tick 8005, 138 frames, then 30)": "8305-8473/5",
+    "YAMA-NISHI-CINE (match tick 13945, 272 frames, then 30)": "14245-14547/5",
+    "YAMA-NISHI-CINE (match tick 14509, 272 frames, then 30)": "14809-15111/5",
+    "YAMA-HIGASHI-CINE (match tick 17611, 168 frames, then 30)": "17911-18109/5",
+    "YAMA-HIGASHI-CINE (match tick 20347, 168 frames, then 30)": "20647-20845/5",
+    "YAMA-HIGASHI-CINE (match tick 23585, 168 frames, then 30)": "23885-24083/5",
+    "TIME-CINE (match tick 24298, 120 frames, then 30)": "24598-24748/5"
+   }
+  },
+  {
+   "name": "portrait-2028",
+   "group": "portrait",
+   "about": "2028 (YK) in a 390x844 window",
+   "viewport": [
+    390,
+    844,
+    1
+   ],
+   "cmds": [
+    2028
+   ],
+   "frames": "0-1800/30"
+  },
+  {
+   "name": "cine-ya-awaken",
+   "group": "cinematics",
+   "about": "yama.lisp YAMA-DEBUG 87030, then 87440 (AWAKEN!: his awakening, the kit's :cine yama-bankai-cine): yama-bankai-cine (len 138) played through, then 30 frames of the scene after it; 87030: DUEL_GAMEPLAY 87000-87999: \"87000+k human P1 Yamamoto vs an idle Kenpachi (both CPUs off, full gauges), k / 10 m apart (k 0–199)\": k 30, 3 m; 87440: DUEL_GAMEPLAY 87000-87999: \"87440 P1 awakens now (AWAKEN!, the cinematic)\"",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    87030,
+    87440
+   ],
+   "frames": "0-168/5"
+  },
+  {
+   "name": "cine-ya-higashi",
+   "group": "cinematics",
+   "about": "yama.lisp YAMA-DEBUG 87450: yama-higashi-cine (len 168) played through, then 30 frames of the scene after it; 87450: DUEL_GAMEPLAY 87000-87999: \"87450+i the Bankai's Kikon cinematic i (東 / 西 / 南, i 0–2) from frame 0, P1 in the Bankai 3 m from an idle Kenpachi, both set down mid-stage as a Kikon is (yama-cine-at; nothing when it already runs)\": 東 YAMA-HIGASHI-CINE (len 168)",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    87450
+   ],
+   "frames": "0-198/5"
+  },
+  {
+   "name": "cine-ya-nishi",
+   "group": "cinematics",
+   "about": "yama.lisp YAMA-DEBUG 87451: yama-nishi-cine (len 272) played through, then 30 frames of the scene after it; 87451: as 87450, i 1: 西 YAMA-NISHI-CINE (len 272)",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    87451
+   ],
+   "frames": "0-302/5"
+  },
+  {
+   "name": "cine-ya-minami",
+   "group": "cinematics",
+   "about": "yama.lisp YAMA-DEBUG 87452: yama-minami-cine (len 300) played through, then 30 frames of the scene after it; 87452: as 87450, i 2: 南 YAMA-MINAMI-CINE (len 300)",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    87452
+   ],
+   "frames": "0-330/5"
+  },
+  {
+   "name": "cine-ya-shiranui",
+   "group": "cinematics",
+   "about": "yama.lisp YAMA-DEBUG 87482: yama-shiranui-cine (len 174) played through, then 30 frames of the scene after it; 87482: DUEL_GAMEPLAY 87000-87999: \"87482+i the Shikai's Kikon cinematic i (不知火 / 焱熱地獄 / 撫斬, i 0–2) from frame 0, P1 in the Shikai, and 87485+i the same in 爆炎 (heat 100, the scars lit), 3 m from an idle Kenpachi, both set down mid-stage as a Kikon is\": 不知火 YAMA-SHIRANUI-CINE (len 174)",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    87482
+   ],
+   "frames": "0-204/5"
+  },
+  {
+   "name": "cine-ya-ennetsu",
+   "group": "cinematics",
+   "about": "yama.lisp YAMA-DEBUG 87483: yama-ennetsu-cine (len 186) played through, then 30 frames of the scene after it; 87483: as 87482, i 1: 焱熱地獄 YAMA-ENNETSU-CINE (len 186)",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    87483
+   ],
+   "frames": "0-216/5"
+  },
+  {
+   "name": "cine-ya-nadegiri",
+   "group": "cinematics",
+   "about": "yama.lisp YAMA-DEBUG 87484: yama-nadegiri-cine (len 156) played through, then 30 frames of the scene after it; 87484: as 87482, i 2: 撫斬 YAMA-NADEGIRI-CINE (len 156)",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    87484
+   ],
+   "frames": "0-186/5"
+  },
+  {
+   "name": "cine-ya-blaze-shiranui",
+   "group": "cinematics",
+   "about": "yama.lisp YAMA-DEBUG 87485: yama-shiranui-cine (len 174) played through, then 30 frames of the scene after it; 87485: as 87482, 87485+i i 0: 不知火 in 爆炎 (heat 100), YAMA-SHIRANUI-CINE (len 174)",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    87485
+   ],
+   "frames": "0-204/5"
+  },
+  {
+   "name": "cine-ya-tenchi",
+   "group": "cinematics",
+   "about": "天地灰尽 (yama-tenchi-cine, len 168: ya-e-as4's :cine, yama.lisp 340; played by SETTLE-SOULS when AS4 lands as a Kikon, round.lisp 65): 87020 (2 m from Kenpachi), 87446 (the Bankai), 87441-87443 (the three marks), 87436 (AS4 on its own) at frame 0, the J key held from frame 0 to 150 (the Kikon hold: CORE-HOLD-STEP clears FIGHTER-SP-HELD on a let-go, so the hold is kept from the segment's start to its hit); AS4 hits at tick 10, the Kikon at 71 starts the cinematic (frames 71-238), then 30 frames. Without the hold (or at 3 m: 87030, AS4 whiffs) no cinematic plays; 87020: as 87030, k 20: 2 m; 87446: DUEL_GAMEPLAY 87000-87999: \"87446 P1 into the Bankai at once (awakened, no cinematic)\"; 87441: DUEL_GAMEPLAY 87000-87999: \"87441–87443 P1 gets mark 東 / 西 / 南 (they power AS4, DUEL_YAMA_CORE §31)\": 東; 87436: as 87430, i 6: AS4 (YA-E-AS4, whose :cine is YAMA-TENCHI-CINE: yama.lisp 340), played by its Kikon when the hold is kept to the hit",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    87020,
+    87446,
+    87441,
+    87442,
+    87443,
+    87436
+   ],
+   "keys": [
+    [
+     0,
+     "KeyJ",
+     "down"
+    ],
+    [
+     150,
+     "KeyJ",
+     "up"
+    ]
+   ],
+   "frames": "0-270/5",
+   "named": {
+    "AS4 to its Kikon": "0-70/5",
+    "YAMA-TENCHI-CINE (168 frames), then 30": "75-270/5"
+   }
+  },
+  {
+   "name": "hold-ya-87650",
+   "group": "holds",
+   "about": "87450 (東 YAMA-HIGASHI-CINE from frame 0), then 87650: the cinematic held at frame 100; 87450: DUEL_GAMEPLAY 87000-87999: \"87450+i the Bankai's Kikon cinematic i (東 / 西 / 南, i 0–2) from frame 0, P1 in the Bankai 3 m from an idle Kenpachi, both set down mid-stage as a Kikon is (yama-cine-at; nothing when it already runs)\": 東 YAMA-HIGASHI-CINE (len 168); 87650: DUEL_GAMEPLAY 87000-87999: \"87601–87699 the running cinematic held at frame 2 × (c − 87600) (it runs on to it ...)\": frame 100",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    87450,
+    [
+     1,
+     87650
+    ]
+   ],
+   "frames": "0-180/5"
+  },
+  {
+   "name": "hold-ya-87930",
+   "group": "holds",
+   "about": "87451 (西 YAMA-NISHI-CINE from frame 0), then 87930: the cinematic held at frame 240; 87451: as 87450, i 1: 西 YAMA-NISHI-CINE (len 272); 87930: DUEL_GAMEPLAY 87000-87999: \"87910–87999 the same at frame 2 × (c − 87810) (frames 200–378: the 西 Kikon, 272 f ...)\": frame 240",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    87451,
+    [
+     1,
+     87930
+    ]
+   ],
+   "frames": "0-320/5"
+  },
+  {
+   "name": "probe-ya",
+   "group": "probe",
+   "about": "yama.lisp YAMA-DEBUG: 87448 at frame 30, 87449 at 60, 87900 at 90 (on the title; their `yama look consing` / `yama shikai consing` / `duel probe yamamoto` lines are in the log); 87448: DUEL_GAMEPLAY 87000-87999: \"87448 a `yama look consing (10 draws, B): …` line (every Bankai look, 0 B wanted ...)\"; 87449: DUEL_GAMEPLAY 87000-87999: \"87449 a `yama shikai consing (10 draws, B): …` line (every Shikai / 爆炎 look per heat tier, 0 B wanted)\"; 87900: DUEL_GAMEPLAY 87000-87999: \"87900 the probe line only\"",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    [
+     30,
+     87448
+    ],
+    [
+     60,
+     87449
+    ],
+    [
+     90,
+     87900
+    ]
+   ],
+   "frames": "0-120/10"
+  },
+  {
+   "name": "topdown-ya",
+   "group": "probe",
+   "about": "87030 and 87446 (the Bankai, 3 m from Kenpachi), 87480 at 1 (the top-down camera on), 87420 at 10 (東 a, YA-E-N1A); 87480: DUEL_GAMEPLAY 87000-87999: \"87480 the top-down camera on / off (a shot 9.5 m over the stage 4.5 m ahead of P1; the next cinematic drops it)\"; 87420: DUEL_GAMEPLAY 87000-87999: \"87420+i P1 starts Bankai segment i of 東 a / b / c, 西 a / b / c, 南 a / b / c, AS4 (i 0–9 ...) on its own (CORE-START!, P1 in the Bankai)\": YA-E-N1A ... YA-E-N3C, YA-E-AS4",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    87030,
+    87446,
+    [
+     1,
+     87480
+    ],
+    [
+     10,
+     87420
+    ]
+   ],
+   "frames": "0-100/2"
+  },
+  {
+   "name": "footprints-ya",
+   "group": "probe",
+   "about": "87030 (the Shikai, 3 m from Kenpachi), 87481 at 1 (his hazards' footprints on), 87412 at 10 (NS1c, YA-N1C); 87481: DUEL_GAMEPLAY 87000-87999: \"87481 his fire hazards' sim footprints outlined in cyan on / off\"; 87410: DUEL_GAMEPLAY 87000-87999: \"87410+i P1 starts NS segment i of NS1a / b / c, NS2a / b / c (i 0–5) on its own (CORE-START!, paid as a press: the column without the wave first, the dome with no ring)\"; \"87416+i P1 starts NS3a / b / c or the SA (i 0–3) on its own\"; 87410-87419 = YA-N1A YA-N1B YA-N1C YA-N2A YA-N2B YA-N2C YA-N3A YA-N3B YA-N3C YA-SA",
+   "viewport": [
+    640,
+    360,
+    1
+   ],
+   "cmds": [
+    87030,
+    [
+     1,
+     87481
+    ],
+    [
+     10,
+     87412
+    ]
+   ],
+   "frames": "0-100/2"
+  },
+  {
+   "name": "deck-87030",
+   "group": "touch",
+   "about": "390x844 DPR 1, coarse (0=1): 87030 (the Shikai 3 m from Kenpachi) at 0, 87901 at 1 (*one-hand* from ONE-HAND-EFFECTIVE-P): the one-hand deck with his :deck look; 87901: DUEL_GAMEPLAY 87000-87999: \"87901 the phone's deck on (run with `--mobile --size 390x844`)\" (*one-hand* from ONE-HAND-EFFECTIVE-P)",
+   "viewport": [
+    390,
+    844,
+    1
+   ],
+   "page": {
+    "0": 1
+   },
+   "cmds": [
+    87030,
+    [
+     1,
+     87901
+    ]
+   ],
+   "frames": "5-600/5"
+  },
+  {
+   "name": "deck-87446",
+   "group": "touch",
+   "about": "390x844 DPR 1, coarse (0=1): 87030 and 87446 (the Bankai) at 0, 87901 at 1 (*one-hand* from ONE-HAND-EFFECTIVE-P): the one-hand deck with his :deck look; 87901: DUEL_GAMEPLAY 87000-87999: \"87901 the phone's deck on (run with `--mobile --size 390x844`)\" (*one-hand* from ONE-HAND-EFFECTIVE-P)",
+   "viewport": [
+    390,
+    844,
+    1
+   ],
+   "page": {
+    "0": 1
+   },
+   "cmds": [
+    87030,
+    87446,
+    [
+     1,
+     87901
+    ]
+   ],
+   "frames": "5-600/5"
+  },
+  {
+   "name": "hud-ya",
+   "group": "shell",
+   "about": "87030 (P1 Yamamoto in the Shikai vs Kenpachi), then his heat 0, 30, 60, 99, 100 a second apart (87500+h at 60 ... 300; 100 enters 爆炎 at his next neutral), the Bankai at 360 (87446), the marks 東 / 西 / 南 at 420 / 480 / 540 (87441-87443): the heat strip, the form tags, YAMA-BK-TAG; 87600: DUEL_GAMEPLAY 87000-87999: \"87500+h P1's heat h (h 0–100; 100 enters 爆炎 at his next neutral)\": h 100; 87446: DUEL_GAMEPLAY 87000-87999: \"87446 P1 into the Bankai at once (awakened, no cinematic)\"; 87441: DUEL_GAMEPLAY 87000-87999: \"87441–87443 P1 gets mark 東 / 西 / 南 (they power AS4, DUEL_YAMA_CORE §31)\": 東",
+   "viewport": [
+    1280,
+    720,
+    1
+   ],
+   "cmds": [
+    87030,
+    [
+     60,
+     87500
+    ],
+    [
+     120,
+     87530
+    ],
+    [
+     180,
+     87560
+    ],
+    [
+     240,
+     87599
+    ],
+    [
+     300,
+     87600
+    ],
+    [
+     360,
+     87446
+    ],
+    [
+     420,
+     87441
+    ],
+    [
+     480,
+     87442
+    ],
+    [
+     540,
+     87443
+    ]
+   ],
+   "frames": "0-600/5"
+  },
+  {
+   "name": "select-ya",
+   "group": "shell",
+   "about": "debug.lisp LM-RESULTS-SCENE k 3 (2404): SELECT with P1 Hisagi and P2 Ichigo (VS CPU); ArrowRight at 40 cycles P1's pick to Yamamoto (flow.lisp SELECT-UPDATE: (playable-roster) is YAMAMOTO KENPACHI ICHIGO HISAGI; no frozen debug command puts him on SELECT), Enter at 60 / 100 / 140 (P1's confirm, P2's, START: the intro), Enter at 200 skips the intro, then 300 frames of the fight",
+   "viewport": [
+    1280,
+    720,
+    1
+   ],
+   "cmds": [
+    2404
+   ],
+   "press": [
+    [
+     40,
+     "ArrowRight"
+    ],
+    [
+     60,
+     "Enter"
+    ],
+    [
+     100,
+     "Enter"
+    ],
+    [
+     140,
+     "Enter"
+    ],
+    [
+     200,
+     "Enter"
+    ]
+   ],
+   "frames": "0-500/2"
   }
  ],
  "devices": {

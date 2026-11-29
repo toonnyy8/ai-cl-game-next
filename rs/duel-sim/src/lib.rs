@@ -14,6 +14,7 @@ pub mod fighter;
 pub mod gauges;
 pub mod hazards;
 pub mod hisagi;
+pub mod yama;
 pub mod gate;
 pub mod sp;
 pub mod ecs;

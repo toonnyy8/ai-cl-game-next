@@ -11,105 +11,120 @@
    "kind": "cvc",
    "steps": 24631,
    "last_tick": 24331,
-   "sha1": "25c57265b80d49c0ef986ba48bc07acb6d436251"
+   "sha1": "d6731d73c8f2b0c253c62674a7713456d8d1f93d",
+   "sha1_no_a": "25c57265b80d49c0ef986ba48bc07acb6d436251"
   },
   {
    "name": "cvc-yy-s2",
    "kind": "cvc",
    "steps": 23774,
    "last_tick": 23474,
-   "sha1": "516da0e9dbfafb84192dafd66a152337246ce0f8"
+   "sha1": "66570095dc0c259a61035f793f1b2766752997aa",
+   "sha1_no_a": "516da0e9dbfafb84192dafd66a152337246ce0f8"
   },
   {
    "name": "cvc-yy-s3",
    "kind": "cvc",
    "steps": 24684,
    "last_tick": 24384,
-   "sha1": "8904dad2bb66683f1f5830cc5870124e1804ab85"
+   "sha1": "1bf523518a114c0c9465990fd8c7d7181944da2d",
+   "sha1_no_a": "8904dad2bb66683f1f5830cc5870124e1804ab85"
   },
   {
    "name": "cvc-yk-s1",
    "kind": "cvc",
    "steps": 24864,
    "last_tick": 24564,
-   "sha1": "9aeda1a21d31aa94e450ab9640001e2f5cf00eb4"
+   "sha1": "1696c3910623dda5ff48ff43a983479d549df9dd",
+   "sha1_no_a": "9aeda1a21d31aa94e450ab9640001e2f5cf00eb4"
   },
   {
    "name": "cvc-yk-s2",
    "kind": "cvc",
    "steps": 25101,
    "last_tick": 24801,
-   "sha1": "69a0c7e5e2dbe90a6f083acdb4f09d67a9bf43a4"
+   "sha1": "8421bcc258c3f050d62a364084ed3d92599f6ce5",
+   "sha1_no_a": "69a0c7e5e2dbe90a6f083acdb4f09d67a9bf43a4"
   },
   {
    "name": "cvc-yk-s3",
    "kind": "cvc",
    "steps": 23453,
    "last_tick": 23153,
-   "sha1": "ebf6f4d20a7839dc3d75e02b1b3630b3fd85fb35"
+   "sha1": "0b91f356f819fb43d0b6b612d0bbd6985d1b7641",
+   "sha1_no_a": "ebf6f4d20a7839dc3d75e02b1b3630b3fd85fb35"
   },
   {
    "name": "cvc-yi-s1",
    "kind": "cvc",
    "steps": 19368,
    "last_tick": 19068,
-   "sha1": "584f88f39d2dc7fedcd6dca5e1fe82286b460dc7"
+   "sha1": "00d56c85c228a31cd5c0fbbf9913a0fce6fd52da",
+   "sha1_no_a": "584f88f39d2dc7fedcd6dca5e1fe82286b460dc7"
   },
   {
    "name": "cvc-yi-s2",
    "kind": "cvc",
    "steps": 22292,
    "last_tick": 21992,
-   "sha1": "67cb053584614bd5a1325abcf91a3a77cbb72b72"
+   "sha1": "cd4bbb750518d126f07be4ed3b6b5f71b0b30b32",
+   "sha1_no_a": "67cb053584614bd5a1325abcf91a3a77cbb72b72"
   },
   {
    "name": "cvc-yi-s3",
    "kind": "cvc",
    "steps": 21058,
    "last_tick": 20758,
-   "sha1": "2b572efa98980cdbf4f42c1d601f3def4554fd73"
+   "sha1": "02ebdd13a70fae0c2190aafbbce7837f1c57891a",
+   "sha1_no_a": "2b572efa98980cdbf4f42c1d601f3def4554fd73"
   },
   {
    "name": "cvc-yh-s1",
    "kind": "cvc",
    "steps": 15622,
    "last_tick": 15322,
-   "sha1": "71639d9e28cf117a3c2a3ef3178fd0598e5bedc1"
+   "sha1": "fef07ed43a65aa4990598c50f718beacd4907fc4",
+   "sha1_no_a": "71639d9e28cf117a3c2a3ef3178fd0598e5bedc1"
   },
   {
    "name": "cvc-yh-s2",
    "kind": "cvc",
    "steps": 17026,
    "last_tick": 16726,
-   "sha1": "9b791612ac29d7d3b7b3a891cc6e12733edd70ca"
+   "sha1": "0317773c4853f6b1b7bf714f00f4e74c7950884a",
+   "sha1_no_a": "9b791612ac29d7d3b7b3a891cc6e12733edd70ca"
   },
   {
    "name": "cvc-yh-s3",
    "kind": "cvc",
    "steps": 22991,
    "last_tick": 22691,
-   "sha1": "7623cfda7eb7c994726d4e753d313bcc8ac3f679"
+   "sha1": "11c2653cfb4e71ec6defecb802d5a1bf91b52d6a",
+   "sha1_no_a": "7623cfda7eb7c994726d4e753d313bcc8ac3f679"
   },
   {
    "name": "cvc-ky-s1",
    "kind": "cvc",
    "steps": 24828,
    "last_tick": 24528,
-   "sha1": "5f97f96f6e64e6d5cc8a3b7ea3858f206bd2a81d"
+   "sha1": "24dfdeda28f879cc86c0737643c2c7c673d7402f",
+   "sha1_no_a": "5f97f96f6e64e6d5cc8a3b7ea3858f206bd2a81d"
   },
   {
    "name": "cvc-ky-s2",
    "kind": "cvc",
    "steps": 21165,
    "last_tick": 20865,
-   "sha1": "3ef5f275e90dc0ff0511ddcc8dff6fd5d89bd634"
+   "sha1": "4ed6fd1f189a3d07165f2bcdb3dffc9106a107ab",
+   "sha1_no_a": "3ef5f275e90dc0ff0511ddcc8dff6fd5d89bd634"
   },
   {
    "name": "cvc-ky-s3",
    "kind": "cvc",
    "steps": 15340,
    "last_tick": 15040,
-   "sha1": "0b4287c731809c999e25166f7a83dca9940fbf96"
+   "sha1": "6354c5c93d77db755080b7b414fa7e5628c61fbd",
+   "sha1_no_a": "0b4287c731809c999e25166f7a83dca9940fbf96"
   },
   {
    "name": "cvc-kk-s1",
@@ -182,21 +197,24 @@
    "kind": "cvc",
    "steps": 22101,
    "last_tick": 21801,
-   "sha1": "87e4123aa74e0acb47d6862caf421929aac952fc"
+   "sha1": "07a454b9e0093892ea66e3c9ca3caff3de490367",
+   "sha1_no_a": "87e4123aa74e0acb47d6862caf421929aac952fc"
   },
   {
    "name": "cvc-iy-s2",
    "kind": "cvc",
    "steps": 23565,
    "last_tick": 23265,
-   "sha1": "152585a4e03abeb3f2c8dd02c7f12f4870708e25"
+   "sha1": "a1ecb8b2259577e501c6ad5303df27548673b254",
+   "sha1_no_a": "152585a4e03abeb3f2c8dd02c7f12f4870708e25"
   },
   {
    "name": "cvc-iy-s3",
    "kind": "cvc",
    "steps": 16076,
    "last_tick": 15776,
-   "sha1": "1b86f34eef8e70adf8b010d661226806858ea106"
+   "sha1": "33e70b8fdaca48a9bb6fc920d54f31891c4e8dde",
+   "sha1_no_a": "1b86f34eef8e70adf8b010d661226806858ea106"
   },
   {
    "name": "cvc-ik-s1",
@@ -269,21 +287,24 @@
    "kind": "cvc",
    "steps": 23875,
    "last_tick": 23575,
-   "sha1": "1f3c5d7391080fd641e877c2285de6d6666f7305"
+   "sha1": "05d11b731db2e03041f71a8423c7e67d1ea60d2a",
+   "sha1_no_a": "1f3c5d7391080fd641e877c2285de6d6666f7305"
   },
   {
    "name": "cvc-hy-s2",
    "kind": "cvc",
    "steps": 22789,
    "last_tick": 22489,
-   "sha1": "5e7a5753ecb9f0c31a62f16a6ce6fe070daca435"
+   "sha1": "ff1780f24e28016e15d2a42f03605d0a33c5b6fa",
+   "sha1_no_a": "5e7a5753ecb9f0c31a62f16a6ce6fe070daca435"
   },
   {
    "name": "cvc-hy-s3",
    "kind": "cvc",
    "steps": 16795,
    "last_tick": 16495,
-   "sha1": "8a1d0fbd6f2090f188c6ae1e2c96142f6eaa8d86"
+   "sha1": "033dbedc3d4beeae3af3027ac03e796cafd92661",
+   "sha1_no_a": "8a1d0fbd6f2090f188c6ae1e2c96142f6eaa8d86"
   },
   {
    "name": "cvc-hk-s1",
@@ -615,6 +636,132 @@
    "steps": 12679,
    "last_tick": 12379,
    "sha1": "cbc840726e6ed52084f5aa692b0d14f082c3ed14"
+  },
+  {
+   "name": "cvc-yk-s1-hard",
+   "kind": "cvc",
+   "steps": 18233,
+   "last_tick": 17933,
+   "sha1": "04b8a10f17ddc3bf3fcd68aa7d16abb34ed7efb0"
+  },
+  {
+   "name": "cvc-ky-s1-hard",
+   "kind": "cvc",
+   "steps": 19848,
+   "last_tick": 19548,
+   "sha1": "101d81426dbae279484473f85fd95aa1115d369c"
+  },
+  {
+   "name": "cvc-yi-s1-hard",
+   "kind": "cvc",
+   "steps": 24068,
+   "last_tick": 23768,
+   "sha1": "73807c5a92098ff9ac64d21d60b32942fad3bec9"
+  },
+  {
+   "name": "cvc-iy-s1-hard",
+   "kind": "cvc",
+   "steps": 24024,
+   "last_tick": 23724,
+   "sha1": "eb9b7e7fc0355d73828e826d37d056e3d2923223"
+  },
+  {
+   "name": "cvc-yh-s1-hard",
+   "kind": "cvc",
+   "steps": 22206,
+   "last_tick": 21906,
+   "sha1": "f89d9e3491a3807a3067a18ea00e9be278011eb0"
+  },
+  {
+   "name": "cvc-hy-s1-hard",
+   "kind": "cvc",
+   "steps": 20177,
+   "last_tick": 19877,
+   "sha1": "20db4916cd85f3fbe78dbe670478d05cae3d6207"
+  },
+  {
+   "name": "cvc-yy-s1-hard",
+   "kind": "cvc",
+   "steps": 25080,
+   "last_tick": 24780,
+   "sha1": "72a0e171c1b0900c3ba8d1853e1a43e2212f51fa"
+  },
+  {
+   "name": "cvc-yk-s1-easy",
+   "kind": "cvc",
+   "steps": 23252,
+   "last_tick": 22952,
+   "sha1": "93f093f8225e8e455c7dbda21a7ff63a25006a67"
+  },
+  {
+   "name": "cvctag-yk",
+   "kind": "cvc-tag",
+   "steps": 20075,
+   "last_tick": 19775,
+   "sha1": "870ff08353bd8de0c61e43ea9aeca5c2469ecaed"
+  },
+  {
+   "name": "cvctag-ky",
+   "kind": "cvc-tag",
+   "steps": 18628,
+   "last_tick": 18328,
+   "sha1": "201c09f978aa8dc9249ac52beb16b6ecfb765770"
+  },
+  {
+   "name": "cvctag-yi",
+   "kind": "cvc-tag",
+   "steps": 19368,
+   "last_tick": 19068,
+   "sha1": "b3f498ca585b90eafa82b59875dd22246e0efab7"
+  },
+  {
+   "name": "cvctag-iy",
+   "kind": "cvc-tag",
+   "steps": 23406,
+   "last_tick": 23106,
+   "sha1": "080746ce229540a8743167faae353c358a9a3614"
+  },
+  {
+   "name": "cvctag-yh",
+   "kind": "cvc-tag",
+   "steps": 12368,
+   "last_tick": 12068,
+   "sha1": "17e1264c4c99ea3d9d0fcb66360f84b79033ec18"
+  },
+  {
+   "name": "cvctag-hy",
+   "kind": "cvc-tag",
+   "steps": 16795,
+   "last_tick": 16495,
+   "sha1": "65b09ba0b0acf441bedc8c653fa437e7e18bb383"
+  },
+  {
+   "name": "cvctag-yy",
+   "kind": "cvc-tag",
+   "steps": 24718,
+   "last_tick": 24418,
+   "sha1": "9ce06dfad559cfbc91c60ec1b5b2fc2e11d06eb8"
+  },
+  {
+   "name": "vs-cpu-yamamoto",
+   "kind": "vs",
+   "steps": 24751,
+   "last_tick": 24451,
+   "sha1": "efda7c1dedb203f19a0f65212cdd25fdd6d38f6f"
+  },
+  {
+   "name": "vs-hisagi-mirror",
+   "kind": "vs",
+   "steps": 17789,
+   "last_tick": 17489,
+   "sha1": "16a35f05adc5d0282d8151c7b983380526ae5ac7"
+  },
+  {
+   "name": "vs-yamamoto",
+   "kind": "vs",
+   "steps": 23823,
+   "last_tick": 23523,
+   "sha1": "3635b3f8b806191acc5d462cb92ede698b980ad1"
   }
  ],
  "excluded": {
@@ -2438,7 +2585,7 @@
   "format": "tools/port/oracle/stubs-draw.c (header)",
   "meshes_json_sha1": "ed3d3fec2de6cd1c2e9e0fb1d2f5df055b9ffb95",
   "stubs_sha1": "7b08f4aae7075a1dc401e399ac84ac3d6ce762f1",
-  "total_bytes": 3497498132,
+  "total_bytes": 6039834839,
   "scenes": {
    "quiet-2500": {
     "sha1": "760d9a34124288e35585af300075035dff230d5b",
@@ -3277,6 +3424,303 @@
     "au_bytes": 853859,
     "vpad_sha1": "4dc31aedcddfee901775cb2c228d582465059324",
     "vpad_bytes": 15848
+   },
+   "quiet-87000": {
+    "sha1": "738c72188c0702059d6c159ed8d35dc8fae34b2f",
+    "frames": 121,
+    "bytes": 16114704,
+    "au_sha1": "128b473445e6b5a745c6aacc3a85d79e18c5f763",
+    "au_bytes": 776828,
+    "vpad_sha1": "bded5fbe68fc894831e439943968890dc05383ec",
+    "vpad_bytes": 14408
+   },
+   "quiet-87201": {
+    "sha1": "9a2b62265ed36c8643aec3fdf0ea6c396aac4d76",
+    "frames": 121,
+    "bytes": 15965032,
+    "au_sha1": "128b473445e6b5a745c6aacc3a85d79e18c5f763",
+    "au_bytes": 776828,
+    "vpad_sha1": "bded5fbe68fc894831e439943968890dc05383ec",
+    "vpad_bytes": 14408
+   },
+   "quiet-87600": {
+    "sha1": "cabe43a2531ca7ec3341730530db926652d7e6ad",
+    "frames": 121,
+    "bytes": 22870296,
+    "au_sha1": "128b473445e6b5a745c6aacc3a85d79e18c5f763",
+    "au_bytes": 776828,
+    "vpad_sha1": "bded5fbe68fc894831e439943968890dc05383ec",
+    "vpad_bytes": 14408
+   },
+   "quiet-87446": {
+    "sha1": "0574497a7f55cbc9b14362716616c377cd855fb9",
+    "frames": 121,
+    "bytes": 19112728,
+    "au_sha1": "128b473445e6b5a745c6aacc3a85d79e18c5f763",
+    "au_bytes": 776828,
+    "vpad_sha1": "bded5fbe68fc894831e439943968890dc05383ec",
+    "vpad_bytes": 14408
+   },
+   "forms-yamamoto": {
+    "sha1": "df811b0390b895d6890bc9d9f1e68f7d0bc36e0b",
+    "frames": 10,
+    "bytes": 4638096,
+    "au_sha1": "6ca8d5310bcdec59b25c661880c4abba23e0aba9",
+    "au_bytes": 65096,
+    "vpad_sha1": "ff77bf7c2d5fdc017b0a5e29c43811254c56ee29",
+    "vpad_bytes": 6488
+   },
+   "segs-ya-shikai": {
+    "sha1": "0015a87e3582bd3628e4a39c07b566dbe4cebb79",
+    "frames": 587,
+    "bytes": 82546720,
+    "au_sha1": "18e01fa81b748ad612eef8a657a4850661b2be05",
+    "au_bytes": 3764575,
+    "vpad_sha1": "145590941c3091845be88e4f0ac0d6cdce79a76f",
+    "vpad_bytes": 31184
+   },
+   "segs-ya-blaze": {
+    "sha1": "e645988b86226622027fdc0c35366302c9a4c978",
+    "frames": 399,
+    "bytes": 73486312,
+    "au_sha1": "7ad41ed084f1ae688f1a5d4dbc1ec3b22b4f6e03",
+    "au_bytes": 2558820,
+    "vpad_sha1": "6fda694a190edcbfd22062d6315a91037e89d9d1",
+    "vpad_bytes": 21872
+   },
+   "segs-ya-bankai": {
+    "sha1": "070e2a8efc87fe29a3cc6c46a6ca743449cd8b26",
+    "frames": 389,
+    "bytes": 154228760,
+    "au_sha1": "b553cda509f5aeb404da0ff973aba8699704ff44",
+    "au_bytes": 2494825,
+    "vpad_sha1": "4d11e90e42754f5b438b3999c3f9426b4687f349",
+    "vpad_bytes": 20672
+   },
+   "segs-ya-bk-as": {
+    "sha1": "78d70c50cc43200e3f3f29f186eb10bf3a17c11e",
+    "frames": 225,
+    "bytes": 95390040,
+    "au_sha1": "5ca984faad36b123bf3312dd097bf30f7b580833",
+    "au_bytes": 1443373,
+    "vpad_sha1": "1f0cfa554f90a2dedf005b964361b275721a18ca",
+    "vpad_bytes": 12032
+   },
+   "battle-2028": {
+    "sha1": "0627e2f2453cb208f9ffad593ec64cb2a856d6d7",
+    "frames": 901,
+    "bytes": 241883344,
+    "au_sha1": "24b66645bd9e992ba155f386ae66c998e665fadd",
+    "au_bytes": 5780288
+   },
+   "battle-2047": {
+    "sha1": "946b2e71e60bd5bf39eb52a404eb08800538989c",
+    "frames": 1034,
+    "bytes": 281825384,
+    "au_sha1": "1eafdfe28b8619aac7fbe889f30016eb912219b5",
+    "au_bytes": 6633577
+   },
+   "battle-2001": {
+    "sha1": "29dd6dd4ece008e4cdd26dcbc83aada540a4555f",
+    "frames": 915,
+    "bytes": 232544128,
+    "au_sha1": "f97f984d431a2227dc8b1b2c3031148d54040ca4",
+    "au_bytes": 5870389
+   },
+   "battle-2025": {
+    "sha1": "b41cb33ce79eff1b96903745578f827896e50796",
+    "frames": 833,
+    "bytes": 218378688,
+    "au_sha1": "3506b2de2b90f93607c2cfa4dfad5e3521d8ca81",
+    "au_bytes": 5344069
+   },
+   "battle-2016": {
+    "sha1": "961375c26f579e2f7054dce6d7519bf5d78c028a",
+    "frames": 782,
+    "bytes": 194648512,
+    "au_sha1": "1a562a51b96ae871ad7c176f3002b9a244a03eec",
+    "au_bytes": 5017404
+   },
+   "battle-2003": {
+    "sha1": "bcc63af5fdff409c1ffcd03289f489146450d555",
+    "frames": 880,
+    "bytes": 213507992,
+    "au_sha1": "708be2c43bb4135446ec99ff52d5510fc344a4e9",
+    "au_bytes": 5646276
+   },
+   "battle-2011": {
+    "sha1": "be9eb8b1aea184768951a932c182e668b778e079",
+    "frames": 918,
+    "bytes": 258715432,
+    "au_sha1": "343a9bbed6dca61eb7c8d4d4ee9c44c85dc37c98",
+    "au_bytes": 5889251
+   },
+   "portrait-2028": {
+    "sha1": "fc9c89978d8a079f14f52ef9fac320becaba3ced",
+    "frames": 61,
+    "bytes": 13157232,
+    "au_sha1": "324ac79ba18d925d7fa4e861d7d6c5e6529b7b0f",
+    "au_bytes": 392253
+   },
+   "cine-ya-awaken": {
+    "sha1": "bb7afe66e1fd0adb0ce6df9a644ad0547be03da7",
+    "frames": 34,
+    "bytes": 10952520,
+    "au_sha1": "c8291b0ae23f409e1b5362406009079dabb7a0be",
+    "au_bytes": 219060,
+    "vpad_sha1": "5b38b5adf784a8841db7f24a2f3233728017a348",
+    "vpad_bytes": 3968
+   },
+   "cine-ya-higashi": {
+    "sha1": "074bebf64e8388fffb2b934325f9d803427ad930",
+    "frames": 40,
+    "bytes": 15691920,
+    "au_sha1": "9d487a575faf7d5affa8e47d876d363e36ef5e74",
+    "au_bytes": 257521,
+    "vpad_sha1": "eaa23d272b124cbf084ef0a00ae2b5d03177670d",
+    "vpad_bytes": 4688
+   },
+   "cine-ya-nishi": {
+    "sha1": "333fd929f3eb19417985ec64c2d7c09c98427922",
+    "frames": 61,
+    "bytes": 22012968,
+    "au_sha1": "e885f9c26fa3d649fe107a597a59bf379c4aa503",
+    "au_bytes": 392242,
+    "vpad_sha1": "c0eb369eeaeb5e77847b22b4481d02047fa0efa5",
+    "vpad_bytes": 7208
+   },
+   "cine-ya-minami": {
+    "sha1": "897efb0fac2ff5e0392b5b3b20d0973a443883dc",
+    "frames": 67,
+    "bytes": 46091392,
+    "au_sha1": "25063b4d837a544b70074ba25cdfb4d6b13a5638",
+    "au_bytes": 430928,
+    "vpad_sha1": "7ca6259d807b714e6ec3a928eeaea6a0959c2a53",
+    "vpad_bytes": 7928
+   },
+   "cine-ya-shiranui": {
+    "sha1": "9dbca6874d861c4b4cfd08b39a6a8b21904914b2",
+    "frames": 41,
+    "bytes": 12073624,
+    "au_sha1": "3e2a89bfbe4d63976bbe91f4779c3df931475d28",
+    "au_bytes": 263973,
+    "vpad_sha1": "31eade4a4e6b1933d041c71fca929957481aa140",
+    "vpad_bytes": 4808
+   },
+   "cine-ya-ennetsu": {
+    "sha1": "b8153ea54ef3653354b7a4d74ea0699fcc9dd558",
+    "frames": 44,
+    "bytes": 18650416,
+    "au_sha1": "008ee4016b9c1341e8bf1c72d7bc8b1cfb41a09b",
+    "au_bytes": 283256,
+    "vpad_sha1": "239eb686f9454e85e9211b6142c75f4ec47e81c2",
+    "vpad_bytes": 5168
+   },
+   "cine-ya-nadegiri": {
+    "sha1": "ee68580c499256aa2caf78de793e6682c4b0159c",
+    "frames": 38,
+    "bytes": 9670520,
+    "au_sha1": "c4461403a38b38cf78a3afce7ac706025641f76f",
+    "au_bytes": 244661,
+    "vpad_sha1": "3ac548c5383b9a377033296161da34b9158f4675",
+    "vpad_bytes": 4448
+   },
+   "cine-ya-blaze-shiranui": {
+    "sha1": "190b6ad4406900c6103c51ce9dc728eb13d85ac1",
+    "frames": 41,
+    "bytes": 15607840,
+    "au_sha1": "3e2a89bfbe4d63976bbe91f4779c3df931475d28",
+    "au_bytes": 263973,
+    "vpad_sha1": "31eade4a4e6b1933d041c71fca929957481aa140",
+    "vpad_bytes": 4808
+   },
+   "cine-ya-tenchi": {
+    "sha1": "d7a674981137301c15749c9785f4c83dfb7d8c6a",
+    "frames": 55,
+    "bytes": 16221304,
+    "au_sha1": "6b6892928c1795fed6ce092fc4707479bd7d7560",
+    "au_bytes": 353741,
+    "vpad_sha1": "8ff6380f226487f101ffff403629f2ccd2f7c3ac",
+    "vpad_bytes": 6488
+   },
+   "hold-ya-87650": {
+    "sha1": "6bbe89396fde44848f7a7108e757aa772b1dc774",
+    "frames": 37,
+    "bytes": 18070856,
+    "au_sha1": "32fe13f9a74e126b94288c8b014c989cd9063899",
+    "au_bytes": 238285,
+    "vpad_sha1": "c242ae6278b0fe5dd3b6cb19e2caf56bda2068f3",
+    "vpad_bytes": 4328
+   },
+   "hold-ya-87930": {
+    "sha1": "f472787d9137d7b4a37c5583a7ed5df325239ccf",
+    "frames": 65,
+    "bytes": 27681528,
+    "au_sha1": "f88bad7195b58cfea6f4ec2120a06e69a0b1c9d6",
+    "au_bytes": 417890,
+    "vpad_sha1": "68d6717f504a8d306b8544132732f6eea3bbf0f3",
+    "vpad_bytes": 7688
+   },
+   "probe-ya": {
+    "sha1": "d53fbaca2c65ece4278775fcc7081f9f79078a9f",
+    "frames": 13,
+    "bytes": 4726056,
+    "au_sha1": "609b690810f4e40cc56ef852bb2bf944e3b92a10",
+    "au_bytes": 84294
+   },
+   "topdown-ya": {
+    "sha1": "b015801ff76a48947a580a33f9b03615f67c3c5b",
+    "frames": 51,
+    "bytes": 16526712,
+    "au_sha1": "33fb3aa2fa408e99d4280643a7dd37b2f94c7e26",
+    "au_bytes": 327988,
+    "vpad_sha1": "e7cee0e47e7e238a817e66211d8531cbb5068266",
+    "vpad_bytes": 2408
+   },
+   "footprints-ya": {
+    "sha1": "68626c93ea218061b14f083df87d15e958f730f5",
+    "frames": 51,
+    "bytes": 7801808,
+    "au_sha1": "4dc9e2bb3b3dd54c082a6316c2ce26425e6d6b34",
+    "au_bytes": 327988,
+    "vpad_sha1": "e7cee0e47e7e238a817e66211d8531cbb5068266",
+    "vpad_bytes": 2408
+   },
+   "deck-87030": {
+    "sha1": "51db7ee1e870df9e23891368831db305737db4ab",
+    "frames": 120,
+    "bytes": 21216000,
+    "au_sha1": "915394bc49727609b2ccb206c44c9616507089a6",
+    "au_bytes": 769872,
+    "vpad_sha1": "bded5fbe68fc894831e439943968890dc05383ec",
+    "vpad_bytes": 14408
+   },
+   "deck-87446": {
+    "sha1": "ed69a8a5b43d4031dc31aa7d7142d1aa72e9b4b7",
+    "frames": 120,
+    "bytes": 23853440,
+    "au_sha1": "915394bc49727609b2ccb206c44c9616507089a6",
+    "au_bytes": 769872,
+    "vpad_sha1": "bded5fbe68fc894831e439943968890dc05383ec",
+    "vpad_bytes": 14408
+   },
+   "hud-ya": {
+    "sha1": "b815b525e0148753902b3f49cc633e403a1b26ce",
+    "frames": 121,
+    "bytes": 23515360,
+    "au_sha1": "128b473445e6b5a745c6aacc3a85d79e18c5f763",
+    "au_bytes": 776828,
+    "vpad_sha1": "bded5fbe68fc894831e439943968890dc05383ec",
+    "vpad_bytes": 14408
+   },
+   "select-ya": {
+    "sha1": "1f55cc54034af36740f9c852aedcae784f4935dc",
+    "frames": 251,
+    "bytes": 30634568,
+    "au_sha1": "cec0a95125d6f2e67cd790199b972287bea01f32",
+    "au_bytes": 1610707,
+    "vpad_sha1": "9aae99f60a66e912f2a231940647059477b4c008",
+    "vpad_bytes": 24440
    }
   },
   "generated_page_dt": "2026-11-29",
@@ -3285,12 +3729,20 @@
   "shell_note": "M3b Task 1, the shell key (docs/bevy/M3B_NOTES.md §1): stubs-draw.c gained scripted devices, page values and the real mixer (engine/c/audio.c behind sdl-audio-shim.h), draw.lisp the human vpad and the float traps off; every scene now also writes <scene>.au (au_sha1) and, with a human side, <scene>.vpad (vpad_sha1); 17 shell scenes added; the 44 earlier scenes regenerated with their .bin byte-identical to their pins (sha1 above unchanged; stubs before: 4175bab7b5d27be55f25b470dcc8beb017d9b16e). Fix round 1 (2026-11-28): page code 1 one-shot and no silent truncation in stubs-draw.c (stubs before: 0ce23666c8f0ddbab755d2db8d3eaeca642cae69), touch-hold re-scripted (a live held stick and Step into the K.O. cinematic); every other scene's .bin / .au / .vpad unchanged",
   "page_clock_note": "M3b Task 10's RNG chase (docs/bevy/M3B_NOTES.md §10): stubs-draw.c DRAW_DT=page starts the page clock after the startup's browser frame (first pump at vt 33.33, dt 16 ms, ELAPSED-TIME from 17 ms; before: vt 16.67, dt 0, a frame the frozen page never runs), and the three page scenes' commands and keyed frames moved one frame earlier; page-nozarashi, page-ko and page-turbo-ik re-recorded, the other 58 scenes regenerated with their .bin / .au / .vpad byte-identical (sha1 above unchanged; stubs before: d25b11b0f992c02417315301b4e29a57f73daf21)",
   "generated_m4a": "2026-11-29",
-  "m4a_note": "M4a Task 1 (docs/bevy/M4A_NOTES.md §1): 34 Hisagi scenes added (95). draw.lisp takes the commands from env DRAW_CMDS (gen.py passes them so, only the budget on argv): argv's length had moved the startup's weapon mesh ids (*WEAPONS* is an EQ table over keywords whose addresses move with it); the 61 earlier scenes regenerated that way into a scratch key, byte-identical (.bin / .au / .vpad and meshes.json), so their pins above are unchanged"
+  "m4a_note": "M4a Task 1 (docs/bevy/M4A_NOTES.md §1): 34 Hisagi scenes added (95). draw.lisp takes the commands from env DRAW_CMDS (gen.py passes them so, only the budget on argv): argv's length had moved the startup's weapon mesh ids (*WEAPONS* is an EQ table over keywords whose addresses move with it); the 61 earlier scenes regenerated that way into a scratch key, byte-identical (.bin / .au / .vpad and meshes.json), so their pins above are unchanged",
+  "generated_m4b": "2026-11-30",
+  "m4b_note": "M4b Task 1 (docs/bevy/M4B_NOTES.md §1): 35 Yamamoto scenes added (130); the 95 earlier scenes' files and meshes.json unchanged"
  },
  "traces_note_m4a": "M4a Task 1 (docs/bevy/M4A_NOTES.md §1): the 15 Hisagi cvc traces re-recorded with their A lines (sha1 the new file; sha1_no_a the pin before, which the new file hashes to with its A lines and \"# A fields:\" line removed: gen.py sim --a-only); 13 new traces (cvctag-kh/hk/hi/ih/hh, cvc-{hk,kh,hi,ih,hh}-s1-hard, cvc-hk-s1-easy, vs-hisagi, vs-cpu-hisagi); every other trace unchanged",
  "cvc_tag_h": {
   "file": "docs/bevy/cvc-tag-h.txt (a copy of build/oracle/cvc-tag-h.txt)",
   "sha1": "de6137d553a38f49b6e7dc90b950864a01eb009f",
   "lines": 193
+ },
+ "traces_note_m4b": "M4b Task 1 (docs/bevy/M4B_NOTES.md §1): the 21 Yamamoto cvc traces re-recorded with their A lines (sha1 the new file; sha1_no_a the pin before, which the new file hashes to with its A lines and \"# A fields:\" line removed: gen.py sim --a-only); 18 new traces (cvctag-yk/ky/yi/iy/yh/hy/yy, cvc-{yk,ky,yi,iy,yh,hy,yy}-s1-hard, cvc-yk-s1-easy, vs-yamamoto, vs-cpu-yamamoto, vs-hisagi-mirror); every other trace unchanged",
+ "cvc_tag_y": {
+  "file": "docs/bevy/cvc-tag-y.txt (a copy of build/oracle/cvc-tag-y.txt)",
+  "sha1": "d85c202b5654f3b30fe8aa6175026ade1fc940ea",
+  "lines": 224
  }
 }

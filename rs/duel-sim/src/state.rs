@@ -37,6 +37,8 @@ pub struct Match {
     pub ics: Store<Ics>,
     /// Hisagi's HSS (hisagi.lisp DEFCOMPONENT HSS; attached on first use: `hisagi::state::hs`).
     pub hss: Store<crate::hisagi::state::Hss>,
+    /// Yamamoto's YSS (yama.lisp DEFCOMPONENT YSS; attached on first use: `yama::state::ys`).
+    pub yss: Store<crate::yama::state::Yss>,
     pub p1: Entity,
     pub p2: Entity,
     pub rng: SimRng,
@@ -241,7 +243,7 @@ macro_rules! match_clone {
 }
 
 match_clone!(
-    ents, transform, motion, fighter, gauges, pilot, hazard, ics, hss, p1, p2, rng, time, match_tick, flow, timer, winner, slow_acc, cine,
+    ents, transform, motion, fighter, gauges, pilot, hazard, ics, hss, yss, p1, p2, rng, time, match_tick, flow, timer, winner, slow_acc, cine,
     cine_placed, log_on, log, skip_cines, cine_hold, turbo, cine_placed_e, cine_serial, frame_n, ft, paused, mode, picks, match_seed, cmds, gate,
     gate_results, gate_busy, gate_seed0, gate_seeds, knobs, data, kits, mirror_rim, pending, kikons, soul_breaks, hz_keep, hz_dead, iccs,
     pacing_log, unported, rulings, hs_trace, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, stubs, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
@@ -273,6 +275,7 @@ impl Match {
             hazard: Store::default(),
             ics: Store::default(),
             hss: Store::default(),
+            yss: Store::default(),
             p1: Entity::NIL,
             p2: Entity::NIL,
             rng: SimRng::default(),
@@ -374,6 +377,7 @@ impl Match {
             }
             self.ics.remove(e);
             self.hss.remove(e);
+            self.yss.remove(e);
         }
     }
 

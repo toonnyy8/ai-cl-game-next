@@ -62,7 +62,8 @@ kw_enum!(Form { Base = "BASE", Nozarashi = "NOZARASHI", Bankai = "BANKAI", Banka
     BankaiBind = "BANKAI-BIND", Blaze = "BLAZE" });
 kw_enum!(Character { Yamamoto = "YAMAMOTO", Kenpachi = "KENPACHI", Rukia = "RUKIA", Ichigo = "ICHIGO", Senjumaru = "SENJUMARU",
     Lille = "LILLE", Barro = "BARRO", Hisagi = "HISAGI" });
-kw_enum!(HazardKind { Fx = "FX", IcHit = "IC-HIT", Line = "LINE", Wave = "WAVE", YaTower = "YA-TOWER" });
+kw_enum!(HazardKind { Fx = "FX", IcHit = "IC-HIT", Line = "LINE", Wave = "WAVE", YaTower = "YA-TOWER", YaCol = "YA-COL", YaRing = "YA-RING",
+    YaDome = "YA-DOME", YaFall = "YA-FALL" });
 kw_enum!(Contact { Hit = "HIT", Block = "BLOCK" });
 kw_enum!(
     /// `*difficulty*`, a brain's difficulty (*DIFFICULTIES*).
@@ -574,6 +575,51 @@ pub enum HzData {
     Int(i64),
     /// DELAY-HIT's `(def dmg n react stun sx sz kb mv red)`.
     DelayHit { def: Entity, dmg: i64, n: i64, react: Phase, stun: i64, sx: f32, sz: f32, kb: f32, mv: MoveId, red: bool },
+    /// Yamamoto's fire's plist (yama.lisp YAMA-FIRE, YAMA-WAVE-FIRE, YAMA-TOWER-FIRE).
+    Ya(YaData),
+}
+
+/// port: yama.lisp — his fire's data plist, one shape per spawner, its keys in the Lisp's order (the B line prints them so).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum YaData {
+    /// YAMA-FIRE's `(:hot :x :heat :mark :garb . data)`: the topple's DATA `(:level :tower-garb)` in FALL.
+    Fire { hot: i64, x: f32, heat: f32, mark: Option<i64>, garb: i64, fall: Option<(i64, i64)> },
+    /// YAMA-WAVE-FIRE's `(:hot :x :heat :track :mark)`.
+    Wave { hot: i64, x: f32, heat: f32, track: Option<f32>, mark: Option<i64> },
+}
+
+impl YaData {
+    /// `(getf data :hot 0)`.
+    pub fn hot(&self) -> i64 {
+        match *self {
+            YaData::Fire { hot, .. } | YaData::Wave { hot, .. } => hot,
+        }
+    }
+    /// `(getf data :x)`.
+    pub fn x(&self) -> f32 {
+        match *self {
+            YaData::Fire { x, .. } | YaData::Wave { x, .. } => x,
+        }
+    }
+    /// `(getf data :heat)`.
+    pub fn heat(&self) -> f32 {
+        match *self {
+            YaData::Fire { heat, .. } | YaData::Wave { heat, .. } => heat,
+        }
+    }
+    /// `(setf (getf data :heat) v)` (the key keeps its place).
+    pub fn set_heat(&mut self, v: f32) {
+        match self {
+            YaData::Fire { heat, .. } | YaData::Wave { heat, .. } => *heat = v,
+        }
+    }
+    /// `(getf data :track)`.
+    pub fn track(&self) -> Option<f32> {
+        match *self {
+            YaData::Wave { track, .. } => track,
+            YaData::Fire { .. } => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -97,6 +97,7 @@ pub fn debug_command(m: &mut Match, s: &mut Search, c: i64) {
         2311 | 2510..=2512 => crate::unported!(m, "debug 2311 / 2510-2512 without P1"),
         84000 | 84001 | 84004 | 84005 => ken_core_scene(m, s, c),
         83000..=83999 => crate::hisagi::debug::hisagi_debug(m, s, c),
+        87000..=87999 => crate::yama::debug::yama_debug(m, s, c),
         // ponytail: leaked once per run, on the path that stops it
         _ => crate::unported!(m, Box::leak(format!("debug {c}").into_boxed_str())),
     }
