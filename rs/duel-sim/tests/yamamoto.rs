@@ -1040,12 +1040,11 @@ fn scene_lines(name: &str, cmds: &[(u32, i64)], frames: u32, hold_j: std::ops::R
     Some((got, want))
 }
 
-/// Review Focus 1: a form change while his fire or state is live, stepped next to the frozen image's run of the same scene (its log's
-/// probe lines and combat log): heat 100 entering 爆炎 at his next neutral and the Bankai from 爆炎 (forms-yamamoto), 爆炎's decay and
-/// drain (quiet-87600), the heat strip's values into 爆炎 and the marks in the Bankai (hud-ya), 南's tower climbed, toppled and
-/// shattered and every Bankai segment from a fresh scene (segs-ya-bankai), AS4 off three marks into its Kikon, the marks spent at the
-/// next neutral after the round's reset (cine-ya-tenchi). (The decay out of 爆炎 and a Kikon or reset with a ring / tower / burn alive
-/// are the trials' and the cvc rows' in replay-gate.sh.)
+/// Review Focus 1, the scenes' half: form changes stepped next to the frozen image's run of the same scene (its log's probe lines and
+/// combat log): heat 100 entering 爆炎 at his next neutral and the Bankai's :enter-hook from 爆炎 (forms-yamamoto), 爆炎's decay and drain
+/// (quiet-87600), the heat into 爆炎 and the marks in the Bankai (hud-ya), 南's tower raised, climbed, toppled and shattered from a fresh
+/// scene (segs-ya-bankai), AS4 off three marks into its Kikon (cine-ya-tenchi). No scene changes form with a hazard of his alive: those
+/// cases are the replay rows' (counted in docs/bevy/M4B_NOTES.md §3.4).
 #[test]
 fn form_change_keeps_the_lisp_state() {
     let scenes: [Scene; 5] = [

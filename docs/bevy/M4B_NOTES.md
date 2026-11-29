@@ -426,9 +426,23 @@ spellings among its refused flags), and replay-gate.sh's `--stubbed` and OK-MASK
   equal to the key's `.log`: forms-yamamoto (heat 100 into 爆炎 at his next neutral, the Bankai from 爆炎: heat 84.0 -> 0), quiet-87600,
   hud-ya, segs-ya-bankai (南's tower raised, climbed, toppled, shattered), cine-ya-tenchi (AS4 off three marks: -5 Konpaku), quiet-87000 /
   -87201 / -87446, segs-ya-shikai / -blaze / -bk-as, cine-ya-awaken / -higashi / -nishi / -minami / -shiranui / -ennetsu / -nadegiri /
-  -blaze-shiranui, hold-ya-87650 / -87930 (433 lines: 153 + 280). 爆炎 decaying out and a Kikon or round reset with a ring, column, dome, tower or burn
-  alive are the 32 replay rows' (all eight cinematics play in the key's traces: TENCHI 4, BANKAI 39, HIGASHI 23, NISHI 18, MINAMI 9,
-  SHIRANUI 20, ENNETSU 4, NADEGIRI 2 traces).
+  -blaze-shiranui, hold-ya-87650 / -87930 (433 lines: 153 + 280). No scene changes form with a hazard of his alive (each block's 87030
+  clears them first).
+- Review Focus 1's cases in the 32 replay rows (counted from the key's log and B lines; a hazard of his = a `:YA-` kind or his wave's
+  `(:HOT,9999` data in that step's B line):
+
+  | case | events | rows |
+  |---|---|---|
+  | heat 100 into 爆炎 (GOKUEN: the entry pose) | 5 | 4 |
+  | 爆炎 decaying out (GOKUEN over) | 4 | 4 |
+  | the awakening with heat > 0 (ZANKA NO TACHI: heat > 0) | 11 | 10 |
+  | the awakening with a hazard of his alive | 2 | 2 |
+  | a Kikon / Soul Break with a hazard of his alive | 77 | 26 |
+  | the awakening out of 爆炎 (AWAKEN! while in it) | **0** | 0 |
+
+  The awakening out of 爆炎 is **uncovered** by a replay row (Task 1: no battle seed enters 爆炎 before he awakens); its :enter-hook from
+  爆炎 is forms-yamamoto's 87446 (SET-FORM, the same hook, heat 84.0 -> 0), with no hazard alive. All eight cinematics play in the key's
+  traces (TENCHI 4, BANKAI 39, HIGASHI 23, NISHI 18, MINAMI 9, SHIRANUI 20, ENNETSU 4, NADEGIRI 2 traces), every step bit for bit.
 - `duel-tools` `yamamoto_bench_allocs`: the whole match now (it stopped at the awakening).
 
 ### 3.5 Gates
