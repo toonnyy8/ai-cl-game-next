@@ -485,9 +485,9 @@ pub struct Reg {
     pub looks: &'static [&'static str],
 }
 
-/// Every ported kit. Adding one is its module and an entry here; a character not here (Yamamoto until M4b) gets the `unported!` stubs
-/// of the hook keys his data names. (A static: its entries are compared by address.)
-pub static REGISTRY: &[&Reg] = &[&crate::ken::REG, &crate::ichigo::REG, &crate::hisagi::REG];
+/// Every ported kit. Adding one is its module and an entry here; a character not here (none since M4b Task 2) gets the `unported!`
+/// stubs of the hook keys his data names. (A static: its entries are compared by address.)
+pub static REGISTRY: &[&Reg] = &[&crate::ken::REG, &crate::ichigo::REG, &crate::hisagi::REG, &crate::yama::REG];
 
 /// CHARACTER's registration, if his kit is ported.
 pub fn reg_of(c: Character) -> Option<&'static Reg> {
