@@ -489,3 +489,113 @@ dist and on Task 1's `main` dist (`dist/rs-m4b-base` in the t1 worktree), one af
   the tolerance, as before).
 - `tools/port/page-smoke.sh dist/rs-m4b-t5`: all 15 rows (§5.5).
 - Not run (this lane touches no sim file): replay-gate, cvc, page-log-check, stills.
+
+## 3. The Bankai, his cinematics' step events, the stubbed mode gone (Task 3)
+
+### 3.1 What is ported
+
+- `rs/duel-sim/src/yama/bankai.rs` (yama.lisp 801-875): YAMA-BANKAI-ENTER (the Bankai's :enter-hook, through `Reg.move_hooks` as every
+  form hook), YAMA-MARK!, YAMA-BK-HIT, YAMA-REACH-SWAP, YAMA-BK-TICK, YAMA-GARB-SET / -SPENT, YAMA-AS4-START / -SPENT, YAMA-KIKON-N.
+- `yama/fire.rs` (742-798): YAMA-TOWER-SPOT, YAMA-TOWER-FIRE (rise or climb: a climb rewrites the standing tower's life and data in
+  place), YAMA-TOPPLE-FIRE (the tower destroyed before the fall spawns, as the Lisp), YAMA-SHATTER-FIRE (its heap's look defaults to
+  level 1, garb 0 when no tower stands).
+- `yama/state.rs`: `garb_copy` (`*ya-garb-copies*`) and `copy_p` beside `reach_copy`.
+- `yama/mod.rs`: the Bankai's table is real (`bk_tick`, `bk_hit`, `kikon_n`, `heat::dmg_mult`); `MOVE_HOOKS` gains YAMA-BANKAI-ENTER and
+  the five Bankai move hooks; the looks it names (`:planted`, `:victim-look`, `:armored-fx`, `:hud-tag`) were already in `LOOKS`.
+- `yama/cine.rs`: the five Bankai-side cinematics join the Shikai's three (len / hold from their DEFCINEs, as Task 2's and M4a's tables).
+  Their step events, in script order:
+  - YAMA-TENCHI-CINE f0: FACE-EACH-OTHER at 2.4 m (no CINE-SAVE: CINE-END gives nothing back, as the Lisp).
+  - YAMA-BANKAI-CINE: none (its two weapon swaps are the model's).
+  - YAMA-HIGASHI-CINE f0: CINE-PLACE 2.2.
+  - YAMA-NISHI-CINE: f0 CINE-PLACE 1.4; f53-64 YAMA-NISHI-LEAP (the victim's x, y, z); f66-215 YAMA-NISHI-WALK (both along one line taken at
+    the frame's start, YAMA-NISHI-WALKED / -BACKED; its YAMA-NISHI-TRACK camera is a look); f216 YAMA-NISHI-PASS (FACE-EACH-OTHER at -2.0,
+    both yaws + 3.1415927).
+  - YAMA-MINAMI-CINE: f0 CINE-PLACE 5.0; every step frame %YA-SINK writes the victim's root height (`*ya-sea*`, the victim's body's hurt
+    height taken at f0, is read off his body each frame: the same body for the whole cinematic); f130 his yaw + π; past f130
+    YAMA-MINAMI-WALK. Every DURING of the five is a look (none writes a transform or a fighter), so `Reg.cines.draw` stays a no-op.
+- `yama/debug.rs`: 87420-87436 (a Bankai segment / AS segment on its own, KM's P1-kit-else-FIND-MOVE), 87437 (the :armored event), 87438,
+  87440, 87441-87443, 87445, 87446, 87447 (the `duel yamamoto switch` line), 87456 / 87457, YAMA-CINE-AT for 87450-87452 **and 87482-87487**
+  (the same function; R9's look list does not name them), and the cinematic holds 87601-87699 / 87910-87999 (`Cine.hold`, a sim write:
+  R9 listed them with the looks; ported here since they are one line in this file). YAMA-CINE-AT's STAMPS-CLEAR is a look:
+  `LookEvent::KitProbe { who: Yamamoto, code }` at its place (duel-look `kits::probe` takes it with a no-op arm for Tasks 6-7), and its
+  `(setf *words* nil)` is `LookEvent::ClearWords` (CLEAR-WORDS is exactly that setf). 87448 / 87449 / 87480 / 87481 (the looks' consing
+  lines, the camera, the footprints) still stop `unported!` (Tasks 6-7). `probe_line` copies the two YSS slots it prints (no clone).
+- Knobs: `*ya-tower-stand*`, `*ya-tower-ahead*` (both already in tuning.json: no extraction).
+
+### 3.2 Decisions
+
+- **The tower's data has its own shape**: `YaData::Tower { level, garb, h }` (`(:level :garb :h)`) and the shatter's look
+  `YaData::Heap { level, garb }`, each hashed in the Lisp's key order. Their `hot()` / `heat()` are the GETF defaults (0), `x()` is
+  `(or … 1.0)`, `set_heat` and `mark()` find no key (so YAMA-HEAT-BACK!'s loop over his hazards skips a tower, as `(getf data :heat)` NIL
+  does). `components.rs` / `hashline.rs` are Task 2's lane (merged, closed).
+- **YAMA-REACH-SWAP is O(1) a step and allocation-free**: each live Bankai step tests the move in play against the copy it would become
+  (`copy_p`: two `strip_prefix` on its id); only when it is not that copy yet (the first step of a reach move under a charge, of NS1c under
+  the garb) is the copy looked up (`copy_of`, a scan of the moves: once a move, `ponytail:` noted). `yamamoto_bench_allocs` proves 0 B.
+- **YSS attach timing**: YAMA-BK-TICK's three calls attach YSS every live Bankai step (the B line shows it from the awakening on, as the
+  Lisp's); YAMA-BANKAI-ENTER's YS is inside its CLOG, whose arguments the Lisp evaluates only while `*combat-log*` is on: the port does the
+  same (`if m.log_on`). The rows replay with the log on and the bench with it off; both pass.
+- **`E core-start`'s lower-case lookup (M4A_NOTES §12.4's carry)**: moot for his moves, as it was for Hisagi's: trial-yamamoto-bankai's only
+  two `E core-start` lines start P2's `:KE-Z-AS1` and `:IC-AS2B` (no trace starts one of his moves that way); the row replays OK.
+- No DIVERGENCES entry: no Lisp quirk found in these functions or scripts.
+
+### 3.3 The stubbed mode is gone (M4b-R6)
+
+`flow::stub_tick` and its section, `Match.stubs` (and its `match_clone!` entry), the `:tick` stub's call of it (kit.rs: the stub is the plain
+`unported!` again), `duel-tools replay`'s `--stub` / `--mask` (`Opts`, `USAGE`, `parse_args`, the OK (stubbed …) outcome, `run()`'s two
+arguments, `masked`, the mask parameters of `compare` / `b_diff`, the `mask_prefixes_and_keeps` test; `live_flags_parse` keeps the two
+spellings among its refused flags), and replay-gate.sh's `--stubbed` and OK-MASKED. Nothing in `rs/` or `tools/` names them now.
+
+### 3.4 Tests
+
+- `tests/yamamoto.rs`: yamamoto.lisp's Bankai checks, 114 of 290-652 (`bankai_data`, `bankai_reach_and_garb`, `bankai_marks_and_as4`,
+  `bankai_tower`, `bankai_looks_data`); the other 9 there (536 / 538 / 540's YAMA-BK-TAG values, 604-610's Lisp HUD) and 144 are Task 5's
+  duel-look tests. 231 of 241 in duel-sim (PORTED.md).
+- `form_change_keeps_the_lisp_state` (Review Focus 1) and `debug_scenes_match_the_key` (Step 4): 21 of Task 1's scenes stepped headless
+  (`flow::frame_headless`, the raw clock their key ran on, J held over cine-ya-tenchi's frames 0-150), every probe line and combat-log line
+  equal to the key's `.log`: forms-yamamoto (heat 100 into 爆炎 at his next neutral, the Bankai from 爆炎: heat 84.0 -> 0), quiet-87600,
+  hud-ya, segs-ya-bankai (南's tower raised, climbed, toppled, shattered), cine-ya-tenchi (AS4 off three marks: -5 Konpaku), quiet-87000 /
+  -87201 / -87446, segs-ya-shikai / -blaze / -bk-as, cine-ya-awaken / -higashi / -nishi / -minami / -shiranui / -ennetsu / -nadegiri /
+  -blaze-shiranui, hold-ya-87650 / -87930 (433 lines: 153 + 280). No scene changes form with a hazard of his alive (each block's 87030
+  clears them first).
+- Review Focus 1's cases in the 32 replay rows (counted from the key's log and B lines; a hazard of his = a `:YA-` kind or his wave's
+  `(:HOT,9999` data in that step's B line):
+
+  | case | events | rows |
+  |---|---|---|
+  | heat 100 into 爆炎 (GOKUEN: the entry pose) | 5 | 4 |
+  | 爆炎 decaying out (GOKUEN over) | 4 | 4 |
+  | the awakening with heat > 0 (ZANKA NO TACHI: heat > 0) | 11 | 10 |
+  | the awakening with a hazard of his alive | 2 | 2 |
+  | a Kikon / Soul Break with a hazard of his alive | 77 | 26 |
+  | the awakening out of 爆炎 (AWAKEN! while in it) | **0** | 0 |
+
+  The awakening out of 爆炎 is **uncovered** by a replay row (Task 1: no battle seed enters 爆炎 before he awakens); its :enter-hook from
+  爆炎 is forms-yamamoto's 87446 (SET-FORM, the same hook, heat 84.0 -> 0), with no hazard alive. All eight cinematics play in the key's
+  traces (TENCHI 4, BANKAI 39, HIGASHI 23, NISHI 18, MINAMI 9, SHIRANUI 20, ENNETSU 4, NADEGIRI 2 traces), every step bit for bit.
+- `duel-tools` `yamamoto_bench_allocs`: the whole match now (it stopped at the awakening).
+
+### 3.5 Gates
+
+| gate | result |
+|---|---|
+| `tools/port/replay-gate.sh` (the default set: 47 + his 21 cvc, 7 cvctag-y, 4 trials) | **79 OK** |
+| `replay-gate.sh --snap` | 79 OK (no SNAP-UNP) |
+| `replay-gate.sh --wasm` | 79 OK |
+| `replay-gate.sh --live` / `--live --snap` / `--wasm --live` | 48 / 48 / 48 OK (his live rows are Task 4's) |
+| `duel-tools cvc --check $ORACLE/cvc-tag.txt` / `--pairs kh,hk,hi,ih,hh --check cvc-tag-h.txt` | 88 / 193 lines equal |
+| `duel-tools draw --check --exact`, the 95 pinned scenes | 94 exact, cine-ic-kessa-getsuga's fxa 3.73e-9 (as before); 0 allocations in each. His 35: 34 stop `draw UNPORTED` at frame 0 (a meter :label, Task 5's), select-ya runs (fu 8.97e-2: his menu mask, Task 8's) |
+| `ORACLE=… cargo test --release --workspace --no-fail-fast` | 450 passed, 1 failed, 3 ignored: the failure is duel-look `tests/mesh.rs` `meshes_match_key` (130 scenes in the key, it asserts 95: Task 5 fixes it); +7 in `tests/yamamoto.rs`, −1 `mask_prefixes_and_keeps` |
+| `yamamoto_bench_allocs` | 0 allocations in 24720 / 24480 / 15480 battle steps (cvc-yk-s1 / -yy-s1 / -yh-s1, the whole match) |
+| `cargo clippy --workspace --all-targets` (also `--release`; duel-sim / -data / -look / -app on wasm32-unknown-unknown with build-web.sh's RUSTFLAGS) | 0 warnings |
+
+Not run: page-smoke, page-log-check, stills.py (no duel-app or page file changed; duel-look's one edit is a no-op match arm).
+
+### 3.6 Files outside the lane
+
+- `components.rs`, `hashline.rs`, `knobs.rs` (Task 2's lane, merged): the two `YaData` variants, their B-line encoding, two knobs.
+- `kit.rs` (shared): the `:tick` stub's stubbed-mode call removed (R6 requires it); `state.rs`: `Match.stubs` removed (R6).
+- `tests/kit.rs`: `no_kit_arm_in_generic_modules`' ALLOWED loses flow.rs's `"YAMA-TICK" => {` line (it went with `stub_tick`).
+- duel-look `kits.rs` (shared): the `Character::Yamamoto` no-op arm of `probe` (YAMA-CINE-AT's STAMPS-CLEAR, Tasks 6-7).
+- The brief's `gauges.rs` and `cine.rs` needed nothing: the Bankai's :enter-hook runs through SET-FORM's resolved form hooks and his
+  cinematics through `Reg.cines`, as Task 2 built them.
+- The worktree's `build/port/capture` is a symlink to the main worktree's (ignored: `spikes/m0a` includes `frames.bin` at compile time).

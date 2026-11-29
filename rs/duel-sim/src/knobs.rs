@@ -671,6 +671,8 @@ knobs! {
     ya_tower_l2: f32,
     ya_as4_mark_x: f32,
     ya_as4_konpaku: Ints,
+    ya_tower_stand: i64, // yama.lisp (the Bankai's tower, Task 3)
+    ya_tower_ahead: f32, // yama.lisp
 }
 
 /// An integer knob that may be the keyword :DASH instead (`*core-kikon-confirm-touch*`): None = :DASH.

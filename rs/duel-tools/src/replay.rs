@@ -157,8 +157,6 @@ pub struct Opts {
     pub trace: String,
     pub max: Option<u64>,
     pub snap: Option<i64>,
-    pub stubs: Vec<String>,
-    pub mask: Vec<String>,
     pub data: Option<String>,
     pub bench: bool,
     /// The brains think (replay.lisp's "live"): nothing injected, T compared right after BRAIN-SYSTEM, the whole A line too.
@@ -173,12 +171,11 @@ pub struct Opts {
 }
 
 /// `replay`'s usage line (printed with every flag error).
-pub const USAGE: &str = "usage: duel-tools replay <trace> [--max-steps N] [--data DIR] [--stub S,..] [--mask F,..] [--snap N] [--bench] \
+pub const USAGE: &str = "usage: duel-tools replay <trace> [--max-steps N] [--data DIR] [--snap N] [--bench] \
 [--live [--resync] [--inject-side N] [--inject-plan]]";
 
 /// The flags after `replay`: the trace first. Err((2, message + usage)): an unknown token (a typo, two flags pasted into one), a flag
-/// without its value or with a bad one, an M2 flag without `--live`, `--live` with `--stub` / `--mask` (a live run compares
-/// everything: the stubbed mode is the brainless replay's).
+/// without its value or with a bad one, an M2 flag without `--live`.
 pub fn parse_args(args: &[String]) -> Result<Opts, (u8, String)> {
     let bad = |m: String| (2, format!("replay: {m}\n{USAGE}"));
     let mut o = Opts { trace: args.first().filter(|t| !t.starts_with("--")).cloned().ok_or_else(|| bad("no trace".into()))?, ..Opts::default() };
@@ -189,13 +186,10 @@ pub fn parse_args(args: &[String]) -> Result<Opts, (u8, String)> {
         let num = |v: String, min: u64, max: u64| {
             v.parse::<u64>().ok().filter(|n| (min..=max).contains(n)).ok_or_else(|| bad(format!("{k} needs an integer {min}..{max}, got {v:?}")))
         };
-        let list = |v: String| v.split(',').filter(|x| !x.is_empty()).map(String::from).collect();
         match k.as_str() {
             "--max-steps" => o.max = Some(num(val()?, 1, u64::MAX)?),
             "--snap" => o.snap = Some(num(val()?, 1, i64::MAX as u64)? as i64),
             "--inject-side" => o.inject_side = Some(num(val()?, 0, 1)? as usize),
-            "--stub" => o.stubs = list(val()?),
-            "--mask" => o.mask = list(val()?),
             "--data" => o.data = Some(val()?),
             "--bench" => o.bench = true,
             "--live" => o.live = true,
@@ -207,11 +201,8 @@ pub fn parse_args(args: &[String]) -> Result<Opts, (u8, String)> {
     if !o.live && (o.resync || o.inject_plan || o.inject_side.is_some()) {
         return Err(bad("--resync, --inject-plan and --inject-side need --live".into()));
     }
-    if o.bench && (o.max.is_some() || o.snap.is_some() || o.resync || o.inject_plan || o.inject_side.is_some() || !o.stubs.is_empty() || !o.mask.is_empty()) {
+    if o.bench && (o.max.is_some() || o.snap.is_some() || o.resync || o.inject_plan || o.inject_side.is_some()) {
         return Err(bad("--bench takes only --live and --data".into()));
-    }
-    if o.live && (!o.stubs.is_empty() || !o.mask.is_empty()) {
-        return Err(bad("--live compares every field: no --stub / --mask (the brainless replay's stubbed mode)".into()));
     }
     Ok(o)
 }
@@ -231,11 +222,7 @@ pub struct RunResult {
 pub fn report(o: &Opts, r: &RunResult) -> (Vec<String>, u8) {
     let mut lines = vec![];
     let (line, mut code) = match &r.out {
-        // (a stubbed / masked run says so on the outcome line: not the gate's full verdict)
         Outcome::Ok(n) if r.n_mismatch > 0 => (format!("replay RESYNCED {} mismatches in {n} ticks", r.n_mismatch), 1),
-        Outcome::Ok(n) if !o.stubs.is_empty() || !o.mask.is_empty() => {
-            (format!("replay OK (stubbed: {}; masked: {}) {n} ticks", o.stubs.join(","), o.mask.join(",")), 0)
-        }
         Outcome::Ok(n) => (format!("replay OK {n} ticks"), 0),
         Outcome::Diverged(s) => (format!("replay DIVERGED at {s}"), 1),
         Outcome::Unported(s) => (format!("replay UNPORTED {s}"), 3),
@@ -337,7 +324,6 @@ struct Replayer<I: Iterator<Item = Result<Item, String>>> {
     inj: Injector,
     fields: Vec<String>,
     a_fields: Vec<String>,
-    mask: Vec<String>,
     cur: Option<Item>,
     steps: u64,
     items: u64,
@@ -573,12 +559,12 @@ impl<I: Iterator<Item = Result<Item, String>>> PilotInput for Replayer<I> {
             if wh != &h {
                 Some(format!("H: want {wh} got {h}"))
             } else if wb != b {
-                b_diff(&self.fields, &[], wb, b).or(Some("B (equal fields, other text)".into()))
+                b_diff(&self.fields, wb, b).or(Some("B (equal fields, other text)".into()))
             } else {
                 None
             }
         } else {
-            compare(&self.fields, &self.mask, &want, &log, &t, &h, b)
+            compare(&self.fields, &want, &log, &t, &h, b)
         };
         if let Some(what) = what {
             return self.fail(m, what);
@@ -635,15 +621,15 @@ impl<I: Iterator<Item = Result<Item, String>>> PilotInput for Replayer<I> {
 
 /// Replays PATH (at most MAX steps) with M1's flags (`run_opts`' brainless replay).
 #[cfg(test)]
-pub fn run(path: &str, max: Option<u64>, data: &'static duel_data::Data, stubs: &[String], mask: &[String]) -> Outcome {
-    let o = Opts { trace: path.into(), max, stubs: stubs.to_vec(), mask: mask.to_vec(), ..Opts::default() };
+pub fn run(path: &str, max: Option<u64>, data: &'static duel_data::Data) -> Outcome {
+    let o = Opts { trace: path.into(), max, ..Opts::default() };
     run_opts(&o, data).out
 }
 
 /// Replays the trace: replay.lisp's cmds start (SG-INIT, the S line's commands queued, TR-RUN-FRAMES' loop until the gate and the
 /// match are over), or a trials / vs trace's RP-DRIVE (one frame, then its E lines applied and F lines run in order). Brainless (both
 /// brains detached, the recorded vpads and sim stream injected), or with `--live` the brains attached and nothing injected but a vs
-/// trace's `--inject-side`. STUBS / MASK: the stubbed mode (docs/bevy/M1_NOTES.md §3; both empty = the gate's full comparison).
+/// trace's `--inject-side`.
 pub fn run_opts(o: &Opts, data: &'static duel_data::Data) -> RunResult {
     let mut r = RunResult { out: Outcome::Ok(0), snaps: (0, 0), mismatches: vec![], n_mismatch: 0, page: Default::default() };
     let mut rd = match trace::open(&o.trace) {
@@ -675,7 +661,6 @@ pub fn run_opts(o: &Opts, data: &'static duel_data::Data) -> RunResult {
         return r;
     }
     let mut m = Match::new(data);
-    m.stubs = o.stubs.clone();
     flow::go_title(&mut m); // (SG-INIT: START-GAME)
     let a_fields = rd.a_fields.clone();
     let mut rp = Replayer {
@@ -683,7 +668,6 @@ pub fn run_opts(o: &Opts, data: &'static duel_data::Data) -> RunResult {
         inj: Injector::new(),
         fields,
         a_fields,
-        mask: o.mask.clone(),
         cur: None,
         steps: 0,
         items: 0,
@@ -914,17 +898,8 @@ pub fn bench(path: &str, data: &'static duel_data::Data, runs: usize, live: bool
     Ok(b)
 }
 
-/// The stubbed mode's mask (docs/bevy/M1_NOTES.md §3): field-name prefixes after `pN.`; an entry `!prefix` keeps a field a plain
-/// entry would mask. Non-empty: H is not compared either (it hashes masked fields).
-pub fn masked(mask: &[String], field: &str) -> bool {
-    let f = field.split_once('.').map_or(field, |(_, f)| f);
-    let hit = |p: &str| f.starts_with(p);
-    mask.iter().any(|p| !p.starts_with('!') && hit(p)) && !mask.iter().any(|p| p.strip_prefix('!').is_some_and(hit))
-}
-
-/// One step's comparison: the log, T's tick / vpad ticks / rnd, H, B (the first differing B field named). MASK: the stubbed mode's
-/// (`masked`), empty = everything compared.
-pub fn compare(fields: &[String], mask: &[String], want: &Item, log: &[String], t: &TLine, h: &str, b: &str) -> Option<String> {
+/// One step's comparison: the log, T's tick / vpad ticks / rnd, H, B (the first differing B field named).
+pub fn compare(fields: &[String], want: &Item, log: &[String], t: &TLine, h: &str, b: &str) -> Option<String> {
     let Item::Step { log: wl, t: wt, h: wh, b: wb, .. } = want else { return Some("not a step".into()) };
     if !trace::log_equal(wl, log) {
         return Some(format!("log: want {wl:?} got {log:?}"));
@@ -932,20 +907,19 @@ pub fn compare(fields: &[String], mask: &[String], want: &Item, log: &[String], 
     if (wt.tick, wt.vt, wt.rnd) != (t.tick, t.vt, t.rnd) {
         return Some(format!("T: want {} {:?} {:08X} got {} {:?} {:08X}", wt.tick, wt.vt, wt.rnd, t.tick, t.vt, t.rnd));
     }
-    if mask.is_empty() && wh != h {
+    if wh != h {
         return Some(format!("H: want {wh} got {h}"));
     }
     if wb != b {
-        return b_diff(fields, mask, wb, b);
+        return b_diff(fields, wb, b);
     }
     None
 }
 
-/// The first differing B field of WB and B, named (a hazard's as `hz<n>.<slot>`), MASK's fields skipped; None if only masked ones differ.
-pub fn b_diff(fields: &[String], mask: &[String], wb: &str, b: &str) -> Option<String> {
+/// The first differing B field of WB and B, named (a hazard's as `hz<n>.<slot>`); None if none differs (other text).
+pub fn b_diff(fields: &[String], wb: &str, b: &str) -> Option<String> {
     let (wv, gv): (Vec<&str>, Vec<&str>) = (wb.split(' ').collect(), b.split(' ').collect());
-    let skip = |i: usize| fields.get(i).is_some_and(|n| masked(mask, n));
-    if let Some(i) = (0..wv.len().max(gv.len())).find(|&i| wv.get(i) != gv.get(i) && !skip(i)) {
+    if let Some(i) = (0..wv.len().max(gv.len())).find(|&i| wv.get(i) != gv.get(i)) {
         let name = match fields.iter().position(|f| f == "|") {
             // a hazard's field: hz<n>.<slot> (the header names one hazard's slots after the bar)
             Some(bar) if i > bar && fields.len() > bar + 1 => {
@@ -1017,7 +991,7 @@ mod tests {
         let run_with = |lines: &[String], max: Option<u64>| {
             let p = std::env::temp_dir().join(format!("replay-test-{}-{}.trace", std::process::id(), lines.len() + max.unwrap_or(0) as usize));
             std::fs::write(&p, lines.join("\n") + "\n").unwrap();
-            let out = run(p.to_str().unwrap(), max, data, &[], &[]);
+            let out = run(p.to_str().unwrap(), max, data);
             let _ = std::fs::remove_file(&p);
             match out {
                 Outcome::Ok(n) => format!("OK {n}"),
@@ -1041,7 +1015,7 @@ mod tests {
         let run_str = |name: &str, s: &str| {
             let p = std::env::temp_dir().join(format!("replay-event-{}-{name}.trace", std::process::id()));
             std::fs::write(&p, s).unwrap();
-            let out = run(p.to_str().unwrap(), None, data, &[], &[]);
+            let out = run(p.to_str().unwrap(), None, data);
             let _ = std::fs::remove_file(&p);
             match out {
                 Outcome::Ok(n) => format!("OK {n}"),
@@ -1085,9 +1059,9 @@ mod tests {
         assert_eq!(allocs, 0, "allocations in {steps} battle steps");
     }
 
-    /// The 0 B / step rule with Yamamoto (M4b Task 2): cvc-yk-s1, cvc-yy-s1 and cvc-yh-s1 under `--bench`'s brainless driver (the combat
-    /// log off) allocate nothing in any frame that starts and ends in the battle, up to his awakening (Task 3's: the run stops there): his
-    /// heat, 爆炎, his fire, the Shikai's Kikons.
+    /// The 0 B / step rule with Yamamoto (M4b Tasks 2-3): cvc-yk-s1, cvc-yy-s1 and cvc-yh-s1 under `--bench`'s brainless driver (the
+    /// combat log off) allocate nothing in any frame that starts and ends in the battle, the whole match: his heat, 爆炎, his fire, the
+    /// Shikai's Kikons, the awakening, the Bankai's marks, garb, reach swap, 南's tower and its Kikons.
     #[test]
     fn yamamoto_bench_allocs() {
         let data: &'static duel_data::Data = Box::leak(Box::new(duel_data::Data::embedded()));
@@ -1098,9 +1072,6 @@ mod tests {
             loop {
                 let (s0, a0, before) = (inp.steps, crate::alloc_count::count(), flow::battle_p(&m));
                 let go = bench_frame(&mut m, &mut s, &mut inp);
-                if m.unported.is_some() {
-                    break; // (his awakening: YAMA-BANKAI-ENTER, Task 3)
-                }
                 if before && flow::battle_p(&m) {
                     (steps, allocs) = (steps + inp.steps - s0, allocs + crate::alloc_count::count() - a0);
                 }
@@ -1108,8 +1079,9 @@ mod tests {
                     break;
                 }
             }
+            assert_eq!(m.unported, None, "{name}");
             eprintln!("yamamoto_bench_allocs {name}: {allocs} allocations in {steps} battle steps");
-            assert!(!m.log_on && steps >= 5_000, "{name}: log {} steps {steps}", m.log_on);
+            assert!(!m.log_on && steps >= 10_000, "{name}: log {} steps {steps}", m.log_on);
             assert_eq!(allocs, 0, "{name}: allocations in {steps} battle steps");
         }
     }
@@ -1345,11 +1317,11 @@ mod tests {
     fn core_start_cmd_fixture() {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/core-start-cmd.trace");
         let data: &'static duel_data::Data = Box::leak(Box::new(duel_data::Data::embedded()));
-        assert!(matches!(run(path, None, data, &[], &[]), Outcome::Ok(29)));
+        assert!(matches!(run(path, None, data), Outcome::Ok(29)));
         let cut: String = std::fs::read_to_string(path).unwrap().lines().filter(|l| !l.starts_with("E core-start") && !l.starts_with("e ")).map(|l| l.to_string() + "\n").collect();
         let p = std::env::temp_dir().join(format!("replay-fixture-{}.trace", std::process::id()));
         std::fs::write(&p, cut).unwrap();
-        let out = run(p.to_str().unwrap(), None, data, &[], &[]);
+        let out = run(p.to_str().unwrap(), None, data);
         let _ = std::fs::remove_file(&p);
         assert!(matches!(out, Outcome::Diverged(_)), "a run without the core-start line still passed");
     }
@@ -1385,8 +1357,9 @@ mod tests {
         s.split(' ').map(String::from).collect()
     }
 
-    /// M2's flags; each of `--resync` / `--inject-plan` / `--inject-side` needs `--live`; a side is 0 or 1; `--live` takes no `--stub` /
-    /// `--mask`; an unknown token, a flag without its value, `--bench` with a replay flag: exit 2, as M1's bad numbers.
+    /// M2's flags; each of `--resync` / `--inject-plan` / `--inject-side` needs `--live`; a side is 0 or 1; an unknown token (the
+    /// stubbed mode's `--stub` / `--mask` too, gone with M4b's last kit), a flag without its value, `--bench` with a replay flag: exit 2,
+    /// as M1's bad numbers.
     #[test]
     fn live_flags_parse() {
         let o = parse_args(&args("t.trace --live --resync --inject-side 0 --inject-plan")).unwrap();
@@ -1498,7 +1471,6 @@ mod tests {
             inj: Injector::new(),
             fields: vec![],
             a_fields: vec![],
-            mask: vec![],
             cur: None,
             steps: 0,
             items: 0,
@@ -1666,13 +1638,5 @@ mod tests {
         let mut m = Match::new(Box::leak(Box::new(duel_data::Data::embedded())));
         write_plan(&mut m, "1 2 3 4 5 6 7 8 9 10 11 12 :NORMAL").unwrap();
         assert_eq!((m.mc_plan, m.mc_next), ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], [11, 12]));
-    }
-
-    #[test]
-    fn mask_prefixes_and_keeps() {
-        let mask: Vec<String> = ["gauges-", "!gauges-fs", "ics-"].iter().map(|s| s.to_string()).collect();
-        assert!(masked(&mask, "p1.gauges-gg") && masked(&mask, "p2.ics-hist"));
-        assert!(!masked(&mask, "p1.gauges-fs") && !masked(&mask, "p1.gauges-fs-idle") && !masked(&mask, "p1.fighter-sf"));
-        assert!(!masked(&[], "p1.gauges-gg"));
     }
 }

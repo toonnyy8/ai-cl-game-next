@@ -586,6 +586,10 @@ pub enum YaData {
     Fire { hot: i64, x: f32, heat: f32, mark: Option<i64>, garb: i64, fall: Option<(i64, i64)> },
     /// YAMA-WAVE-FIRE's `(:hot :x :heat :track :mark)`.
     Wave { hot: i64, x: f32, heat: f32, track: Option<f32>, mark: Option<i64> },
+    /// YAMA-TOWER-FIRE's `(:level :garb :h)` (the hitless :ya-tower: no :hot, :x, :heat or :mark).
+    Tower { level: i64, garb: i64, h: f32 },
+    /// YAMA-SHATTER-FIRE's look `(:level :garb)` (the spent tower's, its heap's size).
+    Heap { level: i64, garb: i64 },
 }
 
 impl YaData {
@@ -593,31 +597,42 @@ impl YaData {
     pub fn hot(&self) -> i64 {
         match *self {
             YaData::Fire { hot, .. } | YaData::Wave { hot, .. } => hot,
+            YaData::Tower { .. } | YaData::Heap { .. } => 0,
         }
     }
-    /// `(getf data :x)`.
+    /// `(or (getf data :x) 1.0)`.
     pub fn x(&self) -> f32 {
         match *self {
             YaData::Fire { x, .. } | YaData::Wave { x, .. } => x,
+            YaData::Tower { .. } | YaData::Heap { .. } => 1.0,
         }
     }
-    /// `(getf data :heat)`.
+    /// `(getf data :heat 0f0)`.
     pub fn heat(&self) -> f32 {
         match *self {
             YaData::Fire { heat, .. } | YaData::Wave { heat, .. } => heat,
+            YaData::Tower { .. } | YaData::Heap { .. } => 0.0,
         }
     }
-    /// `(setf (getf data :heat) v)` (the key keeps its place).
+    /// `(setf (getf data :heat) v)` where the data has a :heat (the key keeps its place); nothing for a tower or a heap.
     pub fn set_heat(&mut self, v: f32) {
         match self {
             YaData::Fire { heat, .. } | YaData::Wave { heat, .. } => *heat = v,
+            YaData::Tower { .. } | YaData::Heap { .. } => {}
+        }
+    }
+    /// `(getf data :mark)`.
+    pub fn mark(&self) -> Option<i64> {
+        match *self {
+            YaData::Fire { mark, .. } | YaData::Wave { mark, .. } => mark,
+            YaData::Tower { .. } | YaData::Heap { .. } => None,
         }
     }
     /// `(getf data :track)`.
     pub fn track(&self) -> Option<f32> {
         match *self {
             YaData::Wave { track, .. } => track,
-            YaData::Fire { .. } => None,
+            _ => None,
         }
     }
 }
