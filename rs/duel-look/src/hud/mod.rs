@@ -10,6 +10,7 @@ pub mod data;
 pub mod deck;
 pub mod fx;
 pub mod geom;
+pub mod hisagi;
 pub mod hot;
 pub mod layout;
 pub mod menu;

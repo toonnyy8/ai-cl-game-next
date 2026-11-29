@@ -133,7 +133,7 @@ pub(crate) fn d1(d: f32) -> String {
 
 /// A strategy plist's own KEY, `(getf (car (brain-now b)) key)`: true unless absent or NIL.
 pub(crate) fn now_flag(b: &Brain, key: &str) -> bool {
-    b.now.as_ref().and_then(|n| n.st.get(key)).is_some_and(|v| v.as_bool() != Some(false))
+    b.now.as_ref().and_then(|n| n.st.get(key)).is_some_and(|v| !v.is_null() && v.as_bool() != Some(false))
 }
 
 /// port: HR-CORNERED-P — would E's back Step run into the wall (within EDGE m of it, the opponent between him and the centre)?
@@ -378,15 +378,6 @@ pub fn hisagi_merged_style(m: &mut Match, _: &mut Search, e: Entity, b: &mut Bra
 
 // ---------------------------------------------------------------- the check scenes (debug 83800-83810)
 
-/// port: HS-AWAKEN-NOW! — a scene's awakening (no cinematic, no heal): E in the Bankai's ranged mode, the gauge spent. ponytail: Task 4
-/// ports the same helper for its scenes; the merge keeps one.
-fn awaken_now(m: &mut Match, e: Entity) {
-    let g = m.gauges.get_mut(e).expect("gauges");
-    (g.awakened, g.awaken, g.evolution) = (true, 0.0, false);
-    crate::gauges::set_form(m, e, Form::Bankai);
-    crate::fighter::to_idle(m, e, 0.0);
-}
-
 /// port: HISAGI-RANGE-SCENE — 83800+K: P1 a HARD CPU Hisagi in the ranged mode playing the library's :h1-range (4: none; 5: without
 /// :DSWITCH; 9 / 10: the merged style with / without :SHIKAI-DSWITCH), P2 a HARD CPU Kenpachi (see the Lisp docstring for each K).
 pub fn range_scene(m: &mut Match, s: &mut Search, k: i64) {
@@ -443,7 +434,7 @@ pub fn range_scene(m: &mut Match, s: &mut Search, k: i64) {
         }
         m.gauges.get_mut(p1).unwrap().sub = if k == 7 { 20.0 } else { 60.0 };
     } else {
-        awaken_now(m, p1);
+        crate::hisagi::debug::awaken_now(m, p1);
         m.gauges.get_mut(p1).unwrap().drive = if k == 1 { 20.0 } else { 60.0 };
     }
     m.fighter.get_mut(p1).unwrap().ptr = if k == 2 { 2 } else { 1 };

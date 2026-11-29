@@ -685,8 +685,12 @@ pub fn fighter_system(m: &mut Match) {
             }
         }
     });
-    // Task 4: FIGHTER-SYSTEM's `(unless *cine* (bind-step! a :release))` (fighter.lisp 1173) is not called yet; no kit's data names a
-    // :bind hook today (the load check refuses a table that sets one the data lacks), and Hisagi's bind mode (Task 4) wires it here.
+    // the bind's release applies here too, before the hits (no live kit has a :bind hook: BIND-OF is NIL, nothing runs)
+    if m.cine.is_none()
+        && let Some(a) = a
+    {
+        crate::gauges::bind_step(m, a, "release");
+    }
     m.do_entities(|m, e| m.fighter.has(e), |m, e| {
         let g = guard_lock_of(m, e);
         fighter_mut(m, e).glock = g;

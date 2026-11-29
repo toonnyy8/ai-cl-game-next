@@ -423,24 +423,38 @@ fn command_hook_reaches_the_cpu() {
     assert_eq!(f2.as_slice()[2], ("do", duel_sim::cl::Num::F(4.0 / r)));
 }
 
-/// HISAGI-RANGE-SCENE's Shikai scenes (debug 83806 / 83807 / 83809 / 83810, cpu-hisagi-range.lisp): P1 a HARD CPU Hisagi in the
-/// Shikai at pointer 1, SUBLIMATION 60 (83807: 20), 4.5 m from Kenpachi (his CPU off), NS1 started; :h1-range, or the merged style
-/// with (83809) / without (83810) :SHIKAI-DSWITCH. Each scene's log line, then 120 steps of both brains with no stop. (83800-83805 and
-/// 83808 put him in the ranged mode: Task 4's Bankai, checked at the merged gate.)
+/// HISAGI-RANGE-SCENE (debug 83800-83810, cpu-hisagi-range.lisp): P1 a HARD CPU Hisagi, P2 a HARD CPU Kenpachi. 0-5 and 8 in the
+/// ranged mode (HS-AWAKEN-NOW!; DRIVE 60, 1: 20; pointer 1, 2: 2; 4 no strategy, 5 :h1-range under :DSWITCH 0), 6 / 7 / 9 / 10 in the
+/// Shikai at pointer 1, SUBLIMATION 60 (7: 20), NS1 started, :h1-range or the merged style with (9) / without (10) :SHIKAI-DSWITCH.
+/// Each scene's log line and setup, then 120 steps of both brains with no stop.
 #[test]
-fn range_scenes_in_the_shikai() {
-    for (k, sub, id) in [(6, "60.", "H1-RANGE"), (7, "20.", "H1-RANGE"), (9, "60.", "SCENE-SDSWITCH"), (10, "60.", "SCENE-NOSDSWITCH")] {
+fn range_scenes() {
+    use duel_sim::components::Form;
+    for k in 0..=10 {
         let mut m = Match::new(data());
         duel_sim::flow::go_title(&mut m);
         let s = &mut Search::new();
         duel_sim::debug::debug_command(&mut m, s, 83800 + k);
+        let shikai = matches!(k, 6 | 7 | 9 | 10);
+        let ptr = if k == 2 { 2 } else { 1 };
+        let id = match k {
+            4 => "NIL",
+            9 => "SCENE-SDSWITCH",
+            10 => "SCENE-NOSDSWITCH",
+            _ => "H1-RANGE",
+        };
         let line = m.log.iter().rev().find(|l| l.starts_with("duel hrange")).cloned().unwrap_or_default();
-        assert!(line.starts_with(&format!("duel hrange scene {k} ptr 1 drive ")) && line.ends_with(&format!(" sub {sub} strat {id}")), "{line}");
+        let gauge = if shikai { format!(" sub {}.", if k == 7 { 20 } else { 60 }) } else { format!("ptr {ptr} drive {}. sub", if k == 1 { 20 } else { 60 }) };
+        assert!(line.starts_with(&format!("duel hrange scene {k} ptr {ptr} ")) && line.contains(&gauge) && line.ends_with(&format!(" strat {id}")), "{line}");
         let (p1, p2) = (m.p1, m.p2);
         let f1 = m.fighter.get(p1).unwrap();
-        assert_eq!((f1.form, f1.state, f1.ptr), (duel_sim::components::Form::Base, State::Move, 1), "{k}: NS1 started");
+        assert_eq!((f1.form, f1.ptr), (if shikai { Form::Base } else { Form::Bankai }, ptr), "{k}");
+        if shikai {
+            assert_eq!(f1.state, State::Move, "{k}: NS1 started");
+        }
         let (b1, b2) = (f1.brain.as_ref().unwrap(), m.fighter.get(p2).unwrap().brain.as_ref().unwrap());
-        assert_eq!((b1.difficulty, b1.off, b1.style, b2.off, b2.strat.is_none()), (Difficulty::Hard, false, None, true, true), "{k}");
+        assert_eq!((b1.difficulty, b1.off, b1.style, b1.strat.is_none(), b2.strat.is_none()), (Difficulty::Hard, false, None, k == 4, true), "{k}");
+        assert_eq!(b2.off, matches!(k, 0 | 1 | 4 | 5 | 6 | 7 | 9 | 10), "{k}");
         for _ in 0..120 {
             duel_sim::flow::sim_step(&mut m, s, &mut Null, &mut duel_sim::look::NoLook);
         }

@@ -331,19 +331,14 @@ fn stubbed(m: &Match, name: &str) -> bool {
 }
 
 /// A form's :tick hook H (GAUGE-SYSTEM, every step) the run may skip: stubbed by its name and provably writing nothing unmasked and
-/// logging nothing now. HS-TICK (M4): always skipped. It writes his HSS (masked `hss-`); its other writes (the K1 copy
-/// swapped into FIGHTER-MOVE, the SICKLE / KIN off / ZANDEN log lines) each need a state only one of his own unported hooks sets first
-/// (`hss-kstr`: HS-KAZA-TICK / HS-KAZA-START; `:out`: HS-THROW-OUT; `hss-kin`: HS-CLASH; `zan-pend`: HS-HIT), and the run stops at that
-/// hook, so the skip is exact on every state it can reach. (A skipped move swap would not show as DIVERGED: B prints a move by name
-/// only, and the copy has the same name. Whoever ports one of those hooks must replace this skip with a bail.) YAMA-TICK (M4): nothing
-/// in the Shikai with the heat below the top (YA-FORM-NEXT is NIL; 爆炎 comes only through his hooks).
+/// logging nothing now. YAMA-TICK (M4b): nothing in the Shikai with the heat below the top (YA-FORM-NEXT is NIL; 爆炎 comes only
+/// through his hooks).
 pub(crate) fn stub_tick(m: &Match, e: Entity, h: &str) -> bool {
     if !stubbed(m, h) {
         return false;
     }
     let f = m.fighter.get(e).unwrap();
     match h {
-        "HS-TICK" => true,
         "YAMA-TICK" => {
             let max = crate::fighter::kit_of(m, e).meter.max.unwrap_or(0) as f32; // (*ya-heat-max* 100.0 = his Shikai meter's :max)
             f.form == crate::components::Form::Base && m.gauges.get(e).unwrap().meter < max
@@ -494,9 +489,7 @@ pub fn match_over(m: &mut Match, winner: Option<Entity>) {
 
 /// port: TIME-UP.
 pub fn time_up(m: &mut Match) {
-    if [m.p1, m.p2].iter().any(|&e| m.fighter.get(e).is_some_and(|f| f.character == Some(Character::Hisagi))) {
-        crate::unported!(m, "bind-resolve!") // (Hisagi's bind: M4)
-    }
+    crate::gauges::bind_resolve(m, m.p1); // (a bind still up resolves as drained first: no live kit has a :bind hook)
     let (g1, g2) = (m.gauges.get(m.p1).unwrap(), m.gauges.get(m.p2).unwrap());
     let w = match crate::rules::time_up_winner(g1.konpaku, g1.reishi, g1.reishi_max, g2.konpaku, g2.reishi, g2.reishi_max) {
         Some(k) => Winner::Side(k),

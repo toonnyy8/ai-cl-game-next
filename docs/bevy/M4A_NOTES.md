@@ -328,3 +328,224 @@ pass on the 28: met.
   rest of 83000-83999 is Task 4's / M5's. (Fix round 1, the lead's ruling.)
 - HS-KAZA-TICK's `(decf (anim-time an) 1/60)` (a hold frozen while a catch holds the K) has no look event; the windmill is dormant
   under the core system (no L press), so no trace or scene reaches it.
+
+## 4. The Bankai, his cinematics' step events, his debug range (Task 4)
+
+### 4.1 What is ported
+
+- `rs/duel-sim/src/hisagi/bankai.rs` (hisagi.lisp 1077-1328): HS-DIST-MULT, HS-STEP-LENGTH / HS-STEP-DIST, HS-BIND-EVEN / HS-BIND-CLASH /
+  HS-BK-CLASH, HS-BIND-START! / -END!, HS-DMG-BASE / HS-DMG-MULT, HS-SP-GAIN-MULT, HS-TIP-NOW-P, HS-BK-HIT, HS-R-LINK-MOVE, HS-BK-TICK
+  (with HS-TRACE-LINE, `Match.hs_trace` = `*hs-trace*`), and the moves' hooks HS-R-PUSH, HS-R-WA-PUSH, HS-R-TATAKI-PUSH, HS-R-J3-PUSH,
+  HS-B-YOSE, HS-B-HOOK, HS-B-DRAG, HS-R-AME-AIM (KUSARI-AME's :tick) and the :seg-fns HS-R-LINK-SEG, HS-B-HOOK-SEG. `REG`'s ranged table
+  (`*hs-r-hooks*`) and bind table (`*hs-bk-hooks*`) hold them; Task 3's `bankai_stubs` are gone. HS-BIND-CLASH reads the opponent's HSS
+  without attaching one (`(hss o)`: an attached HSS would show in his B line). HS-DMG-BASE reads the window's first volume:
+  `combat::Hw.vol` (HITWIN-VOLS' first) is new.
+- `hisagi/cine.rs`: `HsCine` has his nine DEFCINEs (HS-AWAKEN-CINE 168 / 150, KARE, KOSA 150 / 130, KOSHU 180 / 150, KUBIKAKE 150 / 125,
+  RAIDEN, KARI, KAGI-GARI 150 / 128, KUSARI-AME 150 / 128) and the step events that write sim state: KOSA's and KUSARI-AME's staging
+  (7.0 m); KOSHU's staging (0.75 m), the victim faced 3.0 m off, its haul f8-29 (`(when step-p …)`: FACE-EACH-OTHER V A at HS-KG-HAUL-D)
+  and f30's HS-ROUND behind him; KUBIKAKE's staging (3.4 m), the heave f58-81 (HS-KUBI-ARC: the victim's x, z and y) and f100's
+  FACE-EACH-OTHER (no kit plays 首掛: Shikai's `:kikon-cines` lists 刈れ / 刈 / 綴雷電); KAGI-GARI's staging (1.4 m), the victim faced
+  4.5 m off and its haul f32-50. The awakening has no sim event (its AT / DURING forms are the model's body and weapon, clips, shots,
+  the grade, sounds). No DURING form of the nine writes sim state, so `cine::draw` has nothing of his and DIVERGENCES §1's DURING row
+  is unchanged.
+- `hisagi/debug.rs` (HISAGI-DEBUG): every HISAGI-TEST k 0-99 (10-18, 22-24, 30, 31, 40-48, 50-99 new; any other k the probe lines only:
+  20, 21, 25-29, 32-39, 49 log just the two lines, as 83020 / 83021 in the frozen build; `*hs-trace*` off at every test's start),
+  83300+k / 83400+k (the ranged kit's dealt / taken x: `(find-kit :hisagi :bankai)` only, as the Lisp), the switch routes 83550-83559 and
+  83590-83799 (the Lisp's `(< c 83800)` branch below 83600: `(mod (- c 83600) 100)`; 83500-83549 / 83560-83589 are hisagi-stills.lisp's
+  narrower strip ranges, looks), 83815 / 83816 (STEAL-SCENE-FS! / STEAL-FS-LINE, core-sim.lisp, ported here), and the fallback
+  `duel hisagi: no debug command N`. Still `unported!`: 83800-83810 (HISAGI-RANGE-SCENE, cpu-hisagi-range.lisp: Task 5), 83811-83814
+  (PRACTICE: M5) and hisagi-stills.lisp's still ranges (83901-83904, 83910-83978, 83980-83998: looks).
+- `debug.rs` 74904 (ICHIGO-DEBUG: P1's two NS3 clones): trial-sp-costs' WAVE clone replay sends it after Hisagi's rows (step 21790);
+  ported as Ichigo's function beside 74007.
+- Generic: TIME-UP calls BIND-RESOLVE! on P1 (`gauges::bind_resolve`), FIGHTER-SYSTEM calls `(unless *cine* (bind-step! a :release))`
+  before the guard lock; both are no-ops for every live kit (no form's data names a :bind hook, the frozen Bankai's included: §28.4
+  removed §17's bookkeeping), and the Hisagi guard in flow.rs with its `bind-resolve!` stop is gone. `no_kit_arm_in_generic_modules`'
+  ALLOWED loses the time-up line and the `"HS-TICK"` stub line (14 → 12). `flow::stub_tick` keeps YAMA-TICK only; `replay-gate.sh
+  --stubbed` is `--stub YAMA-TICK --mask 'yss-'`.
+
+### 4.2 The gate (Step 4)
+
+`tools/port/replay-gate.sh` (default set: M1's 22 + the 15 cvc + the 5 cvctag-h + trial-sp-kits-kenpachi / -ichigo / -hisagi,
+trial-sp-costs, trial-sp-xch-r4): **47 OK**; `--snap`: **47 OK**; `--wasm`: **47 OK**. No row needs `--allow-unported`. The old gates:
+`--live` 20 OK; `duel-tools cvc --check cvc-tag.txt` 88 lines equal. `duel-tools` `hisagi_bench_allocs`: 0 allocations in the battle
+steps of cvc-hk-s1 (24,480), cvc-hh-s1 (22,920) and cvc-hi-s1 (20,040) under the brainless `--bench` driver.
+
+### 4.3 Host checks
+
+`tests/hisagi.rs` (35 tests) now holds 193 of hisagi.lisp's 214 checks: the Bankai's 83 (`bankai_kits`, `bankai_moves`, `bind_even_pure`,
+`bankai_switch_on_stand_ins`, `bankai_pointer_and_as`, `bankai_dead_zones_and_annulus`, `bankai_tip`, `bankai_links_and_volumes`,
+`bankai_r_cancel`, `bankai_step_length`, `bankai_kin`, which also completes 1049 / 1051's HS-DMG-MULT halves). Not here: 18 checks of
+drawn reaches, lashes, let-outs, grips, reels and clip marks (Task 7), 1007 / 1110 (the HUD's labels and tags: Task 6) and 400 (`fboundp`
+of functions the Lisp removed). sim.lisp's test binder kit: 21 of its 22 checks in `tests/fighter.rs` `test_binder_kit` (its hooks put
+on a stand-in kit row of the match's table; 84, REGISTER-KIT's roster check, needs a test kit in the data). Also not Lisp checks:
+`form_change_clears_the_chain` (Review Focus 1), `kubikake_cine_step_events`, `bankai_cinematics`, `bankai_debug_scenes` (83010's / 83012's probe lines equal to
+`quiet-83010.log` / `quiet-83012.log`), `hisagi_bench_allocs`.
+
+Not host-tested: the mid-scene probe lines of `hud-hs.log` (test 10 at t 539, test 12 at t 599) and `forms-hisagi.log` (test 10 at
+t 79, test 12 at t 159), which carry the earlier scenes' state (a stale `d`, `k 6`); only quiet-83010's / quiet-83012's t 0 lines are
+compared. The lead carries them to Task 7's merged gate (`draw --check --log` of those scenes).
+
+`form_change_clears_the_chain`'s oracle is the frozen Lisp itself: `rs/duel-sim/tests/fixtures/hisagi-oracle.lisp` loads
+`build/simgate/duel.fas` (prelude.lisp's SG-INIT), runs six cases through HISAGI-DEBUG, AWAKEN!, RESET-ROUND and SIM-STEP-LEAN, and prints
+every HSS slot and HS-HASH's string; the port prints the same 13 lines. What the Lisp keeps across a change is DIVERGENCES §1's new row.
+The same fixture plays 首掛 (HS-KUBIKAKE-CINE) from 83000's scene and prints both actors' x y z yaw after each frame with a step event;
+`kubikake_cine_step_events` prints the same 26 lines. Every other cinematic of his is played in the 47 rows (`cine HS-…` lines in the
+traces: AWAKEN 26, KARE 33, KARI 6, RAIDEN 5, KOSA 12, KUSARI-AME 22, KAGI-GARI 27, KOSHU 3), so their step events are keyed by H / B.
+
+### 4.4 Deviations
+
+- **HISAGI-ACC-LINE is not ported.** It prints the gate's PACE counters (`*pacing*`), which no port keeps (gate.rs: the gate's log
+  rows, the cups and Ichigo's lines are not ported either); no key file holds a `duel hisagi seed` line, so nothing can check it.
+  PACE stays `// pace:` comments.
+- Debug 74904 (Ichigo's) is ported: trial-sp-costs needs it to be OK whole.
+- The new Bankai checks were written after the port (the traces drove it: the first run of his 25 rows after the hooks and cinematics
+  were in gave 19 OK, 5 stopping at TIME-UP's `bind-resolve!` (cvc-kh-s3, cvc-ih-s2, cvc-hi-s3, cvctag-hi, cvctag-ih: time-ups) and
+  trial-sp-costs at 74904); the RED is the test file against the base tree (`bankai` module missing: it does not compile).
+
+## 5. Hisagi's CPU (Task 5)
+
+### 5.1 What is ported
+
+- **The five styles a strategy names** (`cpu/hisagi_range.rs`, `hisagi_ih.rs`, `hisagi_hk.rs`, `hisagi_own.rs`; `style::resolve`):
+  HISAGI-RANGE-STYLE, HISAGI-MERGED-STYLE, HISAGI-IHR1B2A0-STYLE, HISAGI-HK-STYLE and HISAGI-OWN-STYLE.
+  - Their state in `StyleState` with the recorder's encodings: HRS, HMS, HKS (`:include` HMS), HBS (`:include` HKS) and IHX, with
+    nested `#HRS{…}` / `#KKS{…}` or NIL.
+  - The `-p` predicates accept subtypes (`hms()` / `hks()`), each top-level style keeps the Lisp's own fresh rule, and an inner style
+    (merged → range / KEN-KI, IHX → range, HK → merged, OWN → HK) runs on its sub-struct, never through `take_style`, so a :KEEP-STATE
+    entry is never overwritten.
+  - HISAGI-IHR1B2A1-STYLE is not ported: no strategy names it.
+- **The :command hook seen by the CPU** (M2_NOTES §12's carry): `core_ai::cpu_q_move(m, e)` at the Lisp's with-E sites, CAI-NEUTRAL's
+  finish, STRAT-FEATS (both sides), MC-SIDE-SETUP (both sides) and the styles. KEN-KI-STYLE's reads keep no E, as the Lisp's.
+- **CAI-DSWITCH's arms** (the strategies' :DSWITCH / :DSWITCH-MAP, HR-GAP's switch, HMS-SHIKAI-SWITCH) on M2's CAI-DSWITCH.
+- **Debug 83800-83810** (HISAGI-RANGE-SCENE) in `hisagi_range.rs`, dispatched from `hisagi/debug.rs`, on Task 4's HS-AWAKEN-NOW!.
+- **44 style knobs** typed from tuning.json.
+- **A Lisp bug ported as a bug** (DIVERGENCES §1): MC-NEUTRAL's SECOND is ECL's LOOP MAXIMIZE of nothing, 0, so a tied search defers
+  under `*mc-sure*` (`mcts::mc_defer_p`). Proven in the frozen image at cvc-hh-s2 tick 5447 (all ten estimates -0.066); M2's reading
+  diverged there, at cvc-hh-s3 9095 and at cvc-hh-s1-hard 3366.
+
+### 5.2 The gate (Step 4, on the merge with Task 4)
+
+| check | result |
+|---|---|
+| `replay-gate.sh --live` (20 + Hisagi's 28: 15 cvc, 5 cvctag-h, 5 HARD + HK EASY, vs-hisagi / vs-cpu-hisagi `--inject-side 0`) | 48 OK |
+| `--live --snap` | 48 OK |
+| `--wasm --live` | 48 OK |
+| `replay-gate.sh` (the default 47) | 47 OK |
+| `duel-tools cvc --check $ORACLE/cvc-tag.txt` | 88 lines equal |
+| `duel-tools cvc --pairs kh,hk,hi,ih,hh --check $ORACLE/cvc-tag-h.txt` (debug 2102, then 2012 / 2041 / 2018 / 2002 / 2004) | 193 lines equal |
+| `live_allocs_hisagi`: the 20 Hisagi cvc rows, both CPUs on | 0 allocations in every battle step (15,480-25,320 steps a row) |
+
+### 5.3 The HARD paths reached (R7's table against the Rust run)
+
+Counted in the Rust run itself (each row's commands run live, a counter at every brain step: a plan is `mc_plan[5k]` 0 → 1, a
+deferral a change of `mc_next[k]`; `Search.mc_stats`' jobs and rollouts), against §1.5's table counted off the key:
+
+| trace | plans P1 / P2 | jobs (`mc_stats[0]`) | rollouts | deferrals P1 / P2 | §1.5 (plans, jobs, deferrals) |
+|---|---|---|---|---|---|
+| cvc-hk-s1-hard | 0 / 0 | 0 | 0 | 0 / 0 | 0, 0, 0 |
+| cvc-kh-s1-hard | 0 / 0 | 0 | 0 | 0 / 0 | 0, 0, 0 |
+| cvc-hi-s1-hard | 6 / 0 | 6 | 12 | 11 / 0 | 6 / 0, 6 / 0, 11 / 0 |
+| cvc-ih-s1-hard | 0 / 5 | 5 | 10 | 0 / 19 | 0 / 5, 0 / 5, 0 / 19 |
+| cvc-hh-s1-hard | 0 / 1 | 1 | 2 | 199 / 218 | 0 / 1, 0 / 1, 199 / 218 |
+| cvc-hk-s1-easy | 0 / 0 | 0 | 0 | 0 / 0 | 0, 0, 0 |
+
+Equal on every row. So the HARD decoupled-UCT search (each plan and each deferral follows one: 6 + 11, 5 + 19, 1 + 417), the
+`*mc-sure*` deferral (with the LOOP MAXIMIZE tie) and the HARD full-sim jobs are keyed by the live gate's A lines.
+`duct_search_matches_the_lisp` and `hard_defers_on_a_thin_margin` stay as host tests besides.
+
+### 5.4 Deviations
+
+- `hard_defers_on_a_thin_margin`'s expectation reads SECOND as `mc_defer_p` does; `mc_sure_reads_loop_maximize_zero` is new.
+- `snap_rollout_keeps_unported` (duel-tools) now cuts on the masher (`masher-step`, M5); its Hisagi stop is ported.
+- `live_first_step_matches_the_key` also checks cvc-hk-s1, cvc-kh-s1 and cvc-hh-s1 by their brain fields (the judgement dump holds
+  M2's 15 rows: their 30 cue checks are counted).
+
+## 6. The look hook table, his body and his HUD bits (Task 6)
+
+### 6.1 The look registry (M4a-R4)
+
+`rs/duel-look/src/kits.rs`:
+- **`LOOKS: &[(&str, Look)]`** is the one place a look symbol is bound to a function. `Look` has one variant per hook point (`Draw`,
+  `Pose`, `HitFx`, `ArmoredFx`, `Planted`, `VictimLook`, `BodyAlpha`, `Charge`, `Deck`, `HudTag`, `MeterLabel`) plus `Aura`.
+- **`LookHooks`** holds the eleven `Option<fn>` fields, the kit's `:aura` function, and an `unported` bitmask:
+  - `None` with the bit clear is KIT-HOOK's NIL;
+  - `None` with the bit set is a Hisagi / Yamamoto look not ported yet, and its site keeps its old `look_unported` text;
+  - any other unresolved symbol fails the load. A kit's upper-case `:aura` is checked the same way; a lower-case one is VFX-AURA's
+    own kind.
+- **`LookTable`** is `[[LookHooks; NF]; NC]` by (Character, Form), the sim `KitTable`'s twin. It is resolved once in
+  `LookTable::new`; `of(m, e)` / `get(KitId)` index it. No look site reads `kit.hooks` per frame, and DRAW-AURA's crossfade carries
+  the resolved function (`fx::Aura`), not a string to look up.
+- **The brief named `look_hooks(kit) -> &'static LookHooks`.** A `&'static` from a `&Kit` needs either a global cache or a per-frame
+  resolve, so the table is held by `FighterLooks` and `Web` instead (Task 6 review: accepted).
+- **The kits' knobs and per-side state** are `KitKnobs` / `KitState`. Kit cinematics' looks go through `cine_at` / `cine_during`.
+- **`tests/kits.rs` `no_kit_arm_in_generic_looks`** fails if any of the five generic look modules (`draw/fighter.rs`, `hud/webhud.rs`,
+  `canvas.rs`, `fx/feedback.rs`, `cine/mod.rs`) contains:
+  - a `"KEN-`, `"ICHIGO-`, `"HS-`, `"HISAGI-`, `"YAMA-` or `"YAMAMOTO-` literal;
+  - a `CineName::` kit arm;
+  - a `.hooks.` read;
+  - a kit module path.
+
+### 6.2 His bodies and weapons
+
+`mesh::PORTED` is `[("kenpachi", []), ("ichigo", []), ("hisagi", ["hs-orb"])]`. It selects:
+- the bodies (`hisagi`, `hisagi-bankai`);
+- the kits' weapons (`kazeshini`) and `:intro-weapon` props (`hs-sealed`);
+- the weapons a character's own look draws that no kit names (`hs-orb`).
+
+No mesh builder was needed. `meshes_match_key` over the 95 scenes:
+- 453 ids in scope, 363 drawn;
+- his 85 meshes all drawn; 477,900 floats, 1,216 not bit-equal, worst 1.84e-16 (near-zero long-float `pi` noise, M3A_NOTES §3).
+
+The test reads each scene's ids through its `.log`'s `draw mesh` lines. It fails naming any scene whose image numbers the meshes
+unlike meshes.json; Task 1's first strips scenes did, before they were re-recorded.
+
+`art_lisp_reach_matches_the_art` covers his three forms:
+- `*hs-strike-reach*` both ways and `*hs-grip*`, both read from tuning.json;
+- 84 links.
+
+`fk_matches_key` already covered his 139 `hs-*` clips.
+
+### 6.3 His HUD bits
+
+`rs/duel-look/src/hud/hisagi.rs`:
+- HS-HUD-TAG and HS-BK-HUD-TAG (`HudTag`);
+- HS-HUD-LABEL (`MeterLabel`);
+- HS-DECK (`Deck`: the dot above the thumb, lit with the sickle in hand).
+
+All read `Match.hss` without writing; a fighter without HSS reads the defaults. The Bankai's seals 散 / 聚 and 鎌 / 絞 need no code:
+`hud/data.rs` `seals` picks `*lhud-fighters*`' "FUSHI NO KOJO RANGED" / "... BIND" rows by the plate form plus the tag (RANGED /
+BIND, its " KIN" stripped). Debug 2325 (the deck scenes' setup: Ichigo vs Kenpachi 3.5 m, P1's flash step full, `*one-hand*`) is
+ported in `duel-sim/src/debug.rs` `deck_scene`; 2322-2324 stay unported.
+- **`hud::hisagi::tests::tags_and_deck_follow_his_state`** checks every tag on each sickle state, mode and unlock, and the dot's place
+  and colour.
+- **The draw key**, with `--arrays hb,hk`. Every Hisagi frame stops at M3b-R1's gate in `draw_fighter` ("a Yamamoto / Hisagi fighter's
+  look"), so the comparison ran with a local, uncommitted patch to `duel-tools draw` that ignores the look's `look_unported` (the sim's
+  still stops):
+  - `hud-hs` frames 0-535: `draw OK hud-hs 108 [hb,hk]`, `--exact`, 0 allocations. These are the Shikai's plate, tag 風死 · IN HAND,
+    the seals 投 / 刈 / 雷 and the review states 2440-2446.
+  - `deck-83000`: `draw OK deck-83000 120`, `--exact`, 0 allocations (the sickle dot).
+  - A mutation proves both checks: the tag as OUT gives hud-hs frame 0 hb[1440] 399.848 against 391.848; the dot's blue at 0.8 gives
+    deck-83000 frame 5 hb[4992].
+  - **These wait for Task 4's sim:** `hud-hs` from frame 540 (debug 83010 / 83012, the Bankai's and the bind's tags and seals), and
+    `deck-83010` (debug 83010) whole.
+  - **They wait for the gate's lift (Task 7) to run without the patch:** all three.
+
+### 6.4 The startup heap (M4a-R2)
+
+`tools/port/build-web.sh duel-app DIST release`, then the wall-clock `startup:` line of page-smoke row 1. All figures are the wasm
+memory.
+
+| tree | startup |
+|---|---|
+| main 6210c335 (§1.1) | 106.7 MB |
+| 780fb25e (Tasks 2, 3, 6 Steps 1-3 merged) | 109.2 MB |
+| b34857c3 (Task 6b) | 109.3 MB (three runs: 109.3, 109.4, 109.3) |
+| b34857c3 with `PORTED` without hisagi (diagnostic build) | 106.6 MB (two runs) |
+
+- **What grew:** the whole +2.6 MB is his 85 meshes, built at startup (Step 2). Task 6b's HUD bits add about 0.1 MB.
+- **The gate:** the measurement came in under page-smoke's old 110 MB, 0.7 MB to spare. Its row 1 failed once at a load average of 40
+  and passed alone.
+- **The lead's ruling (M4a-R2, 109.3 + 4):** the growth is needed (his meshes), so page-smoke's limit is now 113.3 MB, passed as
+  `--max-heap` to every `tools/run.mjs` run in `tools/port/page-smoke.sh`. It may never go above 128.0. run.mjs's own default stays
+  110, the frozen page's.
+- **page-smoke on b34857c3:** 13/13, then 12/13 at load 40 (row 1), then row 1 alone PASS.
