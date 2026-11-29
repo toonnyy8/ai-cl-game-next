@@ -412,7 +412,9 @@ memory.
 | b34857c3 with `PORTED` without hisagi (diagnostic build) | 106.6 MB (two runs) |
 
 - **What grew:** the whole +2.6 MB is his 85 meshes, built at startup (Step 2). Task 6b's HUD bits add about 0.1 MB.
-- **The gate:** page-smoke stays under its 110 MB with 0.7 MB to spare. Its row 1 failed once at a load average of 40 and passed
-  alone. Per M4a-R2 the limit was not raised. Tasks 7 to 9's tables will likely cross it: the lead's ruling (the measured value +
-  4 MB, never above 128.0) applies then.
+- **The gate:** the measurement came in under page-smoke's old 110 MB, 0.7 MB to spare. Its row 1 failed once at a load average of 40
+  and passed alone.
+- **The lead's ruling (M4a-R2, 109.3 + 4):** the growth is needed (his meshes), so page-smoke's limit is now 113.3 MB, passed as
+  `--max-heap` to every `tools/run.mjs` run in `tools/port/page-smoke.sh`. It may never go above 128.0. run.mjs's own default stays
+  110, the frozen page's.
 - **page-smoke on b34857c3:** 13/13, then 12/13 at load 40 (row 1), then row 1 alone PASS.
