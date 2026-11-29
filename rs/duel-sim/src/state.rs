@@ -130,8 +130,6 @@ pub struct Match {
     pub difficulty: crate::components::Difficulty,
     /// `*gate-difficulty*` (debug 81020+i: 0 EASY, 1 NORMAL, 2 HARD): START-CVC's difficulty.
     pub gate_difficulty: crate::components::Difficulty,
-    /// Not a Lisp special: the systems a replay runs as guarded stubs (flow.rs, docs/bevy/M1_NOTES.md §3); empty = off.
-    pub stubs: Vec<String>,
     /// rollout.lisp `*in-rollout*` (WITH-ROLLOUT's binding: only a rollout's scratch match holds T; the live one is never touched by
     /// a rollout, so the binding's undo is free).
     pub in_rollout: bool,
@@ -246,7 +244,7 @@ match_clone!(
     ents, transform, motion, fighter, gauges, pilot, hazard, ics, hss, yss, p1, p2, rng, time, match_tick, flow, timer, winner, slow_acc, cine,
     cine_placed, log_on, log, skip_cines, cine_hold, turbo, cine_placed_e, cine_serial, frame_n, ft, paused, mode, picks, match_seed, cmds, gate,
     gate_results, gate_busy, gate_seed0, gate_seeds, knobs, data, kits, mirror_rim, pending, kikons, soul_breaks, hz_keep, hz_dead, iccs,
-    pacing_log, unported, rulings, hs_trace, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, stubs, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
+    pacing_log, unported, rulings, hs_trace, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
     view_behind, settings, fq_end, looks, scr, binds, thumb,
 );
 
@@ -322,7 +320,6 @@ impl Match {
             hs_trace: false,
             hs_stills: Default::default(),
             hs_cine_k: 0,
-            stubs: Vec::new(),
             mc_plan: [0; 10],
             mc_next: [0; 2],
             difficulty: crate::components::Difficulty::Normal,

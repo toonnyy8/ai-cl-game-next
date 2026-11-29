@@ -131,9 +131,26 @@ pub fn reach_copy<'d>(d: &'d Data, k: &Knobs, name: &str, lv: i64) -> Option<&'d
     if !k.ya_reach_moves.has(name) || !(1..=2).contains(&lv) {
         return None;
     }
+    copy_of(d, "var/ya-reach-copies/", name, lv)
+}
+
+/// `(svref *ya-garb-copies* (1- lv))` — NS1c under 西's garb level LV (1 / 2): its copy (`var/ya-garb-copies/ya-e-n1c#<LV-1>`), or None.
+pub fn garb_copy(d: &Data, lv: i64) -> Option<&Move> {
+    if !(1..=2).contains(&lv) {
+        return None;
+    }
+    copy_of(d, "var/ya-garb-copies/", "ya-e-n1c", lv)
+}
+
+/// Is X the copy `<TABLE>NAME#<LV-1>`? (No allocation; YAMA-REACH-SWAP's per-step test before it looks one up.)
+pub fn copy_p(x: &Move, table: &str, name: &str, lv: i64) -> bool {
     let tag = if lv == 1 { "#0" } else { "#1" };
-    // ponytail: a scan of the moves per call (no allocation); index the copies if a hot path reads it
-    d.moves.iter().find(|m| m.id.strip_prefix("var/ya-reach-copies/").and_then(|r| r.strip_prefix(name)) == Some(tag))
+    x.id.strip_prefix(table).and_then(|r| r.strip_prefix(name)) == Some(tag)
+}
+
+fn copy_of<'d>(d: &'d Data, table: &str, name: &str, lv: i64) -> Option<&'d Move> {
+    // ponytail: a scan of the moves (no allocation); YAMA-REACH-SWAP calls it only when the move in play is not the copy yet (once a move)
+    d.moves.iter().find(|m| copy_p(m, table, name, lv))
 }
 
 /// port: YA-GARB-X — the damage x of 西's garb level GARB (0 / 1 / 2).
