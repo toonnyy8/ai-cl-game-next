@@ -1,127 +1,119 @@
-//! The keyboard as the pilots' device (M3a Task 10): duel/lisp/control.lisp's default bindings (`*p1-default-bindings*`,
-//! `*p2-default-bindings*`: their `:key` inputs) read by engine/lisp/input.lisp VPAD-READ!, and HASH-LOG's console line at the step's end.
-//! The pad and touch inputs of the same bindings, and CONTROLS' rebinding, are M3b's.
+//! The page's devices: Bevy's key state turned into SDL scancodes (`scancode`: the physical keys, as SDL3's emscripten backend reads
+//! `KeyboardEvent.code`) and its touches turned into SDL's finger events (`touch`), both into `duel_look::touch::TouchDeck` (the keyboard
+//! `Keys` plus the one-hand thumb deck), which the screens (`ScreenInput`) and the human pilots' vpads (`PilotInput`, CONTROLS' live
+//! bindings and the deck's buttons) read; and HASH-LOG's console line at the step's end. The pads (`TouchDeck.pads`) and the page's
+//! values (coarse pointer, back gesture, insets, reduced motion: `TouchDeck.page`) come through the bridge (bridge.rs, `Game::frame`).
 //!
-//! The page copies Bevy's key state in once per update (`set`); the sim reads it from inside its steps (PILOT-SYSTEM's reader), so
-//! every step of one update sees the same keys, as every step of one frame does in the Lisp (SDL's state is pumped once a frame).
+//! The page hands Bevy's key presses and releases in as events (`Game::key`), applied before the frame; the sim reads it from inside its steps (PILOT-SYSTEM's reader),
+//! so every step of one update sees the same keys, as every step of one frame does in the Lisp (SDL's state is pumped once a frame).
 //! A rollout reads them again (`rollout_read`): the human's keys are still down while the CPU searches (DIVERGENCES §1's leak, kept).
+use bevy::input::keyboard::KeyCode;
+use duel_data::Data;
+use duel_look::touch::{normalized, Phase, TouchDeck};
 use duel_sim::cpu::Search;
 use duel_sim::flow::PilotInput;
-use duel_sim::state::{Match, Mode};
-use duel_sim::vpad::Vpad;
+use duel_sim::screens::ScreenInput;
+use duel_sim::state::Match;
 
-/// The keys the page reads, as bits of `Keyboard.held` / `pressed` (the engine's key keywords in the comments).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[repr(u8)]
-pub enum Key {
-    /// :w :s :a :d
-    W,
-    S,
-    A,
-    D,
-    /// :j (P1 quick; also CONFIRM-P)
-    J,
-    /// :space
-    Space,
-    /// :lshift
-    LShift,
-    /// :p
-    P,
-    /// :up :down :left :right
-    Up,
-    Down,
-    Left,
-    Right,
-    /// :kp-1 (P2 quick; also CONFIRM-P) :kp-0 :kp-enter (P2 mod; also CONFIRM-P) :kp-plus
-    Kp1,
-    Kp0,
-    KpEnter,
-    KpPlus,
-    /// :return (CONFIRM-P), :escape (PAUSE-P)
-    Return,
-    Escape,
-}
-
-impl Key {
-    pub const fn bit(self) -> u32 {
-        1 << self as u8
-    }
-}
-
-/// A side's bindings: per vpad action (`*vpad-actions*`) its key, and the stick's (up down left right).
-struct Bindings {
-    actions: [(&'static str, Key); 4],
-    dirs: [Key; 4],
-}
-
-/// port: duel/lisp/control.lisp `*p1-default-bindings*` / `*p2-default-bindings*`, their `:key` inputs (:flash :sig :guard :breaker
-/// :kikon are bound to nothing).
-const BINDINGS: [Bindings; 2] = [
-    Bindings { actions: [("quick", Key::J), ("step", Key::Space), ("mod", Key::LShift), ("awaken", Key::P)], dirs: [Key::W, Key::S, Key::A, Key::D] },
-    Bindings { actions: [("quick", Key::Kp1), ("step", Key::Kp0), ("mod", Key::KpEnter), ("awaken", Key::KpPlus)], dirs: [Key::Up, Key::Down, Key::Left, Key::Right] },
-];
-
-/// flow.lisp CONFIRM-P's keys (:return :j :kp-1 :kp-enter) and PAUSE-P's (:escape).
-pub const CONFIRM: u32 = Key::Return.bit() | Key::J.bit() | Key::Kp1.bit() | Key::KpEnter.bit();
-pub const PAUSE: u32 = Key::Escape.bit();
-
-#[derive(Default)]
 pub struct Keyboard {
-    /// The keys down now (KEY-DOWN), one bit per `Key`.
-    pub held: u32,
-    /// The keys that went down since the screens last read them (KEY-PRESSED), taken by `take_pressed`.
-    pub pressed: u32,
+    /// The keys and the thumb deck.
+    pub deck: TouchDeck,
     /// HASH-LOG's 600-tick state hash line into `Match.log` (the page's `?log`: the line allocates).
     pub hash_log: bool,
 }
 
 impl Keyboard {
-    /// The page's key state this update: HELD down now, PRESSED gone down since the last update (both `Key` bits).
-    pub fn set(&mut self, held: u32, pressed: u32) {
-        self.held = held;
-        self.pressed |= pressed;
+    pub fn new(d: &'static Data) -> Keyboard {
+        Keyboard { deck: TouchDeck::new(d), hash_log: false }
     }
 
-    /// The presses since the last call (the screens read them once a frame; the frames after it in one update see none).
-    pub fn take_pressed(&mut self) -> u32 {
-        std::mem::take(&mut self.pressed)
-    }
-
-    fn down(&self, k: Key) -> bool {
-        self.held & k.bit() != 0
-    }
-
-    /// port: VPAD-READ! of SIDE's bindings on VP: every action in the vpad's order (`:mod` first, so a press with the modifier in the
-    /// same step is modified), then the stick from the direction keys (VPAD-STICK!: clamped; no analog stick, so AX AY are 0).
-    pub fn read_vpad(&self, vp: &mut Vpad, side: usize) {
-        let b = &BINDINGS[side];
-        for i in 0..vp.actions.len() {
-            let a = vp.actions[i].as_str();
-            let down = b.actions.iter().any(|&(name, k)| name == a && self.down(k));
-            vp.set(i, down);
-        }
-        let dir = |plus: Key, minus: Key| (if self.down(plus) { 1.0f32 } else { 0.0 }) - (if self.down(minus) { 1.0 } else { 0.0 });
-        let [up, dn, l, r] = b.dirs;
-        vp.stick(0.0 + dir(r, l), 0.0 + dir(up, dn));
+    /// A touch pointer event of finger ID at CSS (X Y) in a CSS_W x CSS_H window, stamped NS on the page clock (`Game::touch`: since
+    /// its origin, as platform.c's `ts - pf_t0`): SDL's finger events (normalized over the client size) into the deck's queue for the
+    /// next frame.
+    pub fn touch(&mut self, id: u64, ph: Phase, x: f32, y: f32, css: (f64, f64), ns: u64) {
+        self.deck.fingers.pointer(id, ph, normalized(x, css.0), normalized(y, css.1), ns);
     }
 }
 
-/// Is SIDE a human (a vpad with a reader)? port: START-MATCH's SPAWN-PAIR `:cpu1 (eq *mode* :cpu-cpu) :cpu2 (not (eq *mode*
-/// :vs-player))`; the reader is P1-READER / P2-READER only for a human. (Not the fighter's brain: the stepping CPU's brain is out of
-/// its fighter while it thinks, and its own VPAD-BEGIN-STEP! calls `read` with no reader in the Lisp.)
-fn human(m: &Match, side: usize) -> bool {
-    if side == 0 { m.mode != Mode::CpuCpu } else { m.mode == Mode::VsPlayer }
+/// Did the window lose the player this update? Bevy's `WindowFocused` (FOCUSED: each message's `focused`) and `WindowOccluded`
+/// (OCCLUDED: each message's `occluded`, winit's `visibilitychange`): platform.c treats FOCUS_LOST, WINDOW_HIDDEN and WINDOW_MINIMIZED
+/// alike (platform.c:117-118).
+pub fn window_lost(focused: impl IntoIterator<Item = bool>, occluded: impl IntoIterator<Item = bool>) -> bool {
+    let hidden = occluded.into_iter().fold(false, |a, o| a | o); // (every message read)
+    focused.into_iter().fold(false, |a, f| a | !f) | hidden
+}
+
+/// The SDL scancode of a physical key (SDL_scancode.h: the USB HID usage ids, what the draw key's `key_map` lists); None for a key the
+/// game never names.
+pub fn scancode(k: KeyCode) -> Option<u16> {
+    use KeyCode::*;
+    const LETTERS: [KeyCode; 26] = [KeyA, KeyB, KeyC, KeyD, KeyE, KeyF, KeyG, KeyH, KeyI, KeyJ, KeyK, KeyL, KeyM, KeyN, KeyO, KeyP, KeyQ, KeyR,
+        KeyS, KeyT, KeyU, KeyV, KeyW, KeyX, KeyY, KeyZ];
+    const DIGITS: [KeyCode; 10] = [Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9, Digit0];
+    const FKEYS: [KeyCode; 12] = [F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12];
+    const PAD: [KeyCode; 10] = [Numpad1, Numpad2, Numpad3, Numpad4, Numpad5, Numpad6, Numpad7, Numpad8, Numpad9, Numpad0];
+    if let Some(i) = LETTERS.iter().position(|&x| x == k) {
+        return Some(4 + i as u16);
+    }
+    if let Some(i) = DIGITS.iter().position(|&x| x == k) {
+        return Some(30 + i as u16);
+    }
+    if let Some(i) = FKEYS.iter().position(|&x| x == k) {
+        return Some(58 + i as u16);
+    }
+    if let Some(i) = PAD.iter().position(|&x| x == k) {
+        return Some(89 + i as u16);
+    }
+    Some(match k {
+        Enter => 40,
+        Escape => 41,
+        Backspace => 42,
+        Tab => 43,
+        Space => 44,
+        Minus => 45,
+        Equal => 46,
+        BracketLeft => 47,
+        BracketRight => 48,
+        Backslash => 49,
+        Semicolon => 51,
+        Quote => 52,
+        Backquote => 53,
+        Comma => 54,
+        Period => 55,
+        Slash => 56,
+        CapsLock => 57,
+        Insert => 73,
+        Home => 74,
+        PageUp => 75,
+        Delete => 76,
+        End => 77,
+        PageDown => 78,
+        ArrowRight => 79,
+        ArrowLeft => 80,
+        ArrowDown => 81,
+        ArrowUp => 82,
+        NumpadDivide => 84,
+        NumpadMultiply => 85,
+        NumpadSubtract => 86,
+        NumpadAdd => 87,
+        NumpadEnter => 88,
+        NumpadDecimal => 99,
+        ControlLeft => 224,
+        ShiftLeft => 225,
+        AltLeft => 226,
+        ControlRight => 228,
+        ShiftRight => 229,
+        AltRight => 230,
+        _ => return None,
+    })
 }
 
 impl PilotInput for Keyboard {
+    fn poll(&mut self, m: &mut Match) {
+        self.deck.poll(m);
+    }
     fn read(&mut self, m: &mut Match, side: usize) {
-        if !human(m, side) {
-            return;
-        }
-        let e = if side == 0 { m.p1 } else { m.p2 };
-        if let Some(p) = m.pilot.get_mut(e) {
-            self.read_vpad(&mut p.vpad, side);
-        }
+        self.deck.read(m, side);
     }
 
     /// port: HASH-LOG's state hash line (gate.lisp: every 600 battle ticks, a LOG-MSG), when the page asks for it.
@@ -132,9 +124,35 @@ impl PilotInput for Keyboard {
         }
     }
 
-    /// A rollout's read: the same keys again (the Lisp reader reads the same SDL state inside the frame), never a new press of its own.
     fn rollout_read(&mut self, m: &mut Match, side: usize) {
-        self.read(m, side);
+        self.deck.rollout_read(m, side);
+    }
+}
+
+impl ScreenInput for Keyboard {
+    fn key_pressed(&self, sc: u16) -> bool {
+        self.deck.key_pressed(sc)
+    }
+    fn pad_pressed(&self, b: u8, i: usize) -> bool {
+        self.deck.pad_pressed(b, i)
+    }
+    fn back_press(&self) -> bool {
+        self.deck.back_press()
+    }
+    fn tap(&self) -> bool {
+        self.deck.tap()
+    }
+    fn focus_lost(&self) -> bool {
+        self.deck.focus_lost()
+    }
+    fn touch_pause(&self) -> bool {
+        self.deck.touch_pause()
+    }
+    fn portrait(&self) -> bool {
+        self.deck.portrait()
+    }
+    fn now_ms(&self) -> f64 {
+        self.deck.now_ms()
     }
 }
 
@@ -143,23 +161,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn vpad_read_as_the_lisp() {
-        let d = duel_data::Data::embedded();
-        let m = Match::new(Box::leak(Box::new(d)));
-        let mut vp = Vpad::duel(m.data, &m.knobs).unwrap();
-        let kb = Keyboard { held: Key::J.bit() | Key::LShift.bit() | Key::D.bit() | Key::W.bit(), ..Default::default() };
-        vp.begin_step();
-        kb.read_vpad(&mut vp, 0);
-        let (q, md) = (vp.index("quick").unwrap(), vp.index("mod").unwrap());
-        assert!(vp.down(q) && vp.down(md) && vp.modded_p(q), "J with Shift in the same step is modified (:mod read first)");
-        assert_eq!((vp.sx, vp.sy), (std::f32::consts::FRAC_1_SQRT_2, std::f32::consts::FRAC_1_SQRT_2));
-        // P2's keys move nothing on P1's vpad
-        let kb2 = Keyboard { held: Key::Kp1.bit() | Key::Left.bit(), ..Default::default() };
-        vp.begin_step();
-        kb2.read_vpad(&mut vp, 0);
-        assert!(!vp.down(q) && (vp.sx, vp.sy) == (0.0, 0.0));
-        vp.begin_step();
-        kb2.read_vpad(&mut vp, 1);
-        assert!(vp.down(q) && (vp.sx, vp.sy) == (-1.0, 0.0));
+    fn scancodes_are_the_draw_keys() {
+        for (k, sc) in [(KeyCode::KeyA, 4), (KeyCode::KeyK, 14), (KeyCode::Digit0, 39), (KeyCode::Enter, 40), (KeyCode::Space, 44),
+            (KeyCode::ArrowUp, 82), (KeyCode::Numpad1, 89), (KeyCode::Numpad0, 98), (KeyCode::NumpadEnter, 88), (KeyCode::ShiftLeft, 225),
+            (KeyCode::F12, 69)]
+        {
+            assert_eq!(scancode(k), Some(sc), "{k:?}");
+        }
     }
 }

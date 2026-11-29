@@ -1,6 +1,6 @@
 //! Concern 1 of Task 9 (M3A_NOTES §9): the page's frames match the frozen page's under run.mjs `--fixed-dt 16.666667`. The looks
 //! gate's cvc-ik script (tests/style-gates.py: debug 2005 at virtual 4.0 s, then turbo windows of debug 2102) replayed through the
-//! driver with the page clock (`Game::rdt_of`, vt += 16.666667 ms a frame, one frame a browser frame after `?stills`' title catch-up). The frozen
+//! driver with the page clock (`Game::rdt_of`, vt += 16.666667 ms a frame, one frame a browser frame after `?stills`' title catch-up: the browser's frames but the first, the frozen page's startup). The frozen
 //! page, shot at frames 452 / 453 / 454 (w2-0's window right after a turbo window), shows the negative impact frame at 452 only; with
 //! the stub's `raw_dt` the port drew it at 453 / 454 (the fx clock one frame off, so the Burst ring's beat fired a frame late).
 use duel_app::game::Game;
@@ -20,7 +20,8 @@ fn impact_after_turbo_on_the_frozen_pages_frame() {
     let (mut vt, mut grade) = (0.0f64, Vec::new());
     for frame in 1..=454i64 {
         vt += dt;
-        // (the renderer is ready after ~15 browser frames: frame 15's update runs the 15 title frames since the clock started)
+        // (the renderer is ready after ~15 browser frames: frame 15's update runs the 14 title frames the frozen page ran by then, the
+        // first at 16 ms: its startup takes the clock's first browser frame)
         if frame < 15 {
             continue;
         }

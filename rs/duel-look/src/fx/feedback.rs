@@ -28,10 +28,12 @@ impl<'d> Scene<'d> {
     /// port: feedback.lisp SFX-ON — KEY at E's chest (pos + 1 m).
     fn sfx_on(&mut self, m: &Match, key: &'static str, e: Entity, gain: f32, pitch: f32) {
         let p = pos_of(m, e);
-        push_sound(&mut self.sounds, SoundReq::At { key, p: [p[0], p[1] + 1.0, p[2]], gain, pitch });
+        self.sfx_at(key, p[0], p[1] + 1.0, p[2], gain, pitch);
     }
+    /// port: audio.lisp SFX-AT — KEY at (X Y Z), heard from the camera as it stands now (the last drawing's).
     fn sfx_at(&mut self, key: &'static str, x: f32, y: f32, z: f32, gain: f32, pitch: f32) {
-        push_sound(&mut self.sounds, SoundReq::At { key, p: [x, y, z], gain, pitch });
+        let ear = crate::audio::play::ear(self.draw.camera.pos, self.draw.camera.forward);
+        push_sound(&mut self.sounds, SoundReq::At { key, p: [x, y, z], ear, gain, pitch });
     }
     fn play(&mut self, key: &'static str, gain: f32) {
         push_sound(&mut self.sounds, SoundReq::Play { key, gain, pitch: 1.0 });
@@ -213,8 +215,13 @@ impl<'d> Scene<'d> {
                 impact_frame(&mut self.draw, "negative", 1.0);
                 self.announce("PARRY", None, [1.0, 0.55, 0.2, 1.0], 0.7, true, None);
             }
-            Event::Refused { e, .. } => self.sfx_on(m, "clang", e, 0.35, 1.6), // M3b: WEBHUD-REFUSED!
-            Event::SpBreak { .. } => {}                                          // M3b: WEBHUD-BREAK!
+            Event::Refused { e, cmd } => {
+                self.sfx_on(m, "clang", e, 0.35, 1.6);
+                if cmd == duel_sim::fighter::Cmd::Sp {
+                    self.hud.web.refused(m.fighter.get(e).expect("a fighter").side as usize); // (WEBHUD-REFUSED!: the HUD's cue)
+                }
+            }
+            Event::SpBreak { def, .. } => self.hud.web.brk(m.fighter.get(def).expect("a fighter").side as usize), // (WEBHUD-BREAK!)
             Event::Absorbed { def, x, y, z } => {
                 vfx_hit(&mut self.em(), x, y, z, "guard", 0.0, -1.0);
                 self.sfx_at("cut", x, y, z, 0.7, 1.0);
@@ -421,6 +428,7 @@ impl<'d> Scene<'d> {
 
 /// port: ken-art.lisp VFX-KEN-BK-BURST — CHIGIRI: 28 white and BLOOD shards round (x z), a white ring; else (TATE-GOTO) 12 and a
 /// DUST ring; a light.
+#[allow(clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
 pub fn vfx_ken_bk_burst(c: &mut Em, x: f32, z: f32, chigiri: bool) {
     let n = if chigiri { 28 } else { 12 };
     for i in 0..n {
@@ -440,6 +448,7 @@ pub fn vfx_ken_bk_burst(c: &mut Em, x: f32, z: f32, chigiri: bool) {
 }
 
 /// port: ken-art.lisp VFX-KEN-TATEGOTO-CUT — the heavy white hit, the INK gash stood up from the floor, 14 shards, a light.
+#[allow(clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
 pub fn vfx_ken_tategoto_cut(c: &mut Em, x: f32, z: f32) {
     vfx_hit(c, x, 1.2, z, "heavy", 0.0, -1.0);
     stamp(c, Kind::Gash, x, 0.2, z, 0.0, 1.0, 0.0, 5.5, 0.0);

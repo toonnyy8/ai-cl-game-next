@@ -10,20 +10,27 @@ pub use crate::render::camera::camera_bundle;
 
 /// Commands from JS between frames: the exported function cannot reach the World, so the driver (main.rs) takes them each update
 /// (`take_debug`) into the Match's command queue.
-static PENDING: Mutex<VecDeque<i32>> = Mutex::new(VecDeque::new());
+static PENDING: Mutex<VecDeque<(i32, f64)>> = Mutex::new(VecDeque::new());
 
-/// The debug commands that arrived since the last call, in order (each logged `debug N`, as M0's drain did).
-pub fn take_debug(mut f: impl FnMut(i32)) {
-    for n in PENDING.lock().unwrap().drain(..) {
+/// The debug commands that arrived since the last call, in order, with their arrival page times (ms; each logged `debug N`, as M0's
+/// drain did).
+pub fn take_debug(mut f: impl FnMut(i32, f64)) {
+    for (n, t) in PENDING.lock().unwrap().drain(..) {
         say(&format!("debug {n}"));
-        f(n);
+        f(n, t);
     }
 }
 
-/// `Module._debug_cmd(n)` (index.html: `window.Module._debug_cmd = n => wasm.debug_cmd(n)`).
+/// `Module._debug_cmd(n)` (index.html: `window.Module._debug_cmd = n => wasm.debug_cmd(n)`), arriving now.
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn debug_cmd(n: i32) {
-    PENDING.lock().unwrap().push_back(n);
+    debug_cmd_at(n, now_ms());
+}
+
+/// A command index.html queued before the wasm was up, with the page time it arrived at (ms).
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn debug_cmd_at(n: i32, t_ms: f64) {
+    PENDING.lock().unwrap().push_back((n, t_ms));
 }
 
 /// Platform log: the browser console on wasm (plain text, no tracing prefix: run.mjs matches line starts), stdout natively.
@@ -93,14 +100,18 @@ pub fn query() -> String {
     }
 }
 
-/// The page's start parameters (M3A_NOTES §10): `?p1=ken&p2=ichigo&cpu=normal` (the defaults: human Kenpachi vs a NORMAL Ichigo, the
-/// cinematics played); `?stills` boots to the title with no match and no dev line (the looks gate's scripts start their own fight
-/// with a debug command: tools/port/stills.py, page-log-check.sh); `?log` prints the combat log and the 600-tick hash lines as the
-/// frozen page does after a debug command (they allocate: a diagnostic).
+/// The page's start parameters (M3A_NOTES §10, ruling M3b-R5): the page boots to the title; `?p1=ken&p2=ichigo&cpu=normal` is a dev
+/// shortcut, a VS CPU match from the title on frame 1 (any of the three; the others default to human Kenpachi vs a NORMAL Ichigo);
+/// `?stills` is the harness's boot (run.mjs `--fixed-dt`: tools/port/stills.py, page-log-check.sh, page-smoke.sh): the title too, but its
+/// first ready update runs the title frames the frozen page ran since the clock started (`Game::refresh`; the lead's ruling, Task 9b
+/// fix round 1: never on the default page, whose first ready frame starts the clock); `?log` prints the combat log and the 600-tick hash lines as the frozen page does after a debug command (they
+/// allocate: a diagnostic).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Params {
     pub start: Option<crate::game::Start>,
     pub log: bool,
+    /// `?stills`: the title catch-up (`Game::title_catch_up`).
+    pub stills: bool,
     /// Values no name matched (`p2=renji`): logged, the default kept.
     pub bad: Vec<String>,
 }
@@ -119,13 +130,17 @@ impl Params {
     pub fn parse(q: &str) -> Params {
         use duel_sim::components::Difficulty;
         let mut st = crate::game::Start::default();
-        let (mut stills, mut log, mut bad) = (false, false, Vec::new());
+        let (mut shortcut, mut log, mut stills, mut bad) = (false, false, false, Vec::new());
         for kv in q.trim_start_matches('?').split('&').filter(|s| !s.is_empty()) {
             let (k, v) = kv.split_once('=').unwrap_or((kv, ""));
             let v = v.to_ascii_lowercase();
             match k {
                 "stills" => stills = true,
                 "log" => log = true,
+                "p1" | "p2" | "cpu" => shortcut = true,
+                _ => {}
+            }
+            match k {
                 "p1" | "p2" => match character(&v) {
                     Some(c) if k == "p1" => st.p1 = c,
                     Some(c) => st.p2 = c,
@@ -138,12 +153,18 @@ impl Params {
                 _ => {}
             }
         }
-        Params { start: (!stills).then_some(st), log, bad }
+        Params { start: shortcut.then_some(st), log, stills, bad }
     }
 }
 
-/// Frames drawn before `startup:` (M0a: the pipelines compile during load).
-const WARM_FRAMES: u32 = 12;
+/// Startup is done: the renderer ready, the sound bank loaded, the first game frame run (`mark_started`, main.rs's driver). The
+/// `startup:` line follows, as main.c's `m_heap_log` once its init steps are done (the last DEFSOUND, then START).
+static STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Startup is done (main.rs, after the first game frame): the next `perf` prints `startup:`.
+pub fn mark_started() {
+    STARTED.store(true, std::sync::atomic::Ordering::Relaxed);
+}
 
 pub struct PagePlugin;
 
@@ -163,7 +184,6 @@ fn no_light_clustering(mut s: ResMut<GlobalClusterSettings>) {
 
 #[derive(Resource, Default)]
 struct Perf {
-    frames: u32,
     started: Option<f64>,
     win_t0: f64,
     win_n: u32,
@@ -172,11 +192,14 @@ struct Perf {
     last: f64,
 }
 
-/// The frozen build's console lines: `startup: heap ..` once after the warm-up, `perf: ..` every 2 s (render.c r_timing's format).
+/// The frozen build's console lines: `startup: heap ..` once startup is done (`mark_started`: the pipelines compiled, the bank
+/// loaded, the first game frame run), `perf: ..` every 2 s (render.c r_timing's format).
 fn perf(mut p: ResMut<Perf>) {
     let now = now_ms();
-    p.frames += 1;
-    if p.frames == WARM_FRAMES {
+    if p.started.is_none() {
+        if !STARTED.load(std::sync::atomic::Ordering::Relaxed) {
+            return;
+        }
         let h = heap_mb();
         say(&format!("startup: heap {h:.1} MB, wasm memory {h:.1} MB"));
         p.started = Some(now);
@@ -198,10 +221,11 @@ fn perf(mut p: ResMut<Perf>) {
         let avg = p.win_sum / p.win_n as f64;
         say(&format!(
             "perf: startup {st:.0} ms | frame {avg:.1} ms avg ({:.1} fps) max {:.1} | render-scale 1.00 pixel-lights 0 | draws 0 tris 0 \
-             | wasm memory {:.1} MB",
+             | wasm memory {:.1} MB | au-frames-mixed {}",
             1000.0 / avg,
             p.win_max,
-            heap_mb() // (wasm memory never shrinks: the last line's is the run's peak; M3A_NOTES §11)
+            heap_mb(), // (wasm memory never shrinks: the last line's is the run's peak; M3A_NOTES §11)
+            crate::bridge::frames_mixed() // (audio.c au_frames_mixed: the page's audio callbacks are pulling; M3B_NOTES §6)
         ));
         (p.win_t0, p.win_n, p.win_sum, p.win_max) = (now, 0, 0.0, 0.0);
     }
@@ -215,11 +239,13 @@ mod tests {
 
     #[test]
     fn params() {
-        assert_eq!(Params::parse(""), Params { start: Some(Start::default()), log: false, bad: vec![] });
+        assert_eq!(Params::parse(""), Params { start: None, log: false, stills: false, bad: vec![] }, "the title boot");
+        assert_eq!(Params::parse("?cpu=normal").start, Some(Start::default()));
         assert_eq!(Start::default(), Start { p1: Kenpachi, p2: Ichigo, cpu: Normal });
         let p = Params::parse("?p1=ichigo&p2=hisagi&cpu=HARD&log");
         assert_eq!((p.start, p.log), (Some(Start { p1: Ichigo, p2: Hisagi, cpu: Hard }), true));
-        assert_eq!(Params::parse("?stills&log").start, None);
+        let p = Params::parse("?stills&log");
+        assert_eq!((p.start, p.log, p.stills), (None, true, true));
         assert_eq!(Params::parse("?p2=renji&cpu=max").bad, ["p2=renji", "cpu=max"]);
     }
 }

@@ -224,6 +224,7 @@ pub fn vfx_line_cut(c: &mut Ctx, x0: f32, z0: f32, x1: f32, z1: f32, age: f32, l
 }
 
 /// port: ken-art.lisp KEN-CHIGIRI-LOOK — the draw's white ring for 3 frames, then the slits (KEN-CHIGIRI-CUTS).
+#[allow(clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
 fn chigiri_look(c: &mut Ctx, kn: &KenKnobs, hz: &Hazard) {
     let (age, x, z) = (hz.age, hz.x, hz.z);
     if age < 3 {
@@ -240,7 +241,7 @@ fn chigiri_look(c: &mut Ctx, kn: &KenKnobs, hz: &Hazard) {
 }
 
 /// port: ken-art.lisp KEN-CHIGIRI-CUTS — N slits round (x z) at AGE frames.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
 pub fn chigiri_cuts(c: &mut Ctx, x: f32, z: f32, age: i64, n: i64, spread: f32, stagger: f32, burst: i64, quake: i64, flare: i64) {
     if age >= burst + flare {
         return;

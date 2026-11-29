@@ -1,5 +1,6 @@
 //! Plain data tables (kits, moves, clips, bodies, tuning ...) loaded bit-exact from the extractor's JSON (rs/duel-data/data,
 //! tools/port/extract). Every typed struct denies unknown fields, so a schema drift fails the load. No Bevy, ever.
+#![forbid(unsafe_code)]
 use serde::de::{self, Deserializer, MapAccess, SeqAccess, Visitor};
 use serde::Deserialize;
 use std::borrow::Cow;
@@ -38,6 +39,12 @@ pub const FILES: [&str; 11] = [
 macro_rules! embed {
     ($($f:literal),*) => { [$(($f, include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/", $f)) as &'static [u8])),*] };
 }
+/// `hud-font/metrics.bin`: tools/sdf-bake.py's glyph table (paint.lisp PAINT-FONT-INIT reads it; outside the checksum).
+pub static HUD_METRICS: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/hud-font/metrics.bin"));
+/// `hud-font/atlas.r8`: tools/sdf-bake.py's SDF atlas, one R8 texel per byte, metrics.bin's width x height (render.c r_hud_atlas_new
+/// uploads it; outside the checksum).
+pub static HUD_ATLAS: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/hud-font/atlas.r8"));
+
 static EMBEDDED: [(&str, &[u8]); 12] = embed!(
     "bodies.json", "clips.json", "debug_ranges.json", "glyphs.json", "kits.json", "moves.json", "poses.json", "rig.json",
     "tables.json", "tuning.json", "weapons.json", "manifest.json"

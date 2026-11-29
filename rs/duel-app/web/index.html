@@ -2,9 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>SOUL DUEL</title>
 <link rel="icon" href="data:,">
+<!-- tools/port/build-web.sh puts duel/web/head.html here, as build.sh puts it into engine/web/shell.html: the manifest, the app's meta
+     tags and pwa.js (globalThis.gamePage: the saved SETTINGS / bindings / learned tables, the back gesture, the insets, the wake lock,
+     the manual), loaded before the game. viewport-fit=cover: the frozen shell's, so env(safe-area-inset-*) (gamePage codes 3-6) reads
+     the phone's notch and home bar. -->
+<!--@HEAD@-->
 <style>
 :root { --bg: #141419; --fg: #eeeeee; }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #141419; --fg: #eeeeee; } }
@@ -26,23 +31,58 @@
 // resolves once every frame Bevy submitted has finished on the GPU, and run.mjs waits on Bevy's real work. Failures print
 // `engine fatal: ...` and show.
 const early = [];
-window.Module = { _debug_cmd(n) { early.push(n); }, _frames_done: () => 0, _frames_submitted: () => 0, _raf_frames: () => 0 };
+window.Module = { _debug_cmd(n) { early.push([n, performance.now()]); }, _frames_done: () => 0, _frames_submitted: () => 0, _raf_frames: () => 0 };
 const caughtUp = () => new Promise(res => {
   const poll = () => Module._frames_done() >= Module._frames_submitted() ? res() : setTimeout(poll, 1);   // (wall-time poll: rAF is run.mjs's clock)
   poll();
 });
+// Before the game runs (the renderer not ready) a failure cannot start it; after, it stopped it (the final review's I3).
+let up = false;
+const running = () => { try { return up && wasm.ready(); } catch (e) { return false; } };
 function fatal(msg) {
   console.log('engine fatal: ' + msg);
-  const d = document.getElementById('fatal'); d.textContent = 'Cannot start: ' + msg; d.style.display = 'block';
+  const d = document.getElementById('fatal');
+  d.textContent = running() ? 'The game stopped: ' + msg + '. Reload to continue.' : 'Cannot start: ' + msg;
+  d.style.display = 'block';
 }
 import init, * as wasm from './index.js';
-// Anything that breaks after the start shows too, not a black or frozen canvas: errors, rejected promises, and the log lines of a
-// panic, a lost device (Bevy's `Caught DeviceLost error`), a wgpu validation or out-of-memory error (Bevy's `Caught rendering error`,
+// Sound (docs/bevy/M3B_NOTES.md §6): the frozen page's SDL3 emscripten audio device, as it is. A ScriptProcessorNode of 2048 frames,
+// 0 inputs, 2 outputs pulls the mixer (wasm.audio_fill: au_cb, interleaved L R) each buffer. While the AudioContext is suspended
+// (autoplay), SDL's silence timer pulls the mixer every buffer's time into nothing and resumes the context once the page has had a
+// user activation; the first onaudioprocess stops it. So the mixer always runs at the clock and nothing piles up for the unlock.
+// audio.c au_install_unlock: a key, a pointer or a touch end resumes the context from inside the gesture. One deviation: the context
+// is asked for 48 kHz (SDL opens it at the device's rate and resamples the 48 kHz stream itself).
+function startAudio() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  let ctx;
+  try { ctx = new AC({ sampleRate: 48000 }); } catch (e) { console.log('audio: no context: ' + e); return; }
+  const BUF = 2048, node = ctx.createScriptProcessor(BUF, 0, 2);
+  const pull = out => {
+    const f = new Float32Array(wasm.audio_memory().buffer, wasm.audio_fill(BUF), 2 * BUF);
+    if (!out) return;
+    const l = out.getChannelData(0), r = out.getChannelData(1);
+    for (let j = 0; j < BUF; j++) { l[j] = f[2 * j]; r[j] = f[2 * j + 1]; }
+  };
+  let timer;
+  node.onaudioprocess = e => { if (timer !== undefined) { clearInterval(timer); timer = undefined; } pull(e.outputBuffer); };
+  node.connect(ctx.destination);
+  if (ctx.state === 'suspended') timer = setInterval(() => {
+    if (navigator.userActivation && navigator.userActivation.hasBeenActive) ctx.resume().catch(() => {});
+    pull(null);
+  }, BUF / ctx.sampleRate * 1000);
+  for (const ev of ['keydown', 'pointerdown', 'touchend'])
+    addEventListener(ev, () => { if (ctx.state !== 'running') ctx.resume().catch(() => {}); }, true);   // (a browser may reject it)
+}
+// Anything that breaks after the start shows too, not a black or frozen canvas: the wasm's own errors and rejections (a trap, an abort:
+// engine/web/shell.html's filter; a stray error of an injected script, a ResizeObserver note or a promise some browser rejects leave the
+// running game alone, the final review's I3), and the log lines of a panic, a lost device (Bevy's `Caught DeviceLost error`), a wgpu validation or out-of-memory error (Bevy's `Caught rendering error`,
 // then `Quitting the application due to ...` as it stops rendering: bevy_render error_handler.rs) and a pipeline the renderer could not
 // build (`render: pipeline N failed`, render/mod.rs: READY then stays false).
 const benign = m => String(m).includes('Using exceptions for control flow');
-addEventListener('error', e => { if (!benign(e.message)) fatal(e.message); });
-addEventListener('unhandledrejection', e => { if (!benign(e.reason)) fatal(String(e.reason)); });
+const wasmFault = m => /RuntimeError|unreachable|abort/i.test(String(m)) && !benign(m);
+addEventListener('error', e => { if (wasmFault(e.message)) fatal(e.message); });
+addEventListener('unhandledrejection', e => { if (wasmFault(e.reason)) fatal(String(e.reason)); });
 for (const k of ['log', 'info', 'warn', 'error']) {
   const f = console[k].bind(console);
   console[k] = (...a) => { f(...a); const t = a.join(' '); if (/DeviceLost|panicked at|Caught rendering error|Quitting the application|render: pipeline/.test(t) && !t.startsWith('engine fatal')) fatal(t.replace(/%c/g, '').slice(0, 300)); };
@@ -60,9 +100,11 @@ for (const k of ['log', 'info', 'warn', 'error']) {
   try {
     const r = await fetch('index.gzip.wasm');
     if (r.ok) {
-      const b = await r.arrayBuffer(), h = new Uint8Array(b, 0, 2);
-      src = h[0] === 0x1f && h[1] === 0x8b   // still gzip (not already decoded by the server's content encoding)
-        ? await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b;
+      const b = await r.arrayBuffer(), h = new Uint8Array(b, 0, Math.min(4, b.byteLength));
+      if (h[0] === 0x1f && h[1] === 0x8b)   // still gzip (not already decoded by the server's content encoding)
+        src = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+      else if (h[0] === 0x00 && h[1] === 0x61 && h[2] === 0x73 && h[3] === 0x6d) src = b;   // the wasm magic: decoded by the server
+      // else not the game (a host answering a missing file with 200 and a page): index.wasm
     }
   } catch (e) {}
   setTimeout(() => { const c = document.getElementById('bevy'); console.log(`page: canvas ${c.width}x${c.height} css ${c.clientWidth}x${c.clientHeight} dpr ${devicePixelRatio}`); }, 6000);
@@ -71,18 +113,56 @@ for (const k of ['log', 'info', 'warn', 'error']) {
   Module._debug_cmd = n => wasm.debug_cmd(n);
   Module._frames_done = () => wasm.frames_done(); Module._frames_submitted = () => wasm.frames_submitted();
   Module._raf_frames = () => wasm.raf_frames();
-  for (const n of early.splice(0)) wasm.debug_cmd(n);
+  up = true;
+  // the fingers' stamps (the final review's I1, bridge.rs touch_stamp): when the browser dispatched each touch pointer event, as SDL
+  // stamps a finger event in its callback (platform.c:46). Capture on the window runs before winit's listeners on the canvas; a
+  // pointermove counts as many events as winit makes of it (its coalesced events where the browser has them, web_sys/event.rs).
+  const cv = document.getElementById('bevy'), coalesced = 'getCoalescedEvents' in PointerEvent.prototype;
+  [['pointerdown', 0], ['pointermove', 1], ['pointerup', 2], ['pointercancel', 3]].forEach(([ev, ph]) => addEventListener(ev, e => {
+    if (e.pointerType !== 'touch' || e.target !== cv) return;
+    const t = performance.now(), n = ph === 1 && coalesced ? e.getCoalescedEvents().length : 1;
+    for (let i = 0; i < n; i++) wasm.touch_stamp(e.pointerId, ph, t);
+  }, true));
+  for (const [n, t] of early.splice(0)) wasm.debug_cmd_at(n, t);   // (each applies at its arrival frame under ?stills)
+  startAudio();
   // one count per browser frame, from here on (not during the download and compile: under run.mjs --fixed-dt a rAF user moves the
   // virtual clock, so a loop started earlier would put a wall-time-long load into the page's time)
-  const tick = () => { wasm.raf_tick(); requestAnimationFrame(tick); };
+  // the pads (ruling M3b-R3, bridge.rs pads_buffer): navigator.getGamepads() copied raw into the wasm buffer each browser frame, 4 records
+  // of [present, mapping "standard", buttons, axes, pressed x 24, value x 24, axes x 10] (emscripten's EmscriptenGamepadEvent fields);
+  // the frame maps them as SDL3's emscripten joystick and gamepad do
+  // A getGamepads that throws (a SecurityError under a denied `gamepad` Permissions Policy, e.g. a cross-origin iframe) turns the pads
+  // off for good, as emscripten's emscripten_sample_gamepad_data does (libhtml5.js): no pad, and the tick goes on
+  const REC = 4 + 2 * 24 + 10;
+  let padsOff = !navigator.getGamepads;
+  const pads = () => {
+    let g = [];
+    if (!padsOff) try { g = navigator.getGamepads() || []; } catch (e) { padsOff = true; console.log('pads: off (' + e + ')'); }
+    const b = new Float64Array(wasm.audio_memory().buffer, wasm.pads_buffer(), 4 * REC);
+    for (let i = 0; i < 4; i++) {
+      const p = g[i], o = REC * i;
+      if (!p || !p.connected) { b[o] = 0; continue; }
+      const nb = Math.min(p.buttons.length, 24), na = Math.min(p.axes.length, 10);
+      b[o] = 1; b[o + 1] = p.mapping === 'standard' ? 1 : 0; b[o + 2] = nb; b[o + 3] = na;
+      for (let j = 0; j < nb; j++) {
+        const x = p.buttons[j];
+        b[o + 4 + j] = (typeof x == 'object' ? x.pressed : x == 1.0) ? 1 : 0;
+        b[o + 28 + j] = typeof x == 'object' ? x.value : x;
+      }
+      for (let j = 0; j < na; j++) b[o + 52 + j] = p.axes[j];
+    }
+  };
+  const tick = () => { try { pads(); } finally { wasm.raf_tick(); requestAnimationFrame(tick); } };
   requestAnimationFrame(tick);
-  // the renderer never ready (a pipeline that never compiles without an error, a stuck mesh upload): 30 s of the page shown, counted
-  // from here (the download and the compile are behind us) and not while the tab is hidden; a slow phone's pipelines take seconds
-  // (run.mjs's SwiftShader: the whole page is up, `startup:`, about 2.5 s after navigation)
-  let shown = 0;
+  // the renderer never ready (a pipeline that never compiles without an error, a stuck mesh upload): 30 seconds in which the browser
+  // drew frames (raf_frames moved: not while the tab is hidden or a throttled iframe stands still), counted from here (the download and
+  // the compile are behind us); a slow phone's pipelines take seconds (run.mjs's SwiftShader: the whole page is up, `startup:`, about
+  // 2.5 s after navigation). An overlay already shown (a rendering error, a lost device) says more, so it is kept.
+  let shown = 0, lastRaf = wasm.raf_frames();
   const watch = setInterval(() => {
-    if (wasm.ready()) clearInterval(watch);
-    else if (!document.hidden && ++shown >= 30) { clearInterval(watch); fatal('the renderer did not start in 30 s'); }
+    const r = wasm.raf_frames(), moved = r !== lastRaf;
+    lastRaf = r;
+    if (wasm.ready() || document.getElementById('fatal').style.display === 'block') clearInterval(watch);
+    else if (moved && ++shown >= 30) { clearInterval(watch); fatal('the renderer did not start in 30 s'); }
   }, 1000);
 })();
 </script>

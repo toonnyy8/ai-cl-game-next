@@ -118,6 +118,7 @@ fn fk_matches_key() {
                 pose_fk(&pose, props, 0.0, 0.0, 0.0, 0.0, *scale, *hunch, &mut jm);
                 assert_eq!(r.joints[i].len(), 16 * NJ);
                 for j in 0..NJ {
+                    #[allow(clippy::needless_range_loop)] // k also names the matrix cell in the message and the key's index
                     for k in 0..16 {
                         n_mats += 1;
                         check(&|| format!("{name} rig {ri} ({}) frame {i} joint {} m[{k}]", r.bodies[0], joint_names[j]), jm[j][k], r.joints[i][16 * j + k], &mut miss);

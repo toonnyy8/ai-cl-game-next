@@ -19,7 +19,7 @@ pub const WHITE_V: f32 = (5.0 * 8.0 + 4.0) / 48.0;
 
 /// port: ui.lisp WITH-UI-VERTS' reservation: the batch when NV vertices fit (STREAM-ROOM-P), else nothing (the shape is skipped).
 pub fn ui_verts(ui: &mut Vec<f32>, nv: usize) -> Option<&mut Vec<f32>> {
-    (ui.len() + 8 * nv <= UI_STREAM_FLOATS).then_some(ui)
+    crate::draw::frame::stream_room(ui.len(), nv, 8, UI_STREAM_FLOATS).then_some(ui)
 }
 
 /// WITH-UI-VERTS' UVTX on the white cell.
@@ -51,6 +51,17 @@ pub fn ui_poly4(ui: &mut Vec<f32>, x0: f32, y0: f32, x1: f32, y1: f32, x2: f32, 
         uvtx(v, x0, y0, c0);
         uvtx(v, x2, y2, c1);
         uvtx(v, x3, y3, c1);
+    }
+}
+
+/// port: ui.lisp %RING — a ring of radius R, WD px wide, 24 segments, colour C.
+pub fn ui_ring(ui: &mut Vec<f32>, cx: f32, cy: f32, r: f32, wd: f32, c: [f32; 4]) {
+    let r1 = r + wd;
+    for i in 0..24 {
+        let a0 = i as f32 * 0.2617994;
+        let a1 = a0 + 0.2617994;
+        let (c0, s0, c1, s1) = (duel_sim::math::f_cos(a0), duel_sim::math::f_sin(a0), duel_sim::math::f_cos(a1), duel_sim::math::f_sin(a1));
+        ui_poly4(ui, cx + r * c0, cy + r * s0, cx + r1 * c0, cy + r1 * s0, cx + r1 * c1, cy + r1 * s1, cx + r * c1, cy + r * s1, c, c);
     }
 }
 
@@ -279,6 +290,7 @@ impl Brush<'_> {
     }
 
     /// port: brush.lisp %GLYPH-TRIS-CLIP — each triangle clipped to the kept side of the cut (0-2 triangles), slid by the half's offset.
+    #[allow(clippy::type_complexity)] // the two cut cases' closures take the triangle sink as a dyn FnMut
     fn tris_clip(&mut self, tv: &[f32], gx: f32, gy: f32, gs: f32, col: [f32; 4]) {
         let [sg, nx, ny, cc, ox, oy] = self.clip;
         let nt = tv.len() / 6;
@@ -672,6 +684,37 @@ impl<'d> Scene<'d> {
         }
     }
 
+    /// port: onehand.lisp HUD-STICK — the floating stick: an ink ring at the thumb's origin while it is down (ui.lisp %RING: 48 CSS px,
+    /// 2 wide, .35 resting / .6), and a form's own ring (its kit's :deck hook: KESSA's clone dots; Hisagi's sickle dot is M4's).
+    fn hud_stick(&mut self, m: &Match, ui: &mut Vec<f32>) {
+        let t = &m.thumb;
+        if !t.active {
+            return;
+        }
+        let (d, cx, cy) = (t.dpx, t.ox, t.oy);
+        ui_ring(ui, cx, cy, d * 48.0, 2.0 * d, [1.0, 1.0, 1.0, if t.resting { 0.35 } else { 0.6 }]);
+        let p1 = m.p1;
+        if !(m.ents.alive(p1) && m.fighter.get(p1).is_some()) {
+            return;
+        }
+        match duel_sim::fighter::kit_of(m, p1).hooks.get("deck").map(String::as_str) {
+            None => {}
+            Some("ICHIGO-DECK") => {
+                // port: ichigo.lisp ICHIGO-DECK — three BLOOD dots round the thumb, lit per live clone
+                let (n, r) = (crate::hud::webhud::ichigo_clones_live(m, p1), d * 52.0);
+                for i in 0..3usize {
+                    let a = -0.5 * std::f32::consts::PI + (i as f32 - 1.0) * 0.45;
+                    let (x, y) = (cx + r * duel_sim::math::f_cos(a), cy + r * duel_sim::math::f_sin(a));
+                    let c = if i < n { [0.82, 0.06, 0.11, 1.0] } else { [0.3, 0.3, 0.32, 0.6] };
+                    ui_rect(ui, x - 3.0 * d, y - 3.0 * d, 6.0 * d, 6.0 * d, c);
+                }
+            }
+            Some(_) => {
+                self.unported.get_or_insert("a kit's :deck hook (Hisagi's sickle dot: M4)");
+            }
+        }
+    }
+
     /// The PERFECT HINT setting (control.lisp `*settings*`' :hint row) is ON.
     fn hint_on(&self, m: &Match) -> bool {
         let rows = self.data.tuning["*SETTINGS*"].as_array().expect("tuning *SETTINGS*");
@@ -720,7 +763,7 @@ impl<'d> Scene<'d> {
             self.cine.caption_out = None;
         }
         if matches!(m.flow, duel_sim::components::Flow::Battle | duel_sim::components::Flow::Finish) && m.cine.is_none() {
-            // port: hud.lisp HUD-BATTLE (HUD-STICK: the one-hand deck's, M3b)
+            // port: hud.lisp HUD-BATTLE, then onehand.lisp HUD-STICK on a portrait one-hand battle outside the pause
             for e in [m.p1, m.p2] {
                 if m.ents.alive(e) {
                     self.hud_rush_lines(m, e, &mut out.ui);
@@ -729,6 +772,9 @@ impl<'d> Scene<'d> {
                         self.unported.get_or_insert("PERFECT HINT's HOHO! (hud.lisp HUD-HINT: M3b, the settings)");
                     }
                 }
+            }
+            if m.settings.one_hand && h > w && !m.paused {
+                self.hud_stick(m, &mut out.ui);
             }
         }
         let ui = &mut out.ui;

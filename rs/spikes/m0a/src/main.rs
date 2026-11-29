@@ -2,6 +2,7 @@
 //! (tools/port/capture) through Bevy's own renderer: the toon / ink-hull draws as Bevy materials (toon.rs), the camera as a
 //! Bevy Camera3d with the captured projection, one line of Bevy text for the HUD. Prints the frozen build's console lines
 //! (`startup: heap ..`, `perf: startup .. | frame .. ms avg ..`) so tools/run.mjs and the G3 parser read both builds alike.
+#![allow(dead_code, clippy::all)] // the M0a spike, kept as measured (docs/bevy/M0A_SPEED.md): not linted
 mod capture;
 mod toon;
 

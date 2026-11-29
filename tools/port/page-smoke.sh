@@ -2,6 +2,9 @@
 # Bevy port M0 Task 3 (+ M3a Task 9: a drawn fight): the duel-app page's contract (docs/bevy/BEVY_PORT.md §3 "Browser") under
 # tools/run.mjs.
 #   tools/port/build-web.sh duel-app dist/rs-m3a [release|web-dev]; tools/port/page-smoke.sh [DIST]   (DIST: dist/rs-m3a)
+#   ROWS="6 8" tools/port/page-smoke.sh DIST: only those rows (row 1, the wall clock, fails at a load average above about 27: rerun it
+#   alone before calling it a failure). Rows 6-9 (M3b Task 9b): the wasm magic, the ready watchdog, unfocused pacing, ?stills' early
+#   commands
 # run.mjs exits 0 on a lost device, a Bevy rendering error and the page's own `engine fatal:` (docs/bevy/M0_NOTES.md §1), so
 # every row but ?nogpu and the hook's also fails on any of them in its log. Exit 0 = every row passed; logs and stills stay in the tmp dir.
 set -uo pipefail
@@ -11,21 +14,35 @@ row() { if [ "$2" = 0 ]; then echo "PASS $1"; else echo "FAIL $1 (logs: $tmp)"; 
 run() { local n=$1; shift; timeout 600 node "$root/tools/run.mjs" "$dist" "$@" > "$tmp/$n.log" 2>&1; }   # bounded wait
 clean() { ! grep -qE 'DeviceLost|Caught rendering error|engine fatal:' "$tmp/$1.log"; }
 
+# ROWS="6 8": only those rows (a rerun under load); all by default
+want() { [ -z "${ROWS:-}" ] || [[ " $ROWS " == *" $1 "* ]]; }
+
+if want 1; then
 # 1. wall clock, 8 s: exit 0, one startup: line, at least 2 perf: lines
 run wall --secs 8; e=$?
 [ $e = 0 ] && clean wall && [ "$(grep -c '^startup:' "$tmp/wall.log")" = 1 ] && [ "$(grep -c '^perf:' "$tmp/wall.log")" -ge 2 ]
 row "wall 8 s: exit 0, one startup:, >= 2 perf:" $?
+fi
 
+if want 2; then
 # 2. Module._debug_cmd(2005) at virtual 1.0 s starts the CPU fight (the driver logs `debug 2005`, nothing stops it); by virtual
 # 16.9 s at least 900 frames were drawn, submitted and finished on the GPU (Module._frames_done(): M0's device-loss check, which
-# died at ~700-900 frames, M0_NOTES §1)
-printf '[{"at":1.0,"eval":"Module._debug_cmd(2005)"},{"at":16.9,"eval":"Module._frames_done()"}]' > "$tmp/debug.json"
+# died at ~700-900 frames, M0_NOTES §1). M3b Task 8 fix round 1: at virtual 0.5 s `navigator.getGamepads` is made to throw (a
+# SecurityError, as under a denied `gamepad` Permissions Policy: an Artifact in a cross-origin iframe); the page reads no pad from then
+# on, as emscripten's emscripten_sample_gamepad_data does, and its frames go on (no exception, the 900 frames, the game's frame counter
+# Module._raf_frames up by at least 800 between 2 s and 16.85 s: a throw before index.html's raf_tick would stop it, the game frozen)
+cat > "$tmp/debug.json" <<'JSON'
+[{"at":0.5,"eval":"navigator.getGamepads = () => { throw new DOMException('gamepad denied', 'SecurityError'); }, 'stubbed'"},{"at":1.0,"eval":"Module._debug_cmd(2005)"},{"at":2.0,"eval":"Module._raf_frames()"},{"at":16.85,"eval":"Module._raf_frames()"},{"at":16.9,"eval":"Module._frames_done()"}]
+JSON
 run debug --size 640x360 --fixed-dt 16.666667 --timeout 1200 --script "$tmp/debug.json" --secs 17; e=$?
 done_n=$(grep '^\[eval\]' "$tmp/debug.log" | tail -1 | tr -dc 0-9)
-echo "  frames done at virtual 16.9 s: ${done_n:-none}; $(grep '^perf:' "$tmp/debug.log" | tail -1)"
-[ $e = 0 ] && clean debug && grep -qx 'debug 2005' "$tmp/debug.log" && ! grep -q '^duel: stopped' "$tmp/debug.log" && [ "${done_n:-0}" -ge 900 ]
-row "fixed-dt 2005: debug 2005, >= 900 frames done" $?
+r2=$(grep '^\[eval\]' "$tmp/debug.log" | sed -n 3p | tr -dc 0-9); r17=$(grep '^\[eval\]' "$tmp/debug.log" | sed -n 4p | tr -dc 0-9)   # (the game's frame counter)
+echo "  frames done at virtual 16.9 s: ${done_n:-none}; browser frames counted at 2 s / 16.85 s: ${r2:-none} / ${r17:-none}; $(grep '^perf:' "$tmp/debug.log" | tail -1)"
+[ $e = 0 ] && clean debug && grep -qx '\[eval\] "stubbed"' "$tmp/debug.log" && grep -qx 'debug 2005' "$tmp/debug.log" && ! grep -q '^duel: stopped' "$tmp/debug.log" && [ "${done_n:-0}" -ge 900 ] && [ "${r17:-0}" -ge $(( ${r2:-0} + 800 )) ]
+row "fixed-dt 2005 with getGamepads throwing: debug 2005, >= 900 frames done" $?
+fi
 
+if want 3; then
 # 3. two fixed-dt stills of the drawn fight at virtual 6 s are byte-identical (the settle waits on Bevy's frames: index.html). With
 # `?stills`, the harness's boot: since ruling R32 the default page's first frame is the renderer's first ready one, whose virtual frame
 # moves by a frame or so between runs under a loaded SwiftShader (the pipelines compile on the wall clock), so its frames before 2005
@@ -35,12 +52,16 @@ RUN_QUERY='?stills' run shot-a --size 640x360 --fixed-dt 16.666667 --timeout 600
 RUN_QUERY='?stills' run shot-b --size 640x360 --fixed-dt 16.666667 --timeout 600 --script "$tmp/fight.json" --secs 6 --shot "$tmp/b.png"; eb=$?
 [ $ea = 0 ] && [ $eb = 0 ] && clean shot-a && clean shot-b && grep -q '^startup:' "$tmp/shot-a.log" && grep -q '^startup:' "$tmp/shot-b.log" && cmp "$tmp/a.png" "$tmp/b.png"
 row "fixed-dt fight stills a.png == b.png" $?
+fi
 
+if want 4; then
 # 4. no WebGPU (?nogpu): the page's fatal path prints `engine fatal:`
 RUN_QUERY='?nogpu' run nogpu --secs 4
 grep -q 'engine fatal:' "$tmp/nogpu.log"
 row "?nogpu: engine fatal:" $?
+fi
 
+if want 5; then
 # 5. review I4: the page's console hook shows the overlay (not a black or frozen canvas) on each line that means rendering stopped. The
 # lines are logged from a script step through the page's own console (no test code in the page): each eval hides the overlay, logs the
 # line and reads the overlay's display back
@@ -52,6 +73,120 @@ probe() { printf '{"at":%s,"eval":"(document.getElementById(\\"fatal\\").style.d
 run hook --size 640x360 --script "$tmp/hook.json" --secs 3.5
 [ "$(grep -c '^\[eval\] "block"' "$tmp/hook.log")" = 4 ]
 row "the overlay shows on a rendering error, Bevy's quit, a failed pipeline and a lost device" $?
+fi
+
+if want 6; then
+# 6. M3A_NOTES §11 carry (the final review's #7): a host that answers the missing index.gzip.wasm with 200 and a page (not gzip, not
+# wasm: no `00 61 73 6d` magic) gets index.wasm loaded instead, not that body handed to init. A copy of the dist whose index.gzip.wasm
+# is an HTML page: the page starts (one startup:, no engine fatal:)
+mkdir -p "$tmp/nogz"; for f in "$dist"/*; do ln -s "$f" "$tmp/nogz/"; done
+rm "$tmp/nogz/index.gzip.wasm"; echo '<!doctype html><title>404</title><p>not here' > "$tmp/nogz/index.gzip.wasm"
+timeout 600 node "$root/tools/run.mjs" "$tmp/nogz" --secs 10 > "$tmp/nogz.log" 2>&1; e=$?
+[ $e = 0 ] && clean nogz && [ "$(grep -c '^startup:' "$tmp/nogz.log")" = 1 ]
+row "index.gzip.wasm answered by a page: index.wasm loads, the page starts" $?
+fi
+
+if want 7; then
+# 7. the ready watchdog counts only seconds in which the browser drew a frame (M3A_NOTES §11's re-review minor): wall clock, the page's
+# requestAnimationFrame stubbed at 0.3 s (before the wasm is up: no frame ever runs, as in a hidden tab or a throttled iframe), so the
+# renderer is never ready and raf_frames never moves (no startup: line); at 38 s (30 s past the wasm's start) no overlay is shown. Rows
+# 10 and 11 drive its firing and its keeping an earlier overlay
+cat > "$tmp/watch.json" <<'JSON'
+[{"at":0.3,"eval":"window.requestAnimationFrame = () => 0, 'stubbed'"},{"at":38.0,"eval":"document.getElementById('fatal').style.display"}]
+JSON
+run watch --size 640x360 --script "$tmp/watch.json" --secs 38.5; e=$?
+echo "  overlay at 38 s: $(grep '^\[eval\]' "$tmp/watch.log" | tail -1)"
+[ $e = 0 ] && grep -qx '\[eval\] "stubbed"' "$tmp/watch.log" && ! grep -q 'engine fatal:' "$tmp/watch.log" && [ "$(grep '^\[eval\]' "$tmp/watch.log" | tail -1)" = '[eval] ""' ] \
+  && ! grep -q '^startup:' "$tmp/watch.log"   # (the renderer never started: else the stub came too late and the row tests nothing)
+row "the ready watchdog: no overlay while no browser frame runs" $?
+fi
+
+if want 8; then
+# 8. unfocused pacing (M3A_NOTES §11's re-review minor): a 120 Hz screen (--fixed-dt 8.333333) keeps a Bevy update, so a rendered
+# frame, per refresh after the canvas loses focus (winit's blur; WinitSettings' unfocused_mode Continuous, not game()'s 1/60 s timer):
+# between virtual 3 s and 6 s the frames finished on the GPU grow by at least 90 % of the browser frames counted
+cat > "$tmp/blur.json" <<'JSON'
+[{"at":1.0,"eval":"Module._debug_cmd(2005)"},{"at":2.0,"eval":"document.getElementById('bevy').dispatchEvent(new FocusEvent('blur')), 'blurred'"},{"at":3.0,"eval":"[Module._raf_frames(), Module._frames_done()].join(' ')"},{"at":6.0,"eval":"[Module._raf_frames(), Module._frames_done()].join(' ')"}]
+JSON
+run blur --size 640x360 --fixed-dt 8.333333 --timeout 1200 --script "$tmp/blur.json" --secs 6.2; e=$?
+read -r r3 d3 <<< "$(grep '^\[eval\]' "$tmp/blur.log" | sed -n 3p | tr -dc '0-9 ')"; read -r r6 d6 <<< "$(grep '^\[eval\]' "$tmp/blur.log" | sed -n 4p | tr -dc '0-9 ')"
+echo "  browser frames 3 s -> 6 s: ${r3:-?} -> ${r6:-?}; frames done: ${d3:-?} -> ${d6:-?}"
+[ $e = 0 ] && clean blur && grep -qx '\[eval\] "blurred"' "$tmp/blur.log" && [ $(( (${d6:-0} - ${d3:-0}) * 10 )) -ge $(( (${r6:-0} - ${r3:-0}) * 9 )) ] && [ $(( ${r6:-0} - ${r3:-0} )) -ge 300 ]
+row "unfocused at 120 Hz: a frame per refresh" $?
+fi
+
+if want 9; then
+# 9. `?stills`' early commands apply at their arrival frame (M3A_NOTES §11's re-review minor): 2005 at virtual 0.02 s and 2107 (the
+# state hash line) at 0.06 s, both before the renderer is ready (frames done 0 at 0.06 s); the frozen page applies them in browser
+# frames 2 and 4, so 2107's line is the match's at tick 1 (the frozen page's line), not at tick 0 (both in the first ready frame)
+cat > "$tmp/early.json" <<'JSON'
+[{"at":0.02,"eval":"Module._debug_cmd(2005)"},{"at":0.06,"eval":"Module._debug_cmd(2107)"},{"at":0.061,"eval":"Module._frames_done()"}]
+JSON
+RUN_QUERY='?stills&log' run early --size 640x360 --fixed-dt 16.666667 --timeout 600 --script "$tmp/early.json" --secs 2; e=$?
+echo "  frames done at 0.06 s: $(grep '^\[eval\]' "$tmp/early.log" | tail -1); $(grep -m1 '^duel hash' "$tmp/early.log" | cut -c1-40)"
+[ $e = 0 ] && clean early && grep -qx '\[eval\] 0' "$tmp/early.log" && grep -m1 '^duel hash' "$tmp/early.log" | grep -q '^duel hash t=1 '
+row "?stills: commands before the renderer is ready apply at their arrival frames" $?
+fi
+
+if want 10; then
+# 10. the watchdog fires after 30 seconds of browser frames with the renderer never ready (M3A_NOTES §11; the review's I2): wall clock,
+# at 0.3 s requestAnimationFrame passes only index.html's `tick` (the browser-frame counter moves; winit's callback, wasm-bindgen's
+# `real`, never runs, so Bevy never updates and the renderer is never ready); by 38 s the overlay says so
+cat > "$tmp/wfire.json" <<'JSON'
+[{"at":0.3,"eval":"(() => { const o = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => cb.name === 'tick' ? o(cb) : 0; return 'stubbed'; })()"},{"at":38.0,"eval":"[document.getElementById('fatal').textContent, Module._raf_frames() > 100].join(' | ')"}]
+JSON
+run wfire --size 640x360 --script "$tmp/wfire.json" --secs 38.5; e=$?
+echo "  overlay at 38 s: $(grep '^\[eval\]' "$tmp/wfire.log" | tail -1)"
+[ $e = 0 ] && grep -qx '\[eval\] "stubbed"' "$tmp/wfire.log" && ! grep -q '^startup:' "$tmp/wfire.log" \
+  && [ "$(grep '^\[eval\]' "$tmp/wfire.log" | tail -1)" = '[eval] "Cannot start: the renderer did not start in 30 s | true"' ]
+row "the ready watchdog fires after 30 s of browser frames without the renderer" $?
+fi
+
+if want 11; then
+# 11. the watchdog keeps an earlier overlay (M3A_NOTES §11; the review's I2): as row 10, and at 1.0 s a rendering error logged through the
+# page's console (row 5's probe); at 38 s the overlay still shows the error, not the watchdog's line
+cat > "$tmp/wkeep.json" <<'JSON'
+[{"at":0.3,"eval":"(() => { const o = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => cb.name === 'tick' ? o(cb) : 0; return 'stubbed'; })()"},{"at":1.0,"eval":"console.error('Caught rendering error: Validation Error (probe)'), 'probed'"},{"at":38.0,"eval":"[document.getElementById('fatal').textContent, Module._raf_frames() > 100].join(' | ')"}]
+JSON
+run wkeep --size 640x360 --script "$tmp/wkeep.json" --secs 38.5; e=$?
+echo "  overlay at 38 s: $(grep '^\[eval\]' "$tmp/wkeep.log" | tail -1)"
+[ $e = 0 ] && grep -qx '\[eval\] "probed"' "$tmp/wkeep.log" && ! grep -q '^startup:' "$tmp/wkeep.log" \
+  && [ "$(grep '^\[eval\]' "$tmp/wkeep.log" | tail -1)" = '[eval] "Cannot start: Caught rendering error: Validation Error (probe) | true"' ]
+row "the ready watchdog keeps an earlier overlay" $?
+fi
+
+if want 12; then
+# 12. the plain default page (no query; the lead's ruling, Task 9b fix round 1): it boots to the title and its first ready update runs
+# one frame (no catch-up of the frames before the renderer was ready: `page: first frame at browser frame N: 1 frame(s)`), then 2005
+# at virtual 2.0 s plays (no stop, the GPU finishes frames between 3 s and 6 s)
+cat > "$tmp/plain.json" <<'JSON'
+[{"at":2.0,"eval":"Module._debug_cmd(2005)"},{"at":3.0,"eval":"Module._frames_done()"},{"at":6.0,"eval":"Module._frames_done()"}]
+JSON
+run plain --size 640x360 --fixed-dt 16.666667 --timeout 600 --script "$tmp/plain.json" --secs 6.2; e=$?
+f3=$(grep '^\[eval\]' "$tmp/plain.log" | sed -n 2p | tr -dc 0-9); f6=$(grep '^\[eval\]' "$tmp/plain.log" | sed -n 3p | tr -dc 0-9)
+echo "  $(grep -m1 '^page: first frame' "$tmp/plain.log"); frames done 3 s / 6 s: ${f3:-?} / ${f6:-?}"
+[ $e = 0 ] && clean plain && grep -qE '^page: first frame at browser frame [0-9]+: 1 frame\(s\)$' "$tmp/plain.log" && grep -qx 'duel -> TITLE' "$tmp/plain.log" \
+  && grep -qx 'debug 2005' "$tmp/plain.log" && ! grep -q '^duel: stopped' "$tmp/plain.log" && [ "${f6:-0}" -ge $(( ${f3:-0} + 150 )) ]
+row "the default page: the title, one frame at the first ready update, then a fight" $?
+fi
+
+if want 13; then
+# 13. a stray error leaves the running game alone (the final review's I3): after 2005 starts a fight, a `throw` from an injected
+# script's timer, a rejected promise and a `Script error.` ErrorEvent (an in-app browser's script) show no overlay and the frames go on
+# (run.mjs exits 1 on the throw and the rejection it reports: both are checked as seen); a failure after the start is worded as a stop
+# ("The game stopped: ... Reload to continue."; before the start "Cannot start", rows 10 / 11)
+cat > "$tmp/stray.json" <<'JSON'
+[{"at":2.0,"eval":"Module._debug_cmd(2005)"},{"at":3.0,"eval":"(setTimeout(() => { throw new Error('stray (probe)'); }, 0), Promise.reject(new Error('rejected (probe)')), dispatchEvent(new ErrorEvent('error', { message: 'Script error.' })), 'injected')"},{"at":3.5,"eval":"Module._frames_done()"},{"at":5.0,"eval":"[document.getElementById('fatal').style.display, Module._frames_done()].join('|')"},{"at":5.1,"eval":"(console.error('Caught rendering error: Validation Error (probe)'), document.getElementById('fatal').textContent)"}]
+JSON
+run stray --size 640x360 --fixed-dt 16.666667 --timeout 600 --script "$tmp/stray.json" --secs 5.3
+d35=$(grep '^\[eval\]' "$tmp/stray.log" | sed -n 3p | tr -dc 0-9); o5=$(grep '^\[eval\]' "$tmp/stray.log" | sed -n 4p)
+d5=$(echo "$o5" | sed 's/.*|//' | tr -dc 0-9)
+echo "  frames done 3.5 s / 5 s: ${d35:-?} / ${d5:-?}; overlay at 5 s: $o5; after the start: $(grep '^\[eval\]' "$tmp/stray.log" | sed -n 5p)"
+grep -q '^EXCEPTION:.*stray (probe)' "$tmp/stray.log" && grep -q '^EXCEPTION:.*rejected (probe)' "$tmp/stray.log" && grep -qx '\[eval\] "injected"' "$tmp/stray.log" \
+  && [ "$(echo "$o5" | cut -c1-9)" = '[eval] "|' ] && [ "${d5:-0}" -ge $(( ${d35:-0} + 60 )) ] && ! grep -q '^duel: stopped\|DeviceLost' "$tmp/stray.log" \
+  && grep '^\[eval\]' "$tmp/stray.log" | sed -n 5p | grep -q '^\[eval\] "The game stopped: Caught rendering error: Validation Error (probe)\. Reload to continue\."$'
+row "a stray error, a rejected promise and Script error. after the start leave the game running; a stop after the start says so" $?
+fi
 
 [ $fails = 0 ] && echo "page-smoke: all rows pass ($tmp)" || echo "page-smoke: $fails row(s) failed ($tmp)"
 exit $((fails > 0))

@@ -19,6 +19,8 @@ struct Lines {
     results: bool,
 }
 
+/// (no screen press: a headless replay)
+impl duel_sim::screens::ScreenInput for Lines {}
 impl PilotInput for Lines {
     fn read(&mut self, _m: &mut Match, _side: usize) {}
     fn rollout_read(&mut self, _m: &mut Match, _side: usize) {}

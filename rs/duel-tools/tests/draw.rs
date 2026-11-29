@@ -1,14 +1,15 @@
 //! The picture against the draw key (docs/bevy/M3A_NOTES.md §5-§8): `duel-tools draw --check` on the quiet, slowmo, forms, portrait
-//! cinematic and battle scenes, every array but `hb` / `hk` (M3b), the cosmetic RNG's state on every keyed frame. Each fails when the key is
-//! missing (`$ORACLE`, else `build/oracle`); none skips.
+//! cinematic and battle scenes, every array (`hb` / `hk`, the battle HUD, since M3b Task 3), the cosmetic RNG's state on every keyed
+//! frame. Each fails when the key is missing (`$ORACLE`, else `build/oracle`); none skips.
 use std::process::Command;
 
 fn oracle() -> String {
     std::env::var("ORACLE").unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../build/oracle").into())
 }
 
-/// The arrays every scene here compares (R11's `cosrng_draw_order`: `rng`; `ui`, the canvas words, since Task 8).
-const ARRAYS: &str = "fu,p,dq,fxa,fxb,ui,ft,rng";
+/// The arrays every scene here compares (R11's `cosrng_draw_order`: `rng`; `ui`, the canvas words, since Task 8; `hb` / `hk`, the
+/// battle HUD, since M3b Task 3).
+const ARRAYS: &str = "fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng";
 
 /// Runs `draw --check` on SCENE (bit for bit but one scene: below); asserts `draw OK` and 0 allocations a frame after frame 0.
 fn check(scene: &str) {
@@ -99,10 +100,134 @@ fn battles_match() {
 
 /// The page clock (M3A_NOTES §9, Task 9 fix round 2): the looks gate's cine-ken, cine-ko and cvc-ik scripts as the page runs them (their
 /// title frames, the commands' frames), the native image fed the frozen page's whole-ms dt (stubs-draw.c DRAW_DT=page) and the port
-/// `flow::PageClock`: ken-nozarashi through its hold, the K.O. stills, a turbo window's impact frame. Every array but hb / hk, bit for bit.
+/// `flow::PageClock`: ken-nozarashi through its hold, the K.O. stills, a turbo window's impact frame. Every array (the title's frames'
+/// menus in hb since M3b Task 5), bit for bit.
 #[test]
 fn page_dt_scenes_match() {
     for s in ["page-nozarashi", "page-ko", "page-turbo-ik"] {
         check(s);
+    }
+}
+
+/// M3b Task 5: the shell scenes driven by keys (M3B_NOTES §5): the menus (TITLE, MODE, SETTINGS stepped, CONTROLS, SELECT cycling
+/// all four cards, VS PLAYER and CPU VS CPU through the pause's TITLE), the pause rows, RESULTS' three outcomes and rows, CONTROLS'
+/// rebinding and the fight with K, the saved SETTINGS (both since Task 8: `saved_and_pad_scenes_match`), the focus loss's pause, the sound scene's draw frames: every array, bit for
+/// bit, 0 allocations in steady state. On SELECT frames with Hisagi or Yamamoto on the plaza their meshes' records are masked and the
+/// FX streams not compared (ruling M3b-R1; `menus` only).
+#[test]
+fn shell_keys_scenes_match() {
+    for s in ["menus", "pause", "results-0", "results-1", "results-2", "focus", "sound"] {
+        check(s);
+    }
+}
+
+/// M3b Task 9: the portrait probes' lines (debug 2700: FRAME-PROBE-LINE and the boxes line; 2704: the consing line) through insets'
+/// whole script equal to the key's insets.log, line for line: the probe's counts every 30th battle frame, the band, the boxes on the
+/// camera as it stood, and 2704's 100 portrait-camera / dolly calls moving `*cam-eye*` / `*cam-at*` (its next boxes line). The
+/// consing line's bytes are ECL's boxing (312 / 808 B) and the port's 0 (DIVERGENCES §2).
+#[test]
+fn portrait_probe_lines_match_key() {
+    let out = check_with("insets", &["--log"]);
+    let ours: Vec<&str> = out.lines().filter_map(|l| l.split_once(": ").map(|x| x.1).filter(|_| l.starts_with("log "))).collect();
+    let probe = |l: &&str| l.starts_with("duel frame") || l.starts_with("portrait consing");
+    let key = std::fs::read_to_string(format!("{}/draw/insets.log", oracle())).unwrap();
+    let mut want: Vec<String> = key.lines().filter(probe).map(String::from).collect();
+    for l in want.iter_mut().filter(|l| l.starts_with("portrait consing")) {
+        *l = "portrait consing: 100 x camera 0 B, 100 x dolly 0 B".into();
+    }
+    let ours: Vec<&str> = ours.into_iter().filter(probe).collect();
+    assert_eq!(want.len(), 14, "the key's probe lines");
+    assert_eq!(ours, want);
+}
+
+/// Runs `draw --check --exact` on SCENE with EXTRA arguments; asserts `draw OK`, 0 allocations a frame, and returns the output.
+fn check_with(scene: &str, extra: &[&str]) -> String {
+    let file = format!("{}/draw/{scene}.bin", oracle());
+    assert!(std::path::Path::new(&file).exists(), "{file}: missing (set ORACLE)");
+    let o = Command::new(env!("CARGO_BIN_EXE_duel-tools")).args(["draw", "--check", &file, "--exact"]).args(extra).output().unwrap();
+    let out = String::from_utf8_lossy(&o.stdout).to_string();
+    println!("{out}");
+    assert!(o.status.success() && out.starts_with(&format!("draw OK {scene} ")), "{scene} {extra:?}: {out}{}", String::from_utf8_lossy(&o.stderr));
+    assert!(out.contains("; allocs 0 in ") && out.contains("draw_frame allocs 0 in "), "{scene}: allocations in steady state: {out}");
+    out
+}
+
+/// The key's human vpad reads of SCENE (`<scene>.vpad`: 24-byte records after the 8-byte header).
+fn vpad_key(scene: &str) -> Vec<[u8; 24]> {
+    let b = std::fs::read(format!("{}/draw/{scene}.vpad", oracle())).expect("the scene's .vpad");
+    b[8..].as_chunks::<24>().0.to_vec()
+}
+
+/// Asserts OUT reports every one of SCENE's key vpad reads equal (draw compares each record byte for byte as it is made).
+fn all_vpad_equal(scene: &str, out: &str) {
+    let n = vpad_key(scene).len();
+    assert!(n > 0 && out.contains(&format!("; vpad: {n} reads equal (byte for byte)")), "{scene}: not all {n} vpad reads compared: {out}");
+}
+
+/// M3b Task 7: the human vpad per step against the key, byte for byte (frame, `*match-tick*`, side, every button, the stick's bits),
+/// rollouts' reads included, through the whole of each touch scene that reaches its fight: touch-hold, rotate, touch-fight (DPR 1 and
+/// 2.625: menus by taps, taps, flicks, rests, drags, Hoho, 爆, the pause chip), and the keyboard's reduced; every array, every frame.
+/// (insets and touch-menus: `phone_values_scenes_match`.)
+#[test]
+fn touch_vpad_matches_key() {
+    for scene in ["touch-hold", "rotate", "reduced", "touch-fight", "touch-fight-dpr"] {
+        let out = check_with(scene, &[]);
+        all_vpad_equal(scene, &out);
+    }
+}
+
+/// Review Focus 2: a finger held on the pad (a drag: the stick and Step) through Esc's pause and RESUME, a second finger, a lift, a
+/// finger down again and dragged through the K.O. cinematic and the match's end, moved out of the deck and lifted there (touch-hold):
+/// every array and every vpad read equal to the key, and the key's (so ours) reads after each lift hold nothing (no stuck direction,
+/// Step or SP).
+#[test]
+fn touch_released_across_pause_and_cine() {
+    let out = check_with("touch-hold", &[]);
+    all_vpad_equal("touch-hold", &out);
+    let w = |r: &[u8; 24], i: usize| u32::from_le_bytes(r[4 * i..4 * i + 4].try_into().unwrap());
+    let recs = vpad_key("touch-hold");
+    let held = |r: &[u8; 24]| w(r, 3) != 0 || f32::from_bits(w(r, 4)) != 0.0 || f32::from_bits(w(r, 5)) != 0.0;
+    // the drag before the pause holds Step and the stick (the vpad was live), as does the second drag
+    assert!(recs.iter().any(|r| (73..90).contains(&w(r, 0)) && held(r)) && recs.iter().any(|r| (223..240).contains(&w(r, 0)) && held(r)));
+    // finger 0 lifted at 190: nothing held until it is down again at 210
+    let free = |a: u32, b: u32| recs.iter().filter(|r| (a..b).contains(&w(r, 0))).all(|r| !held(r));
+    assert!(recs.iter().any(|r| (191..210).contains(&w(r, 0))) && free(191, 210), "a stuck input after the lift at 190");
+    // lifted outside the deck at 303 after a flick out of it at 300: no button from the lift on; the flick's direction stays the stick
+    // for its FLICK-READS (10) reads, as a buffered Step's (touch.lisp TOUCH-SX), then neutral to the end
+    let after = |a: u32| recs.iter().filter(move |r| w(r, 0) >= a);
+    assert!(after(303).all(|r| w(r, 3) == 0), "a button held after the lift at 303");
+    assert!(after(310).all(|r| !held(r)) && after(310).count() > 50, "a stuck stick after the flick's reads");
+}
+
+/// Review Focus 5: one-hand portrait, the view turned to 844x390 at 400 (ROTATE TO PORTRAIT pauses: the deck and its pad gone, the HUD
+/// laid out for landscape) and back at 700 (the deck laid out again), Esc resumes: every array and vpad read equal to the key.
+#[test]
+fn rotate_mid_match_relayouts() {
+    let out = check_with("rotate", &[]);
+    all_vpad_equal("rotate", &out);
+}
+
+/// The phone's values: reduced motion (code 7) through the title, the intro and a Kikon; the safe-area insets (codes 3-6) through
+/// duel-mobile-insets' whole script (the portrait probes 2700-2704, the string test, the cinematics released by 2100 x 2, the K.O.);
+/// touch-menus (a coarse pointer) through the looks gate's whole `mobile` scenario (2100, the HUD's states 2440+k, KESSA's clones 74007,
+/// the K.O. into RESULTS). Every array, every frame, every vpad read (M3b Task 9).
+#[test]
+fn phone_values_scenes_match() {
+    check_with("reduced", &[]);
+    for scene in ["insets", "touch-menus"] {
+        let out = check_with(scene, &[]);
+        all_vpad_equal(scene, &out);
+    }
+}
+
+/// M3b Task 8: the saved data and the pad, whole, every array and every human vpad read: `controls` (CONTROLS rebinds P1's ATTACK to K,
+/// saved, the fight played with K: the binding in force through the page codes the screens wrote), `settings-saved` (HAND, CAMERA,
+/// PERFECT HINT and VOLUME as pwa.js serves them, loaded by ONEHAND-INIT), `pad` (one pad from the start: the menus by its buttons,
+/// LM-INPUT-STEP's pad input, the fight by X / A / Y / LT + X and the d-pad, Start's pause). No scene is refused since this task.
+#[test]
+fn saved_and_pad_scenes_match() {
+    for scene in ["controls", "settings-saved", "pad"] {
+        let out = check_with(scene, &[]);
+        all_vpad_equal(scene, &out);
     }
 }

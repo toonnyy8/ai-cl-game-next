@@ -22,7 +22,10 @@
                                                      tools/port/oracle/draw-scenes.json (draw.lisp) twice in fresh processes, requires the two
                                                      .bin files byte-identical, then writes build/oracle/draw/<scene>.bin + .log, meshes.json
                                                      and INDEX.json (NAMEs: only those, merged by name) and runs the check. --check: only the
-                                                     check (counts, NaN, mesh ids, hb in battle frames)
+                                                     check (counts, NaN, mesh ids, hb in battle frames; since M3b's shell key, M3B_NOTES §1:
+                                                     each .au's mix lengths by the audio rule and its plays' slots loaded, a .vpad for every
+                                                     scene with a human side). Every scene also writes <scene>.au (the real mixer's call stream
+                                                     and PCM) and, with a human side, <scene>.vpad; a scene may script devices and page values
 
 The set: seeded CPU vs CPU for every ordered pairing of Yamamoto (0), Kenpachi (1), Ichigo (3), Hisagi (7), seeds 1-3 (the pairing gate's
 match: debug 30000+s-1, 31101, 200000+100 c1+10 c2), plus KI seed 1 at HARD and at EASY (cvc-ki-s1-hard / -easy: debug 81022 / 81020
@@ -369,7 +372,8 @@ def draw_frames(spec):
 def build_draw():
     """The draw recorder's image: tools/simgate/build.lisp's unit with SG_STUBS=stubs-draw.c (-> OUT/draw-img/duel.fas)."""
     from simlib import sources
-    src = sources() + [os.path.join(ROOT, p) for p in (DRAW_STUBS, 'duel/hud-font/atlas.r8', 'duel/hud-font/metrics.bin')]
+    src = sources() + [os.path.join(ROOT, p) for p in (DRAW_STUBS, 'tools/port/oracle/sdl-audio-shim.h', 'engine/c/audio.c',
+                                                       'duel/hud-font/atlas.r8', 'duel/hud-font/metrics.bin')]
     if os.path.exists(DRAW_FAS) and os.path.getmtime(DRAW_FAS) >= max(map(os.path.getmtime, src)):
         return
     print(f'[oracle] building the draw image {os.path.relpath(DRAW_FAS, ROOT)} (~2.5 min)', file=sys.stderr, flush=True)
@@ -379,52 +383,165 @@ def build_draw():
         sys.exit(r.stdout[-3000:] + r.stderr[-3000:] + '\n[oracle] draw image BUILD FAILED')
 
 
+# run.mjs key steps name DOM `code`s; the native image's pf_key_down wants SDL3 scancodes (vendor/sdl3-webgpu/include/SDL3/SDL_scancode.h,
+# the positions SDL3's emscripten keyboard maps each code to; engine/lisp/platform.lisp *SCANCODES* reads the same numbers)
+KEYMAP = ({f'Key{c}': 4 + i for i, c in enumerate('ABCDEFGHIJKLMNOPQRSTUVWXYZ')} | {f'Digit{d}': 30 + i for i, d in enumerate('1234567890')}
+          | {'Enter': 40, 'Escape': 41, 'Backspace': 42, 'Tab': 43, 'Space': 44, 'Minus': 45, 'Equal': 46, 'ArrowRight': 79,
+             'ArrowLeft': 80, 'ArrowDown': 81, 'ArrowUp': 82, 'NumpadDivide': 84, 'NumpadMultiply': 85, 'NumpadSubtract': 86,
+             'NumpadAdd': 87, 'NumpadEnter': 88, 'NumpadDecimal': 99, 'ControlLeft': 224, 'ShiftLeft': 225, 'AltLeft': 226,
+             'ControlRight': 228, 'ShiftRight': 229, 'AltRight': 230}
+          | {f'Numpad{d}': 89 + i for i, d in enumerate('123456789')} | {'Numpad0': 98})
+# SDL3 gamepad buttons (SDL_gamepad.h; platform.c PF_NBTN: 16 LT, 17 RT; platform.lisp PAD-BUTTON)
+PADMAP = {'a': 0, 'b': 1, 'x': 2, 'y': 3, 'back': 4, 'start': 6, 'ls': 7, 'rs': 8, 'lb': 9, 'rb': 10, 'dpad-up': 11, 'dpad-down': 12,
+          'dpad-left': 13, 'dpad-right': 14, 'lt': 16, 'rt': 17}
+PRESS = 5   # a "press" item: down at F, up at F + 5 (run.mjs scripts hold a key 0.08 s = 4.8 frames)
+TAP = 3     # a "tap" item: start at F, end at F + 3 (the scripts' 0.05 s)
+AUDIO_RULE = ('after each r_frame (keyed or not) the mixer runs n = lround((double)raw_dt * 48000) frames, raw_dt the f32 that frame\'s '
+              'pf_pump wrote to f[11] (the stub\'s clock, or the page clock for "dt": "page"), by au_mix in chunks of AU_CHUNK 256; the '
+              'au_* calls between two r_frames belong to the later frame (startup\'s loads and first volumes to frame 0)')
+
+
+def script_steps(sc):
+    """A scene's run.mjs steps (tests/style-gates.py looks_scenarios() by "from_looks", or a tests/scripts/*.json by "from_script"), read
+    only -> (keys, touch, cmds, dropped) in frames: a step at virtual second t acts in frame F0 + floor(60 t) - floor(60 t0) (t0 the
+    first step's time; F0 = "script_frame0", default 60): the page holds at t after floor(60 t) frames, and the next frame reads it.
+    Key steps -> [F, code, down|up]; touch steps -> [F, id, phase, x, y] (CSS px); Module._debug_cmd(n) evals -> [F, n]; shots and
+    other evals are dropped (listed)."""
+    if 'from_looks' in sc:
+        spec = importlib.util.spec_from_file_location('style_gates', os.path.join(ROOT, 'tests/style-gates.py'))
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        steps = m.looks_scenarios()[sc['from_looks']][0]
+    elif 'from_script' in sc:
+        steps = json.load(open(os.path.join(ROOT, sc['from_script'])))
+    else:
+        return [], [], [], []
+    steps = sorted(steps, key=lambda x: x['at'])   # (run.mjs sorts them the same way: a stable sort by time)
+    t0, f0 = steps[0]['at'], sc.get('script_frame0', 60)
+    fr = lambda t: f0 + int(t * 60 + 1e-6) - int(t0 * 60 + 1e-6)
+    keys, touch, cmds, dropped = [], [], [], []
+    for st in steps:
+        f = fr(st['at'])
+        if 'key' in st:
+            keys.append([f, st['key'], 'down' if st.get('down', True) else 'up'])
+        elif 'touch' in st:
+            touch.append([f, st.get('id', 0), st['touch'], st['x'], st['y']])
+        elif 'eval' in st and re.fullmatch(r'Module\._debug_cmd\((\d+)\)', st['eval']):
+            cmds.append([f, int(re.fullmatch(r'Module\._debug_cmd\((\d+)\)', st['eval'])[1])])
+        elif 'shot' not in st:
+            dropped.append(st)
+    return keys, touch, cmds, dropped
+
+
+def draw_devices(sc):
+    """Scene SC's devices, page values and view changes -> (env {name: value}, resolved {name: list}) (stubs-draw.c's header)."""
+    keys, touch, cmds, dropped = script_steps(sc)
+    for f0, f1, x, y in sc.get('touch_xy', []):   # (a script's touch events in frames F0..F1 moved to X Y: SELECT taps on a ported card)
+        touch = [[f, i, ph, x, y] if f0 <= f <= f1 else [f, i, ph, tx, ty] for f, i, ph, tx, ty in touch]
+    keys = keys + [list(k) for k in sc.get('keys', [])]
+    for f, k in sc.get('press', []):
+        keys += [[f, k, 'down'], [f + PRESS, k, 'up']]
+    touch = touch + [list(t) for t in sc.get('touch', [])]
+    for f, x, y in sc.get('taps', []):
+        touch += [[f, 0, 'start', x, y], [f + TAP, 0, 'end', x, y]]
+    pad = [list(p) for p in sc.get('pad', [])]
+    for f, b in sc.get('pad_press', []):
+        pad += [[f, b, 'down'], [f + PRESS, b, 'up']]
+    keys.sort(key=lambda k: k[0]); touch.sort(key=lambda t: t[0]); pad.sort(key=lambda p: p[0])   # (stable: same-frame order kept)
+    num = lambda x: str(int(x)) if float(x).is_integer() else repr(float(x))
+    env = {'DRAW_KEYS': ','.join(f'{f}:{KEYMAP[k]}:{d}' for f, k, d in keys),
+           'DRAW_TOUCH': ','.join(f'{f}:{i}:{ph}:{num(x)}:{num(y)}' for f, i, ph, x, y in touch),
+           'DRAW_PAD': ','.join(f'{f}:{PADMAP[b]}:{d}' for f, b, d in pad),
+           'DRAW_PAGE': ','.join(f'{k}={v}' for k, v in sc.get('page', {}).items()),
+           'DRAW_FOCUS': ','.join(str(f) for f in sc.get('focus', [])),
+           'DRAW_VIEW': ','.join(f'{f}:{num(w)}:{num(h)}:{num(d)}' for f, w, h, d in sc.get('view', [])),
+           'DRAW_CSS': ':'.join(num(v) for v in sc['css']) if 'css' in sc else ''}
+    res = {'keys': keys, 'touch': touch, 'pad': pad, 'script_cmds': cmds, 'dropped_steps': dropped}
+    return {k: v for k, v in env.items() if v}, {k: v for k, v in res.items() if v}
+
+
+def draw_cmds(sc):
+    """The scene's commands as draw.lisp takes them (C at frame 0, or [F, C]), its own and its script's, in frame order."""
+    cmds = [[0, c] if isinstance(c, int) else list(c) for c in sc.get('cmds', [])] + script_steps(sc)[2]
+    return sorted(cmds, key=lambda c: c[0])
+
+
 def draw_run(sc, out):
-    """One fresh process of scene SC writing OUT -> (error or None, stdout)."""
+    """One fresh process of scene SC writing OUT (+ .au, .vpad beside it) -> (error or None, stdout)."""
     frames = draw_frames(sc['frames'])
+    au_frames = draw_frames(sc.get('au_frames', sc['frames']))
     w, h, dpr = sc['viewport']
-    env = dict(os.environ, LD_PRELOAD=MUSLM, DRAW_FRAMES=sc['frames'], DRAW_OUT=out, DRAW_W=str(w), DRAW_H=str(h), DRAW_DPR=str(dpr))
-    env.pop('DRAW_DONE', None)
-    env.pop('DRAW_DT', None)
+    au, vpad = out[:-4] + '.au', out[:-4] + '.vpad'
+    env = {k: v for k, v in os.environ.items() if not k.startswith('DRAW_')}
+    env |= dict(LD_PRELOAD=MUSLM, DRAW_FRAMES=sc['frames'], DRAW_OUT=out, DRAW_W=str(w), DRAW_H=str(h), DRAW_DPR=str(dpr),
+                DRAW_AU=au, DRAW_AU_FRAMES=sc.get('au_frames', sc['frames']), DRAW_VPAD=vpad)
     if sc.get('dt', 'raw') == 'page':   # (the frozen page's whole-ms clock: stubs-draw.c DRAW_DT; every scene before it: the stub's)
         env['DRAW_DT'] = 'page'
-    args = [frames[-1] + 120] + [c if isinstance(c, int) else f'{c[0]}:{c[1]}' for c in sc['cmds']]
-    if os.path.exists(out):
-        os.remove(out)
+    env |= draw_devices(sc)[0]
+    args = [max(frames[-1], au_frames[-1]) + 120] + [c if f == 0 else f'{f}:{c}' for f, c in draw_cmds(sc)]
+    for p in (out, au, vpad):
+        if os.path.exists(p):
+            os.remove(p)
     try:
         r = subprocess.run([ECL, '--norc', '--load', 'tools/port/oracle/draw.lisp', '--', DRAW_FAS] + [str(a) for a in args], cwd=ROOT,
                            stdin=subprocess.DEVNULL, capture_output=True, text=True, env=env, timeout=TIMEOUT)
     except subprocess.TimeoutExpired:
         return 'timeout', ''
     m = re.search(r'draw: (\d+) meshes made, (\d+) drawn, (\d+) frames -> ', r.stdout)
-    if r.returncode or not m or int(m[3]) != len(frames) or not os.path.exists(out):   # (an ECL error lands in the debugger: exit 0)
-        return f'exit {r.returncode}, {m[0] if m else "no draw: line"} (want {len(frames)} frames): ' + (r.stdout + r.stderr)[-1500:], r.stdout
+    ma = re.search(r'draw: au (\d+) frames', r.stdout)
+    if (r.returncode or not m or int(m[3]) != len(frames) or not os.path.exists(out)   # (an ECL error lands in the debugger: exit 0)
+            or not ma or int(ma[1]) != len(au_frames) or not os.path.exists(au)):
+        return (f'exit {r.returncode}, {m[0] if m else "no draw: line"} (want {len(frames)} frames), {ma[0] if ma else "no au line"} '
+                f'(want {len(au_frames)}): ' + (r.stdout + r.stderr)[-1500:]), r.stdout
     return None, r.stdout
 
 
 def draw_scene(sc):
-    """Scene SC run twice in fresh processes; the two .bin files must be byte-identical. -> its INDEX entry (+ '_meshes', '_inputs')."""
+    """Scene SC run twice in fresh processes; the two .bin / .au / .vpad files must be byte-identical. -> its INDEX entry (+ '_meshes',
+    '_inputs')."""
     name, t0 = sc['name'], datetime.datetime.now()
     out, out2 = os.path.join(DRAW, name + '.bin'), os.path.join(DRAW, '.run2', name + '.bin')
     with cf.ThreadPoolExecutor(2) as ex:
         (e1, o1), (e2, o2) = ex.map(lambda p: draw_run(sc, p), (out, out2))
-    j = {k: sc[k] for k in ('name', 'group', 'about', 'viewport', 'cmds', 'frames', 'dt') if k in sc} | {'named': sc.get('named', {})}
+    j = {k: sc[k] for k in ('name', 'group', 'about', 'viewport', 'css', 'cmds', 'frames', 'au_frames', 'dt', 'page', 'focus', 'view',
+                            'from_looks', 'from_script') if k in sc} | {'named': sc.get('named', {})}
+    env, res = draw_devices(sc)
+    if env or res:
+        j['devices'] = {'env': env} | res
+    j['all_cmds'] = draw_cmds(sc)
+    j['audio_rule'] = {'rate': 48000, 'chunk': 256, 'clock': 'page' if sc.get('dt') == 'page' else 'stub raw_dt',
+                       'au_frames': sc.get('au_frames', sc['frames']), 'rule': 'INDEX audio_rule'}
     if e1 or e2:
         return j | {'error': e1 or e2}
     with open(os.path.join(DRAW, name + '.log'), 'w') as f:   # run 1's stdout: the per-frame state lines (draw.lisp's header)
         f.write(o1)
+    same = []
+    for ext in ('.bin', '.au', '.vpad'):
+        a, b = out[:-4] + ext, out2[:-4] + ext
+        if os.path.exists(a) != os.path.exists(b) or (os.path.exists(a) and open(a, 'rb').read() != open(b, 'rb').read()):
+            same.append(ext)
+            if os.path.exists(b):   # (kept for the diagnosis beside run 1's: <scene>.run2.bin / .au / .vpad, and run 2's log)
+                shutil.copy2(b, out[:-4] + '.run2' + ext)
+                with open(out[:-4] + '.run2.log', 'w') as f:
+                    f.write(o2)
+        if os.path.exists(b):
+            os.remove(b)
+        if ext != '.bin' and os.path.exists(a):
+            data = open(a, 'rb').read()
+            j[ext[1:]] = {'bytes': len(data), 'sha1': hashlib.sha1(data).hexdigest()}
     data = open(out, 'rb').read()
-    j['identical'] = data == open(out2, 'rb').read()
-    os.remove(out2)
+    j['identical'] = not same
     mesh = lambda o: {int(m[1]): (int(m[2]), m[3]) for m in re.finditer(r'^draw mesh (\d+) (\d+) (.+)$', o, re.M)}
     m = re.search(r'draw: (\d+) meshes made, (\d+) drawn, (\d+) frames', o1)
     j |= {'n_frames': int(m[3]), 'meshes_made': int(m[1]), 'meshes_drawn': int(m[2]), 'bytes': len(data),
           'sha1': hashlib.sha1(data).hexdigest(), 'rng_start': re.search(r'draw: rng at start (0x[0-9a-f]+)', o1)[1],
           'match_seed': [[int(a), int(b)] for a, b in re.findall(r'^draw seed (\d+) (-?\d+)$', o1, re.M)],
+          'page_sets': len(re.findall(r'^draw: page-set ', o1, re.M)),
+          'inputs_read': sorted(set(re.findall(r'^draw inputs \S+ (.+)$', o1, re.M))),
           'seconds': round((datetime.datetime.now() - t0).total_seconds(), 1), '_meshes': mesh(o1),
           '_inputs': re.findall(r'^draw inputs \S+ (.+)$', o1, re.M)}
-    if not j['identical'] or mesh(o1) != mesh(o2):
-        j['error'] = 'the two runs differ' + ('' if j['identical'] else ' (the .bin files)')
+    if same or mesh(o1) != mesh(o2):
+        j['error'] = 'the two runs differ' + (f' (the {" ".join(same)} files)' if same else '')
     return j
 
 
@@ -458,6 +575,61 @@ def draw_read(path):
     return w, h, meshes, frames
 
 
+def au_read(path):
+    """A .au -> (rate, chunk, [(slot, n)] loads, [{frame, calls: [(op, args)], pcm: array('f')}]); stubs-draw.c's header is the format."""
+    import array, struct
+    data = open(path, 'rb').read()
+    if data[:8] != b'SDAU1\0\0\0':
+        raise ValueError(f'{path}: bad magic')
+    rate, chunk, nl, nf = struct.unpack_from('<4I', data, 8)
+    at = 24
+    loads = [struct.unpack_from('<2i', data, at + 8 * i) for i in range(nl)]
+    at += 8 * nl
+    fmt = {1: '<ifffiii', 2: '<ii', 3: '<if', 4: '<if', 5: '<ii'}
+    frames = []
+    for _ in range(nf):
+        fr, nc = struct.unpack_from('<2I', data, at)
+        at += 8
+        calls = []
+        for _ in range(nc):
+            op = data[at]
+            args = struct.unpack_from(fmt[op], data, at + 1)
+            at += 1 + struct.calcsize(fmt[op])
+            calls.append((op, args))
+        n = struct.unpack_from('<I', data, at)[0]
+        pcm = array.array('f', data[at + 4:at + 4 + 8 * n])
+        at += 4 + 8 * n
+        frames.append({'frame': fr, 'calls': calls, 'n': n, 'pcm': pcm})
+    if at != len(data):
+        raise ValueError(f'{path}: {len(data) - at} bytes after the last frame')
+    return rate, chunk, loads, frames
+
+
+def au_expected(frames, page):
+    """The audio rule's frame count for each of FRAMES (r_frame counts): n = lround(raw_dt * 48000), raw_dt the f32 the frame's pump
+    wrote (pump F + 1: the stub's clock, tools/simgate/stubs.c pf_pump, or the page clock, stubs-draw.c DRAW_DT=page)."""
+    import math, struct
+    f32 = lambda x: struct.unpack('<f', struct.pack('<f', x))[0]
+    e9 = f32(1e-9)
+    want, last = {}, max(frames) if frames else 0
+    vt, prev = 16.666667, 17000000   # (the page clock after the startup's browser frame: stubs-draw.c DRAW_DT)
+    keyed = set(frames)
+    for fr in range(last + 1):
+        if page:
+            vt += 16.666667
+            ns = int(vt + 0.5) * 1000000
+            d, prev = ns - prev, ns
+        else:
+            d = int((fr + 1) * (50.0 / 3.0) * 1e6) - int(fr * (50.0 / 3.0) * 1e6)
+        raw = f32(f32(float(d)) * e9)
+        if fr in keyed:
+            want[fr] = math.floor(raw * 48000.0 + 0.5)
+    return want
+
+
+HUMAN = re.compile(r'^duel match seed -?\d+ (VS-CPU|VS-PLAYER|PRACTICE) ', re.M)   # a match with a human side (the game's log line)
+
+
 def draw_check():
     """Counts and sanity: every scene of INDEX present with its sha1; fu 160 and p 30 per frame; every stream a whole number of its
     records; every dq record's mesh id in the file and in meshes.json (and every mesh a whole number of vertices); no NaN; the keyed
@@ -466,7 +638,7 @@ def draw_check():
     bad = []
     index = json.load(open(os.path.join(DRAW, 'INDEX.json')))
     names = json.load(open(os.path.join(DRAW, 'meshes.json')))['meshes']
-    nfr = nfl = 0
+    nfr = nfl = nau = nplay = 0
     for sc in index['scenes']:
         n = sc['name']
         path = os.path.join(DRAW, n + '.bin')
@@ -500,7 +672,38 @@ def draw_check():
             quiet = all(flow.get(f['frame'] - d) == ('BATTLE', '-') for d in (0, 1))   # (no HUD in a cinematic, nor on the frame it ends)
             if sc.get('group') == 'battle' and quiet and not f['hb']:
                 bad.append(f'{n} frame {f["frame"]}: hb empty in a battle frame')
-    print(f'[oracle] draw check: {len(index["scenes"])} scenes, {nfr} frames, {nfl / 1e6:.1f} M floats, {len(names)} named meshes; '
+        # the shell key (M3b Task 1): the .au's mix lengths follow the audio rule, every play names a loaded slot; a .vpad for every
+        # scene whose log starts a match with a human side
+        apath = os.path.join(DRAW, n + '.au')
+        if not os.path.exists(apath) or 'au' not in sc or hashlib.sha1(open(apath, 'rb').read()).hexdigest() != sc['au']['sha1']:
+            bad.append(f'{n}: .au missing or its sha1 differs from INDEX')
+        else:
+            rate, chunk, loads, afr = au_read(apath)
+            want = au_expected(draw_frames(sc.get('au_frames', sc['frames'])), sc.get('dt') == 'page')
+            slots = {sl for sl, k in loads if k > 0}
+            if (rate, chunk) != (48000, 256) or [f['frame'] for f in afr] != sorted(want):
+                bad.append(f'{n}: .au rate / chunk / keyed frames differ')
+            for f in afr:
+                nau += 1
+                if f['n'] != want.get(f['frame']):
+                    bad.append(f'{n} au frame {f["frame"]}: mixed {f["n"]}, the audio rule says {want.get(f["frame"])}')
+                for op, args in f['calls']:
+                    nplay += op == 1
+                    if op == 1 and args[0] not in slots:
+                        bad.append(f'{n} au frame {f["frame"]}: play of slot {args[0]}, never loaded')
+                if any(map(math.isnan, f['pcm'])):
+                    bad.append(f'{n} au frame {f["frame"]}: NaN in the mix')
+        log = open(os.path.join(DRAW, n + '.log')).read()
+        vpath = os.path.join(DRAW, n + '.vpad')
+        if HUMAN.search(log) and (not os.path.exists(vpath) or 'vpad' not in sc
+                                  or hashlib.sha1(open(vpath, 'rb').read()).hexdigest() != sc['vpad']['sha1']):
+            bad.append(f'{n}: a human side but no .vpad (or its sha1 differs from INDEX)')
+        if os.path.exists(vpath):
+            v = open(vpath, 'rb').read()
+            if v[:8] != b'SDVPD1\0\0' or (len(v) - 8) % 24:
+                bad.append(f'{n}: .vpad malformed')
+    print(f'[oracle] draw check: {len(index["scenes"])} scenes, {nfr} frames, {nfl / 1e6:.1f} M floats, {len(names)} named meshes, '
+          f'{nau} .au frames ({nplay} plays); '
           f'{"PASS" if not bad else "FAIL: " + "; ".join(bad[:20]) + (f" (+{len(bad) - 20} more)" if len(bad) > 20 else "")}', flush=True)
     return not bad
 
@@ -531,9 +734,7 @@ def draw(names=()):
                 errors.append(f'mesh {mid}: {merged[mid]} vs {v} in {j["name"]}')
         if 'meshes_made' in j and any(k not in merged for k in range(j['meshes_made'])):
             errors.append(f'{j["name"]}: a mesh with no name ("?")')
-    inputs = sorted({i for j in done for i in j.pop('_inputs', [])})
-    if len(inputs) != 1:
-        errors.append(f'the fixed inputs differ between scenes or over a scene: {inputs}')
+    inputs = {i for j in done for i in j.pop('_inputs', []) if 'devices' not in j}   # (a scene with page values reads its own)
     with open(mpath, 'w') as f:
         json.dump({'about': "mesh id (r_mesh_new's order in the native image) -> what made it: the shortest path to its MESH struct from a "
                             'DUEL / ENGINE special variable (draw.lisp DW-NAME-MESHES), and its vertex count',
@@ -542,13 +743,19 @@ def draw(names=()):
     freeze, same = provenance()
     ipath = os.path.join(DRAW, 'INDEX.json')
     new = ({s['name']: s for s in json.load(open(ipath))['scenes']} if names and os.path.exists(ipath) else {}) | {j['name']: j for j in done}
+    # (a partial run keeps the other scenes' readings: their INDEX inputs_read)
+    inputs = sorted(inputs | {i for s in new.values() if 'devices' not in s for i in s.get('inputs_read', [])})
+    if len(inputs) > 1:
+        errors.append(f'the fixed inputs differ between scenes or over a scene: {inputs}')
     index = {'generated': str(datetime.date.today()), 'commit': head, 'lisp_freeze': freeze, 'sources_equal_tag': same,
              'format': 'tools/port/oracle/stubs-draw.c (header)', 'scenes_file': 'tools/port/oracle/draw-scenes.json',
              'image': os.path.relpath(DRAW_FAS, ROOT), 'image_sha1': hashlib.sha1(open(DRAW_FAS, 'rb').read()).hexdigest(),
              'stubs_sha1': hashlib.sha1(open(os.path.join(ROOT, DRAW_STUBS), 'rb').read()).hexdigest(),
-             'fixed_inputs': spec['fixed_inputs'] | {'read_from_image': inputs}, 'commands': spec['commands'],
-             'scenes': [new[s['name']] for s in spec['scenes'] if s['name'] in new]}
-    index['total_bytes'] = sum(s.get('bytes', 0) for s in index['scenes']) + os.path.getsize(mpath)
+             'fixed_inputs': spec['fixed_inputs'] | {'read_from_image': inputs}, 'devices': spec.get('devices', {}),
+             'audio_rule': AUDIO_RULE, 'key_map': KEYMAP, 'pad_map': PADMAP, 'press_frames': PRESS, 'tap_frames': TAP,
+             'commands': spec['commands'], 'scenes': [new[s['name']] for s in spec['scenes'] if s['name'] in new]}
+    index['total_bytes'] = (sum(s.get('bytes', 0) + s.get('au', {}).get('bytes', 0) + s.get('vpad', {}).get('bytes', 0)
+                                for s in index['scenes']) + os.path.getsize(mpath))
     with open(ipath, 'w') as f:
         json.dump(index, f, indent=1)
     print(f'[oracle] draw: {len(done)} scenes, {sum(j.get("n_frames", 0) for j in done)} frames, {index["total_bytes"] / 1e6:.0f} MB '

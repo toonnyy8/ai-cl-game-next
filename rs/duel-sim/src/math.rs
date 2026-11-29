@@ -106,6 +106,10 @@ pub fn sin_d(a: f64) -> f64 {
 pub fn cos_d(a: f64) -> f64 {
     libm::cos(a)
 }
+/// CL ATAN of two doubles / long-floats (see `sin_d`): musl's atan2, as libecl's ecl_atan2.
+pub fn atan2_d(y: f64, x: f64) -> f64 {
+    libm::atan2(y, x)
+}
 /// CL EXPT of a double / long-float base (see `sin_d`; a single exponent is made a double first): musl's pow, as libecl's.
 pub fn pow_d(x: f64, y: f64) -> f64 {
     libm::pow(x, y)
@@ -113,6 +117,14 @@ pub fn pow_d(x: f64, y: f64) -> f64 {
 /// CL TAN of a single-float (C tanf: musl's; render.lisp's M4-PERSPECTIVE!, a look).
 pub fn f_tan(a: f32) -> f32 {
     libm::tanf(a)
+}
+/// floorf (the look's `(ffi:c-inline (x) (:float) :float "floorf(#0)")`: lhud-model.lisp F-FLOOR+).
+pub fn f_floor(a: f32) -> f32 {
+    libm::floorf(a)
+}
+/// port: engine/lisp/package.lisp F-ATAN2 (atan2f).
+pub fn f_atan2(y: f32, x: f32) -> f32 {
+    libm::atan2f(y, x)
 }
 /// port: engine/lisp/package.lisp F-MOD (fmodf).
 pub fn f_mod(x: f32, y: f32) -> f32 {

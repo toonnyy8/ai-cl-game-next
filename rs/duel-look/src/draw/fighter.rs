@@ -739,7 +739,11 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
     let data: &Data = data;
     let f = m.fighter.get(e)?;
     if !matches!(f.character, Some(duel_sim::components::Character::Kenpachi | duel_sim::components::Character::Ichigo)) {
-        return Some("a Yamamoto / Hisagi fighter's look (M4)");
+        // ruling M3b-R1: SELECT shows every card, but Hisagi's and Yamamoto's 3D bodies are M4's: not drawn there, nor on the other
+        // menu screens, whose plaza keeps SELECT's last cursor after an Esc (duel-flow.json: Hisagi's card, Esc to MODE and TITLE)
+        use duel_sim::components::Flow;
+        let menus = matches!(m.flow, Flow::Title | Flow::Mode | Flow::Settings | Flow::Controls | Flow::Select);
+        return (!menus).then_some("a Yamamoto / Hisagi fighter's look (M4)");
     }
     let kit = duel_sim::fighter::kit_of(m, e);
     let mi = models.iter().position(|md| md.e == e)?;

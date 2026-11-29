@@ -1,4 +1,5 @@
 //! The deterministic sim (no Bevy): port of the Lisp core, fixed 60 Hz steps.
+#![forbid(unsafe_code)]
 pub mod cine;
 pub mod cl;
 pub mod combat;
@@ -20,15 +21,20 @@ pub mod hashline;
 pub mod hitvol;
 pub mod ichigo;
 pub mod ken;
+pub mod keys;
 pub mod kit;
 pub mod knobs;
 pub mod log;
 pub mod look;
 pub mod math;
+pub mod pads;
 pub mod rng;
 pub mod round;
 pub mod rules;
+pub mod screens;
+pub mod settings;
 pub mod state;
+pub mod thumb;
 pub mod time;
 pub mod vpad;
 

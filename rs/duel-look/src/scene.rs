@@ -40,8 +40,8 @@ pub struct SceneInputs {
 /// (`LookSink::frame_begin`) clears them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum SoundReq {
-    /// A positional sound KEY at P.
-    At { key: &'static str, p: [f32; 3], gain: f32, pitch: f32 },
+    /// A positional sound KEY at P, heard from EAR (SFX-AT's `*camera*` when it was asked for: `audio::play::ear`).
+    At { key: &'static str, p: [f32; 3], ear: crate::audio::play::Ear, gain: f32, pitch: f32 },
     /// PLAY-SFX: KEY unplaced.
     Play { key: &'static str, gain: f32, pitch: f32 },
     /// The side's Breaker hum starts (`:breaker-hum`) / stops (0.1 s).
@@ -51,10 +51,21 @@ pub enum SoundReq {
     Silence,
     /// cinema.lisp SILENCE-END: the music and the sfx bus back to their levels.
     SilenceEnd,
+    /// flow.lisp PLAY-MUSIC: loop KEY, the music before it faded out over FADE s (nothing if KEY is already the one playing: the player's
+    /// `*music*` and MUSIC-PLAYING-P, Task 6).
+    Music { key: &'static str, fade: f32 },
+    /// MUSIC-STOP over FADE s (`*music*` forgotten).
+    MusicStop { fade: f32 },
+    /// onehand.lisp APPLY-SETTINGS' SET-MASTER-VOLUME (SET-SETTING runs it on every row: the value is `audio::play::settings_volume`
+    /// when the row was set).
+    Volume(f32),
 }
 
 /// `Scene.sounds`' bound: a frame's requests past it are dropped (a frame makes a few dozen at most).
 pub const SOUNDS_MAX: usize = 256;
+
+/// `Scene.msgs`' bound (a frame logs a few lines at most).
+pub const MSGS_MAX: usize = 64;
 
 /// Push a sound request, dropped past `SOUNDS_MAX` (0 allocations: the vector is reserved once).
 pub fn push_sound(v: &mut Vec<SoundReq>, r: SoundReq) {
@@ -175,6 +186,9 @@ pub struct Scene<'d> {
     /// The sounds asked for since the loop last cleared them (M3b plays them), and feedback.lisp `*hums*` (a Breaker hum runs, per side).
     pub sounds: Vec<SoundReq>,
     pub hums: [bool; 2],
+    /// The LOG-MSG lines of this frame (the screens' and the flow's: `duel -> TITLE` …), for the page to print after the draw; cleared
+    /// with `sounds`.
+    pub msgs: Vec<duel_sim::screens::Msg>,
     /// The fighters' draw state outside MODEL (the mesh ids, proportions, knobs, the kits' per-side look state).
     pub fl: crate::draw::fighter::FighterLooks<'d>,
     /// The cinematic look state (cine/: the shot, the lens, the card, the grade, the captions, CINE-SCALE, `*aura-off*` …).
@@ -184,11 +198,18 @@ pub struct Scene<'d> {
     /// brush.lisp `*glyphs*` (BRUSH-INIT) and hud.lisp `*words*` (the big words, newest first).
     pub glyphs: crate::canvas::Glyphs,
     pub words: Vec<crate::canvas::Word<'d>>,
+    /// The battle HUD (lhud-*.lisp) and its model (webhud.lisp).
+    pub hud: crate::hud::Hud<'d>,
     /// `look_unported`: the first look path this port does not have yet (the page stops the fight and shows it).
     pub unported: Option<&'static str>,
-    /// The cameras not ported yet (the menus': M3b), kept apart from `unported` so a frame that reaches
-    /// one still reports any other look it misses. The page shows either.
-    pub unported_camera: Option<&'static str>,
+    /// ELAPSED-TIME (platform.c `f[10]`: seconds since the platform started, an f32), the driver's each frame: the title's orbit.
+    pub elapsed: f32,
+    /// The page's values this frame (the driver's): the HUD asks them when the window's size changes (LHUD-FRAME).
+    pub page: crate::touch::PageValues,
+    /// The open pads this frame (bit P: pad P; the driver's, `Pads::mask`): WEBHUD-PROMPT's PAD-CONNECTED-P.
+    pub pads: u8,
+    /// debug.lisp's portrait frame probe (debug 2700).
+    pub probe: crate::draw::probe::FrameProbe,
 }
 
 impl<'d> Scene<'d> {
@@ -205,13 +226,18 @@ impl<'d> Scene<'d> {
             fx: crate::fx::FxState::new(data),
             sounds: Vec::with_capacity(SOUNDS_MAX),
             hums: [false; 2],
+            msgs: Vec::with_capacity(MSGS_MAX),
             fl: crate::draw::fighter::FighterLooks::new(data),
             cine: crate::cine::CineLooks::default(),
             cine_knobs: crate::cine::CineCamKnobs::new(data),
             glyphs: crate::canvas::Glyphs::new(data),
             words: Vec::with_capacity(crate::canvas::WORDS_MAX),
+            hud: crate::hud::Hud::new(data),
             unported: None,
-            unported_camera: None,
+            elapsed: 0.0,
+            page: crate::touch::PageValues::default(),
+            pads: 0,
+            probe: crate::draw::probe::FrameProbe::default(),
         }
     }
 
@@ -349,12 +375,30 @@ impl<'d> Scene<'d> {
                     (md.flash, md.sup) = (0.0, 0.0);
                 }
             }
-            LookEvent::Music { .. } | LookEvent::MusicStop { .. } => {} // M3b: sound
+            LookEvent::Music { track, fade } => push_sound(&mut self.sounds, SoundReq::Music { key: track, fade }),
+            LookEvent::MusicStop { fade } => push_sound(&mut self.sounds, SoundReq::MusicStop { fade }),
             LookEvent::ClearWords => self.words.clear(),
             LookEvent::FxClear => self.fx_clear(),
             LookEvent::StageClearCracks => self.fx.stage.clear_cracks(),
             LookEvent::UiFlash { r, g, b, a, fade } => self.fx.ui_flash = [r, g, b, a, fade],
+            LookEvent::Sfx(key) => push_sound(&mut self.sounds, SoundReq::Play { key, gain: 1.0, pitch: 1.0 }),
+            LookEvent::Log(msg) => {
+                if let duel_sim::screens::Msg::Setting { .. } = msg {
+                    // (SET-SETTING's APPLY-SETTINGS, before its log line: the master volume)
+                    push_sound(&mut self.sounds, SoundReq::Volume(crate::audio::play::settings_volume(m)));
+                }
+                self.push_msg(msg);
+            }
+            LookEvent::PortraitProbe => crate::draw::probe::portrait_probe(self, m),
+            LookEvent::PortraitConsing { p, q, behind_yaw } => crate::draw::probe::portrait_consing(self, p, q, behind_yaw),
             LookEvent::Emit(_) => {}                                     // (the second pass)
+        }
+    }
+
+    /// A LOG-MSG line for the page (the frame's few; past `MSGS_MAX` dropped: the buffer never grows in a frame).
+    pub(crate) fn push_msg(&mut self, msg: duel_sim::screens::Msg) {
+        if self.msgs.len() < MSGS_MAX {
+            self.msgs.push(msg);
         }
     }
 
@@ -391,9 +435,33 @@ impl LookSink for Scene<'_> {
     /// frame's debug commands queued are applied (RUN-FRAME made them before GAME-FRAME).
     fn frame_begin(&mut self, m: &mut Match, rdt: f32) {
         self.sounds.clear();
+        self.msgs.clear();
         self.apply_calls(m); // (the frame's debug commands' calls: made before GAME-FRAME in the Lisp)
         let dt = if m.paused || crate::draw::cine_held_p(m) { 0.0 } else { rdt };
         crate::fx::screen::screen_fx_update(&mut self.draw, &mut self.sounds, dt, self.cine.grade);
+    }
+
+    /// port: flow.lisp FLOW-UPDATE's WEBUI-SYNC and WEBHUD-SYNC — the menus' and the battle HUD's models from the match (webui.lisp,
+    /// webhud.lisp), every frame.
+    fn flow_sync(&mut self, m: &Match) {
+        let portrait = self.inputs.height > self.inputs.width;
+        self.hud.ui.sync(m, portrait);
+        if let Some(u) = self.hud.web.sync(&mut self.hud.model, m, self.cine.caption, (self.inputs.width, self.inputs.height), self.pads) {
+            self.unported.get_or_insert(u);
+        }
+    }
+
+    /// port: flow.lisp FLOW-UPDATE's WEBUI-COMMANDS (the menus' queue, drained by its rule) and WEBHUD-COMMANDS (the pause rows'
+    /// pointer, LHUD-PAUSE-POINTER on last frame's hot boxes while the pause is up).
+    fn ui_commands(&mut self, m: &Match, out: &mut duel_sim::screens::UiCmds) {
+        if m.thumb.tap.is_some() {
+            self.hud.mn.input.tap = m.thumb.tap; // (TAP-P at TOUCH-TAP-X / -Y: this frame's tap, the thumb deck's poll)
+        }
+        self.hud.ui.take(crate::hud::webui::screen(m.flow), out);
+        if m.paused && m.flow == duel_sim::components::Flow::Battle {
+            let i = self.hud.mn.input;
+            out.n_pause = self.hud.pause_pointer(i.mouse, i.click, i.tap, &mut out.pause);
+        }
     }
 
     fn frame(&mut self, m: &mut Match) {

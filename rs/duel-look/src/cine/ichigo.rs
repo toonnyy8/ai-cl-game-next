@@ -604,7 +604,7 @@ impl<'d> Scene<'d> {
     // ------------------------------------------------------------ the DURING forms
 
     /// Ichigo's scripts' draw-mode look forms at frame CF (in script order), into OUT.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
     pub(crate) fn ichigo_during(&mut self, m: &Match, k: IcCine, cf: i64, a: Entity, v: Entity, out: &mut FrameOut, _dt: f32) {
         match k {
             IcCine::Kikon => self.ic_kikon_during(m, cf, a, v, out),
@@ -783,6 +783,7 @@ impl<'d> Scene<'d> {
     }
 
     /// port: ichigo-look.lisp IC-KESSA-GETSUGA-CINE's DURING forms.
+    #[allow(clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
     fn ic_getsuga_during(&mut self, m: &Match, cf: i64, a: Entity, v: Entity, out: &mut FrameOut) {
         if let Some(u) = during(cf, 12, 48) {
             let (b, w) = self.ic_blade(a, Some("tensa"));
@@ -944,6 +945,7 @@ fn vfx_ic_orb(c: &mut Ctx, p: [f32; 3], r: f32, k: f32) {
 }
 
 /// port: ichigo-look.lisp VFX-IC-HOOK — the orb burst into a hooked flame crescent curling back over the tip P (facing YAW, S m).
+#[allow(clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
 fn vfx_ic_hook(c: &mut Ctx, p: [f32; 3], yaw: f32, s: f32, k: f32) {
     let [x, y, z] = p;
     let (fx, fz) = (fwd_x(yaw), fwd_z(yaw));
@@ -979,7 +981,7 @@ fn vfx_ic_flame_body(c: &mut Ctx, p: [f32; 3], k: f32, tm: f32) {
 
 /// port: ichigo-look.lisp VFX-IC-CERO-RING — the Cero Getsuga: an 8 m violet ring round a dark blood-red disc, four gold spikes at the
 /// diagonals; its plane facing along (UX UZ), turned ROT about it.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
 fn vfx_ic_cero_ring(c: &mut Ctx, x: f32, y: f32, z: f32, ux: f32, uz: f32, rot: f32, k: f32) {
     let (rx, rz, n, r) = (-uz, ux, 32, 4.0f32);
     let pt = |a: f32, rr: f32| [x + (rr * f_cos(a)) * rx, y + rr * f_sin(a), z + (rr * f_cos(a)) * rz];

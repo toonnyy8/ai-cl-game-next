@@ -465,6 +465,7 @@ impl<'d> Scene<'d> {
     }
 
     /// port: ken.lisp KEN-ZH-KIKON-CINE's AT forms and its step-mode chips.
+    #[allow(clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
     fn zh_at(&mut self, m: &Match, cf: i64, a: Entity, v: Entity) {
         match cf {
             0 => {
@@ -1034,6 +1035,7 @@ impl<'d> Scene<'d> {
 
     /// port: ken.lisp KE-GLASS — 狂嵐's Kikon burst in UI space: AGE < 8 the screen cracked from its centre (rays and rings in ink with
     /// a white core); then the pieces fly out and fall, gone by 40.
+    #[allow(clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
     fn ke_glass(&self, age: i64, ui: &mut Vec<f32>) {
         let (w, h) = (self.inputs.width as f32, self.inputs.height as f32);
         let us = self.ui();
@@ -1148,6 +1150,7 @@ fn ui_seg(ui: &mut Vec<f32>, x0: f32, y0: f32, x1: f32, y1: f32, w: f32, c: [f32
 }
 
 /// port: ken.lisp KE-Z-DUST — N dust puffs kicked out round the feet P.
+#[allow(clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
 fn ke_z_dust(c: &mut Em, p: [f32; 3], n: usize) {
     for _ in 0..n {
         let ang = c.rr(0.0, 6.2832);
@@ -1242,6 +1245,7 @@ fn vfx_awaken_burst(c: &mut Em, x: f32, y: f32, z: f32, oni: bool) {
 }
 
 /// port: vfx.lisp VFX-SKULL — the skull in the Nozarashi pillar, drawn in the screen plane at (x y z), re-drawn on twos; K presence.
+#[allow(clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
 fn vfx_skull(c: &mut Ctx, x: f32, y: f32, z: f32, k: f32) {
     let dr = drawing_no(c.clock, 12.0);
     let sd = ((dr as i32) % 5) as f32;

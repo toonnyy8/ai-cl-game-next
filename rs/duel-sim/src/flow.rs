@@ -14,6 +14,9 @@ use crate::time::STEP;
 /// without it), `step_end` is `*step-hook*`, `after_brain` the recorder's `*oracle-brain-hook*` (right after BRAIN-SYSTEM, on a
 /// sim frame only).
 pub trait PilotInput {
+    /// The device's frame work in GAME-FRAME before FLOW-UPDATE (after the frame's commands and SCREEN-FX-UPDATE): onehand.lisp
+    /// ONEHAND-FRAME (the page's back gesture, the deck, this frame's fingers). Once a frame, never in a rollout; none by default.
+    fn poll(&mut self, _m: &mut Match) {}
     fn read(&mut self, m: &mut Match, side: usize);
     fn step_end(&mut self, m: &mut Match, s: &mut Search);
     fn after_brain(&mut self, _m: &mut Match, _s: &mut Search) {}
@@ -23,6 +26,11 @@ pub trait PilotInput {
     /// REC-READER skips rollouts).
     fn rollout_read(&mut self, m: &mut Match, side: usize);
 }
+
+/// A frame's whole input: the pilots' vpads (`PilotInput`) and the screens' presses (`crate::screens::ScreenInput`) from one device
+/// state (the Lisp reads both from the frame's one pumped SDL state).
+pub trait FrameInput: PilotInput + crate::screens::ScreenInput {}
+impl<T: PilotInput + crate::screens::ScreenInput> FrameInput for T {}
 
 /// The vpad readers as a rollout's lean steps see them: each read is the device's in-rollout call (`PilotInput::rollout_read`); no
 /// step-end or brain hook runs inside a rollout.
@@ -61,12 +69,35 @@ pub struct PageClock {
     /// the last update's page time (ms) and the last frame's `page_ns`; this update's page time per frame
     last: Option<(f64, u64)>,
     step: f64,
+    /// platform.c's `pf_t0` (0: the key's page scenes, whose first pump is the origin's frame).
+    origin: u64,
 }
 
 impl PageClock {
+    /// The frozen page's clock as its first RUN-FRAME finds it under run.mjs: the whole startup, pf_init with it (platform.c: `pf_t0
+    /// = pf_tprev = SDL_GetTicksNS()`), runs inside the clock's first browser frame, at STEP_MS; the title's first frame is the next
+    /// browser frame's, its dt that frame's 16 ms (not 0) and ELAPSED-TIME counted from the startup's frame. The stills boot's clock
+    /// (`duel_app::game::Game::refresh`) and the key's page scenes' (stubs-draw.c DRAW_DT=page, `duel-tools draw`: STEP_MS
+    /// `PAGE_FRAME_MS`). Until 2026-11-29 both ran a frame more, the first at dt 0: M3B_NOTES §10's cosmetic RNG finding.
+    pub fn after_startup(step_ms: f64) -> PageClock {
+        let ns = page_ns(step_ms);
+        PageClock { last: Some((step_ms, ns)), step: 0.0, origin: ns }
+    }
+
+    /// ELAPSED-TIME on the page (platform.c's `f[10]`: the last frame's `page_ns` since `pf_t0` in seconds, as an f32).
+    pub fn elapsed(&self) -> f32 {
+        (self.last.map_or(0, |c| c.1) - self.origin) as f32 * 1e-9f32
+    }
+
+    /// A page event at NOW_MS stamped on this clock: platform.c's `ts - pf_t0` (a finger event's stamp shares ELAPSED-TIME's origin,
+    /// which TOUCH-NOW reads). 0 before the clock starts: an event during the load counts from the first frame.
+    pub fn stamp_ns(&self, now_ms: f64) -> u64 {
+        if self.last.is_none() { 0 } else { page_ns(now_ms).saturating_sub(self.origin) }
+    }
+
     /// Frame I (1..=N) of an update of N frames, the page reading NOW_MS: pf_pump's dt over the frame's whole-ms share of the clock
     /// since the last update (the last frame at NOW exactly, so one frame an update is pf_pump's bit for bit). The first frame ever has
-    /// dt 0 (the page's first frame; stubs-draw.c's first pump under DRAW_DT=page).
+    /// dt 0 (`default`: the default page's first frame, no backlog of the load, R32; never `after_startup`'s).
     pub fn rdt(&mut self, now_ms: f64, i: i64, n: i64) -> f32 {
         if i == 1 {
             let t0 = self.last.map_or(0.0, |c| c.0);
@@ -84,6 +115,11 @@ impl PageClock {
     }
 }
 
+/// The headless platform's ELAPSED-TIME after pump K (stubs.c `f[10]`: the virtual nanoseconds as an f32, times 1e-9).
+pub fn raw_elapsed(k: i64) -> f32 {
+    (((k as f64 * (50.0 / 3.0)) * 1e6) as u64) as f32 * 1e-9f32
+}
+
 /// run.mjs --fixed-dt's virtual frame (ms): `vt += 16.666667` per browser frame.
 pub const PAGE_FRAME_MS: f64 = 16.666667;
 
@@ -97,7 +133,7 @@ pub const PAGE_FRAME_MS: f64 = 16.666667;
 /// wrong): no step runs past either (the rest of the frame's steps are skipped, and a frame called again does nothing and returns
 /// false), so the game loop must stop and show the name instead of freezing or playing on silently (M1_NOTES §10). The Lisp never
 /// stops (it has no unported path).
-pub fn frame(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput, look: &mut dyn LookSink, rdt: f32) -> bool {
+pub fn frame(m: &mut Match, s: &mut Search, input: &mut dyn FrameInput, look: &mut dyn LookSink, rdt: f32) -> bool {
     if m.unported.is_some() || s.cut.is_some() {
         return false;
     }
@@ -105,15 +141,21 @@ pub fn frame(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput, look: &m
     while let Some(c) = m.cmds.pop_front() {
         crate::debug::debug_command(m, s, c);
     }
-    // look: screen-fx-update (LookSink::frame_begin), onehand-frame (frame time: the drawer's, before the steps; not queued)
+    // look: screen-fx-update (LookSink::frame_begin; frame time: the drawer's, before the steps; not queued), then onehand-frame (the
+    // device's poll)
     look.frame_begin(m, rdt);
-    flow_update(m, rdt);
+    input.poll(m);
+    flow_update(m, s, &*input, look, rdt);
     crate::gate::gate_update(m, s);
     if sim_running_p(m) {
         advance_sim(m, s, rdt, input, look);
     } else {
         m.time.step_acc = 0.0;
-        // look: the menus' idle clips (frame time: the drawer's ANIM-ADVANCE by RDT; not queued)
+        if !m.paused && m.ents.alive(m.p1) {
+            for e in [m.p1, m.p2] {
+                m.look(LookEvent::AnimAdvance { e, dt: rdt }); // look: the menus' fighters idle on real time (ANIM-ADVANCE by RDT)
+            }
+        }
     }
     // look: slow-draw (it puts back what it moves), the fx clock, the camera (frame time: the drawer's; not queued)
     look.frame(m); // (the immediate calls queued outside a step, before the draw)
@@ -129,7 +171,7 @@ pub fn frame_end(m: &mut Match, s: &mut Search) {
 /// The headless platform's whole frame (the tools' path; the replayer's order): `frame` (its frame pass included) with `raw_dt` of
 /// the next pump, then DRAW-SCENE's CINE-DRAW unless turbo (a played cinematic's DURING
 /// forms move the actors: DIVERGENCES §1), then `frame_end`. No drawer: LOOK sees the looks only.
-pub fn frame_headless(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput, look: &mut dyn LookSink) -> bool {
+pub fn frame_headless(m: &mut Match, s: &mut Search, input: &mut dyn FrameInput, look: &mut dyn LookSink) -> bool {
     if m.unported.is_some() || s.cut.is_some() {
         return false;
     }
@@ -143,11 +185,20 @@ pub fn frame_headless(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput,
     m.unported.is_none() && s.cut.is_none()
 }
 
-/// port: FLOW-UPDATE. ponytail: the screens (menus, pause, a skip press) read the devices, none in the headless sim (M2).
-pub fn flow_update(m: &mut Match, rdt: f32) {
+/// port: FLOW-UPDATE — the screen timer, the pointer's commands (WEBUI-COMMANDS, WEBHUD-COMMANDS: `LookSink::ui_commands`), the
+/// screens (FLOW-SCREENS on INPUT's presses: screens.rs), the look side's models (WEBUI-SYNC, WEBHUD-SYNC: `LookSink::flow_sync`), then
+/// `*ui-press*` cleared. Once a frame, real time, never in a rollout; with no device (the headless tools) the screens see no press.
+pub fn flow_update(m: &mut Match, s: &mut Search, input: &dyn crate::screens::ScreenInput, look: &mut dyn LookSink, rdt: f32) {
     if !m.paused {
         m.ft += rdt;
     }
+    let mut c = crate::screens::UiCmds::default();
+    look.ui_commands(m, &mut c);
+    crate::screens::ui_commands(m, s, &c);
+    crate::screens::flow_screens(m, s, input);
+    look.frame(m); // (the screens' immediate looks, a cinematic's start among them, applied before the syncs read them: the Lisp makes them at once)
+    look.flow_sync(m);
+    m.scr.ui_press = 0;
 }
 
 /// port: ADVANCE-SIM (RUN-FIXED-STEPS, or 120 steps in turbo).
@@ -174,8 +225,10 @@ pub fn advance_sim(m: &mut Match, s: &mut Search, rdt: f32, input: &mut dyn Pilo
     }
 }
 
-/// A pilot input that reads nothing (the vpads keep what they hold): a rollout's (no device; the recorder's reader skips rollouts).
+/// A pilot input that reads nothing (the vpads keep what they hold): a rollout's (no device; the recorder's reader skips rollouts),
+/// and no press for the screens (the headless tools).
 pub struct NoInput;
+impl crate::screens::ScreenInput for NoInput {}
 impl PilotInput for NoInput {
     fn read(&mut self, _m: &mut Match, _side: usize) {}
     fn step_end(&mut self, _m: &mut Match, _s: &mut Search) {}
@@ -330,10 +383,12 @@ pub fn sim_running_p(m: &Match) -> bool {
     battle_p(m) && !m.paused
 }
 
-/// port: SET-FLOW (the menu cursor and the log line are the menus').
+/// port: SET-FLOW (its LOG-MSG line a look: muted in a rollout, where the Lisp prints it too; the page log only).
 pub fn set_flow(m: &mut Match, st: Flow) {
     m.flow = st;
     m.ft = 0.0;
+    m.scr.menu = 0;
+    m.look(LookEvent::Log(crate::screens::Msg::Flow(st))); // log-msg: "duel -> ~a"
 }
 
 /// port: SPAWN-PAIR: a fresh plaza with the picks reset-distance apart, facing.
@@ -361,7 +416,7 @@ pub fn go_title(m: &mut Match) {
     for e in [m.p1, m.p2] {
         m.fighter.get_mut(e).unwrap().state = State::Intro;
     }
-    m.look(LookEvent::Music { track: "music-title", gain: 1.0 }); // look: (play-music :music-title)
+    m.look(LookEvent::Music { track: "music-title", fade: 0.3 }); // look: (play-music :music-title) (FADE's default)
     set_flow(m, Flow::Title);
 }
 
@@ -395,7 +450,9 @@ pub fn start_match(m: &mut Match, s: &mut Search) {
     if m.mode == Mode::Practice {
         crate::unported!(m, "practice")
     }
-    m.look(LookEvent::Music { track: "music", gain: 0.2 }); // look: (play-music :music 0.2); log-msg: the match seed line, debug-knobs-line
+    m.look(LookEvent::Music { track: "music", fade: 0.2 }); // look: (play-music :music 0.2)
+    let (seed, mode, [p1, p2], dif) = (m.match_seed, m.mode, m.picks, m.difficulty);
+    m.look(LookEvent::Log(crate::screens::Msg::MatchSeed { seed, mode, p1, p2, dif })); // log-msg (debug-knobs-line: no knob command ported)
     set_flow(m, Flow::Intro);
     let (p1, p2) = (m.p1, m.p2);
     cine::start_cine(m, CineName::Intro, p1, p2, Some(After::BeginBattle));
@@ -457,9 +514,12 @@ pub fn go_results(m: &mut Match) {
         return;
     }
     crate::cpu::fq::fq_match_end_take(m); // (FQ-MATCH-END: its Search half at this step's end, `sim_step`)
-    // log-msg: the RESULTS line (`duel-tools cvc` prints it), MC-FULL-LOG and STRAT-LOG (cost lines with milliseconds, never compared:
-    // not ported, `Search.mc_stats` / `strat_stats` hold their counts)
+    // MC-FULL-LOG and STRAT-LOG (cost lines with milliseconds, never compared: not ported, `Search.mc_stats` / `strat_stats` hold
+    // their counts)
     set_flow(m, Flow::Results);
+    let k = |m: &Match, e: Entity| m.gauges.get(e).map_or(0, |g| g.konpaku);
+    let (winner, k1, k2, ticks) = (m.winner, k(m, m.p1), k(m, m.p2), m.match_tick);
+    m.look(LookEvent::Log(crate::screens::Msg::Results { winner, k1, k2, ticks })); // log-msg: the RESULTS line
     for e in [m.p1, m.p2] {
         let f = m.fighter.get_mut(e).unwrap();
         let won = m.winner == Some(Winner::Side(f.side));

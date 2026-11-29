@@ -2392,6 +2392,7 @@ version = "0.0.0"
 dependencies = [
  "duel-data",
  "duel-sim",
+ "libm",
  "serde",
  "serde_json",
 ]

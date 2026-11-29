@@ -46,7 +46,7 @@ fn cine_draw_per_rendered_frame() {
             let mut m = Match::new(data());
             flow::go_title(&mut m);
             m.cmds.push_back(84096);
-            Hand { m, s: Search::new(), kb: Keyboard::default(), draws }
+            Hand { m, s: Search::new(), kb: Keyboard::new(data()), draws }
         }
         fn frame(&mut self, rdt: f32) {
             assert!(flow::frame(&mut self.m, &mut self.s, &mut self.kb, &mut NoLook, rdt));
@@ -84,7 +84,7 @@ fn cine_draw_per_rendered_frame() {
 fn unported_surfaces_on_page() {
     let mut g = Game::new(data(), inputs());
     let mut out = FrameOut::default();
-    (g.start, g.dev) = (Some(Start { p1: Character::Kenpachi, p2: Character::Hisagi, cpu: Difficulty::Normal }), true);
+    g.start = Some(Start { p1: Character::Kenpachi, p2: Character::Hisagi, cpu: Difficulty::Normal });
     let mut stop = None;
     for f in 1..=3600 {
         if !g.frame(&mut out, flow::raw_dt(f)) {
@@ -102,17 +102,17 @@ fn unported_surfaces_on_page() {
     assert_eq!((g.stopped, &out.ui), (Some(why), &ui), "stopped stays, the frame is kept");
 }
 
-/// The rematch on the real path: a VS CPU match on a 3 s timer runs to TIME-UP's cinematic and GO-RESULTS, the dev line says "K.O. -
-/// Enter to rematch", an Enter before 2.5 s of RESULTS does nothing (RESULTS' masher guard), one after plays the same pairing again
-/// from its intro with a new seed.
+/// The rematch on the real path: a VS CPU match on a 3 s timer runs to TIME-UP's cinematic and GO-RESULTS, an Enter before 2.5 s of
+/// RESULTS does nothing (RESULTS' masher guard), one after plays the same pairing again from its intro with a new seed (REMATCH).
 #[test]
 fn rematch_after_the_match_ends() {
-    use duel_app::input::CONFIRM;
     use duel_sim::components::Flow;
+    use duel_sim::screens::sc;
     let mut g = Game::new(data(), inputs());
     let mut out = FrameOut::default();
     std::sync::Arc::make_mut(&mut g.m.knobs).match_seconds = 3;
-    (g.start, g.dev, g.now_ms) = (Some(Start::default()), true, 1000.0);
+    g.start = Some(Start::default());
+    g.kb.deck.keys.now_ms = 1000.0;
     let mut f = 0;
     while g.m.flow != Flow::Results {
         f += 1;
@@ -120,19 +120,21 @@ fn rematch_after_the_match_ends() {
         assert!(f < 60 * 60, "never reached RESULTS");
     }
     assert_eq!(g.m.match_seed, 1000);
-    let ui = out.ui.len();
-    g.kb.set(0, CONFIRM);
+    let enter = |g: &mut Game, f: i64, out: &mut FrameOut| {
+        g.key(sc::RETURN, true);
+        let ok = g.frame(out, flow::raw_dt(f));
+        g.key(sc::RETURN, false);
+        ok
+    };
     f += 1;
-    g.frame(&mut out, flow::raw_dt(f));
+    enter(&mut g, f, &mut out);
     assert_eq!(g.m.flow, Flow::Results, "an Enter at once does nothing");
-    assert!(ui > 0 && out.ui.len() >= ui, "the dev line and its K.O. line drawn");
     while g.m.ft <= 2.5 {
         f += 1;
         g.frame(&mut out, flow::raw_dt(f));
     }
-    (g.now_ms, f) = (77777.0, f + 1);
-    g.kb.set(0, CONFIRM);
-    assert!(g.frame(&mut out, flow::raw_dt(f)));
+    (g.kb.deck.keys.now_ms, f) = (77777.0, f + 1);
+    assert!(enter(&mut g, f, &mut out));
     assert_eq!((g.m.flow, g.m.match_seed, g.m.picks), (Flow::Intro, 77777, [Character::Kenpachi, Character::Ichigo]));
 }
 
@@ -144,13 +146,13 @@ fn rematch_after_the_match_ends() {
 /// mutation, checked and reverted) only the first of the 54 reads still shows W (the live vpad's copy) and the test fails.
 #[test]
 fn rollout_reads_the_held_keys() {
-    use duel_app::input::Key;
     use duel_sim::flow::PilotInput;
     struct Counting {
         kb: Keyboard,
         reads: u64,
         held_seen: u64,
     }
+    impl duel_sim::screens::ScreenInput for Counting {}
     impl PilotInput for Counting {
         fn read(&mut self, m: &mut Match, side: usize) {
             self.kb.read(m, side);
@@ -171,8 +173,8 @@ fn rollout_reads_the_held_keys() {
     let mut s = Search::new();
     flow::go_title(&mut m);
     m.cmds.extend([2501, 2105]);
-    let mut kb = Counting { kb: Keyboard::default(), reads: 0, held_seen: 0 };
-    kb.kb.set(Key::W.bit(), 0);
+    let mut kb = Counting { kb: Keyboard::new(data()), reads: 0, held_seen: 0 };
+    kb.kb.deck.keys.key(duel_sim::screens::sc::W, true);
     let mut f = 0;
     while s.mc_stats[1] == 0 && f < 8000 {
         f += 1;
@@ -183,4 +185,229 @@ fn rollout_reads_the_held_keys() {
     assert!(s.mc_stats[1] > 0, "a rollout ran ({f} frames)");
     assert!(m.mode == duel_sim::state::Mode::VsCpu && kb.reads > 0, "the human's device was read inside the rollouts");
     assert_eq!(kb.held_seen, kb.reads, "every P1 read inside a rollout left the held W on the vpad");
+}
+
+/// tools/port/page-log-check.sh row 9 (ruling R31's page-side check): its script (debug 2501 at virtual 1.0 s, 2105 at 1.2 s, then 7
+/// rounds of W held with two J, Shift+J, A held, Space) replayed natively through `Game` as run.mjs drives the page (`--fixed-dt
+/// 16.666667`: a step at virtual t applies in the frame after the last one not past t; the renderer ready at browser frame 15 under
+/// `?stills`). The NORMAL Ichigo's full-sim rollouts (`Search::mc_stats[1]`) run inside the row's compared window, so the page row
+/// shows the rollouts' play, the human's held keys read inside them (DIVERGENCES §1), equal on both pages. ROW9_LOG=FILE writes the
+/// combat log and hash lines (the page row's `.lines`) for a comparison by hand.
+#[test]
+fn row_9_runs_rollouts() {
+    use duel_sim::screens::sc;
+    const SHIFT: u16 = 225; // (SDL_SCANCODE_LSHIFT: input.rs)
+    let mut ev: Vec<(f64, u16, bool)> = Vec::new(); // (virtual s, scancode, down); scancode 0 = the commands
+    let tap = |ev: &mut Vec<(f64, u16, bool)>, t: f64, k| ev.extend([(t, k, true), (t + 0.05, k, false)]);
+    for c in 0..7 {
+        let b = 2.0 + 8.0 * c as f64;
+        ev.push((b, sc::W, true));
+        tap(&mut ev, b + 1.0, sc::J);
+        tap(&mut ev, b + 1.6, sc::J);
+        ev.push((b + 3.0, sc::W, false));
+        ev.push((b + 3.2, SHIFT, true));
+        tap(&mut ev, b + 3.3, sc::J);
+        ev.push((b + 3.6, SHIFT, false));
+        ev.push((b + 4.0, sc::A, true));
+        ev.push((b + 6.0, sc::A, false));
+        tap(&mut ev, b + 6.3, sc::SPACE);
+    }
+    ev.sort_by(|a, b| a.0.total_cmp(&b.0)); // (run.mjs's stable sort by time)
+    let mut g = Game::new(data(), inputs());
+    (g.title_catch_up, g.log, g.kb.hash_log) = (true, true, true);
+    let mut out = FrameOut::default();
+    let dt = 16.666667f64;
+    let due = |t: f64, frame: i64| ((t * 1000.0 + 1e-6) / dt).floor() as i64 == frame - 1;
+    let (mut vt, mut lines, mut first) = (0.0f64, Vec::new(), None);
+    for frame in 1..=3600i64 {
+        vt += dt;
+        if frame < 15 {
+            continue;
+        }
+        for (t, c) in [(1.0, 2501), (1.2, 2105)] {
+            if due(t, frame) {
+                g.queue_cmd(c);
+            }
+        }
+        for &(_, k, d) in ev.iter().filter(|e| due(e.0, frame)) {
+            g.key(k, d);
+        }
+        let n = g.refresh(frame as u64, vt);
+        for i in 1..=n {
+            let rdt = g.rdt_of(vt, i, n);
+            assert!(g.frame(&mut out, rdt), "{:?}", g.stopped);
+            lines.append(&mut g.m.log);
+        }
+        if first.is_none() && g.s.mc_stats[1] > 0 {
+            first = Some(g.m.match_tick);
+        }
+    }
+    if let Ok(f) = std::env::var("ROW9_LOG") {
+        std::fs::write(f, lines.iter().filter(|l| l.starts_with('[') || l.starts_with("duel hash t=")).map(|l| format!("{l}\n")).collect::<String>()).unwrap();
+    }
+    // the frozen page's lines of the same script (page-log-check row 9, M3B_NOTES §9b): its 390 combat and hash lines to tick 3535
+    // (the replay's to tick 3541 are those, the same count) and its 5 hash lines, pinned
+    let page_hashes = [
+        "duel hash t=600 | -4 0 -309 178 DOWN BASE r949 k9 f260 g100 w17 m0 n2 s0 p1 | -191 0 -269 -136 MOVE BASE r1300 k9 f175 g100 w12 m0 n2 s20 p1 | cd 0.0.0.0.0.0.0 0.0.0.0.0.0.0 | haz 0",
+        "duel hash t=1200 | -484 0 147 68 WAKEUP BASE r545 k9 f300 g100 w37 m0 n2 s0 p1 | -526 0 218 7 MOVE BASE r1300 k9 f96 g100 w26 m0 n2 s0 p3 | cd 0.0.0.0.0.0.0 0.0.0.0.0.0.0 | haz 0",
+        "duel hash t=1800 | 216 0 337 57 IDLE BASE r1300 k8 f260 g100 w60 m0 n2 s20 p1 | -216 0 -337 -257 IDLE BASE r1274 k9 f181 g100 w36 m0 n1 s20 p1 | cd 0.0.0.0.0.0.0 0.0.0.0.0.0.0 | haz 0",
+        "duel hash t=2400 | 2 0 629 -159 IDLE BASE r991 k8 f300 g100 w76 m0 n2 s20 p1 | 85 0 630 156 IDLE BASE r1274 k9 f57 g100 w47 m0 n1 s40 p3 | cd 0.0.0.0.0.0.0 0.0.0.0.0.0.0 | haz 0",
+        "duel hash t=3000 | 46 0 -10 51 MOVE BASE r1300 k7 f239 g100 w92 m0 n2 s0 p1 | 6 0 -83 -257 MOVE BASE r1259 k9 f181 g100 w52 m0 n1 s25 p1 | cd 0.0.0.0.0.0.0 0.0.0.0.0.0.0 | haz 0",
+    ];
+    let mine: Vec<&String> = lines.iter().filter(|l| l.starts_with("duel hash t=")).collect();
+    assert_eq!(mine, page_hashes, "the replay's hash lines are the frozen page's");
+    assert_eq!(lines.iter().filter(|l| l.starts_with('[') || l.starts_with("duel hash t=")).count(), 390, "the frozen page's 390 lines");
+    let s = &g.s;
+    println!("row 9: first rollout at match tick {first:?}; by tick {}: {} jobs, {} rollouts; strategy layer {} decisions, {} rollouts", g.m.match_tick, s.mc_stats[0], s.mc_stats[1], s.strat_stats[0], s.strat_stats[1]);
+    assert!(first.is_some_and(|t| t < 3000), "a rollout runs below the page row's cut (tick ~3500)");
+}
+
+/// Ruling M3b-R1 on the menus (duel-flow.json's path, Task 9b): Hisagi's card on SELECT (KeyD from Ichigo), then Esc back to MODE and
+/// TITLE. The plaza keeps the last cursor's fighter, Hisagi, whose body is M4's: not drawn on any menu screen, as on SELECT; the page
+/// goes on (it stopped at MODE's first frame with `a Yamamoto / Hisagi fighter's look (M4)`).
+#[test]
+fn hisagi_on_the_plaza_after_select_is_not_a_stop() {
+    use duel_sim::components::{Character, Flow};
+    use duel_sim::screens::sc;
+    let mut g = Game::new(data(), inputs());
+    let mut out = FrameOut::default();
+    let mut run = |g: &mut Game, n: usize| {
+        for _ in 0..n {
+            assert!(g.frame(&mut out, 1.0 / 60.0), "stopped: {:?} (flow {:?})", g.stopped, g.m.flow);
+        }
+    };
+    let tap = |g: &mut Game, k: u16| {
+        g.key(k, true);
+        g.frame(&mut FrameOut::default(), 1.0 / 60.0);
+        g.key(k, false);
+    };
+    run(&mut g, 60);
+    for k in [sc::RETURN, sc::RETURN] {
+        tap(&mut g, k); // TITLE -> MODE -> SELECT (VS CPU, row 0)
+        run(&mut g, 40);
+    }
+    assert_eq!(g.m.flow, Flow::Select);
+    tap(&mut g, sc::D);
+    run(&mut g, 20);
+    assert_eq!(g.m.fighter.get(g.m.p1).and_then(|f| f.character), Some(Character::Hisagi), "the cursor on Hisagi");
+    for (k, want) in [(sc::ESCAPE, Flow::Mode), (sc::ESCAPE, Flow::Title)] {
+        tap(&mut g, k);
+        run(&mut g, 40);
+        assert_eq!(g.m.flow, want);
+    }
+}
+
+/// M3b Task 11 (the finger stamp carry): a finger's stamp and TOUCH-NOW share the page clock's origin, as platform.c's do (both counted
+/// from `pf_t0`: the stamp `ts - pf_t0`, TOUCH-NOW `1000 * f[10]`). The default page starts its clock at its first ready frame, seconds
+/// after navigation (here 3 s); a thumb held still in the flow pad (debug 2505: a one-handed fight on a phone) rests TAP-MS (120 ms)
+/// after it went down, not never.
+#[test]
+fn touch_stamps_share_the_clocks_origin() {
+    use duel_look::touch::Phase::Start;
+    let inputs = SceneInputs { width: 390, height: 844, coarse: true, ..inputs() };
+    let mut g = Game::new(data(), inputs);
+    g.kb.deck.page.coarse = true;
+    g.kb.deck.init(&mut g.m); // (ONEHAND-INIT on a phone)
+    g.queue_cmd(2505);
+    let mut out = FrameOut::default();
+    let (t0, css) = (3000.0, (390.0, 844.0));
+    let (mut down, mut rest) = (None, None);
+    for f in 0..600i64 {
+        let now = t0 + f as f64 * 16.666667;
+        if f == 300 {
+            g.touch(0, Start, 150.0, 700.0, css, now - 8.0); // (between two frames, as a live event)
+            down = Some(now - 8.0);
+        }
+        let n = g.refresh(f as u64 + 1, now);
+        for i in 1..=n {
+            let rdt = g.rdt_of(now, i, n);
+            assert!(g.frame(&mut out, rdt), "{:?}", g.stopped);
+        }
+        if down.is_some() && rest.is_none() && g.m.thumb.resting {
+            rest = Some(now);
+        }
+    }
+    let ms = rest.expect("the still thumb rested") - down.unwrap();
+    assert!((120.0..=150.0).contains(&ms), "rested {ms} ms after the finger went down");
+}
+
+/// The final review's I1: a finger event keeps the time the browser dispatched it (index.html's pointer listener into
+/// `bridge::touch_stamp`), not the Bevy update's. Two events in one update: a lift 130 ms after its down is no tap (TAP-MS 120), a lift
+/// 60 ms after is one, its length the events' difference, as SDL's per-event stamps make it on the frozen page.
+#[test]
+fn touch_events_keep_their_own_stamps() {
+    use duel_look::touch::Phase::{End, Start};
+    let inputs = SceneInputs { width: 390, height: 844, coarse: true, ..inputs() };
+    let mut g = Game::new(data(), inputs);
+    g.kb.deck.page.coarse = true;
+    g.kb.deck.init(&mut g.m);
+    g.queue_cmd(2505);
+    let mut out = FrameOut::default();
+    let (t0, css) = (3000.0, (390.0, 844.0));
+    let mut run = |g: &mut Game, f: i64| {
+        let now = t0 + f as f64 * 16.666667;
+        let n = g.refresh(f as u64 + 1, now);
+        for i in 1..=n {
+            let rdt = g.rdt_of(now, i, n);
+            assert!(g.frame(&mut out, rdt), "{:?}", g.stopped);
+        }
+    };
+    for f in 0..300 {
+        run(&mut g, f);
+    }
+    let ms = |g: &Game, t: f64| (g.stamp_ns(t) as f64 * 1e-6) as f32;
+    for (k, (id, len, tap)) in [(9001u64, 130.0, false), (9002, 60.0, true)].into_iter().enumerate() {
+        let f = 300 + 60 * k as i64;
+        let down = t0 + f as f64 * 16.666667 - 150.0; // (both events between the last update and this one)
+        duel_app::bridge::touch_stamp(id as f64, 0, down);
+        duel_app::bridge::touch_stamp(id as f64, 2, down + len);
+        let glyph_t = g.kb.deck.tr.glyph_t;
+        let now = t0 + f as f64 * 16.666667;
+        g.page_touch(id, Start, 150.0, 700.0, css, now);
+        g.page_touch(id, End, 150.0, 700.0, css, now);
+        run(&mut g, f);
+        assert_eq!(g.kb.deck.tr.t0, ms(&g, down), "the down keeps its own stamp");
+        if tap {
+            assert_eq!((g.kb.deck.tr.glyph, g.kb.deck.tr.glyph_t), (1, ms(&g, down + len)), "a {len} ms lift is a tap, at its own stamp");
+        } else {
+            assert_eq!(g.kb.deck.tr.glyph_t, glyph_t, "a {len} ms lift is no tap");
+        }
+        for f in f + 1..f + 60 {
+            run(&mut g, f);
+        }
+    }
+}
+
+/// The final review's I2: a page hidden without a blur (winit's `Occluded` from `visibilitychange`, Bevy's `WindowOccluded`) is
+/// platform.c's WINDOW_HIDDEN: the same focus loss as FOCUS_LOST. The fight pauses and the held finger leaves its slot.
+#[test]
+fn occlusion_is_a_focus_loss() {
+    use duel_look::touch::Phase::Start;
+    assert!(!duel_app::input::window_lost([], [false]), "shown again: nothing lost");
+    let inputs = SceneInputs { width: 390, height: 844, coarse: true, ..inputs() };
+    let mut g = Game::new(data(), inputs);
+    g.kb.deck.page.coarse = true;
+    g.kb.deck.init(&mut g.m);
+    g.queue_cmd(2505);
+    let mut out = FrameOut::default();
+    let (t0, css) = (3000.0, (390.0, 844.0));
+    for f in 0..400i64 {
+        let now = t0 + f as f64 * 16.666667;
+        if f == 300 {
+            g.touch(0, Start, 150.0, 700.0, css, now - 8.0); // (a thumb held on the pad)
+        }
+        if f == 330 {
+            assert!(g.kb.deck.tr.gid >= 0 && !g.m.paused, "the thumb is down, the fight runs");
+            if duel_app::input::window_lost([], [true]) {
+                g.focus_lost(now - 4.0);
+            }
+        }
+        let n = g.refresh(f as u64 + 1, now);
+        for i in 1..=n {
+            let rdt = g.rdt_of(now, i, n);
+            assert!(g.frame(&mut out, rdt), "{:?}", g.stopped);
+        }
+    }
+    assert!(g.m.paused, "occluded: the pause opened");
+    assert!(g.kb.deck.tr.gid < 0, "no finger held after the occlusion");
 }

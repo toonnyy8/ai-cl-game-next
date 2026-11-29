@@ -3,14 +3,17 @@
 
   python3 tools/port/stills.py [SCENE...] [--rust DIST] [--lisp DIST] [--out DIR] [--reuse-lisp] [--twice] [--jobs N]
 
-SCENE: a scenario of the looks gate (tests/style-gates.py looks_scenarios(), read, never edited): cvc-ik (alias 2005), cvc-ii
-(alias 2006), cine-ken, cine-ichigo, cine-ko; default all five. Each is rendered from the frozen dist (--lisp, default
-build/oracle/frozen-dist) and the Rust dist (--rust, default dist/rs-m3a) under `run.mjs --fixed-dt 16.666667 --size 640x360`
-(the looks gate's size), from the same script with its key steps removed on both sides (Task 9's choice, from before the page had a
-keyboard; kept so the SSIM table stays comparable: with the keys, the cvc scenarios' Enter would skip the intro on both sides). The
-Rust page runs with `?stills` (RUN_QUERY): the title boot, no dev line (M3A_NOTES §10). Output in build/port/stills/: lisp/ and rust/ (the
+SCENE: a scenario of the looks gate (tests/style-gates.py looks_scenarios(), read, never edited); default the eight in M3b's scope:
+menus, cvc-ii (alias 2006), cvc-ik (alias 2005), cine-ken, cine-ko, cine-ichigo, fx-a, mobile (M3b Task 10). cvc-kh, cvc-hk and
+cvc-yk show Hisagi or Yamamoto (M4, ruling M3b-R1): skipped unless named. Each is rendered from the frozen dist (--lisp, default
+$ORACLE/frozen-dist, ORACLE defaulting to build/oracle) and the Rust dist (--rust, default dist/rs-m3a) under `run.mjs --fixed-dt
+16.666667` at the looks gate's size (640x360; mobile 390x844 with its own `--mobile --dpr 1`), from the same script, key and touch
+steps kept on both sides (since M3b Task 10: both pages have the keyboard and the deck; M3a's table was made without the keys). The
+stills that show Hisagi or Yamamoto (M4) are marked so in stills.tsv's note column. The
+Rust page runs with `?stills` (RUN_QUERY): the title boot with the frozen page's title frames (run.mjs's alignment; the default page
+runs no catch-up since Task 9b's fix round 1, M3B_NOTES §9b). Output in build/port/stills/: lisp/ and rust/ (the
 stills and logs), one sheet per still (<scene>-<still>.png: Lisp | Rust | diff x4, the SSIM on top) and stills.tsv (scene, still,
-SSIM, max channel diff, pixels that differ). --reuse-lisp keeps the frozen side's stills from an earlier run; --twice renders the
+SSIM, max channel diff, pixels that differ, note). --reuse-lisp keeps the frozen side's stills from an earlier run; --twice renders the
 Rust side a second time into rust2/ and checks every still byte for byte (the page's determinism). --out: another output directory
 (default build/port/stills; --reuse-lisp then reads the frozen stills from it).
 
@@ -24,7 +27,13 @@ from PIL import Image, ImageDraw
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 OUT = os.path.join(ROOT, "build/port/stills")
 ALIAS = {"2005": "cvc-ik", "2006": "cvc-ii"}
-DEFAULT = ["cvc-ik", "cvc-ii", "cine-ken", "cine-ichigo", "cine-ko"]
+DEFAULT = ["menus", "cvc-ii", "cvc-ik", "cine-ken", "cine-ko", "cine-ichigo", "fx-a", "mobile"]
+SKIPPED = ["cvc-kh", "cvc-hk", "cvc-yk"]          # Hisagi / Yamamoto fights: M4 (M3b-R1)
+# stills that show Hisagi or Yamamoto (M3b-R1: M4, not chased). menus: SELECT's cycle is Ichigo, Hisagi, Yamamoto, Kenpachi.
+# mobile: the third tap at (195, 600) picks HISAGI for P1 and the CPU on the frozen page; the port refuses him (SELECT stays).
+M4 = {("menus", "select-1"): "M4 (Hisagi)", ("menus", "select-2"): "M4 (Yamamoto)",
+      ("mobile", "intro"): "M4 (Hisagi)", ("mobile", "neutral"): "M4 (Hisagi)", ("mobile", "close"): "M4 (Hisagi)",
+      ("mobile", "paused"): "M4 (Hisagi)"}
 
 
 def scenarios():
@@ -36,16 +45,15 @@ def scenarios():
     return m.looks_scenarios()
 
 
-def render(dist, name, steps, secs, tag):
+def render(dist, name, steps, secs, extra, tag):
     """Start run.mjs for one scenario; returns (Popen, log path). Stills go to OUT/TAG/NAME-<still>.png."""
     d = os.path.join(OUT, tag); os.makedirs(d, exist_ok=True)
-    st = [dict(e, shot=f"{d}/{name}-{e['shot']}.png") if "shot" in e else e for e in steps if "key" not in e]
+    st = [dict(e, shot=f"{d}/{name}-{e['shot']}.png") if "shot" in e else e for e in steps]
     sp = os.path.join(d, f"{name}.json"); json.dump(st, open(sp, "w"))
     log = os.path.join(d, f"{name}.log")
-    args = ["node", os.path.join(ROOT, "tools/run.mjs"), dist, "--secs", str(secs), "--script", sp, "--size", "640x360",
-            "--fixed-dt", "16.666667", "--timeout", "3000"]
-    # the Rust page boots into a VS CPU fight with its dev text line (M3A_NOTES §10); `?stills` keeps the title boot the looks gate's
-    # scripts expect (their debug command starts the fight) and draws no dev line
+    args = ["node", os.path.join(ROOT, "tools/run.mjs"), dist, "--secs", str(secs), "--script", sp,
+            "--size", "390x844" if "--mobile" in extra else "640x360", "--fixed-dt", "16.666667", "--timeout", "3000", *extra]
+    # `?stills`: the title boot the looks gate's scripts expect (their debug command starts the fight), with the catch-up of title frames
     env = dict(os.environ, RUN_QUERY="?stills") if tag.startswith("rust") else None
     return subprocess.Popen(args, stdout=open(log, "w"), stderr=subprocess.STDOUT, env=env), log
 
@@ -91,7 +99,7 @@ def main():
     opt = lambda k, dflt: a[a.index(k) + 1] if k in a else dflt
     OUT = os.path.abspath(opt("--out", OUT))
     rust = os.path.abspath(opt("--rust", os.path.join(ROOT, "dist/rs-m3a")))
-    lisp = os.path.abspath(opt("--lisp", os.path.join(ROOT, "build/oracle/frozen-dist")))
+    lisp = os.path.abspath(opt("--lisp", os.path.join(os.environ.get("ORACLE", os.path.join(ROOT, "build/oracle")), "frozen-dist")))
     jobs = int(opt("--jobs", "3"))
     skip = {i + 1 for i, x in enumerate(a) if x in ("--rust", "--lisp", "--jobs", "--out")}
     names = [ALIAS.get(x, x) for i, x in enumerate(a) if not x.startswith("--") and i not in skip] or DEFAULT
@@ -104,15 +112,15 @@ def main():
         if n not in sc: sys.exit(f"stills: no scenario {n} (have: {', '.join(sorted(sc))})")
     todo = []
     for n in names:
-        steps, secs, _ = sc[n]
-        if "--reuse-lisp" not in a: todo.append((lisp, n, steps, secs, "lisp"))
-        todo.append((rust, n, steps, secs, "rust"))
-        if "--twice" in a: todo.append((rust, n, steps, secs, "rust2"))
+        steps, secs, extra = sc[n]
+        if "--reuse-lisp" not in a: todo.append((lisp, n, steps, secs, extra, "lisp"))
+        todo.append((rust, n, steps, secs, extra, "rust"))
+        if "--twice" in a: todo.append((rust, n, steps, secs, extra, "rust2"))
     t0, running, bad = time.time(), [], []
     while todo or running:
         while todo and len(running) < jobs:
-            dist, n, steps, secs, tag = todo.pop(0)
-            p, log = render(dist, n, steps, secs, tag)
+            dist, n, steps, secs, extra, tag = todo.pop(0)
+            p, log = render(dist, n, steps, secs, extra, tag)
             running.append((p, log, tag, n))
         for r in list(running):
             if r[0].poll() is not None:
@@ -136,9 +144,12 @@ def main():
                 same = "rust twice: " + ("bytes identical" if os.path.exists(r2) and open(rp, "rb").read() == open(r2, "rb").read() else "DIFFER")
             rows.append((n, e["shot"], f"{s:.4f}", mx, px, same))
     with open(os.path.join(OUT, "stills.tsv"), "w") as f:
-        f.write("scene\tstill\tssim\tmax\tpx_differ\n")
-        for r in rows: f.write("\t".join(map(str, r[:5])) + "\n")
-    for r in rows: print("  ".join(map(str, r)))
+        f.write("scene\tstill\tssim\tmax\tpx_differ\tnote\n")
+        for r in rows: f.write("\t".join(map(str, r[:5])) + "\t" + M4.get(r[:2], "") + "\n")
+    for r in rows: print("  ".join(map(str, r + (M4.get(r[:2], ""),))))
+    skipped = [x for x in SKIPPED if x not in names]
+    if skipped: print(f"skipped (M4, M3b-R1): {', '.join(skipped)}")
+    print(f"{len(rows)} stills in {len(names)} scenarios")
     print(f"sheets: {OUT}/<scene>-<still>.png, table {OUT}/stills.tsv")
     sys.exit(1 if bad or any(r[2] in ("missing", "size mismatch") for r in rows) or any("DIFFER" in str(r[-1]) for r in rows) else 0)
 

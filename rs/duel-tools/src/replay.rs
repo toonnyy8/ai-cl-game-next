@@ -113,6 +113,8 @@ impl Injector {
     }
 }
 
+/// (no screen press: a headless replay)
+impl duel_sim::screens::ScreenInput for Injector {}
 impl PilotInput for Injector {
     fn read(&mut self, m: &mut Match, side: usize) {
         let e = if side == 0 { m.p1 } else { m.p2 };
@@ -471,6 +473,8 @@ impl<I: Iterator<Item = Result<Item, String>>> Replayer<I> {
     }
 }
 
+/// (no screen press: a headless replay)
+impl<I: Iterator<Item = Result<Item, String>>> duel_sim::screens::ScreenInput for Replayer<I> {}
 impl<I: Iterator<Item = Result<Item, String>>> PilotInput for Replayer<I> {
     fn read(&mut self, m: &mut Match, side: usize) {
         if self.out.is_some() {
@@ -816,6 +820,8 @@ pub struct BenchInput {
     pub steps: usize,
 }
 
+/// (no screen press: a headless replay)
+impl duel_sim::screens::ScreenInput for BenchInput {}
 impl PilotInput for BenchInput {
     fn read(&mut self, m: &mut Match, side: usize) {
         if !self.live {
@@ -1202,8 +1208,7 @@ mod tests {
     /// the 17 cvc gate rows, so STAMPS-DRAW, HAZARD-DRAW, the line cuts, chips, rings and every particle kind draw on whole matches: no
     /// panic, 0 allocations in a battle frame. Turbo is off after the commands (drawn frames, one step each). `Scene.unported` must stay
     /// None on every frame (the fighters' hooks, the clones, the hazards, the stamps, the cinematics: every look these matches reach
-    /// is ported); `Scene.unported_camera` may only ever name the menus' camera after the match (M3b), read and cleared after every
-    /// frame.
+    /// is ported), the menus' camera after the match included (M3b Task 5).
     #[test]
     fn scene_draw_no_alloc() {
         use duel_sim::look::LookSink;
@@ -1233,7 +1238,6 @@ mod tests {
             frame(&mut m, s, sc, &mut out);
             (m.log_on, m.turbo) = (false, false); // (drawn: one step a frame, as the page)
             let (mut allocs, mut frames, mut fx, mut dallocs) = (0, 0, 0, 0);
-            let mut missing: Vec<&'static str> = vec![];
             for _ in 0..200_000 {
                 let (a0, before) = (crate::alloc_count::count(), flow::battle_p(&m));
                 let d = frame(&mut m, s, sc, &mut out);
@@ -1248,19 +1252,13 @@ mod tests {
                 if let Some(u) = sc.unported.take() {
                     panic!("{name}: frame {} (match tick {}, cinematic {:?}): a look not ported: {u}", m.frame_n, m.match_tick, m.cine.map(|c| c.name.lisp()));
                 }
-                if let Some(u) = sc.unported_camera.take()
-                    && !missing.contains(&u)
-                {
-                    missing.push(u); // (after the count: the test's own vector)
-                }
                 if m.unported.is_some() || m.gate.is_empty() && !m.gate_busy && m.gate_results.is_empty() && !flow::battle_p(&m) {
                     break;
                 }
             }
             assert_eq!(m.unported, None);
-            eprintln!("scene_draw_no_alloc {name}: {allocs} allocations in {frames} battle frames ({dallocs} in draw_frame); {fx} fx floats; dropped {}; cameras missing: {missing:?}", out.fx_dropped);
+            eprintln!("scene_draw_no_alloc {name}: {allocs} allocations in {frames} battle frames ({dallocs} in draw_frame); {fx} fx floats; dropped {}", out.fx_dropped);
             // (the menus' camera after the match: M3b; a cinematic's shots are ported since Task 8)
-            assert!(missing.iter().all(|u| u.starts_with("the menus' camera")), "{name}: cameras: {missing:?}");
             assert!(frames > 10_000 && fx > 0, "{name} {frames} {fx}");
             assert_eq!(allocs, 0, "{name}: allocations in {frames} battle frames");
         }
@@ -1505,6 +1503,7 @@ mod tests {
             let s = &mut Search::new();
             // (the match right after the first battle step's BRAIN-SYSTEM, when no style stopped it: the run stops after that step)
             struct Tick1(Option<Box<Match>>);
+            impl duel_sim::screens::ScreenInput for Tick1 {}
             impl PilotInput for Tick1 {
                 fn read(&mut self, _m: &mut Match, _side: usize) {}
                 fn step_end(&mut self, _m: &mut Match, _s: &mut Search) {}

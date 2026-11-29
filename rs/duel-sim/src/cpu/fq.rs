@@ -109,14 +109,22 @@ pub struct FqEnd {
     pub won: f32,
 }
 
-/// PAGE-GET: 0 for a key never set (the stub's and an empty page's answer).
+/// PAGE-GET: the page bridge's answer, else the map's (0 for a key never set: the stub's and an empty page's answer).
 pub fn page_get(s: &Search, k: i64) -> i64 {
-    s.page.get(&k).copied().unwrap_or(0)
+    match s.page_io {
+        Some(io) => (io.get)(k),
+        None => s.page.get(&k).copied().unwrap_or(0),
+    }
 }
 
-/// PAGE-SET.
+/// PAGE-SET: to the page bridge, else into the map.
 pub fn page_set(s: &mut Search, k: i64, v: i64) {
-    s.page.insert(k, v);
+    match s.page_io {
+        Some(io) => (io.set)(k, v),
+        None => {
+            s.page.insert(k, v);
+        }
+    }
 }
 
 /// port: FQ-PAGE-BASE.
@@ -193,7 +201,7 @@ pub fn fq_attach(m: &mut Match, s: &mut Search, e: Entity) {
     let human = !fighter(m, o).has_brain();
     if !(m.knobs.strat_table_chance.chance(b.difficulty) >= 1.0
         && b.difficulty == Difficulty::Hard
-        && (s.fq_learn_force || (m.mode == Mode::VsCpu && human && s.learn == 0 && !s.learn_debug_off)))
+        && (s.fq_learn_force || (m.mode == Mode::VsCpu && human && m.settings.learn_on() && !s.learn_debug_off)))
     {
         return;
     }

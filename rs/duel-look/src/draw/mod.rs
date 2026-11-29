@@ -5,6 +5,7 @@ pub mod fighter;
 pub mod frame;
 pub mod ichigo;
 pub mod ken;
+pub mod probe;
 pub mod queue;
 pub mod slow;
 pub mod stage;
@@ -131,7 +132,6 @@ impl Scene<'_> {
 /// The live match only: a CPU rollout never draws.
 pub fn draw_frame(sc: &mut Scene, m: &mut Match, rdt: f32, out: &mut FrameOut) {
     out.begin(); // (BEGIN-FRAME's queues; its UPDATE-CAMERA is redone below before anything reads the camera)
-    // dev: the menus' idle clips (ANIM-ADVANCE by RDT when the sim does not run) are the page's (ruling R10: Task 10 / M3b)
     slow::begin(sc, m);
     let fdt = if fx_frozen_p(sc, m) { 0.0 } else if sc.cine_time_scale == 1.0 { rdt } else { rdt * sc.cine_time_scale };
     sc.draw.post.fx_clock += fdt; // (FX-CLOCK-ADVANCE)
@@ -144,7 +144,21 @@ pub fn draw_frame(sc: &mut Scene, m: &mut Match, rdt: f32, out: &mut FrameOut) {
             sc.duel_camera(&pr, fdt, false);
         }
     } else {
-        sc.unported_camera.get_or_insert("the menus' camera (camera.lisp MENU-CAMERA: M3b)");
+        let side = |s: usize| if s == 0 { m.p1 } else { m.p2 };
+        let portrait = sc.inputs.height > sc.inputs.width;
+        let shot = match m.flow {
+            Flow::Results => {
+                let w = side(if m.winner == Some(duel_sim::state::Winner::Side(1)) { 1 } else { 0 });
+                camera::MenuShot::Results { p: duel_sim::fighter::pos_of(m, w), yaw: duel_sim::fighter::yaw_of(m, w), portrait }
+            }
+            Flow::Select => {
+                let e = side(if m.scr.select_phase > 0 { 1 } else { 0 });
+                let spot = sc.hud.select_spot();
+                camera::MenuShot::Select { p: duel_sim::fighter::pos_of(m, e), yaw: duel_sim::fighter::yaw_of(m, e), spot, portrait }
+            }
+            _ => camera::MenuShot::Orbit { t: sc.elapsed },
+        };
+        camera::menu_camera(&mut sc.draw.cam, &mut sc.draw.camera, shot);
     }
     {
         let d = &mut sc.draw;
@@ -160,7 +174,23 @@ pub fn draw_frame(sc: &mut Scene, m: &mut Match, rdt: f32, out: &mut FrameOut) {
         let alive = |e: Entity| m.ents.alive(e) && m.fighter.get(e).is_some();
         let pq = (alive(m.p1) && alive(m.p2)).then(|| (sc.drawn_pos(m, m.p1), sc.drawn_pos(m, m.p2)));
         crate::fx::vfx::aura_cap_update(&mut sc.fx.aura_cap, pq);
-        sc.hud_canvas(m, out, cdt); // (the canvas part of HUD-DRAW: its HUD-DT is CINE-DT's; the Lisp HUD is M3b)
+        sc.hud_canvas(m, out, cdt); // (the canvas part of HUD-DRAW: its HUD-DT is CINE-DT's)
+        // PAINT-CLOCK-ADVANCE (the frame's unclamped dt: `*input*` [11]), LHUD-DRAW (its LHUD-FRAME first), LHUD-CANVAS-GRADE!,
+        // LHUD-MENU-DRAW
+        sc.hud.p.clock_advance(rdt);
+        let i = sc.inputs;
+        sc.hud.frame(i.width, i.height, i.density, i.safe_top, i.safe_bottom, &sc.page);
+        sc.hud.draw(out);
+        if let Some(u) = sc.hud.unported.take() {
+            sc.unported.get_or_insert(u);
+        }
+        if let Some(g) = sc.hud.canvas_grade(m.cine.is_some()) {
+            sc.draw.post.grade_desat = g; // (draw.lisp zeroed it this frame: not a cinematic)
+        }
+        sc.hud.menu_draw(out); // (LHUD-MENU-DRAW, after LHUD-DRAW's frame)
+    }
+    if sc.probe.on {
+        probe::step(sc, m); // (FRAME-PROBE-STEP, inside SLOW-DRAW: the drawn places)
     }
     slow::end(sc, m);
     end_frame(sc, out);
@@ -168,8 +198,11 @@ pub fn draw_frame(sc: &mut Scene, m: &mut Match, rdt: f32, out: &mut FrameOut) {
 
 /// port: draw.lisp DRAW-SCENE (RDT the effect seconds; CDT a cinematic DURING's CINE-DT).
 fn draw_scene(sc: &mut Scene, m: &mut Match, rdt: f32, cdt: f32, out: &mut FrameOut) {
-    // (*scene-transparent*: SELECT's, M3b; *no-draw*: debug 2120+, not ported); a card beat hides the stage
-    if sc.cine.card.is_none() {
+    // *scene-transparent* (webui.lisp WEBUI-SYNC: SELECT; debug 2514's toggle is not ported): no stage, no sky, the canvas keeps its
+    // alpha; (*no-draw*: debug 2120+, not ported); a card beat hides the stage
+    if m.flow == Flow::Select {
+        sc.draw.post.render_transparent = true;
+    } else if sc.cine.card.is_none() {
         let d = &mut sc.draw;
         let mut c = Ctx { out: &mut *out, cam: &d.camera, cos: &mut sc.cos, fx: &mut sc.fx, clock: d.post.fx_clock };
         stage::stage_draw(&mut c, &d.stage_meshes, &mut d.stage, rdt);

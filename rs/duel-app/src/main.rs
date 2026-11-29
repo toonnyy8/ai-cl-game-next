@@ -1,10 +1,11 @@
-//! M3a: the page boots into a VS CPU fight (the URL's `?p1=..&p2=..&cpu=..`, page.rs `Params`) played on the keyboard, drawn by
-//! `render::RenderPlugin` from the game loop's `FrameOut` (game.rs; `?stills` boots to the title for the looks gate's scripts).
+//! The page boots to the title (ruling M3b-R5; `?stills` too, with the harness's title catch-up: page.rs `Params`) and the menus lead to every mode, played on the keyboard and drawn
+//! by `render::RenderPlugin` from the game loop's `FrameOut` (game.rs); the URL's `?p1=..&p2=..&cpu=..` (page.rs `Params`) is a dev
+//! shortcut that starts a VS CPU match from the title on frame 1.
 use bevy::prelude::*;
 use duel_app::camera_bundle;
 use duel_app::game::Game;
-use duel_app::input::Key;
-use duel_app::page::{now_ms, query, raf_frames, say, take_debug, PagePlugin, Params};
+use duel_app::input::scancode;
+use duel_app::page::{mark_started, now_ms, query, raf_frames, say, take_debug, PagePlugin, Params};
 use duel_app::render::{self, FrameRes, MeshSrc, RenderPlugin, SCENE_MSAA};
 use duel_data::Data;
 use duel_look::mesh::Meshes;
@@ -30,12 +31,16 @@ fn main() {
             ..default()
         }))
         .add_plugins((PagePlugin, RenderPlugin { font }))
-        .insert_resource(bevy::winit::WinitSettings::game())
+        // game()'s focused pacing (an update per refresh) unfocused too: its 1/60 s timer would fold a 120 / 144 Hz screen's refreshes
+        // into one frame (the frozen page's emscripten loop runs a RUN-FRAME per refresh, focused or not; M3A_NOTES §11)
+        .insert_resource(bevy::winit::WinitSettings { focused_mode: bevy::winit::UpdateMode::Continuous, unfocused_mode: bevy::winit::UpdateMode::Continuous })
         .insert_resource(MeshSrc(Arc::new(Meshes::build(data))))
         .insert_non_send({
-            let mut g = Game::new(data, inputs(640, 360, 1.0));
-            (g.log, g.start, g.dev) = (params.log, params.start, params.start.is_some());
-            g.title_catch_up = params.start.is_none(); // (?stills)
+            let mut g = Game::on_page(data, inputs(640, 360, 1.0));
+            (g.log, g.start) = (params.log, params.start);
+            // the title catch-up only under ?stills (run.mjs's frames; the lead's ruling, Task 9b fix round 1): the default page's first
+            // ready frame starts the clock, no backlog of the load (R32); the dev shortcut's match starts at once
+            g.title_catch_up = params.stills && params.start.is_none();
             g.kb.hash_log = params.log;
             g
         })
@@ -52,50 +57,86 @@ fn inputs(w: u32, h: u32, density: f32) -> SceneInputs {
     SceneInputs { width: w.max(1), height: h.max(1), density, msaa: SCENE_MSAA, render_scale: 1.0, pixel_lights: 8, coarse: false, scene_scale_cap: 1.0, safe_top: 0.0, safe_bottom: 0.0 }
 }
 
-/// Bevy's key codes of `input::Key`, in its bit order (the physical keys: SDL's scancodes on the frozen page).
-const KEYS: [(Key, KeyCode); 18] = [
-    (Key::W, KeyCode::KeyW),
-    (Key::S, KeyCode::KeyS),
-    (Key::A, KeyCode::KeyA),
-    (Key::D, KeyCode::KeyD),
-    (Key::J, KeyCode::KeyJ),
-    (Key::Space, KeyCode::Space),
-    (Key::LShift, KeyCode::ShiftLeft),
-    (Key::P, KeyCode::KeyP),
-    (Key::Up, KeyCode::ArrowUp),
-    (Key::Down, KeyCode::ArrowDown),
-    (Key::Left, KeyCode::ArrowLeft),
-    (Key::Right, KeyCode::ArrowRight),
-    (Key::Kp1, KeyCode::Numpad1),
-    (Key::Kp0, KeyCode::Numpad0),
-    (Key::KpEnter, KeyCode::NumpadEnter),
-    (Key::KpPlus, KeyCode::NumpadAdd),
-    (Key::Return, KeyCode::Enter),
-    (Key::Escape, KeyCode::Escape),
-];
-
 /// The game's update: the debug commands that arrived, the window's size, the keys, then one frame if a browser frame went by since
 /// the last one (ruling R32: `Game::refresh`, game.rs's header).
-fn drive(mut g: NonSendMut<Game>, mut out: ResMut<FrameRes>, win: Single<&Window>, keys: Res<ButtonInput<KeyCode>>) {
+#[allow(clippy::too_many_arguments)] // (a Bevy system: its parameters are the resources and messages it reads)
+fn drive(
+    mut g: NonSendMut<Game>,
+    mut out: ResMut<FrameRes>,
+    win: Single<&Window>,
+    keys: Res<ButtonInput<KeyCode>>,
+    mouse: Res<ButtonInput<MouseButton>>,
+    mut focus: MessageReader<bevy::window::WindowFocused>,
+    mut occluded: MessageReader<bevy::window::WindowOccluded>,
+    mut touches: MessageReader<bevy::input::touch::TouchInput>,
+) {
     let g = &mut *g;
-    take_debug(|n| g.queue_cmd(n as i64));
+    take_debug(|n, t| g.queue_cmd_at(n as i64, t)); // (`?stills`' catch-up applies each at its arrival frame: Game::rdt_of)
     g.sc.inputs = inputs(win.physical_width(), win.physical_height(), win.scale_factor());
-    let (mut held, mut pressed) = (0, 0);
-    for (k, c) in KEYS {
-        held |= if keys.pressed(c) { k.bit() } else { 0 };
-        pressed |= if keys.just_pressed(c) { k.bit() } else { 0 };
+    // the menus' pointer (window px, as the hot boxes) and platform.c's FOCUS_LOST (every key released, FOCUS-LOST-P for the frame)
+    if let Some(c) = win.cursor_position() {
+        let p = [c.x * win.scale_factor(), c.y * win.scale_factor()];
+        g.pointer.moved |= p != g.pointer.mouse;
+        g.pointer.mouse = p;
     }
-    let ready = render::ready();
-    g.keys(held, pressed, ready);
+    g.pointer.click |= mouse.just_pressed(MouseButton::Left);
+    // platform.c's FOCUS_LOST / WINDOW_HIDDEN (the touch slots cleared too): a blur, or a page hidden without one (the final review's I2)
+    if duel_app::input::window_lost(focus.read().map(|f| f.focused), occluded.read().map(|o| o.occluded)) {
+        g.focus_lost(now_ms());
+    }
+    // the fingers (SDL3 emscripten's touch events: CSS px over the window's client size), each stamped when the browser dispatched it
+    // (index.html's listener, bridge.rs touch_stamp; else at this update)
+    let css = (win.width() as f64, win.height() as f64);
+    for t in touches.read() {
+        use bevy::input::touch::TouchPhase as P;
+        let ph = match t.phase {
+            P::Started => duel_look::touch::Phase::Start,
+            P::Moved => duel_look::touch::Phase::Move,
+            P::Ended => duel_look::touch::Phase::End,
+            P::Canceled => duel_look::touch::Phase::Cancel,
+        };
+        g.page_touch(t.id, ph, t.position.x, t.position.y, css, now_ms());
+    }
+    for &k in keys.get_just_pressed() {
+        if let Some(sc) = scancode(k) {
+            g.key(sc, true);
+        }
+    }
+    for &k in keys.get_just_released() {
+        if let Some(sc) = scancode(k) {
+            g.key(sc, false);
+        }
+    }
+    // the bank before the first frame: sounds while they fit in main.c's STARTUP_FRAME_MS of this update (at least one)
+    let t0 = now_ms();
+    let sound = loop {
+        let done = duel_app::bridge::with_mixer(|mx| g.audio_step(mx));
+        if done || now_ms() - t0 >= STARTUP_FRAME_MS {
+            break done;
+        }
+    };
+    let ready = render::ready() && sound;
     if !ready || g.stopped.is_some() {
+        g.drop_presses();
         return; // (stopped: logged once and drawn, on the frame that stopped; the page keeps drawing that frame)
     }
-    let now = now_ms();
-    let n = g.refresh(raf_frames() as u64, now);
-    g.now_ms = now;
+    let (now, raf) = (now_ms(), raf_frames());
+    let first = g.frames == 0;
+    let n = g.refresh(raf as u64, now);
+    if first && n > 0 {
+        say(&format!("page: first frame at browser frame {raf}: {n} frame(s)")); // (once: the catch-up's size, page-smoke row 10)
+    }
+    g.kb.deck.keys.now_ms = now;
     for i in 1..=n {
         let rdt = g.rdt_of(now, i, n);
         let ok = g.frame(&mut out.0, rdt);
+        duel_app::bridge::with_mixer(|mx| g.play_sounds(mx));
+        for msg in g.sc.msgs.iter() {
+            say(&msg.to_string());
+            if *msg == duel_sim::screens::Msg::Manual {
+                duel_app::bridge::page_set(duel_sim::settings::PS_MANUAL, 1); // (OPEN-MANUAL: pwa.js opens manual.html in this window)
+            }
+        }
         for l in g.m.log.drain(..) {
             say(&l);
         }
@@ -104,4 +145,10 @@ fn drive(mut g: NonSendMut<Game>, mut out: ResMut<FrameRes>, win: Single<&Window
             break;
         }
     }
+    if n > 0 {
+        mark_started(); // (startup done: the `startup:` line follows)
+    }
 }
+
+/// main.c STARTUP_FRAME_MS: the startup steps one update runs while they fit (the sound bank's, here).
+const STARTUP_FRAME_MS: f64 = 25.0;

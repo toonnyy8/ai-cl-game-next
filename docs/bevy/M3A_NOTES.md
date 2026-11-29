@@ -1111,6 +1111,8 @@ difference, the pixels that differ of 230,400) are after:
 | cine-ko ko-060 | 0.8389 → 0.8867 | 221 | 102885 | the same as ko-012 |
 | cine-ko results | 0.4089 → 0.4086 | 242 | 230399 | RESULTS is the Lisp HUD (M3b) |
 
+(2026-11-29, M3B_NOTES §10: the speed lines and sparks this table puts down to "the title state (M3b)", and nozarashi-026's pose, were neither the title nor native-vs-wasm. The page clock modelled here started one frame early: a title frame more, at dt 0, which moved every later `rnd01` draw and the cinematics' frame. Fixed there; the w stills are at 0.98-0.9995 but for four after turbo windows, the x87 MOD of DIVERGENCES §3.)
+
 **What the stills show, and what is only suspected.**
 
 - **Seen:** the HUD (hb / hk, M3b) is missing on the Rust side, as expected. The sim is the same: the combat logs agree tick for tick,
@@ -1158,6 +1160,7 @@ CINE-DT from another source) would match the key and still drift on the page. A 
 - **The recorder.** `tools/port/oracle/stubs-draw.c` takes `DRAW_DT=page` (tools/simgate/stubs.c untouched). Each pump still runs the
   stub's own pump (its frame counter, the virtual ms); then `vt += 16.666667`, `ns = (u64)(vt + 0.5) x 1e6` (Math.round in SDL's ns),
   `dt = (ns - prev) x 1e-9f` with 0 at the first pump, into the dt lanes (and platform.c's fps average, which skips a 0 dt).
+  (Since 2026-11-29 the first pump is the page's first RUN-FRAME: vt 33.33, dt 16 ms, ELAPSED-TIME from 17 ms, the scenes' commands a frame earlier; M3B_NOTES §10.)
   `gen.py` sets it for a scene whose `draw-scenes.json` entry says `"dt": "page"` and copies `dt` into INDEX.
 - **The port.** The same arithmetic lives once, in `duel_sim::flow::PageClock` (with `page_ns` and `PAGE_FRAME_MS`). The page's driver
   (`Game::rdt_of`) and `duel-tools draw` use it; for a page-dt scene the tool feeds frame F `PageClock::rdt` at vt = (F + 1) x
@@ -1169,6 +1172,9 @@ CINE-DT from another source) would match the key and still drift on the page. A 
   | `page-nozarashi` | 239: 11026 | 239-330 (the still at 324) | yes |
   | `page-ko` | 239: 16030, 335: 16090, 422: 18012, 500: 18060 | 490-496, 565-571 (ko-012 at 493, ko-060 at 568) | yes |
   | `page-turbo-ik` | 239: 2005, then 2102 at 383 386 395 403 430 446 455 | 440-460 (w2-0 at 451) | yes |
+
+  (Since 2026-11-29, M3B_NOTES §10: the tool feeds frame F `PageClock::after_startup`'s clock at vt = (F + 2) x 16.666667, and every command, keyed frame and
+  still frame of this table is one earlier: 238: 11026, 238-329 with the still at 323, and so on; `stubs_sha1` 7b08f4aa.)
 
   Pinned in docs/bevy/oracle-index.json (`dt: page`, `stubs_sha1` 4175bab7, `generated_page_dt`) and M0_NOTES §4's row. The draw suite
   checks them (`rs/duel-tools/tests/draw.rs` `page_dt_scenes_match`).
@@ -1604,7 +1610,12 @@ The final review found the page's driver wrong in three ways, all from Task 9's 
   browser frame (the virtual clock stands still within a frame, so main.c's STARTUP_FRAME_MS budget never runs out) and its title
   starts with its clock; Bevy's renderer is ready some 15 browser frames after its clock starts (tests/page_clock.rs's model). The title frames carry the fx clock
   into the fight the stills' debug command starts: without them `tests/page_clock.rs` (the frozen page's negative impact frame at 452)
-  fails, the beat a frame off. The default page boots into the intro and never gets it.
+  fails, the beat a frame off. The default page boots into the intro and never gets it. (M3b-R5 then booted the default page to the
+  title and, through `title_catch_up = params.start.is_none()`, onto the catch-up too: a burst of up to 900 frames after a live page's
+  load. Since M3b Task 9b's fix round 1 only `?stills` runs it again; the default page's first ready frame starts the clock: M3B_NOTES
+  §9b.)
+  (Since 2026-11-29, M3B_NOTES §10: the catch-up runs one frame fewer than the browser's, the first with the second browser frame's 16 ms: the frozen page's title starts the
+  frame after its startup's, not with its clock.)
 - **Debug commands** apply at the next frame run (the grid's frame stamps and the rebase are gone).
 
 **Checks.**
@@ -1709,6 +1720,9 @@ The ledger's deferred minors still true (checked against the code at this task's
 - the page clock's first-frame dt 0: the frozen page's first RUN-FRAME has `min(0.1, time since pf_init)` (startup step 0), at its
   title where no step runs; under run.mjs its whole startup is one browser frame, so that dt is one frame's. The Rust page's first
   frame has dt 0 by R32 (no load backlog), the intro's first frame on the default page (pinned by the page scenes and the 452 test).
+  Closed for the stills boot 2026-11-29 (M3B_NOTES §10): `?stills` runs the page's title frames on `PageClock::after_startup` (first dt 16 ms) and the page scenes are re-recorded so;
+  the default page keeps dt 0 (and since M3b Task 9b's fix round 1 its ELAPSED-TIME starts at that frame, `PageClock::after_startup`
+  at its page time: M3B_NOTES §9b).
 
 Closed by now (not carried): Task 1's dt wording; Task 4's `slow_was` reserve (MAX_ENTITIES), the Scene pose tests (Task 5's draw),
 the commit subject; Task 2's POSE_N assert (in `fk_matches_key`); Task 5's `fu[71]` and the mask lanes (no mask since Task 7), the

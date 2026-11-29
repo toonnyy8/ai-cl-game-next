@@ -3,7 +3,7 @@
 //! of the fighter axis is the sim's VIEW-STEP, read from `Match`) and engine/lisp/fx.lisp SHAKE-UPDATE.
 use duel_data::tuning::knob;
 use duel_sim::cl::{expf, max_f32};
-use duel_sim::math::{angle_wrap, deg, dir_yaw, f_cos, f_hypot, f_max, f_min, f_sin, f_sqrt, f_tan};
+use duel_sim::math::{angle_wrap, deg, dir_yaw, f_cos, f_hypot, f_max, f_min, f_sin, f_sqrt, f_tan, fwd_x, fwd_z};
 
 pub type M4 = [f32; 16];
 const IDENTITY: M4 = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0];
@@ -291,12 +291,14 @@ pub struct View {
     pub safe_bottom: f32,
 }
 
-/// onehand.lisp DECK-UPDATE's portrait frame: `*band*` [0 1] (the frame under P2's HUD block down to `*pt-frame-bottom*`) and
-/// `*pcam*` [1] (the lens's lift, NDC).
+/// onehand.lisp DECK-UPDATE's portrait frame: `*band*` [0 1] (the frame under P2's HUD block down to `*pt-frame-bottom*`), [2 3]
+/// (the blocks' edges, HB and PT: debug's frame probe reads them) and `*pcam*` [1] (the lens's lift, NDC).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Band {
     pub top: f32,
     pub bottom: f32,
+    pub hb: f32,
+    pub pt: f32,
     pub lift: f32,
 }
 
@@ -318,19 +320,28 @@ pub fn band(kn: &CamKnobs, v: &View) -> Band {
     let hud_bottom = (v.safe_top * d + (2 * s) as f32) + block;
     let p1_top = (h as f32 - max_f32(8.0, v.safe_bottom + 4.0) * d) - block;
     let (hb, pt) = (hud_bottom / h as f32, p1_top / h as f32);
-    Band { top: hb + 0.03, bottom: f_min(kn.pt_frame_bottom, pt - 0.03), lift: (2.0 * kn.pt_center_lift * d) / h.max(1) as f32 }
+    Band { top: hb + 0.03, bottom: f_min(kn.pt_frame_bottom, pt - 0.03), hb, pt, lift: (2.0 * kn.pt_center_lift * d) / h.max(1) as f32 }
 }
 
-/// port: camera.lisp %PORTRAIT-CAMERA — `*cam-eye*` / `*cam-at*` and the lens for the portrait camera behind P1 toward P2 (SNAP: no
-/// smoothing); then DUEL-CAMERA's tail (`*cam-cut*` cleared, the up vector, the camera placed and updated).
+/// port: camera.lisp DUEL-CAMERA's portrait branch — the punch-in's clock, %PORTRAIT-CAMERA (snap: SNAP or `*cam-cut*`), then its tail
+/// (`*cam-cut*` cleared, the up vector, the camera placed and updated).
 pub fn duel_camera_portrait(st: &mut CamState, cam: &mut Camera, kn: &CamKnobs, pr: &Pair, rdt: f32, snap: bool, v: &View) {
     st.punch_t = max_f32(0.0, st.punch_t - rdt);
     let snap = snap || st.cut;
+    portrait_camera(st, cam, kn, pr.p, pr.q, pr.behind_yaw, rdt, snap, v);
+    st.cut = false;
+    cam.up = [0.0, 1.0, 0.0];
+    (cam.pos, cam.target) = (st.eye, st.at);
+    cam.update(v.w as f32 / v.h.max(1) as f32);
+}
+
+/// port: camera.lisp %PORTRAIT-CAMERA — `*cam-eye*` / `*cam-at*` and the lens (the camera's FOV and shift) for the portrait camera
+/// behind P1 (at P) toward P2 (at Q), the sim's `*behind-yaw*` SIM (SNAP: no smoothing). Debug 2704 calls it alone, 100 times.
+#[allow(clippy::too_many_arguments, clippy::excessive_precision)] // (the Lisp's 0.0087266462, as written)
+pub fn portrait_camera(st: &mut CamState, cam: &mut Camera, kn: &CamKnobs, p: [f32; 3], q: [f32; 3], sim: f32, rdt: f32, snap: bool, v: &View) {
     let bd = band(kn, v);
-    let (p, q) = (pr.p, pr.q);
     let (dx, dz) = (q[0] - p[0], q[2] - p[2]);
     let sep = f_sqrt(dx * dx + dz * dz);
-    let sim = pr.behind_yaw;
     let lim = 0.017453292 * kn.pt_lead;
     let clamp = |x: f32, lo: f32, hi: f32| f_min(f_max(x, lo), hi);
     let wrap = crate::anim::f_wrap;
@@ -394,10 +405,6 @@ pub fn duel_camera_portrait(st: &mut CamState, cam: &mut Camera, kn: &CamKnobs, 
     if cam.shift_y != sh {
         cam.shift_y = sh;
     }
-    st.cut = false;
-    cam.up = [0.0, 1.0, 0.0];
-    (cam.pos, cam.target) = (st.eye, st.at);
-    cam.update(asp);
 }
 
 /// port: camera.lisp %POW2: `(expt x 2)` of a single float as ECL computes it (C powf).
@@ -487,4 +494,51 @@ pub fn shake_update(st: &mut CamState, cam: &mut Camera, kn: &CamKnobs, cos: &mu
     }
     let a = if s[1] > 0.0 { s[0] * (s[2] / s[1]) } else { 0.0 };
     cam.shake = [a * s[4], a * s[5], a * s[6]];
+}
+
+/// MENU-CAMERA's subject: the title's orbit (ELAPSED-TIME), RESULTS' winner, SELECT's fighter being picked (with the focused card's
+/// model spot, permille of the window: the menus' LM-SELECT-SPOT).
+#[derive(Clone, Copy, Debug)]
+pub enum MenuShot {
+    Orbit { t: f32 },
+    Results { p: [f32; 3], yaw: f32, portrait: bool },
+    Select { p: [f32; 3], yaw: f32, spot: [i64; 2], portrait: bool },
+}
+
+/// port: engine/lisp/render.lisp CAMERA-LOOK-AT's placing (its UPDATE-CAMERA is the caller's: `draw_frame` updates once).
+fn look_at(cam: &mut Camera, p: [f32; 3], t: [f32; 3]) {
+    (cam.pos, cam.target) = (p, t);
+}
+
+/// port: camera.lisp MENU-CAMERA — LANDSCAPE-LENS, then the title's slow orbit of the plaza (MODE, SETTINGS, CONTROLS too), RESULTS'
+/// winner from his front-right (portrait: from his front, PORTRAIT-LENS 60 .5), or SELECT's fighter from his front, put at the
+/// focused card's spot by the lens shift.
+pub fn menu_camera(st: &mut CamState, cam: &mut Camera, shot: MenuShot) {
+    if st.pt_lens {
+        (st.pt_lens, cam.shift_y, cam.fov) = (false, 0.0, deg(60.0)); // (LANDSCAPE-LENS)
+    }
+    match shot {
+        MenuShot::Orbit { t } => {
+            let a = 0.05 * t;
+            look_at(cam, [11.0 * f_sin(a), 3.2, 11.0 * f_cos(a)], [0.0, 1.4, 0.0]);
+        }
+        MenuShot::Results { p, yaw, portrait } => {
+            let (fx, fz) = (fwd_x(yaw), fwd_z(yaw));
+            let (rx, rz) = (-fz, fx);
+            if portrait {
+                look_at(cam, [p[0] + 5.2 * fx + 1.2 * rx, 1.6, p[2] + 5.2 * fz + 1.2 * rz], [p[0], 1.0, p[2]]);
+                (cam.fov, cam.shift_y, st.pt_lens) = (deg(60.0), 0.5, true); // (PORTRAIT-LENS 60 0.5)
+            } else {
+                look_at(cam, [p[0] + 3.6 * fx + 2.4 * rx, 1.7, p[2] + 3.6 * fz + 2.4 * rz], [p[0] + 0.9 * rx, 1.15, p[2] + 0.9 * rz]);
+            }
+        }
+        MenuShot::Select { p, yaw, spot, portrait } => {
+            let (fx, fz) = (fwd_x(yaw), fwd_z(yaw));
+            let sx = spot[0].max(1) as f32 / 1000.0;
+            let sy = spot[1].max(1) as f32 / 1000.0;
+            let d = if portrait { 4.2 } else { 3.9 };
+            look_at(cam, [p[0] + d * fx, 1.25, p[2] + d * fz], [p[0], 0.95, p[2]]);
+            (cam.fov, cam.shift_x, cam.shift_y, st.pt_lens) = (deg(60.0), 2.0 * sx - 1.0, 1.0 - 2.0 * sy, true);
+        }
+    }
 }

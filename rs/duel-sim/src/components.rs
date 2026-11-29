@@ -172,6 +172,15 @@ pub struct KitId {
     pub form: Form,
 }
 
+/// FIGHTER-SP-HELD (CORE-HOLD-STEP): the SP button held since this NS / AS segment started (`Held`, T), let go (`No`, NIL), or, on the
+/// phone's thumb pad where the SP is a tap fired on its lift, waiting for a new touch in the SP zone (`Rearm`, :REARM).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SpHeld {
+    No,
+    Rearm,
+    Held,
+}
+
 /// A symbol slot printed as it is (a hook / look function name `ICHIGO-CLONE-HZ`, or a keyword with its colon `:CRACK`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct Sym(pub &'static str);
@@ -286,7 +295,7 @@ pub struct Fighter {
     pub csa: Option<MoveId>,
     pub sw: i64,
     pub as_done: bool,
-    pub sp_held: bool,
+    pub sp_held: SpHeld,
     pub bk_out: bool,
     pub charge_mult: f32,
     pub sp_paid: f32,
@@ -399,7 +408,7 @@ impl Default for Fighter {
             csa: None,
             sw: 0,
             as_done: false,
-            sp_held: false,
+            sp_held: SpHeld::No,
             bk_out: false,
             charge_mult: 1.0,
             sp_paid: 0.0,

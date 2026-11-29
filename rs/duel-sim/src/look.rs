@@ -131,8 +131,9 @@ pub enum LookEvent {
     /// `(setf *cam-cut* t)` (CINE-STAGE, SET-CAM-BEHIND).
     CamCut,
     // ---- the flow (flow.lisp)
-    /// PLAY-MUSIC of TRACK (its keyword name) at GAIN.
-    Music { track: &'static str, gain: f32 },
+    /// PLAY-MUSIC of TRACK (its keyword name) with FADE (its optional argument, 0.3 by default: the music before it fades out over
+    /// it); the look side keeps `*music*` and asks MUSIC-PLAYING-P (Task 6's mixer).
+    Music { track: &'static str, fade: f32 },
     /// MUSIC-STOP over FADE seconds (`*music*` NIL).
     MusicStop { fade: f32 },
     /// CLEAR-WORDS (START-MATCH).
@@ -150,6 +151,18 @@ pub enum LookEvent {
     // ---- a direct effect call inside the sim
     /// UI-FLASH r g b alpha fade (ICHIGO-CATCH).
     UiFlash { r: f32, g: f32, b: f32, a: f32, fade: f32 },
+    // ---- the screens' (flow.lisp, outside any step: screens.rs)
+    /// PLAY-SFX of a menu sound KEY.
+    Sfx(&'static str),
+    /// A LOG-MSG line (the page prints it).
+    Log(crate::screens::Msg),
+    // ---- debug.lisp PORTRAIT-TEST's look half (debug 2700 / 2704: the camera and the probe are the drawer's)
+    /// k 0: the frame probe on (`duel frame …`, FRAME-PROBE-LINE, when it already was), then the `duel frame boxes` line of the
+    /// camera as it stands.
+    PortraitProbe,
+    /// k 4: 100 x %PORTRAIT-CAMERA of P at Q with `*behind-yaw*` (the sim's places then; dt 0.016, no snap) and 100 x
+    /// %PORTRAIT-DOLLY on the live camera, then the `portrait consing` line.
+    PortraitConsing { p: [f32; 3], q: [f32; 3], behind_yaw: f32 },
     // ---- EMIT
     Emit(Event),
 }
@@ -216,6 +229,13 @@ pub trait LookSink: CineLook {
     /// set already holds here, and the immediate calls they queued were made before it: a sink applies them first). RDT the frame's
     /// real seconds. The default does nothing.
     fn frame_begin(&mut self, _m: &mut Match, _rdt: f32) {}
+    /// FLOW-UPDATE's end (flow.lisp: WEBUI-SYNC, WEBHUD-SYNC, after the screens): the look side reads the match into its model (the
+    /// battle HUD's), every frame, turbo included, before GATE-UPDATE and the steps. The default does nothing.
+    fn flow_sync(&mut self, _m: &Match) {}
+    /// FLOW-UPDATE's WEBUI-COMMANDS / WEBHUD-COMMANDS slot (after `*ft*`'s increment, before the screens): the look side's pointer
+    /// commands of this frame into OUT (the Lisp menus' queue, the pause rows' pointer), which the screens apply. It reads the match
+    /// and writes nothing of it. Never called in a rollout. The default has none.
+    fn ui_commands(&mut self, _m: &Match, _out: &mut crate::screens::UiCmds) {}
     /// Before the draw, after the frame's steps: the immediate calls still queued (a debug command's, a frame that ran no step: the
     /// Lisp made them at once, before this frame's draw) applied and removed; the EMITs stay for the next step's FEEDBACK-SYSTEM. The
     /// default drops the calls.

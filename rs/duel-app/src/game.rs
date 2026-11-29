@@ -1,8 +1,10 @@
-//! The game loop (M3a Task 10; ruling R17's driver grown into it): one frame = the screens' keys, then the loop's three calls,
-//! `flow::frame` → `duel_look::draw_frame` → `flow::frame_end`, in rs/duel-tools/src/draw.rs's order, with the Scene as the look sink and
-//! the keyboard as the pilots' device (`input::Keyboard`). Debug commands from `Module._debug_cmd(n)` go to the Match's command queue,
-//! applied at the start of the frame they are due in. The page boots to the title; `start` plays a VS CPU match as the menus' START
-//! does (flow.lisp SELECT-UPDATE: NEW-SEED, then START-MATCH), and after a K.O. Enter plays it again (RESULTS' REMATCH row).
+//! The game loop (M3a Task 10; ruling R17's driver grown into it): one frame = the loop's three calls, `flow::frame` →
+//! `duel_look::draw_frame` → `flow::frame_end`, in rs/duel-tools/src/draw.rs's order, with the Scene as the look sink and the keyboard
+//! as the frame's device (`input::Keyboard`: the screens' presses and the human pilots' vpads). Debug commands from
+//! `Module._debug_cmd(n)` go to the Match's command queue, applied at the start of the frame they are due in. The page boots to the
+//! title (ruling M3b-R5) and the screens (duel-sim screens.rs, in FLOW-SCREENS' slot) lead to every mode; `start` (the URL's dev
+//! shortcut `?p1= &p2= &cpu=`) plays a VS CPU match from the title on frame 1, as the menus' START does (SELECT-UPDATE: NEW-SEED, then
+//! START-MATCH).
 //!
 //! dt (ruling R17 amended for the page, concern 1 of Task 9): the frozen page's RUN-FRAME dt, `duel_sim::flow::PageClock` (whole-ms
 //! Date.now through SDL's gettimeofday fallback on emscripten: 16 / 17 ms frames, a frame now and then with no step or two). The key's
@@ -15,17 +17,20 @@
 //! frame, as emscripten's main loop makes it one RUN-FRAME. The frame's dt is the page clock's (`PageClock`) at the update; the first
 //! frame after the renderer is ready has dt 0 (no backlog of the load is played); a stall is one frame with a big dt, which RUN-FRAME's
 //! 0.1 s clamp and RUN-FIXED-STEPS's 6-step cap bound. No `FixedUpdate`.
-use crate::input::{Keyboard, CONFIRM, PAUSE};
+use crate::input::Keyboard;
+use duel_look::hud::menu::{MenuInput, INPUT_KEYS};
+use duel_sim::screens::ScreenInput;
 use duel_data::Data;
 use duel_look::canvas::{ui_scale, ui_verts};
+use duel_look::audio::{Bank, Mixer, Player};
 use duel_look::{draw_frame, FrameOut, Scene, SceneInputs};
-use duel_sim::components::{Character, Difficulty, Flow};
+use duel_sim::components::{Character, Difficulty};
 use duel_sim::cpu::Search;
 use duel_sim::flow;
 use duel_sim::state::Match;
 use std::fmt::Write;
 
-/// `?stills`' first-update bound (15 s of title frames).
+/// The title catch-up's first-update bound (15 s of title frames).
 pub const TITLE_CATCH_UP: u64 = 900;
 
 /// A VS CPU match as the menus pick it (MODE's VS CPU row, SELECT's two picks and difficulty).
@@ -47,112 +52,187 @@ pub struct Game {
     pub m: Match,
     pub s: Search,
     pub sc: Scene<'static>,
-    /// The pilots' device and the screens' keys.
+    /// The frame's device: the screens' presses and the pilots' keys.
     pub kb: Keyboard,
     /// Frames run.
     pub frames: i64,
     /// The browser-frame counter and the page time at the last frame run (`refresh`); none before the first.
     raf: Option<u64>,
     last_ms: f64,
-    /// `?stills`: the first update runs the title frames since the page's clock started (`refresh`).
+    /// The first update runs the title frames since the page's clock started (`refresh`; off under the dev shortcut's match).
     pub title_catch_up: bool,
-    /// Debug commands that arrived since the last frame (reserved; a run.mjs script sends a few).
-    pending: Vec<i64>,
+    /// Debug commands that arrived since the last frame, with their page times (ms; reserved: a run.mjs script sends a few).
+    pending: Vec<(i64, f64)>,
+    /// The frame about to run applies the commands that arrived before this page time (`rdt_of`).
+    cmd_cut: f64,
     /// A match to start at the next frame (the page's start parameters).
     pub start: Option<Start>,
-    /// The page clock (ms) NEW-SEED reads (`floor(now) mod 100000`), set by the page each update.
-    pub now_ms: f64,
     /// Why the fight stopped (an unported path), logged once and drawn on the page.
     pub stopped: Option<&'static str>,
-    /// The non-fatal unported camera seen (the menus', M3b).
-    pub menu_camera: Option<&'static str>,
     /// Keep the combat log as the commands set it (`m.log` filled, as the frozen page prints it), and HASH-LOG's lines: the page's
     /// `?log` (a diagnostic: the lines allocate).
     pub log: bool,
-    /// The dev text line (off under the page's `?stills`). // dev: M3b replaces
-    pub dev: bool,
-    /// The dev line's text, reserved once (formatted in place every frame). // dev: M3b replaces
+    /// The stop's text, reserved once.
     text: String,
+    /// The mouse as the menus' pointer reads it (window px, its motion and a left click since the last frame: `MenuInput`'s).
+    pub pointer: MenuInput,
     /// The frozen page's clock (its RUN-FRAME dt).
     clock: flow::PageClock,
+    /// On the page (`on_page`): the bridge's page values and pads are read each frame run, the wake lock sent on a change.
+    page: bool,
+    /// onehand.lisp `*wake*`: the wake lock last asked of the page (page set 0).
+    wake: bool,
+    /// The sound bank's builder (one sound per startup step: `audio_step`) and the play API (M3B_NOTES §6).
+    pub bank: Bank,
+    pub player: Player,
 }
 
 impl Game {
-    /// The page at the title (START-GAME's GO-TITLE), no match queued.
+    /// The game at the title (START-GAME: ONEHAND-INIT, then GO-TITLE), no match queued, on no page: nothing saved (the defaults), no
+    /// page values or pads (the tests set them by hand).
     pub fn new(data: &'static Data, inputs: SceneInputs) -> Game {
+        Game::boot(data, inputs, Search::new(), false)
+    }
+
+    /// The page's game: `new` over the page bridge (pwa.js's gamePage: the saved SETTINGS, bindings and learned tables read and written
+    /// through it; the page values and the pads read each frame run).
+    pub fn on_page(data: &'static Data, inputs: SceneInputs) -> Game {
+        let mut s = Search::new();
+        s.page_io = Some(crate::bridge::PAGE_IO);
+        Game::boot(data, inputs, s, true)
+    }
+
+    fn boot(data: &'static Data, inputs: SceneInputs, mut s: Search, page: bool) -> Game {
         let mut m = Match::new(data);
+        let mut kb = Keyboard::new(data);
+        // port: START-GAME's ONEHAND-INIT: `*coarse*` (page get 0), the saved SETTINGS and bindings, its log line; then GO-TITLE
+        kb.deck.page.coarse = duel_sim::cpu::fq::page_get(&s, duel_sim::settings::PG_COARSE) > 0;
+        kb.deck.init(&mut m);
+        let line = duel_sim::settings::init(&mut m, &mut s);
+        if page {
+            crate::page::say(&line.to_string()); // (the page's console line; the tests and tools stay quiet)
+        }
+        m.looks.clear(); // (APPLY-SETTINGS' camera cut: before the first frame, as duel-tools draw's)
         flow::go_title(&mut m);
         Game {
             m,
-            s: Search::new(),
+            s,
             sc: Scene::new(data, inputs),
-            kb: Keyboard::default(),
+            kb,
             frames: 0,
             raf: None,
             last_ms: f64::NAN,
             title_catch_up: false,
             pending: Vec::with_capacity(64),
+            cmd_cut: f64::INFINITY,
             start: None,
-            now_ms: 0.0,
             stopped: None,
-            menu_camera: None,
             log: false,
-            dev: false,
+            pointer: MenuInput::default(),
             text: String::with_capacity(256),
             clock: flow::PageClock::default(),
+            page,
+            wake: false,
+            bank: Bank::default(),
+            player: Player::new(Default::default()),
         }
+    }
+
+    /// One startup step of the sound (app.lisp: one DEFSOUND per step) into MX: the next sound synthesized and loaded; after the last,
+    /// the player booted with the SETTINGS volume (ONEHAND-INIT's APPLY-SETTINGS; Task 8's saved settings are in `m.settings` by
+    /// then). True once the bank is loaded: the frozen page runs no frame before (`*au-ok*` precedes START).
+    pub fn audio_step(&mut self, mx: &mut Mixer) -> bool {
+        if let Some((i, b)) = self.bank.step(&mut self.player.rng) {
+            mx.load(i, b);
+            if self.bank.done() {
+                self.player.boot(mx, duel_look::audio::play::settings_volume(&self.m));
+            }
+        }
+        self.player.ok
+    }
+
+    /// The last frame's sound requests played into MX, in the order the looks made them (M3a's carry: once a game frame, after it).
+    pub fn play_sounds(&mut self, mx: &mut Mixer) {
+        self.player.drain(mx, &self.sc.sounds);
     }
 
     /// A debug command: it applies at the start of the next frame run, as main.c's queue hands it to the next RUN-FRAME.
     pub fn queue_cmd(&mut self, c: i64) {
-        self.pending.push(c);
+        self.queue_cmd_at(c, f64::NEG_INFINITY);
     }
 
-    /// This update's keys (`input::Key` bits held now and gone down since the last update). While no frame can run (the renderer not
-    /// ready, the fight stopped) the presses are dropped: KEY-PRESSED sees only the presses of the frame it runs in, so an Enter during
-    /// the load must not skip the intro on the first frame (the held keys are still taken).
-    pub fn keys(&mut self, held: u32, pressed: u32, ready: bool) {
-        if ready && self.stopped.is_none() {
-            self.kb.set(held, pressed);
-        } else {
-            self.kb.set(held, 0);
-            self.kb.take_pressed();
-        }
+    /// A debug command that arrived at page time T_MS: the same, but in `?stills`' catch-up (several frames in one update) it waits
+    /// for the frame of its arrival, the first one past T_MS.
+    pub fn queue_cmd_at(&mut self, c: i64, t_ms: f64) {
+        self.pending.push((c, t_ms));
     }
 
-    /// port: flow.lisp NEW-SEED — a fresh match seed from the clock (`(mod (floor (now-ms)) 100000)`).
-    fn new_seed(&self) -> i64 {
-        (self.now_ms.max(0.0).floor() as i64) % 100000
+    /// A key event of this update (SC an SDL scancode). While no frame can run (the renderer not ready, the fight stopped) the presses
+    /// are dropped after the update (`drop_presses`): KEY-PRESSED sees only the presses of the frame it runs in, so an Enter during the
+    /// load must not skip the intro on the first frame (the held keys are still taken).
+    pub fn key(&mut self, sc: u16, down: bool) {
+        self.kb.deck.keys.key(sc, down);
     }
 
-    /// One frame: the commands due and the page's start, the screens' keys, then the loop's three calls (and the dev line after the
-    /// draw). False once the fight stopped (`stopped` names the path; the reason is drawn into OUT once, and OUT is kept).
+    /// The presses of an update that runs no frame, dropped (the keys' and the fingers').
+    pub fn drop_presses(&mut self) {
+        self.kb.deck.end_frame();
+        (self.pointer.click, self.pointer.moved) = (false, false);
+    }
+
+    /// One frame: the commands due and the dev shortcut's start, then the loop's three calls; the frame's presses end with it. False
+    /// once the fight stopped (`stopped` names the path; the reason is drawn into OUT once, and OUT is kept).
     pub fn frame(&mut self, out: &mut FrameOut, rdt: f32) -> bool {
         if self.stopped.is_some() {
             return false;
         }
         self.frames += 1;
+        // the pump: the window, the page's values and the clock the thumb deck reads (TOUCH-NOW, ms); PORTRAIT-P for the commands
+        let (i, d) = (self.sc.inputs, &mut self.kb.deck);
+        if self.page {
+            // the page's values (pwa.js: get 1 is one-shot, so asked once per frame run) and the pads (pf_pump's pad half)
+            use duel_sim::settings::{PG_BACK, PG_REDUCED, PG_SAFE_TOP};
+            d.page.back_presses = crate::bridge::page_get(PG_BACK);
+            for (k, v) in d.page.insets.iter_mut().enumerate() {
+                *v = crate::bridge::page_get(PG_SAFE_TOP + k as i64) as f32;
+            }
+            d.page.reduced_motion = crate::bridge::page_get(PG_REDUCED) == 1;
+            crate::bridge::read_pads(&mut d.pads);
+        }
+        d.win = duel_look::touch::onehand::Win { w: i.width, h: i.height, dpr: i.density };
+        d.keys.portrait = i.height > i.width;
+        self.m.settings.portrait = d.keys.portrait;
+        self.sc.inputs.coarse = d.page.coarse;
+        (self.sc.inputs.safe_top, self.sc.inputs.safe_bottom) = (d.page.insets[0], d.page.insets[1]);
+        (self.sc.page, self.sc.pads) = (d.page, d.pads.mask());
         if let Some(st) = self.start.take() {
             // port: SELECT-UPDATE's START (MODE set *mode* :vs-cpu; SELECT the picks and *difficulty*): NEW-SEED, START-MATCH
-            let seed = self.new_seed();
+            let seed = (self.kb.deck.keys.now_ms.max(0.0).floor() as i64) % 100000;
             duel_sim::debug::vs_start(&mut self.m, &mut self.s, st.p1, st.p2, st.cpu, seed);
         }
-        self.m.cmds.extend(self.pending.drain(..));
-        self.screens();
+        let due = self.pending.iter().take_while(|c| c.1 < self.cmd_cut).count(); // (in arrival order)
+        self.m.cmds.extend(self.pending.drain(..due).map(|c| c.0));
+        self.cmd_cut = f64::INFINITY; // (the next frame's `rdt_of` sets it again)
+        self.sc.elapsed = self.clock.elapsed();
+        self.kb.deck.touch_now = 1000.0 * self.sc.elapsed;
+        let key = INPUT_KEYS.iter().any(|&k| self.kb.deck.keys.key_pressed(k));
+        self.sc.hud.mn.input = MenuInput { key, pad: duel_look::hud::menu::pad_pressed(&self.kb.deck), ..self.pointer };
+        self.pointer.moved = false;
+        self.pointer.click = false;
         flow::frame(&mut self.m, &mut self.s, &mut self.kb, &mut self.sc, rdt);
-        draw_frame(&mut self.sc, &mut self.m, rdt, out);
-        if self.dev {
-            self.dev_line(out);
+        if self.page && self.kb.deck.wake != self.wake {
+            // port: ONEHAND-FRAME's wake lock, on a change (battle on a coarse device): page set 0
+            self.wake = self.kb.deck.wake;
+            crate::bridge::page_set(duel_sim::settings::PS_WAKE, self.wake as i64);
         }
+        self.sc.inputs.scene_scale_cap = self.kb.deck.scene_scale_cap(); // (DECK-UPDATE's, read by the draw)
+        self.kb.deck.after_steps(&mut self.m);
+        draw_frame(&mut self.sc, &mut self.m, rdt, out);
         flow::frame_end(&mut self.m, &mut self.s);
+        self.kb.deck.end_frame();
         if !self.log {
             self.m.log_on = false; // (a command turns the combat log on; its lines allocate: the page keeps it off unless asked)
             self.m.log.clear(); // (and drops the command frame's lines: never read here, and a CPU snapshot would clone them each step)
-        }
-        // the menus' camera (the title before a debug command starts a fight) is M3b's: not a stop, the frame keeps the camera it has
-        // (as duel-tools replay reads and clears it after every frame)
-        if let Some(u) = self.sc.unported_camera.take() {
-            self.menu_camera.get_or_insert(u);
         }
         self.stopped = self.m.unported.or(self.s.cut.map(|_| "a cut CPU rollout")).or(self.sc.unported);
         if let Some(why) = self.stopped {
@@ -161,59 +241,31 @@ impl Game {
         self.stopped.is_none()
     }
 
-    /// port: flow.lisp FLOW-SCREENS' battle parts that read keys, on this frame's presses (the first frame of an update: the frames
-    /// after it in the same update see none): BATTLE's PAUSE-P toggles `*paused*` (the pause screen's rows are M3b's); INTRO /
-    /// FINISH's PAUSE-P or CONFIRM-P skips the running cinematic (SKIP-CINE); RESULTS' REMATCH row (CONFIRM-P after 2.5 s: NEW-SEED,
-    /// START-MATCH) where the frozen page shows RESULTS. Run before `flow::frame`, so before the debug commands, SCREEN-FX-UPDATE and
-    /// FLOW-UPDATE's `(incf *ft* rdt)`, where the Lisp runs FLOW-SCREENS after all three. The page is therefore one frame off on a
-    /// human press (presentation only, ruling R30; M3A_NOTES §10): a pause stops the screen effects' timers and `ft` a frame earlier,
-    /// and a resume restarts them a frame earlier; RESULTS' 2.5 s guard reads last frame's `ft`, so it opens a frame late; after a
-    /// rematch or an intro skip `ft` holds this frame's rdt where the Lisp's is 0; a press on a debug command's frame acts on the flow
-    /// before the command. Carried to M3b: a hook that runs these keys after `flow_update` (R30).
-    fn screens(&mut self) {
-        let p = self.kb.take_pressed();
-        if p == 0 {
-            return;
-        }
-        let (seed, m) = (self.new_seed(), &mut self.m);
-        match m.flow {
-            Flow::Battle if p & PAUSE != 0 => m.paused = !m.paused,
-            Flow::Intro | Flow::Finish if m.cine.is_some() && p & (PAUSE | CONFIRM) != 0 => duel_sim::cine::skip_cine(m),
-            Flow::Results if m.ft > 2.5 && p & CONFIRM != 0 => {
-                m.match_seed = seed;
-                flow::start_match(m, &mut self.s);
-            }
-            _ => {}
-        }
+    /// A page event at NOW_MS stamped on the page clock, since its origin (platform.c's `ts - pf_t0`): TOUCH-NOW counts from the same
+    /// origin (ELAPSED-TIME), which the default page puts at its first ready frame (M3B_NOTES §11, the finger stamp).
+    pub fn stamp_ns(&self, now_ms: f64) -> u64 {
+        self.clock.stamp_ns(now_ms)
     }
 
-    /// The dev text line in place of the HUD: both fighters' gauges and the clock, "PAUSED", and "K.O. - Enter to rematch" at
-    /// RESULTS. Formatted into the reserved `text` (no allocation), drawn as ui.lisp UI-TEXT into the canvas stream. // dev: M3b replaces
-    fn dev_line(&mut self, out: &mut FrameOut) {
-        let m = &self.m;
-        if !flow::battle_p(m) && m.flow != Flow::Results {
-            return;
-        }
-        let i = &self.sc.inputs;
-        let s = ui_scale(i.width, i.height, i.density) as u32;
-        let t = &mut self.text;
-        t.clear();
-        for (k, e) in [m.p1, m.p2].into_iter().enumerate() {
-            let (Some(f), Some(g)) = (m.fighter.get(e), m.gauges.get(e)) else { continue };
-            let name = f.character.map_or("?", |c| c.name());
-            let _ = write!(t, "P{} {} {} R{} K{} FS{:.0} M{:.0}   ", k + 1, name, f.form, g.reishi, g.konpaku, g.fs, g.meter);
-        }
-        let _ = write!(t, "T{}", m.timer.max(0) / 60);
-        let white = [1.0, 1.0, 1.0, 1.0];
-        ui_text(&mut out.ui, t, 8.0, 8.0, s, white, true);
-        let big = match m.flow {
-            Flow::Results => "K.O. - Enter to rematch",
-            _ if m.paused => "PAUSED",
-            _ => return,
-        };
-        let (w, h) = (i.width as f32, i.height as f32);
-        let bs = 2 * s;
-        ui_text(&mut out.ui, big, ((w - text_w(big, bs)) * 0.5).floor(), (h * 0.4).floor(), bs, white, true);
+    /// A `TouchInput` read in the update at UPDATE_MS: stamped when the browser dispatched it (`bridge::take_touch_stamp`), else at the
+    /// update (natively, or an event the page's listener missed).
+    pub fn page_touch(&mut self, id: u64, ph: duel_look::touch::Phase, x: f32, y: f32, css: (f64, f64), update_ms: f64) {
+        let t = crate::bridge::take_touch_stamp(id, ph).unwrap_or(update_ms);
+        self.touch(id, ph, x, y, css, t);
+    }
+
+    /// platform.c's FOCUS_LOST (also its WINDOW_HIDDEN / WINDOW_MINIMIZED) at the page time NOW_MS: every key released, the touch slots
+    /// cleared, FOCUS-LOST-P for the next frame (FLOW-UPDATE opens the pause).
+    pub fn focus_lost(&mut self, now_ms: f64) {
+        self.kb.deck.keys.lose_focus();
+        let ns = self.stamp_ns(now_ms);
+        self.kb.deck.fingers.focus_lost(ns);
+    }
+
+    /// A touch pointer event at the page time NOW_MS (`Keyboard::touch`, stamped by `stamp_ns`).
+    pub fn touch(&mut self, id: u64, ph: duel_look::touch::Phase, x: f32, y: f32, css: (f64, f64), now_ms: f64) {
+        let ns = self.stamp_ns(now_ms);
+        self.kb.touch(id, ph, x, y, css, ns);
     }
 
     /// The frames this update runs, the browser-frame counter reading RAF: 1 on the first call (the renderer just became ready: no
@@ -222,21 +274,37 @@ impl Game {
     /// here (R32), and a frame per missed refresh would play time the player never saw. ponytail: never seen under run.mjs or a live
     /// page, where every refresh runs one Bevy update (winit's redraw request); M3A_NOTES §11.
     ///
-    /// Under `?stills` (`title_catch_up`) the first call runs a title frame for every browser frame counted so far (at most
-    /// `TITLE_CATCH_UP`). The frozen page's whole startup runs inside one browser frame under run.mjs (its virtual clock stands still
-    /// within a frame, so main.c's STARTUP_FRAME_MS budget never runs out) and its title starts with the clock; Bevy's renderer is ready
+    /// Under `?stills` (`title_catch_up`) the first call runs a title frame for every browser frame counted so far but the first (at
+    /// most `TITLE_CATCH_UP`). The frozen page's whole startup runs inside one browser frame under run.mjs (its virtual clock stands still
+    /// within a frame, so main.c's STARTUP_FRAME_MS budget never runs out) and its title starts with the next; Bevy's renderer is ready
     /// some 15 browser frames after its clock starts. The title frames carry the fx clock into the fight a debug command starts (the
-    /// looks' beats: tests/page_clock.rs), so the stills scripts replay the frames the frozen page ran. Players never get it: the default
-    /// page boots into the intro.
+    /// looks' beats: tests/page_clock.rs), so the stills scripts replay the frames the frozen page ran. The model (the startup in the
+    /// clock's first browser frame, `now_ms / raf` a browser frame) is run.mjs's, so only `?stills` runs it (main.rs; the lead's ruling,
+    /// Task 9b fix round 1): on a live page `now_ms` counts from navigation and `raf` from the rAF loop's start, and the catch-up was a
+    /// burst of up to `TITLE_CATCH_UP` frames after a slow load. The default page and the dev shortcut run one frame, at dt 0, with the
+    /// clock (ELAPSED-TIME) starting there.
     ///
-    /// NOW_MS, the update's page time, guards one case: two Bevy updates in one refresh with the counter's tick between them. run.mjs
-    /// re-queues a held callback that winit's cancel cannot reach, so after a key step a refresh can run [winit's stale callback, the
-    /// tick, winit's new one]; the second update sees the counter moved at the same virtual time and would run a second frame with dt
-    /// 0. A live page cancels for real (one winit callback a refresh), and its clock never repeats, so the guard is inert there.
+    /// NOW_MS, the update's page time, guards one case: two Bevy updates in one refresh with the counter's tick between them, which
+    /// would see the counter moved at the same page time and run a second frame with dt 0. run.mjs made it before M3b: it re-queued a
+    /// held callback winit's cancel could not reach, so after a key step a refresh could run [winit's stale callback, the tick, winit's
+    /// new one]. Since run.mjs wraps cancelAnimationFrame (M3B_NOTES §9a) the cancel reaches it, as on a live page (one winit callback
+    /// a refresh, a clock that never repeats); the guard stays, inert, for any driver that re-queues.
     pub fn refresh(&mut self, raf: u64, now_ms: f64) -> i64 {
         let n = match self.raf {
-            None if self.title_catch_up => raf.clamp(1, TITLE_CATCH_UP) as i64,
-            None => 1,
+            // the frozen page's title has run one frame fewer than the browser: its startup (pf_init: the clock's origin) takes the
+            // clock's first browser frame, and the title's first frame is the second's, with that frame's dt (16 ms, not 0). A frame
+            // more, at dt 0, moved every later rnd01 draw: the speed lines, debris, sparks and the shake (M3B_NOTES §10).
+            // ponytail: a renderer ready in the clock's first frame (raf 1) keeps the plain first frame; Bevy's needs ~15.
+            None if self.title_catch_up && raf > 1 => {
+                self.clock = flow::PageClock::after_startup(now_ms / raf as f64);
+                (raf - 1).min(TITLE_CATCH_UP) as i64
+            }
+            None => {
+                // the default page and the dev shortcut (the lead's ruling, Task 9b fix round 1): the first ready frame starts the
+                // clock, at dt 0 and ELAPSED-TIME 0 (no backlog of the load, R32)
+                self.clock = flow::PageClock::after_startup(now_ms);
+                1
+            }
             Some(r) => (r != raf && now_ms != self.last_ms) as i64,
         };
         if n > 0 {
@@ -248,7 +316,13 @@ impl Game {
     /// Frame I (1..=N) of this update's N frames: its dt, the page clock reading NOW_MS: the frozen page's RUN-FRAME dt
     /// (`duel_sim::flow::PageClock`: whole-ms Date.now through SDL's gettimeofday fallback, the first frame 0, clamped to 0.1 s; N > 1
     /// only for `?stills`' first update, its frames spread evenly from the page's start; M3A_NOTES §9).
+    ///
+    /// It also sets which commands frame I applies: one frame an update applies all that arrived; in `?stills`' catch-up, frame I (a
+    /// browser frame apart from the next, the last at NOW_MS) those that arrived at least half a browser frame before it, i.e. by the
+    /// frame before it, where run.mjs held the clock to send them (M3A_NOTES §11's re-review minor).
     pub fn rdt_of(&mut self, now_ms: f64, i: i64, n: i64) -> f32 {
+        let step = now_ms / self.raf.unwrap_or(1).max(1) as f64; // (the catch-up's browser frame: its update is the first)
+        self.cmd_cut = if n > 1 { now_ms - (n - i) as f64 * step - 0.5 * step } else { f64::INFINITY };
         self.clock.rdt(now_ms, i, n)
     }
 }
@@ -272,7 +346,7 @@ fn stop_text(out: &mut FrameOut, t: &mut String, why: &str, i: &SceneInputs) {
 
 /// port: engine/lisp/ui.lisp UI-TEXT (one line, :left) and %GLYPH-RUN: STR's printable ASCII as quads of the 5x7 atlas (cells 6 x 8 of
 /// a 96 x 48 texture, `render::ui`), top-left at (X Y) in window pixels, glyph scale S, colour C; SHADOW a 1-scale drop shadow
-/// (0 0 0 0.75) first. A full stream drops the glyph (STREAM-ROOM-P). // dev: M3b replaces (its HUD draws its own text)
+/// (0 0 0 0.75) first. A full stream drops the glyph (STREAM-ROOM-P). (The stop's reason only: the HUD draws its own text.)
 pub fn ui_text(ui: &mut Vec<f32>, str: &str, x: f32, y: f32, s: u32, c: [f32; 4], shadow: bool) {
     if shadow {
         ui_text(ui, str, x + s as f32, y + s as f32, s, [0.0, 0.0, 0.0, 0.75], false);
@@ -299,6 +373,7 @@ pub fn ui_text(ui: &mut Vec<f32>, str: &str, x: f32, y: f32, s: u32, c: [f32; 4]
 #[cfg(test)]
 mod tests {
     use super::*;
+    use duel_sim::screens::sc;
 
     fn inputs() -> SceneInputs {
         SceneInputs { width: 640, height: 360, density: 1.0, msaa: 1, render_scale: 1.0, pixel_lights: 8, coarse: false, scene_scale_cap: 1.0, safe_top: 0.0, safe_bottom: 0.0 }
@@ -319,23 +394,26 @@ mod tests {
         let ms = |n: u64| (n * 1_000_000) as f32 * 1e-9f32;
         assert_eq!(g.refresh(40, 6500.0), 1); // the renderer ready at browser frame 40, 6.5 s into the page: one frame, dt 0
         assert_eq!(g.rdt_of(6500.0, 1, 1), 0.0);
+        assert_eq!(g.clock.elapsed(), 0.0, "the default page's clock (ELAPSED-TIME) starts at its first ready frame, not at navigation");
         assert_eq!(g.refresh(40, 6500.0), 0, "a second update in the same refresh runs nothing");
         assert_eq!(g.refresh(41, 6500.0), 0, "nor one after the counter's tick at the same page time (run.mjs's re-queued callback)");
         assert_eq!(g.refresh(41, 6500.0 + 16.666667), 1);
         assert_eq!(g.rdt_of(6500.0 + 16.666667, 1, 1), ms(17)); // (6500 -> 6516.67, rounded 6517)
+        assert_eq!(g.clock.elapsed(), ms(17));
         assert_eq!(g.refresh(43, 6500.0 + 16.666667 * 3.0), 1, "two refreshes since the last update: one frame");
         assert_eq!(g.rdt_of(6500.0 + 16.666667 * 3.0, 1, 1), ms(33)); // (the whole gap, 6517 -> 6550)
         assert!(g.frame(&mut out, 0.0));
-        // ?stills: the first update runs the title frames since the clock started, spread from 0 (the frozen page's title runs
-        // from its clock's start)
+        // ?stills: the first update runs the title frames the frozen page ran since the clock started: one fewer than the browser's
+        // (its startup takes the first), the first with the second browser frame's dt
         let mut st = Game::new(data(), inputs());
         st.title_catch_up = true;
-        assert_eq!(st.refresh(15, 250.0), 15);
-        assert_eq!((st.rdt_of(250.0, 1, 15), st.rdt_of(250.0, 2, 15)), (0.0, ms(16))); // (16.67 -> 17, 33.33 -> 33 ms)
+        assert_eq!(st.refresh(15, 250.0), 14);
+        assert_eq!((st.rdt_of(250.0, 1, 14), st.rdt_of(250.0, 2, 14)), (ms(16), ms(17))); // (16.67 -> 17, 33.33 -> 33, 50 ms)
+        assert_eq!(st.clock.elapsed(), ms(33)); // (ELAPSED-TIME from pf_init, the startup's frame at 17 ms)
         assert_eq!(st.refresh(16, 266.67), 1);
         g.queue_cmd(2005);
         assert!(g.frame(&mut out, ms(17)));
-        assert!(g.m.cmds.is_empty() && g.pending.is_empty() && g.m.flow != Flow::Title, "2005 applied at the next frame");
+        assert!(g.m.cmds.is_empty() && g.pending.is_empty() && g.m.flow != duel_sim::components::Flow::Title, "2005 applied at the next frame");
     }
 
     /// Review I3: a stall is one frame whose dt RUN-FRAME clamps to 0.1 s, and RUN-FIXED-STEPS runs at most 6 steps of it (engine/lisp/
@@ -380,54 +458,82 @@ mod tests {
         }
     }
 
+    /// M3A_NOTES §11's re-review minor: under `?stills` a command that arrived before the renderer was ready applies in the title frame
+    /// of its arrival (the first one past it, as main.c's queue hands it to the next RUN-FRAME), not in the catch-up's first frame. The
+    /// catch-up's frames stand a browser frame apart, the last at the update's page time.
+    #[test]
+    fn an_early_command_applies_at_its_arrival_frame() {
+        use duel_sim::components::Flow;
+        let mut g = Game::new(data(), inputs());
+        g.title_catch_up = true;
+        let mut out = FrameOut::default();
+        g.queue_cmd_at(2005, 100.0); // (run.mjs held the clock at browser frame 6, 100 ms, and sent it)
+        let (raf, now) = (15u64, 250.0);
+        let n = g.refresh(raf, now);
+        let step = now / raf as f64;
+        let want = (1..=n).find(|&i| now - (n - i) as f64 * step > 100.0 + step / 2.0).unwrap();
+        let mut at = None;
+        for i in 1..=n {
+            let rdt = g.rdt_of(now, i, n);
+            assert!(g.frame(&mut out, rdt));
+            if at.is_none() && g.m.flow != Flow::Title {
+                at = Some(i);
+            }
+        }
+        assert_eq!(at, Some(want), "2005 at its arrival frame (of {n})");
+        assert!(want > 1 && g.pending.is_empty());
+    }
+
     /// Review F3: an Enter pressed while the page loads (no frame runs) is dropped, so the first frame plays the intro.
     #[test]
     fn a_press_during_the_load_is_dropped() {
         let mut g = Game::new(data(), inputs());
         let mut out = FrameOut::default();
         g.start = Some(Start::default());
-        g.keys(0, crate::input::Key::Return.bit(), false);
-        g.keys(0, 0, true);
+        g.key(sc::RETURN, true);
+        g.drop_presses();
         for _ in 0..3 {
             g.frame(&mut out, 1.0 / 60.0);
         }
-        assert!(g.m.flow == Flow::Intro && g.m.cine.is_some(), "the intro plays");
+        assert!(g.m.flow == duel_sim::components::Flow::Intro && g.m.cine.is_some(), "the intro plays");
     }
 
+    /// The dev shortcut's start, then the screens on the keyboard: Enter skips the intro, Esc pauses and resumes (the frames between
+    /// run no step), and at RESULTS Enter after 2.5 s plays the same match again with a new seed (REMATCH, row 0).
     #[test]
     fn start_screens_and_rematch() {
+        use duel_sim::components::Flow;
         let mut g = Game::new(data(), inputs());
         let mut out = FrameOut::default();
         g.start = Some(Start::default());
-        g.now_ms = 123456.7;
+        g.kb.deck.keys.now_ms = 123456.7;
         assert!(g.frame(&mut out, 1.0 / 60.0));
         assert_eq!((g.m.mode, g.m.picks, g.m.difficulty, g.m.match_seed), (duel_sim::state::Mode::VsCpu, [Character::Kenpachi, Character::Ichigo], Difficulty::Normal, 23456));
         assert!(g.m.fighter.get(g.m.p1).unwrap().brain.is_none() && g.m.fighter.get(g.m.p2).unwrap().brain.is_some());
-        // Enter skips the intro cinematic
         assert_eq!(g.m.flow, Flow::Intro);
-        g.kb.set(0, crate::input::Key::Return.bit());
+        let tap = |g: &mut Game, k: u16, out: &mut FrameOut| {
+            g.key(k, true);
+            g.frame(out, 1.0 / 60.0);
+            g.key(k, false);
+        };
+        tap(&mut g, sc::RETURN, &mut out);
         for _ in 0..3 {
             g.frame(&mut out, 1.0 / 60.0);
         }
         assert_eq!(g.m.flow, Flow::Battle);
-        // Esc pauses and resumes; the frames between run no step
-        g.kb.set(0, PAUSE);
-        g.frame(&mut out, 1.0 / 60.0);
+        tap(&mut g, sc::ESCAPE, &mut out);
         let t = g.m.match_tick;
         assert!(g.m.paused);
-        g.dev = true;
         g.frame(&mut out, 1.0 / 60.0);
         assert_eq!(g.m.match_tick, t);
-        assert!(!out.ui.is_empty(), "the dev line and PAUSED drawn");
-        g.kb.set(0, PAUSE);
-        g.frame(&mut out, 1.0 / 60.0);
+        assert!(!out.hb.is_empty(), "the pause drawn");
+        tap(&mut g, sc::ESCAPE, &mut out);
         assert!(!g.m.paused);
         // at RESULTS (forced here), Enter after 2.5 s plays the same match again with a new seed
         g.m.flow = Flow::Results;
         g.m.ft = 3.0;
-        g.now_ms = 500.0;
-        g.kb.set(0, CONFIRM);
-        g.frame(&mut out, 1.0 / 60.0);
+        g.kb.deck.keys.now_ms = 500.0;
+        tap(&mut g, sc::RETURN, &mut out);
         assert_eq!((g.m.flow, g.m.match_seed, g.m.picks), (Flow::Intro, 500, [Character::Kenpachi, Character::Ichigo]));
     }
 }

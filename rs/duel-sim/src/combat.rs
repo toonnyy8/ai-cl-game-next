@@ -278,7 +278,7 @@ pub fn delay_hit_hook(m: &mut Match, h: Entity) -> bool {
     let HzData::DelayHit { def, dmg, n, react, stun, sx, sz, kb, mv: id, red } = hz.data else { panic!("DELAY-HIT-HOOK's data") };
     let att = hz.owner;
     let fa = fighter(m, att);
-    let kikon = fa.state == State::Move && fa.mv == Some(id) && core_kikon_p(m, att, Some(mv(m, id))) && fa.sp_held && core_held_p(m, att);
+    let kikon = fa.state == State::Move && fa.mv == Some(id) && core_kikon_p(m, att, Some(mv(m, id))) && fa.sp_held == crate::components::SpHeld::Held && core_held_p(m, att);
     if m.ents.alive(def) {
         crate::clog!(m, "{} delayed hit on {} {}{}", side_name(m, att), side_name(m, def), dmg, if kikon { " (Kikon hold)" } else { "" });
         if !deal_damage(m, att, def, dmg, n) {
@@ -455,7 +455,7 @@ pub fn apply_hit(m: &mut Match, att: Entity, def: Entity, hwr: HwRef, sx: f32, s
         let held = if mvd.is_some_and(|x| x.kind == "kikon") {
             m.pilot.get(att).expect("a pilot").vpad.down(crate::components::Button::Kikon as usize)
         } else {
-            fighter(m, att).sp_held && core_held_p(m, att)
+            fighter(m, att).sp_held == crate::components::SpHeld::Held && core_held_p(m, att)
         };
         kikon_outcome(held, res, fstrike)
     } else {
