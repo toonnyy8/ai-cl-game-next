@@ -402,6 +402,64 @@ traces: AWAKEN 26, KARE 33, KARI 6, RAIDEN 5, KOSA 12, KUSARI-AME 22, KAGI-GARI 
   were in gave 19 OK, 5 stopping at TIME-UP's `bind-resolve!` (cvc-kh-s3, cvc-ih-s2, cvc-hi-s3, cvctag-hi, cvctag-ih: time-ups) and
   trial-sp-costs at 74904); the RED is the test file against the base tree (`bankai` module missing: it does not compile).
 
+## 5. Hisagi's CPU (Task 5)
+
+### 5.1 What is ported
+
+- **The five styles a strategy names** (`cpu/hisagi_range.rs`, `hisagi_ih.rs`, `hisagi_hk.rs`, `hisagi_own.rs`; `style::resolve`):
+  HISAGI-RANGE-STYLE, HISAGI-MERGED-STYLE, HISAGI-IHR1B2A0-STYLE, HISAGI-HK-STYLE and HISAGI-OWN-STYLE.
+  - Their state in `StyleState` with the recorder's encodings: HRS, HMS, HKS (`:include` HMS), HBS (`:include` HKS) and IHX, with
+    nested `#HRS{…}` / `#KKS{…}` or NIL.
+  - The `-p` predicates accept subtypes (`hms()` / `hks()`), each top-level style keeps the Lisp's own fresh rule, and an inner style
+    (merged → range / KEN-KI, IHX → range, HK → merged, OWN → HK) runs on its sub-struct, never through `take_style`, so a :KEEP-STATE
+    entry is never overwritten.
+  - HISAGI-IHR1B2A1-STYLE is not ported: no strategy names it.
+- **The :command hook seen by the CPU** (M2_NOTES §12's carry): `core_ai::cpu_q_move(m, e)` at the Lisp's with-E sites, CAI-NEUTRAL's
+  finish, STRAT-FEATS (both sides), MC-SIDE-SETUP (both sides) and the styles. KEN-KI-STYLE's reads keep no E, as the Lisp's.
+- **CAI-DSWITCH's arms** (the strategies' :DSWITCH / :DSWITCH-MAP, HR-GAP's switch, HMS-SHIKAI-SWITCH) on M2's CAI-DSWITCH.
+- **Debug 83800-83810** (HISAGI-RANGE-SCENE) in `hisagi_range.rs`, dispatched from `hisagi/debug.rs`, on Task 4's HS-AWAKEN-NOW!.
+- **44 style knobs** typed from tuning.json.
+- **A Lisp bug ported as a bug** (DIVERGENCES §1): MC-NEUTRAL's SECOND is ECL's LOOP MAXIMIZE of nothing, 0, so a tied search defers
+  under `*mc-sure*` (`mcts::mc_defer_p`). Proven in the frozen image at cvc-hh-s2 tick 5447 (all ten estimates -0.066); M2's reading
+  diverged there, at cvc-hh-s3 9095 and at cvc-hh-s1-hard 3366.
+
+### 5.2 The gate (Step 4, on the merge with Task 4)
+
+| check | result |
+|---|---|
+| `replay-gate.sh --live` (20 + Hisagi's 28: 15 cvc, 5 cvctag-h, 5 HARD + HK EASY, vs-hisagi / vs-cpu-hisagi `--inject-side 0`) | 48 OK |
+| `--live --snap` | 48 OK |
+| `--wasm --live` | 48 OK |
+| `replay-gate.sh` (the default 47) | 47 OK |
+| `duel-tools cvc --check $ORACLE/cvc-tag.txt` | 88 lines equal |
+| `duel-tools cvc --pairs kh,hk,hi,ih,hh --check $ORACLE/cvc-tag-h.txt` (debug 2102, then 2012 / 2041 / 2018 / 2002 / 2004) | 193 lines equal |
+| `live_allocs_hisagi`: the 20 Hisagi cvc rows, both CPUs on | 0 allocations in every battle step (15,480-25,320 steps a row) |
+
+### 5.3 The HARD paths reached (R7's table against the Rust run)
+
+Counted in the Rust run itself (each row's commands run live, a counter at every brain step: a plan is `mc_plan[5k]` 0 → 1, a
+deferral a change of `mc_next[k]`; `Search.mc_stats`' jobs and rollouts), against §1.5's table counted off the key:
+
+| trace | plans P1 / P2 | jobs (`mc_stats[0]`) | rollouts | deferrals P1 / P2 | §1.5 (plans, jobs, deferrals) |
+|---|---|---|---|---|---|
+| cvc-hk-s1-hard | 0 / 0 | 0 | 0 | 0 / 0 | 0, 0, 0 |
+| cvc-kh-s1-hard | 0 / 0 | 0 | 0 | 0 / 0 | 0, 0, 0 |
+| cvc-hi-s1-hard | 6 / 0 | 6 | 12 | 11 / 0 | 6 / 0, 6 / 0, 11 / 0 |
+| cvc-ih-s1-hard | 0 / 5 | 5 | 10 | 0 / 19 | 0 / 5, 0 / 5, 0 / 19 |
+| cvc-hh-s1-hard | 0 / 1 | 1 | 2 | 199 / 218 | 0 / 1, 0 / 1, 199 / 218 |
+| cvc-hk-s1-easy | 0 / 0 | 0 | 0 | 0 / 0 | 0, 0, 0 |
+
+Equal on every row. So the HARD decoupled-UCT search (each plan and each deferral follows one: 6 + 11, 5 + 19, 1 + 417), the
+`*mc-sure*` deferral (with the LOOP MAXIMIZE tie) and the HARD full-sim jobs are keyed by the live gate's A lines.
+`duct_search_matches_the_lisp` and `hard_defers_on_a_thin_margin` stay as host tests besides.
+
+### 5.4 Deviations
+
+- `hard_defers_on_a_thin_margin`'s expectation reads SECOND as `mc_defer_p` does; `mc_sure_reads_loop_maximize_zero` is new.
+- `snap_rollout_keeps_unported` (duel-tools) now cuts on the masher (`masher-step`, M5); its Hisagi stop is ported.
+- `live_first_step_matches_the_key` also checks cvc-hk-s1, cvc-kh-s1 and cvc-hh-s1 by their brain fields (the judgement dump holds
+  M2's 15 rows: their 30 cue checks are counted).
+
 ## 6. The look hook table, his body and his HUD bits (Task 6)
 
 ### 6.1 The look registry (M4a-R4)

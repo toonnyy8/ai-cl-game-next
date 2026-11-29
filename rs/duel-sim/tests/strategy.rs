@@ -925,3 +925,45 @@ fn judgements_match_the_native_dump() {
     }
     assert_eq!(n, 155);
 }
+
+/// style-knob.lisp 144-150 (M4: Hisagi's kit): Ichigo's rows against Hisagi. *IKS-CROSS-BAND*'s two rows start at NAGI's / the
+/// ranged J1's dead zone and end at their reach + 0.4, retreating to inside the dead zone; both hovers stay inside NAGI's dead zone;
+/// *IKS-HISAGI-KEYS* names his three forms; the Kenpachi rows as before.
+#[test]
+fn ichigo_rows_against_hisagi() {
+    use duel_sim::kit::{kit_command_move, kit_core_move, Role};
+    let kit = |f: &str| &data().kits.kits["hisagi"][f];
+    let nagi = kit_core_move(data(), kit("base"), Role::Ns, 1).unwrap();
+    let rj = kit_command_move(data(), kit("bankai"), "q").unwrap();
+    let min = |m: &duel_data::Move| m.hits[0].min.unwrap();
+    for (key, mv) in [("hisagi", nagi), ("hisagi-ranged", rj)] {
+        let b = k().iks_cross_band.get(key).unwrap();
+        let (lo, hi, to) = (b.0[0].f(), b.0[1].f(), b.0[2].f());
+        assert!(approx(lo, min(mv)) && approx(hi, mv.reach + 0.4) && to < lo, "{key}"); // (144)
+    }
+    for tb in [&k().iks_hover, &k().iks_hover_p1] {
+        for key in ["hisagi", "hisagi-ranged"] {
+            assert!(tb.get(key).unwrap().1 < min(nagi), "{key}"); // (147)
+        }
+    }
+    let keys = &k().iks_hisagi_keys.0;
+    assert_eq!(keys.iter().step_by(2).map(String::as_str).collect::<Vec<_>>(), ["base", "bankai", "bankai-bind"]); // (149)
+    let f2 = |p: &duel_sim::knobs::Plist<duel_sim::knobs::F2>, key| p.get(key).map(|x| (x.0, x.1));
+    assert_eq!((f2(&k().iks_hover, "base"), f2(&k().iks_hover, "nozarashi")), (Some((3.7, 4.2)), Some((4.9, 5.3)))); // (150)
+    assert_eq!((f2(&k().iks_hover_p1, "base"), f2(&k().iks_hover_p1, "nozarashi")), (Some((3.4, 3.8)), Some((4.9, 5.3))));
+}
+
+/// strategy.lisp 297 over the knobs (290 / 291 read the files' text): every per-difficulty chance plist of cpu-kh-ken.lisp,
+/// cpu-hk-hisagi.lisp and cpu-hisagi-own.lisp whose three values lie in 0-1 rises EASY <= NORMAL <= HARD.
+#[test]
+fn hk_and_own_style_chances_rise() {
+    let k = k();
+    for (n, p) in [("khf-bait-p", &k.khf_bait_p), ("kso-stale", &k.kso_stale), ("hkw-p", &k.hkw_p), ("hkb-p", &k.hkb_p), ("hkk-p", &k.hkk_p),
+                   ("hb-react-p", &k.hb_react_p), ("hb-step-p", &k.hb_step_p), ("hb-poke-p", &k.hb_poke_p), ("hb-awaken-p", &k.hb_awaken_p),
+                   ("hb-jclash-p", &k.hb_jclash_p)] {
+        let [e, nm, h] = [Easy, Normal, Hard].map(|d| p.chance(d).f());
+        if [e, nm, h].iter().all(|x| (0.0..=1.0).contains(x)) {
+            assert!(e <= nm && nm <= h, "{n}");
+        }
+    }
+}

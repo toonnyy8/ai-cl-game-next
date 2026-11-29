@@ -2,7 +2,7 @@
 //! 10-18, 22-24; the scripted clashes 30 / 31; §29's 40-47; §30's 48 and 50-99 with `*hs-trace*`'s per-tick line; any other k the
 //! probe lines only), 83100+k / 83200+k / 83300+k / 83400+k (the Shikai's / the ranged mode's damage dealt / taken x), the switch
 //! routes 83550-83559 and 83590-83799 (DUEL_SUBLIMATION §17.7), the steal scene 83815 / 83816 and 83900's probe lines; any other
-//! command its log line. Elsewhere: the CPU's range scenes 83800-83810 (cpu-hisagi-range.lisp, M4a Task 5) and PRACTICE's 83811-83814
+//! command its log line. The CPU's range scenes 83800-83810 are cpu/hisagi_range.rs's (cpu-hisagi-range.lisp); PRACTICE's 83811-83814
 //! (M5) stop `unported!`; so do hisagi-stills.lisp's narrower ranges inside this one (the strips 83500-83549 / 83560-83589 / 83910-83964,
 //! the art and cinematic stills 83901-83904 / 83965-83978 / 83980-83998: looks).
 use super::hooks;
@@ -23,7 +23,8 @@ pub fn hisagi_debug(m: &mut Match, s: &mut Search, c: i64) {
         83400..=83499 => set_kit_x(m, Form::Bankai, None, Some(0.5 + (c - 83400) as f32 / 100.0)),
         83500..=83549 | 83560..=83589 => unp(m), // (HISAGI-STRIP: looks)
         83550..=83559 | 83590..=83799 => switch_route(m, s, c),
-        83800..=83814 => unp(m), // (HISAGI-RANGE-SCENE: M4a Task 5; HS-J1-CANCEL-SCENE: PRACTICE, M5)
+        83800..=83810 => crate::cpu::hisagi_range::range_scene(m, s, c - 83800), // (HISAGI-RANGE-SCENE, cpu/hisagi_range.rs)
+        83811..=83814 => unp(m), // (HS-J1-CANCEL-SCENE: PRACTICE, M5)
         83815 => {
             test(m, s, 0);
             steal_scene_fs(m, "tsumuji");

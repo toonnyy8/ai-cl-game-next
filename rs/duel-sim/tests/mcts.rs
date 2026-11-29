@@ -468,7 +468,7 @@ fn hard_defers_on_a_thin_margin() {
         b.difficulty = Difficulty::Hard;
         let Some(snap) = perceive::brain_snap_ago(&b, b.delay) else { continue };
         let d = perceive::snap_dist(&m, &snap, e);
-        let Some(lite) = mcts::mc_setup(&m, e, &snap, d, Difficulty::Hard) else { continue };
+        let Some(lite) = mcts::mc_setup(&mut m, e, &snap, d, Difficulty::Hard) else { continue };
         // (the expectation: the same search by hand, both selections)
         let means = |duct: bool| {
             let mut l = lite.clone();
@@ -480,7 +480,8 @@ fn hard_defers_on_a_thin_margin() {
         let (md, mt) = (means(true), means(false));
         let best = md.iter().map(|x| x.1).fold(f32::NEG_INFINITY, f32::max);
         let second = md.iter().map(|x| x.1).filter(|&x| x < best).fold(f32::NEG_INFINITY, f32::max);
-        let defer = second > f32::NEG_INFINITY && best - second < 0.16;
+        let second = if second > f32::NEG_INFINITY { second } else { 0.0 }; // (LOOP MAXIMIZE of nothing: 0, `mc_defer_p`)
+        let defer = best - second < 0.16;
         let (mut mc, mut sc) = (m.clone(), Search::new());
         let tick = mc.match_tick;
         let pressed = mcts::mc_decide(&mut mc, &mut sc, e, &mut b, lite);
@@ -504,4 +505,21 @@ fn hard_defers_on_a_thin_margin() {
         }
     }
     panic!("seen deferred {deferred}, jobs {jobs}, a decision where :tree would differ {duct_differs}");
+}
+
+/// MC-NEUTRAL's `*mc-sure*` test as ECL runs it (`mcts::mc_defer_p`; found on cvc-hh-s2 tick 5447, a NORMAL Hisagi whose ten estimates
+/// tied at -0.066): SECOND is LOOP MAXIMIZE's 0 when no estimate is below BEST, so a tie defers when BEST is under *MC-SURE*; a real
+/// second defers on the margin as before; no estimate at all reads BEST 0.
+#[test]
+fn mc_sure_reads_loop_maximize_zero() {
+    use duel_sim::cpu::mcts::{mc_best, mc_defer_p};
+    let tie = [Some(-0.066), Some(-0.066), None, Some(-0.066), Some(-0.066), Some(-0.066), None, Some(-0.066), Some(-0.066), Some(-0.066)];
+    assert!(mc_defer_p(&tie, 0.0), "NORMAL: a negative tie defers");
+    let up = tie.map(|x| x.map(|_| 0.2f32));
+    assert!(!mc_defer_p(&up, 0.16) && mc_defer_p(&up.map(|x| x.map(|_| 0.1f32)), 0.16), "HARD: a tie under 0.16 defers");
+    let mut two = [None; 10];
+    (two[0], two[3]) = (Some(0.3f32), Some(0.2));
+    assert!(mc_defer_p(&two, 0.16) && !mc_defer_p(&two, 0.0));
+    assert_eq!(mc_best(&[None; 10]), 0.0);
+    assert!(!mc_defer_p(&[None; 10], 0.0) && mc_defer_p(&[None; 10], 0.16));
 }
