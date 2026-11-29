@@ -228,6 +228,8 @@ def sim(names=()):
     if names:   # a subset: those recorded and replayed, their INDEX.json entries replaced or added by name (the rest kept as it is)
         a_only = '--a-only' in names   # (M4a-R5: a re-record is accepted only if, A lines and header removed, it is the pinned file)
         names = [n for n in names if n != '--a-only']
+        if not names:
+            sys.exit('[oracle] --a-only needs trace NAMEs (it checks re-records against their pins; a full run takes no flag)')
         js = [j for j in js if j['name'] in names]
         if len(js) != len(names):
             sys.exit(f'[oracle] unknown traces: {sorted(set(names) - {j["name"] for j in js})}')
@@ -250,10 +252,12 @@ def sim(names=()):
                 continue
             if a_only:
                 got = hashlib.sha1(strip_a(open(src, 'rb').read())).hexdigest()
-                want = pinned.get(j['name'], {}).get('sha1')
+                pin = pinned.get(j['name'], {})
+                want = pin.get('sha1_no_a', pin.get('sha1'))   # (once accepted, sha1 is the file with A: its A-less pin stays in sha1_no_a)
                 print(f"{j['name']}: without A, sha1 {got} {'==' if got == want else '!='} pinned {want}", flush=True)
                 if got != want:
                     continue
+                j['sha1_no_a'] = got
             os.replace(src, os.path.join(TRACES, j['name'] + '.trace'))
             good.append(j)
         if not os.listdir(stage):

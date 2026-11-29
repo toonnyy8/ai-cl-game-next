@@ -32,7 +32,8 @@ the first game frame.
   scene next runs to the end, and `.run2/` is removed with `rmtree` (a scene that stopped early used to leave files that made `os.rmdir`
   throw). The draw mismatch list `same` is now `differ`.
 - **`--a-only`** (M4a-R5): a subset run accepts a trace only if, with its `A` lines and its `# A fields:` line removed, its sha1 is the
-  INDEX pin.
+  INDEX pin (its `sha1_no_a` once it has one: an accepted trace's entry keeps its A-less sha1 there, so the check can be run again);
+  `--a-only` with no names exits 1.
 - **`TAG_H`** (M4a-R6): `{'kh': 2012, 'hk': 2041, 'hi': 2018, 'ih': 2002, 'hh': 2004}`, `cvctag-<pair>` traces started by debug 2102
   then 2000+s. Their RESULTS and hash lines go to `cvc-tag-h.txt` (a subset run rewrites only its own pairs' lines; the full run writes
   both files and still checks `cvc-tag.txt` against `tests/style-cvc-ref.txt`). INDEX gains `cvc_tag_h`.
@@ -98,10 +99,17 @@ scenes' logs; `cvc-tag-h.txt`'s RESULTS lines name only the winner, in `tests/st
 `cvc-tag-h.txt`: **193 lines** (5 RESULTS, 188 hash lines): KH P1 8-0 at tick 24211, HK P2 0-2 at 24240, HI P2 2-3 at 24962, IH P2
 2-7 at 23258, HH P1 8-0 at 18039. `cvc-tag.txt` is unchanged: 88 lines, equal to `tests/style-cvc-ref.txt`.
 
+**cvctag-ih is cvc-ih-s2's match.** 2000+s with s 2 draws IH from the same seed the pairing gate's seed-2 row forces: the same 23558
+steps, and with the `#` lines dropped the two traces differ only in the `S` line and one console line (`[ 0] cine INTRO-CINE`); every
+T / H / B / A line is equal. It is a valid R6 line (the lowest s < 100 that draws IH), but no new sim coverage: no later task should
+count it as an IH row independent of cvc-ih-s2.
+
 The two vs traces: the human Hisagi of vs-hisagi presses 532 times and reaches the Bankai's ranged mode (`HS-R-J1` ×22, `HS-R-N1A` ×10,
 the Shikai's `HS-J1` ×22, `HS-N1A` ×21, `HS-SA-KIRI` ×12, …); vs-cpu-hisagi's human Kenpachi presses 572 times. **Neither queues an
 MCTS job** (table below): the NORMAL Ichigo of vs-hisagi never plays Hisagi's seat with the stand-in brain, so the brief's expectation
 does not hold in this seed. vs-cpu-ichigo's rollouts against a human Kenpachi stay the only keyed stand-in brain.
+- **Ruling (lead, 2026-11-29):** the stand-in brain in a human Hisagi's seat is not keyed by traces; page-log-check row 12 (Task 10) is
+  its check.
 
 ### 1.5 The HARD search (M4a-R7)
 
@@ -125,6 +133,7 @@ The jobs carry `:HARD` (`0 1 7 :HARD 0 …`). **R7's verdict: the HARD search is
 in the mirror (HH): at least 6 + 11, 5 + 19 and 1 + 417 decoupled-UCT searches, the deferral path and the HARD full-sim jobs all keyed.
 Against Kenpachi (HK, KH) a HARD Hisagi never searches. So the search is not carried to M4b: Task 5's HARD rows key it
 (`duct_search_matches_the_lisp` and `hard_defers_on_a_thin_margin` stay as host tests besides).
+- **Ruling (lead, 2026-11-29):** the HARD decoupled-UCT search is reached (HI / IH / HH): Task 5 keys it in M4a, no carry to M4b.
 
 ### 1.6 The draw scenes
 
@@ -180,7 +189,8 @@ carry 33-189 commands. With the commands in `DRAW_CMDS` (§1.2) every scene has 
 (s: the second run's wall time, with three scenes at a time.) Each command's meaning is in its scene's `about` and in
 draw-scenes.json's `commands`, from DUEL_GAMEPLAY's 83000-83999 row and the handlers (hisagi.lisp HISAGI-TEST, hisagi-stills.lisp).
 
-**Where a scene differs from the brief, and why:**
+**Where a scene differs from the brief, and why** (accepted by the lead, 2026-11-29: strips 304 frames, deck scenes start with 2325,
+hud-hs without 2447, battle cinematics every 5th frame, no bind end in the four matches):
 - **battle-\***: every 5th frame of each mid-match cinematic and the 30 frames after it (as battle-2005), every frame of the first
   HS-AWAKEN-CINE and its 30 frames, and every frame from 10 before to 30 after each `BIND START`; the brief's "every frame of each
   cinematic's window" read so because the matches run to about tick 24000 with 7-10 cinematics each: every frame of all of them would
@@ -211,10 +221,12 @@ draw-scenes.json's `commands`, from DUEL_GAMEPLAY's 83000-83999 row and the hand
 Each run as a 600-frame scene in the draw image:
 - **83018 is not a no-op**: HISAGI-TEST k 18 (`(setup :ichigo 4.0 :cpu t) (hs-awaken-now! *p1*)`, Rukia's scene with Ichigo in her
   place) starts a fresh CPU-CPU battle, `duel match seed 1 CPU-CPU HISAGI vs ICHIGO NORMAL`, P1 in the Bankai (`P1 form BANKAI`), both
-  CPUs playing (P1's HS-R-N1A at tick 16, P2's IC-J1 at 26, …). By R9 it stays `unported!`.
+  CPUs playing (P1's HS-R-N1A at tick 16, P2's IC-J1 at 26, …).
 - **83020 and 83021 do nothing but log**: HISAGI-TEST falls through its `t` clause (k < 50), so the only effect is the two probe lines
   (`duel probe hisagi test 20 t 0 p1 BASE INTRO …` and `duel probe hisagi-bind test 20 …`; 21 the same); the flow stays on TITLE, no
-  match starts, nothing changes. The lead rules whether "a no-op that prints two probe lines" counts as R9's no-op.
+  match starts, nothing changes.
+- **Ruling (lead, 2026-11-29):** 83018, 83020 and 83021 are live commands in the frozen build: Task 4 ports all three (none keeps
+  `unported!`).
 
 ### 1.8 The Lisp replays of the 28 Hisagi traces
 
