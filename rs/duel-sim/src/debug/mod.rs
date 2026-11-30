@@ -22,13 +22,27 @@ pub fn debug_command(m: &mut Match, s: &mut Search, c: i64) {
         m.cine_hold = false;
     }
     ranges::dispatch(m, s, c);
+    sync_jobs(m, s);
+}
+
+/// The Lisp's globals a debug command writes are no snapshot roots (sim-state.lisp): the knobs (2600+, 22000+, 23000+, 2829 / 2831, the
+/// 74600-74999 knobs), the kits' factors (KIT-MULT / KIT-TAKEN: kits are SNAPSHOT-SHARED), `*god*` and a move's `:window` (74500+). A
+/// CPU job's rollout still to come reads them live there. The port's pending jobs hold copies of the match (their slots), so each gets
+/// the live values after every command (`*probe*`, which a step writes, is a shared cell instead: `scenes::Probe`).
+fn sync_jobs(m: &Match, s: &mut Search) {
+    let slots = s.mc_jobs.iter_mut().filter_map(|j| j.snap.as_mut()).chain(s.strat_jobs.iter_mut().filter_map(|j| j.snap.as_mut()));
+    for slot in slots {
+        let r = &mut *slot.0;
+        (r.knobs, r.kits, r.god, r.window_override) = (m.knobs.clone(), m.kits.clone(), m.god, m.window_override);
+    }
 }
 
 /// port: debug 2504 — human Kenpachi vs a HARD Ichigo CPU that learns (DUEL_AI_STRATEGY §8.14): VS CPU, the learner on as in play,
 /// `*fq-tables*` forgotten (the attach reads the page), the match started with its cinematics skipped, the mash probe off.
 /// (`*one-hand*` is ONE-HAND-EFFECTIVE-P, NIL headless: the touch deck's branches are M3's.)
 fn debug_vs_learner(m: &mut Match, s: &mut Search) {
-    (m.picks, m.mode, m.difficulty, m.probe) = ([Kenpachi, Ichigo], Mode::VsCpu, crate::components::Difficulty::Hard, None);
+    (m.picks, m.mode, m.difficulty) = ([Kenpachi, Ichigo], Mode::VsCpu, crate::components::Difficulty::Hard);
+    m.probe.set(None);
     m.settings.one_hand = m.settings.one_hand_effective_p();
     s.learn_debug_off = false;
     s.fq_tables.clear();
@@ -42,7 +56,8 @@ fn debug_vs_learner(m: &mut Match, s: &mut Search) {
 /// is ONE-HAND-EFFECTIVE-P.)
 fn debug_vs_idle(m: &mut Match, s: &mut Search, k: usize) {
     m.picks = [[Ichigo, Kenpachi], [Kenpachi, Ichigo], [Ichigo, Ichigo], [Kenpachi, Kenpachi]][k];
-    (m.mode, m.match_seed, m.probe) = (Mode::VsCpu, 1, None);
+    (m.mode, m.match_seed) = (Mode::VsCpu, 1);
+    m.probe.set(None);
     m.settings.one_hand = m.settings.one_hand_effective_p();
     let skip = std::mem::replace(&mut m.skip_cines, true); // (let ((*skip-cines* t)) …)
     crate::flow::start_match(m, s);
@@ -59,7 +74,8 @@ fn lhud_scene(m: &mut Match, s: &mut Search, intro: bool, picks: [Character; 2])
 /// P2 with his CPU off, `*match-seed*` 1, the mash probe off, one-handed where it is in effect (ONE-HAND-EFFECTIVE-P), cinematics skipped
 /// unless INTRO.
 fn lhud_scene_mode(m: &mut Match, s: &mut Search, practice: bool, intro: bool, picks: [Character; 2]) {
-    (m.picks, m.match_seed, m.probe) = (picks, 1, None);
+    (m.picks, m.match_seed) = (picks, 1);
+    m.probe.set(None);
     m.mode = if practice { Mode::Practice } else { Mode::VsCpu };
     m.settings.one_hand = m.settings.one_hand_effective_p();
     let skip = std::mem::replace(&mut m.skip_cines, !intro); // (let ((*skip-cines* (not intro))) …)
@@ -118,7 +134,7 @@ pub(crate) fn force_cmd(m: &mut Match, e: Entity, cmd: &'static str) {
 /// step empty; 5 at half; 6 the awakening ready; 7 P1 awakened in KESSA with DRIVE 60; 8 SUBLIMATION 60 over a full awakening; 9 the
 /// clock at 9 s; the mash probe off.
 fn lhud_review(m: &mut Match, k: i64) {
-    m.probe = None;
+    m.probe.set(None);
     place(m, 2.2);
     let (fs_max, awaken_max) = (m.knobs.fs_max, m.knobs.awaken_max);
     for e in [m.p1, m.p2] {
@@ -714,5 +730,29 @@ mod tests {
         assert_eq!(set_field(&mut m, Some(0), "HSS-BOUND", &LispValue::T), Ok(()));
         assert!(m.hss.get(m.p1).unwrap().bound && m.unported.is_none()); // (Hisagi's bind flags: M4a Task 3)
         assert!(set_field(&mut m, Some(0), "HSS-NOPE", &LispValue::T).is_err());
+    }
+
+    /// A debug command between two rollouts of one CPU job: the second rollout reads the command's knob, kit and `*god*` writes (the
+    /// Lisp's globals, no snapshot roots), not the values the job's snapshot was taken with.
+    #[test]
+    fn a_pending_job_sees_a_commands_globals() {
+        let (mut m, mut s) = title();
+        debug_command(&mut m, &mut s, 4005); // (Ichigo vs Kenpachi, both NORMAL CPUs: full-sim jobs)
+        let mut frames = 0;
+        while !s.mc_jobs.first().is_some_and(|j| j.n == 1) {
+            assert!(crate::flow::frame_headless(&mut m, &mut s, &mut crate::flow::NoInput, &mut crate::look::NoLook) && frames < 20_000);
+            frames += 1;
+        }
+        let r0 = m.knobs.red_threshold;
+        debug_command(&mut m, &mut s, 2625);
+        debug_command(&mut m, &mut s, 74125);
+        debug_command(&mut m, &mut s, 2400);
+        assert!(r0 != 0.25);
+        let j = &s.mc_jobs[0];
+        let (e, rng, dif) = (j.e, j.rng, j.dif);
+        let snap = s.mc_jobs[0].snap.take().unwrap();
+        let (sc, _) = crate::cpu::mcts::rollout_start(&mut s, &snap.0, rng, e, dif);
+        let r = &*sc.0;
+        assert_eq!((r.knobs.red_threshold, r.kits.row(Ichigo, Form::Base).kit.mult, r.god), (0.25, 0.75, true));
     }
 }

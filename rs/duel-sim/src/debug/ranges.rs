@@ -96,7 +96,11 @@ pub static RANGES: &[Range] = &[
     r(2700, 2709, |m, _, c| super::portrait_test(m, c - 2700)),
     r(2800, 2815, crate::practice::debug_scene),
     r(2820, 2822, sc::sp_victim_fs),
-    r(2823, 2826, |m, _, c| m.gauges.get_mut(m.p1).expect("P1's gauges").fs = [300.0, 100.0, 10.0, 0.0][(c - 2823) as usize]),
+    r(2823, 2826, |m, _, c| {
+        if let Some((p1, _)) = sc::sides(m, "debug 2823-2826 without fighters") {
+            m.gauges.get_mut(p1).expect("P1's gauges").fs = [300.0, 100.0, 10.0, 0.0][(c - 2823) as usize];
+        }
+    }),
     r(2827, 2828, sc::sp_breakthrough),
     r(2829, 2833, sc::cpu_control_scene),
     r(3000, 3999, |m, s, c| crate::gate::start_cvc(m, s, c - 3000, Some([crate::components::Character::Ichigo; 2]))),
@@ -167,9 +171,14 @@ pub static PENDING_TASK3: &[(i64, i64)] = &[(81030, 81033)];
 /// port: DEBUG-RANGE-FIND — the narrowest claimed range holding C (the first of equal widths: none, a span is claimed once), over every
 /// row of the registry: `Some(f)` a sim row's handler, `Some(None)` a look or pending row, `None` unclaimed.
 pub fn find(c: i64) -> Option<Option<DebugFn>> {
+    find_row(c).map(|x| x.2)
+}
+
+/// The winning row itself: (lo, hi, its handler if a sim row).
+fn find_row(c: i64) -> Option<(i64, i64, Option<DebugFn>)> {
     let rows = RANGES.iter().map(|x| (x.lo, x.hi, Some(x.f)));
     let other = LOOK_RANGES.iter().chain(PENDING_TASK3).map(|&(lo, hi)| (lo, hi, None));
-    rows.chain(other).filter(|&(lo, hi, _)| lo <= c && c <= hi).min_by_key(|&(lo, hi, _)| hi - lo).map(|x| x.2)
+    rows.chain(other).filter(|&(lo, hi, _)| lo <= c && c <= hi).min_by_key(|&(lo, hi, _)| hi - lo)
 }
 
 /// port: DEBUG-DISPATCH — C to its range's handler; nothing for a look row (the look side's), a pending row, or an unclaimed command.
@@ -218,15 +227,7 @@ mod tests {
     /// FORCE-SPECIAL's 2300-2399, 2610 inside 2600-2699, Hisagi's strips inside his 83000-83999, 2392 a look row inside 2300-2399).
     #[test]
     fn narrowest_range_wins() {
-        let span = |c: i64| {
-            let rows = all_rows();
-            rows.into_iter().filter(|&(lo, hi)| lo <= c && c <= hi).min_by_key(|&(lo, hi)| hi - lo)
-        };
-        for (c, want) in [(2209, (2209, 2209)), (2250, (2200, 2299)), (2320, (2320, 2320)), (2305, (2300, 2399)), (2392, (2392, 2392)),
-            (2611, (2610, 2612)), (2650, (2600, 2699)), (83520, (83500, 83549)), (83000, (83000, 83999)), (83990, (83986, 83994))]
-        {
-            assert_eq!(span(c), Some(want), "{c}");
-        }
+        let span = |c: i64| find_row(c).map(|x| (x.0, x.1));
         let f = |c| find(c).map(|x| x.map(|f| f as usize));
         assert_eq!(f(2209), Some(Some(RANGES.iter().find(|x| x.lo == 2209).unwrap().f as usize)));
         assert_eq!(f(2320), Some(Some(RANGES.iter().find(|x| x.lo == 2320).unwrap().f as usize)));

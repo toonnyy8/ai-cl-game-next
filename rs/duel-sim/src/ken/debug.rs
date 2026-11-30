@@ -30,7 +30,7 @@ pub fn ken_debug(m: &mut Match, s: &mut Search, c: i64) {
 /// Reishi 300, Konpaku at most `*bankai-konpaku*`, awakened with SPIRIT DRIVE full, P2's Reishi full; then the Bankai (KYORAN) at once,
 /// its cinematic skipped, 2.2 m apart again. The mash probe off.
 fn bankai_test(m: &mut Match, s: &mut Search, k: i64) {
-    m.probe = None;
+    m.probe.set(None);
     ensure_battle(m, s, Kenpachi, Ichigo, false);
     let (p1, p2) = (m.p1, m.p2);
     force_form(m, p1, Form::Nozarashi);
@@ -58,13 +58,13 @@ pub fn ken_core_debug(m: &mut Match, s: &mut Search, c: i64) {
     match c {
         84000 | 84001 | 84004 | 84005 => ken_core_scene(m, s, c),
         84094..=84097 | 84006..=84008 => ken_core_cine(m, s, c),
-        84010 => {
-            let p2 = m.p2;
-            crate::core_sim::core_sp_start(m, p2);
-        }
-        84011 => {
-            let p2 = m.p2;
-            force_cmd(m, p2, "q");
+        84010 | 84011 => {
+            let Some((_, p2)) = crate::debug::scenes::sides(m, "debug 84010 / 84011 without fighters") else { return };
+            if c == 84010 {
+                crate::core_sim::core_sp_start(m, p2);
+            } else {
+                force_cmd(m, p2, "q");
+            }
         }
         _ => {
             let p1 = m.p1;

@@ -8,13 +8,40 @@ use crate::cpu::Search;
 use crate::ecs::Entity;
 use crate::state::Match;
 
+/// debug.lisp `*probe*`: the running mash probe's start tick (debug 2320), a global outside the snapshot (sim-state.lisp's roots do not
+/// list it). One cell shared by every clone of the match, as `practice::Shared` (ruling M5-R3): a CPU rollout's PROBE-UPDATE that runs
+/// past the probe's 60 steps ends the live probe, as in the Lisp (reachable: 2320, then 2105 turns P2's brain on). A clone is the same
+/// run; a second, independent run starts from `Match::new`.
+#[derive(Clone, Debug)]
+pub struct Probe(std::sync::Arc<std::sync::atomic::AtomicI64>);
+
+impl Probe {
+    const NIL: i64 = i64::MIN;
+    pub fn new() -> Probe {
+        Probe(std::sync::Arc::new(std::sync::atomic::AtomicI64::new(Probe::NIL)))
+    }
+    pub fn get(&self) -> Option<i64> {
+        let t = self.0.load(std::sync::atomic::Ordering::Relaxed);
+        (t != Probe::NIL).then_some(t)
+    }
+    pub fn set(&self, t: Option<i64>) {
+        self.0.store(t.unwrap_or(Probe::NIL), std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+impl Default for Probe {
+    fn default() -> Probe {
+        Probe::new()
+    }
+}
+
 /// A Lisp error in a debug handler (M5-R4 a): the page's fatal overlay names it and the game stops (`Match.halt`).
 pub(crate) fn halt(m: &mut Match, why: &'static str) {
     m.halt.get_or_insert(why);
 }
 
 /// `*p1*` / `*p2*` with a fighter each, or the halt the Lisp's `(fighter nil)` is (no fighters spawned yet).
-fn sides(m: &mut Match, why: &'static str) -> Option<(Entity, Entity)> {
+pub(crate) fn sides(m: &mut Match, why: &'static str) -> Option<(Entity, Entity)> {
     if m.fighter.get(m.p1).is_some() && m.fighter.get(m.p2).is_some() {
         Some((m.p1, m.p2))
     } else {
@@ -26,9 +53,8 @@ fn sides(m: &mut Match, why: &'static str) -> Option<(Entity, Entity)> {
 /// port: gate.lisp START-GATE — the seed gate of P: 0-2 pairing p, 3 every pairing (the retired's out), 10+k pairing k alone, 100+i
 /// roster character i's pairings (CHAR-PAIRS); seeds `*gate-seed0*` + 1 .. + `*gate-seeds*` each, back to back. A pairing that does not
 /// exist: its log line, no gate. `*pairs*` is ROSTER-PAIRS (tuning.json `*PAIRS*`, the same list at load).
-/// A pairing of a retired kit (no kit in this build): START-CVC's FIND-KIT errors. The first match starts here, so a gate that opens on
-/// one halts; one later in the list (CHAR-PAIRS of a playing character with a retired earlier one, 2140+) would error in GATE-UPDATE: the
-/// gate is cut before it instead (no step-time halt, M5-R4; M5_NOTES §4).
+/// A retired pairing is queued as the Lisp queues it: GATE-UPDATE halts when it comes up (START-CVC's FIND-KIT error), here for the
+/// gate's first match, in a later frame for one further down the list (CHAR-PAIRS of a playing character with a retired earlier one).
 pub fn start_gate(m: &mut Match, s: &mut Search, p: i64) {
     let names = |r: &duel_data::tuning::Value| [0, 1].map(|i| r[i].as_str().expect("a *pairs* name").to_string());
     let all: Vec<[String; 2]> = m.data.tuning["*PAIRS*"].as_array().expect("*pairs*").iter().map(names).collect();
@@ -48,11 +74,8 @@ pub fn start_gate(m: &mut Match, s: &mut Search, p: i64) {
         m.log.push(format!("duel gate: no pairing for {p} ({} pairings)", all.len())); // log-msg
         return;
     }
-    let kit = |c: &String| if retired(c) { None } else { Character::from_name(c) }; // (a retired one has no kit in this build)
-    let ok: Vec<[Character; 2]> = pairs.iter().map_while(|pr| Some([kit(&pr[0])?, kit(&pr[1])?])).collect();
-    if ok.is_empty() {
-        return halt(m, "start-gate: unknown kit (a retired pairing)");
-    }
+    let ch = |c: &String| Character::from_name(c).expect("a roster character");
+    let ok: Vec<[Character; 2]> = pairs.iter().map(|pr| [ch(&pr[0]), ch(&pr[1])]).collect();
     (m.turbo, m.skip_cines, m.log_on) = (true, false, false); // (*gate-log* nil: its pace lines are not written, gate.rs)
     m.gate_results.clear();
     m.gate = ok.iter().flat_map(|&pr| (m.gate_seed0 + 1..=m.gate_seed0 + m.gate_seeds).map(move |sd| (sd, pr))).collect();
@@ -137,21 +160,21 @@ pub fn force_special(m: &mut Match, s: &mut Search, k: i64) {
 pub fn probe_mash(m: &mut Match, s: &mut Search) {
     ensure_battle(m, s, Ichigo, Kenpachi, false);
     place(m, 2.0);
-    m.probe = Some(m.match_tick); // (set-probe :mash :quick): (KIND NAME t0)
+    m.probe.set(Some(m.match_tick)); // (set-probe :mash :quick): (KIND NAME t0)
 }
 
 /// port: debug.lisp PROBE-UPDATE (every step, after the systems): the mash probe's presses, J down every other step through P2's
 /// switched-off brain's held button; ended after 60 steps. (P2 always has a brain here: ENSURE-BATTLE's VS CPU; a P2 without one, the
 /// Lisp's error in a step, is skipped.)
 pub fn probe_update(m: &mut Match) {
-    let Some(t0) = m.probe else { return };
+    let Some(t0) = m.probe.get() else { return };
     let dt = m.match_tick - t0;
     let p2 = m.p2;
     if let Some(b) = m.fighter.get_mut(p2).and_then(|f| f.brain.as_mut()) {
         (b.press, b.press_mod, b.press_left) = (Some(Sym(":QUICK")), false, if dt % 2 == 0 { 1 } else { 0 });
         if dt > 60 {
             b.press_left = 0;
-            m.probe = None;
+            m.probe.set(None);
         }
     }
 }
@@ -409,12 +432,12 @@ mod tests {
     }
 
     /// PROBE-MASH (2320) and PROBE-UPDATE: P2's switched-off brain holds Quick down on even steps after the start, up on odd ones; past
-    /// 60 steps the probe ends (press left 0). A later 2500-2503 clears it.
+    /// 60 steps the probe ends (press left 0). A later 2500-2503 clears it; a rollout's copy ending it ends the live one.
     #[test]
     fn mash_probe() {
         let (mut m, mut s) = title();
         debug_command(&mut m, &mut s, 2320);
-        assert_eq!((chars(&m), dist(&m), m.probe), ([Some(Ichigo), Some(Kenpachi)], 2.0, Some(m.match_tick)));
+        assert_eq!((chars(&m), dist(&m), m.probe.get()), ([Some(Ichigo), Some(Kenpachi)], 2.0, Some(m.match_tick)));
         let t0 = m.match_tick;
         for dt in 1..=62 {
             m.match_tick = t0 + dt;
@@ -423,11 +446,17 @@ mod tests {
             assert_eq!(b.press, Some(Sym(":QUICK")));
             let want = if dt > 60 { 0 } else if dt % 2 == 0 { 1 } else { 0 };
             assert_eq!(b.press_left, want, "{dt}");
-            assert_eq!(m.probe.is_some(), dt <= 60);
+            assert_eq!(m.probe.get().is_some(), dt <= 60);
         }
         debug_command(&mut m, &mut s, 2320);
         debug_command(&mut m, &mut s, 2502);
-        assert_eq!(m.probe, None);
+        assert_eq!(m.probe.get(), None);
+        // (`*probe*` is no snapshot root: a rollout's copy of the match that steps past the probe's 60 steps ends the live one)
+        debug_command(&mut m, &mut s, 2320);
+        let mut r = m.clone();
+        r.match_tick += 61;
+        super::probe_update(&mut r);
+        assert_eq!(m.probe.get(), None);
     }
 
     /// 2400 `*god*` toggles; GOD-UPDATE lifts each live Reishi to 400 (a higher one kept).
@@ -521,20 +550,21 @@ mod tests {
         let (mut m, mut s) = title();
         debug_command(&mut m, &mut s, 2501);
         assert!(!m.log.iter().any(|l| l.starts_with("duel match knobs")));
-        let (r0, g0) = (m.knobs.red_threshold, m.knobs.gg_regen);
         debug_command(&mut m, &mut s, 2625);
         debug_command(&mut m, &mut s, 22125);
         assert_eq!((m.knobs.red_threshold, m.knobs.gg_regen), (0.25, 12.5));
         m.log.clear();
         debug_command(&mut m, &mut s, 2501);
-        let want = format!("duel match knobs: *RED-THRESHOLD* 0.25 (written {}) *GG-REGEN* 12.5 (written {})", crate::cl::fmt_f32(r0), crate::cl::fmt_f32(g0));
+        // (tuning.lisp: *red-threshold* 0.30, *gg-regen* 5.5, as ECL prints them)
+        let want = "duel match knobs: *RED-THRESHOLD* 0.25 (written 0.3) *GG-REGEN* 12.5 (written 5.5)".to_string();
         assert!(m.log.contains(&want), "{:?}", m.log);
         debug_command(&mut m, &mut s, 23015);
         assert_eq!(m.knobs.gg_regen_guardless, 1.5);
     }
 
-    /// START-GATE: 2112 pairing 2 (KK) over the seeds; 2129 pairing 4 (RK: Rukia retired, no kit) halts; 2140 + i: character i's pairings,
-    /// cut before the first retired one (Hisagi, 2143: HY HK, then HR's Rukia); a pairing past the list logs its line, no gate.
+    /// START-GATE: 2112 pairing 2 (KK) over the seeds; 2129 pairing 4 (RK: Rukia retired, no kit) halts as its first match starts; 2140 + i
+    /// queues character i's pairings whole (Hisagi, 2143: HY HK HR …): the gate plays HY and HK, then the frame whose GATE-UPDATE comes
+    /// to HR halts before any step (the Lisp's FIND-KIT error in GATE-UPDATE, before ADVANCE-SIM); a pairing past the list logs its line.
     #[test]
     fn start_gate_pairings() {
         let (mut m, mut s) = title();
@@ -543,12 +573,26 @@ mod tests {
         assert_eq!((chars(&m), m.match_seed, m.gate.len(), m.turbo), ([Some(Kenpachi), Some(Kenpachi)], 1, 2, true));
         let (mut m, mut s) = title();
         debug_command(&mut m, &mut s, 2129);
-        assert!(m.halt.is_some());
+        assert_eq!(m.halt, Some("start-cvc: unknown kit (a retired pairing)"));
         let (mut m, mut s) = title();
         debug_command(&mut m, &mut s, 31102);
-        debug_command(&mut m, &mut s, 2143); // (100 + 7: Hisagi's HY HK HR …)
+        debug_command(&mut m, &mut s, 2143); // (100 + 7: Hisagi's HY HK HR HI HS HL HB HH)
         let y = crate::components::Character::Yamamoto;
-        assert_eq!((chars(&m), m.gate.iter().map(|g| g.1).collect::<Vec<_>>()), ([Some(Hisagi), Some(y)], vec![[Hisagi, y], [Hisagi, Kenpachi], [Hisagi, Kenpachi]]));
+        assert_eq!((chars(&m), m.gate.len()), ([Some(Hisagi), Some(y)], 15));
+        let mut started = vec![[Hisagi, y]];
+        while m.halt.is_none() {
+            m.flow = Flow::Results; // (the match ended)
+            let tick = m.match_tick;
+            let ran = crate::flow::frame_headless(&mut m, &mut s, &mut crate::flow::NoInput, &mut crate::look::NoLook);
+            if m.halt.is_some() {
+                assert!(!ran && m.match_tick == tick, "no step after the halt");
+            } else {
+                started.push(m.picks);
+            }
+        }
+        assert_eq!(started, vec![[Hisagi, y], [Hisagi, y], [Hisagi, Kenpachi], [Hisagi, Kenpachi]]);
+        assert_eq!((m.gate.len(), m.gate[0].1), (11, [Hisagi, crate::components::Character::Rukia]), "HR's second seed next");
+        assert!(!crate::flow::frame_headless(&mut m, &mut s, &mut crate::flow::NoInput, &mut crate::look::NoLook), "a halted game runs no frame");
         let (mut m, mut s) = title();
         debug_command(&mut m, &mut s, 2199); // (pairing 64 of 36)
         assert_eq!((m.log.last().map(String::as_str), m.gate.len(), m.halt), (Some("duel gate: no pairing for 74 (36 pairings)"), 0, None));

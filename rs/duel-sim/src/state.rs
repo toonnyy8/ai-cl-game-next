@@ -116,8 +116,9 @@ pub struct Match {
     /// A Lisp error in a debug handler (M5-R4 a), set only by a debug command between steps: the page shows the fatal overlay naming it
     /// and stops, as SHOW-FATAL does (no frame runs after it).
     pub halt: Option<&'static str>,
-    /// debug.lisp `*probe*` (not a snapshot root): the running mash probe's start tick (debug 2320; PROBE-UPDATE ends it).
-    pub probe: Option<i64>,
+    /// debug.lisp `*probe*` (not a snapshot root): the running mash probe's start tick (debug 2320; PROBE-UPDATE ends it), a cell shared
+    /// by every clone of the match (`debug::scenes::Probe`).
+    pub probe: crate::debug::scenes::Probe,
     /// debug.lisp `*god*` (debug 2400; not a snapshot root): GOD-UPDATE keeps both Reishi at 400 or more.
     pub god: bool,
     /// A move's `:window` param written by a debug command (74500+k: `(setf (getf (mv-params (find-move …)) :window) …)` writes the
@@ -334,7 +335,7 @@ impl Match {
             pacing_log: false,
             unported: None,
             halt: None,
-            probe: None,
+            probe: crate::debug::scenes::Probe::new(),
             god: false,
             window_override: None,
             rulings: Rulings::default(),

@@ -150,6 +150,9 @@ pub fn frame(m: &mut Match, s: &mut Search, input: &mut dyn FrameInput, look: &m
     input.poll(m);
     flow_update(m, s, &*input, look, rdt);
     crate::gate::gate_update(m, s);
+    if m.halt.is_some() {
+        return false; // (GATE-UPDATE's error, before ADVANCE-SIM: no step runs; main.lisp GAME-FRAME)
+    }
     if sim_running_p(m) {
         advance_sim(m, s, rdt, input, look);
     } else {
@@ -175,11 +178,13 @@ pub fn frame_end(m: &mut Match, s: &mut Search) {
 /// the next pump, then DRAW-SCENE's CINE-DRAW unless turbo (a played cinematic's DURING
 /// forms move the actors: DIVERGENCES §1), then `frame_end`. No drawer: LOOK sees the looks only.
 pub fn frame_headless(m: &mut Match, s: &mut Search, input: &mut dyn FrameInput, look: &mut dyn LookSink) -> bool {
-    if m.unported.is_some() || s.cut.is_some() {
+    if m.unported.is_some() || s.cut.is_some() || m.halt.is_some() {
         return false;
     }
     let rdt = raw_dt(m.frame_n + 1);
-    frame(m, s, input, look, rdt);
+    if !frame(m, s, input, look, rdt) && m.halt.is_some() {
+        return false; // (SHOW-FATAL: the rest of GAME-FRAME does not run)
+    }
     if !m.turbo {
         cine::cine_draw(m, &mut NoLook); // (DRAW-SCENE's CINE-DRAW: a script's DURING forms, some writing sim state; the rest of the scene a look)
     }

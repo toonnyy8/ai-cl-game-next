@@ -54,6 +54,8 @@ pub fn ichigo_debug(m: &mut Match, s: &mut Search, c: i64) {
         6 => knobs(m).kessa_parry_catch = k as f32,
         7 => knobs(m).clone_life = 10 * k,
         8 => knobs(m).clone_burst_dmg = k,
+        // (b 9's k 0-6, 8, 9 read *p1* / *p2*: `(fighter nil)`'s error without them, the halt; 7 and the poses start their own battle)
+        _ if matches!(k, 0..=6 | 8 | 9) && crate::debug::scenes::sides(m, "debug 74900-74909 without fighters").is_none() => {}
         _ => match k {
             0..=3 => {
                 let p1 = m.p1;
@@ -235,8 +237,9 @@ pub fn ichigo_sub_debug(m: &mut Match, s: &mut Search, c: i64) {
         86110 => ichigo_cine_at(m, s, IcCine::Haste, 40),
         86130 => preview(m, s, IcCine::Flame),
         86120 => {
-            let p2 = m.p2;
-            force_cmd(m, p2, "q");
+            if let Some((_, p2)) = crate::debug::scenes::sides(m, "debug 86120 without fighters") {
+                force_cmd(m, p2, "q");
+            }
         }
         86140..=86189 => {
             crate::cine::abort_cine(m);
@@ -369,5 +372,28 @@ mod tests {
             assert_eq!((cine.name, cine.hold, m.fighter.get(m.p1).unwrap().form, d(&m)), (CineName::Ichigo(name), None, Form::Kessa, 9.0));
         }
         assert_eq!((m.unported, m.halt), (None, None));
+    }
+
+    /// PARRY-WATCH's rim fades over the parry's `:window`, 74500+k's write included (ichigo.lisp 906-909 reads the window for both the
+    /// test and the fade): KESSA's parry at frame 5 is rim level 4 after 74507 (window 2-8: 1 - 3/6 = 0.5) and 6 with the data's 2-25
+    /// (1 - 3/23 = 0.87).
+    #[test]
+    fn parry_rim_reads_the_written_window() {
+        for (cmd, level) in [(None, 6), (Some(74507), 4)] {
+            let (mut m, mut s) = title();
+            debug_command(&mut m, &mut s, 74001);
+            if let Some(c) = cmd {
+                debug_command(&mut m, &mut s, c);
+            }
+            let p1 = m.p1;
+            let id = crate::fighter::id_of(&m, crate::kit::find_move(m.data, "ic-k-parry").unwrap());
+            crate::fighter::start_move(&mut m, p1, id, Some(crate::components::Button::Sig));
+            let f = m.fighter.get_mut(p1).unwrap();
+            (f.phase, f.sf) = (Some(crate::components::Phase::Main), 5);
+            crate::ichigo::hooks::ic(&mut m, p1); // ((ic e): his ICS, attached on first use)
+            m.looks.clear();
+            crate::ichigo::hooks::parry_watch(&mut m, p1);
+            assert!(m.looks.calls().any(|e| *e == LookEvent::Rim { e: p1, parry: Some(level) }), "{cmd:?}");
+        }
     }
 }

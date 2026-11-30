@@ -33,9 +33,14 @@ pub fn start_cvc(m: &mut Match, s: &mut Search, seed: i64, pair: Option<[Charact
 /// port: START-PAIR-GATE: seeds gate-seed0 + 1 .. + gate-seeds of roster C1 against roster C2, back to back.
 pub fn start_pair_gate(m: &mut Match, s: &mut Search, c1: i64, c2: i64) {
     let roster = &m.data.kits.roster;
-    let ch = |i: i64| roster.get(i as usize).filter(|s| !m.data.kits.retired.contains(s)).and_then(|s| Character::from_name(s));
+    let ch = |i: i64| roster.get(i as usize).and_then(|s| Character::from_name(s));
     let (Some(a), Some(b)) = (ch(c1), ch(c2)) else {
-        return crate::debug::scenes::halt(m, "start-pair-gate: no kit in that roster slot"); // (START-CVC's error: M5-R4 a)
+        // (`(nth c *roster*)` NIL past the roster: the first match's START-MATCH errors, if the gate has one; a retired slot halts in
+        // GATE-UPDATE like any retired pairing)
+        if m.gate_seeds >= 1 {
+            crate::debug::scenes::halt(m, "start-pair-gate: no character in that roster slot");
+        }
+        return;
     };
     (m.turbo, m.skip_cines, m.log_on, m.gate_busy) = (true, false, false, false);
     m.gate_results.clear();
@@ -53,6 +58,11 @@ pub fn gate_update(m: &mut Match, s: &mut Search) {
     }
     if !m.gate_busy {
         if let Some((seed, pair)) = m.gate.pop_front() {
+            // (a retired pairing (START-GATE's CHAR-PAIRS, a START-PAIR-GATE slot): START-CVC's FIND-KIT errors, the fatal overlay; this runs
+            // between steps, and `flow::frame` ends the frame on it: M5-R4 a)
+            if pair.iter().any(|c| m.data.kits.retired.iter().any(|r| Character::from_name(r) == Some(*c))) {
+                return crate::debug::scenes::halt(m, "start-cvc: unknown kit (a retired pairing)");
+            }
             start_cvc(m, s, seed, Some(pair));
             m.gate_busy = true;
         } else if !m.gate_results.is_empty() {
