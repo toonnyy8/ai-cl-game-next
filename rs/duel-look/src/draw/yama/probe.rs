@@ -314,7 +314,7 @@ fn look_consing(sc: &mut Scene, m: &Match, out: &mut FrameOut) {
         fresh(sc);
         let (mut c, fl) = cx(sc, out);
         for _ in 0..8 {
-            y::bankai::ya_dead(&mut c, fl, grab, 10, [0.0; 4]); // (where: the queue is rewound, nothing of it stays)
+            y::bankai::ya_dead(&mut c, fl, grab, 10, [0.0; 4]); // (AT: its draws are rewound; `toon_y`, DRAW-BODY's feet lane, is left as this draw sets it)
         }
     });
     for (name, k, cf) in [
