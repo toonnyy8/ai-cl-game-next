@@ -858,3 +858,88 @@ Fix round 1's runs: `cargo test -p duel-look --test art --test kits` 20 + 1 pass
 battle prefixes `--exact` again equal, 0 allocations; the 95 old scenes 94 exact (cine-ic-kessa-getsuga 3.73e-9, as before); `cargo test
 --release --workspace` 468 passed, 1 failed (`unported_surfaces_on_page`, §6.7), 3 ignored; clippy 0 (also --release, the four crates on
 wasm32).
+
+## 7. His eight cinematics' looks and the consing probes (Task 7)
+
+### 7.1 What is ported
+
+- `rs/duel-look/src/cine/yama.rs` (yama-cine.lisp, by hand): the AT and step-mode look forms of his eight DEFCINEs (`yama_at`) and
+  their DURINGs in script order (`yama_during`), wired in `kits::cine_at` / `cine_during` (`CineName::Yama`). Every look they call:
+  YAMA-HIGASHI-LOOK; YAMA-NISHI-WALKED / -GARB-K / -LEAN / -LOOK, YAMA-VICTIM-ATTACK, YAMA-WEAPON-KEEP / -ASH, YAMA-NISHI-WIDE / -TRACK
+  / -FALL; %YA-SKULL, %YA-BONE-HAND, %YA-WIGHT, YAMA-MINAMI-SEA / -WEB / -LOOK / -TOP; %YA-CPILLAR, %YA-SIGHT-BLOCKS, YAMA-S5-BLADE,
+  YAMA-SHIRANUI-LOOK, YAMA-ENNETSU-CINE-LOOK, YAMA-NADEGIRI-CINE-LOOK; yama-vfx.lisp VFX-TENCHI-SLASH (UI space) and vfx.lisp
+  VFX-AWAKEN-BURST's :bankai / :bankai-burst (only his scripts call them, so they live here). The forms that move an actor stay Task 3's
+  `duel_sim::yama::cine`.
+- `rs/duel-look/src/draw/yama/probe.rs`: yama-look.lisp YAMA-LOOK-CONSING (87448) and YAMA-SHIKAI-CONSING (87449) on stand-in hazards,
+  P1's fighter put in a move on a copy of the match (tower-cut / -lean, west-flame), stand-in anims and a trail: %YA-CONS-PER runs each
+  row 20 times and rewinds only the draw queue and the three fx streams, so the cosmetic stream, the particles, the lights, his look
+  globals (`*ya-lean*`, `*ya-garb-args*`, `*ya-ct*` ...) and the screen split they leave are kept, as the key holds them; the rows that only
+  read (the tier readers, PLANTED, YAMA-VICTIM-LOOK, YAMA-S5-CINE-P) draw nothing and are left out. Their draws go into `Scene.pre_out`;
+  the two consing lines (every count 0) and 87448's `yama garb` line are `Scene.lines`, equal to the key's. The sim arm (`yama/debug.rs`,
+  Task 3's file, one arm) now sends `LookEvent::KitProbe` for 87448 / 87449 instead of stopping.
+- State: `YaCineLook` in `KitState` (`*ya-ct*`, `*ya-cb*`, `*ya-cw*` (initialised 1.0 / 0.25 as the Lisp) and his place after the last
+  step's look forms); `cine::yama::Knobs` in `KitKnobs` (the weapon / hand joints and 南's fifteen holds on the victim). `*ya-sea*` is the
+  sim's (Task 3); `*ya-web*` is written before it is read in one call: a local.
+
+### 7.2 What the Lisp's order and state needed
+
+- **`*ya-ct*` / `*ya-cb*` / `*ya-cw*` outlive a call.** 焱熱地獄's floor line reads `*ya-ct*` whether or not YAMA-S5-BLADE drew the blade
+  that frame; 西's f40 writes the victim's hand there in step mode and keeps the weapon's length in `*ya-cw*` for f40-52's draw; 南's
+  bone hands write it too. Kept as globals (not Task 6's locals rule).
+- **南's f296 cracks read his place before that frame's step of his walk** (the AT form sits before the step-p walk in the script; the
+  sim's walk runs first, R9): his x z kept after every step's look forms (`a_at`), as M4a kept Hisagi's for START-GHOST. Every other
+  position-reading AT form comes after its frame's sim form in script order.
+- **Raw CINE-CAM keeps the subject** (東 f62, 西 f222: %KEEP-SUBJECT still acts on f216's subject); only YAMA-NISHI-WIDE / -TRACK and
+  YAMA-MINAMI-TOP clear `*cine-close*` / `*cine-subject*`.
+- **The brush caption's direction mark** (天地灰尽 北, 東, 西, 南): `Bcap.mark` and DRAW-BCAP's white-framed black box (canvas.rs), its
+  1.15 cells in N, the column below it, the slice exit's middle on N - 1.15.
+- **YAMA-TEAR's stations**: Task 6's scratch held 16 a side; 東's Kikon asks 18 (bankai.rs, one line).
+- **The probe's P1 is not in his body on the title**: YAMA-WEST-FLAME's arc takes BODY-PROPS of whatever P1 wears; the row calls
+  YA-WEST-ARC with the fighter looks' proportions table (Task 6's `west_flame` keeps his three). `(svref *ya-garb-copies* 1)` is the
+  level-2 copy.
+
+### 7.3 Results (`duel-tools draw --check --exact`, every array)
+
+Step 1 (before): the eleven cine / hold scenes differed at frame 0 (the AT-0 forms were no-ops: the sound calls, the grade, the lights;
+cine-ya-tenchi at 75), probe-ya stopped `draw UNPORTED … debug 87448`.
+
+| scene | keyed frames | result |
+|---|---|---|
+| cine-ya-awaken / -tenchi / -higashi / -nishi / -minami | 34 / 55 / 40 / 61 / 67 | equal, largest error 0, sound bit for bit (4 / 5 / 3 / 6 / 14 plays) |
+| cine-ya-shiranui / -blaze-shiranui / -ennetsu / -nadegiri | 41 / 41 / 44 / 38 | equal, largest error 0, sound bit for bit |
+| hold-ya-87650 / -87930 | 37 / 65 | equal, largest error 0 |
+| probe-ya | 13 | equal on every array (the RNG state each frame included), its three log lines equal to the key's |
+| battle-2028 / -2047 / -2003 / -2011 (whole) | 901 / 1034 / 880 / 918 | equal, largest error 0, 71 / 88 / 85 / 64 plays |
+| battle-2001 / -2025 (whole) | 915 / 833 | equal under the tolerance: fxa 1.94e-7 / 1.64e-7 from frame 17873 / 23186, **Ichigo's KESSA C** (VFX-IC-C-CUT's long-float `pi`, the same vertex row as cine-ic-kessa-getsuga's: IC-K-J1 at key tick 15996 / the C at 21658), not a Yamamoto look |
+| battle-2016 (whole) | 782 | equal under the tolerance: fu 3.24e-6, ft 1.37e-7 from frame 9072 (below) |
+
+Every run: 0 allocations a frame (steps and `draw_frame`). Test `yamamoto_cines_match` (duel-tools tests/draw.rs) holds the twelve.
+
+**battle-2016's drift is not in these looks** (for the lead): frame 9072 is HS-AWAKEN-CINE's frame 0 (Hisagi awakening on a Bankai
+Yamamoto, key tick 8094). The camera's view-proj differs by one ULP in its translation only (fu[12], [14], [15]), and the camera-facing
+ribbons drawn after it (YAMA-DRAW's East smoke: ft) follow; the difference then rides the camera's smoothing to 3.24e-6. Cause, measured:
+Hisagi stands at the arena's edge, and **a sim form later in the same step nudges his place by one ULP after START-CINE** ([13.923922
+4.522614] at START-CINE, [13.923921 4.5226135] when the queued frame-0 AT forms run, R9's `LookEvent::CineAt`); the Lisp runs the AT-0
+forms inside START-CINE and reads the earlier place (HS-AWAKEN's SHOT-ON, %KEEP-SUBJECT). The fix belongs to the shared frame-0 queue
+(the event could carry the actors' places at START-CINE), not to Task 7's lane; nothing changed here.
+
+### 7.4 Old gates on this branch
+
+- `duel-tools draw --check --exact` over all 130 scenes: the 95 old ones 94 exact, cine-ic-kessa-getsuga 3.73e-9 (as before); his 35:
+  31 exact, battle-2001 / -2025 / -2016 as above, select-ya at frame 60 (his menu mask: Task 8's).
+- `tools/port/replay-gate.sh`: 79 OK; `duel-tools cvc --check cvc-tag.txt` 88 lines, `--pairs kh,hk,hi,ih,hh --check cvc-tag-h.txt` 193
+  lines equal (the sim's only change is the 87448 / 87449 arm).
+- `ORACLE=… cargo test --release --workspace --no-fail-fast`: 469 passed, 1 failed (`unported_surfaces_on_page`, §6.7, Task 8's), 3
+  ignored (+1 `yamamoto_cines_match`).
+- `cargo clippy --workspace --all-targets` (also `--release`; duel-sim / -data / -look / -app on wasm32 with build-web.sh's RUSTFLAGS): 0.
+- `tools/port/build-web.sh duel-app dist/rs-m4b-t7 release`, `page-smoke.sh dist/rs-m4b-t7`: 15/15 (a first run alongside the workspace
+  tests failed row 1, the wall-clock one; idle it passes); row 1's `perf:` line `wasm memory 113.1 MB` (Task 6: 113.1 MB; no growth, under
+  the 116.6 MB gate). `page-log-check.sh dist/rs-m4b-t7 …/frozen-dist`: 12 of 13, row 2 the known one (§6.7, Task 8's).
+
+### 7.5 Files outside the lane
+
+- `canvas.rs` (the caption's mark), `draw/yama/bankai.rs` (visibility of seven helpers; YAMA-TEAR's 18 stations), `draw/fighter.rs`
+  (DRAW-PLANTED-WEAPON's visibility), `draw/yama/probe.rs` (the probes: the plan's file, handed over by Task 6), `duel-sim/src/yama/debug.rs`
+  (one arm), `duel-tools/tests/draw.rs` (one test). `kits.rs`: his two cinematic arms and the two `ya_cine` fields.
+- Merged `bevy-m4b` (Task 6's fix round, 80231e0e) mid-task: no conflict; his looks use Task 6's `draw::yama::Knobs` where they read
+  knobs (the garb's height); the cinematics' numbers are yama-cine.lisp's literals.
