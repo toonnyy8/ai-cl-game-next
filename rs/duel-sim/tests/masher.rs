@@ -127,15 +127,15 @@ fn masher_lisp_event_clock() {
 
 /// A KK CPU match with the seats of debug C set before it starts (START-MATCH's MASHER-APPLY!).
 fn cpu_match(c: i64) -> (Match, Search) {
-    cpu_match_at(c, Difficulty::Normal, Character::Kenpachi)
+    cpu_match_at(c, Difficulty::Normal, Character::Kenpachi, Character::Kenpachi)
 }
 
-fn cpu_match_at(c: i64, dif: Difficulty, p2: Character) -> (Match, Search) {
+fn cpu_match_at(c: i64, dif: Difficulty, p1: Character, p2: Character) -> (Match, Search) {
     let (mut m, mut s) = (Match::new(data()), Search::new());
     m.difficulty = dif;
     flow::go_title(&mut m);
     duel_sim::debug::debug_command(&mut m, &mut s, c);
-    duel_sim::debug::ensure_battle(&mut m, &mut s, Character::Kenpachi, p2, true);
+    duel_sim::debug::ensure_battle(&mut m, &mut s, p1, p2, true);
     (m, s)
 }
 
@@ -219,29 +219,41 @@ mod alloc {
     }
 }
 
-/// The 0 B / step rule with a masher seat: P1 the masher against an EASY and a NORMAL Ichigo (their MCTS's full-sim rollouts step the
-/// masher too: 2 and 18 rollouts) and a HARD Kenpachi, then both seats mashers: no allocation in any battle step after a 300-step
-/// warm-up. (It found HOHO-RESUME's log name built with the log off, fighter/moves.rs.)
+/// The 0 B / step rule with a masher seat: a Kenpachi masher against an EASY and a NORMAL Ichigo (their MCTS's full-sim rollouts step
+/// the masher too) and a HARD Kenpachi, both seats mashers, then an Ichigo, a Hisagi and a Yamamoto masher against a NORMAL Kenpachi
+/// (their awakenings and forms): no allocation in any battle step after a 300-step warm-up, to the match's end or 20,000 steps. (It
+/// found HOHO-RESUME's log name built with the log off, fighter/moves.rs.)
 #[test]
 fn masher_step_allocates_nothing() {
     use Character::*;
-    for (c, dif, p2) in [(81030, Difficulty::Easy, Ichigo), (81030, Difficulty::Normal, Ichigo), (81030, Difficulty::Hard, Kenpachi), (81032, Difficulty::Normal, Kenpachi)] {
-        let (mut m, mut s) = cpu_match_at(c, dif, p2);
+    let rows = [
+        (81030, Difficulty::Easy, Kenpachi, Ichigo),
+        (81030, Difficulty::Normal, Kenpachi, Ichigo),
+        (81030, Difficulty::Hard, Kenpachi, Kenpachi),
+        (81032, Difficulty::Normal, Kenpachi, Kenpachi),
+        (81030, Difficulty::Normal, Ichigo, Kenpachi),
+        (81030, Difficulty::Normal, Hisagi, Kenpachi),
+        (81030, Difficulty::Normal, Yamamoto, Kenpachi),
+    ];
+    for (c, dif, p1, p2) in rows {
+        let (mut m, mut s) = cpu_match_at(c, dif, p1, p2);
         m.log_on = false;
         for _ in 0..300 {
             flow::sim_step(&mut m, &mut s, &mut NoInput, &mut NoLook);
         }
         let a0 = alloc::count();
         let mut steps = 0;
-        for _ in 0..5000 {
+        let mut awakened = false;
+        for _ in 0..20000 {
             if !flow::battle_p(&m) {
                 break;
             }
             flow::sim_step(&mut m, &mut s, &mut NoInput, &mut NoLook);
+            awakened |= m.gauges.get(m.p1).is_some_and(|g| g.awakened); // (a plain read: no allocation)
             steps += 1;
         }
         let a = alloc::count() - a0;
-        eprintln!("masher_step_allocates_nothing {c} {dif:?} vs {p2:?}: {a} allocations in {steps} steps ({} rollouts)", s.mc_stats[1]);
+        eprintln!("masher_step_allocates_nothing {c} {dif:?} {p1:?} vs {p2:?}: {a} allocations in {steps} steps ({} rollouts), P1 awakened {awakened}", s.mc_stats[1]);
         assert_eq!(m.unported, None);
         assert!(steps > 1000, "{steps}");
         assert_eq!(a, 0, "{c}");

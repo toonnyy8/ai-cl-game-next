@@ -120,8 +120,7 @@
 - masher.lisp's 19 checks: `masher_lisp_tables` (5, 7, 9, 10, 12, 15), `masher_lisp_pick_distribution` (22, 24, 28-30),
   `masher_lisp_pick_ends` (32-34, 36), `masher_lisp_event_clock` (52-55, the Lisp test's own LCG).
 - `masher_seats` (81030-81033 at START-MATCH, the line before the seed line, mid-match applied at once, none without fighters),
-  `masher_plays`, `masher_step_allocates_nothing` (P1 the masher against an EASY and a NORMAL Ichigo, 2 and 18 rollouts, a HARD
-  Kenpachi, and both seats mashers: 5,000 battle steps each after a 300-step warm-up, 0 allocations).
+  `masher_plays`, `masher_step_allocates_nothing` (seven matches with a masher seat, below), and duel-tools `live_allocs_masher`.
 - Failing first: the 6 Lisp-check and seat tests failed against a stub (`masher_step_allocates_nothing` passed there, the stub never
   seating a masher); with the port, 7 of 7.
 - duel-tools `snap_rollout_keeps_unported` is `#[ignore = "Task 9 deletes it with the macro"]`: its one in-step `unported!` source
@@ -143,9 +142,9 @@
 | `replay-gate.sh` plain / `--snap` / `--wasm` | 79 / 79 / 79 OK; the four masher rows 4 / 4 / 4 OK (`NAMES`) |
 | `--live` / `--live --snap` / `--wasm --live` | 87 / 87 / 87 OK; the four masher rows 4 / 4 / 4 OK |
 | `duel-tools cvc --check` cvc-tag / -h / -y | 88 / 193 / 224 lines equal |
-| `ORACLE=… cargo test --release --workspace` | 510 passed, 0 failed, 4 ignored (503 + 7 masher + `mc_recs_first_call_wins`; `snap_rollout_keeps_unported` newly ignored) |
+| `ORACLE=… cargo test --release --workspace` | 510 passed, 0 failed, 4 ignored (503 + 7 masher + `mc_recs_first_call_wins`; `snap_rollout_keeps_unported` newly ignored); + `live_allocs_masher` added after: 511 |
 | `cargo clippy --workspace --all-targets`, `--release`, the four crates on wasm32 (build-web.sh's RUSTFLAGS) | 0 warnings each |
-| 0 B / step | `masher_step_allocates_nothing` 0 in 4 x 5,000 steps; `live_allocs*`, `practice_step_allocates_nothing` still 0 |
+| 0 B / step | `masher_step_allocates_nothing`: 0 in 7 matches to their end or 20,000 steps (a Kenpachi masher vs an EASY / NORMAL Ichigo, 24 / 38 rollouts, and a HARD Kenpachi; both seats; an Ichigo, a Hisagi, a Yamamoto masher vs a NORMAL Kenpachi, 254 rollouts in the last; every P1 masher awakened); duel-tools `live_allocs_masher`: 0 over the four masher traces (13,200 / 17,520 / 16,800 / 17,280 battle steps, masher-p1-yk 127 decisions, 254 rollouts); `live_allocs*`, `practice_step_allocates_nothing` still 0 |
 
 Not run (a duel-sim change with no look or page file touched): `draw --check`, page-smoke, page-log-check, stills.
 

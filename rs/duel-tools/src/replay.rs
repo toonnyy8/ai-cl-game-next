@@ -1199,6 +1199,13 @@ mod tests {
         ]);
     }
 
+    /// The masher's four rows (M5 Task 3) under `live_allocs`' rule: a Kenpachi masher in either seat and both, and a Yamamoto masher
+    /// going into his Bankai against a NORMAL Kenpachi who searches (masher-p1-yk): nothing allocates in a battle frame.
+    #[test]
+    fn live_allocs_masher() {
+        live_allocs_of(&["masher-p1", "masher-p2", "masher-both", "masher-p1-yk"]);
+    }
+
     fn live_allocs_of(names: &[&str]) {
         let data: &'static duel_data::Data = Box::leak(Box::new(duel_data::Data::embedded()));
         for &name in names {
