@@ -118,6 +118,8 @@ pub struct Match {
     pub rulings: Rulings,
     /// hisagi.lisp `*hs-trace*` (a defvar: no match resets it): his Bankai tick's per-tick `duel trace` line (the §30 debug scenes).
     pub hs_trace: bool,
+    /// flow.lisp `*konpaku-start*` (a defvar: no match resets it): START-MATCH's Konpaku, `*konpaku-max*` (None) until debug 2101 sets 2.
+    pub konpaku_start: Option<i64>,
     /// hisagi-stills.lisp's defvars (the strip slot and view, the model sheets' shots: no match resets them).
     pub hs_stills: crate::hisagi::stills::Stills,
     /// hisagi-stills.lisp `*hs-cine-k*` (a defvar): the cinematic the last 83965+c picked (83970+b holds it at a beat).
@@ -244,7 +246,7 @@ match_clone!(
     ents, transform, motion, fighter, gauges, pilot, hazard, ics, hss, yss, p1, p2, rng, time, match_tick, flow, timer, winner, slow_acc, cine,
     cine_placed, log_on, log, skip_cines, cine_hold, turbo, cine_placed_e, cine_serial, frame_n, ft, paused, mode, picks, match_seed, cmds, gate,
     gate_results, gate_busy, gate_seed0, gate_seeds, knobs, data, kits, mirror_rim, pending, kikons, soul_breaks, hz_keep, hz_dead, iccs,
-    pacing_log, unported, rulings, hs_trace, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
+    pacing_log, unported, rulings, hs_trace, konpaku_start, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
     view_behind, settings, fq_end, looks, scr, binds, thumb,
 );
 
@@ -318,6 +320,7 @@ impl Match {
             unported: None,
             rulings: Rulings::default(),
             hs_trace: false,
+            konpaku_start: None,
             hs_stills: Default::default(),
             hs_cine_k: 0,
             mc_plan: [0; 10],

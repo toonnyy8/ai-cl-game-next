@@ -140,8 +140,8 @@ fn page_dt_scenes_match() {
 /// M3b Task 5: the shell scenes driven by keys (M3B_NOTES §5): the menus (TITLE, MODE, SETTINGS stepped, CONTROLS, SELECT cycling
 /// all four cards, VS PLAYER and CPU VS CPU through the pause's TITLE), the pause rows, RESULTS' three outcomes and rows, CONTROLS'
 /// rebinding and the fight with K, the saved SETTINGS (both since Task 8: `saved_and_pad_scenes_match`), the focus loss's pause, the sound scene's draw frames: every array, bit for
-/// bit, 0 allocations in steady state. On menu frames with Yamamoto on the plaza his meshes' records are masked and his FX run left out
-/// as whole triangles (ruling M3b-R1, M4a-R1; `menus` only); Hisagi's frames are compared whole since M4a Task 10.
+/// bit, 0 allocations in steady state. Every frame whole: Hisagi's since M4a Task 10, Yamamoto's on the plaza since M4b Task 8 (ruling
+/// M3b-R1's mask gone).
 #[test]
 fn shell_keys_scenes_match() {
     for s in ["menus", "pause", "results-0", "results-1", "results-2", "focus", "sound"] {
@@ -256,6 +256,17 @@ fn hisagi_select_scenes_match() {
         let out = check_with(scene, &[]);
         all_vpad_equal(scene, &out);
         assert!(!out.contains("masked"), "{scene}: nothing masked: {out}");
+    }
+}
+
+/// M4b Task 8 (M4b-R1, Review Focus 5): SELECT with P1 Yamamoto (select-ya: 2404, ArrowRight from Hisagi, the Enters: Yamamoto vs
+/// Ichigo starts) and `menus` (SELECT cycling past his card, the plaza keeping him after an Esc): every array, every frame, every vpad
+/// read, nothing masked (before: select-ya refused at frame 60, `:back` against the key's `:confirm`; `menus` masked 552 records).
+#[test]
+fn yamamoto_select_scenes_match() {
+    for scene in ["select-ya", "menus"] {
+        let out = check_with(scene, &[]);
+        all_vpad_equal(scene, &out);
     }
 }
 

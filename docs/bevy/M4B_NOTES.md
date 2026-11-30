@@ -946,3 +946,91 @@ battle-2016 equal whole, every array `--exact` (the patch, which clones the matc
   (one arm), `duel-tools/tests/draw.rs` (one test). `kits.rs`: his two cinematic arms and the two `ya_cine` fields.
 - Merged `bevy-m4b` (Task 6's fix round, 80231e0e) mid-task: no conflict; his looks use Task 6's `draw::yama::Knobs` where they read
   knobs (the garb's height); the cinematics' numbers are yama-cine.lisp's literals.
+
+## 8. Yamamoto on SELECT and on the page (Task 8)
+
+### 8.1 M3b-R1 lifted for Yamamoto (M4b-R1: nobody refused)
+
+- `screens::ported` is gone: SELECT-UPDATE takes every confirm (`:confirm`, the kit's intro clip, no log line) and START-MATCH plays
+  him. `Msg::Refused` stays for PRACTICE only (`duel: PRACTICE is not ported yet (M5)`, M4b-R7).
+- `draw/fighter.rs`: the menus' mask is gone; Yamamoto is drawn on all five menu screens. `duel-tools draw`: the mesh mask, the
+  one-run FX comparison (`floats_but_one_run`, `FX_TRI`, `menu_screen`) and the `masked` line are gone: every scene is compared whole.
+- DIVERGENCES §2: the menus' draw row deleted; the SELECT / PRACTICE row cut to PRACTICE's refusal (still M5's: deleting the row
+  whole would drop a divergence that stays).
+- Tests (TDD): duel-sim `tests/screens.rs` `yamamoto_confirms` (was `hisagi_confirms_yamamoto_refused`; Review Focus 5: VS CPU P1
+  Yamamoto vs Kenpachi, Hisagi vs a CPU Yamamoto, the CPU VS CPU mirror, VS PLAYER Ichigo vs Yamamoto, each confirm `:confirm` with
+  no refusal, each match through its intro and 600 battle frames; and his card reached by LEFT): RED at the base (`["back"], 1`
+  against `["confirm"], 0` at P1's confirm), GREEN after. `unported_pick_is_refused` became `practice_is_refused` (PRACTICE only).
+  duel-app `page.rs` `retired_name_is_still_bad` (split out of `params`: `?p1=rukia` & co. bad, `?p1=yamamoto&p2=yama`,
+  `?p1=yama&p2=hisagi`, `?p1=ichigo&p2=yamamoto` start with nothing bad): **green at the base by design** (M4a's `Params::parse` fix
+  already did both halves); it pins the behaviour. duel-tools `tests/draw.rs` `yamamoto_select_scenes_match` (select-ya, menus; every
+  array and vpad read): RED at the base (select-ya `draw MISMATCH … frame 60 sound calls` slot 42 against the key's 41, `:back`
+  against `:confirm`; menus passed only with 552 dq records and 12,960 FX floats masked on 12 frames).
+- duel-app `tests/game.rs`: `unported_surfaces_on_page` retargeted to PRACTICE's path, reachable from the page by `Module._debug_cmd`:
+  debug 83811 (HS-J1-CANCEL-SCENE, M5) stops at frame 1 with `unported debug 83811`, drawn, kept for 10 frames. The plaza test's
+  comment now says he is drawn there.
+
+### 8.2 Debug 2101 (`*konpaku-start*`)
+
+duel-yama-k4-kikon and duel-yama-s5-kikon send debug 2101 (debug.lisp: `(setf *konpaku-start* 2)`, read by START-MATCH, flow.lisp 145;
+a defvar no match resets). Unported, it would stop the Rust page. Ported: `Match.konpaku_start: Option<i64>` (None: `*konpaku-max*`),
+set by 2101 in `debug.rs`, read in `flow::start_match`. **Outside this lane's files** (state.rs is Task 2's, flow.rs Task 3's; both
+merged, no running lane touches them): three lines, for the lead to accept. Host test `debug_2101_konpaku_start` (the running match
+keeps its Konpaku, the next START-MATCH gives both 2). On the page, k4-kikon's last block (87200 after 2101) starts the match at 2.
+
+### 8.3 page-log-check
+
+- Row 2 runs `?p2=yamamoto` on the Rust page (the frozen page has no URL start): `duel match seed 150 VS-CPU KENPACHI vs YAMAMOTO
+  NORMAL`, 0 `duel: stopped` / `not ported yet` lines, clean, frames done 471 at 8 s and 591 at 10 s. PASS.
+- Rows 14-16: Yamamoto's scripts unmodified (their shots dropped), both pages (the Rust one with `?stills&log&lisp`), compared as rows
+  10-13; each row's minimums are the frozen run's (combat, hash and probe counts). First run (dist/rs-m4b-t8, before Task 7):
+
+| row | script | frozen = rust lines, compared below tick | LOG-MSG (probe) | result |
+|---|---|---|---|---|
+| 14 | duel-yama-core | 95 combat (18 P1), 2 hash below 1449 | 16 (12) | equal |
+| 14 | duel-yama-blaze | 18 combat (4 P1), 1 hash below 655 | 15 (11) | equal |
+| 15 | duel-yama-bankai | 72 combat (14 P1), 1 hash below 1123 | 24 (20) | equal |
+| 15 | duel-yama-k4-kikon | 88 combat (13 P1), 6 hash below 591 | 60 (32) | equal |
+| 16 | duel-yama-s5-kikon | 134 combat (20 P1), 10 hash below 569 | 78 (38) | equal |
+| 16 | duel-yama-sp30 | 82 combat (20 P1), 2 hash below 1531 | frozen 32 (28), rust 31 | **stops: `unported debug 87448`** |
+
+- sp30's last block sends 87448 / 87449 (the consing probes), which also run the Kikon cinematics' looks: Task 7's (§6.4 "Waiting").
+  Every line before it is equal. Rows 15 and 16 play Kikon cinematics (4 in k4-kikon, 6 in s5-kikon); their sim lines are already
+  equal, but they are rerun after Task 7's merge as the lead ruled.
+
+### 8.4 The draw key, all 130 scenes `--exact`
+
+110 PASS. The 20 others: cine-ic-kessa-getsuga (fxa 3.73e-9 at frame 110 `--exact`, as before: within the tolerance); probe-ya
+(`UNPORTED debug 87448`); cine-ya-* (9) and hold-ya-87650 / -87930 (their cinematics' looks, from frame 0 or the cinematic's first);
+battle-2001 / -2003 / -2011 / -2016 / -2025 / -2028 / -2047 (each at its first Yamamoto cinematic's sound: 920, 7136, 5485, 6462, 8563,
+4557, 3602, as §6.5). All of them Task 7's. select-ya, menus, select-2404, touch-menus-h, touch-fight-h: every array whole.
+
+**select-ya allocates twice** (`allocs 2 in 490 frames`, at frame 233, battle tick 33): the NORMAL Ichigo's first full-sim rollout
+against a human Yamamoto (`cpu::mcts::rollout_start`) makes the stand-in brain: `Brain::with_vecs`' arm vector (22,528 B) and its
+`Box<Brain>` (6,504 B), once per `Search` (later rollouts reuse `spare_brain`). Not Yamamoto's code: no earlier draw scene reached a
+first stand-in rollout on a counted, keyless frame (select-2404's human Hisagi draws no search); a human Yamamoto does. So `yamamoto_select_scenes_match` is red on `check_with`'s `allocs 0` and nothing else.
+Fix, proven in a scratch build and reverted (cpu/ is Task 4's lane): in `Search::warm`,
+`self.spare_brain.get_or_insert_with(|| Box::new(Brain::new(Difficulty::Normal, 14)));`; `rollout_start` already `reset`s a spare to
+its difficulty and delay (`reset` rebuilds `with_vecs`, the same Brain as `new` but for kept capacity), so the sim is unchanged:
+select-ya `draw OK`, `--exact`, 1018 vpad reads equal, `allocs 0 in 490 frames`. For the lead to apply.
+
+### 8.5 Gates run on this lane
+
+- page-log-check (dist/rs-m4b-t8, the frozen dist of build/oracle): rows 1-14 PASS; row 15 equal on every line, run before Task 7;
+  row 16's s5-kikon equal, sp30 stopped at 87448 (§8.3). Rows 15 and 16 are rerun after Task 7's merge.
+- page-smoke 15/15; the startup heap (M4b-R2) row 1's last `perf:` line `wasm memory 112.7 MB`, 111.6-113.1 MB across the rows, under
+  116.6 (Task 6's lane: 113.1 MB; no growth: this task adds no table).
+- `duel-tools draw --check --exact`: §8.4 (110 of 130; the 20 others Task 7's, cine-ic-kessa-getsuga within the tolerance).
+- `ORACLE=… cargo test --release --workspace --no-fail-fast`: 471 passed, 1 failed (`yamamoto_select_scenes_match`: select-ya's 2
+  allocations, §8.4), 3 ignored. (The m0a spike reads `build/port/capture/frames.bin`: this worktree has `build/port` linked to the
+  main checkout's, untracked.)
+- `cargo clippy --workspace --all-targets` (also `--release`; duel-app / -look / -sim / -data on wasm32): 0.
+- `tools/port/replay-gate.sh`: 79 OK; `--live`: 87 OK. `duel-tools cvc --check`: cvc-tag 88, cvc-tag-h 193, cvc-tag-y 224 lines equal.
+
+### 8.6 Round 0 follow-up (the lead's rulings)
+
+- The select-ya fix applied (§8.4): `Search::warm` makes the rollouts' stand-in brain (`spare_brain`) once; `rollout_start` resets it to
+  the real difficulty and delay. select-ya allocates 0 in 490 frames, `yamamoto_select_scenes_match` passes.
+- Debug 2101 / `Match.konpaku_start` (state.rs, flow.rs): accepted by the lead.
+- Gates: `cargo test --release --workspace` 472 passed, 0 failed, 3 ignored; replay-gate `--live` 87 OK, `--wasm --live` 87 OK;
+  cvc-tag 88, cvc-tag-h 193, cvc-tag-y 224 lines equal; clippy 0.

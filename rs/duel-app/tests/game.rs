@@ -3,7 +3,7 @@ use duel_app::game::{Game, Start};
 use duel_app::input::Keyboard;
 use duel_data::Data;
 use duel_look::{FrameOut, SceneInputs};
-use duel_sim::components::{Character, Difficulty};
+use duel_sim::components::Character;
 use duel_sim::cpu::Search;
 use duel_sim::look::NoLook;
 use duel_sim::state::Match;
@@ -77,14 +77,15 @@ fn cine_draw_per_rendered_frame() {
     }
 }
 
-/// Review Focus 5: a pick the port has not got (Yamamoto, M4b; Hisagi until M4a Task 7, whose fight now runs) stops the fight with its
-/// reason, logged once by the page and drawn on it; the frames after it return false at once (the page keeps drawing the stopped
-/// frame: no panic, no silent freeze). The page half, `?p2=yamamoto` under run.mjs, is tools/port/page-log-check.sh's row 2.
+/// Review Focus 5: a path the port has not got stops the page with its reason, logged once by the page and drawn on it; the frames
+/// after it return false at once (the page keeps drawing the stopped frame: no panic, no silent freeze). Since M4b Task 8 every
+/// fighter plays, so the path is PRACTICE's (M5): debug 83811 (HS-J1-CANCEL-SCENE, a PRACTICE scene), reachable from the page by
+/// `Module._debug_cmd`. (Until M4b Task 6 it was a Kenpachi vs Yamamoto start, `?p2=yamamoto`; page-log-check row 2 now plays that.)
 #[test]
 fn unported_surfaces_on_page() {
     let mut g = Game::new(data(), inputs());
     let mut out = FrameOut::default();
-    g.start = Some(Start { p1: Character::Kenpachi, p2: Character::Yamamoto, cpu: Difficulty::Normal });
+    g.queue_cmd(83811);
     let mut stop = None;
     for f in 1..=3600 {
         if !g.frame(&mut out, flow::raw_dt(f)) {
@@ -92,7 +93,7 @@ fn unported_surfaces_on_page() {
             break;
         }
     }
-    let why = g.stopped.unwrap_or_else(|| panic!("Kenpachi vs Yamamoto never stopped"));
+    let why = g.stopped.unwrap_or_else(|| panic!("debug 83811 never stopped"));
     println!("stopped at frame {stop:?}: unported {why}");
     let ui = out.ui.clone();
     assert!(!ui.is_empty(), "the reason drawn into the canvas stream");
@@ -287,10 +288,9 @@ fn row_12_human_hisagi_runs_no_rollout() {
     assert_eq!((s.mc_stats[0], s.mc_stats[1], g.m.mc_next[1]), (0, 0, 0), "no MCTS job, rollout or deferral (M4A_NOTES §10)");
 }
 
-/// Ruling M3b-R1 on the menus (duel-flow.json's path, Task 9b; M4a-R1: Yamamoto only since M4a Task 10): Hisagi's card on SELECT
-/// (KeyD from Ichigo: drawn since Task 10), then Yamamoto's (KeyD again), then Esc back to MODE and TITLE. The plaza keeps the last
-/// cursor's fighter, Yamamoto, whose body is M4b's: not drawn on any menu screen, as on SELECT; the page goes on (in M3b it stopped at
-/// MODE's first frame with `a Yamamoto / Hisagi fighter's look (M4)`).
+/// The menus (duel-flow.json's path, Task 9b): Hisagi's card on SELECT (KeyD from Ichigo), then Yamamoto's (KeyD again), then Esc
+/// back to MODE and TITLE. The plaza keeps the last cursor's fighter, Yamamoto, drawn on every menu screen since M4b Task 8 (ruling
+/// M3b-R1's mask gone); the page goes on (in M3b it stopped at MODE's first frame with `a Yamamoto / Hisagi fighter's look (M4)`).
 #[test]
 fn yamamoto_on_the_plaza_after_select_is_not_a_stop() {
     use duel_sim::components::{Character, Flow};
