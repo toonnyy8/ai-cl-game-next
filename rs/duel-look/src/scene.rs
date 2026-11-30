@@ -230,6 +230,8 @@ pub struct Scene<'d> {
     /// What a debug command's look half drew before this frame's draw (render.lisp: RUN-FRAME runs the commands after BEGIN-FRAME, so
     /// their draws are this frame's own): `draw_frame` takes it right after BEGIN-FRAME (`FrameOut::adopt`).
     pub pre_out: Option<Box<crate::draw::FrameOut>>,
+    /// debug.lisp's look switches (debug 2103 / 2104 / 2509 / 2518: `draw::debug`).
+    pub dbg: crate::draw::debug::Dbg,
 }
 
 impl<'d> Scene<'d> {
@@ -261,6 +263,7 @@ impl<'d> Scene<'d> {
             probe: crate::draw::probe::FrameProbe::default(),
             lines: Vec::new(),
             pre_out: None,
+            dbg: crate::draw::debug::Dbg::default(),
         }
     }
 
@@ -439,6 +442,7 @@ impl<'d> Scene<'d> {
             LookEvent::PortraitConsing { p, q, behind_yaw } => crate::draw::probe::portrait_consing(self, p, q, behind_yaw),
             LookEvent::Weapon { e, weapon } => self.set_weapon(e, weapon),
             LookEvent::KitProbe { who, code } => crate::kits::probe(self, m, who, code),
+            LookEvent::DebugLook { code } => crate::draw::debug::apply(self, m, code),
             LookEvent::CineConsing { name, a, v, frames } => self.cine_cons = Some((name, a, v, frames)), // (drawn by DRAW-FRAME)
             LookEvent::Emit(_) => {}                                     // (the second pass)
         }

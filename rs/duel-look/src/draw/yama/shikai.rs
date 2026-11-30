@@ -747,16 +747,7 @@ pub fn dome_look(c: &mut Ctx, m: &Match, hz: &Hazard, rdt: f32) {
 
 // ---------------------------------------------------------------- debug 87481
 
-/// port: engine/lisp/fx.lisp DRAW-CIRCLE — a horizontal circle of radius R at (X Y Z) in (R G B) as SEGMENTS FX-LINEs (its angles and
-/// points doubles, `pi` being one).
-fn draw_circle(c: &mut Ctx, x: f32, y: f32, z: f32, r: f32, rgb: [f32; 3], segments: usize, width: f32, alpha: f32) {
-    let step = (2.0 * std::f64::consts::PI) / segments as f64;
-    for i in 0..segments {
-        let (a0, a1) = (i as f64 * step, (i + 1) as f64 * step);
-        let p = |a: f64| [(x as f64 + r as f64 * libm::sin(a)) as f32, y, (z as f64 + r as f64 * libm::cos(a)) as f32];
-        fx_line(c, p(a0), p(a1), width, rgb[0], rgb[1], rgb[2], alpha, Mode::Add, width, alpha);
-    }
-}
+use crate::draw::debug::draw_circle;
 
 /// port: yama.lisp YAMA-FOOTPRINTS — debug 87481: E's fire hazards' sim footprints on the floor in cyan (a :wave's box, a disc of its
 /// size, the ring's band).

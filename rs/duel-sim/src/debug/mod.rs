@@ -747,12 +747,15 @@ mod tests {
         debug_command(&mut m, &mut s, 2625);
         debug_command(&mut m, &mut s, 74125);
         debug_command(&mut m, &mut s, 2400);
-        assert!(r0 != 0.25);
+        debug_command(&mut m, &mut s, 74507); // (the parry window f2..f8: `:ic-k-parry`'s :window, written in the move's params)
+        assert!(r0 != 0.25 && m.window_override.is_some());
         let j = &s.mc_jobs[0];
         let (e, rng, dif) = (j.e, j.rng, j.dif);
         let snap = s.mc_jobs[0].snap.take().unwrap();
         let (sc, _) = crate::cpu::mcts::rollout_start(&mut s, &snap.0, rng, e, dif);
         let r = &*sc.0;
         assert_eq!((r.knobs.red_threshold, r.kits.row(Ichigo, Form::Base).kit.mult, r.god), (0.25, 0.75, true));
+        let parry = crate::fighter::id_of(&m, crate::kit::find_move(m.data, "ic-k-parry").unwrap());
+        assert_eq!(r.window_override, Some((parry, (2, 8))));
     }
 }

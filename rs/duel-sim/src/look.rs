@@ -173,6 +173,9 @@ pub enum LookEvent {
     /// The look half of kit WHO's debug command CODE (its probes: they pose and draw his model on the live match's state as the
     /// command left it; `duel_look::kits::probe`).
     KitProbe { who: crate::components::Character, code: i64 },
+    /// A debug command whose whole handler is the look's (`debug::ranges::LOOK_RANGES`: an overlay, a look knob, a consing probe;
+    /// `duel_look::draw::debug`).
+    DebugLook { code: i64 },
     // ---- a debug command's replay of a cinematic's looks (hisagi-stills.lisp HS-RANGED-CINE-CONS: debug 83995 / 83996)
     /// 20 calls of cinematic NAME's look function (10, measured twice) at each cine frame of FRAMES, actor A, victim V: drawn into the
     /// frame the command ran in (BEGIN-FRAME reset its streams before the step), ahead of its own draw.

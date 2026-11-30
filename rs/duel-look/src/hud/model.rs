@@ -179,7 +179,7 @@ table!(Tweens, Vec<f32>, f32s,
     fade_side = "*LH-FADE-SIDE*", fade_vs = "*LH-FADE-VS*", ready_r = "*LH-READY-R*", ready_k = "*LH-READY-K*", slash = "*LH-SLASH*",
     brush_kk = "*LH-BRUSH-KK*", splat = "*LH-SPLAT*", fade_ko = "*LH-FADE-KO*", rise = "*LH-RISE*", strip = "*LH-STRIP*",
     fromtab = "*LH-FROMTAB*", pool = "*LHUD-POOL*", blot = "*LHUD-BLOT*", splat_pts = "*LHUD-SPLAT-PTS*",
-    arm = "*LHUD-ARM*", deny = "*LHUD-DENY*", dip = "*LHUD-DIP*", kak = "*LHUD-KAK*",
+    arm = "*LHUD-ARM*", deny = "*LHUD-DENY*", dip = "*LHUD-DIP*", kak = "*LHUD-KAK*", stamp = "*LHUD-STAMP*",
 );
 
 /// `*lhud-flame*`'s three hd-flame tweens (by nth-child).

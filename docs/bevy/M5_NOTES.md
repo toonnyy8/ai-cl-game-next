@@ -233,3 +233,52 @@ page changes are one condition in duel-app and no-op look arms.
 | `page-log-check.sh dist/rs-t4` | rows 1-16 PASS (1-9 in one run; 10-16 rerun with `ROWS` after the first run hit its 5000 s bound under load) |
 | `stills.py --twice` | 132 stills in 14 scenarios, byte-identical twice; min SSIM 0.9976 |
 | `page-smoke.sh dist/rs-t4` (heap gate 116.6) | 14 of 15: row 1 (wall clock, 8 s) failed twice at load average 170-218 (startup took 5.1 s of the 8, so no `perf:` window closed; the script's note: it fails above about 27). A 16 s wall run of the same dist: exit 0, one `startup:` (heap 112.6 MB), 3 `perf:` lines, no rendering error |
+
+## 5. The look-side debug commands (Task 5)
+
+### 5.1 The route
+
+- A `LOOK_RANGES` row's command goes to the look as `LookEvent::DebugLook { code }` (duel-sim `look.rs`, one variant), queued by
+  `debug::ranges::dispatch` when the winning row is a look row (not a pending one). It rides the frame's look queue as 87448 / 87480's
+  `KitProbe` does: in program order with the frame's other looks, after DEBUG-COMMAND's prologue (the held cinematic's rule), and in
+  every driver that has a `Scene` (the page, `duel-tools draw`, the tests). Nothing in duel-app changed for it: the page prints a probe's
+  `Scene.lines` after `msgs`, as before.
+- duel-look `draw/debug.rs` applies it (`apply`): the switches (`Scene.dbg`), the post knobs, the consing probes (`draw/consing.rs`);
+  the kits' look halves `ken_probe` / `ichigo_probe` are reached from `kits::probe` (Task 4's no-op arms), and Ichigo's three debug
+  cinematics' looks from `cine/ichigo.rs` (`IcCine::Flame / Clip / Pose`).
+
+### 5.2 The rows
+
+| range | Lisp | port |
+|---|---|---|
+| 2103 | `*hitboxes*`, DRAW-HITBOXES in DRAW-SCENE after CINE-DRAW | `draw::debug::draw_hitboxes` (DRAW-CIRCLE, DRAW-VOL without a target, the reach line, the hazards' rings), at SLOW-DRAW's places |
+| 2104 | `*intents*`, DEBUG-HUD (HUD-DRAW's last form) | `debug_hud`: each brain's `act` (`~a`: no colon) centred over 2.7 m, UI-TEXT at the UI scale with its shadow; no `String` (UI-TEXT moved from duel-app `game.rs` to `canvas::ui_text`, both callers share it) |
+| 2120-2123 | `*no-draw*` k: 0 HUD-DRAW, 1 the fighters, 2 the stage, 3 HAZARD-DRAW and CINE-DRAW | **a sim row** (`Match.no_draw`): CINE-DRAW's DURING forms write sim state, so `flow::frame_headless` skips it too; `draw_frame` reads all four |
+| 2328 2329 2390 2391 2392 2519 | the consing probes, GRIP-DRIFT-CHECK | no-ops: DIVERGENCES §2, **for the lead's ruling** (below) |
+| 2507 | `*hand*` flipped for the run (APPLY-SETTINGS sets it again on a SETTINGS write) | **a sim row**: `Settings.left` is `*hand*` (set by `apply_settings`, flipped by 2507); the deck (`touch::onehand`), WEBHUD's v[42] and the `duel page:` line read it |
+| 2509 | `*lhud-shapes*` NIL -> T -> :BACK | `hud::cards` `shapes_card` (all twelve cells; :BACK's slab on the back layer and `*render-transparent*`) |
+| 2514 | `*scene-transparent*` | dead in the frozen game (WEBUI-SYNC writes it again in FLOW-UPDATE before a draw): a no-op |
+| 2515 | WEBHUD-CONSING | its two lines (every count 0); DIVERGENCES §2 |
+| 2518 | `*lhud-still*`, LHUD-DRAW's last form | `hud::cards` `card` + `card_demo` (the hot boxes framed under the menus' mouse; `*lhud-demo-st*` in `Hud.cards`) |
+| 2520-2599 | `(camera-shift-x *camera*)` | dead in the frozen game (GAME-FRAME zeroes it before the camera): a no-op |
+| 88000-88003, 88010-88020 | `*soft-flame*` k, `*flame-alpha*` n / 10 | `Post.soft_flame` / `Post.flame_alpha`: draw/frame.rs already held them as fields with the defaults 2 / 0.8, so frame.rs (Task 7's file) is **not edited** |
+| 71000 (KitProbe) | `*reiatsu-glass*` see-through <-> opaque | `fx.knobs.glass` [3 3 2 2 3] <-> 0 |
+| 2365 (KitProbe) | FORCE-SPECIAL 65's `(emit :rung *p1* t)` | his Shikai's branch: TIER-UP and RYOTE (small, his side); DIVERGENCES §2 (a call, not an EMIT) |
+| 74906 / 74907 (KitProbe) | ICHIGO-LOOK-CONS-CHECK / ICHIGO-HUD-CONS-CHECK | the draws run (10 cloak poses, 30 ICHIGO-DRAWs standing / at K1's / RANGETSU's first hit on a copy of the match; 10 ICHIGO-DECKs) into `Scene.pre_out`, and their `duel ichigo … consing` lines with 0 |
+| 74989, 74990-74999, 86140-86199 (KitProbe) | `*ic-pose-ang*` + 90 mod 360; ICHIGO-POSE's PLAY-CLIP at speed 0; `*ic-clip-t*` / `*ic-clip-test*` | `Scene.dbg.ic`; the pose clip by `Scene::clip` after IC-POSE-CINE's CineAt (queue order checked) |
+| IC-FLAME / CLIP / POSE-CINE | their AT 0 (card, SHOT-ON, LENS 42, the clips) and the flame's DURING (IC-FLAME-PREVIEW: IC-FLAME-SHEETS x 9 and a light) | `cine/ichigo.rs` `ic_preview_at`, `ic_flame_preview`, `ic_flame_sheets` |
+| 2109 | TOGGLE-CAM | no camera half: SET-CAM-BEHIND's `*cam-cut*` is already the `CamCut` look (Task 4's finding) |
+| 2600-2699 | `*red-threshold*` | a sim knob (Task 4) |
+
+**Against the brief:** 2120-2123 and 2507 move from `LOOK_RANGES` to `RANGES` (the union test is unchanged: 72 + 2 sim rows, 17 - 2
+look rows); 2514 and 2520-2599 are dead writes in the Lisp; 2109, 2516 and 2600-2699 are not look rows (Task 4); "88018 / 88020" are two
+commands of 88010-88020.
+
+### 5.3 The consing probes (for the lead's ruling)
+
+2328 / 2329 / 2390 / 2391 run their looks 10 or 100 times on stand-ins and log ECL's consed bytes; their draws reach retired kits'
+looks the port does not have (VFX-RIFT, MOVE-BEATS' KE-CHARGE ghost, BCAP-EXIT, BRUSH-LINE, %ROLL-UP, the old :heat aura). 2519 logs
+wall-clock ms and vertex counts of 33 HUD / menu views under forced state. 2392 samples the grip clips' FK (an art analysis like the
+viewers of M5-R6). None of their lines starts with `duel ` (the page key's msg stream) and no script sends them. They are no-ops with a
+DIVERGENCES §2 row; porting them is about 500 lines kept only for these probes, and the property they measure (0 B a frame) is the
+port's 0-allocations test.

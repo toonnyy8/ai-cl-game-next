@@ -185,7 +185,7 @@ pub fn frame_headless(m: &mut Match, s: &mut Search, input: &mut dyn FrameInput,
     if !frame(m, s, input, look, rdt) && m.halt.is_some() {
         return false; // (SHOW-FATAL: the rest of GAME-FRAME does not run)
     }
-    if !m.turbo {
+    if !m.turbo && !m.no_draw[3] {
         cine::cine_draw(m, &mut NoLook); // (DRAW-SCENE's CINE-DRAW: a script's DURING forms, some writing sim state; the rest of the scene a look)
     }
     frame_end(m, s);

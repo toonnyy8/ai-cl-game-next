@@ -70,6 +70,7 @@ pub fn save_bindings(m: &Match, s: &mut Search) {
 
 /// port: onehand.lisp APPLY-SETTINGS' sim part: the CAMERA option (SET-CAM-BEHIND).
 fn apply_settings(m: &mut Match) {
+    m.settings.left = m.settings.ix[m.settings.hand] == 0; // ((setf *hand* (if (= 0 (setting :hand)) :left :right)))
     let on = m.settings.cam_behind();
     set_cam_behind(m, on);
 }
@@ -94,6 +95,5 @@ pub fn init(m: &mut Match, s: &mut Search) -> Msg {
     }
     apply_settings(m);
     load_bindings(m, s);
-    let hand = m.data.tuning["*SETTINGS*"].as_array().expect("*settings*").iter().position(|r| r[0] == "hand").expect("the HAND row");
-    Msg::Page { coarse: m.settings.coarse, left: m.settings.ix[hand] == 0, ix: m.settings.ix }
+    Msg::Page { coarse: m.settings.coarse, left: m.settings.left, ix: m.settings.ix }
 }

@@ -21,7 +21,7 @@ use crate::input::Keyboard;
 use duel_look::hud::menu::{MenuInput, INPUT_KEYS};
 use duel_sim::screens::ScreenInput;
 use duel_data::Data;
-use duel_look::canvas::{ui_scale, ui_verts};
+use duel_look::canvas::{ui_scale, ui_text};
 use duel_look::audio::{Bank, Mixer, Player};
 use duel_look::{draw_frame, FrameOut, Scene, SceneInputs};
 use duel_sim::components::{Character, Difficulty};
@@ -352,32 +352,6 @@ fn stop_text(out: &mut FrameOut, t: &mut String, why: &str, i: &SceneInputs) {
     }
     let x = ((i.width as f32 - text_w(t, s)) * 0.5).max(4.0).floor();
     ui_text(&mut out.ui, t, x, (i.height as f32 * 0.5).floor(), s, [1.0, 0.35, 0.3, 1.0], true);
-}
-
-/// port: engine/lisp/ui.lisp UI-TEXT (one line, :left) and %GLYPH-RUN: STR's printable ASCII as quads of the 5x7 atlas (cells 6 x 8 of
-/// a 96 x 48 texture, `render::ui`), top-left at (X Y) in window pixels, glyph scale S, colour C; SHADOW a 1-scale drop shadow
-/// (0 0 0 0.75) first. A full stream drops the glyph (STREAM-ROOM-P). (The stop's reason only: the HUD draws its own text.)
-pub fn ui_text(ui: &mut Vec<f32>, str: &str, x: f32, y: f32, s: u32, c: [f32; 4], shadow: bool) {
-    if shadow {
-        ui_text(ui, str, x + s as f32, y + s as f32, s, [0.0, 0.0, 0.0, 0.75], false);
-    }
-    let (w, h) = ((5 * s) as f32, (7 * s) as f32);
-    let (du, dv) = (5.0 / 96.0f32, 7.0 / 48.0f32);
-    let (y1, mut cx) = (y + h, x);
-    for ch in str.bytes() {
-        let gl = if (32..=126).contains(&ch) { (ch - 32) as u32 } else { 31 }; // (31 = #\?)
-        if gl != 0 {
-            let u = ((gl % 16) * 6) as f32 / 96.0;
-            let v = ((gl / 16) * 8) as f32 / 48.0;
-            let (u1, v1, x1) = (u + du, v + dv, cx + w);
-            if let Some(o) = ui_verts(ui, 6) {
-                for (px, py, pu, pv) in [(cx, y, u, v), (x1, y, u1, v), (x1, y1, u1, v1), (cx, y, u, v), (x1, y1, u1, v1), (cx, y1, u, v1)] {
-                    o.extend_from_slice(&[px, py, pu, pv, c[0], c[1], c[2], c[3]]);
-                }
-            }
-        }
-        cx += (6 * s) as f32;
-    }
 }
 
 #[cfg(test)]

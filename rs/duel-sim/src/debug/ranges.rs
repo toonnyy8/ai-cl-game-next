@@ -59,6 +59,9 @@ pub static RANGES: &[Range] = &[
         sc::start_gate(m, s, c - 2114);
         m.log_on = true; // (*gate-log* t: the gate's pace lines, a log the port does not write: gate.rs)
     }),
+    // (setf (svref *no-draw* k) (not …)): skip drawing part k (0 the HUD, 1 the fighters, 2 the stage, 3 the hazards and CINE-DRAW, whose
+    // DURING forms write sim state: so the flag is the match's, read by the draw and `flow::frame_headless`)
+    r(2120, 2123, |m, _, c| m.no_draw[(c - 2120) as usize] ^= true),
     r(2125, 2139, |m, s, c| sc::start_gate(m, s, 10 + (c - 2125))),
     r(2140, 2149, |m, s, c| sc::start_gate(m, s, 100 + (c - 2136))),
     r(2150, 2199, |m, s, c| sc::start_gate(m, s, 10 + (c - 2135))),
@@ -87,6 +90,8 @@ pub static RANGES: &[Range] = &[
     r(2500, 2503, |m, s, c| super::debug_vs_idle(m, s, (c - 2500) as usize)),
     r(2504, 2504, |m, s, _| super::debug_vs_learner(m, s)),
     r(2505, 2506, sc::lhud_phone_scene),
+    // (setf *hand* (if (eq *hand* :left) :right :left)): for the run, until the next APPLY-SETTINGS (a SETTINGS write)
+    r(2507, 2507, |m, _, _| m.settings.left = !m.settings.left),
     r(2508, 2508, |m, _, _| super::lhud_p2_form(m)),
     r(2510, 2512, sc::p1_pointer),
     r(2513, 2513, |m, _, _| m.time.slowmo(m.knobs.core_clash_slowmo_scale, 3.0, false)),
@@ -139,21 +144,20 @@ pub static RANGES: &[Range] = &[
     r(200000, 209999, |m, s, c| crate::gate::start_pair_gate(m, s, c / 100 % 10, c / 10 % 10)),
 ];
 
-/// The ranges whose handler is all look (debug.lisp's overlays 2103 `*hitboxes*` / 2104 `*intents*`, 2120-2123 `*no-draw*`, the
-/// consing probes 2328 / 2329 / 2390 / 2391 / 2515 / 2519, 2392 GRIP-DRIFT-CHECK (ken.lisp: anim FK on P1's body), 2507 `*hand*` (the
-/// deck's side for the run, not the setting), 2509 `*lhud-shapes*`, 2514 `*scene-transparent*`, 2518 `*lhud-still*`, 2520-2599 the lens
-/// shift, 88000-88003 `*soft-flame*`, 88010-88020 `*flame-alpha*`): the sim does nothing for them; the look side's debug route
-/// handles them (M5 Task 5).
+/// The ranges whose handler is all look (debug.lisp's overlays 2103 `*hitboxes*` / 2104 `*intents*`, the consing probes 2328 / 2329 /
+/// 2390 / 2391 / 2515 / 2519, 2392 GRIP-DRIFT-CHECK (ken.lisp: anim FK on P1's body), 2509 `*lhud-shapes*`, 2514 `*scene-transparent*`,
+/// 2518 `*lhud-still*`, 2520-2599 the lens shift, 88000-88003 `*soft-flame*`, 88010-88020 `*flame-alpha*`): the sim does nothing for
+/// them but queue `LookEvent::DebugLook` (`dispatch`), which the look side's debug route handles (M5 Task 5: duel-look `draw::debug`).
+/// (2120-2123 `*no-draw*` and 2507 `*hand*` are sim rows since Task 5: CINE-DRAW's flag gates sim writes, `*hand*` lives until
+/// APPLY-SETTINGS.)
 pub static LOOK_RANGES: &[(i64, i64)] = &[
     (2103, 2103),
     (2104, 2104),
-    (2120, 2123),
     (2328, 2328),
     (2329, 2329),
     (2390, 2390),
     (2391, 2391),
     (2392, 2392),
-    (2507, 2507),
     (2509, 2509),
     (2514, 2514),
     (2515, 2515),
@@ -181,10 +185,13 @@ fn find_row(c: i64) -> Option<(i64, i64, Option<DebugFn>)> {
     rows.chain(other).filter(|&(lo, hi, _)| lo <= c && c <= hi).min_by_key(|&(lo, hi, _)| hi - lo)
 }
 
-/// port: DEBUG-DISPATCH — C to its range's handler; nothing for a look row (the look side's), a pending row, or an unclaimed command.
+/// port: DEBUG-DISPATCH — C to its range's handler; a look row's to the look (`LookEvent::DebugLook`, in program order with the
+/// frame's other looks); nothing for a pending row or an unclaimed command.
 pub fn dispatch(m: &mut Match, s: &mut Search, c: i64) {
-    if let Some(Some(f)) = find(c) {
-        f(m, s, c);
+    match find_row(c) {
+        Some((_, _, Some(f))) => f(m, s, c),
+        Some((lo, hi, None)) if LOOK_RANGES.contains(&(lo, hi)) => m.look(crate::look::LookEvent::DebugLook { code: c }),
+        _ => {}
     }
 }
 
