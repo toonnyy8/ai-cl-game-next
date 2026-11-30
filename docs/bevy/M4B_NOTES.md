@@ -1052,3 +1052,16 @@ select-ya `draw OK`, `--exact`, 1018 vpad reads equal, `allocs 0 in 490 frames`.
 - Debug 2101 / `Match.konpaku_start` (state.rs, flow.rs): accepted by the lead.
 - Gates: `cargo test --release --workspace` 472 passed, 0 failed, 3 ignored; replay-gate `--live` 87 OK, `--wasm --live` 87 OK;
   cvc-tag 88, cvc-tag-h 193, cvc-tag-y 224 lines equal; clippy 0.
+
+## 9. The stills sheet with Yamamoto (Task 9)
+
+- `tools/port/stills.py`: the default list is now fourteen scenarios (the twelve of M4a, then `cvc-yk` and `cine-yama`); `SKIPPED` and the
+  `M4` note map are empty (`menus` select-2 no longer carries a note). `cine-yama` (M4b-R10) is defined in stills.py, one script for both
+  dists: for each of debug 87440, 87450, 87451, 87452, 87482, 87483, 87484, 87485 the command, then stills 1.0 s and 2.0 s after it (16
+  stills, 2.5 s apart from START 4.0 s). It is not one of the 83 looks stills.
+- Run: `ORACLE=<main>/build/oracle python3 tools/port/stills.py --rust dist/rs-m4b-t9 --twice --jobs 4` on a release dist built from
+  f52f9a93 plus the stills.py change (`tools/port/build-web.sh duel-app dist/rs-m4b-t9 release`), 1015 s.
+- Result: **132 stills in 14 scenarios** (109 of M4a + cvc-yk 7 + cine-yama 16); **every Rust still byte-identical across the two renders**;
+  **none under SSIM 0.98**, minimum 0.9976 (cvc-hk w0-0). `menus` select-2 (Yamamoto's card): 1.0000. cvc-yk 0.9985-0.9998, cine-yama
+  0.9997-1.0000. No exception to explain.
+- To rerun after Task 8's merge: the same command on a dist built from the merged tree.
