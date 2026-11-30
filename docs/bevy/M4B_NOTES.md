@@ -1052,3 +1052,12 @@ select-ya `draw OK`, `--exact`, 1018 vpad reads equal, `allocs 0 in 490 frames`.
 - Debug 2101 / `Match.konpaku_start` (state.rs, flow.rs): accepted by the lead.
 - Gates: `cargo test --release --workspace` 472 passed, 0 failed, 3 ignored; replay-gate `--live` 87 OK, `--wasm --live` 87 OK;
   cvc-tag 88, cvc-tag-h 193, cvc-tag-y 224 lines equal; clippy 0.
+
+### 8.7 After Task 7's merge (bevy-m4b f52f9a93, merged into bevy-m4b-t8: a fast-forward)
+
+page-log-check on the rebuilt dist (dist/rs-m4b-t8 from f52f9a93), the frozen dist of build/oracle: **rows 1-16 PASS**. Rows 15 and 16
+ran their filled-in minimums for the first time and met each one at the frozen run's own counts (frozen lines = Rust lines):
+duel-yama-bankai 72 combat (14 P1), 1 hash below 1123, 24 LOG-MSG (20 probe); duel-yama-k4-kikon 88 combat (13 P1), 6 hash below 591,
+60 (32); duel-yama-s5-kikon 134 combat (20 P1), 10 hash below 569, 78 (38); duel-yama-sp30 82 combat (20 P1), 2 hash below 1531,
+32 (28), its 87448 / 87449 consing probes now ported (Task 7), no stop. Rows 1-14 unchanged by Task 7's look sink (row 2:
+`duel match seed 150 VS-CPU KENPACHI vs YAMAMOTO NORMAL`, frames done 471 / 591). No threshold changed.
