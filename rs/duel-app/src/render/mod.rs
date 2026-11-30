@@ -58,6 +58,14 @@ static READY: AtomicBool = AtomicBool::new(false);
 static DREW: AtomicBool = AtomicBool::new(false);
 static SUBMITTED: AtomicU32 = AtomicU32::new(0);
 static DONE: AtomicU32 = AtomicU32::new(0);
+/// The last drawn frame's draw records and triangles (render.c r_frame's return and r_tris: the `perf:` line's draws / tris).
+static DRAWS: AtomicU32 = AtomicU32::new(0);
+static TRIS: AtomicU32 = AtomicU32::new(0);
+
+/// The last drawn frame's (draws, triangles), as render.lisp END-FRAME keeps `*draw-count*` / `*tri-count*` (page.rs `perf`).
+pub fn draw_counts() -> (u32, u32) {
+    (DRAWS.load(Relaxed), TRIS.load(Relaxed))
+}
 
 /// Every mesh uploaded and every pipeline compiled: the driver starts (no frame draws half its passes). Also index.html's ready
 /// watchdog (`wasm.ready()`).

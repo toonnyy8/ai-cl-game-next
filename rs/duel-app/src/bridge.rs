@@ -175,15 +175,49 @@ pub fn read_pads(pads: &mut Pads) {
 /// Its fingers' stamps (the final review's I1): index.html's capture-phase pointer listener records when the browser dispatched each
 /// touch pointer event (`performance.now()`, before winit's own listener on the canvas queues it), as SDL stamps a finger event in its
 /// callback (platform.c:46, `e->tfinger.timestamp`). `drive` takes each `TouchInput`'s stamp back by id and phase (`take_touch_stamp`):
-/// two events in one Bevy update keep their own times. 64 entries, the oldest dropped when full (a touch winit never saw).
+/// two events in one Bevy update keep their own times. 64 entries, full as platform.c's frame queue is (pf_touch_push: `push`).
 struct TouchStamps {
     e: [(u64, Phase, f64); TOUCH_STAMPS],
     n: usize,
 }
 
+/// platform.c PF_NTEV.
 const TOUCH_STAMPS: usize = 64;
 
-static STAMPS: Mutex<TouchStamps> = Mutex::new(TouchStamps { e: [(0, Phase::Start, 0.0); TOUCH_STAMPS], n: 0 });
+impl TouchStamps {
+    const EMPTY: TouchStamps = TouchStamps { e: [(0, Phase::Start, 0.0); TOUCH_STAMPS], n: 0 };
+
+    /// port: platform.c pf_touch_push's room rule: full, a move is dropped ("keep downs / ups / cancels (drop a motion) so no finger
+    /// sticks") and anything else overwrites the last entry.
+    fn push(&mut self, id: u64, ph: Phase, t: f64) {
+        if self.n >= TOUCH_STAMPS {
+            if ph == Phase::Move {
+                return;
+            }
+            self.n = TOUCH_STAMPS - 1;
+        }
+        self.e[self.n] = (id, ph, t);
+        self.n += 1;
+    }
+
+    /// `take_touch_stamp` on this buffer.
+    fn take(&mut self, id: u64, ph: Phase) -> Option<f64> {
+        let n = self.n;
+        let i = self.e[..n].iter().position(|e| e.0 == id && e.1 == ph)?;
+        let t = self.e[i].2;
+        let mut k = 0;
+        for j in 0..n {
+            if j > i || self.e[j].0 != id {
+                self.e[k] = self.e[j];
+                k += 1;
+            }
+        }
+        self.n = k;
+        Some(t)
+    }
+}
+
+static STAMPS: Mutex<TouchStamps> = Mutex::new(TouchStamps::EMPTY);
 
 /// index.html's pointer listener: touch pointer ID's event of PHASE (0 down, 1 move, 2 up, 3 cancel) dispatched at page time T (ms).
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
@@ -194,30 +228,36 @@ pub fn touch_stamp(id: f64, phase: u32, t: f64) {
         2 => Phase::End,
         _ => Phase::Cancel,
     };
-    let mut s = STAMPS.lock().unwrap();
-    if s.n == TOUCH_STAMPS {
-        s.e.copy_within(1.., 0);
-        s.n -= 1;
-    }
-    let n = s.n;
-    s.e[n] = (id as u64, ph, t);
-    s.n += 1;
+    STAMPS.lock().unwrap().push(id as u64, ph, t);
 }
 
 /// The stamp of finger ID's next event of phase PH (the first such entry; the same finger's entries before it, events winit folded
 /// or dropped, go with it); None when the page recorded none (natively, or a listener that missed it): the caller's update time.
 pub fn take_touch_stamp(id: u64, ph: Phase) -> Option<f64> {
-    let mut s = STAMPS.lock().unwrap();
-    let n = s.n;
-    let i = s.e[..n].iter().position(|e| e.0 == id && e.1 == ph)?;
-    let t = s.e[i].2;
-    let mut k = 0;
-    for j in 0..n {
-        if j > i || s.e[j].0 != id {
-            s.e[k] = s.e[j];
-            k += 1;
+    STAMPS.lock().unwrap().take(id, ph)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// M3B_NOTES §11's carry: 65 events in one update fill the 64 entries as platform.c's queue fills (pf_touch_push): a 65th move is
+    /// dropped, a 65th end overwrites the 64th entry, and the stamps before it are kept.
+    #[test]
+    fn touch_stamps_past_64_follow_platform_c() {
+        let mut s = TouchStamps::EMPTY;
+        s.push(1, Phase::Start, 0.0);
+        for i in 1..64 {
+            s.push(1, Phase::Move, i as f64); // (entries 1..63: the 64th entry is the move at 63 ms)
         }
+        assert_eq!(s.n, 64);
+        s.push(1, Phase::Move, 64.0);
+        assert_eq!((s.n, s.e[63]), (64, (1, Phase::Move, 63.0)), "the 65th event, a move: dropped");
+        s.push(1, Phase::End, 65.0);
+        assert_eq!((s.n, s.e[63]), (64, (1, Phase::End, 65.0)), "the 65th event, an end: over the last entry (the move at 63 ms)");
+        assert_eq!(s.take(1, Phase::Start), Some(0.0), "the oldest kept (the old rule dropped it)");
+        assert_eq!(s.take(1, Phase::Move), Some(1.0));
+        assert_eq!(s.take(1, Phase::End), Some(65.0), "the end's own stamp, the moves before it gone with it");
+        assert_eq!(s.n, 0);
     }
-    s.n = k;
-    Some(t)
 }

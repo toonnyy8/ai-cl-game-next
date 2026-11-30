@@ -5,7 +5,7 @@
 #   ROWS="6 8" tools/port/page-smoke.sh DIST: only those rows (row 1, the wall clock, fails at a load average above about 27: rerun it
 #   alone before calling it a failure). Rows 6-9 (M3b Task 9b): the wasm magic, the ready watchdog, unfocused pacing, ?stills' early
 #   commands. Row 14 (M4a Task 10): a canvas scrolled out of view is no focus loss (M4a-R11); row 15: a page hidden and shown again
-#   pauses
+#   pauses; row 16 (M5 Task 7): five pads, the fifth dropped, no frame of lag
 # run.mjs exits 0 on a lost device, a Bevy rendering error and the page's own `engine fatal:` (docs/bevy/M0_NOTES.md §1), so
 # every row but ?nogpu and the hook's also fails on any of them in its log. Exit 0 = every row passed; logs and stills stay in the tmp dir.
 set -uo pipefail
@@ -231,6 +231,25 @@ echo "  match tick ${t1:-?} -> ${t2:-?}; frames done ${f25:-?} -> ${f55:-?}"
 [ $e = 0 ] && clean hide && grep -qx '\[eval\] "hidden and shown"' "$tmp/hide.log" && [ -n "$t1" ] && [ "$t1" = "$t2" ] \
   && [ "${f55:-0}" -ge $(( ${f25:-0} + 150 )) ] && ! grep -q '^duel: stopped' "$tmp/hide.log"
 row "a page hidden and shown again without a blur: the pause opens (its hide latched), the page draws on" $?
+fi
+
+if want 16; then
+# 16. M5 Task 7: five pads (a stubbed `navigator.getGamepads` returning W3C indices 0-4, all connected and standard); the page copies
+# indices 0-3 (index.html's tick: platform.c's PF_NPAD 4 slots, all taken, so SDL never opens a fifth: the frozen page logs `gamepad 0`
+# .. `gamepad 3` and no `gamepad 4`). On the title, pad 4's A at 3.0 s is no press (no `duel ->` line before 4.0 s); pad 0's A at 4.0 s
+# opens MODE in the browser frame that first read it (no frame of lag: index.html's tick runs before winit's callback in each refresh,
+# so the frame reads this refresh's copy, as SDL samples the pads inside the frame). Times are run.mjs's virtual clock (one value per
+# refresh): the stub logs when it first returns a press, a console wrapper when `duel ->` arrives
+cat > "$tmp/pads.json" <<'JSON'
+[{"at":0.5,"eval":"(() => { window.__pad = -1; window.__seen = false; const mk = i => ({ id: 'probe pad ' + i, timestamp: 0, connected: true, index: i, mapping: 'standard', axes: [0,0,0,0], buttons: Array.from({length: 17}, (_, j) => ({ pressed: j === 0 && window.__pad === i, value: j === 0 && window.__pad === i ? 1 : 0 })) }); navigator.getGamepads = () => { const g = [0,1,2,3,4].map(mk); if (window.__pad >= 0 && !window.__seen) { window.__seen = true; console.log('pads: pad ' + window.__pad + ' A first read at ' + performance.now().toFixed(3)); } return g; }; const c = console.log.bind(console); console.log = (...a) => { c(...a); const t = a.join(' '); if (t.startsWith('duel ->')) c('pads: ' + t + ' at ' + performance.now().toFixed(3)); }; return 'stubbed'; })()"},{"at":3.0,"eval":"(window.__seen = false, window.__pad = 4, 'pad 4 A')"},{"at":3.5,"eval":"(window.__pad = -1, 'up')"},{"at":4.0,"eval":"(window.__seen = false, window.__pad = 0, 'pad 0 A')"},{"at":4.5,"eval":"(window.__pad = -1, 'up')"}]
+JSON
+run pads --size 640x360 --fixed-dt 16.666667 --timeout 600 --script "$tmp/pads.json" --secs 5; e=$?
+r4=$(grep -m1 '^pads: pad 4 A first read at' "$tmp/pads.log" | awk '{print $NF}'); r0=$(grep -m1 '^pads: pad 0 A first read at' "$tmp/pads.log" | awk '{print $NF}')
+mo=$(grep '^pads: duel -> ' "$tmp/pads.log" | awk '{print $NF}' | tr '\n' ' ')
+echo "  pad 4 A read at ${r4:-?}, pad 0 A read at ${r0:-?}; duel -> lines after the stub at: ${mo:-none}"
+[ $e = 0 ] && clean pads && grep -qx '\[eval\] "stubbed"' "$tmp/pads.log" && [ -n "$r4" ] && [ -n "$r0" ] \
+  && [ "$(grep -c '^pads: duel -> ' "$tmp/pads.log")" = 1 ] && grep -qx "pads: duel -> MODE at $r0" "$tmp/pads.log"
+row "five pads: index 4 is no pad, pad 0's press acts in the frame that read it" $?
 fi
 
 [ $fails = 0 ] && echo "page-smoke: all rows pass ($tmp)" || echo "page-smoke: $fails row(s) failed ($tmp)"

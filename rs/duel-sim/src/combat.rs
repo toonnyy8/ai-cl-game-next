@@ -217,6 +217,11 @@ fn hw_of_runtime(w: &HitWin) -> Hw {
     }
 }
 
+/// An integer knob K as the data holds it (its value at load; `Knobs::from` checked it then, and a literal key allocates nothing).
+fn load_knob(m: &Match, k: &str) -> i64 {
+    duel_data::tuning::knob(&m.data.tuning, k).unwrap_or_else(|e| panic!("{e}"))
+}
+
 /// The window HW names, now.
 pub fn hw_of(m: &Match, hw: HwRef) -> Hw {
     match hw {
@@ -236,14 +241,15 @@ pub fn hw_of(m: &Match, hw: HwRef) -> Hw {
                 flags: flag_bits(w.flags.iter().map(String::as_str)),
             }
         }
-        // port: fighter.lisp *PERFECT-HW* (MAKE-HITWIN's defaults otherwise: kb 0.0, no chip / guard / flags)
+        // port: fighter.lisp *PERFECT-HW* (MAKE-HITWIN's defaults otherwise: kb 0.0, no chip / guard / flags), a DEFPARAMETER built
+        // once at load: its three knobs as tuning.lisp loaded them (the data's), not the match's live copy a debug command may write
         HwRef::Perfect => Hw {
-            dmg: m.knobs.perfect_counter_damage,
+            dmg: load_knob(m, "*PERFECT-COUNTER-DAMAGE*"),
             react: Phase::Stagger,
             kb: 0.0,
-            hs: m.knobs.hitstop_heavy,
+            hs: load_knob(m, "*HITSTOP-HEAVY*"),
             chip: None,
-            stun: Some(m.knobs.perfect_counter_stun),
+            stun: Some(load_knob(m, "*PERFECT-COUNTER-STUN*")),
             guard: None,
             steal: None,
             min: None,
@@ -1011,4 +1017,22 @@ pub fn perfect_now_p(m: &mut Match, e: Entity) -> bool {
         }
     }
     hazard_threat_p(m, o, e)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// DIVERGENCES §2's `HwRef::Perfect` row (M4A_NOTES §12.4's carry): fighter.lisp's `*PERFECT-HW*` is a DEFPARAMETER built once at
+    /// load, so a knob written mid-run (a debug command's knob set) leaves the counter strike's window as it was at load.
+    #[test]
+    fn perfect_hw_is_a_load_time_snapshot() {
+        let mut m = crate::hashline::tests::new_match();
+        let at_load = hw_of(&m, HwRef::Perfect);
+        assert_eq!((at_load.dmg, at_load.stun, at_load.hs), (60, Some(36), 8), "tuning.lisp's 60 / 36 / 8");
+        let k = std::sync::Arc::make_mut(&mut m.knobs);
+        (k.perfect_counter_damage, k.perfect_counter_stun, k.hitstop_heavy) = (999, 99, 9);
+        let w = hw_of(&m, HwRef::Perfect);
+        assert_eq!((w.dmg, w.stun, w.hs), (60, Some(36), 8), "the knobs written mid-run: the load-time window");
+    }
 }
