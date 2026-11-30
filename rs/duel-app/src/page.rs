@@ -255,10 +255,22 @@ mod tests {
         assert_eq!((p.start, p.log, p.stills, p.lisp), (None, true, true, false));
         assert!(Params::parse("?stills&log&lisp", &d).lisp);
         assert_eq!(Params::parse("?p2=renji&cpu=max", &d).bad, ["p2=renji", "cpu=max"]);
-        // a retired roster name (no kit in the data: `KitTable::row` would panic) is a bad value too; Yamamoto has kits (his
-        // unported hooks stop the match with the overlay)
+    }
+
+    /// Review Focus 5 (M4b Task 8): every fighter that plays starts from the URL on either side (Yamamoto too, by both names); a
+    /// retired roster name (no kit in the data: `KitTable::row` would panic) stays a bad value, the default kept.
+    #[test]
+    fn retired_name_is_still_bad() {
+        let d = duel_data::Data::embedded();
         let p = Params::parse("?p1=rukia&p2=senjumaru&p1=lille&p2=barro", &d);
         assert_eq!((p.start, p.bad), (Some(Start::default()), vec!["p1=rukia".to_string(), "p2=senjumaru".into(), "p1=lille".into(), "p2=barro".into()]));
-        assert_eq!(Params::parse("?p2=yama", &d).start, Some(Start { p2: Yamamoto, ..Start::default() }));
+        for (q, want) in [
+            ("?p1=yamamoto&p2=yama", Start { p1: Yamamoto, p2: Yamamoto, ..Start::default() }),
+            ("?p1=yama&p2=hisagi", Start { p1: Yamamoto, p2: Hisagi, ..Start::default() }),
+            ("?p1=ichigo&p2=yamamoto", Start { p1: Ichigo, p2: Yamamoto, ..Start::default() }),
+        ] {
+            let p = Params::parse(q, &d);
+            assert_eq!((p.start, p.bad.len()), (Some(want), 0), "{q}");
+        }
     }
 }

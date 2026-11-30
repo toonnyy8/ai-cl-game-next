@@ -71,6 +71,7 @@ pub fn debug_command(m: &mut Match, s: &mut Search, c: i64) {
         // (`*perf-log*`'s toggle: render.c r_timing's `perf:` line every 5 s, no state the sim or the draw reads. The Rust page prints its
         // own `perf:` line every 2 s always (M3A_NOTES §10), so there is nothing to switch: M3B_NOTES §9a)
         2106 => {}
+        2101 => m.konpaku_start = Some(2), // port: debug.lisp 2101 — (setf *konpaku-start* 2): the next START-MATCH's Konpaku
         2393 if m.fighter.get(m.p1).is_some() && m.fighter.get(m.p2).is_some() => {
             // port: debug.lisp 2393 — P1 and P2 2.2 m apart, each vpad cleared and a switched-off CPU's held press let go (a guard).
             // (Without fighters the Lisp's PLACE signals an error: the next arm.)
@@ -789,6 +790,21 @@ mod tests {
         debug_command(&mut m, &mut s, 2107);
         assert!(m.log.is_empty());
         assert_eq!(m.unported, None);
+    }
+
+    /// Debug 2101 (`*konpaku-start*` 2, M4b Task 8: the Yamamoto Kikon scripts send it): every later START-MATCH gives both 2 Konpaku,
+    /// the match already running keeps its own.
+    #[test]
+    fn debug_2101_konpaku_start() {
+        let (mut m, mut s) = title();
+        debug_command(&mut m, &mut s, 2501);
+        let k = |m: &Match| [m.p1, m.p2].map(|e| m.gauges.get(e).unwrap().konpaku);
+        let max = m.knobs.konpaku_max;
+        assert!(max > 2 && k(&m) == [max, max]);
+        debug_command(&mut m, &mut s, 2101);
+        assert_eq!(k(&m), [max, max], "the running match keeps its Konpaku");
+        debug_command(&mut m, &mut s, 2501);
+        assert_eq!((k(&m), m.unported), ([2, 2], None), "the next START-MATCH starts both at 2");
     }
 
     /// Debug 2393: both fighters 2.2 m apart, idle, their vpads cleared and a held CPU press let go; without fighters it is refused
