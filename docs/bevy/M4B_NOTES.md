@@ -1124,15 +1124,14 @@ hazard, a style or a cinematic. The two inputs that can still name a retired ros
 | gate.rs START-PAIR-GATE without a roster slot | a gate command naming a retired / reserved slot |
 | combat.rs float damage under a float Reishi (`:spare`, chip) | a trial setting a float Reishi; no gate trace does |
 | cpu/ichigo_ki.rs `iks-mode-pick integer weights` | every IKS weight an integer: no shipped arm or mix has one |
-| canvas.rs PERFECT HINT's HOHO! (reworded: no milestone) | a human fighter with the hint setting on; the settings screen (screens/set.rs) cycles the `*settings*` hint row, so **a player can reach this one** on the page (not new: M3b's) |
 | look data guards: `vfx_aura`'s unknown kind / a kit aura outside DRAW-AURA, `hazard_draw`'s unknown hazard look, Ichigo's clone / echo look without its hazard data | a data or state the Lisp would error on |
 
 ### 10.5 Counts and gates
 
 **Removed: 23** (6 sim: 10.1's first table; 17 look: the bit field with `LATER`, the 13 arms and fields of its second table counted one
 per text, the three `Option<&str>` channels). **Kept for M5: 5** (the three PRACTICE sites, 83811-83814, the masher), with the
-mechanism and the test probe. **`unreachable!`: 2** (10.3). **Kept as Lisp paths no frozen scene reaches: 15** (9 sim, 6 look texts:
-10.4). Behaviour: no gate trace, draw scene or test reached a removed site (every gate below is unchanged); the one semantic change is
+mechanism and the test probe. **`unreachable!`: 2** (10.3). **Kept as Lisp paths no frozen scene reaches: 14** (9 sim, 5 look texts:
+10.4; 15 before §10.6 ported PERFECT HINT's HOHO!). Behaviour: no gate trace, draw scene or test reached a removed site (every gate below is unchanged); the one semantic change is
 debug 2200+k for a NIL slot, which now runs on as the Lisp does instead of stopping (no key scene sends one).
 
 Gates (this worktree, the release binaries of the Task 10 tree):
@@ -1150,3 +1149,40 @@ Tests changed: tests/kit.rs `hook_tables_cover_the_data` (the HS_BANKAI / YA_BAN
 tests/sp.rs `hooks_load` (an unknown symbol now panics), tests/fighter.rs `awaken_command_without_p` (the :p probe on Ichigo's row, not a
 fake unregistered Rukia kit: that kit now fails the load), duel-tools replay.rs `live_first_step_matches_the_key` (no style stops a step: the
 "style NAME" branch gone), duel-look tests/heat.rs (the dead `Hud.unported` assert), hud/yama.rs (the bit's assert).
+
+### 10.6 Round 1: PERFECT HINT's HOHO! ported (the lead's ruling on concern 2)
+
+A player could reach the last `unported!` text in canvas.rs on the page: SETTINGS turns the hint row ON (screens/set.rs), and a human
+fighter then stopped the fight with `STOPPED: unported PERFECT HINT's HOHO!`. Ported now.
+
+- **port: hud.lisp HUD-HINT** (`Scene::hud_hint`, canvas.rs), called where HUD-BATTLE calls it: per side, after HUD-RUSH-LINES and
+  HUD-WORLD. It draws when the setting is ON (`(= 1 (setting :hint))`), E has no brain (`(not (cpu-p e))`), PERFECT-UP-P holds for E
+  in his state, and WORLD-TO-SCREEN succeeds at his head (drawn place y + the body's hurt height + 0.15, left to right). It then draws
+  BRUSH-TEXT "HOHO!" there at 0.035 h in portrait and 0.045 h otherwise (h the window's height), `*c-hint*` (0.6 0.95 1.0 1.0), alpha 1.
+- **Reused:** `brush_text` (canvas.rs), `world_to_screen`, `drawn_pos` and the hurt height the way `hud_world` reads them,
+  `portrait_p`, `hint_on`. PERFECT-UP-P is the deck's port (touch/onehand.rs), now `pub(crate)` and taking E (the deck passes P1).
+  `hud_canvas` takes `&mut Match`, because PERFECT-NOW-P (combat.rs) takes it for a `:seg-fn` window. draw_frame already holds
+  `&mut Match`, and the deck calls the same function from the look side the same way. No new channel, and no allocation.
+- **The key scene `hint-on`** (tools/port/oracle/draw-scenes.json, group shell):
+  - PERFECT HINT ON from the page (`"page": {"16": 2}`: PG_SETTING 10 + the hint row 6, value index + 1).
+  - Then settings-saved's VS CPU from the menus, the intro skipped. The human P1 stands while the CPU attacks him.
+  - Frames 0-1500, every third keyed: 501 keyed frames, 58.7 MB, 10 plays, a .vpad.
+  - Recorded by `gen.py draw hint-on` (ORACLE_OUT=build/oracle-t10) from the pinned draw image (sha1 1f941ffe, copied: the same file
+    the key's INDEX names). "draw OK twice, identical", check PASS. meshes.json was byte-identical to the key's.
+  - Copied beside the 130 others in build/oracle/draw, its INDEX entry merged before select-ya, and pinned in docs/bevy/oracle-index.json
+    (`draw.scenes["hint-on"]`, `m4b_t10_note`).
+- **Result:** `duel-tools draw --check hint-on.bin --exact` gives `draw OK hint-on 501`, every array and the RNG, sound bit for bit,
+  1280 vpad reads equal, 0 allocations in 1488 steady frames and in `draw_frame`.
+- **The scene draws the hint (an experiment, reverted).** With the brush text left out, the check fails at frame 345 (`ui: 0 floats,
+  key 36000`, key tick 65), so the key draws HOHO! there and the port matches it.
+- **Test:** `hint_scene_matches` (duel-tools tests/draw.rs). duel-look tests/mesh.rs now counts 131 scenes.
+- **Note for other lanes:** the shared key now holds 131 scenes, so a branch without this commit fails `tests/mesh.rs`'s count of 130
+  until it merges.
+
+- **Gates after round 1:**
+  - replay 79 / `--snap` 79 / `--wasm` 79 OK; `--live` 87 / `--live --snap` 87 / `--wasm --live` 87 OK.
+  - cvc 88 / 193 / 224 lines equal.
+  - `cargo test --release --workspace`: 475 passed (+1, `hint_scene_matches`), 0 failed, 3 ignored.
+  - Draw sweep: 128 of 131 exact (`hint-on` exact). The other three are the known battle-2001, battle-2025 and cine-ic-kessa-getsuga.
+  - clippy 0 (native, `--release`, the four crates on wasm32).
+  - page-smoke 15/15 on dist/rs-m4b-t10 (release), startup heap `wasm memory 113.1 MB` (as Task 6's).

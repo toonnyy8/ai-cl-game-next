@@ -5441,6 +5441,46 @@
    "frames": "0-600/5"
   },
   {
+   "name": "hint-on",
+   "group": "shell",
+   "about": "M4b Task 10: PERFECT HINT ON from the page (16=2: hud.lisp HUD-HINT draws HOHO! at a human's head while a Hoho now would be perfect); then settings-saved's VS CPU from the menus (title, VS CPU, SELECT x3), the intro skipped, the human P1 standing still while the CPU attacks him",
+   "viewport": [
+    1280,
+    720,
+    1
+   ],
+   "page": {
+    "16": 2
+   },
+   "press": [
+    [
+     60,
+     "Enter"
+    ],
+    [
+     100,
+     "Enter"
+    ],
+    [
+     140,
+     "Enter"
+    ],
+    [
+     180,
+     "Enter"
+    ],
+    [
+     220,
+     "Enter"
+    ],
+    [
+     280,
+     "Enter"
+    ]
+   ],
+   "frames": "0-1500/3"
+  },
+  {
    "name": "select-ya",
    "group": "shell",
    "about": "debug.lisp LM-RESULTS-SCENE k 3 (2404): SELECT with P1 Hisagi and P2 Ichigo (VS CPU); ArrowRight at 40 cycles P1's pick to Yamamoto (flow.lisp SELECT-UPDATE: (playable-roster) is YAMAMOTO KENPACHI ICHIGO HISAGI; no frozen debug command puts him on SELECT), Enter at 60 / 100 / 140 (P1's confirm, P2's, START: the intro), Enter at 200 skips the intro, then 300 frames of the fight",
