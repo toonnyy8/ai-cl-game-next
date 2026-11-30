@@ -1208,3 +1208,174 @@ fighter then stopped the fight with `STOPPED: unported PERFECT HINT's HOHO!`. Po
   - Draw sweep: 128 of 131 exact (`hint-on` exact). The other three are the known battle-2001, battle-2025 and cine-ic-kessa-getsuga.
   - clippy 0 (native, `--release`, the four crates on wasm32).
   - page-smoke 15/15 on dist/rs-m4b-t10 (release), startup heap `wasm memory 113.1 MB` (as Task 6's).
+
+## 11. Closing M4b (Task 11, 2026-11-30)
+
+On bevy-m4b at 85d95abd (Tasks 1-10 merged). No code changed: docs only (this section, BEVY_PORT §7, DIVERGENCES §1 / §2 / §3 / §4,
+docs/README.md, PORTED.md's rows).
+
+**Result.** M4b is done. Yamamoto is ported whole: YSS, the Shikai's fire, heat and 爆炎 (Task 2); the Bankai, the step events of his
+eight cinematics and his debug range 87000-87999 (Task 3); the CPU plays him with no code of his own (Task 4); his bodies, weapons, HUD
+bits (Task 5), YAMA-DRAW and his fire's looks (Task 6), his eight cinematics' looks and the consing probes (Task 7); his card on SELECT
+and the page, where nobody is refused but PRACTICE (Task 8); the stills sheet (Task 9); the M4 scaffolding out (Task 10). Every roster
+fighter that plays in the frozen build plays on the Rust page (M4b-R1). The 79 brainless and 87 live rows replay bit for bit natively,
+in wasm32 and with snapshots; `cvc-tag.txt`'s 88, `cvc-tag-h.txt`'s 193 and `cvc-tag-y.txt`'s 224 lines are equal; 128 of the 131 draw
+scenes are `--exact` and the other three are within the tolerance for one cause (Ichigo's KESSA C, DIVERGENCES §3); 16 page-log rows
+equal the frozen page's. PRACTICE stays M5, and with it the `unported!` macro and its guards.
+
+### 11.1 The numbers (BEVY_PORT §6.4; M4A_NOTES §12.1's table, M4a's column kept)
+
+Measured on the final tree's binaries (duel-tools from 85d95abd; the release dist `dist/rs-m4b-release` from 85d95abd), one session.
+M4a's binary is duel-tools built from 9ba4d278 (`main`, M4a's final code) in its own target dir, run alternately with the head.
+
+| measure | frozen Lisp | Rust release, M4b's final tree | M4a's close (M4A_NOTES §12.1) |
+|---|---|---|---|
+| native sim with both CPUs on, steps/s, cvc-kk-s1 / cvc-ki-s1 / cvc-ii-s1 | 144,144 / 119,400 / 75,380 | 925,366 / 822,188 / 565,101 (**6.42 / 6.89 / 7.50×**); M4a's binary in the same session 925,192 / 822,135 / 569,201: head / base **1.000 / 1.000 / 0.993** | 928,574 / 821,193 / 567,399 (6.44 / 6.88 / 7.36×) |
+| native sim, Hisagi's pairings, cvc-hk-s1 / cvc-hi-s1 / cvc-hh-s1 | 144,746 / 97,789 / 54,396 | 874,656 / 730,363 / 515,016 (**6.04 / 7.47 / 9.47×**); M4a's binary 880,109 / 731,698 / 516,643: head / base **0.994 / 0.998 / 0.997** | 880,693 / 729,999 / 516,648 (6.07 / 7.10 / 9.68×) |
+| native sim, Yamamoto's pairings, cvc-yk-s1 / cvc-yi-s1 / cvc-yy-s1 | 88,969 / 80,703 / 79,220 | 796,771 / 691,173 / 709,082 (**8.96 / 8.56 / 8.95×**; the gate is 3×); CPU rollouts a second 17,304 / 17,228 / 16,936 against the Lisp's 1,932 / 2,008 / 1,891 | (refused) |
+| wasm32 sim (node, `replay-wasm.mjs --live --bench`), steps/s, KK / KI / II / HK / HI / HH / YK / YI / YY | (none) | 594,929 / 523,767 / 361,355 / 578,466 / 460,253 / 337,019 / 490,770 / 408,856 / 438,506 (one process each, the median of 11 runs, pinned; KK / KI / II / HK / HI / HH against M4a's table +3.4 / +2.5 / +0.6 / −0.8 / −0.4 / +0.8 %: within the session spread) | 575,087 / 511,189 / 359,204 / 583,174 / 461,878 / 334,235 |
+| headless frame time, SwiftShader 1280x720, wall clock (`perf:` windows of 2 s, the first left out; debug at 1.0 s, 25 s) | `stats:` fps, not comparable (M3A_NOTES §11) | a Yamamoto fight (debug 2028, YK seed 28, HUD and sound on; its first 24 s are the Shikai: his first cinematic is at frame 4557) 40.8-59.8 ms (16.7-24.5 fps); beside it 2005 39.7-51.4 ms (19.5-25.2 fps) and 2041 41.5-52.5 ms (19.1-24.1 fps); load 8-12 (the three Chrome runs). The same 2028 run for 100 s (`?log`): the Shikai 41.1-62.7 ms over 72 s, no climb; from his awakening (tick 4257, YAMA-BANKAI-CINE) the cinematic and the Bankai 55.2-72.4 ms (below) | 2041 40.1-52.1 ms, 2005 41.7-56.4 ms |
+| startup: the `startup:` line, s after navigation (640x360, wall clock, 3 runs each, interleaved, load 2-9) | 2.96, 3.27, 2.98 | 2.62, 2.70, 2.72 | frozen 2.77-3.18, Rust 2.67-2.94 |
+| startup to the first battle frame (Enter every 0.25 s from 0.5 s, `duel -> BATTLE`) | 4.52, 5.01, 5.02 | 4.52, 4.77, 4.78 | frozen 4.51-5.02, Rust 4.50-4.77 |
+| startup heap / peak heap (the wasm memory) | 128.0 MB peak | startup 111.6-113.1 MB across page-smoke's rows; 113.1 MB at the end of each 24 s fight above (2028, 2005, 2041) and of page-smoke row 1 (the gate 116.6 MB, M4b-R2) | 109.8 MB (gate 113.3) |
+| `index.wasm` / `index.gzip.wasm` | 11,899,490 / 3,761,550 B | 40,369,902 / 10,755,398 B (under the Artifact's 15 MB) | 39,903,559 / 10,587,427 B |
+| allocations a step and a frame | (Lisp conses) | 0: `draw --check` in all 131 scenes (every frame after the command frame, and `draw_frame` from frame 1); the battle steps of the 28 Yamamoto cvc rows with both CPUs on (`live_allocs_yamamoto`), his rows brainless (`yamamoto_bench_allocs`), the page loop on his Bankai frames (`yamamoto_frames_allocate_nothing`) and M4a's / M3b's alloc tests, in `cargo test` | 0 |
+
+- **The kits cost nothing measurable on the old pairings.** Head and M4a's binary alternated, pinned to one core (`taskset -c 5`), three
+  rounds of `--live --bench` (each the median of 11 runs; the table gives the median round): KK +0.0 %, KI +0.0 %, II −0.7 %, HK −0.6 %,
+  HI −0.2 %, HH −0.3 %. Each binary's own rounds spread up to 0.6 % (HH's base had one disturbed round, 463,759). The 0.6-0.7 % on II and
+  HK is the size of the run-to-run spread; not profiled.
+- **Yamamoto's pairings run 8.6-9.0× the Lisp.** His matches queue many full-sim jobs (540 / 482 / 588 rollouts in YK / YI / YY), where
+  the Rust gains most (17,000 rollouts a second against the Lisp's 1,900-2,000). The 3× gate holds on all nine rows. Round 2 of the Rust's
+  Yamamoto rows was disturbed (678,770 / 579,812 / 616,482); the table gives the median of the three rounds, rounds 1 and 3 agreeing to
+  0.2 %.
+- **The startup heap** (M4b-R2, task by task): 109.3 MB on `main` (§1.1) → 112.6 MB with his 217 meshes (Task 5) → 113.1 MB with his look
+  tables (Task 6) → 113.1 MB at Tasks 7, 8 and 10 and here. The gate is 116.6 MB (112.6 + 4, his meshes and tables).
+- **His Bankai draws slower than the other fights.** In the 100 s 2028 run the 2 s windows stay at 41-63 ms through the Shikai (36
+  windows, no trend: the 24 s run's last windows, 53-60 ms, were its spread, not a climb), then rise to 55-72 ms from the awakening on:
+  YAMA-BANKAI-CINE, then the Bankai's own looks (which of them costs most is not measured). The heap stays 113.1 MB.
+  This is the look's own drawing cost on SwiftShader (it compares nothing with the frozen page, whose `stats:` fps measure no GPU
+  wait: M3A_NOTES §11); M4a had no Yamamoto fight to compare against. Not profiled; the user's phone playtest judges it.
+- **The wasm** grew 0.47 MB (gzip 0.17 MB) since M4a: his sim, looks and cinematics.
+- **Startup** is the same on both pages within the measure's grain (one 0.25 s beat for the battle frame); the Rust page's `startup:`
+  line comes 0.3-0.6 s earlier.
+
+### 11.2 Coverage (Step 2; M4A_NOTES §12.2's method)
+
+`cargo llvm-cov` is not installed, but rustup's `llvm-tools` are: duel-tools built with `-C instrument-coverage` in its own target dir
+(from 85d95abd), the 87 live rows (replay-gate.sh `--live`'s set and flags: `--inject-side 0` on the vs rows) once plainly and once with
+`--snap 40`, **all 174 runs OK**; merged with `llvm-profdata`, read from `llvm-cov export`. A function is named by the `fn` on the line
+its first region starts (a closure by its enclosing `fn`).
+
+**`duel-sim/src/yama/`: 122 functions (closures counted), 109 reached, 13 never.** None is reached by the `--snap` rollouts alone. The
+13, with what else runs each:
+- **`yama/debug.rs`, all of it** (`yama_debug` and its two closures, `cine_at` and its closure, `scene`, `probe_line` and its three
+  closures): his debug commands. No live row sends one; the draw key's 35 Yamamoto scenes, the trials (trial-yamamoto-core / -blaze /
+  -sp30 / -bankai, in the brainless gate) and page-log rows 14-16 do. Host tests: `tests/yamamoto.rs` `debug_scenes_match_the_key` and
+  `form_change_keeps_the_lisp_state` (21 key scenes stepped headless, every probe and combat line equal to the key's `.log`).
+- **`yama/state.rs` `garb_copy`** (`*ya-garb-copies*`, NS1c's copy under 西's garb): **no match reaches NS1c with the garb on** (YAMA-REACH-SWAP's
+  garb branch; its charge branch, `reach_copy`, is reached). Host test: `tests/yamamoto.rs` `bankai_reach_and_garb` (yamamoto.lisp 412-466:
+  the copies, their reach and the swap on a stand-in fighter).
+- **`yama/fire.rs`, two closures:** `fire_hw`'s panic on an unknown `:react` name (the data has none: a guard), and `topple_fire`'s
+  `tower_height` default when no tower stands at the topple (YAMA-TOPPLE-FIRE's `(or … level 1)`): every live topple has a tower. Host
+  test: none (`bankai_tower` topples a standing tower).
+
+**The branch no row reaches** (M4B_NOTES §3.4): the awakening out of 爆炎. No match enters 爆炎 and then awakens from it (each of the six
+entries in the key decays out, §1.5). Its `:enter-hook` from 爆炎 is forms-yamamoto's 87446 (SET-FORM: heat 84.0 -> 0), with no hazard of
+his alive; `form_change_keeps_the_lisp_state` checks it against the key's log.
+
+### 11.3 The carries, checked off (Step 3)
+
+M4A_NOTES §12.4's M4b items and every "owed by" entry in PORTED.md, checked against the code at 85d95abd (grep), not copied from the
+ledger.
+
+| carry (M4A_NOTES §12.4) | outcome |
+|---|---|
+| Yamamoto whole: hooks, ticks, traces | done: Tasks 2-4 (79 brainless, 87 live rows), Tasks 5-9 (looks, cinematics, page, stills) |
+| delete the stubbed mode, `flow::stub_tick`, `Match.stubs` | done: Task 3 (M4b-R6; nothing in `rs/` or `tools/` names them) |
+| delete the `m.unported` guards and the `unported!` macro with `Match.unported` | **carried to M5** (the lead's ruling): PRACTICE (83811-83814, `Mode::Practice`) and the masher still reach `unported!`; Task 10 removed the 23 sites only Yamamoto, the stubbed mode or an unregistered kit reached (§10.1). Today 18 `unported!(` lines in 10 files of duel-sim/src (the macro's own included) and 73 lines reading `.unported` in 14 (every read, not only the guards §10.2 counts as 68) |
+| the kit `:hash` hook and YSS in `hashline.rs` | done differently: his data names no `:hash` hook (the Lisp's H line prints nothing of his), so YSS is printed in the B line once attached (Task 2, §2.1) |
+| `find_move`'s 7 Yamamoto names with a `var/` entry | done: Task 2 (`tests/yamamoto.rs` `find_move_his_names`, against the frozen image's answer) |
+| `E core-start`'s lower-case lookup for his moves | moot: no trace starts one of his moves through `core-start` (trial-yamamoto-bankai's two start P2's `:KE-Z-AS1` / `:IC-AS2B`; Task 3, §3.2) |
+| the YAMA-TICK stub's guard reads `:max` | moot: the stub went with the stubbed mode (R6); YAMA-TICK is ported (Task 2) |
+| `Params` f32 keys holding integer tokens: audit with his readers | done: Task 2 (§2.3: no integer token in a float field of any of his moves) |
+| his meshes (`yamamoto`, `-bare`, `-tybw`, `skeleton`, `ryujin-jakka`, `zanka`, `ya-cane`) | done: Task 5 (670 of 670 built, 558 drawn equal) |
+| his stamp kinds (17-22, 25-29; 18 in `st_ring`), the `:hellfire` / `:garb` auras, smear looks 3-5 | done: Task 6 (`fx/stamps.rs`, `fx/vfx.rs`); stamp kinds 17-22, 27, 29 and the old line cuts are drawn but unkeyed (only live wrappers nobody calls, or debug 2328, unported, reach them: §6.7) |
+| the line cuts `:enjo` / `:kyoku` / `:south` / `:kyokko` | ported in `vfx_line_cut` (fx/hazard.rs); no keyed path draws them (debug 2328's consing rows only) |
+| the heat strip | done: Task 5 (`Hud::heat`, keyed by `hud-ya`, `deck-87030`, `deck-87446` and `tests/heat.rs`) |
+| `:kikon-n`, `:cancel` | done: Tasks 2-3 (`yama::REG`: `heat::cancel`, `bankai::kikon_n`) |
+| `:armored-fx`, `:planted`, `:victim-look` | done: Task 6 (`kits::LOOKS`: YAMA-ARMORED-FX, YAMA-PLANTED, YAMA-VICTIM-LOOK) |
+| the look-side `unported` texts saying "Hisagi / Yamamoto: M4" | done: Task 10 (removed or reworded; no reachable site says M4) |
+| the vs-hisagi-mirror trace | done: Task 1 (`--live --inject-side 0` OK, 77 jobs keyed: §4.3) |
+| M3B_NOTES §11's Yamamoto rows: `menus` select-2, cvc-yk | done: Task 8 (the menus compared whole), Task 9 (select-2 1.0000, cvc-yk in the sheet) |
+| M2_NOTES §12: Yamamoto's CPU | done: Task 4 (no CPU code: no strategy, style or knob names him; HARD search, deferrals and jobs keyed by his 11 HARD / EASY / vs rows) |
+
+**PORTED.md's "owed" entries:** yamamoto.lisp's ten "Task 5's" checks (144, 536, 538, 540, 604-610) are in Task 5's `hud::yama` tests:
+the row is now **241 of 241**. art.lisp's "42 … M4b" are 41 ported by Tasks 5 / 6 (`tests/art.rs`, each line named in the row) and 375
+(the source walk) not ported with its reason: **45 of 46**. input-test.lisp's row still said 26 of 33 although M3b Task 7 ported its 7
+device checks (`vpad::tests::device_read_is_injection`): **33 of 33**. Totals: **1,644 checks, 1,607 ported**, 37 deferred or not ported
+with their reasons; no "owed by" line is left. (Three art.rs doc comments quote stale art.lisp line ranges; PORTED.md gives the frozen
+file's.)
+
+**Open for the lead:** §1.4's `vs-yamamoto-mirror` (if R11 is read as the sum over the four seeds, the mirror has the most jobs, 544;
+`vs-yamamoto` took the seed-4243 maximum, Kenpachi's 172). Not recorded.
+
+**Carried to M5** (unchanged from M4a's list, plus M4b's): PRACTICE and 83811-83814; the `unported!` macro, `Match.unported`, the guards
+and the hook table's `stub` column (tests only); the masher; the 14 `unported!` sites on Lisp paths no frozen scene reaches (§10.4,
+DIVERGENCES §2); `*auto-render-scale*`; a real GPU failure's overlay; the portrait band past DPR 1; the pads' frame of lag and index ≥ 4;
+a key released and pressed in one update; the stamp buffer past 64; `HwRef::Perfect`; FORCE-CMD's default button; the `musl_powf`
+inline; a scrolled-out canvas whose tab is then hidden. **Any time:** M1_NOTES §10's tidiness list, the M3a / M3b / M4a minors
+(M4A_NOTES §12.4), and the three art.rs doc comments' line ranges.
+
+**The accepted rulings of M4b, carried into the docs:** the `unported!` deletion moves to M5 (above); the 14 unreached Lisp paths stay
+`unported!` (§10.4, DIVERGENCES §2); the look sink swaps the actors' START-CINE places around frame 0's AT forms (§7.6, DIVERGENCES §4);
+the rollouts' stand-in brain is made in `Search::warm` (§8.6); battle-2001 / -2025 within the tolerance (§7.6, DIVERGENCES §3);
+`Match.rulings`: the page `Rulings::ALL`, the key's tools and every check here `Rulings::default()` (off).
+
+### 11.4 The gates (Step 4; the final tree 85d95abd, release dist `dist/rs-m4b-release`)
+
+Every row run on this tree in this session (the CPU rows by one script, 4 replays at a time; the page rows on the release dist). Every key
+check runs with `Match.rulings` at its default (off: the frozen Lisp); the page plays `Rulings::ALL`, and page-log-check's Rust side runs
+`?lisp` (off).
+
+| gate | expected | result |
+|---|---|---|
+| `cargo clippy --workspace --all-targets` (also `--release`; duel-sim / -data / -look / -app on wasm32 with build-web.sh's RUSTFLAGS) | 0 warnings | 0 / 0 / 0 |
+| `#![forbid(unsafe_code)]` in duel-sim / duel-look / duel-data | present, builds | present (each lib.rs), builds |
+| `tools/port/replay-gate.sh` (also `--snap`, `--wasm`) | 79 OK | 79 / 79 / 79 OK |
+| `tools/port/replay-gate.sh --live` (also `--snap`, `--wasm --live`) | 87 OK | 87 / 87 / 87 OK |
+| `duel-tools cvc --check` cvc-tag / `--pairs kh,hk,hi,ih,hh` cvc-tag-h / `--pairs yk,ky,yi,iy,yh,hy,yy` cvc-tag-y | 88 / 193 / 224 lines equal | **88 / 193 / 224 lines equal** |
+| `ORACLE=… cargo test --release --workspace --no-fail-fast` | 0 failed; 436 + the new; 3 ignored or fewer | **475 passed, 0 failed, 3 ignored** (M4a's 435 at its close, 436 with DEVLOG §880's ruling test; M4b +39) |
+| `tests/duel-rules/yamamoto.lisp`'s 241 checks | ported, or in PORTED.md with a reason (no "owed by") | **241 of 241 ported** (231 in duel-sim's `tests/yamamoto.rs`, 10 in duel-look's `hud::yama` tests); art.lisp's Yamamoto block 41 of 42 (375 with its reason) |
+| `duel-tools draw --check --exact`, every scene | all `--exact` but cine-ic-kessa-getsuga (and any written up); 0 allocations | **131 scenes: 128 `--exact`** (largest error 0 in every array). The other three pass the tolerance, **one cause, accepted:** cine-ic-kessa-getsuga fxa 2.05e-7 (accepted at M4a), battle-2001 fxa 1.94e-7 and battle-2025 fxa 1.64e-7 (accepted by the lead, §7.6), each VFX-IC-C-CUT's long-float `pi` in Ichigo's KESSA C, the native key's own artifact (DIVERGENCES §3). Their largest errors are the full runs' without `--exact` (the `--exact` run stops at the first frame over 0: 3.73e-9, 1.86e-9, 2.98e-8). Sound bit for bit in all 131; `allocs 0` and `draw_frame allocs 0` in all 131 |
+| `tools/port/page-smoke.sh` | 15/15 under R2's gate | **15/15** (every run.mjs call under `--max-heap 116.6`; `startup: heap` 111.6-113.1 MB across the rows; load 6-12) |
+| `tools/port/page-log-check.sh` | rows 1-16 PASS | **rows 1-16 PASS** (`dist/rs-m4b-release` against `build/oracle/frozen-dist`; rows 14-16 Yamamoto's six scripts at the frozen counts, §8.7; load 6-26: the CPU gates ran beside it) |
+| `stills.py --twice` | every still byte-identical over two renders; none under 0.98 | **132 stills in 14 scenarios, every Rust still byte-identical over the two renders; none under 0.98**, minimum SSIM 0.9976 (cvc-hk w0-0); `menus` select-2 (Yamamoto's card) 1.0000, cvc-yk 0.9985-0.9998, cine-yama 0.9997-1.0000 (`ORACLE=build/oracle python3 tools/port/stills.py --rust dist/rs-m4b-release --twice --jobs 4`, 574 s; it reran Task 9's sheet on this tree, after Task 10's canvas.rs change) |
+
+### 11.5 The release dist (Step 5; not published: the lead publishes the Artifact)
+
+`tools/port/build-web.sh duel-app dist/rs-m4b-release release` on 85d95abd (no built file changed: the only working-tree edits were
+this task's docs). `index.gzip.wasm` is 10,755,398 B (under the Artifact's 15 MB) and **decompresses to `index.wasm` byte for byte**
+(`gzip -dc index.gzip.wasm | cmp - index.wasm`: equal; index.wasm 40,369,902 B, sha256 `28e9f5a1fc15cb3930c66bdb49ab738e4a1a92409eb7cc02788a1fe6fbe7d4ec`, not published).
+sw.js's `FILES` names index.gzip.wasm and not index.wasm (M3B_NOTES §8's ruling). page-smoke, page-log-check and the stills of §11.4 ran on
+this dist. The files the Artifact publishes:
+
+| file | bytes | sha256 |
+|---|---|---|
+| index.html | 13,322 | `3f4dc53869bc0e464a4633c2b24b9d50d139709d8d36fe7a05960b9aecf395e8` |
+| index.js | 114,483 | `7e0045725d4035a8a5affc5193c49fcb03632692f87ab10015de57dcf6585810` |
+| index.gzip.wasm | 10,755,398 | `5f7278a3f3076212d6f6e92e56940b577f6bc609f2885d43608645e4f1839e7b` |
+| pwa.js | 9,715 | `45bd19341866be4d8a5b0bf9ab29e7130b72d0d5fe5b67c99117e5cf66baa7ce` |
+| sw.js | 1,888 | `ff7de4bcc9b332704540242e57b948eed1a2ceeefda842039c496c665cb82672` |
+| manifest.webmanifest | 584 | `fd1ac6e20cd7ce95f71fde3643e7c030a4a986e2e9396da97b3298d50b395b97` |
+| apple-touch-icon.png | 15,112 | `01977fb64663b2a5b3fef847aa997d4669af9370d8113f7f10f6c1adfec53951` |
+| icon-192.png | 17,704 | `350d602b8bcb3424b2ff512531323e87ddf64f6322cc8164631a5f087aec3c03` |
+| icon-512.png | 50,036 | `a8e1c62508da2f00a381b26543de679f2f93b6dd699b481a57b5958972630e20` |
+| icon-maskable-512.png | 38,385 | `f27a8839077d0126a924b67c77dc3b19c366f7910bc32e074a239872707e6c50` |
+| manual.html | 110,540 | `504139a7f6f06adda3c9d98b66ae8194ab65bf3e06852739a7deb876ea3c4ade` |
+
+### 11.6 For the user
+
+Nothing to rule on before the playtest: M4b found no Lisp bug (DIVERGENCES §1). The playtest: all four fighters on the Rust page,
+Yamamoto against each CPU and in the mirror (every NORMAL CPU searches against a human Yamamoto, §1.4), and the stills (the sheet's
+`cine-yama` 16 and `cvc-yk` 7).
