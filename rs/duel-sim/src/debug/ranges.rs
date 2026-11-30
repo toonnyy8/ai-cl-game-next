@@ -228,6 +228,11 @@ mod tests {
     #[test]
     fn narrowest_range_wins() {
         let span = |c: i64| find_row(c).map(|x| (x.0, x.1));
+        for (c, want) in [(2209, (2209, 2209)), (2250, (2200, 2299)), (2320, (2320, 2320)), (2305, (2300, 2399)), (2392, (2392, 2392)),
+            (2611, (2610, 2612)), (2650, (2600, 2699)), (83520, (83500, 83549)), (83000, (83000, 83999)), (83990, (83986, 83994))]
+        {
+            assert_eq!(span(c), Some(want), "{c}");
+        }
         let f = |c| find(c).map(|x| x.map(|f| f as usize));
         assert_eq!(f(2209), Some(Some(RANGES.iter().find(|x| x.lo == 2209).unwrap().f as usize)));
         assert_eq!(f(2320), Some(Some(RANGES.iter().find(|x| x.lo == 2320).unwrap().f as usize)));

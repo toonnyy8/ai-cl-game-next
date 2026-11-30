@@ -92,7 +92,7 @@
   (`build/simgate/duel.fas` of lisp-freeze, `extract.lisp all` into a scratch directory) gives every data file byte-identical, so no data
   file, pin or checksum changed.
 - **`duel_sim::debug::ranges`**: `RANGES` (71 sim rows, low then high, each `Range { lo, hi, f }` with the handler it ports), `LOOK_RANGES`
-  (17 rows whose handler is all look), `PENDING_TASK2` (2800-2815, PRACTICE-CANCEL-SCENE) and `PENDING_TASK3` (81030-81033, the masher):
+  (17 rows whose handler is all look) and `PENDING_TASK3` (81030-81033, the masher; `PENDING_TASK2`'s 2800-2815 moved into `RANGES` at fix round 1's merge of Task 2):
   the lead moves the two pending rows into `RANGES` at those merges and deletes the lists. `find` is DEBUG-RANGE-FIND over all four
   (narrowest wins; a look or pending row wins over a wider sim row, so 2392 never reaches FORCE-SPECIAL); `dispatch` calls a sim row's
   handler and does nothing otherwise.
@@ -122,13 +122,14 @@ Sim rows (`RANGES`), "existing" = moved unchanged from M3b-M4b's arms, "new" = p
 | 2393, 2394-2397, 2401-2404, 2440-2449, 2495, 2500-2503, 2504, 2508, 2513, 2700-2709 | debug.lisp | existing |
 | 2400 | `*god*` (+ GOD-UPDATE each step) | new |
 | 2496, 2497 | LHUD-SCENE with Kenpachi's Shikai L2; MATCH-OVER P1 in a battle | new |
-| 2505-2506 | LHUD-SCENE (2506 in PRACTICE) | 2505 existing; 2506 goes through `lhud_scene_mode` to START-MATCH's PRACTICE, which is Task 2's (`unported!` there until it merges) |
+| 2505-2506 | LHUD-SCENE (2506 in PRACTICE) | 2505 existing; 2506 through `lhud_scene_mode` to START-MATCH's PRACTICE (Task 2's) |
+| 2800-2815 | PRACTICE-CANCEL-SCENE | Task 2's `practice::debug_scene`, its row since fix round 1 (it now clears `*probe*` too, as the Lisp's c <= 2808) |
 | 2510-2512 | P1's pointer | existing (now a halt without P1) |
 | 2516 | P1 knocked down | new (sim, not look: SET-REACTION) |
 | 2600-2699 | `*red-threshold*` | new (sim, not look: a rule knob `rules.rs` reads, in `*debug-knobs*`) |
 | 2610-2612 | BURST-BURN-TEST | new |
 | 2820-2822, 2823-2826, 2827-2828 | the SP scenes | new |
-| 2829-2833 | the CPU's control scenes | new: 2829 2830 2831 2833; 2832 (PRACTICE's DUMMY CPU) left `unported!` for Task 2 |
+| 2829-2833 | the CPU's control scenes | new: 2829 2830 2831 2833; 2832 Task 2's `practice::debug_dummy_cpu` |
 | 22000-22999, 23000-23999 | `*gg-regen*` / `*gg-regen-guardless*` | new, with DEBUG-KNOBS-LINE at START-MATCH |
 | 30000-30999, 31101-31199, 81020-81022, 200000-209999 | the gates' knobs, START-PAIR-GATE | existing |
 | 71000-71004 | KEN-DEBUG | new: 71001 / 71004 the stills scene; 71000's `*reiatsu-glass*` is a look (`KitProbe`) |
@@ -156,23 +157,30 @@ probes as no-ops until Task 5 draws them.
 - `Match` (state.rs): `halt` (R4 a), `probe` (`*probe*`'s start tick), `god`, `window_override` (74500+k's write to the `:ic-k-parry`
   move's params: Rust's moves are immutable data, so the override sits on `Match` as (move, window), read by the generic
   `fighter::move_window` at the two parry readers, `fighter/react.rs` and `ichigo/hooks.rs` PARRY-WATCH; a generic module names no kit,
-  `tests/kit.rs`). `probe` and `god` are not snapshot roots in the Lisp; Rust clones them
-  with the match, so a rollout cannot leak a probe's end into the live match as the Lisp could (unreachable: the probe's P2 brain is off,
-  no CPU job runs; §2 row).
+  `tests/kit.rs`). **The Lisp's globals outside the snapshot** (fix round 1, Important 4): the knobs, the kits' factors
+  (kits are SNAPSHOT-SHARED), `*god*` and the move's window are no snapshot roots, so a CPU job's rollout still to come reads a debug
+  command's write. `debug_command` copies the live `knobs` / `kits` / `god` / `window_override` into every pending job's slot (`mc_jobs`,
+  `strat_jobs`) after each command (`a_pending_job_sees_a_commands_globals`: 2625, 74125, 2400 between a job's two rollouts). `*probe*`, which
+  PROBE-UPDATE writes inside a step, is a cell shared by every clone of the match (`debug::scenes::Probe`, `Arc<AtomicI64>`, as Task 2's
+  `practice::Shared`): a rollout's copy that steps past the probe's 60 steps ends the live probe, as in the Lisp (2320, then 2105).
 - `flow.rs`: GOD-UPDATE and PROBE-UPDATE at the end of `sim_core` (SIM-STEP's and SIM-STEP-LEAN's place); DEBUG-KNOBS-LINE after START-MATCH's
   seed line; `frame` returns false on a halt (at its start, and right after the command that set it: SHOW-FATAL ends the frame).
 - `ichigo/cine.rs`: IC-FLAME-CINE, IC-CLIP-CINE, IC-POSE-CINE as `IcCine::Flame / Clip / Pose` (`:len 9999 :hold 1`; the sim half is the
   flame's and the clip's frame-0 FACE-EACH-OTHER at 9 m); `duel-look`'s two `IcCine` matches take them as no-ops (Task 5 draws them).
 - `debug::set_kit_x` generalises Hisagi's (`hisagi/debug.rs` keeps its own copy: Task 2's file).
 - Visibility only: `screens::toggle_cam` and `hisagi::debug::{steal_scene_fs, steal_fs_line}` are `pub(crate)`.
-- START-GATE reads `*PAIRS*` from tuning.json (ROSTER-PAIRS at load); a retired pairing has no kit: the gate halts when it opens on one,
-  and is cut before one later in its list (§2 row). `gate.rs` START-PAIR-GATE: a retired slot is no kit (it panicked in START-MATCH).
+- START-GATE reads `*PAIRS*` from tuning.json (ROSTER-PAIRS at load) and queues its pairings whole, the retired ones included (fix
+  round 1, Important 2: the §2 exception is gone). `gate::gate_update` halts just before START-CVC of a retired pairing (FIND-KIT's
+  error), whether it is a gate's first match (in the handler) or a later one (in that frame's GATE-UPDATE), and `flow::frame` returns
+  right after GATE-UPDATE on a halt, before ADVANCE-SIM, as GAME-FRAME's order is (`start_gate_pairings`: Hisagi's 2143 plays HY, HK, then
+  halts at HR with no step run). START-PAIR-GATE queues a retired slot the same way; a slot past the roster halts at once (if the gate has
+  a seed).
 
 ### 4.4 Halts (M5-R4 a)
 
-`Match.halt`, set only by a debug handler between steps (`scenes::halt`): 2393 without fighters, 2311 / 2510-2512 without P1, 2314 / 2516 /
-2820-2830 without fighters, 2833 without P2's brain, ICHIGO-TEST past its rows, 84000-84099's gauges clause without P1, START-GATE opening on a
-retired pairing, START-PAIR-GATE on a slot with no kit (`gate.rs`), YAMA-DEBUG's segment out of form (`yama/debug.rs`). duel-app shows it
+`Match.halt`, set only between steps (`scenes::halt`), by a debug handler or by GATE-UPDATE starting a retired pairing: 2393 without fighters, 2311 / 2510-2512 without P1, 2314 / 2516 /
+2820-2830 / 2823-2826 / 74900-74909 / 84010 / 84011 / 86120 without fighters (fix round 1, Minor 1), 2833 without P2's brain, ICHIGO-TEST past its rows, 84000-84099's gauges clause without P1, a gate reaching a retired pairing
+(`gate.rs`), START-PAIR-GATE on a slot past the roster, YAMA-DEBUG's segment out of form (`yama/debug.rs`). duel-app shows it
 where it shows `unported` (one added condition; Task 9 draws the real fatal overlay).
 
 ### 4.5 The M3b carry: FORCE-CMD's default button
@@ -197,3 +205,17 @@ The workspace test and the draw loop ran on a view of the ORACLE without `draw/p
 added to the shared key on 2026-11-30 at 22:47 (duel-look `meshes_match_key` counts exactly 131 scenes). The page checks (page-smoke,
 page-log-check, stills.py) and `script-sweep.py --only` were not run: the sweep needs Task 1's tool and logs (the lead's ruling), and the
 page changes are one condition in duel-app and no-op look arms.
+
+### 4.7 Fix round 1 (the review's Important 1-4, Minors 1, 2, 4)
+
+- Merged bevy-m5 (Task 2, 2562e87f): its 2506, 2800-2815, 2832 and 2497 arms are `RANGES` rows; `PENDING_TASK2` deleted.
+- Important 1: PARRY-WATCH's rim fades over `fighter::move_window`'s pair, the overridden one after 74500+k
+  (`parry_rim_reads_the_written_window`: 74507 at frame 5 is rim 4, the data's window gives 6).
+- Important 2, Important 4, Minor 2: above (§4.3). Both DIVERGENCES §2 rows of this task are gone.
+- Minor 1: the reachable `expect`s on P1 / P2 where the Lisp errors halt through `scenes::sides`.
+- Minor 4: `narrowest_range_wins` asserts the dispatch's own winning row (`find_row`); the knobs line test pins the Lisp-printed load values
+  (`0.3`, `5.5`).
+- duel-look `meshes_match_key`: 134 scenes (Task 1's practice-hud / -phone / -pause).
+- **Carries:** hisagi.lisp 1438 (the 83811-83814 PRACTICE scene) also sets `*probe*` nil: its port (`hisagi/debug.rs`, Task 2's)
+  should call `m.probe.set(None)` (review Minor 3). The page prints `debug N` where DEBUG-COMMAND logs `debug cmd ~d`: the sweep's LOG-MSG
+  stream must map the two or the page print the Lisp text (Task 7 / Task 10, review Minor 6).
