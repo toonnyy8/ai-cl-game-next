@@ -219,3 +219,17 @@ page changes are one condition in duel-app and no-op look arms.
 - **Carries:** hisagi.lisp 1438 (the 83811-83814 PRACTICE scene) also sets `*probe*` nil: its port (`hisagi/debug.rs`, Task 2's)
   should call `m.probe.set(None)` (review Minor 3). The page prints `debug N` where DEBUG-COMMAND logs `debug cmd ~d`: the sweep's LOG-MSG
   stream must map the two or the page print the Lisp text (Task 7 / Task 10, review Minor 6).
+
+### 4.8 Fix round 1's gates (on d02bf718; the page dist built from 62eda0b3, whose code d02bf718 changes only in tests)
+
+| gate | result |
+|---|---|
+| `replay-gate.sh` plain / `--snap` / `--wasm` | 79 / 79 / 79 OK |
+| `--live` / `--live --snap` / `--wasm --live` | 87 / 87 / 87 OK |
+| `duel-tools cvc --check` cvc-tag / -h / -y | 88 / 193 / 224 lines equal |
+| `ORACLE=… cargo test --release --workspace` (the shared ORACLE, 134 draw scenes) | 503 passed, 0 failed, 3 ignored |
+| `duel-tools draw --check --exact`, all 134 | 130 exact; battle-2001, battle-2025, cine-ic-kessa-getsuga within the tolerance (as before); practice-pause: `hb` 32448 floats vs the key's 48672 at frame 70 (PRACTICE's pause rows on the HUD: Task 6's lane, not merged) |
+| `cargo clippy --workspace --all-targets`, `--release`, and duel-sim / -data / -look / -app on wasm32-unknown-unknown with build-web.sh's RUSTFLAGS | 0 warnings each (all three ran) |
+| `page-log-check.sh dist/rs-t4` | rows 1-16 PASS (1-9 in one run; 10-16 rerun with `ROWS` after the first run hit its 5000 s bound under load) |
+| `stills.py --twice` | 132 stills in 14 scenarios, byte-identical twice; min SSIM 0.9976 |
+| `page-smoke.sh dist/rs-t4` (heap gate 116.6) | 14 of 15: row 1 (wall clock, 8 s) failed twice at load average 170-218 (startup took 5.1 s of the 8, so no `perf:` window closed; the script's note: it fails above about 27). A 16 s wall run of the same dist: exit 0, one `startup:` (heap 112.6 MB), 3 `perf:` lines, no rendering error |
