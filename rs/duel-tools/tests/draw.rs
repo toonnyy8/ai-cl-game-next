@@ -126,6 +126,16 @@ fn battles_match() {
     check("battle-2006");
 }
 
+/// M4b Task 7: Yamamoto's battles whole (YK, KY, HY, YY, YH: his Shikai, 爆炎's heat, the awakening, his Kikon cinematics, the Bankai's
+/// looks, Hisagi's awakening on him in 2016 whose frame-0 shot reads the places of START-CINE: `LookEvent::CineAt`), every array bit for
+/// bit, 0 allocations. (battle-2001 / -2025, YI / IY, hold Ichigo's KESSA C within the tolerance, as cine-ic-kessa-getsuga: not here.)
+#[test]
+fn yamamoto_battles_match() {
+    for s in ["battle-2028", "battle-2047", "battle-2003", "battle-2011", "battle-2016"] {
+        check(s);
+    }
+}
+
 /// The page clock (M3A_NOTES §9, Task 9 fix round 2): the looks gate's cine-ken, cine-ko and cvc-ik scripts as the page runs them (their
 /// title frames, the commands' frames), the native image fed the frozen page's whole-ms dt (stubs-draw.c DRAW_DT=page) and the port
 /// `flow::PageClock`: ken-nozarashi through its hold, the K.O. stills, a turbo window's impact frame. Every array (the title's frames'

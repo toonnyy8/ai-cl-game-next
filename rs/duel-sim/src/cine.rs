@@ -107,7 +107,13 @@ pub fn start_cine(m: &mut Match, name: CineName, a: Entity, v: Entity, after: Op
         end_cine(m);
     } else {
         script(name, 0, a, v, m);
-        m.look(LookEvent::CineAt { name, cf: 0, a, v }); // look: the script's look forms at frame 0
+        // look: the script's look forms at frame 0, on the actors' places as they stand now (the Lisp runs them here, inside START-CINE,
+        // before the step's later sim forms; the queue runs them after those)
+        let at = [a, v].map(|e| {
+            let p = crate::fighter::pos_of(m, e);
+            [p[0], p[1], p[2], crate::fighter::yaw_of(m, e)]
+        });
+        m.look(LookEvent::CineAt { name, cf: 0, a, v, at });
     }
 }
 
