@@ -97,6 +97,19 @@ fn hisagi_cines_match() {
     }
 }
 
+/// M4b Task 7: Yamamoto's eight cinematics whole (cine-ya-*: the awakening, 天地灰尽 from a held AS4, 東 西 南, 不知火 in the Shikai
+/// and in 爆炎, 焱熱地獄, 撫斬), the two held (87650 / 87930: 西 at f100, 南 at f240) and probe-ya (87448 / 87449's rows, each look 20
+/// times, the cosmetic stream, particles and lights they leave): every keyed frame, every array bit for bit, sound, 0 allocations.
+#[test]
+fn yamamoto_cines_match() {
+    for s in [
+        "cine-ya-awaken", "cine-ya-tenchi", "cine-ya-higashi", "cine-ya-nishi", "cine-ya-minami", "cine-ya-shiranui", "cine-ya-blaze-shiranui",
+        "cine-ya-ennetsu", "cine-ya-nadegiri", "hold-ya-87650", "hold-ya-87930", "probe-ya",
+    ] {
+        check(s);
+    }
+}
+
 /// Review Focus 4: a cinematic at 390x844 (84094, the Shikai's pointer-1 Kikon): %PORTRAIT-DOLLY, the close-up rule, %KEEP-SUBJECT.
 #[test]
 fn cine_portrait_matches() {
@@ -113,6 +126,16 @@ fn battles_match() {
     check("battle-2006");
 }
 
+/// M4b Task 7: Yamamoto's battles whole (YK, KY, HY, YY, YH: his Shikai, 爆炎's heat, the awakening, his Kikon cinematics, the Bankai's
+/// looks, Hisagi's awakening on him in 2016 whose frame-0 shot reads the places of START-CINE: `LookEvent::CineAt`), every array bit for
+/// bit, 0 allocations. (battle-2001 / -2025, YI / IY, hold Ichigo's KESSA C within the tolerance, as cine-ic-kessa-getsuga: not here.)
+#[test]
+fn yamamoto_battles_match() {
+    for s in ["battle-2028", "battle-2047", "battle-2003", "battle-2011", "battle-2016"] {
+        check(s);
+    }
+}
+
 /// The page clock (M3A_NOTES §9, Task 9 fix round 2): the looks gate's cine-ken, cine-ko and cvc-ik scripts as the page runs them (their
 /// title frames, the commands' frames), the native image fed the frozen page's whole-ms dt (stubs-draw.c DRAW_DT=page) and the port
 /// `flow::PageClock`: ken-nozarashi through its hold, the K.O. stills, a turbo window's impact frame. Every array (the title's frames'
@@ -127,8 +150,8 @@ fn page_dt_scenes_match() {
 /// M3b Task 5: the shell scenes driven by keys (M3B_NOTES §5): the menus (TITLE, MODE, SETTINGS stepped, CONTROLS, SELECT cycling
 /// all four cards, VS PLAYER and CPU VS CPU through the pause's TITLE), the pause rows, RESULTS' three outcomes and rows, CONTROLS'
 /// rebinding and the fight with K, the saved SETTINGS (both since Task 8: `saved_and_pad_scenes_match`), the focus loss's pause, the sound scene's draw frames: every array, bit for
-/// bit, 0 allocations in steady state. On menu frames with Yamamoto on the plaza his meshes' records are masked and his FX run left out
-/// as whole triangles (ruling M3b-R1, M4a-R1; `menus` only); Hisagi's frames are compared whole since M4a Task 10.
+/// bit, 0 allocations in steady state. Every frame whole: Hisagi's since M4a Task 10, Yamamoto's on the plaza since M4b Task 8 (ruling
+/// M3b-R1's mask gone).
 #[test]
 fn shell_keys_scenes_match() {
     for s in ["menus", "pause", "results-0", "results-1", "results-2", "focus", "sound"] {
@@ -246,6 +269,17 @@ fn hisagi_select_scenes_match() {
     }
 }
 
+/// M4b Task 8 (M4b-R1, Review Focus 5): SELECT with P1 Yamamoto (select-ya: 2404, ArrowRight from Hisagi, the Enters: Yamamoto vs
+/// Ichigo starts) and `menus` (SELECT cycling past his card, the plaza keeping him after an Esc): every array, every frame, every vpad
+/// read, nothing masked (before: select-ya refused at frame 60, `:back` against the key's `:confirm`; `menus` masked 552 records).
+#[test]
+fn yamamoto_select_scenes_match() {
+    for scene in ["select-ya", "menus"] {
+        let out = check_with(scene, &[]);
+        all_vpad_equal(scene, &out);
+    }
+}
+
 /// M3b Task 8: the saved data and the pad, whole, every array and every human vpad read: `controls` (CONTROLS rebinds P1's ATTACK to K,
 /// saved, the fight played with K: the binding in force through the page codes the screens wrote), `settings-saved` (HAND, CAMERA,
 /// PERFECT HINT and VOLUME as pwa.js serves them, loaded by ONEHAND-INIT), `pad` (one pad from the start: the menus by its buttons,
@@ -256,4 +290,13 @@ fn saved_and_pad_scenes_match() {
         let out = check_with(scene, &[]);
         all_vpad_equal(scene, &out);
     }
+}
+
+/// M4b Task 10: `hint-on` (PERFECT HINT ON from the page, 16=2; VS CPU from the menus, the human P1 standing while the CPU attacks):
+/// hud.lisp HUD-HINT's HOHO! at his head whenever a Hoho now would be perfect, whole, every array and every human vpad read (the key
+/// draws it from frame 345 on: with the brush text left out the ui array differs there).
+#[test]
+fn hint_scene_matches() {
+    let out = check_with("hint-on", &[]);
+    all_vpad_equal("hint-on", &out);
 }

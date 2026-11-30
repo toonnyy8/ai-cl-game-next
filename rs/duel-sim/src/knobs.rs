@@ -652,6 +652,27 @@ knobs! {
     hs_r_k_reach: f32,
     hs_r_j_reach: f32,
     hs_r_link_reach: f32,
+    // yama.lisp: the Shikai's fire, the heat, 爆炎 and the pure rules' tables (M4b Task 2; the Bankai's own knobs come with their readers)
+    ya_ring_band: f32,
+    ya_fire_h: f32,
+    ya_heat_max: f32,
+    ya_heat_gain: KwFloats,
+    ya_heat_ns: f32,
+    ya_blaze_ns_share: f32,
+    ya_heat_boost: f32,
+    ya_blaze_decay: f32,
+    ya_blaze_burn: f32,
+    ya_blaze_in_frames: i64,
+    ya_reach_moves: Names,
+    ya_garb_moves: Names,
+    ya_garb_x: F2,
+    ya_garb_size: F2,
+    ya_tower_h: f32,
+    ya_tower_l2: f32,
+    ya_as4_mark_x: f32,
+    ya_as4_konpaku: Ints,
+    ya_tower_stand: i64, // yama.lisp (the Bankai's tower, Task 3)
+    ya_tower_ahead: f32, // yama.lisp
 }
 
 /// An integer knob that may be the keyword :DASH instead (`*core-kikon-confirm-touch*`): None = :DASH.

@@ -197,7 +197,7 @@ fn flag_sym(f: &str) -> Sym {
 
 /// port: ECHO-HITWIN: a copy of hit HW at MULT of its damage and guard value, with a blade's hit look (:blade adjoined: in front).
 pub fn echo_hitwin(hw: &duel_data::HitWin, mult: f32) -> HitWin {
-    assert!(hw.seg.is_none(), "a :seg-fn window copied (Hisagi's, M4)");
+    assert!(hw.seg.is_none(), "a :seg-fn window copied (only Hisagi's moves have one)");
     let mut flags: Few<Sym, 4> = hw.flags.iter().map(|f| flag_sym(f)).collect();
     if !hw.flags.iter().any(|f| f == "blade") {
         flags.insert(0, Sym(":BLADE"));
@@ -353,11 +353,7 @@ pub fn clone_link(m: &mut Match, c: usize, weight: Weight, link: i64) {
     }
 }
 
-/// port: AHEAD: values x z of the point D metres in front of fighter E.
-pub fn ahead(m: &Match, e: Entity, d: f32) -> (f32, f32) {
-    let (p, yaw) = (pos_of(m, e), yaw_of(m, e));
-    (p[0] + d * fwd_x(yaw), p[2] + d * fwd_z(yaw))
-}
+pub use crate::fighter::ahead; // (fighter.lisp AHEAD, M4b Task 2)
 
 /// A strike's triangle keys (ICHIGO-STRIKE's SP): `None` = `'(:cls nil)` (classless, a clean hit); `Answer(cls)` = `(:cls cls)`, the rest
 /// defaulted; `Replay(..)` = CLONE-REPLAY-SP's four keys.

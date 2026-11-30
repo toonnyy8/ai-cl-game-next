@@ -6,7 +6,8 @@
 //!   as BUILD-WEAPON does), plus their hulls (duel/lisp/body.lisp BUILD-WEAPON);
 //! - the ink shadow (body.lisp BODIES-INIT) and `stage` (stage.lisp STAGE-INIT).
 //!
-//! Yamamoto's bodies and weapons and the skeleton stay empty: M4b (M3A_NOTES §3; Hisagi's built in M4a Task 6, `PORTED`).
+//! Every body and weapon of the registry is built since M4b Task 5 (Yamamoto's three bodies, 南's `skeleton`, `ryujin-jakka`, `zanka`,
+//! `ya-cane`; Hisagi's in M4a Task 6: `PORTED`).
 pub mod body;
 pub mod meshgen;
 pub mod stage;
@@ -16,8 +17,9 @@ use meshgen::{hexc, hull, Mb, V3};
 use std::collections::BTreeMap;
 
 /// The characters whose looks are ported: their bodies (the name or `<name>-…`), their kits' weapons and intro props (`:intro-weapon`),
-/// and the weapons their own looks draw that no kit names (HISAGI-DRAW's orb, hisagi-draw.lisp DRAW-WEAPON :hs-orb).
-pub const PORTED: [(&str, &[&str]); 3] = [("kenpachi", &[]), ("ichigo", &[]), ("hisagi", &["hs-orb"])];
+/// and the weapons their own looks draw that no kit names (HISAGI-DRAW's orb, hisagi-draw.lisp DRAW-WEAPON :hs-orb). `skeleton` is no
+/// character: 南's dead, a look body Yamamoto's looks pose (yama-look.lisp; it has no kit, so only its body is built).
+pub const PORTED: [(&str, &[&str]); 5] = [("kenpachi", &[]), ("ichigo", &[]), ("hisagi", &["hs-orb"]), ("yamamoto", &[]), ("skeleton", &[])];
 
 /// One mesh as `r_mesh_new` gets it: 9 floats a vertex (position, normal, sRGB colour).
 pub struct MeshData {

@@ -249,15 +249,6 @@ impl Sound {
     }
 }
 
-/// One triangle of the fx streams (fxa / fxb / ft): three vertices of 9 floats (render.lisp's fx stride; `stream_room(.., nv, 9, ..)`).
-const FX_TRI: usize = 27;
-
-/// The five menu screens, where the plaza keeps SELECT's last cursor and an unported fighter is left undrawn (draw/fighter.rs).
-fn menu_screen(f: duel_sim::components::Flow) -> bool {
-    use duel_sim::components::Flow;
-    matches!(f, Flow::Title | Flow::Mode | Flow::Settings | Flow::Controls | Flow::Select)
-}
-
 fn close(a: f32, b: f32, exact: bool) -> (bool, f64) {
     let e = (a as f64 - b as f64).abs() / f64::max(1.0, (b as f64).abs());
     (if exact { a.to_bits() == b.to_bits() } else { e <= 1e-5 } || (a.is_nan() && b.is_nan()), e)
@@ -271,36 +262,11 @@ struct Cmp {
     /// Floats compared per array.
     count: BTreeMap<&'static str, u64>,
     exact: bool,
-    /// Floats of the FX / flame streams left out as an unported fighter's run (M3b-R1: Yamamoto's, M4a-R1).
-    masked_fx: u64,
 }
 
 impl Cmp {
     fn fail(&mut self, msg: String) {
         self.first.get_or_insert(msg);
-    }
-    /// GOT against WANT less one contiguous run of whole triangles (an unported fighter's records, M3b-R1; M3b Task 5's minor: whole
-    /// records, `FX_TRI` floats each): the run starts on a triangle at or before the longest common prefix's end and the longest common
-    /// suffix covers GOT from there; both parts are compared float by float; the run's length is counted in `masked_fx`.
-    fn floats_but_one_run(&mut self, scene: &str, frame: u32, arr: &'static str, got: &[f32], want: &[f32]) {
-        if got.len() > want.len() {
-            return self.fail(format!("{scene} frame {frame} {arr}: {} floats, more than the key's {}", got.len(), want.len()));
-        }
-        let same = |a: f32, b: f32| close(a, b, self.exact).0;
-        let n = want.len() - got.len();
-        let pre = got.iter().zip(want).take_while(|(a, b)| same(**a, **b)).count();
-        let at = pre - pre % FX_TRI; // (the run's first triangle: a record's first floats may equal the next record's by chance)
-        let suf = got[at..].iter().rev().zip(want.iter().rev()).take_while(|(a, b)| same(**a, **b)).count();
-        if !n.is_multiple_of(FX_TRI) || at + suf != got.len() {
-            return self.fail(format!(
-                "{scene} frame {frame} {arr}: not the key less one contiguous run of whole triangles (prefix {pre}, run at {at} of {n} floats, suffix {suf} of {} floats; key {})",
-                got.len(),
-                want.len()
-            ));
-        }
-        self.floats(scene, frame, arr, &got[..at], &want[..at]);
-        self.floats(scene, frame, arr, &got[at..], &want[at + n..]);
-        self.masked_fx += n as u64;
     }
     fn floats(&mut self, scene: &str, frame: u32, arr: &'static str, got: &[f32], want: &[f32]) {
         if got.len() != want.len() {
@@ -388,26 +354,13 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     flow::go_title(&mut m);
     let mut sc = Scene::new(data, inputs);
     let mut out = FrameOut::default();
-    let mut cmp = Cmp { first: None, worst: BTreeMap::new(), floats: 0, count: BTreeMap::new(), exact: o.exact, masked_fx: 0 };
+    let mut cmp = Cmp { first: None, worst: BTreeMap::new(), floats: 0, count: BTreeMap::new(), exact: o.exact };
     let (mut allocs, mut counted, mut compared, mut ki, mut draw_allocs) = (0u64, 0u64, 0u32, 0usize, 0u64);
     let mut got_dq: Vec<f32> = Vec::new();
     // (a page-dt scene's clock: the page's startup takes the clock's first browser frame, so key frame F is at vt (F + 2) x 16.666667)
     let (mut clock, mut vt) = (flow::PageClock::after_startup(flow::PAGE_FRAME_MS), flow::PAGE_FRAME_MS);
     let paths = data.mesh_ids();
     let mesh_path = |id: f32| paths.iter().find(|r| r.0 == id as u32).map_or("?", |r| r.1.as_str());
-    // ruling M3b-R1 (the masking ruling; M4a-R1: Yamamoto's only since M4a Task 10): on the five menu screens the port leaves Yamamoto's
-    // body and weapons undrawn (M4b), so the key's draw records of those meshes (named by their owner: his kits' :body / :weapon /
-    // :intro-weapon) are dropped before the compare. Hisagi is drawn and compared whole
-    let unported: Vec<String> = data.kits.kits.iter().filter(|(c, _)| *c == "yamamoto")
-        .flat_map(|(_, forms)| forms.values())
-        .flat_map(|k| {
-            let iw = k.intro_weapon.as_ref().and_then(|v| v.first()).and_then(|d| d.as_str()).map(str::to_string);
-            [Some(k.body.clone()), Some(k.weapon.clone()), iw].into_iter().flatten()
-        })
-        .map(|n| format!("{{:{}}}", n.to_uppercase()))
-        .collect();
-    let masked = |id: f32| unported.iter().any(|n| mesh_path(id).contains(n.as_str()));
-    let (mut masked_n, mut want_buf, mut fx_masked) = (0usize, Vec::<f32>::new(), 0u32);
     let mut snd = Sound::new(&o.file, &m)?;
     // (without --frames, run to the later of the .bin's and the .au's last keyed frames)
     let last = if o.frames.is_none() { snd.as_ref().and_then(|sn| sn.key.frames.last()).map_or(last, |k| last.max(k.frame)) } else { last };
@@ -492,22 +445,7 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
         if want("dq") {
             got_dq.clear();
             got_dq.extend(out.dq.iter().flatten());
-            let mut want_dq = &k.arrays[2];
-            if menu_screen(m.flow) {
-                // (and the unported fighter's own ink shadow: the *SHADOW-MESH* record DRAW-SHADOW makes right after one of his)
-                want_buf.clear();
-                let mut prev = false;
-                for r in want_dq.as_chunks::<32>().0 {
-                    let drop = masked(r[23]) || (prev && mesh_path(r[23]) == "*SHADOW-MESH*");
-                    prev = masked(r[23]);
-                    if drop {
-                        masked_n += 1;
-                    } else {
-                        want_buf.extend_from_slice(r);
-                    }
-                }
-                want_dq = &want_buf;
-            }
+            let want_dq = &k.arrays[2];
             if got_dq.len() != want_dq.len() {
                 cmp.fail(format!("{name} frame {f} dq: {} records, key {}", got_dq.len() / 32, want_dq.len() / 32));
             }
@@ -519,16 +457,8 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
             }
             cmp.floats(&name, f, "dq", &got_dq, want_dq);
         }
-        // (M3b-R1: on the menu screens Yamamoto's look is M4b's whole: his body's FX and flame records too, which carry no owner. They
-        // are drawn with his body, in fighter order, so on a frame with him on the plaza ours must be the key with exactly one
-        // contiguous run of whole triangles removed (floats_but_one_run); the run's floats are counted)
-        let unported_on = menu_screen(m.flow)
-            && [m.p1, m.p2].iter().any(|&e| m.fighter.get(e).and_then(|f| f.character).is_some_and(|c| !duel_sim::screens::ported(c)));
-        fx_masked += unported_on as u32;
         for (i, arr, v) in [(3, "fxa", &out.fxa), (4, "fxb", &out.fxb), (5, "ui", &out.ui), (6, "ft", &out.ft), (7, "hb", &out.hb), (8, "hk", &out.hk)] {
-            if want(arr) && unported_on && matches!(arr, "fxa" | "fxb" | "ft") {
-                cmp.floats_but_one_run(&name, f, arr, v, &k.arrays[i]);
-            } else if want(arr) {
+            if want(arr) {
                 cmp.floats(&name, f, arr, v, &k.arrays[i]);
             }
         }
@@ -539,11 +469,6 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     }
     let worst: Vec<String> = cmp.worst.iter().map(|(a, e)| format!("{a} {e:.2e} ({} floats)", cmp.count[a])).collect();
     let per = if counted > 0 { allocs as f64 / counted as f64 } else { 0.0 };
-    let mask = if masked_n > 0 {
-        format!("; {masked_n} menu dq records of Yamamoto's meshes masked, and on {fx_masked} frames one contiguous run of {} fxa / fxb / ft floats (M3b-R1)", cmp.masked_fx)
-    } else {
-        String::new()
-    };
     if let Some(sn) = snd.as_ref().filter(|sn| o.frames.is_none() && sn.ki < sn.key.frames.len()) {
         cmp.fail(format!("{name} sound: {} of {} .au frames reached (the run ended at frame {last})", sn.ki, sn.key.frames.len()));
     }
@@ -562,7 +487,7 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     }
     let vp = vkey.map_or(String::new(), |k| format!("; vpad: {} reads equal (byte for byte)", k.i));
     let au = format!("{au}{vp}");
-    let tail = format!("largest error: {}; {} floats{mask}{au}; allocs {allocs} in {counted} frames after frame 0 ({per:.2} per frame; commandless frames), draw_frame allocs {draw_allocs} in {last} frames from frame 1", worst.join(", "), cmp.floats);
+    let tail = format!("largest error: {}; {} floats{au}; allocs {allocs} in {counted} frames after frame 0 ({per:.2} per frame; commandless frames), draw_frame allocs {draw_allocs} in {last} frames from frame 1", worst.join(", "), cmp.floats);
     let code = match cmp.first {
         Some(e) => {
             println!("draw MISMATCH {e}");

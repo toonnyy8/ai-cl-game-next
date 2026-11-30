@@ -79,6 +79,17 @@ fn kit_command_index(c: Cmd) -> Option<usize> {
 
 // ---------------------------------------------------------------- small helpers (components.lisp / ecs.lisp readers)
 
+/// port: fighter.lisp MOVE-PARAM (the hooks' reader): E's current move's :params.
+pub fn move_param(m: &Match, e: Entity) -> &'static duel_data::moves::Params {
+    &mv(m, fighter(m, e).mv.expect("a hook's move")).params
+}
+
+/// port: fighter.lisp AHEAD: values x z of the point D metres in front of fighter E.
+pub fn ahead(m: &Match, e: Entity, d: f32) -> (f32, f32) {
+    let (p, yaw) = (pos_of(m, e), yaw_of(m, e));
+    (p[0] + d * crate::math::fwd_x(yaw), p[2] + d * crate::math::fwd_z(yaw))
+}
+
 /// port: components.lisp OPP-OF.
 pub fn opp_of(m: &Match, e: Entity) -> Entity {
     m.fighter.get(e).map_or(Entity::NIL, |f| f.opp)
@@ -137,7 +148,7 @@ pub struct KitRow {
     pub q: Option<&'static Move>,
     /// KIT-CORE-MOVE :ns 1, 2, 3.
     pub ns: [Option<&'static Move>; 3],
-    /// Its :hooks (`kit::hooks_for`: the registered table, or a kit not registered yet's stubs).
+    /// Its :hooks (`kit::hooks_for`: the registered table).
     pub hooks: Hooks,
     /// Its :enter-hook / :exit-hook (SET-FORM).
     pub enter: Option<MoveCall>,
@@ -145,12 +156,21 @@ pub struct KitRow {
 }
 impl KitTable {
     /// The table of DATA, every kit's hooks checked (a kit's :hooks that does not match its registered table, or names a key no hook
-    /// point has, panics naming it; also a kit outside `Character::ALL` x `Form::ALL`, which has no row).
+    /// point has, panics naming it; also a kit outside `Character::ALL` x `Form::ALL`, which has no row), and every cinematic symbol
+    /// of the data (a kit's :cine and :kikon-cines, a move's :cine) a registered one (START-CINE never meets an unknown name).
     pub fn new(data: &'static duel_data::Data) -> KitTable {
+        let cine = |s: &str, at: &dyn std::fmt::Display| {
+            assert!(crate::cine::CineName::from_lisp(s).is_some(), "{at}: cinematic {s} in no registered kit");
+        };
         for kit in data.kits.kits.values().flat_map(|f| f.values()) {
             if let Err(e) = crate::kit::hooks_for(Character::from_name(&kit.character), kit) {
                 panic!("{e}");
             }
+            let at = format!("kit {} {}", kit.character, kit.form);
+            kit.cine.iter().chain(&kit.core.kikon_cines).for_each(|s| cine(s, &at));
+        }
+        for mv in &data.moves {
+            mv.cine.iter().for_each(|s| cine(s, &mv.id));
         }
         let mut rows = [[None; NF]; NC];
         for (ci, &c) in Character::ALL.iter().enumerate() {

@@ -62,7 +62,8 @@ kw_enum!(Form { Base = "BASE", Nozarashi = "NOZARASHI", Bankai = "BANKAI", Banka
     BankaiBind = "BANKAI-BIND", Blaze = "BLAZE" });
 kw_enum!(Character { Yamamoto = "YAMAMOTO", Kenpachi = "KENPACHI", Rukia = "RUKIA", Ichigo = "ICHIGO", Senjumaru = "SENJUMARU",
     Lille = "LILLE", Barro = "BARRO", Hisagi = "HISAGI" });
-kw_enum!(HazardKind { Fx = "FX", IcHit = "IC-HIT", Line = "LINE", Wave = "WAVE", YaTower = "YA-TOWER" });
+kw_enum!(HazardKind { Fx = "FX", IcHit = "IC-HIT", Line = "LINE", Wave = "WAVE", YaTower = "YA-TOWER", YaCol = "YA-COL", YaRing = "YA-RING",
+    YaDome = "YA-DOME", YaFall = "YA-FALL" });
 kw_enum!(Contact { Hit = "HIT", Block = "BLOCK" });
 kw_enum!(
     /// `*difficulty*`, a brain's difficulty (*DIFFICULTIES*).
@@ -574,6 +575,66 @@ pub enum HzData {
     Int(i64),
     /// DELAY-HIT's `(def dmg n react stun sx sz kb mv red)`.
     DelayHit { def: Entity, dmg: i64, n: i64, react: Phase, stun: i64, sx: f32, sz: f32, kb: f32, mv: MoveId, red: bool },
+    /// Yamamoto's fire's plist (yama.lisp YAMA-FIRE, YAMA-WAVE-FIRE, YAMA-TOWER-FIRE).
+    Ya(YaData),
+}
+
+/// port: yama.lisp — his fire's data plist, one shape per spawner, its keys in the Lisp's order (the B line prints them so).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum YaData {
+    /// YAMA-FIRE's `(:hot :x :heat :mark :garb . data)`: the topple's DATA `(:level :tower-garb)` in FALL.
+    Fire { hot: i64, x: f32, heat: f32, mark: Option<i64>, garb: i64, fall: Option<(i64, i64)> },
+    /// YAMA-WAVE-FIRE's `(:hot :x :heat :track :mark)`.
+    Wave { hot: i64, x: f32, heat: f32, track: Option<f32>, mark: Option<i64> },
+    /// YAMA-TOWER-FIRE's `(:level :garb :h)` (the hitless :ya-tower: no :hot, :x, :heat or :mark).
+    Tower { level: i64, garb: i64, h: f32 },
+    /// YAMA-SHATTER-FIRE's look `(:level :garb)` (the spent tower's, its heap's size).
+    Heap { level: i64, garb: i64 },
+}
+
+impl YaData {
+    /// `(getf data :hot 0)`.
+    pub fn hot(&self) -> i64 {
+        match *self {
+            YaData::Fire { hot, .. } | YaData::Wave { hot, .. } => hot,
+            YaData::Tower { .. } | YaData::Heap { .. } => 0,
+        }
+    }
+    /// `(or (getf data :x) 1.0)`.
+    pub fn x(&self) -> f32 {
+        match *self {
+            YaData::Fire { x, .. } | YaData::Wave { x, .. } => x,
+            YaData::Tower { .. } | YaData::Heap { .. } => 1.0,
+        }
+    }
+    /// `(getf data :heat 0f0)`.
+    pub fn heat(&self) -> f32 {
+        match *self {
+            YaData::Fire { heat, .. } | YaData::Wave { heat, .. } => heat,
+            YaData::Tower { .. } | YaData::Heap { .. } => 0.0,
+        }
+    }
+    /// `(setf (getf data :heat) v)` where the data has a :heat (the key keeps its place); nothing for a tower or a heap.
+    pub fn set_heat(&mut self, v: f32) {
+        match self {
+            YaData::Fire { heat, .. } | YaData::Wave { heat, .. } => *heat = v,
+            YaData::Tower { .. } | YaData::Heap { .. } => {}
+        }
+    }
+    /// `(getf data :mark)`.
+    pub fn mark(&self) -> Option<i64> {
+        match *self {
+            YaData::Fire { mark, .. } | YaData::Wave { mark, .. } => mark,
+            YaData::Tower { .. } | YaData::Heap { .. } => None,
+        }
+    }
+    /// `(getf data :track)`.
+    pub fn track(&self) -> Option<f32> {
+        match *self {
+            YaData::Wave { track, .. } => track,
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -596,8 +657,7 @@ pub struct Hazard {
     pub hw: Option<HitWin>,
     pub src: bool,
     pub hook: Option<Sym>,
-    /// HOOK's functions, resolved when the hazard spawned (None: no hook, or one not ported yet, which stops `unported!` with HOOK's
-    /// name when it would run).
+    /// HOOK's functions, resolved when the hazard spawned (None: no hook; an unknown one panics at the spawn).
     pub hz: Option<crate::kit::HzRef>,
     pub data: HzData,
     pub sp: bool,

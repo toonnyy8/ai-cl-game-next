@@ -37,6 +37,8 @@ pub struct Match {
     pub ics: Store<Ics>,
     /// Hisagi's HSS (hisagi.lisp DEFCOMPONENT HSS; attached on first use: `hisagi::state::hs`).
     pub hss: Store<crate::hisagi::state::Hss>,
+    /// Yamamoto's YSS (yama.lisp DEFCOMPONENT YSS; attached on first use: `yama::state::ys`).
+    pub yss: Store<crate::yama::state::Yss>,
     pub p1: Entity,
     pub p2: Entity,
     pub rng: SimRng,
@@ -116,6 +118,8 @@ pub struct Match {
     pub rulings: Rulings,
     /// hisagi.lisp `*hs-trace*` (a defvar: no match resets it): his Bankai tick's per-tick `duel trace` line (the §30 debug scenes).
     pub hs_trace: bool,
+    /// flow.lisp `*konpaku-start*` (a defvar: no match resets it): START-MATCH's Konpaku, `*konpaku-max*` (None) until debug 2101 sets 2.
+    pub konpaku_start: Option<i64>,
     /// hisagi-stills.lisp's defvars (the strip slot and view, the model sheets' shots: no match resets them).
     pub hs_stills: crate::hisagi::stills::Stills,
     /// hisagi-stills.lisp `*hs-cine-k*` (a defvar): the cinematic the last 83965+c picked (83970+b holds it at a beat).
@@ -128,8 +132,6 @@ pub struct Match {
     pub difficulty: crate::components::Difficulty,
     /// `*gate-difficulty*` (debug 81020+i: 0 EASY, 1 NORMAL, 2 HARD): START-CVC's difficulty.
     pub gate_difficulty: crate::components::Difficulty,
-    /// Not a Lisp special: the systems a replay runs as guarded stubs (flow.rs, docs/bevy/M1_NOTES.md §3); empty = off.
-    pub stubs: Vec<String>,
     /// rollout.lisp `*in-rollout*` (WITH-ROLLOUT's binding: only a rollout's scratch match holds T; the live one is never touched by
     /// a rollout, so the binding's undo is free).
     pub in_rollout: bool,
@@ -241,10 +243,10 @@ macro_rules! match_clone {
 }
 
 match_clone!(
-    ents, transform, motion, fighter, gauges, pilot, hazard, ics, hss, p1, p2, rng, time, match_tick, flow, timer, winner, slow_acc, cine,
+    ents, transform, motion, fighter, gauges, pilot, hazard, ics, hss, yss, p1, p2, rng, time, match_tick, flow, timer, winner, slow_acc, cine,
     cine_placed, log_on, log, skip_cines, cine_hold, turbo, cine_placed_e, cine_serial, frame_n, ft, paused, mode, picks, match_seed, cmds, gate,
     gate_results, gate_busy, gate_seed0, gate_seeds, knobs, data, kits, mirror_rim, pending, kikons, soul_breaks, hz_keep, hz_dead, iccs,
-    pacing_log, unported, rulings, hs_trace, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, stubs, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
+    pacing_log, unported, rulings, hs_trace, konpaku_start, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
     view_behind, settings, fq_end, looks, scr, binds, thumb,
 );
 
@@ -273,6 +275,7 @@ impl Match {
             hazard: Store::default(),
             ics: Store::default(),
             hss: Store::default(),
+            yss: Store::default(),
             p1: Entity::NIL,
             p2: Entity::NIL,
             rng: SimRng::default(),
@@ -317,9 +320,9 @@ impl Match {
             unported: None,
             rulings: Rulings::default(),
             hs_trace: false,
+            konpaku_start: None,
             hs_stills: Default::default(),
             hs_cine_k: 0,
-            stubs: Vec::new(),
             mc_plan: [0; 10],
             mc_next: [0; 2],
             difficulty: crate::components::Difficulty::Normal,
@@ -374,6 +377,7 @@ impl Match {
             }
             self.ics.remove(e);
             self.hss.remove(e);
+            self.yss.remove(e);
         }
     }
 

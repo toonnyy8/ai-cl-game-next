@@ -1,8 +1,8 @@
 //! port: duel/lisp/hazards.lisp — every hit that isn't a fighter's melee is one HAZARD entity: spawning (SPAWN-HAZARD, SPAWN-LOOK,
 //! SPAWN-GROUND-LINE: a look-only hazard is still an entity, in B and in H's `haz` count), the per-step move / age
 //! (HAZARD-SYSTEM), the volumes (HAZARD-TOUCHES-P), the hits handed to combat.rs (COLLECT-HAZARD-HITS, HAZARD-CONNECTED) and perfect
-//! Hoho's test (HAZARD-THREAT-P). HAZARD-DRAW is a look (M3). A hazard's `:hook` symbol resolves through the registry (`hz_hook`); one
-//! not ported yet is `unported!` with its name.
+//! Hoho's test (HAZARD-THREAT-P). HAZARD-DRAW is a look (M3). A hazard's `:hook` symbol resolves through the registry (`hz_hook`) when
+//! it spawns; a symbol no registered kit has panics there (the spawners are ported code: tests/kit.rs checks each name).
 use crate::cl::expt2;
 use crate::combat::{HwRef, Pending};
 use crate::components::{Cls, Hazard, HazardKind, HitWin, HzData, MoveId, Sym};
@@ -25,14 +25,9 @@ pub fn hz_hook(name: &str) -> Option<HzRef> {
     crate::kit::REGISTRY.iter().find_map(|r| r.hz_hooks.iter().find(|(n, _)| *n == name)).map(|(_, h)| HzRef(h))
 }
 
-/// HZ's hook, if it has one; one not ported records `unported!(its name)` and gives None (the caller then checks `m.unported`).
-fn hook_of(m: &mut Match, hz: Entity) -> Option<&'static HzHooks> {
-    let h = m.hazard.get(hz)?;
-    let name = h.hook?.0;
-    match h.hz {
-        Some(k) => Some(k.0),
-        None => crate::unported!(m, name, None),
-    }
+/// HZ's hook, if it has one.
+fn hook_of(m: &Match, hz: Entity) -> Option<&'static HzHooks> {
+    m.hazard.get(hz)?.hz.map(|k| k.0)
 }
 
 /// SPAWN-HAZARD's keys. The `Option` ones default from the owner's move now (the Lisp's computed defaults); `x` … `size` are f32 already.
@@ -128,7 +123,7 @@ pub fn spawn_hazard(m: &mut Match, kind: HazardKind, owner: Entity, a: HzArgs) -
             hw: a.hw,
             src: a.src,
             hook: a.hook,
-            hz: a.hook.and_then(|s| hz_hook(s.0)),
+            hz: a.hook.map(|s| hz_hook(s.0).unwrap_or_else(|| panic!("hazard hook {}: in no registered kit", s.0))),
             data: a.data,
             sp,
             sp_mv,
@@ -172,7 +167,7 @@ pub fn hazard_target(m: &Match, hz: &Hazard) -> Option<Entity> {
 /// port: HAZARD-STEP: its hook's :step first (T skips the generic step), the delay, then age / move / expire.
 pub fn hazard_step(m: &mut Match, h: Entity) {
     if m.hazard.get(h).unwrap().hook.is_some() {
-        let Some(k) = hook_of(m, h) else { return }; // (unported)
+        let Some(k) = hook_of(m, h) else { return }; // (a hook is resolved at spawn: always Some here)
         let skip = k.step.is_some_and(|s| s(m, h)); // (a hook without :step: the generic step)
         if skip || m.unported.is_some() || !m.ents.alive(h) {
             return;
@@ -225,7 +220,7 @@ pub fn hazard_touches_p(m: &mut Match, h: Entity, tx: f32, ty: f32, tz: f32, tr:
     if hz.hook.is_none() {
         return false;
     }
-    // (unported, or a hook without :touches: no)
+    // (a hook without :touches: no)
     hook_of(m, h).and_then(|k| k.touches).is_some_and(|t| t(m, h, tx, ty, tz, tr, th))
 }
 

@@ -8,10 +8,10 @@
 #    frames: run.mjs's alignment, the default page runs none since Task 9b's fix round 1;
 #    combat log and hash lines printed); the frozen page prints both after any debug command. At least 300 combat lines and 4 hash
 #    lines must be compared.
-# 2. Review Focus 5: the Rust page started as Kenpachi vs Yamamoto (`?p2=yamamoto`: M4b's; `?p2=hisagi` until M4a Task 7, whose
-#    fight now runs; Hisagi no longer stops anywhere since Task 10) stops with its reason, logged exactly once
-#    (`duel: stopped: unported ...`), with no rendering error; the GPU still finishes frames after the stop (Module._frames_done()
-#    rises between virtual 4 s and 6 s: the page draws on, it does not freeze).
+# 2. Review Focus 5 (M4b Task 8, M4b-R1: nobody refused): the Rust page started as Kenpachi vs Yamamoto (`?p2=yamamoto`; until M4b
+#    Task 6 it stopped there as unported) plays the match: its `duel match seed ... KENPACHI vs YAMAMOTO NORMAL` line, no
+#    `duel: stopped` and no `not ported yet` line, no rendering error, the frames done rising between virtual 8 s and 10 s (the fight
+#    drawn). The frozen page has no URL start, so this row runs the Rust page only.
 # 3. Ruling R28, the keyboard end to end: run.mjs's key steps play a human Kenpachi against a thinking NORMAL Ichigo on both pages for
 #    KEY_SECS virtual seconds; the same lines as row 1 are equal, with at least 5 P1 key-driven lines and 2 hash lines among them (below).
 # 4. Ruling R32: the same at 120 Hz (`--fixed-dt 8.333333`) on a scene whose result depends on the frame rate (below).
@@ -30,7 +30,10 @@
 #    Focus 4: a human Hisagi's play on both pages; no rollout runs here, measured at zero: M4A_NOTES §10.4, Task 12 checks whether
 #    the frozen build ever runs one against a human Hisagi), duel-switch-routes
 #    and duel-shikai-dswitch.
-# The Rust page runs under the startup heap gate 113.3 MB (M4a-R2: 109.3 + 4, Hisagi's meshes; page-smoke's), the frozen page under
+# 14-16. M4b Task 8 (M4B_NOTES §8): Yamamoto's own scripts, unmodified (their shots dropped), on both pages: duel-yama-core and
+#    duel-yama-blaze (his Shikai's NS / AS, heat, 爆炎, the probe lines), duel-yama-bankai and duel-yama-k4-kikon (the Bankai, its marks,
+#    a Kikon cinematic played), duel-yama-s5-kikon and duel-yama-sp30 (the Shikai's Kikon cinematics, SP on the gauge, 87448 / 87449).
+# The Rust page runs under the startup heap gate 116.6 MB (M4b-R2: 112.6 + 4, Yamamoto's meshes; page-smoke's), the frozen page under
 # run.mjs's default 110.
 # ROWS="6 9" runs only those rows (a rerun of a row that timed out under load).
 # The frozen dist must be the frozen browser build (index.wasm sha256 e35032a7..., as tools/port/stills.py and oracle/gen.py check).
@@ -45,7 +48,7 @@ row() { if [ "$2" = 0 ]; then echo "PASS $1"; else echo "FAIL $1 (logs: $tmp)"; 
 clean() { ! grep -qE 'DeviceLost|Caught rendering error|engine fatal:|panicked' "$tmp/$1.log"; }
 # The Rust page runs with `lisp` added to its query: the user's rulings off (DIVERGENCES §1, `Rulings`), the frozen page's play
 run() { local n=$1 dist=$2 heap=() q=${RUN_QUERY:-}; shift 2
-  if [ "$dist" = "$rust" ]; then heap=(--max-heap 113.3); q=${q:+$q&lisp}; q=${q:-?lisp}; fi   # (M4a-R2's gate for the Rust page)
+  if [ "$dist" = "$rust" ]; then heap=(--max-heap 116.6); q=${q:+$q&lisp}; q=${q:-?lisp}; fi   # (M4b-R2's gate for the Rust page)
   RUN_QUERY=$q timeout 1500 node "$root/tools/run.mjs" "$dist" --size "${SIZE:-640x360}" --fixed-dt "${DT:-16.666667}" --timeout 1400 "${heap[@]}" "$@" > "$tmp/$n.log" 2>&1; }
 
 # ROWS="6 8": only those rows (a rerun of a row that timed out under load); all by default
@@ -93,13 +96,14 @@ row "2005 for $secs s: combat log and hash lines equal to the frozen page's" $?
 fi
 
 if want 2; then
-# 2. an unported pick stops the page once, drawn, not frozen
-printf '[{"at":4.0,"eval":"Module._frames_done()"},{"at":6.0,"eval":"Module._frames_done()"}]' > "$tmp/stop.json"
-RUN_QUERY='?p2=yamamoto' run yamamoto "$rust" --script "$tmp/stop.json" --secs 6.5 --shot "$tmp/yamamoto.png"; e=$?
-d4=$(grep '^\[eval\]' "$tmp/yamamoto.log" | sed -n 1p | tr -dc 0-9); d6=$(grep '^\[eval\]' "$tmp/yamamoto.log" | sed -n 2p | tr -dc 0-9)
-echo "  $(grep '^duel: stopped' "$tmp/yamamoto.log" | head -1); frames done at 4 s / 6 s: ${d4:-none} / ${d6:-none}"
-[ $e = 0 ] && clean yamamoto && [ "$(grep -c '^duel: stopped: unported ' "$tmp/yamamoto.log")" = 1 ] && [ "${d6:-0}" -gt "${d4:-0}" ]
-row "?p2=yamamoto: stopped once with its reason, the page draws on" $?
+# 2. a Yamamoto pick from the URL plays: started, not stopped, not refused, drawn
+printf '[{"at":8.0,"eval":"Module._frames_done()"},{"at":10.0,"eval":"Module._frames_done()"}]' > "$tmp/yama.json"
+RUN_QUERY='?p2=yamamoto' run yamamoto "$rust" --script "$tmp/yama.json" --secs 10.5 --shot "$tmp/yamamoto.png"; e=$?
+d8=$(grep '^\[eval\]' "$tmp/yamamoto.log" | sed -n 1p | tr -dc 0-9); d10=$(grep '^\[eval\]' "$tmp/yamamoto.log" | sed -n 2p | tr -dc 0-9)
+echo "  $(grep '^duel match seed' "$tmp/yamamoto.log" | head -1); $(grep -c '^duel: stopped\|not ported yet' "$tmp/yamamoto.log") stop / refusal lines; frames done at 8 s / 10 s: ${d8:-none} / ${d10:-none}"
+[ $e = 0 ] && clean yamamoto && grep -qE '^duel match seed [0-9]+ VS-CPU KENPACHI vs YAMAMOTO NORMAL$' "$tmp/yamamoto.log" \
+  && ! grep -q '^duel: stopped\|not ported yet' "$tmp/yamamoto.log" && [ "${d10:-0}" -gt "${d8:-0}" ]
+row "?p2=yamamoto: Kenpachi vs Yamamoto starts and plays, nothing stopped or refused" $?
 fi
 
 if want 3; then
@@ -308,6 +312,42 @@ pair dswitch "$tmp/duel-shikai-dswitch.json" 17
 [ $? = 0 ] && [ $d = 0 ] && [ "$nh" -ge 2 ]; e2=$?
 [ $e1 = 0 ] && [ $e2 = 0 ]
 row "duel-switch-routes and duel-shikai-dswitch: combat log, hash and probe lines equal to the frozen page's" $?
+fi
+
+# 14-16. Yamamoto's own scripts, unmodified (M4b Task 8, M4B_NOTES §8): the same lines as rows 10-13 equal. Each row's minimum counts
+# are the frozen run's (deterministic under --fixed-dt).
+if want 14; then
+# 14. duel-yama-core (his Shikai's NS1-NS3, J1-J3 > AS3, NS3a > SA and its held Kikon) and duel-yama-blaze (heat from a hit and a
+# Kikon, 87500 / 87540 / 87600's heat, GOKUEN's entry, its Reishi drain at 87710, a free NS1a)
+hscript duel-yama-core; hscript duel-yama-blaze
+pair ycore "$tmp/duel-yama-core.json" 36.5
+[ $? = 0 ] && [ $d = 0 ] && [ "$nc" -ge 95 ] && [ "$nh" -ge 2 ] && [ "$nq" -ge 12 ]; e1=$?
+pair yblaze "$tmp/duel-yama-blaze.json" 22.5
+[ $? = 0 ] && [ $d = 0 ] && [ "$nc" -ge 18 ] && [ "$nh" -ge 1 ] && [ "$nq" -ge 11 ]; e2=$?
+[ $e1 = 0 ] && [ $e2 = 0 ]
+row "duel-yama-core and duel-yama-blaze: his Shikai, heat and 爆炎 equal to the frozen page's" $?
+fi
+if want 15; then
+# 15. duel-yama-bankai (the awakening from the Shikai, the Bankai's NS and AS3, the marks by the pointer, J1-J4 > AS4 held: the Kikon) and
+# duel-yama-k4-kikon (the three Bankai AS Kikons held, each cinematic played; 2101, then the K.O. from 2 Konpaku)
+hscript duel-yama-bankai; hscript duel-yama-k4-kikon
+pair ybankai "$tmp/duel-yama-bankai.json" 28
+[ $? = 0 ] && [ $d = 0 ] && [ "$nc" -ge 72 ] && [ "$nh" -ge 1 ] && [ "$nq" -ge 20 ]; e1=$?
+pair yk4 "$tmp/duel-yama-k4-kikon.json" 57.5
+[ $? = 0 ] && [ $d = 0 ] && [ "$nc" -ge 88 ] && [ "$nh" -ge 6 ] && [ "$nq" -ge 32 ]; e2=$?
+[ $e1 = 0 ] && [ $e2 = 0 ]
+row "duel-yama-bankai and duel-yama-k4-kikon: the Bankai and its Kikon cinematics played, equal to the frozen page's" $?
+fi
+if want 16; then
+# 16. duel-yama-s5-kikon (the Shikai's three Kikon cinematics held and played, 爆炎's, the soul break at 87801) and duel-yama-sp30 (NS2's
+# hit and whiff, the ring, the Bankai's south NS: the bind, the topples, the shatter; 87448 / 87449's consing lines)
+hscript duel-yama-s5-kikon; hscript duel-yama-sp30
+pair ys5 "$tmp/duel-yama-s5-kikon.json" 81.5
+[ $? = 0 ] && [ $d = 0 ] && [ "$nc" -ge 134 ] && [ "$nh" -ge 10 ] && [ "$nq" -ge 38 ]; e1=$?
+pair ysp30 "$tmp/duel-yama-sp30.json" 37.5
+[ $? = 0 ] && [ $d = 0 ] && [ "$nc" -ge 82 ] && [ "$nh" -ge 2 ] && [ "$nq" -ge 28 ]; e2=$?
+[ $e1 = 0 ] && [ $e2 = 0 ]
+row "duel-yama-s5-kikon and duel-yama-sp30: the Shikai's Kikon cinematics and SP on the gauge, equal to the frozen page's" $?
 fi
 
 [ $fails = 0 ] && echo "page-log-check: all rows pass ($tmp)" || echo "page-log-check: $fails row(s) failed ($tmp)"

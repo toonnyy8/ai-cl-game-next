@@ -314,11 +314,11 @@ pub fn strat_event_call(m: &mut Match, s: &mut Search, f: StyleFn, e: Entity, b:
 }
 
 /// The :FN clause of CORE-BRAIN-STEP: the active strategy's own tactics (its style), through the event arm's state when EV. T when
-/// it decided; a style not ported yet stops the replay (`style <NAME>`).
+/// it decided.
 pub fn strat_fn_step(m: &mut Match, s: &mut Search, e: Entity, b: &mut Brain, snap: Snap, d: f32, ev: bool) -> bool {
     let Some(fid) = b.now.as_ref().and_then(|n| fn_of(n.st)) else { return false };
-    if ev && let Some(f) = style::resolve(fid.name()) {
-        return strat_event_call(m, s, f, e, b, snap, d);
+    if ev {
+        return strat_event_call(m, s, fid.f(), e, b, snap, d);
     }
     style::run(m, s, fid, e, b, snap, d)
 }

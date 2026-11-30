@@ -276,6 +276,41 @@ impl Enc for HzData {
                 }
                 s.push(')');
             }
+            HzData::Ya(y) => y.enc(d, s),
+        }
+    }
+}
+
+/// A plist written as the B line's list `(:K,v,…)`.
+fn plist(d: &Data, s: &mut String, kv: &[(&str, &dyn Enc)]) {
+    s.push('(');
+    for (i, (k, v)) in kv.iter().enumerate() {
+        if i > 0 {
+            s.push(',');
+        }
+        s.push_str(k);
+        s.push(',');
+        v.enc(d, s);
+    }
+    s.push(')');
+}
+
+impl Enc for YaData {
+    fn enc(&self, d: &Data, s: &mut String) {
+        match self {
+            YaData::Fire { hot, x, heat, mark, garb, fall: None } => {
+                plist(d, s, &[(":HOT", hot), (":X", x), (":HEAT", heat), (":MARK", mark), (":GARB", garb)])
+            }
+            YaData::Fire { hot, x, heat, mark, garb, fall: Some((lv, tg)) } => plist(
+                d,
+                s,
+                &[(":HOT", hot), (":X", x), (":HEAT", heat), (":MARK", mark), (":GARB", garb), (":LEVEL", lv), (":TOWER-GARB", tg)],
+            ),
+            YaData::Wave { hot, x, heat, track, mark } => {
+                plist(d, s, &[(":HOT", hot), (":X", x), (":HEAT", heat), (":TRACK", track), (":MARK", mark)])
+            }
+            YaData::Tower { level, garb, h } => plist(d, s, &[(":LEVEL", level), (":GARB", garb), (":H", h)]),
+            YaData::Heap { level, garb } => plist(d, s, &[(":LEVEL", level), (":GARB", garb)]),
         }
     }
 }
@@ -346,8 +381,11 @@ fn side_fields(m: &Match, e: Entity, s: &mut String) {
     } else {
         absent(s, 28);
     }
-    // ponytail: Yamamoto's YSS (9 slots) is M4b's: always absent here.
-    absent(s, 9);
+    // Yamamoto's YSS: present once his code attached it (YS); no :hash hook attaches it each step, so his fighter may lack it
+    match m.yss.get(e) {
+        Some(y) => fields!(d, s, y; seg_t, paid, x, back, gain_t, burn_t, marks, as4, garb),
+        None => absent(s, 9),
+    }
 }
 
 /// The B line now (`B …`, the full text; the recorder's `B =` shorthand is the reader's business).

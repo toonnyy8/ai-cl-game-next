@@ -321,32 +321,6 @@ pub fn sim_systems(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput) {
     crate::core_sim::core_xch_step(m);
 }
 
-// ---------------------------------------------------------------- the replay's stubbed mode (docs/bevy/M1_NOTES.md §3)
-// Not a port: `Match.stubs` (empty unless a tool sets it) lets a replay run past the forms' :tick hooks while the kit tasks have not
-// ported them. Each stub does nothing only while the real hook provably writes nothing outside the fields the replay masks and logs
-// nothing; else it is `unported!` with its name. Delete with those ports.
-
-fn stubbed(m: &Match, name: &str) -> bool {
-    m.stubs.iter().any(|s| s == name)
-}
-
-/// A form's :tick hook H (GAUGE-SYSTEM, every step) the run may skip: stubbed by its name and provably writing nothing unmasked and
-/// logging nothing now. YAMA-TICK (M4b): nothing in the Shikai with the heat below the top (YA-FORM-NEXT is NIL; 爆炎 comes only
-/// through his hooks).
-pub(crate) fn stub_tick(m: &Match, e: Entity, h: &str) -> bool {
-    if !stubbed(m, h) {
-        return false;
-    }
-    let f = m.fighter.get(e).unwrap();
-    match h {
-        "YAMA-TICK" => {
-            let max = crate::fighter::kit_of(m, e).meter.max.unwrap_or(0) as f32; // (*ya-heat-max* 100.0 = his Shikai meter's :max)
-            f.form == crate::components::Form::Base && m.gauges.get(e).unwrap().meter < max
-        }
-        _ => false,
-    }
-}
-
 fn side_of(m: &Match, e: Entity) -> usize {
     m.fighter.get(e).map_or(0, |f| f.side as usize)
 }
@@ -438,8 +412,7 @@ pub fn start_match(m: &mut Match, s: &mut Search) {
     spawn_pair(m, m.mode == Mode::CpuCpu, m.mode != Mode::VsPlayer);
     crate::cpu::start_match_cpu(m, s);
     for e in [m.p1, m.p2] {
-        // (*konpaku-start*: *konpaku-max* unless debug 2101, not ported)
-        m.gauges.get_mut(e).unwrap().konpaku = m.knobs.konpaku_max;
+        m.gauges.get_mut(e).unwrap().konpaku = m.konpaku_start.unwrap_or(m.knobs.konpaku_max); // (*konpaku-start*: debug 2101)
         m.fighter.get_mut(e).unwrap().state = State::Intro;
     }
     if m.mode == Mode::Practice {

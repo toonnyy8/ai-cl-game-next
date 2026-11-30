@@ -74,6 +74,8 @@ pub enum Event {
     Awaken { e: Entity },
     Form { e: Entity, form: crate::components::Form },
     Evolution { e: Entity },
+    /// `(:hellfire e)`: 爆炎's entry (YAMA-BLAZE-IN!).
+    Hellfire { e: Entity },
     /// `(:sfx key e)`: KEY the sound's keyword name (lower case, no colon, as the data names keywords).
     Sfx { key: &'static str, e: Entity },
     /// `(:ground-scar x z yaw ds r)`: DS the first N of `ds` (the Lisp's list: at most six in the data).
@@ -120,7 +122,9 @@ pub enum LookEvent {
     /// command or a system (HIT-SYSTEM's SETTLE-SOULS, an awakening, TIME-UP, a K.O.'s MATCH-OVER) where no sink is reachable, so the
     /// sink runs them at this place in the queue (`CineLook::forms` of the same code); every later frame runs them inline (CINE-STEP,
     /// CINE-DRAW: ruling R9).
-    CineAt { name: CineName, cf: i64, a: Entity, v: Entity },
+    /// AT: the two actors' places (x y z yaw) when START-CINE ran its frame 0: the Lisp runs the AT forms inside START-CINE, before
+    /// the step's later sim forms (an arena-edge clamp may still move an actor by a float), so the look forms read these.
+    CineAt { name: CineName, cf: i64, a: Entity, v: Entity, at: [[f32; 4]; 2] },
     /// `*cine-actor-hook*` (CINE-ACTOR-STEP): E's clip advances +STEP+ x `*cine-time-scale*`.
     CineActorStep { e: Entity },
     /// END-CINE's looks (`*cine-cam*` NIL, the grade reset).
@@ -231,7 +235,8 @@ pub trait CineLook {
 }
 
 /// What reads the looks: called by `flow::sim_step` at FEEDBACK-SYSTEM's place, once per sim step. It drains `m.looks` and reads the
-/// state; it writes nothing else of the match. It is also the step's `CineLook` (CINE-STEP's inline forms).
+/// state; it writes nothing else of the match (but for frame 0's actors' places, put in for the AT-0 forms and back bit for bit:
+/// `LookEvent::CineAt`). It is also the step's `CineLook` (CINE-STEP's inline forms).
 pub trait LookSink: CineLook {
     fn step(&mut self, m: &mut Match);
     /// The frame's start, inside `flow::frame` after its debug commands and before FLOW-UPDATE and the steps (main.lisp GAME-FRAME's

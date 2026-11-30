@@ -3,7 +3,7 @@
 //! CPU). Every chance is rolled once per event from the sim stream (`m.rng`, SIM-RND01), in the Lisp's order.
 //!
 //! The MCTS neutral's search and its full-sim rollouts are cpu/mcts.rs and cpu/mcts_lite.rs. The matchup styles are ken_ki.rs /
-//! ichigo_ki.rs and hisagi_*.rs (`style::resolve`). The strategies and their glue are strategy.rs / glue.rs. `*in-rollout*` is
+//! ichigo_ki.rs and hisagi_*.rs (`style::STYLES`). The strategies and their glue are strategy.rs / glue.rs. `*in-rollout*` is
 //! `Match.in_rollout` (set only on a rollout's own match), the rollout's `*cai-styles*` binding `Match.styles_off`.
 use super::fuzzy::{fz_chance, Feats, FzRules, Kind};
 use super::perceive::{ai_dash, ai_event_rolls, ai_press, ai_press_write, ai_strafe, ai_walk, brain_snap_ago, snap_dist, snap_near_p, Snap};

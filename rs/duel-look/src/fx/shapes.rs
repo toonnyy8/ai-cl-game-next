@@ -57,6 +57,22 @@ pub fn drawing_no(clock: f32, per_second: f32) -> f32 {
 pub fn flow_ph(clock: f32) -> f32 {
     f_mod(12.0 * clock, 62.831852)
 }
+/// port: engine/lisp/fx-shapes.lisp FLOW-PH with its PER-SECOND rate (radians a second, wrapped to 20 pi).
+pub fn flow_ph_at(clock: f32, per_second: f32) -> f32 {
+    f_mod(per_second * clock, 62.831852)
+}
+/// port: engine/lisp/fx-shapes.lisp %AWAY-FROM-EYE — P moved D m along the view ray (away from the eye; negative D toward it).
+pub fn away_from_eye(cam: &Camera, p: [f32; 3], d: f32) -> [f32; 3] {
+    let e = cam.eye;
+    let (dx, dy, dz) = (p[0] - e[0], p[1] - e[1], p[2] - e[2]);
+    let l = f_max(1e-3, f_hypot3(dx, dy, dz));
+    [p[0] + d * (dx / l), p[1] + d * (dy / l), p[2] + d * (dz / l)]
+}
+/// port: engine/lisp/fx-shapes.lisp %NEAR-CAM — 0 with the eye within NEAR m of (X Z) on the ground plane, rising to 1 at FAR.
+pub fn near_cam(cam: &Camera, x: f32, z: f32, near: f32, far: f32) -> f32 {
+    let e = cam.eye;
+    f_clamp((f_hypot(x - e[0], z - e[2]) - near) / (far - near), 0.0, 1.0)
+}
 /// port: engine/lisp/fx-shapes.lisp FLOW01 at its default 6 keys a second.
 pub fn flow01(clock: f32, i: f32, seed: f32) -> f32 {
     let tt = f_mod(6.0 * clock, 64.0);

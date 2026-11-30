@@ -182,12 +182,12 @@ fn p1_alive(m: &Match) -> bool {
     m.ents.alive(m.p1) && m.fighter.get(m.p1).is_some()
 }
 
-/// port: PERFECT-UP-P — would a Hoho by P1 (in state ST) started now be PERFECT?
-fn perfect_up_p(m: &mut Match, st: Option<State>) -> bool {
+/// port: PERFECT-UP-P — would a Hoho by E (in state ST) started now be PERFECT? (The deck asks for P1, PERFECT HINT for each human.)
+pub(crate) fn perfect_up_p(m: &mut Match, e: duel_sim::ecs::Entity, st: Option<State>) -> bool {
     matches!(st, Some(State::Idle | State::Guard | State::Run))
         && duel_sim::flow::battle_p(m)
-        && duel_sim::fighter::hoho_ready_p(m, m.p1)
-        && duel_sim::combat::perfect_now_p(m, m.p1)
+        && duel_sim::fighter::hoho_ready_p(m, e)
+        && duel_sim::combat::perfect_now_p(m, e)
 }
 
 /// port: RV-READY-P — 爆 (chip 7) is the awakening's hold now (the awakening ready: AWAKEN-HOLD-READY-P).
@@ -208,7 +208,8 @@ pub fn frame(tr: &mut Touch, m: &mut Match, n: usize) {
     tr.rest_up_ok = matches!(st, Some(State::Idle | State::Guard));
     let branch = st == Some(State::Move)
         && m.fighter.get(m.p1).and_then(|f| f.mv).is_some_and(|id| duel_sim::fighter::mv(m, id).flags.iter().any(|x| x == "step-branch"));
-    let perfect = perfect_up_p(m, st);
+    let p1 = m.p1;
+    let perfect = perfect_up_p(m, p1, st);
     tr.up_hoho = st.is_some_and(|s| duel_sim::control::up_flick_hoho_p(s, branch, perfect));
     tr.press_tap = st == Some(State::Move);
     if m.settings.one_hand {

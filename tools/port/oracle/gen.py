@@ -5,12 +5,12 @@
                                                      (NAMEs: record and replay only those, in traces/.new/; each whose replay passed
                                                      moves into traces/ and its entry is merged into INDEX.json by name (a failed one
                                                      stays in .new, the pinned file and entry kept); a cvctag-* among them rewrites its
-                                                     own lines of cvc-tag.txt / cvc-tag-h.txt, the rest of the file kept. --a-only
+                                                     own lines of cvc-tag.txt / -h / -y, the rest of the file kept. --a-only
                                                      (M4a-R5): a trace is accepted only if, its A lines and "# A fields:" line removed,
                                                      its sha1 is the pinned one)
                                                      record every trace (record.lisp on the recorder's image, build-rec.lisp), check
                                                      each against a plain run of the stock image (non-perturbation), write
-                                                     build/oracle/INDEX.json, cvc-tag.txt and cvc-tag-h.txt, then replay three (one per
+                                                     build/oracle/INDEX.json and the three cvc-tag files, then replay three (one per
                                                      kind)
   python3 tools/port/oracle/gen.py replay [--live] [NAME ...]
                                                      replay.lisp on the stock image (default: every trace in INDEX.json); --live: the
@@ -34,9 +34,9 @@
 
 The set: seeded CPU vs CPU for every ordered pairing of Yamamoto (0), Kenpachi (1), Ichigo (3), Hisagi (7), seeds 1-3 (the pairing gate's
 match: debug 30000+s-1, 31101, 200000+100 c1+10 c2), plus seed 1 at another difficulty (DIF_ROWS: KI at HARD and EASY, since M4a the
-five Hisagi pairings at HARD and HK at EASY; cvc-<pair>-s1-<dif>: debug 81022 / 81020 first, the gates' difficulty); G2's --cvc II / IK /
+five Hisagi pairings at HARD and HK at EASY, since M4b Yamamoto's seven at HARD and YK at EASY; cvc-<pair>-s1-<dif>: debug 81022 / 81020 first, the gates' difficulty); G2's --cvc II / IK /
 KK (seed 7, debug 2102 + 3007 / 4007 / 5007), whose hash and RESULTS lines are cvc-tag.txt (tests/style-cvc-ref.txt's format, checked
-equal to it), and since M4a Hisagi's (TAG_H: debug 2102 then 2000+s), whose lines are cvc-tag-h.txt; every combo trial file of tools/simgate/trial.lisp
+equal to it), and since M4a Hisagi's (TAG_H: debug 2102 then 2000+s), whose lines are cvc-tag-h.txt, and since M4b Yamamoto's (TAG_Y), cvc-tag-y.txt; every combo trial file of tools/simgate/trial.lisp
 (tests/trials, the research trial files of the live fighters, tests/sp-costs-check.py's scenes), one trace per file (one match carries
 its trials); the scripted outcome traces, trial files in tools/port/oracle/scenarios/ (scr-<file name>); the vs-human traces (M2 Task 1),
 scenarios/vs-*.lisp (record.lisp's vs driver; the name is the file's), whose non-perturbation run is the same driver on the recorder's
@@ -58,8 +58,13 @@ TAG = {'ii': 3007, 'ik': 4007, 'kk': 5007}
 # HI / IH / HH the lowest s < 100 that draws each (scanned in the frozen image, M4A_NOTES §1). Their lines go to cvc-tag-h.txt
 # (cvc-tag.txt stays equal to tests/style-cvc-ref.txt).
 TAG_H = {'kh': 2012, 'hk': 2041, 'hi': 2018, 'ih': 2002, 'hh': 2004}
+# Yamamoto's (M4b-R4): the same start; YK the looks gate's LOOKS_SEEDS 28, the others the lowest s < 100 that draws each (the same scan,
+# M4B_NOTES §1). Their lines go to cvc-tag-y.txt.
+TAG_Y = {'yk': 2028, 'ky': 2047, 'yi': 2001, 'iy': 2025, 'yh': 2016, 'hy': 2003, 'yy': 2011}
 DIF_ROWS = (('k', 'i', 'hard'), ('k', 'i', 'easy'),   # cvc-<pair>-s1-<dif>: the pairing gate's seed 1 at another difficulty (debug 81020+i)
-            ('h', 'k', 'hard'), ('k', 'h', 'hard'), ('h', 'i', 'hard'), ('i', 'h', 'hard'), ('h', 'h', 'hard'), ('h', 'k', 'easy'))
+            ('h', 'k', 'hard'), ('k', 'h', 'hard'), ('h', 'i', 'hard'), ('i', 'h', 'hard'), ('h', 'h', 'hard'), ('h', 'k', 'easy'),
+            ('y', 'k', 'hard'), ('k', 'y', 'hard'), ('y', 'i', 'hard'), ('i', 'y', 'hard'), ('y', 'h', 'hard'), ('h', 'y', 'hard'),
+            ('y', 'y', 'hard'), ('y', 'k', 'easy'))   # (M4b: Yamamoto's seven HARD rows and YK at EASY)
 RESEARCH_TRIALS = {'ki-ai-kenpachi': 'docs/research/ki-ai/kenpachi/trials.lisp', 'ki-ai-ichigo': 'docs/research/ki-ai/ichigo/trials.lisp',
                    'sp-kits-kenpachi': 'docs/research/strategy-drsi/sp/kits/kenpachi/trials.lisp',
                    'sp-kits-ichigo': 'docs/research/strategy-drsi/sp/kits/ichigo/trials.lisp',
@@ -125,7 +130,7 @@ def jobs():
     for p, c in TAG.items():
         out.append({'name': f'cvctag-{p}', 'kind': 'cvc-tag', 'pair': [FIGHTERS[p[0]][1], FIGHTERS[p[1]][1]], 'seed': 7,
                     'start': ['cmds', 2102, c]})
-    for p, c in TAG_H.items():
+    for p, c in (TAG_H | TAG_Y).items():
         out.append({'name': f'cvctag-{p}', 'kind': 'cvc-tag', 'pair': [FIGHTERS[p[0]][1], FIGHTERS[p[1]][1]], 'seed': c - 2000,
                     'start': ['cmds', 2102, c]})
     files = {f'trial-{os.path.splitext(os.path.basename(p))[0]}': p for p in sorted(glob.glob('tests/trials/*.lisp', root_dir=ROOT))}
@@ -202,14 +207,16 @@ def replay(names, live=False, into=TRACES):
     return bad
 
 
-TAG_FILES = (('cvc-tag.txt', TAG), ('cvc-tag-h.txt', TAG_H))
+TAG_FILES = (('cvc-tag.txt', TAG), ('cvc-tag-h.txt', TAG_H), ('cvc-tag-y.txt', TAG_Y))
 
 
 def tag_head(fname, head, freeze, same):
     """A cvc-tag file's header line."""
     what = ("G2's three CPU matches, seed 7 II / IK / KK (debug 2102 + 3007 / 4007 / 5007), their RESULTS and 600-tick hash lines in "
             "tests/style-cvc-ref.txt's format (M2's reference; equal to that file at the tag)." if fname == 'cvc-tag.txt' else
-            "Hisagi's G2-style CPU matches (M4a-R6): debug 2102 then 2000+s (" + ', '.join(f'{p.upper()} {c}' for p, c in TAG_H.items())
+            f"{'Hisagi' if fname == 'cvc-tag-h.txt' else 'Yamamoto'}'s G2-style CPU matches "
+            f"({'M4a-R6' if fname == 'cvc-tag-h.txt' else 'M4b-R4'}): debug 2102 then 2000+s ("
+            + ', '.join(f'{p.upper()} {c}' for p, c in dict(TAG_FILES)[fname].items())
             + "), their RESULTS and 600-tick hash lines in cvc-tag.txt's format.")
     return (f'# {fname} (tools/port/oracle/gen.py, {datetime.date.today()}, at {head}; lisp-freeze {freeze}, sources equal to the tag: '
             f'{same}; the native image): {what}')
@@ -267,6 +274,8 @@ def sim(names=()):
         index['traces'] = [new.pop(t['name'], t) for t in index['traces']] + list(new.values())
         if tags.keys() & TAG_H.keys():
             index['cvc_tag_h'] = 'cvc-tag-h.txt'
+        if tags.keys() & TAG_Y.keys():
+            index['cvc_tag_y'] = 'cvc-tag-y.txt'
         with open(path, 'w') as f:
             json.dump(index, f, indent=1)
         head = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], cwd=ROOT, capture_output=True, text=True).stdout.strip()
@@ -299,10 +308,10 @@ def sim(names=()):
         ref = [l.rstrip('\n') for l in f if not l.startswith('#')]
     ok = tag_lines['cvc-tag.txt'] == ref
     print(f'[oracle] cvc-tag.txt: {len(tag_lines["cvc-tag.txt"])} lines, {"equal to" if ok else "DIFFERENT from"} tests/style-cvc-ref.txt\'s; '
-          f'cvc-tag-h.txt: {len(tag_lines["cvc-tag-h.txt"])} lines', flush=True)
+          f'cvc-tag-h.txt: {len(tag_lines["cvc-tag-h.txt"])} lines; cvc-tag-y.txt: {len(tag_lines["cvc-tag-y.txt"])} lines', flush=True)
     index = {'generated': str(datetime.date.today()), 'commit': head, 'lisp_freeze': freeze, 'sources_equal_tag': same, 'format': 'tools/port/oracle/trace.lisp (header)',
              'image': 'build/simgate/duel.fas (replay); build/oracle/rec/duel.fas (record: the same unit plus *oracle-brain-hook*)',
-             'cvc_tag': 'cvc-tag.txt', 'cvc_tag_h': 'cvc-tag-h.txt', 'traces': done, 'excluded': EXCLUDED,
+             'cvc_tag': 'cvc-tag.txt', 'cvc_tag_h': 'cvc-tag-h.txt', 'cvc_tag_y': 'cvc-tag-y.txt', 'traces': done, 'excluded': EXCLUDED,
              'deferred': 'tests/scripts/*.json (browser scripts): M1 brings the scripted-input path on the native image'}
     with open(os.path.join(OUT, 'INDEX.json'), 'w') as f:
         json.dump(index, f, indent=1)
