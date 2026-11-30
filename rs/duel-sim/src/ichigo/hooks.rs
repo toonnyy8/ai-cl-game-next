@@ -297,13 +297,13 @@ fn parry_from_blockstun(m: &mut Match, e: Entity) {
 
 /// port: PARRY-WATCH: the parry frame kept for the practice judge (ICHIGO-STRUCK); the window's white rim saves the model's rim (a look
 /// value, in ICS: NIL but for a mirror's P2).
-fn parry_watch(m: &mut Match, e: Entity) {
+pub(crate) fn parry_watch(m: &mut Match, e: Entity) {
     let f = fighter(m, e);
     let mvd = crate::fighter::current_move(f).map(|id| mv(m, id));
     let inw = mvd.is_some_and(|x| x.flags.iter().any(|f| f == "parry")) && f.phase == Some(Phase::Main);
     let sf = f.sf;
     m.ics.get_mut(e).unwrap().parry_sf = if inw { sf } else { -1 };
-    let win = mvd.and_then(|x| x.params.window).map(|[a, b]| (a as i64, b as i64));
+    let win = mvd.and_then(|x| crate::fighter::move_window(m, x));
     let st = m.ics.get(e).unwrap();
     if inw && crate::rules::parry_frame_p(&m.knobs, sf, win) {
         if !st.rim_saved {
@@ -315,8 +315,8 @@ fn parry_watch(m: &mut Match, e: Entity) {
             (st.rim_saved, st.rim) = (true, rim); // (the sink keeps the model's rim itself: `LookEvent::Rim`)
         }
         // look: (setf (model-rim m) (parry-rim (- 1.0 (/ (- sf (first w)) (float (max 1 (- (second w) (first w)))))))) (the rim saved first)
-        let [w0, w1] = mvd.and_then(|x| x.params.window).expect("a parry's :window");
-        let k = 1.0 - (sf - w0 as i64) as f32 / 1.max(w1 as i64 - w0 as i64) as f32;
+        let (w0, w1) = win.expect("a parry's :window"); // (the window the test took: a debug 74500+k write included)
+        let k = 1.0 - (sf - w0) as f32 / 1.max(w1 - w0) as f32;
         let level = ((8.0 * k).floor() as i64).clamp(0, 7) as u8;
         m.look(crate::look::LookEvent::Rim { e, parry: Some(level) });
     } else if st.rim_saved {

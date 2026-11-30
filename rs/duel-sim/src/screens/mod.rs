@@ -344,7 +344,7 @@ pub fn set_cam_behind(m: &mut Match, on: bool) {
 }
 
 /// port: TOGGLE-CAM — the CAMERA option flips (saved as the setting).
-pub(super) fn toggle_cam(m: &mut Match, s: &mut Search) {
+pub(crate) fn toggle_cam(m: &mut Match, s: &mut Search) {
     let pos = m.data.tuning["*SETTINGS*"].as_array().unwrap().iter().position(|r| r[0] == "camera").expect("CAMERA");
     let to = if m.settings.cam_behind() { 1 } else { 0 };
     set_setting(m, s, pos, to);

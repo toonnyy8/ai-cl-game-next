@@ -213,6 +213,13 @@ pub fn id_of(m: &Match, x: &Move) -> MoveId {
     assert!(ms.as_ptr_range().contains(&p), "a move of the data");
     MoveId(((p as usize - ms.as_ptr() as usize) / std::mem::size_of::<Move>()) as u16)
 }
+/// MVD's `:window` param: its data's, or the window a debug command wrote into it (`Match.window_override`).
+pub fn move_window(m: &Match, mvd: &Move) -> Option<(i64, i64)> {
+    match m.window_override {
+        Some((id, w)) if id == id_of(m, mvd) => Some(w),
+        _ => mvd.params.window.map(|[a, b]| (a as i64, b as i64)),
+    }
+}
 /// port: CURRENT-MOVE: F's move while his state is :move.
 pub fn current_move(f: &Fighter) -> Option<MoveId> {
     if f.state == State::Move { f.mv } else { None }

@@ -5,6 +5,7 @@
 //! functions and ICHIGO-AB-GATE are not here.
 pub mod cine;
 pub mod clones;
+pub mod debug;
 pub mod hooks;
 
 use crate::cine::CineName;

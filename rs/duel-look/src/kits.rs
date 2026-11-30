@@ -408,6 +408,7 @@ pub(crate) fn probe(sc: &mut Scene, m: &Match, who: Character, code: i64) {
     match who {
         Character::Hisagi => hisagi::probe::probe(sc, m, code),
         Character::Yamamoto => yama::probe::probe(sc, m, code),
+        Character::Kenpachi | Character::Ichigo => {} // (their debug commands' look halves, queued since M5 Task 4: M5 Task 5)
         _ => unreachable!("no kit probe of {who:?}"),
     }
 }

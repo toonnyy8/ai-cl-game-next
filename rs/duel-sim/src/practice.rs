@@ -626,6 +626,7 @@ pub fn debug_scene(m: &mut Match, s: &mut Search, c: i64) {
     if c <= 2808 {
         let cs = [Character::Kenpachi, Character::Ichigo, Character::Hisagi];
         (m.picks, m.mode, m.match_seed) = ([cs[((c - 2800) / 3) as usize], cs[((c - 2800) % 3) as usize]], Mode::Practice, 1);
+        m.probe.set(None); // (*probe* nil)
         m.practice.update(|o| o.dummy = Dummy::GuardAll);
         let skip = std::mem::replace(&mut m.skip_cines, true); // (let ((*skip-cines* t)) …)
         crate::flow::start_match(m, s);
