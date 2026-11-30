@@ -79,13 +79,14 @@ fn cine_draw_per_rendered_frame() {
 
 /// Review Focus 5: a path the port has not got stops the page with its reason, logged once by the page and drawn on it; the frames
 /// after it return false at once (the page keeps drawing the stopped frame: no panic, no silent freeze). Since M4b Task 8 every
-/// fighter plays, so the path is PRACTICE's (M5): debug 83811 (HS-J1-CANCEL-SCENE, a PRACTICE scene), reachable from the page by
-/// `Module._debug_cmd`. (Until M4b Task 6 it was a Kenpachi vs Yamamoto start, `?p2=yamamoto`; page-log-check row 2 now plays that.)
+/// fighter plays, so the path is a debug command still unported: 81030 (the masher's seat, M5 Task 3; PRACTICE's 83811 played until
+/// M5 Task 2 ported it), reachable from the page by `Module._debug_cmd`. (Until M4b Task 6 it was a Kenpachi vs Yamamoto start,
+/// `?p2=yamamoto`; page-log-check row 2 now plays that.) M5 Task 9 deletes this test with `unported!`.
 #[test]
 fn unported_surfaces_on_page() {
     let mut g = Game::new(data(), inputs());
     let mut out = FrameOut::default();
-    g.queue_cmd(83811);
+    g.queue_cmd(81030);
     let mut stop = None;
     for f in 1..=3600 {
         if !g.frame(&mut out, flow::raw_dt(f)) {
@@ -93,7 +94,7 @@ fn unported_surfaces_on_page() {
             break;
         }
     }
-    let why = g.stopped.unwrap_or_else(|| panic!("debug 83811 never stopped"));
+    let why = g.stopped.unwrap_or_else(|| panic!("debug 81030 never stopped"));
     println!("stopped at frame {stop:?}: unported {why}");
     let ui = out.ui.clone();
     assert!(!ui.is_empty(), "the reason drawn into the canvas stream");

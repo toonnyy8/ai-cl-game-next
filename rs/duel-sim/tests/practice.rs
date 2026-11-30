@@ -1,0 +1,447 @@
+//! M5 Task 2: PRACTICE's sim. tests/duel-rules/practice.lisp (18 checks) and tests/duel-control-test.lisp 267-343 (41: the dummy's
+//! guard, COUNTER, GUARD ALL's cancel, WAVE-ARRIVAL, the HP / KONPAKU rows), ported check for check (each names its Lisp line); then
+//! the options under a rollout (ruling M5-R3), a K.O. and RESET POSITION, and the 0 B / step rule with the dummy on.
+use duel_data::Data;
+use duel_sim::cl::Num;
+use duel_sim::components::{Burst, Character, Cls, Difficulty, Flow, Form, Gauges, State};
+use duel_sim::control::{dummy_cancel_press, dummy_counter_now_p, dummy_guard_left, konpaku_step, practice_reishi, wave_arrival, Press, Start};
+use duel_sim::cpu::{Brain, Search};
+use duel_sim::flow::{self, NoInput};
+use duel_sim::knobs::Knobs;
+use duel_sim::look::{LookEvent, NoLook};
+use duel_sim::math::{fwd_x, fwd_z};
+use duel_sim::practice::{self, practice_fs_value, practice_refill, Dummy, PMsg, PracticeOpts, Refill};
+use duel_sim::screens::Msg;
+use duel_sim::state::Match;
+
+fn data() -> &'static Data {
+    static D: std::sync::OnceLock<Data> = std::sync::OnceLock::new();
+    D.get_or_init(Data::embedded)
+}
+fn knobs() -> Knobs {
+    Knobs::from(data()).expect("knobs")
+}
+
+// ---------------------------------------------------------------- tests/duel-rules/practice.lisp
+
+/// PR-G: Reishi 500 of 1300, Konpaku 3, flash-step 40, guard 20 (guardless), awakening 10, SUBLIMATION 5, DRIVE 7.
+fn pr_g(k: &Knobs, burst: Option<Burst>, awakened: bool) -> Gauges {
+    let mut g = Gauges::new(k);
+    (g.reishi, g.reishi_max, g.konpaku, g.fs, g.gg, g.guardless) = (Num::I(500), 1300, 3, 40.0, 20.0, true);
+    (g.awaken, g.sub, g.drive, g.burst, g.awakened) = (10.0, 5.0, 7.0, burst, awakened);
+    g
+}
+fn refill(k: &Knobs, o: &PracticeOpts, side: usize, g: &Gauges, st: State) -> Refill {
+    practice_refill(k, o, side, g, st)
+}
+fn r2(reishi: Option<i64>, konpaku: Option<i64>) -> Refill {
+    Refill { reishi, konpaku, ..Refill::default() }
+}
+
+#[test]
+fn practice_lisp_refill() {
+    let k = &knobs();
+    let g = pr_g(k, None, false);
+    let kn = k.konpaku_max;
+    // 14-16: the defaults
+    let o = PracticeOpts::new(k);
+    assert_eq!(refill(k, &o, 1, &g, State::Idle), r2(Some(1300), Some(kn)));
+    assert_eq!(kn, 9);
+    assert_eq!(refill(k, &o, 0, &g, State::Idle), Refill::default());
+    assert_eq!(practice_fs_value(k, &o), None);
+    // 20: HP REFILL waits out every hit / block reaction; 21: a move refills; 23: OFF never refills
+    for st in [State::Stun, State::Air, State::Down, State::Wakeup, State::GuardHit] {
+        assert_eq!(refill(k, &o, 1, &g, st), r2(None, Some(9)), "{st}");
+    }
+    assert_eq!(refill(k, &o, 1, &g, State::Move).reishi, Some(1300));
+    let mut off = o;
+    off.refill = false;
+    assert_eq!(refill(k, &off, 1, &g, State::Idle), r2(None, Some(9)));
+    // 27-28: the rows (DUMMY HP 50 % of 1300, DUMMY KONPAKU 4, P1 HP 25 % with INFINITE)
+    let mut o2 = o;
+    (o2.rows[2], o2.rows[3], o2.rows[0], o2.inf) = (50, 4, 25, true);
+    let r = refill(k, &o2, 1, &g, State::Idle);
+    assert_eq!((r.reishi, r.konpaku), (Some(650), Some(4)));
+    let r = refill(k, &o2, 0, &g, State::Idle);
+    assert_eq!((r.reishi, r.konpaku), (Some(325), None));
+    // 33, 35, 36: GAUGES INFINITE on P1 (the knobs themselves come back), never on the dummy
+    let mut inf = o;
+    inf.inf = true;
+    let r = refill(k, &inf, 0, &g, State::Idle);
+    assert_eq!(r, Refill { reishi: Some(1300), konpaku: None, gg: Some(k.gg_max), fs: Some(k.fs_max), awaken: Some(k.awaken_max), sub: Some(k.sub_max), drive: None });
+    let r = refill(k, &inf, 0, &pr_g(k, None, true), State::Idle);
+    assert_eq!(r, Refill { reishi: Some(1300), konpaku: None, gg: Some(k.gg_max), fs: Some(k.fs_max), awaken: None, sub: None, drive: Some(k.drive_max) });
+    assert_eq!(refill(k, &inf, 1, &g, State::Idle), r2(Some(1300), Some(9)));
+    // 39-40: a running burst keeps its flash-step
+    let mut ob = inf;
+    ob.fs = 1;
+    assert_eq!(refill(k, &ob, 0, &pr_g(k, Some(Burst::Blue), false), State::Idle).fs, None);
+    assert_eq!(refill(k, &ob, 1, &pr_g(k, Some(Burst::White), false), State::Idle).fs, None);
+    // 44-48: FLASH STEP not KEEP, both sides, over INFINITE
+    for (i, v) in [(1u8, k.fs_max), (2, k.fs_cell), (3, 0.0)] {
+        let mut of = o;
+        of.fs = i;
+        assert_eq!(practice_fs_value(k, &of), Some(v)); // 44
+        assert_eq!(refill(k, &of, 0, &g, State::Idle).fs, Some(v)); // 45
+        assert_eq!(refill(k, &of, 1, &g, State::Idle).fs, Some(v)); // 46
+        of.inf = true;
+        assert_eq!(refill(k, &of, 0, &g, State::Idle).fs, Some(v)); // 48
+    }
+}
+
+/// practice.lisp 50: the labels as the menu shows them and the rows' defaults; with the record's other defaults (the struct's
+/// initforms) and the tables' order against the data (the enums index them).
+#[test]
+fn practice_lisp_labels_and_defaults() {
+    let (d, k) = (data(), &knobs());
+    let labels: Vec<_> = Dummy::ALL.iter().map(|&x| practice::dummy_label(d, x)).collect();
+    assert_eq!(labels, ["STAND", "GUARD ALL", "GUARD AFTER HIT", "CPU"]);
+    let fs: Vec<_> = (0..practice::fs_levels(d) as u8).map(|i| practice::fs_label(d, i)).collect();
+    assert_eq!(fs, ["KEEP", "FULL", "ONE CELL", "EMPTY"]);
+    let o = PracticeOpts::new(k);
+    assert_eq!(o.rows, [100, 9, 100, 9]);
+    assert_eq!((o.dummy, o.counter, o.refill, o.inf, o.fs, o.aw, o.aw_done), (Dummy::Stand, false, true, false, 0, 0, true));
+    // (the enums' order is the data's)
+    let keys: Vec<_> = d.tuning["*DUMMIES*"].as_array().unwrap().iter().map(|r| r[0].as_str().unwrap()).collect();
+    assert_eq!(keys, Dummy::ALL.map(Dummy::key));
+    let opts: Vec<_> = d.tuning["*PRACTICE-OPTION-KEYS*"].as_array().unwrap().iter().map(|r| r.as_str().unwrap()).collect();
+    assert_eq!(opts, practice::Opt::ALL.map(practice::Opt::key));
+    assert_eq!(practice::aw_levels(d), 7);
+    assert_eq!(practice::aw_level(d, 5), ("DRIVE 50", practice::AwKind::Drive, 50));
+}
+
+// ---------------------------------------------------------------- tests/duel-control-test.lisp 267-343
+
+#[test]
+fn control_lisp_dummy_guard_and_counter() {
+    let k = &knobs();
+    use State::*;
+    // 267-268
+    assert!([Idle, Stun, GuardHit].iter().all(|&st| dummy_guard_left(k, Dummy::GuardAll, st, 0) == 999));
+    assert!([Dummy::Stand, Dummy::Cpu].iter().all(|&d| [Idle, Stun, GuardHit].iter().all(|&st| dummy_guard_left(k, d, st, 50) == 0)));
+    // 270
+    assert_eq!(dummy_guard_left(k, Dummy::GuardHit, Idle, 0), 0);
+    // 272-279: COUNTER
+    assert!(dummy_counter_now_p(k, Stun, 19, 20, false));
+    assert!(!dummy_counter_now_p(k, Stun, 10, 20, false));
+    assert!(dummy_counter_now_p(k, GuardHit, 19, 20, false));
+    assert!(!dummy_counter_now_p(k, GuardHit, 25, 20, true));
+    assert!(dummy_counter_now_p(k, Stun, 19, 20, true));
+    let wk = k.reaction_frames.get("wakeup", 0);
+    assert!(dummy_counter_now_p(k, Wakeup, wk - 1, 0, false));
+    assert!(!dummy_counter_now_p(k, Wakeup, 0, 0, false));
+    assert!([Idle, Guard, Run, Move, Air, Down].iter().all(|&st| !dummy_counter_now_p(k, st, 99, 1, false)));
+    // 280-281: GUARD AFTER HIT holds *dummy-guard-hold* frames, then counts down
+    assert!([Stun, Air, Down, Wakeup, GuardHit].iter().all(|&st| dummy_guard_left(k, Dummy::GuardHit, st, 3) == k.dummy_guard_hold));
+    let (mut left, mut n) = (k.dummy_guard_hold, 0);
+    while left > 0 {
+        left = dummy_guard_left(k, Dummy::GuardHit, Guard, left);
+        n += 1;
+    }
+    assert_eq!(n, k.dummy_guard_hold);
+    // 336: a retired kit's dummy keeps the guard
+    assert_eq!(dummy_guard_left(k, Dummy::GuardAll, Idle, 0), 999);
+}
+
+fn st(press: Press, cls: Cls, dmin: i64, dmax: i64, len: i64, hf: i64) -> Start {
+    Start { press, cls: Some(cls), dmin, dmax, len, hf }
+}
+/// `*free*`: J (NA1 S6 A3) and SP (NS S14 A4), each on the next step.
+fn free() -> [Start; 2] {
+    [st(Press::J, Cls::Na, 1, 999999, 9, 6), st(Press::Sp, Cls::Ns, 1, 999999, 18, 14)]
+}
+/// DC.
+fn dc(k: &Knobs, hit_in: Option<i64>, gap: i64, p: Option<Cls>, own: Option<Cls>, own_left: i64, starts: &[Start]) -> Option<Press> {
+    dummy_cancel_press(k, hit_in, gap, p, own, own_left, starts)
+}
+
+#[test]
+fn control_lisp_dummy_cancel_press() {
+    let k = &knobs();
+    let f = free();
+    let d = |h: i64, gap: i64, p: Cls| dc(k, Some(h), gap, Some(p), None, 0, &f);
+    use Cls::*;
+    use Press::{J as PJ, Sp as PS};
+    // 290: the answer table
+    assert_eq!([Na, Sa, Ns, As].map(|c| d(1, 3, c)), [Some(PS), Some(PS), Some(PJ), Some(PJ)]);
+    // 292: a wave
+    assert!(d(4, 0, Ns).is_none() && d(3, 0, Ns) == Some(PJ) && d(1, 0, Ns) == Some(PJ) && d(2, 0, As) == Some(PJ));
+    // 310-311: nothing coming, no class
+    assert_eq!(dc(k, None, 3, Some(Na), None, 0, &f), None);
+    assert_eq!(dc(k, Some(5), 3, None, None, 0, &f), None);
+    // 314: the lead against his NA
+    assert!(d(4, 3, Na).is_none() && d(3, 3, Na) == Some(PS) && d(2, 3, Na) == Some(PS) && d(1, 3, Na) == Some(PS));
+    // 317: J1's own hit fits inside his NS window
+    assert!(d(5, 4, Ns).is_none() && d(4, 4, Ns) == Some(PJ));
+    // 319: a press that can't start in time
+    assert_eq!(dc(k, Some(1), 3, Some(Na), None, 0, &[st(PS, Ns, 2, 999999, 18, 14)]), None);
+    // 321: too early for a latched segment
+    assert_eq!(dc(k, Some(30), 3, Some(Na), Some(Ns), 5, &[st(PS, Ns, 5, 20, 18, 14)]), None);
+    // 323: its latch's last frame
+    assert_eq!(dc(k, Some(10), 3, Some(Na), Some(Ns), 1, &[st(PS, Ns, 1, 1, 18, 14)]), Some(PS));
+    // 325-326: its own window already covers the hit
+    assert_eq!(dc(k, Some(5), 3, Some(Na), Some(Ns), 6, &f), None);
+    assert_eq!(dc(k, Some(6), 3, Some(Na), Some(Ns), 6, &[st(PS, Ns, 6, 20, 18, 14)]), Some(PS));
+    // 328-329: never his own class
+    assert_eq!(dc(k, Some(1), 3, Some(Na), None, 0, &[st(PJ, Na, 1, 999999, 9, 6)]), None);
+    assert_eq!(dc(k, Some(1), 3, Some(Ns), None, 0, &[st(PS, Ns, 1, 999999, 18, 14)]), None);
+    // 331-332: inside its NS
+    let ns = [st(PS, Ns, 1, 10, 14, 10), st(PJ, Sa, 1, 10, 11, 8)];
+    assert_eq!(dc(k, Some(1), 3, Some(Ns), Some(Ns), 1, &ns), Some(PJ));
+    assert_eq!(dc(k, Some(1), 3, Some(Na), Some(Ns), 1, &ns), Some(PS));
+    // 334: a non-turn move over a turn move
+    assert_eq!(dc(k, Some(1), 3, Some(Ns), None, 0, &[st(PJ, Sa, 1, 10, 11, 8), st(PS, Na, 1, 10, 9, 6)]), Some(PS));
+}
+
+#[test]
+#[allow(clippy::approx_constant)] // the Lisp's literals as written (-0.785398f0, 1.5708f0)
+fn control_lisp_wave_arrival() {
+    let s = 14f32 / 60f32;
+    // the first frame k >= 1 whose box touches, stepping the box (None: none in 120)
+    let brute = |dx: f32, dz: f32, yaw: f32, hw: f32| {
+        (1..=120).find(|&k| {
+            let (cx, cz) = (k as f32 * s * fwd_x(yaw), k as f32 * s * fwd_z(yaw));
+            duel_sim::hitvol::obox_cyl_hit_p(cx, 1.0, cz, yaw, hw, 1.2, 0.5, dx, 0.0, dz, 0.4, 1.8)
+        })
+    };
+    let wa = |dx, dz, yaw, hw, left| wave_arrival(dx, dz, yaw, s, hw, 0.5, 0.4, left);
+    let m = i64::MAX;
+    assert_eq!(wa(0.0, -6.0, 0.0, 1.8, m), Some(22)); // 300
+    for (dx, dz, yaw, hw) in [(0.0, -6.0, 0.0, 1.8), (1.9, -8.0, 0.0, 1.8), (-2.1, -5.0, 0.0, 1.8), (3.0, -3.0, -0.785398, 1.5), (5.0, 1.0, 1.5708, 1.2), (0.3, -1.2, 0.0, 1.8)] {
+        assert_eq!(wa(dx, dz, yaw, hw, m), brute(dx, dz, yaw, hw), "{dx} {dz} {yaw} {hw}"); // 301
+    }
+    assert_eq!(wa(2.3, -6.0, 0.0, 1.8, m), None); // 304 beside it
+    assert_eq!(wa(0.0, 2.0, 0.0, 1.8, m), None); // 305 behind it
+    assert_eq!(wa(0.0, -0.8, 0.0, 1.8, m), None); // 306 touching already
+    assert_eq!(wa(0.0, -6.0, 0.0, 1.8, 21), None); // 307 its life ends first
+    assert_eq!(wa(0.0, -6.0, 0.0, 1.8, 22), Some(22)); // 308
+}
+
+#[test]
+fn control_lisp_hp_konpaku_rows() {
+    let k = &knobs();
+    // 339
+    assert!(practice_reishi(1300, 100) == 1300 && practice_reishi(1300, 50) == 650 && practice_reishi(1300, 10) == 130 && practice_reishi(1, 10) > 0);
+    // 341: 25 % is red
+    assert!((practice_reishi(1300, 25) as f32) < 1300.0 * k.red_threshold && 1300.0 * k.red_threshold < practice_reishi(1300, 50) as f32);
+    // 342: the default row is full
+    assert_eq!(data().tuning["*PRACTICE-HP*"][0].as_i64(), Some(100));
+    // 343
+    assert!(konpaku_step(9, 1, 9) == 1 && konpaku_step(1, -1, 9) == 9 && konpaku_step(4, 1, 9) == 5 && konpaku_step(5, -1, 9) == 4);
+}
+
+// ---------------------------------------------------------------- the sim
+
+/// A PRACTICE scene (debug C, 2800 + 3a + b), stepped into the battle; the combat log off (its lines allocate).
+fn scene(c: i64) -> (Match, Search) {
+    let mut m = Match::new(data());
+    flow::go_title(&mut m);
+    let mut s = Search::new();
+    duel_sim::debug::debug_command(&mut m, &mut s, c);
+    m.log_on = false;
+    m.log.clear();
+    for _ in 0..3 {
+        flow::sim_step(&mut m, &mut s, &mut NoInput, &mut NoLook);
+    }
+    assert_eq!((m.flow, m.unported), (Flow::Battle, None));
+    (m, s)
+}
+
+fn msgs(m: &Match) -> Vec<String> {
+    m.looks.calls().filter_map(|e| if let LookEvent::Log(l) = e { Some(l.to_string()) } else { None }).collect()
+}
+
+/// The scene's start as PRACTICE-CANCEL-SCENE leaves it: GUARD ALL, P2's brain off, P1's none, 2.2 m apart; its log line.
+#[test]
+fn debug_scene_2803() {
+    let mut m = Match::new(data());
+    flow::go_title(&mut m);
+    let mut s = Search::new();
+    duel_sim::debug::debug_command(&mut m, &mut s, 2803);
+    assert_eq!(m.unported, None);
+    assert!(msgs(&m).contains(&"duel practice scene ICHIGO vs KENPACHI DUMMY GUARD ALL COUNTER OFF".to_string()), "{:?}", msgs(&m));
+    let (f1, f2) = (m.fighter.get(m.p1).unwrap(), m.fighter.get(m.p2).unwrap());
+    assert!(f1.brain.is_none() && f2.brain.as_ref().unwrap().off);
+    assert_eq!(m.practice.get().dummy, Dummy::GuardAll);
+    duel_sim::debug::debug_command(&mut m, &mut s, 2815);
+    assert!(m.practice.get().counter);
+    duel_sim::debug::debug_command(&mut m, &mut s, 2813);
+    assert!(!m.fighter.get(m.p2).unwrap().brain.as_ref().unwrap().off); // (DUMMY CPU: the brain plays)
+    // the options outlive the match (a new scene keeps COUNTER, sets GUARD ALL)
+    duel_sim::debug::debug_command(&mut m, &mut s, 2800);
+    assert_eq!((m.practice.get().dummy, m.practice.get().counter), (Dummy::GuardAll, true));
+}
+
+/// On the title (no brains) PRACTICE-DUMMY! is the Lisp's error; the port writes the option and nothing else (DIVERGENCES §2: a
+/// brainless replay's detached seat looks the same).
+#[test]
+fn debug_scene_on_the_title() {
+    let mut m = Match::new(data());
+    flow::go_title(&mut m);
+    let mut s = Search::new();
+    duel_sim::debug::debug_command(&mut m, &mut s, 2812);
+    assert_eq!((m.practice.get().dummy, m.unported), (Dummy::GuardHit, None));
+}
+
+#[test]
+fn practice_opts_outlive_a_rollout() {
+    let (mut m, mut s) = scene(2800);
+    let p1 = m.p1;
+    // P1's AWAKEN row at DRIVE 50 before he has awakened: the latch waits
+    m.practice.update(|o| o.aw = 5);
+    practice::aw_apply(&mut m);
+    assert!(!m.practice.get().aw_done);
+    // (1) the scratch
+    let slot = s.snapshot(&m);
+    m.practice.update(|o| o.counter = true); // (after the snapshot)
+    let (g0, b0) = (m.gauges.get(p1).unwrap().clone(), duel_sim::hashline::bits_line(&m));
+    let (mut sc, _) = duel_sim::cpu::mcts::rollout_start(&mut s, &slot.0, 1, m.p2, Difficulty::Normal);
+    let r = &mut *sc.0;
+    duel_sim::cpu::mcts::with_rollout(r, false);
+    assert!(r.practice.get().counter, "the rollout reads the live options");
+    r.gauges.get_mut(p1).unwrap().awakened = true;
+    for _ in 0..40 {
+        flow::sim_step_lean(r, &mut s, &mut NoInput);
+    }
+    assert_eq!(r.gauges.get(p1).unwrap().drive, 0.5 * m.knobs.drive_max, "the rollout applied DRIVE 50 to its P1");
+    s.scratch = Some(sc);
+    assert!(m.practice.get().aw_done, "the rollout's latch leaks into the live match (the Lisp's)");
+    assert_eq!(m.gauges.get(p1).unwrap(), &g0, "the live gauges are untouched");
+    assert_eq!(duel_sim::hashline::bits_line(&m), b0);
+    // (2) the restore path
+    m.practice.update(|o| o.aw_done = false);
+    let snap = m.clone();
+    let b0 = duel_sim::hashline::bits_line(&m);
+    m.gauges.get_mut(p1).unwrap().awakened = true;
+    for _ in 0..40 {
+        flow::sim_step_lean(&mut m, &mut s, &mut NoInput);
+    }
+    m.clone_from(&snap);
+    assert_eq!(duel_sim::hashline::bits_line(&m), b0, "the restore puts back every snapshotted field");
+    assert!(m.practice.get().aw_done && !m.gauges.get(p1).unwrap().awakened, "the latch stays set, P1 never got his DRIVE");
+}
+
+/// Review Focus 3 from the Lisp (MATCH-OVER, PRACTICE-RESET; practice-ko's trace is Task 1's, compared later): a K.O. restores both
+/// rows and resets the round with no FINISH / RESULTS, its log line queued; RESET POSITION during a cinematic aborts it, a fresh
+/// pair at the start, hazards gone, its log line.
+#[test]
+fn practice_ko_resets() {
+    let (mut m, mut s) = scene(2803);
+    let (p1, p2) = (m.p1, m.p2);
+    m.practice.update(|o| (o.rows[2], o.rows[3], o.rows[1]) = (50, 4, 7));
+    for (e, k) in [(p1, 1), (p2, 1)] {
+        let g = m.gauges.get_mut(e).unwrap();
+        (g.reishi, g.konpaku) = (Num::I(3), k);
+    }
+    duel_sim::debug::place(&mut m, 0.5);
+    m.looks.clear();
+    flow::match_over(&mut m, Some(p1));
+    assert_eq!((m.flow, m.winner, m.cine.is_none(), m.unported), (Flow::Battle, None, true, None));
+    let (g1, g2) = (m.gauges.get(p1).unwrap(), m.gauges.get(p2).unwrap());
+    assert_eq!((g1.reishi, g1.konpaku), (Num::I(g1.reishi_max), 7));
+    assert_eq!((g2.reishi, g2.konpaku), (Num::I(practice_reishi(g2.reishi_max, 50)), 4));
+    let (a, b) = (m.transform.get(p1).unwrap().pos, m.transform.get(p2).unwrap().pos);
+    assert!((b[0] - a[0]).abs() > 1.0, "RESET-ROUND placed them apart: {a:?} {b:?}");
+    assert_eq!(m.fighter.get(p1).unwrap().lock, m.knobs.reset_neutral);
+    assert!(msgs(&m).contains(&"duel practice K.O. -> reset".to_string()));
+    // RESET POSITION mid-cinematic
+    let _ = &mut s;
+    duel_sim::cine::start_cine(&mut m, duel_sim::cine::CineName::Intro, p1, p2, None);
+    assert!(m.cine.is_some());
+    m.looks.clear();
+    practice::reset(&mut m);
+    assert_eq!((m.flow, m.cine.is_none(), m.paused, m.unported), (Flow::Battle, true, false, None));
+    assert_eq!(m.hazard.iter().count(), 0);
+    assert_ne!(m.p1, p1, "a fresh pair");
+    let g2 = m.gauges.get(m.p2).unwrap();
+    assert_eq!((g2.reishi, g2.konpaku), (Num::I(practice_reishi(g2.reishi_max, 50)), 4));
+    let l = msgs(&m);
+    assert!(l.contains(&"duel practice reset".to_string()), "{l:?}");
+    assert!(l.iter().any(|x| x.starts_with("duel practice awaken level 0: awaken 0. sub 0. drive 0. awakened NIL")), "{l:?}");
+    assert!(matches!(PMsg::Reset, PMsg::Reset) && matches!(Msg::Practice(PMsg::Reset), Msg::Practice(_)));
+}
+
+/// The pause rows' option labels (PAUSE-LABEL) as the menu shows them, written without allocating.
+#[test]
+fn option_labels() {
+    let (m, _) = scene(2800);
+    let mut b = practice::LabelBuf::default();
+    let got: Vec<String> = practice::Opt::ALL
+        .iter()
+        .map(|&k| {
+            practice::option_label(&m, k, &mut b);
+            b.as_str().to_string()
+        })
+        .collect();
+    assert_eq!(
+        got,
+        ["DUMMY  GUARD ALL", "COUNTER  OFF", "HP REFILL  AUTO", "GAUGES  NORMAL", "FLASH STEP  KEEP", "P1 AWAKEN  0", "P1 HP  100%", "P1 KONPAKU  9", "DUMMY HP  100%", "DUMMY KONPAKU  9"]
+    );
+    m.practice.update(|o| o.aw = 4);
+    practice::option_label(&m, practice::Opt::P1Aw, &mut b);
+    assert_eq!(b.as_str(), "P1 AWAKEN  SUBLIMATION FULL");
+}
+
+// ---------------------------------------------------------------- 0 B / step
+
+mod alloc {
+    use std::alloc::{GlobalAlloc, Layout, System};
+    use std::cell::Cell;
+    thread_local! { pub static N: Cell<u64> = const { Cell::new(0) }; }
+    pub struct Counting;
+    unsafe impl GlobalAlloc for Counting {
+        unsafe fn alloc(&self, l: Layout) -> *mut u8 {
+            N.with(|n| n.set(n.get() + 1));
+            unsafe { System.alloc(l) }
+        }
+        unsafe fn realloc(&self, p: *mut u8, l: Layout, size: usize) -> *mut u8 {
+            N.with(|n| n.set(n.get() + 1));
+            unsafe { System.realloc(p, l, size) }
+        }
+        unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
+            unsafe { System.dealloc(p, l) }
+        }
+    }
+    #[global_allocator]
+    static A: Counting = Counting;
+    /// This thread's allocations so far (the other tests run on their own threads).
+    pub fn count() -> u64 {
+        N.with(Cell::get)
+    }
+}
+
+/// The 0 B / step rule with PRACTICE's step: Ichigo in KESSA (a HARD CPU attached to him) against the GUARD ALL dummy (its cancel
+/// presses, the :threat hook over his clones, the refills), then the dummy as the CPU (both brains thinking, the MCTS's rollouts
+/// with the shared options): no allocation in any battle step after a warm-up.
+#[test]
+fn practice_step_allocates_nothing() {
+    let (mut m, mut s) = scene(2803);
+    let (p1, k) = (m.p1, m.knobs.clone());
+    duel_sim::debug::force_form(&mut m, p1, Form::Kessa);
+    let mut b = Brain::new(Difficulty::Hard, k.ai_delay.get("hard", 14));
+    b.off = false;
+    m.fighter.get_mut(p1).unwrap().brain = Some(Box::new(b));
+    m.pilot.get_mut(p1).unwrap().cam_relative = false;
+    m.practice.update(|o| (o.counter, o.inf) = (true, true));
+    assert_eq!(m.fighter.get(p1).unwrap().character, Some(Character::Ichigo));
+    let run = |m: &mut Match, s: &mut Search, warm: usize, n: usize| {
+        for _ in 0..warm {
+            flow::sim_step(m, s, &mut NoInput, &mut NoLook);
+        }
+        let (a0, mut moves) = (alloc::count(), 0);
+        for _ in 0..n {
+            flow::sim_step(m, s, &mut NoInput, &mut NoLook);
+            moves += (m.fighter.get(m.p2).unwrap().state == State::Move) as u64; // (a plain count: no allocation)
+        }
+        assert_eq!((m.unported, m.flow), (None, Flow::Battle));
+        (alloc::count() - a0, moves)
+    };
+    let (a, moves) = run(&mut m, &mut s, 600, 3000);
+    assert!(moves > 0, "the GUARD ALL dummy answered with a move");
+    duel_sim::debug::debug_command(&mut m, &mut s, 2832);
+    m.log_on = false;
+    m.log.clear();
+    let (b, _) = run(&mut m, &mut s, 600, 3000);
+    eprintln!("practice_step_allocates_nothing: {a} allocations vs GUARD ALL ({moves} dummy move steps), {b} vs DUMMY CPU ({} rollouts)", s.mc_stats[1]);
+    assert_eq!((a, b), (0, 0));
+}

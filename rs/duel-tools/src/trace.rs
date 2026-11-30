@@ -33,7 +33,7 @@ pub struct Trace {
 
 const E_ACTIONS: &[&str] = &[
     "set", "battle", "form", "hisagi-reset", "place", "vpad-clear", "clear-hazards", "skip-cine", "burst-end",
-    "full-gauges", "cmd", "core-start", "vs-start",
+    "full-gauges", "cmd", "core-start", "vs-start", "pause",
 ];
 
 pub fn parse_t(s: &str) -> Result<TLine, String> {

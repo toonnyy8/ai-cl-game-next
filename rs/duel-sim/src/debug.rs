@@ -66,8 +66,18 @@ pub fn debug_command(m: &mut Match, s: &mut Search, c: i64) {
         200000..=209999 => start_pair_gate(m, s, c / 100 % 10, c / 10 % 10),
         2394..=2397 => string_test(m, s, (c - 2394) as usize),
         2500..=2503 => debug_vs_idle(m, s, (c - 2500) as usize),
-        2505 => lhud_scene(m, s, false),
-        2495 => lhud_scene(m, s, true),
+        2505 => lhud_scene(m, s, false, false),
+        2495 => lhud_scene(m, s, true, false),
+        2506 => lhud_scene(m, s, false, true),
+        2800..=2815 => crate::practice::debug_scene(m, s, c),
+        2832 => crate::practice::debug_dummy_cpu(m),
+        // port: debug.lisp 2497 — (when (and *p1* (eq *flow* :battle)) (match-over *p1*)): P2 K.O.'d now (PRACTICE: the reset; practice-ko)
+        2497 => {
+            if m.fighter.get(m.p1).is_some() && m.flow == Flow::Battle {
+                let p1 = m.p1;
+                crate::flow::match_over(m, Some(p1));
+            }
+        }
         // (`*perf-log*`'s toggle: render.c r_timing's `perf:` line every 5 s, no state the sim or the draw reads. The Rust page prints its
         // own `perf:` line every 2 s always (M3A_NOTES §10), so there is nothing to switch: M3B_NOTES §9a)
         2106 => {}
@@ -130,11 +140,11 @@ fn debug_vs_idle(m: &mut Match, s: &mut Search, k: usize) {
     brain_off(m, m.p2, true);
 }
 
-/// port: debug.lisp LHUD-SCENE (2505 / 2495: PRACTICE nil, the default picks; 2495 plays the intro) — human Ichigo (P1) vs Kenpachi
-/// with his CPU off, VS CPU, `*match-seed*` 1, one-handed where it is in effect (ONE-HAND-EFFECTIVE-P), cinematics skipped unless
-/// INTRO. (`*probe*` NIL: never set by a ported command.)
-fn lhud_scene(m: &mut Match, s: &mut Search, intro: bool) {
-    (m.picks, m.mode, m.match_seed) = ([Ichigo, Kenpachi], Mode::VsCpu, 1);
+/// port: debug.lisp LHUD-SCENE (2505 / 2495 / 2506: the default picks; 2495 plays the intro, 2506 is PRACTICE) — human Ichigo (P1) vs
+/// Kenpachi with his CPU off, VS CPU or PRACTICE, `*match-seed*` 1, one-handed where it is in effect (ONE-HAND-EFFECTIVE-P),
+/// cinematics skipped unless INTRO. (`*probe*` NIL: never set by a ported command.)
+fn lhud_scene(m: &mut Match, s: &mut Search, intro: bool, practice: bool) {
+    (m.picks, m.mode, m.match_seed) = ([Ichigo, Kenpachi], if practice { Mode::Practice } else { Mode::VsCpu }, 1);
     m.settings.one_hand = m.settings.one_hand_effective_p();
     let skip = std::mem::replace(&mut m.skip_cines, !intro); // (let ((*skip-cines* (not intro))) …)
     crate::flow::start_match(m, s);

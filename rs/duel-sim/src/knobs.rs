@@ -29,6 +29,7 @@ fn key(field: &str) -> String {
 knobs! {
     dummy_guard_hold: i64, // control.lisp
     dummy_cancel_lead: i64, // control.lisp
+    dummy_cancel_reach: f32, // control.lisp (practice.lisp DUMMY-CANCEL-INPUT, M5 Task 2)
     pt_close_shot: f32, // cinema.lisp
     ken_bk_cost: i64, // ken.lisp
     ken_chigiri_stop: i64, // ken.lisp
