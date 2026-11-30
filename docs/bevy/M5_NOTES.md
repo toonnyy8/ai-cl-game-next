@@ -82,6 +82,72 @@
 
 **Gates** (this lane's tree): see the task report's table; filled in below by the lead after the merge.
 
+## 3. The masher (Task 3)
+
+**Ported** (each function names its Lisp source with a `// port:` comment):
+
+- `rs/duel-sim/src/cpu/masher.rs` holds masher.lisp whole:
+  - `*masher-buttons*` / `*masher-sticks*` / `*masher-hold*` / `*masher-gap*` read off tuning.json where used (already extracted: no
+    extraction change). A row's name maps to its keyword (`:TOWARD`, `:QUICK`, ...) by a fixed list, since the A line prints them;
+    a name not in it is `unreachable!`.
+  - MASHER-WEIGHTED (single-float accumulation, strict `<`, the last row past rounding), MASHER-PICK (`(* u2 nh ng)` left to right in
+    single-float, then FLOOR, then MIN 120), MASHER-NEXT (U1, U2, U3 drawn in argument order), MASHER-STEP and MASHER-APPLY!.
+  - The debug range 81030-81033 (`masher::debug`, a row of `debug::ranges::RANGES`); `PENDING_TASK3` is gone.
+- `cpu/core_ai.rs`: CORE-BRAIN-STEP's first line routes a masher brain to `masher::step`, which does its own VPAD-BEGIN-STEP! and
+  reader call, as the Lisp's MASHER-STEP (the replayer's and the rollouts' reads stay where the Lisp has them).
+- `cpu/mod.rs`: `start_match_cpu` (START-MATCH after the strategies and FQ-ATTACH!) calls `masher::apply`. flow.rs needs no change.
+- `state.rs`: `Match.masher_seats: [bool; 2]` (`*masher-seats*`, by FIGHTER-SIDE). A plain field, in the snapshot: only START-MATCH and
+  the debug handler read it, between steps, and no rollout writes it, so sharing it (as `Match.practice`) would change nothing. The
+  brains' `masher` flags are in the snapshot in both languages.
+- The log line `duel masher P1|P2` is a LOG-MSG, not a combat line: it goes through the looks as `screens::Msg::Masher(side)` (a
+  `m.log` push is read by the replay as combat log and diverged every masher row at step 0). One variant in `screens/mod.rs`.
+
+**Found on the way** (outside the lane's files; each is a drift fix a gate required):
+
+- **mcts-lite.lisp `*mc-recs*`** (`cpu/mcts_lite.rs` `McRecs`, `Match.mc_recs`, `cpu/mcts.rs`'s four MC-MOVE-REC calls). MC-MOVE-REC
+  caches by the move alone; the record's class code is the first call's kit's. masher-p1-yk's live row diverged at tick 5599: the
+  Yamamoto masher's Mod+P took him into his Bankai mid-string, the Kenpachi CPU's snap (14 steps late) still held YA-J2 of his base
+  kit, and the port, building the record per call in the Bankai kit (KIT-CLASS NIL), deferred its search where the key queued a job
+  (mc-plan[5] 1 vs 0). Ported as the Lisp's cache: one preallocated cell per move id, outside the snapshot, shared by every clone.
+  The key's traces each run in a fresh ECL process (gen.py `record` per job), as each replay starts from `Match::new`. DIVERGENCES §1
+  row, for the user to rule on. Host test `mc_recs_first_call_wins` ports mcts.lisp line 11 (16 / 16).
+- **HOHO-RESUME's log name** (`fighter/moves.rs`): the move name for its `HOHO -> ` combat line was built (`to_uppercase`) before
+  `clog!`, with the log off too: one allocation per Hoho resume. `masher_step_allocates_nothing` found it (the masher's Mod+Space
+  resumes often; no gate trace's battle step had reached it with the log off). Now inside the macro.
+
+**Tests** (`rs/duel-sim/tests/masher.rs`):
+
+- masher.lisp's 19 checks: `masher_lisp_tables` (5, 7, 9, 10, 12, 15), `masher_lisp_pick_distribution` (22, 24, 28-30),
+  `masher_lisp_pick_ends` (32-34, 36), `masher_lisp_event_clock` (52-55, the Lisp test's own LCG).
+- `masher_seats` (81030-81033 at START-MATCH, the line before the seed line, mid-match applied at once, none without fighters),
+  `masher_plays`, `masher_step_allocates_nothing` (seven matches with a masher seat, below), and duel-tools `live_allocs_masher`.
+- Failing first: the 6 Lisp-check and seat tests failed against a stub (`masher_step_allocates_nothing` passed there, the stub never
+  seating a masher); with the port, 7 of 7.
+- duel-tools `snap_rollout_keeps_unported` is `#[ignore = "Task 9 deletes it with the macro"]`: its one in-step `unported!` source
+  was the masher. duel-app's page stop test sends 74011 since Task 4, so it needs no change.
+
+**Task 1's masher traces** (seed 1, the pairing gate's one match; `replay-gate.sh` with `NAMES`):
+
+| trace | seats | brainless / `--snap` / `--wasm` | `--live` / `--live --snap` / `--wasm --live` |
+|---|---|---|---|
+| masher-p1 (KK) | 81030 | OK 13,510 ticks | OK |
+| masher-p2 (KK) | 81031 | OK 17,795 | OK |
+| masher-both (KK) | 81032 | OK 17,070 | OK |
+| masher-p1-yk (YK) | 81030 | OK 17,581 | OK (with `*mc-recs*`) |
+
+**Gates** (this lane's tree, on f7a767f5 + the test-only fix of the next commit; load average 180-200):
+
+| gate | result |
+|---|---|
+| `replay-gate.sh` plain / `--snap` / `--wasm` | 79 / 79 / 79 OK; the four masher rows 4 / 4 / 4 OK (`NAMES`) |
+| `--live` / `--live --snap` / `--wasm --live` | 87 / 87 / 87 OK; the four masher rows 4 / 4 / 4 OK |
+| `duel-tools cvc --check` cvc-tag / -h / -y | 88 / 193 / 224 lines equal |
+| `ORACLE=… cargo test --release --workspace` | 510 passed, 0 failed, 4 ignored (503 + 7 masher + `mc_recs_first_call_wins`; `snap_rollout_keeps_unported` newly ignored); + `live_allocs_masher` added after: 511 |
+| `cargo clippy --workspace --all-targets`, `--release`, the four crates on wasm32 (build-web.sh's RUSTFLAGS) | 0 warnings each |
+| 0 B / step | `masher_step_allocates_nothing`: 0 in 7 matches to their end or 20,000 steps (a Kenpachi masher vs an EASY / NORMAL Ichigo, 24 / 38 rollouts, and a HARD Kenpachi; both seats; an Ichigo, a Hisagi, a Yamamoto masher vs a NORMAL Kenpachi, 254 rollouts in the last; every P1 masher awakened); duel-tools `live_allocs_masher`: 0 over the four masher traces (13,200 / 17,520 / 16,800 / 17,280 battle steps, masher-p1-yk 127 decisions, 254 rollouts); `live_allocs*`, `practice_step_allocates_nothing` still 0 |
+
+Not run (a duel-sim change with no look or page file touched): `draw --check`, page-smoke, page-log-check, stills.
+
 ## 4. The debug registry and the sim-side commands (Task 4)
 
 ### 4.1 The registry as data (M5-R1)

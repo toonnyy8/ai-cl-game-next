@@ -2,8 +2,7 @@
 //! build (duel-data's `debug_ranges.json`, extracted from the image), the narrowest claimed range holding a command wins
 //! (DEBUG-RANGE-FIND), a command no range claims does nothing (DEBUG-DISPATCH's NIL). The sim's rows are `RANGES`; the rows whose whole
 //! handler is a look (an overlay, a look knob, a consing probe of the drawer) are `LOOK_RANGES`, the look side's (M5 Task 5); together
-//! with the two lanes' rows still to merge (`PENDING_TASK3`, M5 Task 3's) they are the registry, row for row
-//! (`registry_matches_the_frozen_ranges`). A row with a sim half and a look half is a sim row whose handler queues its look half.
+//! they are the registry, row for row (`registry_matches_the_frozen_ranges`). A row with a sim half and a look half is a sim row whose handler queues its look half.
 use super::scenes as sc;
 use crate::cpu::Search;
 use crate::state::Match;
@@ -120,6 +119,7 @@ pub static RANGES: &[Range] = &[
         use crate::components::Difficulty::*;
         m.gate_difficulty = [Easy, Normal, Hard][(c - 81020) as usize]
     }),
+    r(81030, 81033, crate::cpu::masher::debug),
     // hisagi.lisp HISAGI-DEBUG and hisagi-stills.lisp's ten narrower ranges inside it: HISAGI-DEBUG's port routes each of those spans to
     // the same handler their DEFINE-DEBUG-RANGE names (its first arm), so each row points at it
     r(83000, 83999, crate::hisagi::debug::hisagi_debug),
@@ -164,12 +164,8 @@ pub static LOOK_RANGES: &[(i64, i64)] = &[
     (88010, 88020),
 ];
 
-/// M5 Task 3's masher (masher.lisp, 81030-81033), merged after this table: the lead moves it into `RANGES` at its merge and deletes
-/// this list.
-pub static PENDING_TASK3: &[(i64, i64)] = &[(81030, 81033)];
-
 /// port: DEBUG-RANGE-FIND — the narrowest claimed range holding C (the first of equal widths: none, a span is claimed once), over every
-/// row of the registry: `Some(f)` a sim row's handler, `Some(None)` a look or pending row, `None` unclaimed.
+/// row of the registry: `Some(f)` a sim row's handler, `Some(None)` a look row, `None` unclaimed.
 pub fn find(c: i64) -> Option<Option<DebugFn>> {
     find_row(c).map(|x| x.2)
 }
@@ -177,11 +173,11 @@ pub fn find(c: i64) -> Option<Option<DebugFn>> {
 /// The winning row itself: (lo, hi, its handler if a sim row).
 fn find_row(c: i64) -> Option<(i64, i64, Option<DebugFn>)> {
     let rows = RANGES.iter().map(|x| (x.lo, x.hi, Some(x.f)));
-    let other = LOOK_RANGES.iter().chain(PENDING_TASK3).map(|&(lo, hi)| (lo, hi, None));
+    let other = LOOK_RANGES.iter().map(|&(lo, hi)| (lo, hi, None));
     rows.chain(other).filter(|&(lo, hi, _)| lo <= c && c <= hi).min_by_key(|&(lo, hi, _)| hi - lo)
 }
 
-/// port: DEBUG-DISPATCH — C to its range's handler; nothing for a look row (the look side's), a pending row, or an unclaimed command.
+/// port: DEBUG-DISPATCH — C to its range's handler; nothing for a look row (the look side's) or an unclaimed command.
 pub fn dispatch(m: &mut Match, s: &mut Search, c: i64) {
     if let Some(Some(f)) = find(c) {
         f(m, s, c);
@@ -194,12 +190,12 @@ mod tests {
 
     fn all_rows() -> Vec<(i64, i64)> {
         let mut v: Vec<(i64, i64)> = RANGES.iter().map(|x| (x.lo, x.hi)).collect();
-        v.extend(LOOK_RANGES.iter().chain(PENDING_TASK3));
+        v.extend(LOOK_RANGES);
         v
     }
 
-    /// M5-R1: the sim's rows, the look side's and the pending lanes' are the frozen registry (`debug_ranges.json`, every
-    /// DEFINE-DEBUG-RANGE after load) row for row, each span once (the three tables disjoint); the sim's table is in the registry's order.
+    /// M5-R1: the sim's rows and the look side's are the frozen registry (`debug_ranges.json`, every
+    /// DEFINE-DEBUG-RANGE after load) row for row, each span once (the two tables disjoint); the sim's table is in the registry's order.
     #[test]
     fn registry_matches_the_frozen_ranges() {
         let data = duel_data::Data::embedded();
@@ -237,7 +233,7 @@ mod tests {
         assert_eq!(f(2209), Some(Some(RANGES.iter().find(|x| x.lo == 2209).unwrap().f as usize)));
         assert_eq!(f(2320), Some(Some(RANGES.iter().find(|x| x.lo == 2320).unwrap().f as usize)));
         assert_eq!(f(2392), Some(None), "a look row inside a sim row: the sim does nothing");
-        assert_eq!(f(81031), Some(None), "a pending row");
+        assert_eq!(f(81031), Some(Some(RANGES.iter().find(|x| x.lo == 81030).unwrap().f as usize)), "the masher's row (M5 Task 3)");
         assert_eq!(f(36008), None);
     }
 }

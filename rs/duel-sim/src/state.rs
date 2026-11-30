@@ -131,6 +131,9 @@ pub struct Match {
     pub hs_trace: bool,
     /// flow.lisp `*konpaku-start*` (a defvar: no match resets it): START-MATCH's Konpaku, `*konpaku-max*` (None) until debug 2101 sets 2.
     pub konpaku_start: Option<i64>,
+    /// masher.lisp `*masher-seats*` (a defvar: no match resets it; debug 81030+s): the seats (by FIGHTER-SIDE) whose CPU is the masher
+    /// from START-MATCH on. Read only between steps (MASHER-APPLY!), so a plain field: a rollout never writes it.
+    pub masher_seats: [bool; 2],
     /// hisagi-stills.lisp's defvars (the strip slot and view, the model sheets' shots: no match resets them).
     pub hs_stills: crate::hisagi::stills::Stills,
     /// hisagi-stills.lisp `*hs-cine-k*` (a defvar): the cinematic the last 83965+c picked (83970+b holds it at a beat).
@@ -177,6 +180,9 @@ pub struct Match {
     /// practice.lisp `*practice*`: PRACTICE's options (a defvar no match resets: they last until the page reloads). Outside the
     /// snapshot (ruling M5-R3): shared by every clone of the match, the rollouts' scratch included (`practice::Shared`).
     pub practice: crate::practice::Shared,
+    /// mcts-lite.lisp `*mc-recs*`: the light model's move records, each built on its move's first call (a defvar never cleared, not a
+    /// snapshot root): shared by every clone of the match (`cpu::mcts_lite::McRecs`).
+    pub mc_recs: crate::cpu::mcts_lite::McRecs,
 }
 
 /// The page's SETTINGS line (control.lisp `*setting-ix*`: each row's chosen option index, in `*settings*`' order; onehand.lisp
@@ -260,8 +266,8 @@ match_clone!(
     ents, transform, motion, fighter, gauges, pilot, hazard, ics, hss, yss, p1, p2, rng, time, match_tick, flow, timer, winner, slow_acc, cine,
     cine_placed, log_on, log, skip_cines, cine_hold, turbo, cine_placed_e, cine_serial, frame_n, ft, paused, mode, picks, match_seed, cmds, gate,
     gate_results, gate_busy, gate_seed0, gate_seeds, knobs, data, kits, mirror_rim, pending, kikons, soul_breaks, hz_keep, hz_dead, iccs,
-    pacing_log, unported, halt, probe, god, window_override, rulings, hs_trace, konpaku_start, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
-    view_behind, settings, fq_end, looks, scr, binds, thumb, practice,
+    pacing_log, unported, halt, probe, god, window_override, rulings, hs_trace, konpaku_start, masher_seats, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
+    view_behind, settings, fq_end, looks, scr, binds, thumb, practice, mc_recs,
 );
 
 /// The user's rulings on DIVERGENCES §1, one flag each (`false`: the frozen Lisp's behaviour). Each flag is one `if` at its site; M6
@@ -341,6 +347,7 @@ impl Match {
             rulings: Rulings::default(),
             hs_trace: false,
             konpaku_start: None,
+            masher_seats: [false; 2],
             hs_stills: Default::default(),
             hs_cine_k: 0,
             mc_plan: [0; 10],
@@ -361,6 +368,7 @@ impl Match {
             binds: crate::control::Bindings::defaults(data),
             thumb: crate::thumb::Thumb::default(),
             practice,
+            mc_recs: crate::cpu::mcts_lite::McRecs::new(data.moves.len()),
         }
     }
 
