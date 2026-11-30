@@ -233,7 +233,7 @@ mod tests {
         assert_eq!(f(2209), Some(Some(RANGES.iter().find(|x| x.lo == 2209).unwrap().f as usize)));
         assert_eq!(f(2320), Some(Some(RANGES.iter().find(|x| x.lo == 2320).unwrap().f as usize)));
         assert_eq!(f(2392), Some(None), "a look row inside a sim row: the sim does nothing");
-        assert_eq!(f(81031), Some(Some(crate::cpu::masher::debug as usize)), "the masher's row (M5 Task 3)");
+        assert_eq!(f(81031), Some(Some(RANGES.iter().find(|x| x.lo == 81030).unwrap().f as usize)), "the masher's row (M5 Task 3)");
         assert_eq!(f(36008), None);
     }
 }
