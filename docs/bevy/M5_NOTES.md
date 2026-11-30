@@ -40,7 +40,12 @@ Test `page::tests::ladder_matches_r_timing`, each change worked out by hand in t
 
 `page::tests::ladder_quality`: levels 0..5 as the singles 1.0 0.9 0.8 0.7 0.7 0.7 (bit for bit) and 8 8 8 8 3 1 lights.
 
-On the page: @LADDER_PAGE@
+On the page: a wall-clock run (`run.mjs dist/rs-m5-t7 --mobile --size 390x844 --secs 30`, debug 2028 at 1 s:
+Yamamoto's fight, SwiftShader at DPR 3 on a machine at load ~100+, so 250-400 ms frames, most of them left out as stalls) steps down as
+r_timing would: its `perf:` lines read `render-scale 0.80 pixel-lights 8`, then `0.70 pixel-lights 8`, then `0.70 pixel-lights 1`
+(draws 101-103, tris 16212-16532). Stepping back up needs frames under 18 ms, which SwiftShader never gives; the host test covers it.
+Under `--fixed-dt` (every page check) the `perf:` lines stay `render-scale 1.00 pixel-lights 8` with the coarse pointer on (the
+mobile-probe runs, the stills' `mobile`).
 
 ### 7.2 Key order
 
@@ -62,9 +67,9 @@ again in one update now ends down with its press (it ended up). Test `input::tes
     does nothing on either page; pad 0's opens MODE on both.
   - The frame of lag: none. The rAF callbacks run `tick` (index.html) before `real` (winit's) in every refresh
     (`tick,real,tick,real,...`, a wrapped requestAnimationFrame), so the frame reads the copy made in its own refresh. The stub's first
-    read of pad 0's press and the `duel -> MODE` line carry the same virtual time (4000.000). The order follows from the code: winit's
-    first request is made after `init()` returns, and index.html's `requestAnimationFrame(tick)` runs in that same task, before any
-    update; each callback re-registers in its own run, so the order holds. The frozen page samples inside its frame (SDL_PumpEvents).
+    read of pad 0's press and the `duel -> MODE` line carry the same virtual time (4000.000). Each callback re-registers in its own run, so the
+    order, once `tick` is first, holds; that winit's first request comes after index.html's (which follows `init()` in the same task)
+    is what the run shows, not something this task proved from winit's source. The frozen page samples inside its frame (SDL_PumpEvents).
   - page-smoke row 16 pins both: one `duel ->` line after the stub, MODE, at pad 0's read time.
   - Gap, written up, not fixed: SDL slots pads by connection order, so with W3C index 3 empty and a pad at index 4 the frozen page opens
     it (slot 3); the Rust page never copies index 4. Closing it needs index.html to copy more indices and `Pads::pump` to slot any
@@ -88,7 +93,23 @@ again in one update now ends down with its press (it ended up). Test `input::tes
   hide still reaches the game as platform.c's WINDOW_HIDDEN (page-smoke row 15 drives the hide, row 14 the scroll). What stays is a
   manual check in a real browser. **The user's phone check:** in a fight against the CPU, scroll the page (if it scrolls) or switch to
   another app and back: the fight is paused on return.
-- **mobile-probe.py at DPR 1 and 3.** @PROBE@
+- **mobile-probe.py at DPR 1 and 3.** `tests/mobile-probe.py` reads no `--dpr` (it takes DIST only and runs run.mjs's `--mobile`, whose
+  default is DPR 3). The script lacks the flag; DPR 1 ran from a scratch copy with only `"--dpr", "1"` added to its run.mjs call (and
+  its log directory moved to build/p2-dpr1).
+  - **DPR 1: ALL PASS** (every size and the insets: CvC framing 83/83 = 100 %, every set shot inside the band, text floor met).
+  - **DPR 3: 23 FAIL (a finding).** Every size's CvC framing fails (0-7 %), and most set shots. The game sees a 390x844 *physical* window
+    at density 3 (`duel frame 390x844 (css 130x281)`), where the frozen page sees 1170x2532 (`platform: 1170x2532 px (density 3.00)`):
+    the boxes are laid out for a 130 x 281 CSS screen. The cause is the page's surface, not the game: winit sizes the canvas from
+    `ResizeObserver`'s `devicePixelContentBoxSize`, and headless Chrome 158 under run.mjs's `Emulation.setDeviceMetricsOverride` reports
+    it as 390 at `devicePixelRatio` 3 (probed: `devicePixelContentBoxSize` 390, `contentRect` 390, `canvas.width` 390, dpr 3), so the
+    backing store and Bevy's `physical_width` stay in CSS px while `scale_factor` is 3. SDL (the frozen page) multiplies the CSS size by
+    `devicePixelRatio` itself. The draw key's DPR scenes (touch-fight-dpr at 1024x2216, DPR 2.625) are exact natively, so the game's
+    portrait camera and deck are right when the surface is. Whether a real phone's Chrome reports `devicePixelContentBoxSize` in device
+    pixels (the spec says it does) is not provable headless. Not fixed here: a fix would size the surface by `clientWidth x
+    devicePixelRatio` against winit's own observer (Bevy's window plumbing), and the headless case may be the emulator's alone.
+    **The user's phone check:** on the phone, 6 s after load the console line `page: canvas WxH css CxD dpr R` must show W = C x R
+    (e.g. 1080x2340 for 360x780 at 3); visibly, the thumb deck and the HUD at their usual size and the picture sharp, not a third of
+    the size or blurred.
 
 ### 7.5 Rows to close elsewhere (for the lead)
 
@@ -100,4 +121,20 @@ DIVERGENCES.md is not in this lane. Suggested edits:
 
 ### 7.6 Gates
 
-@GATES@
+Run on bevy-m5-t7 (a9735474 + this section's docs), the release dist `dist/rs-m5-t7` from `tools/port/build-web.sh duel-app
+dist/rs-m5-t7 release` (index.wasm 40,371,334 B, index.gzip.wasm 10,756,856 B), on a machine shared with three other lanes (load
+86-220 throughout).
+
+| gate | expected | result |
+|---|---|---|
+| `tools/port/replay-gate.sh` (also `--snap`, `--wasm`) | 79 OK | 79 / 79 / 79 OK |
+| `replay-gate.sh --live` (also `--snap`, `--wasm --live`) | 87 OK | 87 / 87 / 87 OK |
+| `duel-tools cvc --check` cvc-tag / -h / -y | 88 / 193 / 224 lines | 88 / 193 / 224 lines equal |
+| `ORACLE=… cargo test --release --workspace --no-fail-fast` | 475 + the new, 0 failed, 3 ignored | 479 passed, 1 failed, 3 ignored: the five new tests pass; the failure is duel-look `meshes_match_key`'s count (134 scenes against its 131), the shared key having gained Task 1's `practice-hud` / `-phone` / `-pause` while this ran: not this lane's |
+| `duel-tools draw --check --exact`, the 131 pinned scenes (Task 1's three new ones left out) | 128 exact + the known three | 128 exact; battle-2001 (fxa 1.86e-9), battle-2025 (2.98e-8), cine-ic-kessa-getsuga (3.73e-9) at the first frame over 0, as before; sound equal and `allocs 0` / `draw_frame allocs 0` in all 131 |
+| `cargo clippy --workspace --all-targets` (also `--release`; the four crates on wasm32 with build-web.sh's RUSTFLAGS) | 0 | 0 / 0 / 0 |
+| `tools/port/page-smoke.sh dist/rs-m5-t7` | 16/16 | 15/16: rows 2-16 PASS (row 16 new); row 1 (the 8 s wall clock) FAIL, three times (the last at load 139), as on rs-m4b-release beside it: no `perf:` line in 8 s at load 160+ (the frozen page did not reach its GPU device in 10 s either); its header says row 1 fails above a load of about 27. Row 2's last `perf:` line shows the real fields: `render-scale 1.00 pixel-lights 8 \| draws 145 tris 18600` |
+| `tools/port/page-log-check.sh dist/rs-m5-t7 $ORACLE/frozen-dist` | rows 1-16 PASS | rows 1-16 PASS (row 3 / 9 the keyboard through the new key order; 7 / 8 the touches through the new stamp rule) |
+| `stills.py --rust dist/rs-m5-t7 --twice --jobs 4` | byte-identical twice, none under 0.98 | 132 stills in 14 scenarios, every Rust still byte-identical over the two renders; none under 0.98, minimum SSIM 0.9976 (cvc-hk w0-0, as at M4b) |
+| `tests/mobile-probe.py` | PASS at DPR 1 and 3 | DPR 1 ALL PASS (scratch copy, see §7.4); DPR 3 23 FAIL, the surface's size under headless emulation (§7.4) |
+
