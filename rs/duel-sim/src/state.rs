@@ -113,6 +113,16 @@ pub struct Match {
     pub pacing_log: bool,
     /// The first unported path the sim took (`unported!`), if any.
     pub unported: Option<&'static str>,
+    /// A Lisp error in a debug handler (M5-R4 a), set only by a debug command between steps: the page shows the fatal overlay naming it
+    /// and stops, as SHOW-FATAL does (no frame runs after it).
+    pub halt: Option<&'static str>,
+    /// debug.lisp `*probe*` (not a snapshot root): the running mash probe's start tick (debug 2320; PROBE-UPDATE ends it).
+    pub probe: Option<i64>,
+    /// debug.lisp `*god*` (debug 2400; not a snapshot root): GOD-UPDATE keeps both Reishi at 400 or more.
+    pub god: bool,
+    /// KESSA's parry window written by debug 74500+k (`(setf (getf (mv-params (find-move :ic-k-parry)) :window) …)`: the move's data,
+    /// which no match resets; `ichigo::debug::parry_window` reads it).
+    pub ic_parry_window: Option<(i64, i64)>,
     /// The user's rulings on DIVERGENCES §1's Lisp quirks the port plays (default: none, the frozen Lisp's behaviour, which the answer
     /// key and every tool or test checked against it need; the page turns them on: `Rulings::ALL`).
     pub rulings: Rulings,
@@ -246,7 +256,7 @@ match_clone!(
     ents, transform, motion, fighter, gauges, pilot, hazard, ics, hss, yss, p1, p2, rng, time, match_tick, flow, timer, winner, slow_acc, cine,
     cine_placed, log_on, log, skip_cines, cine_hold, turbo, cine_placed_e, cine_serial, frame_n, ft, paused, mode, picks, match_seed, cmds, gate,
     gate_results, gate_busy, gate_seed0, gate_seeds, knobs, data, kits, mirror_rim, pending, kikons, soul_breaks, hz_keep, hz_dead, iccs,
-    pacing_log, unported, rulings, hs_trace, konpaku_start, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
+    pacing_log, unported, halt, probe, god, ic_parry_window, rulings, hs_trace, konpaku_start, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
     view_behind, settings, fq_end, looks, scr, binds, thumb,
 );
 
@@ -318,6 +328,10 @@ impl Match {
             iccs: Vec::with_capacity(ICC_RESERVE),
             pacing_log: false,
             unported: None,
+            halt: None,
+            probe: None,
+            god: false,
+            ic_parry_window: None,
             rulings: Rulings::default(),
             hs_trace: false,
             konpaku_start: None,

@@ -234,7 +234,7 @@ impl Game {
             self.m.log_on = false; // (a command turns the combat log on; its lines allocate: the page keeps it off unless asked)
             self.m.log.clear(); // (and drops the command frame's lines: never read here, and a CPU snapshot would clone them each step)
         }
-        self.stopped = self.m.unported.or(self.s.cut.map(|_| "a cut CPU rollout")).or(self.sc.unported);
+        self.stopped = self.m.unported.or(self.m.halt).or(self.s.cut.map(|_| "a cut CPU rollout")).or(self.sc.unported); // (halt: M5-R4 a)
         if let Some(why) = self.stopped {
             stop_text(out, &mut self.text, why, &self.sc.inputs);
         }

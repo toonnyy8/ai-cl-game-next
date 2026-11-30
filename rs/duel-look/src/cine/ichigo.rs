@@ -71,6 +71,7 @@ impl<'d> Scene<'d> {
             IcCine::RushKikon => self.ic_rush_at(m, cf, a, v),
             IcCine::ChainKikon => self.ic_chain_at(m, cf, a, v),
             IcCine::Kessa => self.ic_kessa_at(m, cf, a, v),
+            IcCine::Flame | IcCine::Clip | IcCine::Pose => {} // (the debug previews' looks: M5 Task 5)
         }
     }
 
@@ -721,6 +722,7 @@ impl<'d> Scene<'d> {
                     }
                 }
             }
+            IcCine::Flame | IcCine::Clip | IcCine::Pose => {} // (the debug previews' looks: M5 Task 5)
         }
     }
 

@@ -33,8 +33,10 @@ pub fn start_cvc(m: &mut Match, s: &mut Search, seed: i64, pair: Option<[Charact
 /// port: START-PAIR-GATE: seeds gate-seed0 + 1 .. + gate-seeds of roster C1 against roster C2, back to back.
 pub fn start_pair_gate(m: &mut Match, s: &mut Search, c1: i64, c2: i64) {
     let roster = &m.data.kits.roster;
-    let ch = |i: i64| roster.get(i as usize).and_then(|s| Character::from_name(s));
-    let (Some(a), Some(b)) = (ch(c1), ch(c2)) else { crate::unported!(m, "start-pair-gate: no such roster slot") };
+    let ch = |i: i64| roster.get(i as usize).filter(|s| !m.data.kits.retired.contains(s)).and_then(|s| Character::from_name(s));
+    let (Some(a), Some(b)) = (ch(c1), ch(c2)) else {
+        return crate::debug::scenes::halt(m, "start-pair-gate: no kit in that roster slot"); // (START-CVC's error: M5-R4 a)
+    };
     (m.turbo, m.skip_cines, m.log_on, m.gate_busy) = (true, false, false, false);
     m.gate_results.clear();
     m.gate = (m.gate_seed0 + 1..=m.gate_seed0 + m.gate_seeds).map(|s| (s, [a, b])).collect();

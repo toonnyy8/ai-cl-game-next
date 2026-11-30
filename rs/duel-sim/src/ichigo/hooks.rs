@@ -303,7 +303,7 @@ fn parry_watch(m: &mut Match, e: Entity) {
     let inw = mvd.is_some_and(|x| x.flags.iter().any(|f| f == "parry")) && f.phase == Some(Phase::Main);
     let sf = f.sf;
     m.ics.get_mut(e).unwrap().parry_sf = if inw { sf } else { -1 };
-    let win = mvd.and_then(|x| x.params.window).map(|[a, b]| (a as i64, b as i64));
+    let win = mvd.and_then(|x| crate::ichigo::debug::parry_window(m, x));
     let st = m.ics.get(e).unwrap();
     if inw && crate::rules::parry_frame_p(&m.knobs, sf, win) {
         if !st.rim_saved {

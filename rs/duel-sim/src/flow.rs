@@ -134,12 +134,15 @@ pub const PAGE_FRAME_MS: f64 = 16.666667;
 /// false), so the game loop must stop and show the name instead of freezing or playing on silently (M1_NOTES §10). The Lisp never
 /// stops (it has no unported path).
 pub fn frame(m: &mut Match, s: &mut Search, input: &mut dyn FrameInput, look: &mut dyn LookSink, rdt: f32) -> bool {
-    if m.unported.is_some() || s.cut.is_some() {
+    if m.unported.is_some() || s.cut.is_some() || m.halt.is_some() {
         return false;
     }
     m.frame_n += 1;
     while let Some(c) = m.cmds.pop_front() {
         crate::debug::debug_command(m, s, c);
+        if m.halt.is_some() {
+            return false; // (a debug handler's Lisp error: SHOW-FATAL, the frame and the game end there)
+        }
     }
     // look: screen-fx-update (LookSink::frame_begin; frame time: the drawer's, before the steps; not queued), then onehand-frame (the
     // device's poll)
@@ -271,7 +274,8 @@ fn sim_core(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput, look: &mu
             pilot_read(m, input);
         }
     }
-    // debug: god-update, probe-update (*god* / *probe*: set only by commands M1 does not port)
+    crate::debug::scenes::god_update(m);
+    crate::debug::scenes::probe_update(m);
 }
 
 /// port: main.lisp SLOW-SNAPSHOT — before a sim frame, where each fighter (P1, P2) and hazard (slot order) stands, for the drawer's
@@ -420,7 +424,8 @@ pub fn start_match(m: &mut Match, s: &mut Search) {
     }
     m.look(LookEvent::Music { track: "music", fade: 0.2 }); // look: (play-music :music 0.2)
     let (seed, mode, [p1, p2], dif) = (m.match_seed, m.mode, m.picks, m.difficulty);
-    m.look(LookEvent::Log(crate::screens::Msg::MatchSeed { seed, mode, p1, p2, dif })); // log-msg (debug-knobs-line: no knob command ported)
+    m.look(LookEvent::Log(crate::screens::Msg::MatchSeed { seed, mode, p1, p2, dif })); // log-msg
+    crate::debug::scenes::debug_knobs_line(m);
     set_flow(m, Flow::Intro);
     let (p1, p2) = (m.p1, m.p2);
     cine::start_cine(m, CineName::Intro, p1, p2, Some(After::BeginBattle));

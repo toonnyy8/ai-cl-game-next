@@ -18,9 +18,14 @@ pub enum IcCine {
     ChainKikon,
     Kessa,
     Haste,
+    /// The debug previews (ichigo-look.lisp; ICHIGO-SUB-DEBUG 86130 / 86140+, ICHIGO-POSE 74990+): KESSA's Getsuga flame loop, a clip
+    /// frame held, the pose camera. Their looks are all the drawer's but FACE-EACH-OTHER at 9 m (the flame's and the clip's frame 0).
+    Flame,
+    Clip,
+    Pose,
 }
 
-const ALL: [(IcCine, &str, i64, i64); 8] = [
+const ALL: [(IcCine, &str, i64, i64); 11] = [
     (IcCine::Kikon, "IC-KIKON-CINE", 186, 150),
     (IcCine::KessaKikon, "IC-KESSA-KIKON-CINE", 192, 124),
     (IcCine::KessaGetsuga, "IC-KESSA-GETSUGA-CINE", 180, 124),
@@ -29,6 +34,9 @@ const ALL: [(IcCine, &str, i64, i64); 8] = [
     (IcCine::ChainKikon, "IC-CHAIN-KIKON-CINE", 180, 124),
     (IcCine::Kessa, "IC-KESSA-CINE", 168, 120),
     (IcCine::Haste, "IC-HASTE-KIKON-CINE", 160, 110),
+    (IcCine::Flame, "IC-FLAME-CINE", 9999, 1),
+    (IcCine::Clip, "IC-CLIP-CINE", 9999, 1),
+    (IcCine::Pose, "IC-POSE-CINE", 9999, 1),
 ];
 
 impl IcCine {
@@ -52,7 +60,9 @@ impl IcCine {
 pub fn script(c: IcCine, cf: i64, a: Entity, v: Entity, m: &mut Match) {
     use IcCine::*;
     let gap = match (c, cf) {
-        (Kessa, _) => None, // (the weapon, the hide, *aura-off*: looks)
+        (Kessa | Pose, _) => None, // (the weapon, the hide, *aura-off*; the pose camera: looks)
+        (Flame | Clip, 0) => Some(9.0),
+        (Flame | Clip, _) => None,
         (_, 0) => Some(match c {
             KessaGetsuga => 6.0,
             _ => 2.6,

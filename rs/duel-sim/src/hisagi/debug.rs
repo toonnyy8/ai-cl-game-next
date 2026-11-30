@@ -57,7 +57,7 @@ fn switch_route(m: &mut Match, s: &mut Search, c: i64) {
 }
 
 /// port: core-sim.lisp STEAL-SCENE-FS! — the steal scene's gauges: P1 flash-step 100, P2's full; the `duel steal` line.
-fn steal_scene_fs(m: &mut Match, tag: &str) {
+pub(crate) fn steal_scene_fs(m: &mut Match, tag: &str) {
     let (p1, p2, max) = (m.p1, m.p2, m.knobs.fs_max);
     m.gauges.get_mut(p1).expect("gauges").fs = 100.0;
     m.gauges.get_mut(p2).expect("gauges").fs = max;
@@ -65,7 +65,7 @@ fn steal_scene_fs(m: &mut Match, tag: &str) {
 }
 
 /// port: core-sim.lisp STEAL-FS-LINE — a `duel steal` line, both sides' flash-step now (log-msg).
-fn steal_fs_line(m: &mut Match, tag: &str) {
+pub(crate) fn steal_fs_line(m: &mut Match, tag: &str) {
     use crate::cl::fmt_fixed_f32 as f1;
     let (a, b) = (m.gauges.get(m.p1).expect("gauges").fs, m.gauges.get(m.p2).expect("gauges").fs);
     let line = format!("duel steal {tag} t {} fs p1 {} p2 {}", m.match_tick, f1(a, 1), f1(b, 1));
