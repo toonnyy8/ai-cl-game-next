@@ -69,7 +69,9 @@ impl PracticeOpts {
 }
 
 /// `*practice*` as the port holds it (ruling M5-R3, the module's header): one record behind a shared pointer. `Clone` (and so a
-/// snapshot, a restore, the scratch's restore) copies the pointer; nothing allocates after `Match::new`.
+/// snapshot, a restore, the scratch's restore) copies the pointer; nothing allocates after `Match::new`. A clone is the same run's
+/// state (a rollout, a snapshot): code that forks a `Match` into a second, independent run (the Lisp: another process) gives the copy
+/// its own record (`Shared::new`) or starts from `Match::new`.
 #[derive(Clone, Debug)]
 pub struct Shared(Arc<Mutex<PracticeOpts>>);
 
@@ -255,15 +257,16 @@ pub fn set(m: &mut Match, side: usize) {
     (g.reishi, g.konpaku) = (Num::I(hp), o.rows[2 * side + 1] as i64);
 }
 
-/// port: practice.lisp PRACTICE-DUMMY! — P2's brain for the DUMMY option: the CPU, or switched off holding nothing. (P2 without a brain
-/// is the Lisp's error: `unported!` names it, M5-R4's halt.)
+/// port: practice.lisp PRACTICE-DUMMY! — P2's brain for the DUMMY option: the CPU, or switched off holding nothing.
+/// ponytail: P2 without a brain writes nothing. That is a brainless replay's detached seat (the vpad the brain would write is the
+/// trace's) and also the title's / VS PLAYER's P2, where the Lisp signals an error instead: DIVERGENCES §2 (the one place the two
+/// cannot be told apart).
 pub fn dummy_apply(m: &mut Match) {
     let cpu = m.practice.get().dummy == Dummy::Cpu;
     let p2 = m.p2;
-    let Some(b) = m.fighter.get_mut(p2).and_then(|f| f.brain.as_mut()) else {
-        crate::unported!(m, "practice-dummy! without P2's brain (a Lisp error)")
-    };
-    (b.off, b.press_left, b.act) = (!cpu, 0, None);
+    if let Some(b) = m.fighter.get_mut(p2).and_then(|f| f.brain.as_mut()) {
+        (b.off, b.press_left, b.act) = (!cpu, 0, None);
+    }
 }
 
 // ---------------------------------------------------------------- the dummy's press
@@ -411,7 +414,7 @@ fn dummy_press(m: &mut Match, o: &PracticeOpts) {
     let k = m.knobs.clone(); // (an Arc: a pointer copy)
     let f = m.fighter.get_mut(p2).expect("the dummy");
     let (state, sf, stun, glock) = (f.state, f.sf, f.stun, f.glock);
-    let Some(b) = f.brain.as_mut() else { crate::unported!(m, "dummy-press! without P2's brain (a Lisp error)") };
+    let Some(b) = f.brain.as_mut() else { return }; // (a brainless replay's detached seat: the trace's vpad holds the press; `dummy_apply`)
     match cancel {
         Some(c) => (b.press, b.press_mod, b.press_left) = (Some(QUICK), c == Press::Sp, 1),
         None if o.dummy == Dummy::GuardAll => b.press_left = 0,
@@ -470,6 +473,8 @@ pub enum PMsg {
     Reset,
     /// PRACTICE-CANCEL-SCENE's `duel practice scene P1 vs P2 DUMMY D COUNTER J1|OFF`.
     Scene { p1: Option<Character>, p2: Option<Character>, dummy: &'static str, counter: bool },
+    /// PAUSE-DO's `duel practice <the row's label>` after an option row changed.
+    Option(LabelBuf),
 }
 
 impl fmt::Display for PMsg {
@@ -483,6 +488,7 @@ impl fmt::Display for PMsg {
             }
             PMsg::KoReset => f.write_str("duel practice K.O. -> reset"),
             PMsg::Reset => f.write_str("duel practice reset"),
+            PMsg::Option(l) => write!(f, "duel practice {}", l.as_str()),
             PMsg::Scene { p1, p2, dummy, counter } => {
                 write!(f, "duel practice scene {} vs {} DUMMY {dummy} COUNTER {}", ch(p1), ch(p2), if counter { "J1" } else { "OFF" })
             }
@@ -561,11 +567,61 @@ pub fn option_label(m: &Match, key: Opt, buf: &mut LabelBuf) {
     };
 }
 
+/// flow.lisp CYCLE over integers: the element DIR places after ITEM in LIST (a wrap); ITEM not in LIST: from its start.
+fn cycle_i(item: i64, list: &[i64], dir: i64) -> i64 {
+    let at = list.iter().position(|&x| x == item).map_or(if dir > 0 { -1 } else { 0 }, |i| i as i64);
+    list[(at + dir).rem_euclid(list.len() as i64) as usize]
+}
+
+/// port: flow.lisp PAUSE-DO's option rows — option KEY moved by DIR (-1 / 1; a row chosen is 1): the record written, the dummy's
+/// brain, the AWAKEN row or the side's rows applied, then the `duel practice <label>` line. (RESET POSITION is `reset`; the screens'
+/// `*pause-dirty*` is theirs.)
+pub fn option_do(m: &mut Match, key: Opt, dir: i64) {
+    let d = m.data;
+    let step = if dir < 0 { -1 } else { 1 };
+    let kmax = m.knobs.konpaku_max;
+    let o = m.practice.get();
+    match key {
+        Opt::Dummy => {
+            let i = o.dummy as i64;
+            m.practice.update(|o| o.dummy = Dummy::ALL[(i + dir).rem_euclid(4) as usize]);
+            dummy_apply(m);
+        }
+        Opt::Counter => m.practice.update(|o| o.counter = !o.counter),
+        Opt::Refill => m.practice.update(|o| o.refill = !o.refill),
+        Opt::Gauges => m.practice.update(|o| o.inf = !o.inf),
+        Opt::Fs => {
+            let n = fs_levels(d) as i64;
+            m.practice.update(|o| o.fs = (o.fs as i64 + step).rem_euclid(n) as u8);
+        }
+        Opt::P1Aw => {
+            let n = aw_levels(d) as i64;
+            m.practice.update(|o| o.aw = (o.aw as i64 + step).rem_euclid(n) as u8);
+            aw_apply(m);
+        }
+        Opt::P1Hp | Opt::P1Kon | Opt::DmHp | Opt::DmKon => {
+            let i = key as usize - Opt::P1Hp as usize;
+            let v = o.rows[i] as i64;
+            let nv = if i.is_multiple_of(2) {
+                let steps: Vec<i64> = tun(d, "*PRACTICE-HP*").iter().map(|x| x.as_i64().expect("an HP step")).collect();
+                cycle_i(v, &steps, dir)
+            } else {
+                crate::control::konpaku_step(v, dir, kmax)
+            };
+            m.practice.update(|o| o.rows[i] = nv as i32);
+            set(m, if i < 2 { 0 } else { 1 });
+        }
+    }
+    let mut l = LabelBuf::default();
+    option_label(m, key, &mut l);
+    m.look(LookEvent::Log(Msg::Practice(PMsg::Option(l))));
+}
+
 // ---------------------------------------------------------------- the debug scenes
 
 /// port: debug.lisp PRACTICE-CANCEL-SCENE (2800-2815): 2800 + 3a + b (a / b 0-2: Kenpachi, Ichigo, Hisagi) a PRACTICE with human P1
 /// a against dummy b on GUARD ALL, cinematics skipped; 2809 both 2.2 m apart, idle; 2810+k the DUMMY option k now; 2814 both 6 m
-/// apart; 2815 COUNTER toggled. (Without P2's brain, the title's pair, PRACTICE-DUMMY! is the Lisp's error: `dummy_apply`'s halt.)
+/// apart; 2815 COUNTER toggled. (Without P2's brain, the title's pair, PRACTICE-DUMMY! is the Lisp's error: not reproduced, `dummy_apply`.)
 pub fn debug_scene(m: &mut Match, s: &mut Search, c: i64) {
     if c <= 2808 {
         let cs = [Character::Kenpachi, Character::Ichigo, Character::Hisagi];
@@ -581,9 +637,6 @@ pub fn debug_scene(m: &mut Match, s: &mut Search, c: i64) {
         m.practice.update(|o| o.counter = !o.counter);
     }
     dummy_apply(m);
-    if m.unported.is_some() {
-        return;
-    }
     if c != 2815 {
         crate::debug::place(m, if c == 2814 { 6.0 } else { 2.2 });
     }

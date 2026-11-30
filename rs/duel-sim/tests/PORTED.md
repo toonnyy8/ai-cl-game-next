@@ -135,5 +135,5 @@ DURING checks, the event queue), M4 (Hisagi / Yamamoto: triangle 202-252 / 281, 
 
 M5 Task 2 (PRACTICE's sim) adds two files' rows: practice.lisp 18 / 18 and duel-control-test.lisp 116 / 41 (its dummy part, lines 267-343;
 the survey's "266-342" was off by one: 267-343 holds the 41 checks). The other new tests in `tests/practice.rs` are not Lisp checks:
-`debug_scene_2803`, `debug_scene_on_the_title_halts`, `practice_opts_outlive_a_rollout`, `practice_ko_resets`, `option_labels`,
+`debug_scene_2803`, `debug_scene_on_the_title`, `practice_opts_outlive_a_rollout`, `practice_ko_resets`, `option_labels`,
 `practice_step_allocates_nothing`.

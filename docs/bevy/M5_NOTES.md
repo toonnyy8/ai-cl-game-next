@@ -41,15 +41,21 @@
 - The port stops there with `unported!` naming it (`practice::cancel_press`). DIVERGENCES §1 has the row. Task 9 decides how a step
   halts (M5-R4 assumed none was known).
 
-**Lisp errors in debug handlers (between steps), for Task 9's `halt`:**
-- PRACTICE-DUMMY! without a P2 brain: 2809-2815 and 2832 on the title or in a VS PLAYER match.
-- The option is written first, as in the Lisp; then `unported!("practice-dummy! without P2's brain …")`. Host test
-  `debug_scene_on_the_title_halts`.
+**P2 without a brain writes nothing** (`dummy_apply`, `dummy_press`).
+- In the Lisp, PRACTICE-DUMMY! with no P2 brain is an error.
+- But a brainless replay detaches the brains, as replay.lisp's RP-DETACH does, and the trace's vpad already holds what the brain would
+  write. The port cannot tell that case from the title's or VS PLAYER's P2.
+- So the title's 2809-2815 / 2832 write the option and nothing else. DIVERGENCES §2 has the row; it needs the lead's yes (M5-R2).
+
+**Added after Task 1's traces landed** in the shared ORACLE:
+- debug 2497 (MATCH-OVER on P1's side, which practice-ko sends; one arm, Task 4's table takes it).
+- The trace event `E pause KEY DIR`: `trace.rs`'s E_ACTIONS and one `replay.rs` arm.
+- `practice::option_do` (PAUSE-DO's ten option rows, with the `duel practice <label>` line), which Task 6's `pause_do` can call.
 
 **Tests** (`rs/duel-sim/tests/practice.rs`, 12):
 - the 18 practice.lisp checks and the 41 of duel-control-test.lisp 267-343 (the survey's "266-342" was off by one; PORTED.md has
   both rows);
-- `debug_scene_2803`, `debug_scene_on_the_title_halts`, `option_labels`;
+- `debug_scene_2803`, `debug_scene_on_the_title`, `option_labels`;
 - `practice_opts_outlive_a_rollout`;
 - `practice_ko_resets`, built from the Lisp: the comparison with `practice-ko`'s log is pending Task 1;
 - `practice_step_allocates_nothing`:
@@ -59,10 +65,19 @@
 - Two existing tests flipped: `tests/hisagi.rs` (83811 is now a PRACTICE scene) and duel-app `tests/game.rs`
   `unported_surfaces_on_page` (now sends 81030, the masher, still unported; Task 9 deletes the test).
 
-**Waiting on Task 1's traces.** These run when the lead forwards practice-<pair>, practice-rollout and practice-ko:
-- `replay-gate.sh --only practice-*` (also `--snap`);
-- `--live --only practice-rollout` (also `--snap`);
-- `practice_ko_resets` against practice-ko's log;
-- the DIVERGENCES §1 row's "what practice-rollout showed".
+**Task 1's PRACTICE traces** (`build/oracle/traces/practice-*`, keyed 22:02):
+
+| trace | brainless | `--snap 40` | `--live --inject-side 0` | `--live --inject-side 0 --snap 40` |
+|---|---|---|---|---|
+| practice-kk / -ki / -ik / -ih / -hk / -hi | OK (3151 / 1779 / 2651 / 1995 / 2115 / 2251 ticks) | OK | OK | OK (71 / 41 / 61 / 46 / 49 / 53 rollouts) |
+| practice-ko | OK 482 | OK | OK | OK |
+| practice-rollout | DIVERGED at tick 871, `p1.gauges-drive` (the key 0.0233, brainless 100.0) | the same | **OK 1301** | **OK** (32 rollouts) |
+
+- The live rows prove the GUARD ALL dummy's presses frame for frame. They go through the brain's slots and its A line, which the
+  brainless rows do not check.
+- practice-rollout is live-only, as planned. With no CPU searching, no rollout sets the leaked latch, so the brainless run gives P1
+  DRIVE FULL where the frozen game never did. That divergence is M5-R3's leak, seen in the key. DIVERGENCES §1 has it.
+- replay-gate.sh injects P1 only for `vs-*` names. The practice rows need `--inject-side 0`: the row's flags are Task 1's / the lead's
+  to add.
 
 **Gates** (this lane's tree): see the task report's table; filled in below by the lead after the merge.

@@ -272,22 +272,17 @@ fn debug_scene_2803() {
     assert_eq!((m.practice.get().dummy, m.practice.get().counter), (Dummy::GuardAll, true));
 }
 
-/// On the title (no brains) PRACTICE-DUMMY! is the Lisp's error: the option is written first, then the halt (M5-R4).
+/// On the title (no brains) PRACTICE-DUMMY! is the Lisp's error; the port writes the option and nothing else (DIVERGENCES §2: a
+/// brainless replay's detached seat looks the same).
 #[test]
-fn debug_scene_on_the_title_halts() {
+fn debug_scene_on_the_title() {
     let mut m = Match::new(data());
     flow::go_title(&mut m);
     let mut s = Search::new();
     duel_sim::debug::debug_command(&mut m, &mut s, 2812);
-    assert_eq!(m.practice.get().dummy, Dummy::GuardHit);
-    assert!(m.unported.is_some());
+    assert_eq!((m.practice.get().dummy, m.unported), (Dummy::GuardHit, None));
 }
 
-/// Ruling M5-R3 (Review Focus 1): the options sit outside the snapshot. (1) A rollout on the scratch match (the CPU's path:
-/// `rollout_start` restores a job's snapshot into it) shares the live record: an option set on the live match after the snapshot is
-/// the rollout's, and the rollout's AWAKEN row writes the live latch while the live gauges stay as they were. (2) The restore path
-/// (`replay --snap`, snaptest.lisp's): snapshot, 40 steps on the live match, restore — the B line is the snapshot's, the latch the
-/// rollout's.
 #[test]
 fn practice_opts_outlive_a_rollout() {
     let (mut m, mut s) = scene(2800);
