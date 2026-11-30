@@ -22,6 +22,8 @@ Per Lisp test file: its checks (as its own runner counts them), ported, deferred
 | `tests/duel-rules/mcts.lisp` | 16 | 15 | `rs/duel-sim/tests/mcts.rs` (M2 Task 8: 8-10, 28-51 `light_model_mcts_lisp`; 67, 68, 77 `light_model_duct_and_guard`) | 1, not ported: 11 (MC-MOVE-REC's cache by EQ: the port builds a record per call, a pure function of the move) |
 | `tests/duel-rules/style-knob.lisp` | 38 | 19 | `rs/duel-sim/tests/strategy.rs` (M2 Task 5: 44 over seven style keys, 78-91 `style_knobs_and_exchange_keys`; 96, 111 in `library_units_and_tables_well_formed`; M4a Task 5: 144, 147, 149, 150 `ichigo_rows_against_hisagi`, over the knobs and Hisagi's kit) | 19, not ported: 32-37, 39, 53, 55, 61, 64, 75, 112-115, 124, 127 (scan the style sources, the research arm files or KNOBS.md as text) |
 | `tests/cine-test.lisp` | 18 | 18 | `rs/duel-sim/src/cine.rs` `cine_test_lisp` on the INTRO script (lines 37, 40, 45, 48, 49, 65, 67, 71, 74: frame 0 at the start, the begin hook, one step per frame to LEN, end then AFTER, skip on the next step, abort drops AFTER, `skip_cines` ends at once); `rs/duel-sim/tests/ken.rs` `kikon_cines_move_the_actors` (Task 11: 41, 42, an AT fires once on its frame, on KEN-Z-KIKON2-CINE's KE-KK-AT); M3a Task 8: `rs/duel-sim/src/cine.rs` `cine_test_lisp_hold` (47 the actor hook: two actor steps a step, none while held; 56 / 59 the debug hold stops at its frame until released; 76 CINE-HOLD-FRAME is the script's `:hold`), `rs/duel-look/src/cine/mod.rs` `cine_test_lisp_looks` (43, 44 DURING's U in draw mode; 50 CINE-CAM's eye and target) | none |
+| `tests/duel-rules/practice.lisp` | 18 | 18 | `rs/duel-sim/tests/practice.rs` (M5 Task 2: 14-16, 20, 21, 23, 27, 28, 33, 35, 36, 39, 40, 44-46, 48 `practice_lisp_refill`; 50 `practice_lisp_labels_and_defaults`, the labels read off tuning.json as the menu shows them) | 0 |
+| `tests/duel-control-test.lisp` | 116 | 41 | `rs/duel-sim/tests/practice.rs` (M5 Task 2, lines 267-343: 267, 268, 270, 272-281, 336 `control_lisp_dummy_guard_and_counter`; 290, 292, 310, 311, 314, 317, 319, 321, 323, 325, 326, 328, 329, 331, 332, 334 `control_lisp_dummy_cancel_press`; 300, 301, 304-308 `control_lisp_wave_arrival`; 339, 341-343 `control_lisp_hp_konpaku_rows`) | 75: the rest of the file (the touch deck, the one-hand rules, the bindings, the Konpaku at stake: Task 10's PORTED audit) |
 
 Counting: `grep -c '(check ' tests/duel-rules/<file>.lisp` (a `dolist` / `loop` / multi-line check counts once).
 Task 9 (gauges): the gauge checks of sp.lisp (SP-START-P / SP-PAY / SP-SCALE in a burst, SP-SWITCH-OK-P's "was full") and systems.lisp
@@ -130,3 +132,8 @@ DURING checks, the event queue), M4 (Hisagi / Yamamoto: triangle 202-252 / 281, 
 203, style-knob 144-150); the rest not ported, each with its reason (tools-only or source-text checks, retired kits' knobs).
 
 **Totals at M4b's end** (18 Lisp test files): **1,644 checks, 1,607 ported, 37 deferred or not ported**, each with its reason in its row.
+
+M5 Task 2 (PRACTICE's sim) adds two files' rows: practice.lisp 18 / 18 and duel-control-test.lisp 116 / 41 (its dummy part, lines 267-343;
+the survey's "266-342" was off by one: 267-343 holds the 41 checks). The other new tests in `tests/practice.rs` are not Lisp checks:
+`debug_scene_2803`, `debug_scene_on_the_title_halts`, `practice_opts_outlive_a_rollout`, `practice_ko_resets`, `option_labels`,
+`practice_step_allocates_nothing`.

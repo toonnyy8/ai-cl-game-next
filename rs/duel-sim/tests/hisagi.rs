@@ -1851,10 +1851,13 @@ fn bankai_debug_scenes() {
     let l = run(&mut mm, 83816);
     assert_eq!(l, [format!("duel steal end t {} fs p1 100.0 p2 300.0", mm.match_tick)]);
     assert_eq!(run(&mut mm, 83899), ["duel hisagi: no debug command 83899"]);
-    // PRACTICE's 83811 stays unported (M5); 83800-83810 are Task 5's range scenes (tests/cpu.rs `range_scenes`)
-    let mut m2 = mm.clone();
+    // PRACTICE's 83811 (HS-J1-CANCEL-SCENE, M5 Task 2: the dummy on GUARD ALL, 2.2 m; P1 in the ranged mode); 83800-83810 are Task 5's
+    // range scenes (tests/cpu.rs `range_scenes`)
+    let mut m2 = Match::new(mm.data); // (a match of its own: the PRACTICE options are shared by every clone, ruling M5-R3)
+    duel_sim::flow::go_title(&mut m2);
     duel_sim::debug::debug_command(&mut m2, &mut duel_sim::cpu::Search::new(), 83811);
-    assert!(m2.unported.is_some(), "83811: M5's");
+    assert!(m2.unported.is_none() && m2.mode == duel_sim::state::Mode::Practice && near(gap(&m2), 2.2));
+    assert_eq!((m2.practice.get().dummy, m2.fighter.get(m2.p1).unwrap().form), (duel_sim::practice::Dummy::GuardAll, Form::Bankai));
     for c in [83500, 83901, 83946, 83980, 83994] { // (hisagi-stills.lisp's: stills.rs, Task 9)
         let mut m2 = mm.clone();
         duel_sim::debug::debug_command(&mut m2, &mut duel_sim::cpu::Search::new(), c);

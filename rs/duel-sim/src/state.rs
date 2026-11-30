@@ -163,6 +163,9 @@ pub struct Match {
     pub binds: crate::control::Bindings,
     /// The thumb deck as the game sees it (onehand.lisp's `*touch*` / `*deck*`), the touch device's to write: thumb.rs.
     pub thumb: crate::thumb::Thumb,
+    /// practice.lisp `*practice*`: PRACTICE's options (a defvar no match resets: they last until the page reloads). Outside the
+    /// snapshot (ruling M5-R3): shared by every clone of the match, the rollouts' scratch included (`practice::Shared`).
+    pub practice: crate::practice::Shared,
 }
 
 /// The page's SETTINGS line (control.lisp `*setting-ix*`: each row's chosen option index, in `*settings*`' order; onehand.lisp
@@ -247,7 +250,7 @@ match_clone!(
     cine_placed, log_on, log, skip_cines, cine_hold, turbo, cine_placed_e, cine_serial, frame_n, ft, paused, mode, picks, match_seed, cmds, gate,
     gate_results, gate_busy, gate_seed0, gate_seeds, knobs, data, kits, mirror_rim, pending, kikons, soul_breaks, hz_keep, hz_dead, iccs,
     pacing_log, unported, rulings, hs_trace, konpaku_start, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
-    view_behind, settings, fq_end, looks, scr, binds, thumb,
+    view_behind, settings, fq_end, looks, scr, binds, thumb, practice,
 );
 
 /// The user's rulings on DIVERGENCES §1, one flag each (`false`: the frozen Lisp's behaviour). Each flag is one `if` at its site; M6
@@ -265,6 +268,8 @@ impl Rulings {
 
 impl Match {
     pub fn new(data: &'static Data) -> Match {
+        let knobs = std::sync::Arc::new(Knobs::from(data).expect("knobs"));
+        let practice = crate::practice::Shared::new(&knobs);
         Match {
             ents: Entities::default(),
             transform: Store::default(),
@@ -306,7 +311,7 @@ impl Match {
             gate_busy: false,
             gate_seed0: 0,
             gate_seeds: 20,
-            knobs: std::sync::Arc::new(Knobs::from(data).expect("knobs")),
+            knobs,
             data,
             kits: std::sync::Arc::new(crate::fighter::KitTable::new(data)),
             mirror_rim: data.mirror_rim(),
@@ -340,6 +345,7 @@ impl Match {
             scr: Default::default(),
             binds: crate::control::Bindings::defaults(data),
             thumb: crate::thumb::Thumb::default(),
+            practice,
         }
     }
 

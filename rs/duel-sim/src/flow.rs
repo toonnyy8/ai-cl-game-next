@@ -416,7 +416,10 @@ pub fn start_match(m: &mut Match, s: &mut Search) {
         m.fighter.get_mut(e).unwrap().state = State::Intro;
     }
     if m.mode == Mode::Practice {
-        crate::unported!(m, "practice")
+        // port: (practice-dummy!) (practice-set! *p1*) (practice-set! *p2*)
+        crate::practice::dummy_apply(m);
+        crate::practice::set(m, 0);
+        crate::practice::set(m, 1);
     }
     m.look(LookEvent::Music { track: "music", fade: 0.2 }); // look: (play-music :music 0.2)
     let (seed, mode, [p1, p2], dif) = (m.match_seed, m.mode, m.picks, m.difficulty);
@@ -444,10 +447,15 @@ pub fn begin_battle(m: &mut Match) {
     set_flow(m, Flow::Battle);
 }
 
-/// port: MATCH-OVER: WINNER the fighter who won, None a draw.
+/// port: MATCH-OVER: WINNER the fighter who won, None a draw. PRACTICE has no match end: both sides' rows restored, the round reset.
 pub fn match_over(m: &mut Match, winner: Option<Entity>) {
     if m.mode == Mode::Practice {
-        crate::unported!(m, "practice match-over")
+        crate::practice::set(m, 0);
+        crate::practice::set(m, 1);
+        m.look(LookEvent::Log(crate::screens::Msg::Practice(crate::practice::PMsg::KoReset))); // log-msg "duel practice K.O. -> reset"
+        let (p1, p2) = (m.p1, m.p2);
+        crate::round::reset_round(m, p1, p2);
+        return;
     }
     let w = match winner {
         None => Winner::Draw,
@@ -506,11 +514,12 @@ pub fn go_results(m: &mut Match) {
     m.look(LookEvent::MusicStop { fade: 1.0 }); // look: (music-stop 1.0) (setf *music* nil)
 }
 
-/// port: MATCH-SYSTEM.
+/// port: MATCH-SYSTEM (PRACTICE: no timer, PRACTICE-STEP instead).
 pub fn match_system(m: &mut Match) {
     if m.flow == Flow::Battle {
         if m.mode == Mode::Practice {
-            crate::unported!(m, "practice-step")
+            crate::practice::step(m);
+            return;
         }
         m.timer -= 1;
         if m.timer <= 0 {
