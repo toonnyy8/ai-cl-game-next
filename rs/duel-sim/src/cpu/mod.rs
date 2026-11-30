@@ -20,6 +20,7 @@ pub mod hisagi_own;
 pub mod hisagi_range;
 pub mod ichigo_ki;
 pub mod ken_ki;
+pub mod masher;
 pub mod mcts;
 pub mod mcts_lite;
 pub mod perceive;
@@ -510,12 +511,7 @@ pub fn start_match_cpu(m: &mut Match, s: &mut Search) {
             fq::fq_attach(m, s, e); // (a Q selector facing a human plays the player's copy)
         }
     }
-    // port: MASHER-APPLY! with no seat (*masher-seats*: debug 81030+, M5)
-    for e in [m.p1, m.p2] {
-        if let Some(b) = m.fighter.get_mut(e).and_then(|f| f.brain.as_mut()) {
-            (b.masher, b.m_left, b.press_left) = (false, 0, 0);
-        }
-    }
+    masher::apply(m); // (debug 81030+s: a seat's CPU as the button-masher)
 }
 
 /// A Lisp vector `[a,b]` of a slice.

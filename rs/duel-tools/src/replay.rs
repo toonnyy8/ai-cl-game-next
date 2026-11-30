@@ -1397,6 +1397,7 @@ mod tests {
     /// A `--snap` rollout that reaches an `unported!` path reports it and the restored match keeps it (the masher, M5: its brain
     /// stops at `masher-step`; Hisagi's styles, the stop before M4a Task 5, are ported); `flow::frame_headless` then returns false.
     #[test]
+    #[ignore = "Task 9 deletes it with the macro"] // (M5 Task 3: the masher is ported, the test's one in-step `unported!` source gone)
     fn snap_rollout_keeps_unported() {
         let data: &'static duel_data::Data = Box::leak(Box::new(duel_data::Data::embedded()));
         let mut m = Match::new(data);

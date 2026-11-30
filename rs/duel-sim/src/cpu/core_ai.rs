@@ -32,7 +32,7 @@ const ROLL: Sym = Sym(":ROLL");
 /// port: CORE-BRAIN-STEP — one step of the core CPU: perceive, then hold the press in progress, or decide for the state he is in.
 pub fn core_brain_step(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput, e: Entity) {
     if m.fighter.get(e).and_then(|f| f.brain.as_ref()).is_some_and(|b| b.masher) {
-        crate::unported!(m, "masher-step") // (masher.lisp, debug 81030+: M5)
+        return super::masher::step(m, input, e); // (a masher brain plays MASHER-STEP instead: no CPU at all)
     }
     let f = m.fighter.get(e).expect("a fighter");
     let (o, side) = (f.opp, f.side as usize);

@@ -5,13 +5,13 @@
 //! on `Search.scratch`, the job's snapshot restored into it, so the live match is never touched: Lisp's `(sim-restore live)` after
 //! the rollout is then nothing to do, and WITH-ROLLOUT's bindings (`in_rollout`, `styles_off`, the logs, `skip_cines`) are fields of
 //! the scratch match only. What the rollout writes into `Search` (the job's score) stays, as in Lisp.
-use super::mcts_lite::{mc_init_fighter, mc_move_rec, Lite, K_FREE, K_GUARD, K_HOHO, K_LIE, K_MOVE, K_REEL, K_STEP};
+use super::mcts_lite::{mc_init_fighter, Lite, Rec, K_FREE, K_GUARD, K_HOHO, K_LIE, K_MOVE, K_REEL, K_STEP};
 use super::perceive::{ai_press, Snap};
 use super::{Brain, McJob, Search};
 use crate::cl::{max_f32, min_f32, round_f32, Num};
 use crate::components::{Difficulty, Flow, Phase, State, Sym};
 use crate::ecs::Entity;
-use crate::fighter::{fighter, hoho_ready_p, hurt_r, kit_of, mv};
+use crate::fighter::{fighter, hoho_ready_p, hurt_r, id_of, kit_of, mv};
 use crate::flow::{InRollout, PilotInput};
 use super::core_ai::cpu_q_move;
 use crate::kit::{kit_class, kit_core_move, kit_sa_move, mv_ns_next, Role};
@@ -58,6 +58,11 @@ pub fn mc_outcomes_of(k: &Knobs, m: &Match, e: Entity, dif: Difficulty) -> [f32;
     tab.row(f.character.expect("a character").name(), f.form.name())
 }
 
+/// MC-MOVE-REC through `*mc-recs*` (`Match.mc_recs`): MV's record, built in KIT on the move's first call ever.
+fn rec(m: &Match, kit: &Kit, mv: &duel_data::Move) -> Rec {
+    m.mc_recs.rec(&m.knobs, kit, id_of(m, mv), mv)
+}
+
 /// port: MC-SIDE-SETUP — side SIDE's records (J1, his NS under his pointer and its next segments, his SA), outcome values and
 /// fighter vector.
 fn mc_side_setup(l: &mut Lite, m: &Match, side: usize, e: Entity, kit: &Kit, q: Option<&duel_data::Move>, dif: Difficulty) {
@@ -68,7 +73,7 @@ fn mc_side_setup(l: &mut Lite, m: &Match, side: usize, e: Entity, kit: &Kit, q: 
     l.slots[8 * side..8 * side + 8].fill(None);
     for (i, mv) in [q, ns, None, ns2, ns3, kit_sa_move(d, kit)].into_iter().enumerate() {
         if let Some(mv) = mv {
-            l.slots[8 * side + i] = Some(mc_move_rec(k, kit, mv));
+            l.slots[8 * side + i] = Some(rec(m, kit, mv));
         }
     }
     for (i, v) in mc_outcomes_of(k, m, e, dif).into_iter().enumerate() {
@@ -95,13 +100,13 @@ pub fn mc_setup(m: &mut Match, e: Entity, s: &Snap, d: f32, dif: Difficulty) -> 
         State::Move => match s.mv {
             Some(id) if s.phase == Some(Phase::Main) => {
                 let mvd = mv(m, id);
-                let r = mc_move_rec(k, okit, mvd);
+                let r = rec(m, okit, mvd);
                 let n2 = mv_ns_next(m.data, okit, mvd);
                 let n3 = n2.and_then(|n2| mv_ns_next(m.data, okit, n2));
                 l.slots[10] = Some(r);
                 l.i[1][super::mcts_lite::F_SLOT] = 2;
-                l.slots[14] = n2.map(|x| mc_move_rec(k, okit, x));
-                l.slots[15] = n3.map(|x| mc_move_rec(k, okit, x));
+                l.slots[14] = n2.map(|x| rec(m, okit, x));
+                l.slots[15] = n3.map(|x| rec(m, okit, x));
                 (K_MOVE, s.sf, (1 + s.sf).max(r[super::mcts_lite::R_END]))
             }
             _ => (K_REEL, 0, left),

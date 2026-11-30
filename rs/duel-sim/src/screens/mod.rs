@@ -131,6 +131,8 @@ pub enum Msg {
     Refused { name: &'static str, milestone: &'static str },
     /// PRACTICE's lines (practice.rs, M5 Task 2).
     Practice(crate::practice::PMsg),
+    /// masher.lisp MASHER-APPLY!'s `duel masher P1|P2` (the side, M5 Task 3).
+    Masher(usize),
     /// debug.lisp FRAME-PROBE-LINE (debug 2700 with the probe on): the window W x H and its CSS size, `*band*` [2] [3], the probe's
     /// samples, P1 in, P2 in, both in, and the text floor `(ceiling (* 11 (pixel-density)) 7)`. (`*text-min*` is always 1000 / NIL
     /// here: only debug-hud's words note a glyph size, and the port draws none of them.)
@@ -183,6 +185,7 @@ impl fmt::Display for Msg {
             }
             Msg::Refused { name, milestone } => write!(f, "duel: {name} is not ported yet ({milestone})"),
             Msg::Practice(p) => p.fmt(f),
+            Msg::Masher(side) => write!(f, "duel masher P{}", side + 1),
             Msg::FrameLine { w, h, css, band, counts: [n, a, b, ab], floor } => {
                 let fx = crate::cl::fmt_fixed_f32;
                 let pct = (100.0 * ab as f32) / n.max(1) as f32; // ((/ (* 100.0 both) (max 1 samples)))

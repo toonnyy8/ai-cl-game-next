@@ -22,6 +22,26 @@ pub const R_WAVE_RANGE: usize = 8;
 pub const R_CRUSH: usize = 9;
 pub type Rec = [i64; 10];
 
+/// mcts-lite.lisp `*mc-recs*`: MOVE -> its record, an EQ table filled on a move's first MC-MOVE-REC and never cleared (a defvar, not a
+/// snapshot root). The first call's KIT decides the record's class code for good: a move first seen in its own form keeps that class
+/// when a later call passes another kit (the opponent's snapped move from before his form change: KIT-CLASS of the new kit is NIL).
+/// A Lisp quirk kept (DIVERGENCES §1). One cell per move id (`data.moves`' index: one per Lisp move object, a derived form's own),
+/// preallocated, shared by every clone of the match as the global is (`practice::Shared`'s rule); an independent run starts from
+/// `Match::new`, as the key's traces each start a fresh image.
+#[derive(Clone, Debug)]
+pub struct McRecs(std::sync::Arc<std::sync::Mutex<Vec<Option<Rec>>>>);
+
+impl McRecs {
+    pub fn new(moves: usize) -> McRecs {
+        McRecs(std::sync::Arc::new(std::sync::Mutex::new(vec![None; moves])))
+    }
+    /// port: MC-MOVE-REC — MV's (id ID) cached record, built in KIT on its first call.
+    pub fn rec(&self, k: &Knobs, kit: &Kit, id: crate::components::MoveId, mv: &Move) -> Rec {
+        let mut v = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        *v[id.0 as usize].get_or_insert_with(|| mc_move_rec(k, kit, mv))
+    }
+}
+
 // a fighter's fields
 pub const F_KIND: usize = 0;
 pub const F_T: usize = 1;
@@ -75,8 +95,8 @@ fn code_cls(c: i64) -> Option<MoveClass> {
     [None, Some(MoveClass::Na), Some(MoveClass::Ns), Some(MoveClass::As), Some(MoveClass::Sa)][c as usize]
 }
 
-/// port: MC-MOVE-REC — MV's record in KIT: frames, the span of its hit windows, reach and lunge (mm), its class code, a wave (a hitless
-/// move whose :params carry :speed and :range). ponytail: built per call, no cache (a pure function of the move; ~8 a search).
+/// MC-MOVE-REC's record of MV in KIT, built: frames, the span of its hit windows, reach and lunge (mm), its class code, a wave (a
+/// hitless move whose :params carry :speed and :range). The sim reads it through `McRecs::rec` (the Lisp's cache); this is its build.
 pub fn mc_move_rec(k: &Knobs, kit: &Kit, mv: &Move) -> Rec {
     let p = &mv.params;
     let wave = if mv.hits.is_empty() { p.speed.zip(p.range) } else { None };
@@ -527,5 +547,32 @@ impl Lite {
     pub fn mean(&self, a: usize) -> Option<f32> {
         let k = self.n[a];
         (k > 0).then(|| self.sum[a] as f32 / (1000.0 * k as f32))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::components::MoveId;
+    use crate::kit::{find_kit, kit_move};
+    use duel_data::Data;
+
+    /// mcts.lisp line 11 (`(eq (mc-move-rec kk j1) kj1)`: cached), and `*mc-recs*`' rule: the first call's kit decides the class code
+    /// for good (Yamamoto's YA-J2, a base move, seen first in his base kit, then through his Bankai kit, which does not hold it: still
+    /// the base kit's class, where a build in the Bankai kit gives none). A clone shares the table.
+    #[test]
+    fn mc_recs_first_call_wins() {
+        let d: &'static Data = Box::leak(Box::new(Data::embedded()));
+        let k = Knobs::from(d).expect("knobs");
+        let (base, bankai) = (find_kit(d, "yamamoto", "base"), find_kit(d, "yamamoto", "bankai"));
+        let j2 = kit_move(d, base, "ya-j2").expect("YA-J2");
+        let id = MoveId(d.moves.iter().position(|x| std::ptr::eq(x, j2)).expect("a move of the data") as u16);
+        assert_eq!(mc_move_rec(&k, bankai, j2)[R_CLS], 0, "built in the Bankai kit: KIT-CLASS NIL");
+        let recs = McRecs::new(d.moves.len());
+        let r = recs.rec(&k, base, id, j2);
+        assert_eq!(r, mc_move_rec(&k, base, j2));
+        assert_ne!(r[R_CLS], 0);
+        assert_eq!(recs.rec(&k, bankai, id, j2), r, "cached: the first call's record");
+        assert_eq!(recs.clone().rec(&k, bankai, id, j2), r);
     }
 }

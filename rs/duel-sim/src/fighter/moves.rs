@@ -542,8 +542,8 @@ pub fn hoho_resume(m: &mut Match, e: Entity, cmd: Cmd) -> bool {
             f.charge_mult = f.hoho_mult;
         }
         (f.hoho_hold, f.chained) = (true, true);
-        let name = fighter(m, e).mv.map_or(String::new(), |id| mv(m, id).name.to_uppercase());
-        crate::clog!(m, "{} HOHO -> {}", side_name(m, e), name);
+        // (the name inside the macro: evaluated only with the log on, so no String per resume: 0 B / step, M5 Task 3)
+        crate::clog!(m, "{} HOHO -> {}", side_name(m, e), fighter(m, e).mv.map_or(String::new(), |id| mv(m, id).name.to_uppercase()));
         true
     } else if next.is_some() {
         fighter_mut(m, e).cls = None;
