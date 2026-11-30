@@ -412,8 +412,7 @@ pub fn start_match(m: &mut Match, s: &mut Search) {
     spawn_pair(m, m.mode == Mode::CpuCpu, m.mode != Mode::VsPlayer);
     crate::cpu::start_match_cpu(m, s);
     for e in [m.p1, m.p2] {
-        // (*konpaku-start*: *konpaku-max* unless debug 2101, not ported)
-        m.gauges.get_mut(e).unwrap().konpaku = m.knobs.konpaku_max;
+        m.gauges.get_mut(e).unwrap().konpaku = m.konpaku_start.unwrap_or(m.knobs.konpaku_max); // (*konpaku-start*: debug 2101)
         m.fighter.get_mut(e).unwrap().state = State::Intro;
     }
     if m.mode == Mode::Practice {

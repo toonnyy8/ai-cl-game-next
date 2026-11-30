@@ -748,19 +748,11 @@ pub(crate) fn model_and_joints<'a, 'd>(models: &'a mut [crate::scene::Model<'d>]
 }
 
 /// port: draw.lisp DRAW-FIGHTER — pose and queue fighter E: body, weapon (or the planted one), the hooks, the blade's trail, the
-/// auras. RDT = this frame's effect seconds. Returns the first look not ported (a Yamamoto fighter: M4b; a hook or aura not ported).
+/// auras. RDT = this frame's effect seconds. Returns the first look not ported (a hook or aura not ported).
 pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f32, out: &mut FrameOut) -> Option<&'static str> {
     let Scene { data, models, cos, fx, draw, fl, sounds, hums, cine, inputs, cine_time_scale: cine_ts, .. } = sc;
     let data: &Data = data;
     let f = m.fighter.get(e)?;
-    if !f.character.is_some_and(duel_sim::screens::ported) {
-        // ruling M3b-R1 (M4a-R1): SELECT shows every card, but a fighter not yet on SELECT (Yamamoto until M4b Task 8) is not drawn on
-        // the menu screens, whose plaza keeps SELECT's last cursor after an Esc; in a match every built body draws (M4b Task 6).
-        use duel_sim::components::Flow;
-        if matches!(m.flow, Flow::Title | Flow::Mode | Flow::Settings | Flow::Controls | Flow::Select) {
-            return None;
-        }
-    }
     let kit = duel_sim::fighter::kit_of(m, e);
     let mi = models.iter().position(|md| md.e == e)?;
     let mut un: Option<&'static str> = None;
