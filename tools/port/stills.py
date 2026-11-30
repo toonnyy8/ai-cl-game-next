@@ -9,7 +9,7 @@ sheet-hisagi (M4a-R10, defined here), cvc-yk (Yamamoto's fight) and cine-yama (M
 $ORACLE/frozen-dist, ORACLE defaulting to build/oracle) and the Rust dist (--rust, default dist/rs-m3a) under `run.mjs --fixed-dt
 16.666667` at the looks gate's size (640x360; mobile 390x844 with its own `--mobile --dpr 1`), from the same script, key and touch
 steps kept on both sides (since M3b Task 10: both pages have the keyboard and the deck; M3a's table was made without the keys). The
-Rust page runs with `?stills` (RUN_QUERY): the title boot with the frozen page's title frames (run.mjs's alignment; the default page
+Rust page runs with `?stills&lisp` (RUN_QUERY; `lisp` turns the user's rulings off, as for every key check): the title boot with the frozen page's title frames (run.mjs's alignment; the default page
 runs no catch-up since Task 9b's fix round 1, M3B_NOTES §9b). Output in build/port/stills/: lisp/ and rust/ (the
 stills and logs), one sheet per still (<scene>-<still>.png: Lisp | Rust | diff x4, the SSIM on top) and stills.tsv (scene, still,
 SSIM, max channel diff, pixels that differ, note). --reuse-lisp keeps the frozen side's stills from an earlier run; --twice renders the
@@ -82,9 +82,10 @@ def render(dist, name, steps, secs, extra, tag):
     log = os.path.join(d, f"{name}.log")
     args = ["node", os.path.join(ROOT, "tools/run.mjs"), dist, "--secs", str(secs), "--script", sp,
             "--size", "390x844" if "--mobile" in extra else "640x360", "--fixed-dt", "16.666667", "--timeout", "3000", *extra]
-    if tag.startswith("rust"): args += ["--max-heap", "113.3"]       # M4a-R2: the Rust page's startup heap is ~109 MB
-    # `?stills`: the title boot the looks gate's scripts expect (their debug command starts the fight), with the catch-up of title frames
-    env = dict(os.environ, RUN_QUERY="?stills") if tag.startswith("rust") else None
+    if tag.startswith("rust"): args += ["--max-heap", "116.6"]       # M4b's gate (page-smoke's): the Rust page's startup heap is ~113 MB
+    # `?stills`: the title boot the looks gate's scripts expect (their debug command starts the fight), with the catch-up of title frames;
+    # `lisp`: the user's rulings off (DIVERGENCES §1, `Rulings`), so the sheet compares the frozen behaviour as every key check does
+    env = dict(os.environ, RUN_QUERY="?stills&lisp") if tag.startswith("rust") else None
     return subprocess.Popen(args, stdout=open(log, "w"), stderr=subprocess.STDOUT, env=env), log
 
 
