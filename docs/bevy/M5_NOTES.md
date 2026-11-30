@@ -233,3 +233,50 @@ page changes are one condition in duel-app and no-op look arms.
 | `page-log-check.sh dist/rs-t4` | rows 1-16 PASS (1-9 in one run; 10-16 rerun with `ROWS` after the first run hit its 5000 s bound under load) |
 | `stills.py --twice` | 132 stills in 14 scenarios, byte-identical twice; min SSIM 0.9976 |
 | `page-smoke.sh dist/rs-t4` (heap gate 116.6) | 14 of 15: row 1 (wall clock, 8 s) failed twice at load average 170-218 (startup took 5.1 s of the 8, so no `perf:` window closed; the script's note: it fails above about 27). A 16 s wall run of the same dist: exit 0, one `startup:` (heap 112.6 MB), 3 `perf:` lines, no rendering error |
+
+## 6. PRACTICE on the page (Task 6)
+
+**Ported** (flow.lisp PAUSE-KEYS / PAUSE-LABEL / PAUSE-DO, webhud.lisp WEBHUD-PAUSE; each names its source):
+
+- `screens/mod.rs`: MODE's PRACTICE row plays (ruling M3b-R1's refusal, `Msg::Refused` and its log line gone). `PauseKey` gains
+  `Reset` (RESET POSITION) and `Opt(practice::Opt)` (the ten option rows). `pause_keys` fills a `[PauseKey; PAUSE_MAX]`, PAUSE_MAX 15:
+  PRACTICE's 14 rows plus CAMERA with two hands (PAUSE-KEYS appends `:camera` when `(and (vs-cpu-p) (not *one-hand*))`, PRACTICE
+  included: the frozen page logs `duel camera CAMERA  BEHIND` from PRACTICE's pause, `pages/duel-practice.log`). `pause_label` writes an
+  option row's label into a caller's `LabelBuf` (`practice::option_label`) and returns the fixed rows' strings. `pause_do` takes the
+  row's DIR: RESET POSITION is `practice::reset`, an option row `practice::option_do` (which logs `duel practice <label>`). Left / right
+  move CAMERA and the option rows (`(member k (cons :camera *practice-option-keys*))`), with the `:select` sound.
+- `practice::option_do` (Task 2's) no longer allocates: the HP rows' CYCLE reads `*practice-hp*` in place (it collected a `Vec` per
+  move: 8 allocations in the pause test before the fix, 0 after).
+- `webhud.rs`: the rows S10 + i over a 15-slot array and one `LabelBuf`, at most 20 (WEBHUD-PAUSE's loop), V18 their count. The look
+  side's pause (LHUD-PAUSE-UPDATE, -PZ-MEASURE, -PAUSE-POINTER) already held 20 rows: nothing to change there. SELECT's "CHOOSE THE
+  DUMMY" (`menu_data::sel_title`, webui's mode 1) was already ported.
+- duel-app: no MODE refusal lived there (it was `screens/`), so duel-app is untouched.
+- DIVERGENCES §2's PRACTICE row is gone.
+
+**Tests** (each failed before the change: the TDD run on the base sources):
+- duel-look `tests/practice_page.rs` (the page's loop: `flow::frame`, `draw_frame`, `flow::frame_end`, the keyboard device):
+  - `practice_confirms`: TITLE -> MODE -> PRACTICE -> SELECT, `sel_title` "CHOOSE THE DUMMY" at the second pick, the match seed line
+    `PRACTICE ICHIGO vs KENPACHI NORMAL`, no refusal, 300 battle frames with the timer standing (base: refused, `VsCpu`).
+  - `practice_pause_rows`: the 15 model rows against the frozen labels ("DUMMY  GUARD ALL" … "CAMERA  BEHIND"); each option row moved by
+    the keyboard, the `duel practice …` lines in order (DUMMY both ways, COUNTER  J1 … DUMMY KONPAKU  1, P1 HP back to 100%), the
+    AWAKEN row's `awaken level 50: awaken 50. sub 0. drive 0. awakened NIL`, the model's rows and cursor following, the record; RESET
+    POSITION (unpaused, `duel practice reset`, the options kept); one-handed: 14 rows (base: 5 rows).
+  - `pause_frames_allocate_nothing`: from the pause on, the cursor over the 15 rows, every option row moved right / left / right / left,
+    P1 AWAKEN to DRIVE 50 (waiting: he has not awakened), the resume and 600 steps with the level waiting: 0 allocations (base: the cursor
+    wraps at 5 rows, row 7 never reached; with only Task 2's `Vec` back: 8 allocations, the HP rows' four moves).
+- duel-sim `tests/screens.rs`: `practice_is_refused` deleted, the other tests' "nothing refused" clauses with it.
+- duel-sim `tests/practice.rs` `practice_step_allocates_nothing` (Task 2's carry, the waiting DRIVE level): RESET POSITION with P1
+  AWAKEN on DRIVE 50, GAUGES INFINITE off, the DUMMY CPU and P1's stand-in searching: the warm-up pass (1 allocation in 3000 steps, 527
+  steps waiting, 48 rollouts; the one allocation is P1's stand-in brain's first CPU slot in a rollout, `core_brain_step`'s `Vec<Slot>`),
+  then the row chosen again (PRACTICE-AW-APPLY!: it waits again) and 3000 steps counted: 0 allocations, 57 steps waiting, 32 rollouts.
+  The latch flips without P1 awakening on the live side in both passes: M5-R3's leak, seen natively.
+
+**Found (not this lane's to fix):** after any new pair (RESET POSITION, RESTART, START-MATCH) the next rollouts allocate once more:
+`mcts::rollout_start` keeps the last stand-in brain only when the snapshot still has the scratch's old entity ids, so a respawn drops it
+and the next rollout boxes a new `Brain` (22,528 B + 6,504 B) and grows its `Vec<Slot>` again (seen: a second RESET POSITION's pass,
+3 allocations). Not PRACTICE's: the same path runs after a VS CPU RESTART. cpu/ is Task 3's lane.
+
+**page-log-check rows 17-18**: duel-practice (640x360, 62 s) and duel-practice-fs-phone (`--mobile` 390x844 DPR 1, 55.1 s), Task 1's
+flags (`pages/INDEX.json`), both pages, the combat / hash lines as row 1 and the LOG-MSG lines with PRACTICE's own (`duel practice`,
+`duel setting`, `duel camera`: the `MSGRE` added to `pair`); minimum counts from the key's logs (38 / 21 LOG-MSG lines, 24 / 14 of them
+`duel practice`, 43 / 52 combat, 7 / 2 hash).

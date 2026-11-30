@@ -1,5 +1,5 @@
-//! M3b Task 5: the screens in FLOW-SCREENS' slot (Review Focus 1) and ruling M3b-R1's refusal (PRACTICE's), on the keyboard device
-//! (`duel_sim::keys::Keys`) through `flow::frame`, as the page runs them.
+//! M3b Task 5: the screens in FLOW-SCREENS' slot (Review Focus 1), on the keyboard device (`duel_sim::keys::Keys`) through
+//! `flow::frame`, as the page runs them. (Ruling M3b-R1's refusal of PRACTICE left in M5 Task 6: duel-look tests/practice_page.rs.)
 use duel_data::Data;
 use duel_sim::components::{Character, Flow};
 use duel_sim::cpu::Search;
@@ -137,24 +137,6 @@ fn screens_run_in_flow_screens_slot() {
     assert_eq!((r.m.flow, r.m.ft), (Flow::Battle, 0.0));
 }
 
-/// Ruling M3b-R1 (PRACTICE only since M4b Task 8): PRACTICE on MODE plays `:back`, stays, logs once; nothing stops.
-#[test]
-fn practice_is_refused() {
-    let mut r = Rig::new();
-    r.frames(30);
-    r.frame(&[sc::RETURN]); // TITLE -> MODE
-    assert_eq!(r.m.flow, Flow::Mode);
-    r.frame(&[sc::DOWN]); // PRACTICE
-    r.look = Cap::default();
-    r.frame(&[sc::RETURN]);
-    assert_eq!((r.m.flow, r.m.scr.menu), (Flow::Mode, 1), "PRACTICE refused: MODE stays");
-    assert_eq!(r.look.msgs, [Msg::Refused { name: "PRACTICE", milestone: "M5" }]);
-    assert_eq!(r.look.msgs[0].to_string(), "duel: PRACTICE is not ported yet (M5)");
-    assert!(r.look.sfx.contains(&"back"));
-    r.frames(5);
-    assert!(r.m.unported.is_none() && r.look.msgs.len() == 1, "logged once, nothing stopped");
-}
-
 /// Review Focus 5 (M4b Task 8, M4b-R1): SELECT with nobody refused. Yamamoto's confirm is taken on every seat (`:confirm`, no log
 /// line, his intro clip) and START-MATCH plays him: VS CPU as P1 and as the CPU, CPU VS CPU as both CPUs (the mirror), VS PLAYER as
 /// P2; each match runs from its intro into the battle. Nothing is refused, nothing stops (each frame asserts it).
@@ -180,7 +162,6 @@ fn yamamoto_confirms() {
             r.frame(&[RETURN]);
             // (VS PLAYER's second confirm starts the match: its `duel -> INTRO` / `duel match seed` lines, no refusal)
             assert_eq!(r.look.sfx, ["confirm"], "{want:?}: side {side} confirmed");
-            assert!(r.look.msgs.iter().all(|m| !matches!(m, Msg::Refused { .. })), "{want:?}: side {side}: {:?}", r.look.msgs);
         }
         if r.m.flow == Flow::Select {
             r.frame(&[RETURN]); // the difficulty (VS PLAYER has none)
@@ -190,7 +171,6 @@ fn yamamoto_confirms() {
         r.frame(&[RETURN]); // the intro skipped
         r.frames(600);
         assert_eq!((r.m.flow, r.m.unported), (Flow::Battle, None), "{want:?}: the battle plays");
-        assert!(r.look.msgs.iter().all(|m| !matches!(m, Msg::Refused { .. })));
     };
     use Character::{Hisagi, Ichigo, Kenpachi, Yamamoto};
     play(0, [Yamamoto, Kenpachi]);
@@ -226,5 +206,5 @@ fn results_scene_hisagi_starts() {
     r.frame(&[sc::RETURN]);
     assert_eq!(r.m.flow, Flow::Intro);
     r.frames(120);
-    assert!(r.m.unported.is_none() && r.look.msgs.iter().all(|m| !matches!(m, Msg::Refused { .. })), "nothing refused, nothing stopped");
+    assert!(r.m.unported.is_none(), "nothing stopped");
 }
