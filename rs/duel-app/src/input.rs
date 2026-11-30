@@ -61,6 +61,11 @@ pub fn key_events(ev: impl IntoIterator<Item = (KeyCode, bool, bool)>, mut key: 
     }
 }
 
+/// A Bevy `KeyboardInput` message as `key_events` takes it: (the physical key, down, a repeat).
+pub fn key_event(k: &bevy::input::keyboard::KeyboardInput) -> (KeyCode, bool, bool) {
+    (k.key_code, k.state.is_pressed(), k.repeat)
+}
+
 /// The SDL scancode of a physical key (SDL_scancode.h: the USB HID usage ids, what the draw key's `key_map` lists); None for a key the
 /// game never names.
 pub fn scancode(k: KeyCode) -> Option<u16> {
@@ -186,6 +191,17 @@ mod tests {
         {
             assert_eq!(scancode(k), Some(sc), "{k:?}");
         }
+    }
+
+    /// `drive`'s message mapping: a press, a release, a repeat as (key, down, repeat).
+    #[test]
+    fn key_event_maps_state_and_repeat() {
+        use bevy::input::keyboard::{Key, KeyboardInput};
+        use bevy::input::ButtonState;
+        let m = |state, repeat| KeyboardInput { key_code: KeyCode::KeyJ, logical_key: Key::Character("j".into()), state, text: None, repeat, window: bevy::ecs::entity::Entity::PLACEHOLDER };
+        assert_eq!(key_event(&m(ButtonState::Pressed, false)), (KeyCode::KeyJ, true, false));
+        assert_eq!(key_event(&m(ButtonState::Released, false)), (KeyCode::KeyJ, false, false));
+        assert_eq!(key_event(&m(ButtonState::Pressed, true)), (KeyCode::KeyJ, true, true));
     }
 
     /// M4A_NOTES §12.4's carry: a held key released and pressed again within one update ends down and pressed (platform.c reads SDL's

@@ -23,7 +23,8 @@ Plan: `docs/bevy/plans/2026-11-30-m5-parity-sweep.md`. Each task writes its own 
 - **The `perf:` line.** Its format and 2 s window stay. Its constant fields now report real values: `render-scale` and `pixel-lights`
   from the ladder's level (8 at level 0, the input value, as r_timing prints it, not the toon shader's 2), `draws` and `tris` from the
   last drawn frame (render/frame.rs `draw_queue` sums records and `count / 3` per record, as r_draw_queue and `r_tris` do; atomics
-  beside `DONE`, `render::draw_counts`).
+  beside `DONE`, `render::draw_counts`). The ladder is one `Resource`: `drive` walks it, `perf` reads its level (fix round 1: no
+  second copy of the level).
 - **Catch-up.** Under `?stills` the first ready update runs several title frames and the ladder sees one frame. Under `--fixed-dt` each
   refresh is 16.67 ms, under the 18 ms budget, so the ladder never moves there, on either page.
 
@@ -37,6 +38,8 @@ Test `page::tests::ladder_matches_r_timing`, each change worked out by hand in t
 | oscillation from t 100000: 30 x 34, 15 x 201, 30 x 34, 15 x 670 | (101020, 1) (104035, 0) (105055, 1) (115105, 0): no lock on the first step, a 10 s lock on the second |
 | steady 21 ms with a 300 ms stall, from t 100000 | none: the stall is left out of the average (21), counted it would be 28.97 and step down at 101014 |
 | auto off, steady 30 ms | 0 throughout |
+| 250 ms frames (20) / 249 ms frames (5) from t 100000 (fix round 1) | none (each a stall: no counted frame) / (101245, 1) |
+| steady 30 ms from t 0 (fix round 1) | (1050, 1) (2070, 2) (3090, 3) (4110, 4) (5130, 5): the call at 0 is no start, the clock starts at 30 |
 
 `page::tests::ladder_quality`: levels 0..5 as the singles 1.0 0.9 0.8 0.7 0.7 0.7 (bit for bit) and 8 8 8 8 3 1 lights.
 
@@ -59,7 +62,10 @@ again in one update now ends down with its press (it ended up). Test `input::tes
 
 - **The stamps past 64.** bridge.rs `TouchStamps::push` follows pf_touch_push's room rule: full, a move is dropped and anything else
   overwrites the last entry (it dropped the oldest). Test `bridge::tests::touch_stamps_past_64_follow_platform_c`: 65 events (a start,
-  63 moves, then a 65th move dropped and a 65th end over the 64th entry); the oldest stamp is kept.
+  63 moves, then a 65th move dropped and a 65th end over the 64th entry); the oldest stamp is kept. Fix round 1 (the review's I1): the
+  buffer is a per-update queue as pf_pump's is (`pf_ntev = 0` each frame): `drive` empties it after the update's `TouchInput` loop
+  (`bridge::clear_touch_stamps`), so a stamp winit never delivers leaves with its update instead of filling the 64 entries for good
+  (the old drop-oldest flushed such stamps; the room rule alone would not). Test `a_stale_stamp_leaves_with_its_update`.
 - **The pads.** Measured on rs-m4b-release and the frozen page with a stubbed `navigator.getGamepads` returning five standard pads
   (W3C 0-4):
   - The frozen page (with `gamepadconnected` dispatched for each, which SDL's emscripten joystick needs) logs `gamepad 0` .. `gamepad 3`
@@ -74,9 +80,10 @@ again in one update now ends down with its press (it ended up). Test `input::tes
   - Gap, written up, not fixed: SDL slots pads by connection order, so with W3C index 3 empty and a pad at index 4 the frozen page opens
     it (slot 3); the Rust page never copies index 4. Closing it needs index.html to copy more indices and `Pads::pump` to slot any
     index (duel-sim pads.rs, outside this lane). Reached only by a fifth pad left after a lower one is unplugged.
-- **`HwRef::Perfect`.** fighter.lisp's `*PERFECT-HW*` is a DEFPARAMETER built at load. `hw_of(Perfect)` now reads its three knobs
-  (`*PERFECT-COUNTER-DAMAGE*`, `*PERFECT-COUNTER-STUN*`, `*HITSTOP-HEAVY*`) from the data's tuning (their load values, literal keys: no
-  allocation), not the match's live `knobs`. Test `combat::tests::perfect_hw_is_a_load_time_snapshot`: the knobs written to 999 / 99 /
+- **`HwRef::Perfect`.** fighter.lisp's `*PERFECT-HW*` is a DEFPARAMETER built at load. `Match::new` now builds it once from the
+  loaded knobs (`combat::perfect_hw`, `Match.perfect_hw`, beside `mirror_rim` in state.rs: one field, listed in `match_clone!`) and
+  `hw_of(Perfect)` returns it: no lookup or panic path in the step (fix round 1; the first cut read the data's tuning at each hit), and
+  never the match's live `knobs`. Test `combat::tests::perfect_hw_is_a_load_time_snapshot`: the knobs written to 999 / 99 /
   9 through `Arc::make_mut` leave the window at 60 / 36 / 8. No trace writes these knobs, so the gates do not move.
 
 ### 7.4 Write-ups
@@ -106,7 +113,11 @@ again in one update now ends down with its press (it ended up). Test `input::tes
     `devicePixelRatio` itself. The draw key's DPR scenes (touch-fight-dpr at 1024x2216, DPR 2.625) are exact natively, so the game's
     portrait camera and deck are right when the surface is. Whether a real phone's Chrome reports `devicePixelContentBoxSize` in device
     pixels (the spec says it does) is not provable headless. Not fixed here: a fix would size the surface by `clientWidth x
-    devicePixelRatio` against winit's own observer (Bevy's window plumbing), and the headless case may be the emulator's alone. Checked after: rs-m4b-release shows the same 390 backing store at dpr 3 (the failure predates this task), and the frozen page's own `#canvas` gets `devicePixelContentBoxSize` 390 too under the same emulation (its backing store is 1170x2532 only because SDL sizes it from CSS px x dpr): the emulator reports CSS px for every element, so this is an emulator artifact unless a real phone does the same; the phone check decides.
+    devicePixelRatio` against winit's own observer (Bevy's window plumbing), and the headless case may be the emulator's alone.
+    Checked after: rs-m4b-release shows the same 390 backing store at dpr 3 (the failure predates this task), and the frozen page's own
+    `#canvas` gets `devicePixelContentBoxSize` 390 too under the same emulation (its backing store is 1170x2532 only because SDL sizes
+    it from CSS px x dpr): the emulator reports CSS px for every element, so this is an emulator artifact unless a real phone does the
+    same; the phone check decides.
     **The user's phone check:** on the phone, 6 s after load the console line `page: canvas WxH css CxD dpr R` must show W = C x R
     (e.g. 1080x2340 for 360x780 at 3); visibly, the thumb deck and the HUD at their usual size and the picture sharp, not a third of
     the size or blurred.
@@ -118,6 +129,9 @@ DIVERGENCES.md is not in this lane. Suggested edits:
 - §2 `HwRef::Perfect` row: closed (a load-time read, §7.3).
 - §2 the fingers' stamps row: add that the stamp buffer's overflow follows pf_touch_push (§7.3).
 - §2 the pads row: add the index-4 gap of §7.3 (SDL slots by connection order).
+- §2 (or §4) a new row, the ladder's catch-up: `?stills`' first update runs several title frames, and the ladder sees one frame with
+  the summed dt where END-FRAME calls r_timing per frame (the extra frames' dt about 0). Harmless today: one frame under 250 ms cannot
+  lift a 1 s window past 22.5 ms (about 21.7 at most), and under `--fixed-dt` the ladder never moves.
 
 ### 7.6 Gates
 

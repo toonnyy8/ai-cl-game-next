@@ -4,8 +4,8 @@
 use bevy::prelude::*;
 use duel_app::camera_bundle;
 use duel_app::game::Game;
-use duel_app::input::key_events;
-use duel_app::page::{mark_started, now_ms, quality, query, raf_frames, say, set_level, take_debug, PagePlugin, Params, RenderLadder};
+use duel_app::input::{key_event, key_events};
+use duel_app::page::{mark_started, now_ms, quality, query, raf_frames, say, take_debug, PagePlugin, Params, RenderLadder};
 use duel_app::render::{self, FrameRes, MeshSrc, RenderPlugin, SCENE_MSAA};
 use duel_data::Data;
 use duel_look::mesh::Meshes;
@@ -71,7 +71,7 @@ fn drive(
     mut focus: MessageReader<bevy::window::WindowFocused>,
     mut occluded: MessageReader<bevy::window::WindowOccluded>,
     mut touches: MessageReader<bevy::input::touch::TouchInput>,
-    mut ladder: Local<RenderLadder>,
+    mut ladder: ResMut<RenderLadder>,
 ) {
     let g = &mut *g;
     take_debug(|n, t| g.queue_cmd_at(n as i64, t)); // (`?stills`' catch-up applies each at its arrival frame: Game::rdt_of)
@@ -102,8 +102,9 @@ fn drive(
         };
         g.page_touch(t.id, ph, t.position.x, t.position.y, css, now_ms());
     }
+    duel_app::bridge::clear_touch_stamps(); // (the update's stamps are taken: pf_pump empties its queue each frame)
     // the keys in the order they came (platform.c's SDL queue; input.rs key_events)
-    key_events(keys.read().map(|k| (k.key_code, k.state.is_pressed(), k.repeat)), |sc, down| g.key(sc, down));
+    key_events(keys.read().map(key_event), |sc, down| g.key(sc, down));
     // the bank before the first frame: sounds while they fit in main.c's STARTUP_FRAME_MS of this update (at least one)
     let t0 = now_ms();
     let sound = loop {
@@ -149,7 +150,7 @@ fn drive(
         mark_started(); // (startup done: the `startup:` line follows)
         // port: END-FRAME's r_timing, once per rendered frame (this update draws its last frame): on for a coarse pointer, as
         // onehand.lisp ONEHAND-INIT sets `*auto-render-scale*`; off, the level stays 0 (r_timing returns 0)
-        set_level(ladder.frame(g.kb.deck.page.coarse, now_ms()));
+        ladder.frame(g.kb.deck.page.coarse, now_ms());
     }
 }
 

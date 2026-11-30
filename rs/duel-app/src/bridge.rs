@@ -175,7 +175,10 @@ pub fn read_pads(pads: &mut Pads) {
 /// Its fingers' stamps (the final review's I1): index.html's capture-phase pointer listener records when the browser dispatched each
 /// touch pointer event (`performance.now()`, before winit's own listener on the canvas queues it), as SDL stamps a finger event in its
 /// callback (platform.c:46, `e->tfinger.timestamp`). `drive` takes each `TouchInput`'s stamp back by id and phase (`take_touch_stamp`):
-/// two events in one Bevy update keep their own times. 64 entries, full as platform.c's frame queue is (pf_touch_push: `push`).
+/// two events in one Bevy update keep their own times. A per-update queue as platform.c's frame queue is: 64 entries, its room rule
+/// (pf_touch_push: `push`), emptied after each update's `TouchInput` messages are read (`clear_touch_stamps`, pf_pump's `pf_ntev = 0`):
+/// every stamped event's `TouchInput` is in that update's messages (index.html's capture listener and winit's run in one dispatch), so
+/// a stamp winit never delivers (a phase it maps otherwise, a pointer it ignores) leaves with its update.
 struct TouchStamps {
     e: [(u64, Phase, f64); TOUCH_STAMPS],
     n: usize,
@@ -198,6 +201,11 @@ impl TouchStamps {
         }
         self.e[self.n] = (id, ph, t);
         self.n += 1;
+    }
+
+    /// The update's end: empty.
+    fn clear(&mut self) {
+        self.n = 0;
     }
 
     /// `take_touch_stamp` on this buffer.
@@ -237,6 +245,11 @@ pub fn take_touch_stamp(id: u64, ph: Phase) -> Option<f64> {
     STAMPS.lock().unwrap().take(id, ph)
 }
 
+/// `drive`, after the update's `TouchInput` messages: the stamps left (events winit never delivered) go (pf_pump's `pf_ntev = 0`).
+pub fn clear_touch_stamps() {
+    STAMPS.lock().unwrap().clear();
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -259,5 +272,21 @@ mod tests {
         assert_eq!(s.take(1, Phase::Move), Some(1.0));
         assert_eq!(s.take(1, Phase::End), Some(65.0), "the end's own stamp, the moves before it gone with it");
         assert_eq!(s.n, 0);
+    }
+
+    /// The review's I1: a stamp winit never delivered (63 moves of a pointer whose events it dropped) is gone after its update, so the
+    /// next update's events keep their stamps (without the clear the full buffer would drop the next moves).
+    #[test]
+    fn a_stale_stamp_leaves_with_its_update() {
+        let mut s = TouchStamps::EMPTY;
+        for i in 0..64 {
+            s.push(9, Phase::Move, i as f64); // (update 1: never taken)
+        }
+        s.clear(); // (update 1's end)
+        s.push(1, Phase::Start, 100.0);
+        s.push(1, Phase::Move, 101.0);
+        s.push(1, Phase::Move, 102.0);
+        assert_eq!((s.take(1, Phase::Start), s.take(1, Phase::Move), s.take(1, Phase::Move)), (Some(100.0), Some(101.0), Some(102.0)));
+        assert_eq!(s.take(9, Phase::Move), None, "update 1's stale stamps are gone");
     }
 }

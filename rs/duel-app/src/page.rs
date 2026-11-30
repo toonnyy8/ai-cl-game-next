@@ -176,7 +176,7 @@ pub struct PagePlugin;
 
 impl Plugin for PagePlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Perf>().add_systems(Startup, no_light_clustering).add_systems(Last, perf);
+        app.init_resource::<Perf>().init_resource::<RenderLadder>().add_systems(Startup, no_light_clustering).add_systems(Last, perf);
     }
 }
 
@@ -198,8 +198,9 @@ pub const RENDER_SCALE_MIN: f32 = 0.7;
 /// left out of the average but its time counts toward the window); a window averaging over 1.25 x `FRAME_BUDGET_MS` steps down one
 /// level, 3 windows in a row under the budget step back up; a step down within 4 s of a step up locks step-ups for a backoff that
 /// doubles (10 s .. 120 s). The fields are r_timing's statics with their C types, so every float op is the C one in its order.
-/// Natively testable: `frame` reads no clock (the page hands it `now_ms()` once per rendered frame, main.rs `drive`).
-#[derive(Clone, Debug)]
+/// Natively testable: `frame` reads no clock (the page hands it `now_ms()` once per rendered frame, main.rs `drive`). One resource:
+/// `drive` walks it, `perf` reads its level.
+#[derive(Clone, Debug, Resource)]
 pub struct RenderLadder {
     t_prev: f64,
     t_first: f64,
@@ -285,14 +286,6 @@ pub fn quality(lv: i32) -> (f32, u32) {
     })
 }
 
-/// The ladder's level for the `perf:` line (`drive` writes it after each rendered frame).
-static LEVEL: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
-
-/// `drive`: the level now in force (the `perf:` line's render-scale and pixel-lights).
-pub fn set_level(lv: i32) {
-    LEVEL.store(lv, std::sync::atomic::Ordering::Relaxed);
-}
-
 #[derive(Resource, Default)]
 struct Perf {
     started: Option<f64>,
@@ -305,7 +298,7 @@ struct Perf {
 
 /// The frozen build's console lines: `startup: heap ..` once startup is done (`mark_started`: the pipelines compiled, the bank
 /// loaded, the first game frame run), `perf: ..` every 2 s (render.c r_timing's format).
-fn perf(mut p: ResMut<Perf>) {
+fn perf(mut p: ResMut<Perf>, ladder: Res<RenderLadder>) {
     let now = now_ms();
     if p.started.is_none() {
         if !STARTED.load(std::sync::atomic::Ordering::Relaxed) {
@@ -330,7 +323,7 @@ fn perf(mut p: ResMut<Perf>) {
     p.win_max = p.win_max.max(dt);
     if now - p.win_t0 >= 2000.0 {
         let avg = p.win_sum / p.win_n as f64;
-        let (scale, lights) = quality(LEVEL.load(std::sync::atomic::Ordering::Relaxed));
+        let (scale, lights) = quality(ladder.level());
         let (draws, tris) = crate::render::draw_counts(); // (the last drawn frame's, as r_frame's count and r_tri_count)
         say(&format!(
             "perf: startup {st:.0} ms | frame {avg:.1} ms avg ({:.1} fps) max {:.1} | render-scale {scale:.2} pixel-lights {lights} | draws \
@@ -417,6 +410,14 @@ mod tests {
         // toward the window: the window closes at 100021 + 300 + 21 x 33 = 101014 with 34 frames of 21 ms, avg 21 (between 18 and
         // 22.5: no step either way). Counted, it would average (34 x 21 + 300) / 35 = 28.97 > 22.5 and step down there
         assert_eq!(ladder_run(100_000.0, &[(21.0, 1), (300.0, 1), (21.0, 200)]), []);
+        // the stall boundary (`dt < 250.0f`): frames of exactly 250 ms are all stalls, so no window has a counted frame (`r_win_n > 0`
+        // fails) and nothing moves; at 249 ms each counts: 5 frames close the first window (249 x 5 = 1245 >= 1000) at 101245, avg 249
+        // > 22.5: down to 1
+        assert_eq!(ladder_run(100_000.0, &[(250.0, 20)]), []);
+        assert_eq!(ladder_run(100_000.0, &[(249.0, 5)]), [(101_245.0, 1)]);
+        // a first call at t 0 is no start (`r_t_first == 0` stays 0): the call at 30 starts the clock, so steady 30 ms from t 0 steps
+        // down at 30 + 1020 = 1050, 2070, 3090, 4110, 5130 (from a clock started at 0 it would be 1020, 2040, ...)
+        assert_eq!(ladder_run(0.0, &[(30.0, 300)]), [(1050.0, 1), (2070.0, 2), (3090.0, 3), (4110.0, 4), (5130.0, 5)]);
         // auto off (no coarse pointer): r_timing returns 0 whatever the frames
         let mut l = RenderLadder::default();
         let mut t = 100.0;

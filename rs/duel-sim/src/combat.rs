@@ -217,9 +217,23 @@ fn hw_of_runtime(w: &HitWin) -> Hw {
     }
 }
 
-/// An integer knob K as the data holds it (its value at load; `Knobs::from` checked it then, and a literal key allocates nothing).
-fn load_knob(m: &Match, k: &str) -> i64 {
-    duel_data::tuning::knob(&m.data.tuning, k).unwrap_or_else(|e| panic!("{e}"))
+/// port: fighter.lisp `*PERFECT-HW*`, a DEFPARAMETER evaluated once at load (MAKE-HITWIN's defaults otherwise: kb 0.0, no chip /
+/// guard / flags): built from KNOBS as tuning.lisp loaded them, at `Match::new` (`Match.perfect_hw`), never from the match's live copy a
+/// debug command may write.
+pub fn perfect_hw(k: &crate::knobs::Knobs) -> Hw {
+    Hw {
+        dmg: k.perfect_counter_damage,
+        react: Phase::Stagger,
+        kb: 0.0,
+        hs: k.hitstop_heavy,
+        chip: None,
+        stun: Some(k.perfect_counter_stun),
+        guard: None,
+        steal: None,
+        min: None,
+        vol: None,
+        flags: 0,
+    }
 }
 
 /// The window HW names, now.
@@ -241,21 +255,7 @@ pub fn hw_of(m: &Match, hw: HwRef) -> Hw {
                 flags: flag_bits(w.flags.iter().map(String::as_str)),
             }
         }
-        // port: fighter.lisp *PERFECT-HW* (MAKE-HITWIN's defaults otherwise: kb 0.0, no chip / guard / flags), a DEFPARAMETER built
-        // once at load: its three knobs as tuning.lisp loaded them (the data's), not the match's live copy a debug command may write
-        HwRef::Perfect => Hw {
-            dmg: load_knob(m, "*PERFECT-COUNTER-DAMAGE*"),
-            react: Phase::Stagger,
-            kb: 0.0,
-            hs: load_knob(m, "*HITSTOP-HEAVY*"),
-            chip: None,
-            stun: Some(load_knob(m, "*PERFECT-COUNTER-STUN*")),
-            guard: None,
-            steal: None,
-            min: None,
-            vol: None,
-            flags: 0,
-        },
+        HwRef::Perfect => m.perfect_hw, // (the load-time window: `perfect_hw`)
         HwRef::Hazard(h) => hw_of_runtime(m.hazard_of(h).expect("a pending hazard").hw.as_ref().expect("a hit hazard's window")),
     }
 }
