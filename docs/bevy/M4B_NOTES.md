@@ -898,7 +898,7 @@ wasm32).
   YA-WEST-ARC with the fighter looks' proportions table (Task 6's `west_flame` keeps his three). `(svref *ya-garb-copies* 1)` is the
   level-2 copy.
 
-### 7.3 Results (`duel-tools draw --check --exact`, every array)
+### 7.3 Results (`duel-tools draw --check --exact`, every array; the release binary of 19f474ba)
 
 Step 1 (before): the eleven cine / hold scenes differed at frame 0 (the AT-0 forms were no-ops: the sound calls, the grade, the lights;
 cine-ya-tenchi at 75), probe-ya stopped `draw UNPORTED … debug 87448`.
@@ -921,11 +921,14 @@ ribbons drawn after it (YAMA-DRAW's East smoke: ft) follow; the difference then 
 Hisagi stands at the arena's edge, and **a sim form later in the same step nudges his place by one ULP after START-CINE** ([13.923922
 4.522614] at START-CINE, [13.923921 4.5226135] when the queued frame-0 AT forms run, R9's `LookEvent::CineAt`); the Lisp runs the AT-0
 forms inside START-CINE and reads the earlier place (HS-AWAKEN's SHOT-ON, %KEEP-SUBJECT). The fix belongs to the shared frame-0 queue
-(the event could carry the actors' places at START-CINE), not to Task 7's lane; nothing changed here.
+(the event could carry the actors' places at START-CINE), not to Task 7's lane; nothing changed here. Verified by an uncommitted
+experiment: `CineAt` carrying a's and v's pos / yaw from START-CINE and the frame-0 AT forms run on a match with those places makes
+battle-2016 equal whole, every array `--exact` (the patch, which clones the match per cinematic start and so is not the shipping form:
+`.superpowers/sdd/2026-11-30-m4b-yamamoto/task-7-cineat-experiment.patch`).
 
 ### 7.4 Old gates on this branch
 
-- `duel-tools draw --check --exact` over all 130 scenes: the 95 old ones 94 exact, cine-ic-kessa-getsuga 3.73e-9 (as before); his 35:
+- `duel-tools draw --check --exact` over all 130 scenes (19f474ba): 125 exact; the 95 old ones 94 exact, cine-ic-kessa-getsuga 3.73e-9 (as before); his 35:
   31 exact, battle-2001 / -2025 / -2016 as above, select-ya at frame 60 (his menu mask: Task 8's).
 - `tools/port/replay-gate.sh`: 79 OK; `duel-tools cvc --check cvc-tag.txt` 88 lines, `--pairs kh,hk,hi,ih,hh --check cvc-tag-h.txt` 193
   lines equal (the sim's only change is the 87448 / 87449 arm).
