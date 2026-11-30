@@ -65,7 +65,7 @@ pub fn ya_dead(c: &mut Ctx, fl: &mut FighterLooks, clip: &Clip, frame: i64, at: 
 
 /// port: yama-look.lisp %YA-CRACK-STAR — the ground broken round a disc of radius R: an INK ring with an EMBER hairline (PULSE), six
 /// radial INK cracks with ember cores.
-fn crack_star(c: &mut Ctx, x: f32, z: f32, r: f32, k: f32, pulse: f32, seed: f32) {
+pub(crate) fn crack_star(c: &mut Ctx, x: f32, z: f32, r: f32, k: f32, pulse: f32, seed: f32) {
     tring(c, x, 0.0, z, r, 0.08, PAL_INK, k, seed + 1.0, 32);
     tring(c, x, 0.006, z, 0.94 * r, 0.022, PAL_EMBER, k * pulse, seed + 2.0, 32);
     for i in 0..6 {
@@ -342,7 +342,7 @@ fn cone_draw(c: &mut Ctx, a: &Cone) {
 }
 
 /// port: yama-look.lisp %YA-TOWER-ASH — ash shed off the crumbling band of a heap.
-fn tower_ash(c: &mut Ctx, bx: f32, bz: f32, h: f32, r0: f32, crum: f32, rdt: f32) {
+pub(crate) fn tower_ash(c: &mut Ctx, bx: f32, bz: f32, h: f32, r0: f32, crum: f32, rdt: f32) {
     let yc = h * (1.0 - 1.15 * crum);
     let c = &mut c.em();
     let n = n_of(c, 90.0 * crum, rdt);
@@ -778,7 +778,7 @@ fn flare(c: &mut Ctx, x: f32, z: f32, u: f32, k: f32, seed: f32) {
 }
 
 /// %YA-TENT: 東's tear's rhombus profile at C (0 at both ends, 1 at the middle).
-fn tent(c: f32) -> f32 {
+pub(crate) fn tent(c: f32) -> f32 {
     f_max(0.0, 1.0 - f_abs(2.0 * c - 1.0))
 }
 
@@ -805,7 +805,8 @@ pub fn tear(c: &mut Ctx, ax: f32, az: f32, fx: f32, fz: f32, len: f32, w: f32, g
         };
         (s, l)
     };
-    let mut pts = [(0.0f32, 0.0f32); 2 * 2 * 16 + 2];
+    // (N at most 18: the 東 Kikon's YAMA-HIGASHI-LOOK; the moves' tears use 16 or fewer)
+    let mut pts = [(0.0f32, 0.0f32); 2 * (2 * 18 + 1)];
     let cps = [0usize, 1].map(|sk| 0.44 + 0.12 * hash01(700.0 + sk as f32, seed));
     for sk in 0..2 {
         for j in 0..=nn {
@@ -1025,7 +1026,7 @@ fn band(c: &mut Ctx, x: f32, z: f32, ux: f32, uz: f32, w: f32, y0: f32, rise: f3
 
 /// port: yama-look.lisp YAMA-AS4-BAND — 天地灰尽's white band (AGE frames after the hit; AT where he stood): across his front, rising
 /// from his right to his left, on an ink edge with an ember hairline; it runs out over 3 f, holds 12, erodes by 44.
-fn as4_band(c: &mut Ctx, at: &[f32], age: i64) {
+pub(crate) fn as4_band(c: &mut Ctx, at: &[f32], age: i64) {
     if !(-1 < age && age < 44) {
         return;
     }
@@ -1046,7 +1047,7 @@ fn as4_band(c: &mut Ctx, at: &[f32], age: i64) {
 
 /// port: yama-look.lisp YAMA-AS4-CINDERS — the victim's cinders and ash (AGE frames after the hit; JM his posed joints): 18 ember
 /// streaks and 10 ash flakes, each born at a hashed frame by one of his joints, falling slowly; a pure function of AGE.
-fn as4_cinders(c: &mut Ctx, kn: &Knobs, jm: &[Mat4; NJ], age: i64) {
+pub(crate) fn as4_cinders(c: &mut Ctx, kn: &Knobs, jm: &[Mat4; NJ], age: i64) {
     if !(3 < age && age < AS4_LIFE) {
         return;
     }
@@ -1117,7 +1118,7 @@ fn cut_split(cut: &mut [f32; 5], win: [u32; 2], x: f32, y: f32, a: f32, k: f32) 
 
 /// port: yama-look.lisp YAMA-AS4-SPLIT — 天地灰尽's split in play: the line through the band's middle, slanting as the band reads on
 /// the screen.
-fn as4_split(c: &Ctx, cut: &mut [f32; 5], win: [u32; 2], at: &[f32], age: i64) {
+pub(crate) fn as4_split(c: &Ctx, cut: &mut [f32; 5], win: [u32; 2], at: &[f32], age: i64) {
     let k = cut_k(age);
     if k <= 0.0 {
         return;
@@ -1223,7 +1224,7 @@ const ARC_N: usize = 24;
 /// HAND: the free hand strikes (AS2a's grab), else the blade's tip (WLEN the weapon's length). BODY / PR the drawn body and its
 /// proportions; AN his anim.
 #[allow(clippy::needless_range_loop)] // (the Lisp's index loops over the samples and their neighbours)
-fn west_arc(c: &mut Ctx, kn: &Knobs, key_ease: u8, p: [f32; 3], yaw: f32, clip: &Clip, mv: &Move, sf: i64, add: f32, hand: bool, body: &duel_data::Body, pr: &Proportions, wlen: f32, an: &crate::anim::Anim) {
+pub(crate) fn west_arc(c: &mut Ctx, kn: &Knobs, key_ease: u8, p: [f32; 3], yaw: f32, clip: &Clip, mv: &Move, sf: i64, add: f32, hand: bool, body: &duel_data::Body, pr: &Proportions, wlen: f32, an: &crate::anim::Anim) {
     let (s, a, sp) = (mv.s as i64, mv.a as i64, mv.clip_speed);
     let cur = if an.clip.is_some_and(|cl| std::ptr::eq(cl, clip)) { (60.0 * an.time) / sp } else { sf as f32 };
     let (lo, top) = (s - 2, s + a + 1);
@@ -1306,7 +1307,7 @@ fn west_arc(c: &mut Ctx, kn: &Knobs, key_ease: u8, p: [f32; 3], yaw: f32, clip: 
 
 /// port: yama-look.lisp YA-WEST-RING — 西's flame for AS2b's charged throw: a ring of curled tongues on the floor whose tips stand at the
 /// copy's reach, the molten ring inside it.
-fn west_ring(c: &mut Ctx, p: [f32; 3], mv: &Move, sf: i64) {
+pub(crate) fn west_ring(c: &mut Ctx, p: [f32; 3], mv: &Move, sf: i64) {
     let (s, a) = (mv.s as i64, mv.a as i64);
     let top = s + a + 1;
     let r = mv.reach;

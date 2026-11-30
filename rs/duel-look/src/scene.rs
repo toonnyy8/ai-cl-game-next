@@ -296,13 +296,36 @@ impl<'d> Scene<'d> {
     /// The immediate calls still queued, applied and removed (the EMITs stay for FEEDBACK-SYSTEM): the sink's frame pass, and
     /// CINE-STEP's inline look forms first (ruling R9).
     pub(crate) fn apply_calls(&mut self, m: &mut Match) {
-        {
-            let m: &Match = m;
-            for ev in m.looks.calls() {
-                self.call(m, ev);
+        self.calls_pass(m);
+        m.looks.take_calls();
+    }
+
+    /// The immediate calls in program order. A queued frame-0 `CineAt` runs on its actors' places from START-CINE: the Lisp runs the
+    /// AT forms inside START-CINE, before the step's later sim forms (one of which may move an actor by a float: Hisagi clamped at the
+    /// arena's edge, M4B_NOTES §7.6), and every look form reads a place through the match (`pos_of` / `yaw_of`), so the two
+    /// transforms are swapped in for the call and back after it, bit for bit (no copy of the match, no allocation).
+    fn calls_pass(&mut self, m: &mut Match) {
+        for i in 0..m.looks.v.len() {
+            match m.looks.v[i] {
+                LookEvent::Emit(_) => {}
+                LookEvent::CineAt { name, cf, a, v, at } => {
+                    let swap = |m: &mut Match, at: &mut [[f32; 4]; 2]| {
+                        for (e, w) in [a, v].into_iter().zip(at.iter_mut()) {
+                            if let Some(t) = m.transform.get_mut(e) {
+                                let was = [t.pos[0], t.pos[1], t.pos[2], t.yaw];
+                                (t.pos, t.yaw) = ([w[0], w[1], w[2]], w[3]);
+                                *w = was;
+                            }
+                        }
+                    };
+                    let mut at = at;
+                    swap(m, &mut at);
+                    self.cine_at(m, name, cf, a, v);
+                    swap(m, &mut at);
+                }
+                ev => self.call(m, &ev),
             }
         }
-        m.looks.take_calls();
     }
 
     /// An immediate call (the sink's first pass, in program order).
@@ -380,7 +403,7 @@ impl<'d> Scene<'d> {
                 }
             }
             LookEvent::CineEndLook => self.cine_end_looks(),
-            LookEvent::CineAt { name, cf, a, v } => self.cine_at(m, name, cf, a, v),
+            LookEvent::CineAt { .. } => unreachable!("a frame-0 CineAt runs in `calls_pass`"),
             LookEvent::CineStart { .. } => self.cine_start_looks(),
             LookEvent::CineBegin { .. } => self.cine_begin_looks(),
             LookEvent::CineStop => self.cine_stop_looks(),
@@ -443,11 +466,9 @@ impl<'d> Scene<'d> {
 
 impl LookSink for Scene<'_> {
     fn step(&mut self, m: &mut Match) {
+        self.calls_pass(m);
         {
             let m: &Match = m;
-            for ev in m.looks.calls() {
-                self.call(m, ev);
-            }
             for ev in m.looks.events() {
                 self.event(m, ev);
             }

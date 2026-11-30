@@ -97,6 +97,19 @@ fn hisagi_cines_match() {
     }
 }
 
+/// M4b Task 7: Yamamoto's eight cinematics whole (cine-ya-*: the awakening, 天地灰尽 from a held AS4, 東 西 南, 不知火 in the Shikai
+/// and in 爆炎, 焱熱地獄, 撫斬), the two held (87650 / 87930: 西 at f100, 南 at f240) and probe-ya (87448 / 87449's rows, each look 20
+/// times, the cosmetic stream, particles and lights they leave): every keyed frame, every array bit for bit, sound, 0 allocations.
+#[test]
+fn yamamoto_cines_match() {
+    for s in [
+        "cine-ya-awaken", "cine-ya-tenchi", "cine-ya-higashi", "cine-ya-nishi", "cine-ya-minami", "cine-ya-shiranui", "cine-ya-blaze-shiranui",
+        "cine-ya-ennetsu", "cine-ya-nadegiri", "hold-ya-87650", "hold-ya-87930", "probe-ya",
+    ] {
+        check(s);
+    }
+}
+
 /// Review Focus 4: a cinematic at 390x844 (84094, the Shikai's pointer-1 Kikon): %PORTRAIT-DOLLY, the close-up rule, %KEEP-SUBJECT.
 #[test]
 fn cine_portrait_matches() {
@@ -111,6 +124,16 @@ fn cine_portrait_matches() {
 fn battles_match() {
     check("battle-2005");
     check("battle-2006");
+}
+
+/// M4b Task 7: Yamamoto's battles whole (YK, KY, HY, YY, YH: his Shikai, 爆炎's heat, the awakening, his Kikon cinematics, the Bankai's
+/// looks, Hisagi's awakening on him in 2016 whose frame-0 shot reads the places of START-CINE: `LookEvent::CineAt`), every array bit for
+/// bit, 0 allocations. (battle-2001 / -2025, YI / IY, hold Ichigo's KESSA C within the tolerance, as cine-ic-kessa-getsuga: not here.)
+#[test]
+fn yamamoto_battles_match() {
+    for s in ["battle-2028", "battle-2047", "battle-2003", "battle-2011", "battle-2016"] {
+        check(s);
+    }
 }
 
 /// The page clock (M3A_NOTES §9, Task 9 fix round 2): the looks gate's cine-ken, cine-ko and cvc-ik scripts as the page runs them (their

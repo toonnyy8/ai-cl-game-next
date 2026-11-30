@@ -266,7 +266,7 @@ fn draw_shadow(out: &mut FrameOut, ids: &Ids, x: f32, y: f32, z: f32, r: f32) {
 /// port: body.lisp %PLANTED-M! / DRAW-PLANTED-WEAPON — the weapon stuck in the ground AHEAD m before (X Z) along YAW and RIGHT m to
 /// its right (the feet lane 0).
 #[allow(clippy::too_many_arguments)]
-fn draw_planted_weapon(out: &mut FrameOut, ids: &Ids, toon_y: &mut f32, d: &Data, key: &str, x: f32, z: f32, yaw: f32, ahead: f32, right: f32) {
+pub(crate) fn draw_planted_weapon(out: &mut FrameOut, ids: &Ids, toon_y: &mut f32, d: &Data, key: &str, x: f32, z: f32, yaw: f32, ahead: f32, right: f32) {
     let len = d.weapons[key].len;
     let (fx, fz) = (-f_sin(yaw), -f_cos(yaw));
     let mut m = [0.0f32; 16];

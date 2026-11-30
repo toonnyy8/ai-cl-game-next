@@ -313,11 +313,13 @@ pub struct KitKnobs<'d> {
     pub ic: ichigo::Knobs<'d>,
     pub hs: hisagi::Knobs<'d>,
     pub ya: yama::Knobs<'d>,
+    /// His cinematics' joints (cine/yama.rs).
+    pub ya_cine: crate::cine::yama::Knobs,
 }
 
 impl<'d> KitKnobs<'d> {
     pub fn new(d: &'d Data) -> KitKnobs<'d> {
-        KitKnobs { ken: ken::Knobs::new(d), ic: ichigo::Knobs::new(d), hs: hisagi::Knobs::new(d), ya: yama::Knobs::new(d) }
+        KitKnobs { ken: ken::Knobs::new(d), ic: ichigo::Knobs::new(d), hs: hisagi::Knobs::new(d), ya: yama::Knobs::new(d), ya_cine: crate::cine::yama::Knobs::new(d) }
     }
 }
 
@@ -334,11 +336,13 @@ pub struct KitState<'d> {
     pub hs_cine: [f32; 4],
     /// yama-look.lisp's / yama-art.lisp's look globals.
     pub ya: yama::YaLook,
+    /// yama-cine.lisp's look globals and his place after the last step's look forms (cine/yama.rs).
+    pub ya_cine: crate::cine::yama::YaCineLook,
 }
 
 impl KitState<'_> {
     pub fn new(kn: &KitKnobs) -> Self {
-        KitState { ke_look: [0.0; 32], ic: ichigo::IcState::new(), hs: hisagi::HsLook::new(&kn.hs), hs_cine: [0.0; 4], ya: yama::YaLook::default() }
+        KitState { ke_look: [0.0; 32], ic: ichigo::IcState::new(), hs: hisagi::HsLook::new(&kn.hs), hs_cine: [0.0; 4], ya: yama::YaLook::default(), ya_cine: Default::default() }
     }
 }
 
@@ -397,7 +401,7 @@ pub(crate) fn cine_at(sc: &mut Scene, m: &Match, name: CineName, cf: i64, a: Ent
         CineName::Ken(k) => sc.ken_at(m, k, cf, a, v),
         CineName::Ichigo(k) => sc.ichigo_at(m, k, cf, a, v),
         CineName::Hisagi(k) => sc.hisagi_at(m, k, cf, a, v),
-        CineName::Yama(_) => {} // look: his cinematics' looks are Task 7's (rs/duel-look/src/cine/yama.rs)
+        CineName::Yama(k) => sc.yama_at(m, k, cf, a, v),
         CineName::SoulBreak | CineName::Intro | CineName::Ko | CineName::Time => unreachable!("a generic cinematic: cine/mod.rs"),
     }
 }
@@ -409,7 +413,7 @@ pub(crate) fn cine_during(sc: &mut Scene, m: &Match, name: CineName, cf: i64, a:
         CineName::Ken(k) => sc.ken_during(m, k, cf, a, v, out, dt),
         CineName::Ichigo(k) => sc.ichigo_during(m, k, cf, a, v, out, dt),
         CineName::Hisagi(k) => sc.hisagi_during(m, k, cf, a, v, out),
-        CineName::Yama(_) => {} // look: Task 7's
+        CineName::Yama(k) => sc.yama_during(m, k, cf, a, v, out, dt),
         CineName::SoulBreak | CineName::Intro | CineName::Ko | CineName::Time => unreachable!("a generic cinematic: cine/mod.rs"),
     }
 }
