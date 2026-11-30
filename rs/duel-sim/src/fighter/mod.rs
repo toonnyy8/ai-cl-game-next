@@ -148,7 +148,7 @@ pub struct KitRow {
     pub q: Option<&'static Move>,
     /// KIT-CORE-MOVE :ns 1, 2, 3.
     pub ns: [Option<&'static Move>; 3],
-    /// Its :hooks (`kit::hooks_for`: the registered table, or a kit not registered yet's stubs).
+    /// Its :hooks (`kit::hooks_for`: the registered table).
     pub hooks: Hooks,
     /// Its :enter-hook / :exit-hook (SET-FORM).
     pub enter: Option<MoveCall>,
@@ -156,12 +156,21 @@ pub struct KitRow {
 }
 impl KitTable {
     /// The table of DATA, every kit's hooks checked (a kit's :hooks that does not match its registered table, or names a key no hook
-    /// point has, panics naming it; also a kit outside `Character::ALL` x `Form::ALL`, which has no row).
+    /// point has, panics naming it; also a kit outside `Character::ALL` x `Form::ALL`, which has no row), and every cinematic symbol
+    /// of the data (a kit's :cine and :kikon-cines, a move's :cine) a registered one (START-CINE never meets an unknown name).
     pub fn new(data: &'static duel_data::Data) -> KitTable {
+        let cine = |s: &str, at: &dyn std::fmt::Display| {
+            assert!(crate::cine::CineName::from_lisp(s).is_some(), "{at}: cinematic {s} in no registered kit");
+        };
         for kit in data.kits.kits.values().flat_map(|f| f.values()) {
             if let Err(e) = crate::kit::hooks_for(Character::from_name(&kit.character), kit) {
                 panic!("{e}");
             }
+            let at = format!("kit {} {}", kit.character, kit.form);
+            kit.cine.iter().chain(&kit.core.kikon_cines).for_each(|s| cine(s, &at));
+        }
+        for mv in &data.moves {
+            mv.cine.iter().for_each(|s| cine(s, &mv.id));
         }
         let mut rows = [[None; NF]; NC];
         for (ci, &c) in Character::ALL.iter().enumerate() {

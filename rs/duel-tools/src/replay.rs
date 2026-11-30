@@ -1636,16 +1636,7 @@ mod tests {
                 m = *b;
                 m.unported = Some("tick 1");
             }
-            assert_eq!(m.match_tick, 1, "{name}");
-            // (a side whose style is not ported would stop at it: none since Task 7)
-            if m.unported != Some("tick 1") {
-                assert!(m.unported.is_some_and(|u| u.starts_with("style ")), "{name}: {:?}", m.unported);
-                m.unported = None;
-                let p2 = m.p2;
-                if m.fighter.get(p2).unwrap().brain.as_ref().unwrap().sw_t < 0 {
-                    duel_sim::cpu::core_ai::core_brain_step(&mut m, s, &mut duel_sim::flow::NoInput, p2); // (P1 stopped: P2's step, to its style)
-                }
-            }
+            assert_eq!((m.match_tick, m.unported), (1, Some("tick 1")), "{name}"); // (every style is ported: none stops a step)
             let got = duel_sim::cpu::a_line(&m, s);
             let (w, g): (Vec<&str>, Vec<&str>) = (want.split(' ').collect(), got.strip_prefix("A ").unwrap().split(' ').collect());
             for (p, e) in [("p1", m.p1), ("p2", m.p2)] {

@@ -695,9 +695,8 @@ fn st_wisps(c: &mut Ctx, s: &S) -> bool {
     ph == 5
 }
 
-/// port: vfx-stamps.lisp STAMPS-DRAW — age every live stamp by DT and draw it; free the finished ones. Returns a kind not ported
-/// (none since M4b: every kind is).
-pub fn stamps_draw(c: &mut Ctx, dt: f32) -> Option<&'static str> {
+/// port: vfx-stamps.lisp STAMPS-DRAW — age every live stamp by DT and draw it; free the finished ones.
+pub fn stamps_draw(c: &mut Ctx, dt: f32) {
     for i in 0..STAMP_N {
         let o = i * STAMP_STRIDE;
         let kind = duel_sim::cl::floor_f32(c.fx.stamps.s[o]) as i32;
@@ -734,7 +733,6 @@ pub fn stamps_draw(c: &mut Ctx, dt: f32) -> Option<&'static str> {
             c.fx.stamps.s[o] = 0.0;
         }
     }
-    None
 }
 
 // ---------------------------------------------------------------- the calls the game makes

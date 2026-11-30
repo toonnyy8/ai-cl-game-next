@@ -3,7 +3,7 @@
 //! at FLOW-UPDATE's end (`LookSink::flow_sync`); the HUD only reads it. Outside the sim step; reads the match, writes nothing of it.
 use super::model::HudModel;
 use crate::canvas::Bcap;
-use crate::kits::{kit_meter, Key, LookHooks, LookTable};
+use crate::kits::{kit_meter, LookHooks, LookTable};
 use duel_data::tuning::Value;
 use duel_data::Data;
 use duel_sim::cine::CineName;
@@ -106,11 +106,10 @@ impl<'d> Web<'d> {
     }
 
     /// port: WEBHUD-SYNC — this frame's battle into MODEL. CAPTION: the cinematic's title now (`*caption*`), WIN the window (px), PADS
-    /// the open pads (bit P: PAD-CONNECTED-P of pad P). Some(name): a path not ported yet (a Hisagi / Yamamoto HUD hook: M4).
-    pub fn sync(&mut self, md: &mut HudModel, m: &Match, caption: Option<Bcap<'d>>, win: (u32, u32), pads: u8) -> Option<&'static str> {
+    /// the open pads (bit P: PAD-CONNECTED-P of pad P).
+    pub fn sync(&mut self, md: &mut HudModel, m: &Match, caption: Option<Bcap<'d>>, win: (u32, u32), pads: u8) {
         self.refresh_keys(m);
         let portrait = win.1 > win.0;
-        let mut unported = None;
         let alive = |e: Entity| m.ents.alive(e) && m.fighter.get(e).is_some();
         let battle = duel_sim::flow::battle_p(m) && alive(m.p1) && alive(m.p2);
         let paused = battle && m.paused && m.flow == Flow::Battle;
@@ -138,9 +137,7 @@ impl<'d> Web<'d> {
             }
             md.v[1] = if m.mode == Mode::Practice { -1 } else { 999.min((m.timer.max(0) + 59) / 60) };
             for (e, o) in [(m.p1, 50), (m.p2, 80)] {
-                if let Some(u) = self.side(md, m, e, o) {
-                    unported.get_or_insert(u);
-                }
+                self.side(md, m, e, o);
             }
             let human = |e: Entity| m.fighter.get(e).is_some_and(|f| f.brain.is_none());
             let h = if human(m.p1) { Some(m.p1) } else if human(m.p2) { Some(m.p2) } else { None };
@@ -194,7 +191,6 @@ impl<'d> Web<'d> {
             }
         }
         self.paused = paused;
-        unported
     }
 
     /// port: WEBHUD-DECK — the deck's spots in permille of the window W x H (V30-V43: the deck rect, the line's ends, 爆 and 止, the hand,
@@ -241,7 +237,7 @@ impl<'d> Web<'d> {
     }
 
     /// port: WEBHUD-SIDE — side E's plate values at offset O.
-    fn side(&mut self, md: &mut HudModel, m: &Match, e: Entity, o: usize) -> Option<&'static str> {
+    fn side(&mut self, md: &mut HudModel, m: &Match, e: Entity, o: usize) {
         let k = &m.knobs;
         let f = fighter(m, e);
         let g = m.gauges.get(e).expect("gauges");
@@ -335,9 +331,7 @@ impl<'d> Web<'d> {
                 s.push_str(&kit.form_name);
             }
         }
-        let (tag, un) = webhud_tag(m, e, kit, self.looks.of(m, e), meter);
-        md.put_str(1 + 4 * side, tag);
-        un
+        md.put_str(1 + 4 * side, webhud_tag(m, e, kit, self.looks.of(m, e), meter));
     }
 
     /// port: WEBHUD-PROMPT — the prompt for human E: kind (0 none, 1 the Kikon's hold, 2 SP -> AS n, 3 a Burst, 4 the awakening), its
@@ -386,17 +380,12 @@ fn label_rest_eq(rest: &str, kit: &duel_data::Kit) -> bool {
 }
 
 /// port: WEBHUD-TAG — side E's status tag: his kit's :hud-tag hook, else the kit meter's :label, else its :name, else "" (the hooks:
-/// `kits::LookHooks`; a kit's look not ported yet returns its `look_unported` text).
-fn webhud_tag<'a>(m: &'a Match, e: Entity, kit: &'a duel_data::Kit, lh: &LookHooks, meter: Option<&'a duel_data::kits::Meter>) -> (&'a str, Option<&'static str>) {
-    match lh.hud_tag {
-        Some(h) => return (h(m, e), None),
-        None if lh.unported(Key::HudTag) => return ("", Some("a :hud-tag hook of an unported kit (Hisagi / Yamamoto: M4)")),
-        None => {}
-    }
-    match (lh.meter_label, meter.and_then(|x| x.label.as_deref())) {
-        (Some(h), _) => (h(kit), None),
-        (None, Some(_)) => ("", Some("a meter :label of an unported kit (Hisagi / Yamamoto: M4)")),
-        (None, None) => (meter.and_then(|x| x.name.as_deref()).unwrap_or(""), None),
+/// `kits::LookHooks`; a meter's :label always resolves to `meter_label`, else the load fails).
+fn webhud_tag<'a>(m: &'a Match, e: Entity, kit: &'a duel_data::Kit, lh: &LookHooks, meter: Option<&'a duel_data::kits::Meter>) -> &'a str {
+    match (lh.hud_tag, lh.meter_label) {
+        (Some(h), _) => h(m, e),
+        (None, Some(h)) => h(kit),
+        (None, None) => meter.and_then(|x| x.name.as_deref()).unwrap_or(""),
     }
 }
 

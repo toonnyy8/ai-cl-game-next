@@ -69,7 +69,7 @@ pub fn hazard_draw(c: &mut Ctx, m: &Match, at: impl Fn(duel_sim::ecs::Entity) ->
                     let (l, yaw) = (hz.size, hz.yaw);
                     const KINDS: [&str; 6] = ["meteor", "enjo", "kyoku", "south", "kyokko", "crack"];
                     let kind = KINDS.iter().copied().find(|n| kw.is_some_and(|k| k.eq_ignore_ascii_case(n))).unwrap_or("crack");
-                    un = un.or(vfx_line_cut(c, x, z, x + l * fwd_x(yaw), z + l * fwd_z(yaw), age, life, kind, rdt));
+                    vfx_line_cut(c, x, z, x + l * fwd_x(yaw), z + l * fwd_z(yaw), age, life, kind, rdt);
                 }
             }
         }
@@ -106,7 +106,7 @@ fn crack(c: &mut Ctx, x0: f32, z0: f32, x1: f32, z1: f32, w: f32, kg: f32, kc: f
 /// Yamamoto's old lane of fire walls, heat sheet, ring crack and ray (only debug 2328's consing rows draw them: unkeyed); :crack /
 /// anything else: Buttagiru's crack). DT feeds the particles.
 #[allow(clippy::too_many_arguments, clippy::approx_constant)]
-pub fn vfx_line_cut(c: &mut Ctx, x0: f32, z0: f32, x1: f32, z1: f32, age: f32, life: f32, kind: &str, dt: f32) -> Option<&'static str> {
+pub fn vfx_line_cut(c: &mut Ctx, x0: f32, z0: f32, x1: f32, z1: f32, age: f32, life: f32, kind: &str, dt: f32) {
     let (dx, dz) = (x1 - x0, z1 - z0);
     let l = duel_sim::math::f_max(1e-3, f_hypot(dx, dz));
     let (px, pz) = (-dz / l, dx / l);
@@ -153,7 +153,6 @@ pub fn vfx_line_cut(c: &mut Ctx, x0: f32, z0: f32, x1: f32, z1: f32, age: f32, l
                     t_blob(&mut c.em(), x0 + u * dx, 0.2, z0 + u * dz, sd * sp * px, vy, sd * sp * pz, lf, s, -0.2, 0.25, PAL_DUST);
                 }
             }
-            None
         }
         "enjo" => {
             let (sa, sd) = (sage(c.clock, age, 2.0), 0.0);
@@ -195,7 +194,6 @@ pub fn vfx_line_cut(c: &mut Ctx, x0: f32, z0: f32, x1: f32, z1: f32, age: f32, l
                 }
             }
             c.light(0.5 * (x0 + x1), 1.2, 0.5 * (z0 + z1), 1.0, 0.45, 0.12, 7.0, 2.5 * k, 7);
-            None
         }
         "kyoku" => {
             let sa = sage(c.clock, age, 2.0);
@@ -223,7 +221,6 @@ pub fn vfx_line_cut(c: &mut Ctx, x0: f32, z0: f32, x1: f32, z1: f32, age: f32, l
                 }
             }
             c.light(x0 + 0.5 * r1 * (dx / l), 0.6, z0 + 0.5 * r1 * (dz / l), 1.0, 0.5, 0.2, 6.0, 2.0 * k, 7);
-            None
         }
         "south" => {
             let (sa, dr, tell, sd) = (sage(c.clock, age, 2.0), drawing_no(c.clock, 12.0), age < 0.28, 0.0);
@@ -250,7 +247,6 @@ pub fn vfx_line_cut(c: &mut Ctx, x0: f32, z0: f32, x1: f32, z1: f32, age: f32, l
                 }
             }
             c.light(x0, 0.3, z0, 1.0, 0.4, 0.12, 4.0, 1.5 * k * if tell { pulse } else { 0.3 }, 6);
-            None
         }
         "kyokko" => {
             let k = f_clamp(0.98 * (1.0 - v * v * v), 0.0, 0.98);
@@ -262,7 +258,6 @@ pub fn vfx_line_cut(c: &mut Ctx, x0: f32, z0: f32, x1: f32, z1: f32, age: f32, l
                 fx_disc(c, x1, y, z1, 0.22, 0.1, 41.0 + sd, PAL_EMBER, k, 0.14);
                 c.light(x1, y, z1, 1.0, 0.6, 0.3, 4.0, 2.0 * k, 7);
             }
-            None
         }
         _ => {
             let open = f_clamp(age / 0.08, 0.0, 1.0);
@@ -286,7 +281,6 @@ pub fn vfx_line_cut(c: &mut Ctx, x0: f32, z0: f32, x1: f32, z1: f32, age: f32, l
                     t_blob(&mut c.em(), x0 + u * dx, 0.15, z0 + u * dz, sd * 2.0 * px, vy, sd * 2.0 * pz, lf, s, -0.2, 0.25, PAL_DUST);
                 }
             }
-            None
         }
     }
 }

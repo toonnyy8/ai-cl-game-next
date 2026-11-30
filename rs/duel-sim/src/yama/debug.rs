@@ -5,8 +5,9 @@
 //! Bankai at once), 87447 (the `duel yamamoto switch` line), 87456 / 87457 (西's garb level), 87450-87452 / 87482-87487 (a Kikon
 //! cinematic from frame 0: YAMA-CINE-AT), 87601-87699 / 87910-87999 (the running cinematic held), 87490 P2 moved 3 m to P1's right,
 //! 87500+h his heat, 87700+r / 87800+r P1's / P2's Reishi, 87900 the probe line, 87901 the phone's deck setting. The looks' own
-//! commands (87448 / 87449's consing lines, 87480's camera, 87481's footprints) stop `unported!` until Tasks 6-7 port them; any other
-//! number logs "no debug command", as the Lisp. Every command ends with the probe line.
+//! commands (87448 / 87449's consing lines, 87480's camera, 87481's footprints) go to the look (`LookEvent::KitProbe`, draw/yama/probe.rs);
+//! a 爆炎 / Bankai segment with P1 not in that form (the Lisp's error) stops `unported!`; any other number logs "no debug command", as
+//! the Lisp. Every command ends with the probe line.
 use super::fire::live_hz;
 use super::state::ys;
 use crate::cl::fmt_fixed_f32 as f2;

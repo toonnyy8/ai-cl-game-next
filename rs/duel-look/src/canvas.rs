@@ -700,7 +700,7 @@ impl<'d> Scene<'d> {
     }
 
     /// port: onehand.lisp HUD-STICK — the floating stick: an ink ring at the thumb's origin while it is down (ui.lisp %RING: 48 CSS px,
-    /// 2 wide, .35 resting / .6), and a form's own ring (its kit's :deck hook: KESSA's clone dots; Hisagi's sickle dot is M4's).
+    /// 2 wide, .35 resting / .6), and a form's own ring (its kit's :deck hook: KESSA's clone dots; Hisagi's sickle dot).
     fn hud_stick(&mut self, m: &Match, ui: &mut Vec<f32>) {
         let t = &m.thumb;
         if !t.active {
@@ -712,13 +712,8 @@ impl<'d> Scene<'d> {
         if !(m.ents.alive(p1) && m.fighter.get(p1).is_some()) {
             return;
         }
-        let lh = *self.fl.looks.of(m, p1);
-        match lh.deck {
-            Some(h) => h(ui, m, p1, cx, cy, d),
-            None if lh.unported(crate::kits::Key::Deck) => {
-                self.unported.get_or_insert("a kit's :deck hook (Hisagi's sickle dot: M4)");
-            }
-            None => {}
+        if let Some(h) = self.fl.looks.of(m, p1).deck {
+            h(ui, m, p1, cx, cy, d);
         }
     }
 
@@ -731,7 +726,7 @@ impl<'d> Scene<'d> {
     /// port: hud-screens.lisp HUD-DRAW's canvas part after AURA-CAP-UPDATE: the UI flash (faded by the frame's HUD seconds, HUD_DT), the
     /// focus lines and the impact splash (DRAW-SCREEN-FX), a cinematic's letterbox and brush title (not the intro's, the K.O.'s, TIME's:
     /// the Lisp HUD's), an ended cinematic's title slicing out, the battle's world overlays (the speed lines, the red soul flame: into the
-    /// fx streams), the big words. (PERFECT HINT's HOHO! is a human's with the setting on: `unported`, M3b; the Lisp HUD, M3b.)
+    /// fx streams), the big words. (PERFECT HINT's HOHO! is a human's with the setting on: `unported`, not ported.)
     pub(crate) fn hud_canvas(&mut self, m: &Match, out: &mut crate::draw::FrameOut, hud_dt: f32) {
         let (w, h) = (self.inputs.width, self.inputs.height);
         let (wf, hf) = (w as f32, h as f32);
@@ -776,7 +771,7 @@ impl<'d> Scene<'d> {
                     self.hud_rush_lines(m, e, &mut out.ui);
                     self.hud_world(m, e, out);
                     if m.fighter.get(e).is_some_and(|f| f.brain.is_none()) && self.hint_on(m) {
-                        self.unported.get_or_insert("PERFECT HINT's HOHO! (hud.lisp HUD-HINT: M3b, the settings)");
+                        self.unported.get_or_insert("PERFECT HINT's HOHO! (hud.lisp HUD-HINT, the hint setting: not ported)");
                     }
                 }
             }

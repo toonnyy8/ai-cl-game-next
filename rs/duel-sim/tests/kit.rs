@@ -123,8 +123,8 @@ fn move_syms(mv: &duel_data::Move) -> Vec<&str> {
 
 /// Review Focus 3's other half: for every kit of a registered character, each sim key of `Kit.hooks` is `Some` in its table and each
 /// `Some` is in the data, a look key names one of `Reg.looks`, the Soul Break cinematic resolves (`check_hooks`); every move hook symbol
-/// of the data resolves through the registry but the ones still to port (Hisagi's Bankai moves' hooks, Task 4, by name; Yamamoto's
-/// Bankai's, M4b Task 3, by name), and so do the kits' :enter / :exit hooks and the hazards' hook symbols the code spawns.
+/// of the data resolves through the registry (`resolve_call` / `resolve_seg` panic otherwise: the load is the check since M4b), and so
+/// do the kits' :enter / :exit hooks and the hazards' hook symbols the code spawns.
 #[test]
 fn hook_tables_cover_the_data() {
     let d = Data::embedded();
@@ -135,24 +135,20 @@ fn hook_tables_cover_the_data() {
             check_hooks(k, &(reg.hooks)(form), reg).unwrap_or_else(|e| panic!("{e}"));
         }
     }
-    // (Hisagi's Bankai moves' hooks and :seg-fns: Task 4)
-    const HS_BANKAI: [&str; 10] = [
-        "HS-B-DRAG", "HS-B-HOOK", "HS-B-HOOK-SEG", "HS-B-YOSE", "HS-R-AME-AIM", "HS-R-J3-PUSH", "HS-R-LINK-SEG", "HS-R-PUSH",
-        "HS-R-TATAKI-PUSH", "HS-R-WA-PUSH",
-    ];
-    // (Yamamoto's Bankai moves' hooks and :enter-hook: M4b Task 3)
-    const YA_BANKAI: [&str; 6] = ["YAMA-TOWER-FIRE", "YAMA-TOPPLE-FIRE", "YAMA-SHATTER-FIRE", "YAMA-GARB-SET", "YAMA-AS4-START", "YAMA-BANKAI-ENTER"];
-    let later = |s: &str| HS_BANKAI.contains(&s) || YA_BANKAI.contains(&s);
     let d: &'static Data = Box::leak(Box::new(d));
     for mv in &d.moves {
         for s in move_syms(mv) {
             let seg = mv.hits.iter().any(|w| w.seg.as_deref() == Some(s));
-            assert!(later(s) || if seg { resolve_seg(s).f.is_some() } else { resolve_call(s).f.is_some() }, "{}: {s}", mv.id);
+            if seg {
+                assert_eq!(resolve_seg(s).sym, s, "{}", mv.id);
+            } else {
+                assert_eq!(resolve_call(s).sym, s, "{}", mv.id);
+            }
         }
     }
     for k in d.kits.kits.values().flat_map(|f| f.values()) {
         for s in [&k.enter_hook, &k.exit_hook].into_iter().flatten() {
-            assert!(later(s) || resolve_call(s).f.is_some(), "{} {}: {s}", k.character, k.form);
+            assert_eq!(resolve_call(s).sym, s, "{} {}", k.character, k.form);
         }
     }
     for s in ["DELAY-HIT-HOOK", "ICHIGO-CLONE-HZ", "ICHIGO-STRIKE-HZ", "ICHIGO-ECHO-HZ", "YAMA-HZ"] {

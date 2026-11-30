@@ -494,9 +494,7 @@ impl LookSink for Scene<'_> {
     fn flow_sync(&mut self, m: &Match) {
         let portrait = self.inputs.height > self.inputs.width;
         self.hud.ui.sync(m, portrait);
-        if let Some(u) = self.hud.web.sync(&mut self.hud.model, m, self.cine.caption, (self.inputs.width, self.inputs.height), self.pads) {
-            self.unported.get_or_insert(u);
-        }
+        self.hud.web.sync(&mut self.hud.model, m, self.cine.caption, (self.inputs.width, self.inputs.height), self.pads);
     }
 
     /// port: flow.lisp FLOW-UPDATE's WEBUI-COMMANDS (the menus' queue, drained by its rule) and WEBHUD-COMMANDS (the pause rows'

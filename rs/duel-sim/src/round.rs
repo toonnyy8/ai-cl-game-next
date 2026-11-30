@@ -30,7 +30,8 @@ pub fn kikon_ready_p(m: &Match, e: Entity) -> bool {
 }
 
 /// port: SETTLE-KONPAKU: Konpaku at connect time: DEF loses the Kikon's count, or on a Soul Break ATT's worth + 1 (the core system's
-/// counts: CORE-KONPAKU-RESULT); his Reishi refills; the gains. True when DEF is out of Konpaku (never in a bind: no binder before M4).
+/// counts: CORE-KONPAKU-RESULT); his Reishi refills; the gains. True when DEF is out of Konpaku (never in a bind: BIND-OF, which no
+/// live kit's :bind hook sets).
 pub fn settle_konpaku(m: &mut Match, att: Entity, def: Entity, soul_break: bool) -> bool {
     let bound = crate::gauges::bind_of(m, def).is_some();
     // N is read first (KIKON-WORTH may call the kit's hook); every kit has a :core (Kit.core is required), so the count is
@@ -65,12 +66,9 @@ pub fn settle_konpaku(m: &mut Match, att: Entity, def: Entity, soul_break: bool)
     ko && !bound
 }
 
-/// The cinematic named SYM: the generic Soul Break's, or a kit's (an unknown one: `unported!`, None).
-fn cine_named(m: &mut Match, sym: &'static str) -> Option<CineName> {
-    match CineName::from_lisp(sym) {
-        Some(c) => Some(c),
-        None => crate::unported!(m, sym, None),
-    }
+/// The cinematic named SYM: the generic Soul Break's, or a kit's (every symbol of the data resolves: `KitTable::new` checks it).
+fn cine_named(sym: &'static str) -> CineName {
+    CineName::from_lisp(sym).unwrap_or_else(|| unreachable!("cinematic {sym}: checked at load (KitTable::new)"))
 }
 
 /// port: SETTLE-SOULS: the souls broken during this step, settled together so no side goes first: KK every confirmed Kikon, SB every
@@ -131,7 +129,7 @@ pub fn settle_souls(m: &mut Match, kk: &Queue<KikonQ, SOULS_MAX>, sb: &Queue<(En
             .unwrap_or_else(|| crate::kit::kit_kikon_cine(m.data, kit_of(m, a))),
         None => crate::core_sim::core_soul_break_cine(m, a),
     };
-    let Some(name) = cine_named(m, sym) else { return };
+    let name = cine_named(sym);
     let after = match kos.len() {
         0 => After::ResetRound(a, v),
         1 => After::MatchOver(Some(opp_of(m, kos.get(0).unwrap()))),

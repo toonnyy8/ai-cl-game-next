@@ -11,19 +11,22 @@ use duel_data::Data;
 /// A style function: (e b f kit s d) -> T when it decided this step. The brain is taken out of its fighter while the CPU steps.
 pub type StyleFn = fn(&mut Match, &mut Search, Entity, &mut Brain, Snap, f32) -> bool;
 
-/// Every style function a strategy or `*cai-styles*` names, with the stop its replay reports while it is not ported.
-const STYLES: [(&str, &str); 10] = [
-    ("KEN-KI-STYLE", "style KEN-KI-STYLE"),
-    ("KEN-KH-STYLE", "style KEN-KH-STYLE"),
-    ("KEN-KH-STANDOFF-STYLE", "style KEN-KH-STANDOFF-STYLE"),
-    ("ICHIGO-KI-STYLE", "style ICHIGO-KI-STYLE"),
-    ("ICHIGO-KI-R2B2A1-STYLE", "style ICHIGO-KI-R2B2A1-STYLE"),
-    ("HISAGI-MERGED-STYLE", "style HISAGI-MERGED-STYLE"),
-    ("HISAGI-RANGE-STYLE", "style HISAGI-RANGE-STYLE"),
-    ("HISAGI-HK-STYLE", "style HISAGI-HK-STYLE"),
-    ("HISAGI-IHR1B2A0-STYLE", "style HISAGI-IHR1B2A0-STYLE"),
-    ("HISAGI-OWN-STYLE", "style HISAGI-OWN-STYLE"),
-];
+/// Every style function a strategy or `*cai-styles*` names, with its port.
+const STYLES: [(&str, StyleFn); 10] = {
+    use super::{hisagi_hk, hisagi_ih, hisagi_own, hisagi_range, ichigo_ki, ken_ki};
+    [
+        ("KEN-KI-STYLE", ken_ki::ken_ki_style),
+        ("KEN-KH-STYLE", ken_ki::ken_kh_style),
+        ("KEN-KH-STANDOFF-STYLE", ken_ki::ken_kh_standoff_style),
+        ("ICHIGO-KI-STYLE", ichigo_ki::ichigo_ki_style),
+        ("ICHIGO-KI-R2B2A1-STYLE", ichigo_ki::ichigo_ki_r2b2a1_style),
+        ("HISAGI-MERGED-STYLE", hisagi_range::hisagi_merged_style),
+        ("HISAGI-RANGE-STYLE", hisagi_range::hisagi_range_style),
+        ("HISAGI-HK-STYLE", hisagi_hk::hisagi_hk_style),
+        ("HISAGI-IHR1B2A0-STYLE", hisagi_ih::hisagi_ihr1b2a0_style),
+        ("HISAGI-OWN-STYLE", hisagi_own::hisagi_own_style),
+    ]
+};
 
 /// A style function's identity (BRAIN-SW-FN, a `*cai-styles*` entry): Lisp compares them EQ, which is the same name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,30 +40,16 @@ impl StyleId {
     pub fn name(self) -> &'static str {
         STYLES[self.0 as usize].0
     }
+    /// Its port.
+    pub fn f(self) -> StyleFn {
+        STYLES[self.0 as usize].1
+    }
 }
 
 /// TR-B-ENC of a function: `#FN`.
 impl Enc for StyleId {
     fn enc(&self, _: &Data, s: &mut String) {
         s.push_str("#FN");
-    }
-}
-
-/// The port of the style named NAME (upper case, `KEN-KI-STYLE`), or None (not ported: its caller is `unported!`).
-pub fn resolve(name: &str) -> Option<StyleFn> {
-    use super::{hisagi_hk, hisagi_ih, hisagi_own, hisagi_range, ichigo_ki, ken_ki};
-    match name {
-        "KEN-KI-STYLE" => Some(ken_ki::ken_ki_style),
-        "KEN-KH-STYLE" => Some(ken_ki::ken_kh_style),
-        "KEN-KH-STANDOFF-STYLE" => Some(ken_ki::ken_kh_standoff_style),
-        "ICHIGO-KI-STYLE" => Some(ichigo_ki::ichigo_ki_style),
-        "ICHIGO-KI-R2B2A1-STYLE" => Some(ichigo_ki::ichigo_ki_r2b2a1_style),
-        "HISAGI-MERGED-STYLE" => Some(hisagi_range::hisagi_merged_style),
-        "HISAGI-RANGE-STYLE" => Some(hisagi_range::hisagi_range_style),
-        "HISAGI-HK-STYLE" => Some(hisagi_hk::hisagi_hk_style),
-        "HISAGI-IHR1B2A0-STYLE" => Some(hisagi_ih::hisagi_ihr1b2a0_style),
-        "HISAGI-OWN-STYLE" => Some(hisagi_own::hisagi_own_style),
-        _ => None,
     }
 }
 
@@ -215,12 +204,9 @@ pub(crate) fn take_style(b: &mut Brain, ok: impl FnOnce(&StyleState) -> bool, ma
     }
 }
 
-/// Run style ID for E's step (`(funcall fn e b f kit s d)`): T when it decided. Not ported: `unported!("style <NAME>")`.
+/// Run style ID for E's step (`(funcall fn e b f kit s d)`): T when it decided.
 pub fn run(m: &mut Match, s: &mut Search, id: StyleId, e: Entity, b: &mut Brain, snap: Snap, d: f32) -> bool {
-    match resolve(id.name()) {
-        Some(f) => f(m, s, e, b, snap, d),
-        None => crate::unported!(m, STYLES[id.0 as usize].1, false),
-    }
+    id.f()(m, s, e, b, snap, d)
 }
 
 /// `*cai-styles*` (core-ai.lisp; `(own (opp fn ...) ...)`, filled by CAI-DEFSTYLE at load): typed once from tuning.json.

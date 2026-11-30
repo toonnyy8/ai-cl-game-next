@@ -58,20 +58,14 @@ fn awaken_command_without_p() {
     m.gauges.get_mut(a).unwrap().awaken = 0.0;
     assert!(!try_command(&mut m, a, Cmd::Awaken, None)); // 136
     assert_eq!(m.unported, None);
-    // the branch it skips: a form with a :p hook (sim.lisp's test binder; Hisagi's bind throw), here a kit not registered (every live
-    // kit is since M4b Task 2: a copy of Yamamoto's Shikai under a retired slot's name, Rukia's): its stub stops `unported!` with the
-    // symbol (a registered kit's table must match its data: `kit::check_hooks`)
-    let mut d = Data::embedded();
-    let mut k = d.kits.kits["yamamoto"]["base"].clone();
-    k.character = "rukia".into();
-    k.hooks.insert("p".into(), "YAMA-TEST-P".into());
-    d.kits.kits.insert("rukia".into(), [("base".to_string(), k)].into_iter().collect());
-    let mut m = Match::new(Box::leak(Box::new(d)));
-    m.picks = [Character::Rukia, Character::Kenpachi];
-    duel_sim::flow::spawn_pair(&mut m, true, true);
-    let a = m.p1;
+    // the branch it skips: a form with a :p hook (sim.lisp's test binder; Hisagi's bind throw), here Ichigo's table holding only the
+    // :p probe (`Hooks::stubbed`: it stops `unported!` with the key, as his data names no :p symbol), so the call is seen to reach it
+    let (mut m, a, _) = t_pair(Character::Ichigo, Character::Kenpachi);
+    m.gauges.get_mut(a).unwrap().awakened = true;
+    std::sync::Arc::make_mut(&mut m.kits).row_mut(Character::Ichigo, duel_sim::components::Form::Base).unwrap().hooks =
+        duel_sim::kit::Hooks::stubbed("p");
     assert!(!try_command(&mut m, a, Cmd::Awaken, None));
-    assert_eq!(m.unported, Some("YAMA-TEST-P"));
+    assert_eq!(m.unported, Some("p"));
 }
 
 /// sim.lisp 176, 178, 180: the Kikon lock holds while the rusher's follow-up is coming.

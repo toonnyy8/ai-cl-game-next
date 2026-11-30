@@ -104,7 +104,6 @@ fn heat_strip_matches_key() {
         h.p.pattern_off();
         out.hb.clear();
         h.kit(out, 0, false, x, cy, u);
-        assert!(h.unported.is_none(), "{:?}", h.unported);
     };
     // (frame, kind, the heat the scene set or None: searched); 爆炎 decays from 305 (87600 at 300, entered at his next neutral)
     let want: [(u32, i64, Option<i64>); 9] =

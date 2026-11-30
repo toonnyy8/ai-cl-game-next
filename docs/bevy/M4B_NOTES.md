@@ -1052,3 +1052,101 @@ select-ya `draw OK`, `--exact`, 1018 vpad reads equal, `allocs 0 in 490 frames`.
 - Debug 2101 / `Match.konpaku_start` (state.rs, flow.rs): accepted by the lead.
 - Gates: `cargo test --release --workspace` 472 passed, 0 failed, 3 ignored; replay-gate `--live` 87 OK, `--wasm --live` 87 OK;
   cvc-tag 88, cvc-tag-h 193, cvc-tag-y 224 lines equal; clippy 0.
+
+## 10. The M4 scaffolding out (Task 10)
+
+Every `unported!` / `look_unported` site in `rs/` at f52f9a93, with what reaches it, found by grep and by reading each caller (no
+coverage run: `cargo llvm-cov` is not installed). The data holds four characters' kits only (kits.json: Kenpachi, Ichigo, Hisagi,
+Yamamoto; the retired kits' code and data left before the freeze), so "a retired kit's path" turned out to mean "a symbol no data
+names": each became a **load check** (the table is built at `Match::new` / `LookTable::new` and a missing symbol panics there) or an
+`unreachable!` naming that check. The brief's three kinds did not cover everything: a fourth, **a Lisp path no frozen scene reaches**
+(a debug int nobody sends, a float Reishi from a trial, integer style weights no data has), stays `unported!` so a stray `_debug_cmd`
+stops the page with its name instead of panicking the wasm.
+
+### 10.1 Removed (only Yamamoto, the stubbed mode or an unregistered kit reached them)
+
+Sim (duel-sim):
+
+| site | what reached it | now |
+|---|---|---|
+| `kit::hooks_for`'s second branch (`Hooks::set_stub` over a kit's keys) | a kit whose character is not in `REGISTRY` (Hisagi until M4a Task 3, Yamamoto until M4b Task 2) | an `Err` naming the character: `KitTable::new` panics at load |
+| `MoveCall::call`'s `None` arm (kit.rs) | a move / :enter / :exit hook symbol of an unregistered kit | `MoveCall.f` is a `MoveHook`: `resolve_call` panics at load on an unknown symbol |
+| `SegCall::call`'s `None` arm | an unresolved `:seg-fn` (Hisagi's Bankai until M4a Task 4) | `SegCall.f` is a `SegFn`, `call` returns the capsule; `resolve_seg` panics at load; `window_touches_p` / `seg_gap` lose their `?` |
+| `hazards::hook_of`'s `None` arm | a hazard hook symbol no registered kit has | `hz_hook` resolved at the spawn and panics there (`SPAWN-HAZARD`'s callers are ported code; tests/kit.rs names each symbol); `hook_of` takes `&Match` |
+| `cpu::style::run`'s `None` arm and `STYLES`' "style NAME" column, `style::resolve` | a style not ported (none since M4a Task 7) | `STYLES` holds each style's function; `StyleId::f`; glue.rs's event call takes it unconditionally (it always resolved) |
+| `debug::force_cine`'s `_` arm (`force-cine of a retired kit's cinematic`) | debug 2200+k for a NIL slot of `*cine-names*` (Yamamoto's old 0 2 3, Kenpachi's 4 5 10, the retired kits' 11-19) | ported as the Lisp: FORCE-CINE's CASE has no clause, only `*cine-hold*` is set |
+
+Look (duel-look):
+
+| site | what reached it | now |
+|---|---|---|
+| `LookHooks.unported` (the bit field), `LookHooks::unported`, `kits::LATER` (empty since M4b Task 6) | a Hisagi / Yamamoto look symbol not yet in `LOOKS` | gone: a symbol not in `LOOKS` (a hook key, the meter's :label, an upper-case :aura) panics at load |
+| canvas.rs :deck (`Hisagi's sickle dot: M4`) | the bit | `if let Some(h)` |
+| fx/feedback.rs :hit-fx (`Hisagi's chain tip: M4`), :armored-fx (`Yamamoto's garb: M4`) | the bit | the hook or the generic rule |
+| draw/fighter.rs :planted, :pose, :victim-look, :body-alpha, :draw, :charge (six `… : M4` texts) | the bit | the hook or the generic rule; `draw_fighter` returns only the auras' guard text (10.3) |
+| hud/webhud.rs WEBHUD-TAG's :hud-tag (bit) and `(None, Some(label))` arm | the bit; a meter :label without its `meter_label` hook | gone (the load check binds every :label); `webhud_tag` returns `&str`, `WebHud::side` / `sync` return nothing, scene.rs's `flow_sync` takes no text |
+| `Hud.unported` (hud/battle.rs) and draw/mod.rs's `take()` | nothing: no writer | the field gone (tests/heat.rs's assert on it too) |
+| cine/mod.rs INTRO-WEAPON (`Yamamoto's cane: M4b`) | a kit weapon / prop whose meshes are not built | gone: `mesh::PORTED` holds all four characters, so every kit's weapon and :intro-weapon is built |
+| `vfx_smear`, `stamps_draw`, `vfx_line_cut` returning `Option<&str>` | always `None` (their Yamamoto kinds were the M4 stand-ins: smear looks 3-5, stamp kinds 17-29, the :enjo / :kyoku / :south / :kyokko cuts) | return nothing; their callers' `un.or(...)` / `if let` go |
+
+Texts reworded (no M4 left at a reachable site): yama/debug.rs's header (87448 / 87449 / 87480 / 87481 go to the look since Tasks 6-7),
+the kit.rs / fighter/mod.rs / components.rs / hazards.rs docs, draw/mod.rs's camera doc (no unported path), round.rs SETTLE-KONPAKU's
+bind note, canvas.rs's deck note, ichigo/clones.rs's `:seg-fn` assert text, vfx.rs VFX-AURA's doc, `Hooks::stubbed`'s probe docs.
+
+### 10.2 Kept for M5
+
+| site | what reaches it |
+|---|---|
+| flow.rs `practice`, `practice match-over`, `practice-step` | PRACTICE (`Mode::Practice`, M4b-R7) |
+| hisagi/debug.rs `unp` for 83811-83814 | HS-J1-CANCEL-SCENE, PRACTICE's |
+| cpu/core_ai.rs `masher-step` | a masher brain (`Brain.masher`): only debug 81030+ (masher.lisp, `*masher-seats*`) sets one, itself unported (the catch-all below); `snap_rollout_keeps_unported` (replay.rs) uses it as the one in-step `unported!` source |
+| the macro, `Match.unported`, `Scene.unported`, `Search.cut`, replay's exit 3 / `check_unported`, `duel-app`'s STOPPED line, and the `m.unported` guards (68 lines in 14 files of duel-sim/src, from 74) | everything above and in 10.4. The masher fires inside the CPU step before combat runs, and the float-damage sites are inside combat, so the guards after hooks and hits still stop a step at the Lisp's point. M1_NOTES §10's "delete the macro and the guards" moves to M5, with PRACTICE |
+| kit.rs `unp` / `Hooks::stubbed` / `set_stub` (the hook table's `stub` column) | no kit's table: only tests (tests/kit.rs review focus 3 proves each hook site is reached; tests/fighter.rs `awaken_command_without_p` now probes :p on Ichigo's row instead of a fake Rukia kit) |
+
+### 10.3 `unreachable!` (proved at load)
+
+| site | proof |
+|---|---|
+| round.rs `cine_named` (SETTLE-SOULS' cinematic) | `KitTable::new` now checks every cinematic symbol of the data (each kit's :cine and :kikon-cines, each move's :cine; :soul-break-cine was already in `check_hooks`) against `CineName::from_lisp` |
+| gauges.rs `start_kit_cine` (the awakening's / Bankai's :cine) | the same check |
+
+No retired kit has a path of its own left: their data is not in kits.json, so nothing routes a retired character to a hook, a move, a
+hazard, a style or a cinematic. The two inputs that can still name a retired roster slot are debug ints (10.4).
+
+### 10.4 Kept: Lisp paths no frozen scene reaches (`unported!`, reworded where they said M4)
+
+| site | what reaches it |
+|---|---|
+| debug.rs `_ => "debug N"` | any command without a handler (debug ranges no gate trace, draw scene or page check sends, 81030+'s masher among them) |
+| debug.rs 2393 without fighters; 2311 / 2510-2512 without P1 | those commands on the title (the Lisp signals an error) |
+| debug.rs ICHIGO-TEST's P2 action | rows 2, 4, 10 of `*ichigo-tests*`; only 74007 (row 7, no action) is routed |
+| yama/debug.rs `unp` (87470-87479 / the 南 SA with P1 not in that form) | the Lisp's error in KIT-MOVE |
+| gate.rs START-PAIR-GATE without a roster slot | a gate command naming a retired / reserved slot |
+| combat.rs float damage under a float Reishi (`:spare`, chip) | a trial setting a float Reishi; no gate trace does |
+| cpu/ichigo_ki.rs `iks-mode-pick integer weights` | every IKS weight an integer: no shipped arm or mix has one |
+| canvas.rs PERFECT HINT's HOHO! (reworded: no milestone) | a human fighter with the hint setting on; the settings screen (screens/set.rs) cycles the `*settings*` hint row, so **a player can reach this one** on the page (not new: M3b's) |
+| look data guards: `vfx_aura`'s unknown kind / a kit aura outside DRAW-AURA, `hazard_draw`'s unknown hazard look, Ichigo's clone / echo look without its hazard data | a data or state the Lisp would error on |
+
+### 10.5 Counts and gates
+
+**Removed: 23** (6 sim: 10.1's first table; 17 look: the bit field with `LATER`, the 13 arms and fields of its second table counted one
+per text, the three `Option<&str>` channels). **Kept for M5: 5** (the three PRACTICE sites, 83811-83814, the masher), with the
+mechanism and the test probe. **`unreachable!`: 2** (10.3). **Kept as Lisp paths no frozen scene reaches: 15** (9 sim, 6 look texts:
+10.4). Behaviour: no gate trace, draw scene or test reached a removed site (every gate below is unchanged); the one semantic change is
+debug 2200+k for a NIL slot, which now runs on as the Lisp does instead of stopping (no key scene sends one).
+
+Gates (this worktree, the release binaries of the Task 10 tree):
+
+| gate | result |
+|---|---|
+| `tools/port/replay-gate.sh` / `--snap` / `--wasm` | 79 / 79 / 79 OK |
+| `--live` / `--live --snap` / `--wasm --live` | 87 / 87 / 87 OK |
+| `duel-tools cvc --check`: cvc-tag.txt, cvc-tag-h.txt (kh,hk,hi,ih,hh), cvc-tag-y.txt (yk,ky,yi,iy,yh,hy,yy) | 88, 193, 224 lines equal |
+| `ORACLE=… cargo test --release --workspace` | 474 passed, 0 failed, 3 ignored (as at f52f9a93: the rewritten tests replace, never drop, a check) |
+| `duel-tools draw --check --exact`, all 130 scenes | 127 exact; battle-2001 (fxa 1.86e-9), battle-2025 (2.98e-8), cine-ic-kessa-getsuga (3.73e-9): the known three, Ichigo's KESSA C (§7.3) |
+| `cargo clippy --workspace --all-targets` (and `--release`; duel-app / -look / -sim / -data on wasm32) | 0 warnings |
+
+Tests changed: tests/kit.rs `hook_tables_cover_the_data` (the HS_BANKAI / YA_BANKAI "later" lists gone: every symbol resolves),
+tests/sp.rs `hooks_load` (an unknown symbol now panics), tests/fighter.rs `awaken_command_without_p` (the :p probe on Ichigo's row, not a
+fake unregistered Rukia kit: that kit now fails the load), duel-tools replay.rs `live_first_step_matches_the_key` (no style stops a step: the
+"style NAME" branch gone), duel-look tests/heat.rs (the dead `Hud.unported` assert), hud/yama.rs (the bit's assert).

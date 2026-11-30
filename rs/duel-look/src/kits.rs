@@ -4,8 +4,7 @@
 //! `cine_at` / `cine_during`; adding a kit's looks is its module and its rows here (tests/kits.rs holds the generic modules to that).
 //!
 //! port: duel/lisp/kit.lisp KIT-HOOK for the look keys. The symbols resolve once, at load (`LookTable::new`), per (character, form)
-//! as the sim's `KitTable`: a symbol of `LOOKS` fills its field; a Hisagi / Yamamoto symbol not in it yet leaves the field `None` and
-//! its `unported` bit set, so its site keeps the `look_unported` text it had; any other symbol fails the load.
+//! as the sim's `KitTable`: a symbol of `LOOKS` fills its field; any other symbol fails the load.
 use crate::draw::fighter::{AuraWorld, Knobs, Sides};
 use crate::draw::{hisagi, ichigo, ken, yama};
 use crate::fx::Ctx;
@@ -150,10 +149,6 @@ pub static LOOKS: &[(&str, Look)] = &[
     ("YAMA-BK-TAG", Look::HudTag(crate::hud::yama::bk_tag)),
 ];
 
-/// The symbols of the kits whose looks are not ported yet (the sim's `kit::resolve` LATER list): their fields stay `None`, marked
-/// `unported`. None since M4b Task 6: every look symbol of every kit is in `LOOKS`, so a missing one fails the load.
-const LATER: [&str; 0] = [];
-
 /// A look symbol's function.
 pub fn look(sym: &str) -> Option<Look> {
     LOOKS.iter().find(|(s, _)| *s == sym).map(|&(_, l)| l)
@@ -169,7 +164,7 @@ pub fn hz_look(sym: &str) -> Option<HzLookFn> {
 
 // ---------------------------------------------------------------- one kit's table
 
-/// A look hook point (`LookHooks::unported`'s bits).
+/// A look hook point.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Key {
     Draw,
@@ -199,8 +194,7 @@ const HOOK_KEYS: [(&str, Key); 10] = [
     ("hud-tag", Key::HudTag),
 ];
 
-/// One kit's look hooks. `None` with its `unported` bit clear is the generic rule (KIT-HOOK's NIL); with the bit set, the kit names a
-/// look this port does not have yet.
+/// One kit's look hooks. `None` is the generic rule (KIT-HOOK's NIL).
 #[derive(Clone, Copy, Default)]
 pub struct LookHooks {
     pub draw: Option<DrawFn>,
@@ -217,26 +211,16 @@ pub struct LookHooks {
     pub meter_label: Option<MeterLabelFn>,
     /// The kit's `:aura` function (a keyword kind, `oni` / `reiatsu` ..., is VFX-AURA's own: None).
     pub aura: Option<AuraFn>,
-    unported: u16,
 }
 
 impl LookHooks {
-    /// KIT names a look at K that is not ported yet.
-    pub fn unported(&self, k: Key) -> bool {
-        self.unported & (1 << k as u16) != 0
-    }
-
     /// port: KIT-HOOK over KIT's look keys and its meter's :label (METER, the one WEBHUD-TAG reads).
     fn of(kit: &Kit, meter: Option<&duel_data::kits::Meter>) -> LookHooks {
         let mut h = LookHooks::default();
         let syms = kit.hooks.iter().filter_map(|(k, s)| HOOK_KEYS.iter().find(|(n, _)| n == k).map(|&(_, key)| (key, s.as_str())));
         let label = meter.and_then(|x| x.label.as_deref()).map(|s| (Key::MeterLabel, s));
         for (key, sym) in syms.chain(label) {
-            let Some(l) = look(sym) else {
-                assert!(LATER.iter().any(|p| sym.starts_with(p)), "kit {} {}: look {key:?} names {sym}, not in kits::LOOKS", kit.character, kit.form);
-                h.unported |= 1 << key as u16;
-                continue;
-            };
+            let l = look(sym).unwrap_or_else(|| panic!("kit {} {}: look {key:?} names {sym}, not in kits::LOOKS", kit.character, kit.form));
             let ok = match (key, l) {
                 (Key::Draw, Look::Draw(f)) => h.draw.replace(f).is_none(),
                 (Key::Pose, Look::Pose(f)) => h.pose.replace(f).is_none(),
@@ -253,13 +237,12 @@ impl LookHooks {
             };
             assert!(ok, "kit {} {}: look {key:?} names {sym}, a look of another hook point", kit.character, kit.form);
         }
-        // the :aura: a keyword kind is lower case; an upper-case one names a kit function (a Yamamoto one not ported yet falls to
-        // VFX-AURA, as before)
+        // the :aura: a keyword kind is lower case; an upper-case one names a kit function
         if let Some(sym) = kit.aura.as_deref().filter(|s| s.bytes().any(|b| b.is_ascii_uppercase())) {
             match look(sym) {
                 Some(Look::Aura(f)) => h.aura = Some(f),
                 Some(_) => panic!("kit {} {}: :aura names {sym}, a look of another hook point", kit.character, kit.form),
-                None => assert!(LATER.iter().any(|p| sym.starts_with(p)), "kit {} {}: :aura names {sym}, not in kits::LOOKS", kit.character, kit.form),
+                None => panic!("kit {} {}: :aura names {sym}, not in kits::LOOKS", kit.character, kit.form),
             }
         }
         h

@@ -538,7 +538,7 @@ impl<'d> Scene<'d> {
     }
 
     /// port: cinema.lisp INTRO-WEAPON — the intro prop (`:intro-weapon` (prop frames)) in hand on FRAME 0 .. frames - 1 of E's part,
-    /// then the kit's weapon. A prop whose meshes are not built (Yamamoto's cane: M4b) is reported as not ported.
+    /// then the kit's weapon (every kit's weapon and prop is built: `mesh::PORTED` holds every character).
     fn intro_weapon(&mut self, m: &Match, e: Entity, frame: i64) {
         let kit = duel_sim::fighter::kit_of(m, e);
         let prop = match kit.intro_weapon.as_deref() {
@@ -546,10 +546,6 @@ impl<'d> Scene<'d> {
             _ => None,
         };
         let w = prop.unwrap_or(&kit.weapon);
-        if !self.fl.ids.weapons.contains_key(w) {
-            self.unported.get_or_insert("a kit's :intro-weapon or weapon whose meshes are not built (Yamamoto's cane: M4b)");
-            return;
-        }
         self.set_weapon(e, w);
     }
 
