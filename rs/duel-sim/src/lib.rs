@@ -30,6 +30,7 @@ pub mod log;
 pub mod look;
 pub mod math;
 pub mod pads;
+pub mod practice;
 pub mod rng;
 pub mod round;
 pub mod rules;

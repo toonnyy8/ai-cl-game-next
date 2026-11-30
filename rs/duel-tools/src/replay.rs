@@ -60,6 +60,15 @@ pub fn apply_event(m: &mut Match, srch: &mut Search, words: &[String]) -> Result
         }
         // (between frames, as the trial ran it: not queued for the next frame's start)
         "cmd" => debug::debug_command(m, srch, val(1)?.int()?),
+        // (M5 Task 1's E pause KEY DIR: PAUSE-DO of a PRACTICE row, without opening the pause)
+        "pause" => {
+            let (key, dir) = (kw(1)?.to_lowercase(), val(2)?.int()?);
+            match duel_sim::practice::Opt::ALL.into_iter().find(|o| o.key() == key) {
+                Some(o) => duel_sim::practice::option_do(m, o, dir),
+                None if key == "reset" => duel_sim::practice::reset(m),
+                None => return Err(format!("pause: no PRACTICE row {key}")),
+            }
+        }
         "core-start" => {
             let e = side(m, 1)?;
             let key = kw(2)?.to_lowercase();

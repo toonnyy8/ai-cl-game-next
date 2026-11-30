@@ -231,8 +231,7 @@ pub fn lhud_scene_kenpachi(m: &mut Match, s: &mut Search, _c: i64) {
     (g.meter, g.meter_idle) = (2.0, 0);
 }
 
-/// port: debug.lisp 2505-2506 — `(lhud-scene (= c 2506))`: the phone scene in VS CPU (2505) or PRACTICE (2506: START-MATCH's PRACTICE,
-/// M5 Task 2's).
+/// port: debug.lisp 2505-2506 — `(lhud-scene (= c 2506))`: the phone scene in VS CPU (2505) or PRACTICE (2506).
 pub fn lhud_phone_scene(m: &mut Match, s: &mut Search, c: i64) {
     let practice = c == 2506;
     super::lhud_scene_mode(m, s, practice, false, [Ichigo, Kenpachi]);
@@ -287,7 +286,7 @@ pub fn sp_breakthrough(m: &mut Match, _s: &mut Search, c: i64) {
 
 /// port: debug.lisp 2829-2833 (the CPU's control scenes, DUEL_AI_STRATEGY §11.20): 2829 the clash and the exchange SA chances at 1 for
 /// every difficulty, 2830 P2's awakening gauge full, 2831 the awakening's break and Kikon chances at 1, 2833 P2 at HARD with an 8-frame
-/// reaction ((brain *p2*) NIL, a human P2, errors: the halt). 2832 (PRACTICE's DUMMY CPU) is M5 Task 2's.
+/// reaction ((brain *p2*) NIL, a human P2, errors: the halt); 2832 PRACTICE's DUMMY CPU from now (practice.rs).
 pub fn cpu_control_scene(m: &mut Match, _s: &mut Search, c: i64) {
     let ones = || crate::knobs::KwFloats(["easy", "normal", "hard"].iter().map(|k| (k.to_string(), 1.0)).collect());
     match c {
@@ -304,7 +303,7 @@ pub fn cpu_control_scene(m: &mut Match, _s: &mut Search, c: i64) {
             let k = std::sync::Arc::make_mut(&mut m.knobs);
             (k.cai_awaken_break_p, k.cai_awaken_kikon_p) = (ones(), ones());
         }
-        2832 => crate::unported!(m, "debug 2832 (PRACTICE's DUMMY CPU: M5 Task 2)"),
+        2832 => crate::practice::debug_dummy_cpu(m), // (setf (po-dummy *practice*) :cpu) (practice-dummy!)
         _ => {
             let p2 = m.p2;
             match m.fighter.get_mut(p2).and_then(|f| f.brain.as_mut()) {

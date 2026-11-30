@@ -2,7 +2,7 @@
 //! build (duel-data's `debug_ranges.json`, extracted from the image), the narrowest claimed range holding a command wins
 //! (DEBUG-RANGE-FIND), a command no range claims does nothing (DEBUG-DISPATCH's NIL). The sim's rows are `RANGES`; the rows whose whole
 //! handler is a look (an overlay, a look knob, a consing probe of the drawer) are `LOOK_RANGES`, the look side's (M5 Task 5); together
-//! with the two lanes' rows still to merge (`PENDING_TASK2` / `PENDING_TASK3`) they are the registry, row for row
+//! with the two lanes' rows still to merge (`PENDING_TASK3`, M5 Task 3's) they are the registry, row for row
 //! (`registry_matches_the_frozen_ranges`). A row with a sim half and a look half is a sim row whose handler queues its look half.
 use super::scenes as sc;
 use crate::cpu::Search;
@@ -77,8 +77,9 @@ pub static RANGES: &[Range] = &[
     r(2440, 2449, |m, _, c| super::lhud_review(m, c - 2440)),
     r(2495, 2495, |m, s, _| super::lhud_scene(m, s, true, [crate::components::Character::Ichigo, crate::components::Character::Kenpachi])),
     r(2496, 2496, sc::lhud_scene_kenpachi),
+    // (when (and *p1* (eq *flow* :battle)) (match-over *p1*)): P2 K.O.'d now (PRACTICE: the reset, practice-ko)
     r(2497, 2497, |m, _, _| {
-        if m.ents.alive(m.p1) && m.flow == crate::components::Flow::Battle {
+        if m.fighter.get(m.p1).is_some() && m.flow == crate::components::Flow::Battle {
             let p1 = m.p1;
             crate::flow::match_over(m, Some(p1));
         }
@@ -93,6 +94,7 @@ pub static RANGES: &[Range] = &[
     r(2600, 2699, |m, _, c| std::sync::Arc::make_mut(&mut m.knobs).red_threshold = (c - 2600) as f32 / 100.0),
     r(2610, 2612, |m, s, c| sc::burst_burn_test(m, s, c - 2610)),
     r(2700, 2709, |m, _, c| super::portrait_test(m, c - 2700)),
+    r(2800, 2815, crate::practice::debug_scene),
     r(2820, 2822, sc::sp_victim_fs),
     r(2823, 2826, |m, _, c| m.gauges.get_mut(m.p1).expect("P1's gauges").fs = [300.0, 100.0, 10.0, 0.0][(c - 2823) as usize]),
     r(2827, 2828, sc::sp_breakthrough),
@@ -158,17 +160,15 @@ pub static LOOK_RANGES: &[(i64, i64)] = &[
     (88010, 88020),
 ];
 
-/// M5 Task 2's PRACTICE-CANCEL-SCENE (2800-2815), merged after this table: the lead moves it into `RANGES` at the merge and deletes this
-/// list. (Task 2's other PRACTICE commands sit inside sim rows: 2506 in 2505-2506, 2832 in 2829-2833.)
-pub static PENDING_TASK2: &[(i64, i64)] = &[(2800, 2815)];
-/// M5 Task 3's masher (masher.lisp, 81030-81033): the same, at its merge.
+/// M5 Task 3's masher (masher.lisp, 81030-81033), merged after this table: the lead moves it into `RANGES` at its merge and deletes
+/// this list.
 pub static PENDING_TASK3: &[(i64, i64)] = &[(81030, 81033)];
 
 /// port: DEBUG-RANGE-FIND — the narrowest claimed range holding C (the first of equal widths: none, a span is claimed once), over every
 /// row of the registry: `Some(f)` a sim row's handler, `Some(None)` a look or pending row, `None` unclaimed.
 pub fn find(c: i64) -> Option<Option<DebugFn>> {
     let rows = RANGES.iter().map(|x| (x.lo, x.hi, Some(x.f)));
-    let other = LOOK_RANGES.iter().chain(PENDING_TASK2).chain(PENDING_TASK3).map(|&(lo, hi)| (lo, hi, None));
+    let other = LOOK_RANGES.iter().chain(PENDING_TASK3).map(|&(lo, hi)| (lo, hi, None));
     rows.chain(other).filter(|&(lo, hi, _)| lo <= c && c <= hi).min_by_key(|&(lo, hi, _)| hi - lo).map(|x| x.2)
 }
 
@@ -185,7 +185,7 @@ mod tests {
 
     fn all_rows() -> Vec<(i64, i64)> {
         let mut v: Vec<(i64, i64)> = RANGES.iter().map(|x| (x.lo, x.hi)).collect();
-        v.extend(LOOK_RANGES.iter().chain(PENDING_TASK2).chain(PENDING_TASK3));
+        v.extend(LOOK_RANGES.iter().chain(PENDING_TASK3));
         v
     }
 
@@ -231,7 +231,7 @@ mod tests {
         assert_eq!(f(2209), Some(Some(RANGES.iter().find(|x| x.lo == 2209).unwrap().f as usize)));
         assert_eq!(f(2320), Some(Some(RANGES.iter().find(|x| x.lo == 2320).unwrap().f as usize)));
         assert_eq!(f(2392), Some(None), "a look row inside a sim row: the sim does nothing");
-        assert_eq!(f(2805), Some(None), "a pending row");
+        assert_eq!(f(81031), Some(None), "a pending row");
         assert_eq!(f(36008), None);
     }
 }
