@@ -938,3 +938,11 @@ select-ya `draw OK`, `--exact`, 1018 vpad reads equal, `allocs 0 in 490 frames`.
   main checkout's, untracked.)
 - `cargo clippy --workspace --all-targets` (also `--release`; duel-app / -look / -sim / -data on wasm32): 0.
 - `tools/port/replay-gate.sh`: 79 OK; `--live`: 87 OK. `duel-tools cvc --check`: cvc-tag 88, cvc-tag-h 193, cvc-tag-y 224 lines equal.
+
+### 8.6 Round 0 follow-up (the lead's rulings)
+
+- The select-ya fix applied (§8.4): `Search::warm` makes the rollouts' stand-in brain (`spare_brain`) once; `rollout_start` resets it to
+  the real difficulty and delay. select-ya allocates 0 in 490 frames, `yamamoto_select_scenes_match` passes.
+- Debug 2101 / `Match.konpaku_start` (state.rs, flow.rs): accepted by the lead.
+- Gates: `cargo test --release --workspace` 472 passed, 0 failed, 3 ignored; replay-gate `--live` 87 OK, `--wasm --live` 87 OK;
+  cvc-tag 88, cvc-tag-h 193, cvc-tag-y 224 lines equal; clippy 0.

@@ -433,6 +433,8 @@ impl Search {
         if self.scratch.is_none() {
             self.scratch = Some(Slot(Box::new(m.clone())));
         }
+        // (a rollout's stand-in brain for a human seat; rollout_start resets it to the real difficulty and delay first)
+        self.spare_brain.get_or_insert_with(|| Box::new(Brain::new(Difficulty::Normal, 14)));
     }
 
     /// A slot holding M now (from the pool, else a new one).
