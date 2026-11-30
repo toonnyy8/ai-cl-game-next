@@ -106,7 +106,7 @@ again in one update now ends down with its press (it ended up). Test `input::tes
     `devicePixelRatio` itself. The draw key's DPR scenes (touch-fight-dpr at 1024x2216, DPR 2.625) are exact natively, so the game's
     portrait camera and deck are right when the surface is. Whether a real phone's Chrome reports `devicePixelContentBoxSize` in device
     pixels (the spec says it does) is not provable headless. Not fixed here: a fix would size the surface by `clientWidth x
-    devicePixelRatio` against winit's own observer (Bevy's window plumbing), and the headless case may be the emulator's alone.
+    devicePixelRatio` against winit's own observer (Bevy's window plumbing), and the headless case may be the emulator's alone. Checked after: rs-m4b-release shows the same 390 backing store at dpr 3 (the failure predates this task), and the frozen page's own `#canvas` gets `devicePixelContentBoxSize` 390 too under the same emulation (its backing store is 1170x2532 only because SDL sizes it from CSS px x dpr): the emulator reports CSS px for every element, so this is an emulator artifact unless a real phone does the same; the phone check decides.
     **The user's phone check:** on the phone, 6 s after load the console line `page: canvas WxH css CxD dpr R` must show W = C x R
     (e.g. 1080x2340 for 360x780 at 3); visibly, the thumb deck and the HUD at their usual size and the picture sharp, not a third of
     the size or blurred.
