@@ -279,4 +279,4 @@ and the next rollout boxes a new `Brain` (22,528 B + 6,504 B) and grows its `Vec
 **page-log-check rows 17-18**: duel-practice (640x360, 62 s) and duel-practice-fs-phone (`--mobile` 390x844 DPR 1, 55.1 s), Task 1's
 flags (`pages/INDEX.json`), both pages, the combat / hash lines as row 1 and the LOG-MSG lines with PRACTICE's own (`duel practice`,
 `duel setting`, `duel camera`: the `MSGRE` added to `pair`); minimum counts from the key's logs (38 / 21 LOG-MSG lines, 24 / 14 of them
-`duel practice`, 43 / 52 combat, 7 / 2 hash).
+`duel practice`, 43 / 52 combat, 7 / 2 hash; below the cut 6 / 1 hash lines: the last tick's line falls at it).

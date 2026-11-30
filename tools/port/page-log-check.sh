@@ -356,18 +356,18 @@ pair ysp30 "$tmp/duel-yama-sp30.json" 37.5
 row "duel-yama-s5-kikon and duel-yama-sp30: the Shikai's Kikon cinematics and SP on the gauge, equal to the frozen page's" $?
 fi
 
-# 17-18. PRACTICE on the page (see the header); the minimum counts are the frozen run's (the key's logs: build/oracle/pages)
+# 17-18. PRACTICE on the page (see the header); the minimum counts are the frozen run's (the key's logs: build/oracle/pages; the hash counts below the cut: the last tick's line falls at it)
 prx='^duel (->|match seed|probe|practice|setting|camera) '
 if want 17; then
 hscript duel-practice
 MSGRE=$prx pair practice "$tmp/duel-practice.json" 62
-[ $? = 0 ] && [ $d = 0 ] && [ "$nm" -ge 38 ] && [ "$nc" -ge 43 ] && [ "$nh" -ge 7 ] && [ "$(grep -c '^duel practice' "$tmp/practice-frozen.msgs")" -ge 24 ]
+[ $? = 0 ] && [ $d = 0 ] && [ "$nm" -ge 38 ] && [ "$nc" -ge 43 ] && [ "$nh" -ge 6 ] && [ "$(grep -c '^duel practice' "$tmp/practice-frozen.msgs")" -ge 24 ]
 row "duel-practice: MODE's PRACTICE, the pause's rows by keyboard, RESET POSITION, equal to the frozen page's" $?
 fi
 if want 18; then
 hscript duel-practice-fs-phone
 MSGRE=$prx SIZE=390x844 pair pfsphone "$tmp/duel-practice-fs-phone.json" 55.1 --mobile --dpr 1
-[ $? = 0 ] && [ $d = 0 ] && [ "$nm" -ge 21 ] && [ "$nc" -ge 52 ] && [ "$nh" -ge 2 ] && [ "$(grep -c '^duel practice' "$tmp/pfsphone-frozen.msgs")" -ge 14 ]
+[ $? = 0 ] && [ $d = 0 ] && [ "$nm" -ge 21 ] && [ "$nc" -ge 52 ] && [ "$nh" -ge 1 ] && [ "$(grep -c '^duel practice' "$tmp/pfsphone-frozen.msgs")" -ge 14 ]
 row "duel-practice-fs-phone: the handheld PRACTICE's FLASH STEP row, equal to the frozen page's" $?
 fi
 
