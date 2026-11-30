@@ -71,9 +71,10 @@ probes as no-ops until Task 5 draws them.
 
 ### 4.3 What the ports needed outside the table
 
-- `Match` (state.rs): `halt` (R4 a), `probe` (`*probe*`'s start tick), `god`, `ic_parry_window` (74500+k's write to the `:ic-k-parry`
-  move's params: Rust's moves are immutable data, so the override sits on `Match`, read by `ichigo::debug::parry_window` at the two parry
-  readers, `fighter/react.rs` and `ichigo/hooks.rs` PARRY-WATCH). `probe` and `god` are not snapshot roots in the Lisp; Rust clones them
+- `Match` (state.rs): `halt` (R4 a), `probe` (`*probe*`'s start tick), `god`, `window_override` (74500+k's write to the `:ic-k-parry`
+  move's params: Rust's moves are immutable data, so the override sits on `Match` as (move, window), read by the generic
+  `fighter::move_window` at the two parry readers, `fighter/react.rs` and `ichigo/hooks.rs` PARRY-WATCH; a generic module names no kit,
+  `tests/kit.rs`). `probe` and `god` are not snapshot roots in the Lisp; Rust clones them
   with the match, so a rollout cannot leak a probe's end into the live match as the Lisp could (unreachable: the probe's P2 brain is off,
   no CPU job runs; §2 row).
 - `flow.rs`: GOD-UPDATE and PROBE-UPDATE at the end of `sim_core` (SIM-STEP's and SIM-STEP-LEAN's place); DEBUG-KNOBS-LINE after START-MATCH's

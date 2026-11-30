@@ -120,9 +120,9 @@ pub struct Match {
     pub probe: Option<i64>,
     /// debug.lisp `*god*` (debug 2400; not a snapshot root): GOD-UPDATE keeps both Reishi at 400 or more.
     pub god: bool,
-    /// KESSA's parry window written by debug 74500+k (`(setf (getf (mv-params (find-move :ic-k-parry)) :window) …)`: the move's data,
-    /// which no match resets; `ichigo::debug::parry_window` reads it).
-    pub ic_parry_window: Option<(i64, i64)>,
+    /// A move's `:window` param written by a debug command (74500+k: `(setf (getf (mv-params (find-move …)) :window) …)` writes the
+    /// move's data, which no match resets): that move and its window (`fighter::move_window` reads it).
+    pub window_override: Option<(crate::components::MoveId, (i64, i64))>,
     /// The user's rulings on DIVERGENCES §1's Lisp quirks the port plays (default: none, the frozen Lisp's behaviour, which the answer
     /// key and every tool or test checked against it need; the page turns them on: `Rulings::ALL`).
     pub rulings: Rulings,
@@ -256,7 +256,7 @@ match_clone!(
     ents, transform, motion, fighter, gauges, pilot, hazard, ics, hss, yss, p1, p2, rng, time, match_tick, flow, timer, winner, slow_acc, cine,
     cine_placed, log_on, log, skip_cines, cine_hold, turbo, cine_placed_e, cine_serial, frame_n, ft, paused, mode, picks, match_seed, cmds, gate,
     gate_results, gate_busy, gate_seed0, gate_seeds, knobs, data, kits, mirror_rim, pending, kikons, soul_breaks, hz_keep, hz_dead, iccs,
-    pacing_log, unported, halt, probe, god, ic_parry_window, rulings, hs_trace, konpaku_start, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
+    pacing_log, unported, halt, probe, god, window_override, rulings, hs_trace, konpaku_start, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
     view_behind, settings, fq_end, looks, scr, binds, thumb,
 );
 
@@ -331,7 +331,7 @@ impl Match {
             halt: None,
             probe: None,
             god: false,
-            ic_parry_window: None,
+            window_override: None,
             rulings: Rulings::default(),
             hs_trace: false,
             konpaku_start: None,

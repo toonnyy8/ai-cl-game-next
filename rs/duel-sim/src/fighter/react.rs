@@ -161,7 +161,7 @@ pub fn defender_state(m: &mut Match, e: Entity) -> crate::rules::DefState {
                 if hold < m.knobs.stance_in { D::StanceIn } else { D::Stance }
             } else if mvd.flags.iter().any(|x| x == "parry")
                 && phase == Some(Phase::Main)
-                && crate::rules::parry_frame_p(&m.knobs, sf, crate::ichigo::debug::parry_window(m, mvd))
+                && crate::rules::parry_frame_p(&m.knobs, sf, crate::fighter::move_window(m, mvd))
             {
                 D::Parry
             } else {

@@ -46,7 +46,11 @@ pub fn ichigo_debug(m: &mut Match, s: &mut Search, c: i64) {
         2 => set_kit_x(m, Ichigo, Form::Base, None, Some(0.5 + k as f32 / 100.0)),
         3 => set_kit_x(m, Ichigo, Form::Kessa, Some(0.5 + k as f32 / 100.0), None),
         4 => set_kit_x(m, Ichigo, Form::Kessa, None, Some(0.5 + k as f32 / 100.0)),
-        5 => m.ic_parry_window = Some((2, 1 + k)), // ((setf (getf (mv-params (find-move :ic-k-parry)) :window) (list 2 (+ 1 k))))
+        5 => {
+            // ((setf (getf (mv-params (find-move :ic-k-parry)) :window) (list 2 (+ 1 k))))
+            let id = crate::fighter::id_of(m, crate::kit::find_move(m.data, "ic-k-parry").expect("KESSA's parry"));
+            m.window_override = Some((id, (2, 1 + k)));
+        }
         6 => knobs(m).kessa_parry_catch = k as f32,
         7 => knobs(m).clone_life = 10 * k,
         8 => knobs(m).clone_burst_dmg = k,
@@ -78,15 +82,6 @@ pub fn ichigo_debug(m: &mut Match, s: &mut Search, c: i64) {
             50..=88 => knobs(m).ai_ic_parry_p = (k - 50) as f32 / 50.0,
             _ => ichigo_pose(m, s, c, k - 90),
         },
-    }
-}
-
-/// The `:window` of the move MVD (its data's), but for KESSA's parry (`:ic-k-parry`) after debug 74500+k wrote its own (`Match`'s
-/// `ic_parry_window`: the Lisp sets the registry move's params, which no match resets).
-pub fn parry_window(m: &Match, mvd: &duel_data::Move) -> Option<(i64, i64)> {
-    match m.ic_parry_window {
-        Some(w) if mvd.name == "ic-k-parry" => Some(w),
-        _ => mvd.params.window.map(|[a, b]| (a as i64, b as i64)),
     }
 }
 
@@ -338,13 +333,13 @@ mod tests {
         let kit = |m: &Match, f| m.kits.row(Ichigo, f).kit;
         assert_eq!((kit(&m, Form::Base).mult, kit(&m, Form::Base).taken), (0.75, 0.8));
         assert_eq!((kit(&m, Form::Kessa).mult, kit(&m, Form::Kessa).taken), (0.9, 1.0));
-        assert_eq!(m.ic_parry_window, Some((2, 8)));
+        
         let k = &m.knobs;
         assert_eq!((k.kessa_parry_catch, k.clone_life, k.clone_burst_dmg, k.clone_scale, k.ai_ic_parry_p), (3.0, 120, 9, 1.0, 0.5));
         let parry = crate::kit::find_move(m.data, "ic-k-parry").unwrap();
-        assert_eq!(parry_window(&m, parry), Some((2, 8)));
+        assert_eq!(crate::fighter::move_window(&m, parry), Some((2, 8)));
         let j1 = crate::kit::find_move(m.data, "ke-j1").unwrap();
-        assert_eq!(parry_window(&m, j1), j1.params.window.map(|[a, b]| (a as i64, b as i64)));
+        assert_eq!(crate::fighter::move_window(&m, j1), j1.params.window.map(|[a, b]| (a as i64, b as i64)));
     }
 
     /// ICHIGO-SUB-DEBUG's scenes: 86103 KESSA 1.4 m out awakened with DRIVE full; 86111 its flash step 15; 86101 the Shikai 2.2 m out with
