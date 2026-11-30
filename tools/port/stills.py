@@ -3,13 +3,12 @@
 
   python3 tools/port/stills.py [SCENE...] [--rust DIST] [--lisp DIST] [--out DIR] [--reuse-lisp] [--twice] [--jobs N]
 
-SCENE: a scenario of the looks gate (tests/style-gates.py looks_scenarios(), read, never edited); default the twelve of M4a:
+SCENE: a scenario of the looks gate (tests/style-gates.py looks_scenarios(), read, never edited); default the fourteen of M4b (the twelve of M4a, then cvc-yk and cine-yama):
 menus, cvc-ii (alias 2006), cvc-ik (alias 2005), cvc-kh, cvc-hk, cine-ken, cine-ko, cine-ichigo, fx-a, mobile, cine-hisagi and
-sheet-hisagi (M4a-R10, defined here). cvc-yk shows Yamamoto (M4b): skipped unless named. Each is rendered from the frozen dist (--lisp, default
+sheet-hisagi (M4a-R10, defined here), cvc-yk (Yamamoto's fight) and cine-yama (M4b-R10, defined here: his eight cinematics). Each is rendered from the frozen dist (--lisp, default
 $ORACLE/frozen-dist, ORACLE defaulting to build/oracle) and the Rust dist (--rust, default dist/rs-m3a) under `run.mjs --fixed-dt
 16.666667` at the looks gate's size (640x360; mobile 390x844 with its own `--mobile --dpr 1`), from the same script, key and touch
 steps kept on both sides (since M3b Task 10: both pages have the keyboard and the deck; M3a's table was made without the keys). The
-stills that show Hisagi or Yamamoto (M4) are marked so in stills.tsv's note column. The
 Rust page runs with `?stills` (RUN_QUERY): the title boot with the frozen page's title frames (run.mjs's alignment; the default page
 runs no catch-up since Task 9b's fix round 1, M3B_NOTES §9b). Output in build/port/stills/: lisp/ and rust/ (the
 stills and logs), one sheet per still (<scene>-<still>.png: Lisp | Rust | diff x4, the SSIM on top) and stills.tsv (scene, still,
@@ -28,10 +27,9 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 OUT = os.path.join(ROOT, "build/port/stills")
 ALIAS = {"2005": "cvc-ik", "2006": "cvc-ii"}
 DEFAULT = ["menus", "cvc-ii", "cvc-ik", "cvc-kh", "cvc-hk", "cine-ken", "cine-ko", "cine-ichigo", "fx-a", "mobile",
-           "cine-hisagi", "sheet-hisagi"]
-SKIPPED = ["cvc-yk"]          # Yamamoto's fight: M4b (M3b-R1)
-# stills that show Yamamoto (M4b). menus: SELECT's cycle is Ichigo, Hisagi, Yamamoto, Kenpachi.
-M4 = {("menus", "select-2"): "M4 (Yamamoto)"}
+           "cine-hisagi", "sheet-hisagi", "cvc-yk", "cine-yama"]
+SKIPPED = []
+M4 = {}          # (M4a marked the stills that showed Yamamoto; M4b ported him, nothing is left to mark)
 START = 4.0          # the looks gate's LOOKS_START
 
 
@@ -44,6 +42,7 @@ def scenarios():
     finally: os.chdir(cwd)
     sc = m.looks_scenarios()
     sc.update(hisagi_scenarios())
+    sc.update(yama_scenarios())
     return sc
 
 
@@ -61,6 +60,16 @@ def hisagi_scenarios():
         t += 1.5
     sc["sheet-hisagi"] = (s, t + 0.5, ())
     return sc
+
+
+def yama_scenarios():
+    """M4b-R10: one scenario beyond the looks gate, one script for both dists (M4B_NOTES §9): his eight cinematics."""
+    cmd = lambda t, c: {"at": round(t, 3), "eval": f"Module._debug_cmd({c})"}
+    s, t = [], START
+    for c in (87440, 87450, 87451, 87452, 87482, 87483, 87484, 87485):
+        s += [cmd(t, c), {"at": round(t + 1.0, 3), "shot": f"{c}-1s"}, {"at": round(t + 2.0, 3), "shot": f"{c}-2s"}]
+        t += 2.5
+    return {"cine-yama": (s, t + 0.5, ())}
 
 
 def render(dist, name, steps, secs, extra, tag):
