@@ -81,6 +81,9 @@
 ;;;;   E vs-start <C1> <C2> <DIF> <SEED>   (TR-VS-START) a VS CPU match as the menu starts one (flow.lisp: MODE's VS CPU row, then SELECT's
 ;;;;                                   picks and difficulty, then START-MATCH), with the clock's seed (NEW-SEED) fixed to SEED: human C1 vs
 ;;;;                                   a CPU C2 at DIF, no debug command (so *LEARN-DEBUG-OFF* is left as it is), the intro played
+;;;;   E pause <KEY> <DIR>             (M5 Task 1) (PAUSE-DO key dir): a pause row chosen (DIR 1) or an option row moved (DIR -1 / 1), as the
+;;;;                                   pause menu does it (flow.lisp FLOW-SCREENS), without opening the pause: PRACTICE's rows (:P1-AW, :RESET
+;;;;                                   ...) have no debug command (practice-*.lisp scenarios)
 (in-package :duel)
 
 (defun tr-split (s)
@@ -233,6 +236,7 @@ string stream CAP (the hooks drain it). Exits 3 / 4 as run.lisp does."
             ((string= a "cmd") (debug-command (first args)))
             ((string= a "core-start") (let ((e (side 0))) (core-start! e (gethash (second args) (kit-moves (kit-of e))))))
             ((string= a "vs-start") (apply #'tr-vs-start args))
+            ((string= a "pause") (pause-do (first args) (second args)))
             (t (error "trace: unknown event ~s" words))))))
 
 (defun tr-vs-start (c1 c2 dif seed)

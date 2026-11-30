@@ -21,6 +21,15 @@
                                                      (rendered twice in two fresh processes and compared), stills/ (the frozen dist's 83
                                                      looks-gate stills, tests/style-gates.py looks, ~minutes; --no-stills copies an
                                                      earlier render left in build/style/looks/), then the check. --check: only the check
+  python3 tools/port/oracle/gen.py pages [NAME ...] [--jobs N]
+                                                     (M5 Task 1, ruling M5-R5) the frozen page's script logs: every tests/scripts/duel-*.json
+                                                     but the viewers' (tools/port/script-sweep.py SCRIPTS, M5-R6; NAMEs: only those) on
+                                                     the frozen dist (e35032a7), twice, with its own run.mjs flags (SCRIPT_FLAGS), shots
+                                                     stripped; the combat / hash / LOG-MSG streams (script-sweep.py STREAMS) of a script
+                                                     whose two runs agree go to build/oracle/pages/<script>.log (whole, or cut below the
+                                                     last tick both reached when only their ends differ); the others' two logs to
+                                                     pages/unstable/; pages/INDEX.json (merged by name) lists every script, its flags,
+                                                     stable or why not, lines per stream
   python3 tools/port/oracle/gen.py draw [NAME ...] [--check]
                                                      the draw key (M3a Task 1, docs/bevy/M3A_NOTES.md §1): builds build/oracle/draw-img/duel.fas
                                                      (SG_STUBS=tools/port/oracle/stubs-draw.c, whose header is the format), runs each scene of
@@ -74,6 +83,13 @@ RESEARCH_TRIALS = {'ki-ai-kenpachi': 'docs/research/ki-ai/kenpachi/trials.lisp',
 EXCLUDED = {p: 'Rukia is retired (2026-11-12): her kit is not in the image'
             for p in sorted(glob.glob('docs/research/rukia-cpu/*.lisp', root_dir=ROOT))}
 SCENARIOS = 'tools/port/oracle/scenarios'   # the scripted outcome traces (M0_NOTES §4), trial files: scr-<file name>
+# M5 Task 1 (docs/bevy/M5_NOTES.md §1): the masher (masher.lisp, debug 81030 P1 / 81031 P2 / 81032 both) before the pairing gate's seed-1
+# match, as the cvc traces start it; the three on KK, and one Yamamoto pairing: P1 Yamamoto mashing against a thinking Kenpachi
+MASHER = {'masher-p1': (81030, 'k', 'k'), 'masher-p2': (81031, 'k', 'k'), 'masher-both': (81032, 'k', 'k'), 'masher-p1-yk': (81030, 'y', 'k')}
+VS_FILES = ('vs-', 'practice-')   # scenario files the vs driver records under their own name (M5: PRACTICE's, record.lisp REC-RUN-VS)
+LIVE_ONLY = ('practice-',)   # traces whose acceptance replay is live (M5 Task 1: in PRACTICE the dummy's brain is the sim's own state,
+# PRACTICE-STEP's DUMMY-PRESS! writes it and PRACTICE-DUMMY! reads it, so the brainless replay, which removes the brains, stops in
+# STRUCTURE-SET on a NIL brain)
 PICKS = ('cvc-hk-s2', 'cvc-yy-s3', 'trial-sp-costs')   # gen.py sim's replays: a cross pairing, a mirror, a trial file
 JOBS, TIMEOUT = 6, 3600
 
@@ -137,10 +153,13 @@ def jobs():
     files |= {f'trial-{k}': p for k, p in RESEARCH_TRIALS.items()}
     files['trial-sp-costs'] = sp_costs_file()
     scen = sorted(glob.glob(f'{SCENARIOS}/*.lisp', root_dir=ROOT))
-    files |= {f'scr-{os.path.splitext(os.path.basename(p))[0]}': p for p in scen if not os.path.basename(p).startswith('vs-')}
+    files |= {f'scr-{os.path.splitext(os.path.basename(p))[0]}': p for p in scen if not os.path.basename(p).startswith(VS_FILES)}
     out += [{'name': n, 'kind': 'trials', 'file': p, 'start': ['trials', p]} for n, p in files.items()]
     out += [{'name': os.path.splitext(os.path.basename(p))[0], 'kind': 'vs', 'file': p, 'start': ['vs', p]}
-            for p in scen if os.path.basename(p).startswith('vs-')]
+            for p in scen if os.path.basename(p).startswith(VS_FILES)]
+    for n, (c, a, b) in MASHER.items():
+        out.append({'name': n, 'kind': 'cvc', 'pair': [FIGHTERS[a][1], FIGHTERS[b][1]], 'seed': 1, 'masher': c,
+                    'start': ['cmds', c, 30000, 31101, 200000 + 100 * FIGHTERS[a][0] + 10 * FIGHTERS[b][0]]})
     return out
 
 
@@ -194,8 +213,9 @@ def p1_presses(text):
 
 def replay(names, live=False, into=TRACES):
     def one(n):
-        fas = REC_FAS if live and n.startswith('vs-') else FAS
-        r = lisp('tools/port/oracle/replay.lisp', fas, [os.path.join(into, n + '.trace')] + (['live'] if live else []))
+        lv = live or n.startswith(LIVE_ONLY)
+        fas = REC_FAS if lv and n.startswith(VS_FILES) else FAS
+        r = lisp('tools/port/oracle/replay.lisp', fas, [os.path.join(into, n + '.trace')] + (['live'] if lv else []))
         line = next((l for l in r.stdout.splitlines() if l.startswith('replay ')), f'replay: no verdict (exit {r.returncode})')
         return n, r.returncode, line
     bad = []
@@ -425,7 +445,10 @@ def look():
 
 
 DRAW = os.path.join(OUT, 'draw')
-DRAW_FAS = os.path.join(OUT, 'draw-img/duel.fas')
+# (realpath, M5 Task 1: the image is loaded by its argv path, and ECL's TRUENAME of a path through a symlink, a worktree's build/oracle,
+# allocates before the fas loads: the keyword symbols' addresses move and with them *WEAPONS*' EQ order, the startup's mesh ids; the
+# key's scenes were drawn from its own build/oracle, no symlink)
+DRAW_FAS = os.path.realpath(os.path.join(OUT, 'draw-img/duel.fas'))
 DRAW_STUBS = 'tools/port/oracle/stubs-draw.c'
 DRAW_SCENES = os.path.join(ROOT, 'tools/port/oracle/draw-scenes.json')
 # (name, the fixed length of fu / p, else the stride the array's length is a multiple of: render.lisp 309-311, ui.lisp 55, paint.lisp 38,
@@ -836,6 +859,11 @@ def draw(names=()):
              'fixed_inputs': spec['fixed_inputs'] | {'read_from_image': inputs}, 'devices': spec.get('devices', {}),
              'audio_rule': AUDIO_RULE, 'key_map': KEYMAP, 'pad_map': PADMAP, 'press_frames': PRESS, 'tap_frames': TAP,
              'commands': spec['commands'], 'scenes': [new[s['name']] for s in spec['scenes'] if s['name'] in new]}
+    if names and os.path.exists(ipath):   # (M5 Task 1: a partial run adds its scenes and leaves the key's header as it was; each new scene says when)
+        old = json.load(open(ipath))
+        index |= {k: old[k] for k in ('generated', 'commit', 'lisp_freeze', 'sources_equal_tag') if k in old}
+        for j in done:
+            index['scenes'][[x['name'] for x in index['scenes']].index(j['name'])]['recorded'] = f'{datetime.date.today()} at {head}'
     index['total_bytes'] = (sum(s.get('bytes', 0) + s.get('au', {}).get('bytes', 0) + s.get('vpad', {}).get('bytes', 0)
                                 for s in index['scenes']) + os.path.getsize(mpath))
     with open(ipath, 'w') as f:
@@ -843,6 +871,91 @@ def draw(names=()):
     print(f'[oracle] draw: {len(done)} scenes, {sum(j.get("n_frames", 0) for j in done)} frames, {index["total_bytes"] / 1e6:.0f} MB '
           f'in the key, {(datetime.datetime.now() - t0).total_seconds():.0f} s; errors: {errors or "none"}', flush=True)
     sys.exit(0 if not errors and draw_check() else 1)
+
+
+PAGES = os.path.join(OUT, 'pages')
+
+
+def pages(names=(), jobs=6):
+    """The frozen page's script logs (the docstring's `pages`; tools/port/script-sweep.py has the shared parts)."""
+    import threading, time
+    spec = importlib.util.spec_from_file_location('script_sweep', os.path.join(ROOT, 'tools/port/script-sweep.py'))
+    ss = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ss)
+    wasm = hashlib.sha256(open(os.path.join(FROZEN_DIST, 'index.wasm'), 'rb').read()).hexdigest()
+    if not wasm.startswith('e35032a7'):
+        sys.exit(f'[oracle] {FROZEN_DIST}/index.wasm is {wasm[:8]}, not the frozen build e35032a7')
+    every = ss.scripts()
+    todo = list(names) or every
+    if set(todo) - set(every):
+        sys.exit(f'[oracle] not a game script: {sorted(set(todo) - set(every))}')
+    runs, unst = os.path.join(PAGES, '.runs'), os.path.join(PAGES, 'unstable')
+    os.makedirs(runs, exist_ok=True)
+    os.makedirs(unst, exist_ok=True)
+    ipath = os.path.join(PAGES, 'INDEX.json')
+    head = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    index = json.load(open(ipath)) if os.path.exists(ipath) else {'scripts': []}
+    index |= {'about': 'M5-R5: the frozen page\'s script logs (tools/port/oracle/gen.py pages; tools/port/script-sweep.py compares the Rust '
+                       'page with them). <script>.log: the frozen console\'s combat / trace lines, HASH-LOG lines and LOG-MSG / debug cmd '
+                       'lines (script-sweep.py STREAMS), in console order, shots stripped',
+              'frozen_dist_wasm_sha256': wasm, 'run_mjs_sha1': hashlib.sha1(open(os.path.join(ROOT, 'tools/run.mjs'), 'rb').read()).hexdigest(),
+              'streams': {'combat': ss.TICK.pattern, 'hash': ss.HASH.pattern, 'msg': ss.MSG.pattern + ' (but hash / trace)'}}
+    done, lock, rcs = {}, threading.Lock(), {}
+
+    def judge(n):
+        fl = ss.script_flags(n)
+        logs = [os.path.join(runs, f'{n}.run{k}.log') for k in (1, 2)]
+        t1, t2 = (open(p, errors='replace').read() for p in logs)
+        (r1, w1), (r2, w2) = rcs[(n, 1)], rcs[(n, 2)]
+        e = {'name': n, 'flags': fl, 'run_mjs_args': ss.flag_args(fl), 'exits': [r1, r2], 'wall_s': [w1, w2],
+             'recorded': f'{datetime.date.today()} at {head}'}
+        k1, k2 = ss.key_text(t1), ss.key_text(t2)
+        c = None
+        if k1 != k2:
+            c = min(ss.last_tick(t1), ss.last_tick(t2))
+            k1, k2 = ss.key_text(t1, c), ss.key_text(t2, c)
+        if r1 or r2:
+            e |= {'stable': False, 'reason': f'the frozen run exits {r1} / {r2} (124: timeout; 1: run.mjs: a JS / WebGPU error, a 404, the heap)'}
+        elif k1 != k2:
+            diff, _ = ss.compare(k1, t2, rust=False)
+            e |= {'stable': False, 'reason': 'the two frozen runs differ: ' + '; '.join(f'{s} {d}' for s, d in diff.items() if d)}
+        else:
+            with open(os.path.join(PAGES, n + '.log'), 'w') as f:
+                f.write(k1)
+            cs, hs, ms = ss.streams(k1)
+            e |= {'stable': True, 'cut_below_tick': c, 'last_tick': ss.last_tick(k1), 'lines': {'combat': len(cs), 'hash': len(hs), 'msg': len(ms)},
+                  'sha1': hashlib.sha1(k1.encode()).hexdigest(), 'bytes': len(k1.encode())}
+        for k, p in enumerate(logs, 1):
+            if e['stable']:
+                os.remove(p)
+            else:
+                os.replace(p, os.path.join(unst, f'{n}.run{k}.log'))
+        with lock:
+            index['scripts'] = [x for x in index['scripts'] if x['name'] != n] + [e]
+            index['scripts'].sort(key=lambda x: x['name'])
+            with open(ipath, 'w') as f:
+                json.dump(index, f, indent=1)
+        print(f"{n}: {'stable' if e['stable'] else 'UNSTABLE'} " + (json.dumps(e.get('lines')) if e['stable'] else e['reason'][:300])
+              + f" (exits {r1} / {r2}, {w1:.0f} / {w2:.0f} s)", flush=True)
+
+    def one(task):
+        n, k = task
+        t0 = time.time()
+        rc = ss.run(FROZEN_DIST, n, os.path.join(runs, f'{n}.run{k}.log'))
+        with lock:
+            rcs[task] = (rc, round(time.time() - t0, 1))
+            both = (n, 3 - k) in rcs
+        if both:
+            judge(n)
+
+    tasks = sorted([(n, k) for n in todo for k in (1, 2)], key=lambda t: -float(ss.script_flags(t[0])['secs']))
+    with cf.ThreadPoolExecutor(jobs) as ex:
+        list(ex.map(one, tasks))
+    for p in glob.glob(os.path.join(runs, '*.script.json')):
+        os.remove(p)
+    st = [x for x in index['scripts'] if x['name'] in todo]
+    print(f"[oracle] pages: {len(st)} scripts, {sum(x['stable'] for x in st)} stable, {sum(not x['stable'] for x in st)} unstable "
+          f"({os.path.relpath(ipath, ROOT)})", flush=True)
 
 
 def main():
@@ -855,6 +968,11 @@ def main():
         if '--check' in sys.argv:
             sys.exit(0 if look_check() else 1)
         look()
+    if cmd == 'pages':
+        a = sys.argv[2:]
+        jobs = int(a[a.index('--jobs') + 1]) if '--jobs' in a else 6
+        pages([x for i, x in enumerate(a) if not x.startswith('--') and (i == 0 or a[i - 1] != '--jobs')], jobs)
+        sys.exit(0)
     if cmd == 'sim':
         sim(sys.argv[2:])
     elif cmd == 'replay':

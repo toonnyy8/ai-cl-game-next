@@ -3754,5 +3754,189 @@
   "file": "docs/bevy/cvc-tag-y.txt (a copy of build/oracle/cvc-tag-y.txt)",
   "sha1": "d85c202b5654f3b30fe8aa6175026ade1fc940ea",
   "lines": 224
+ },
+ "m5_t1_note": "M5 Task 1 (docs/bevy/M5_NOTES.md §1): 12 new traces (the six practice-cancel pairs, practice-ko, practice-rollout: record.lisp's vs driver with timeline entries, accepted on the live replay; masher-p1 / -p2 / -both on KK and masher-p1-yk: cmds traces), 3 new draw scenes (practice-phone, practice-pause, practice-hud) and the frozen page's script logs (build/oracle/pages/, M5-R5), each pinned by sha256 under m5_t1; every file pinned before is unchanged (INDEX.json, draw/INDEX.json gained entries only)",
+ "m5_t1": {
+  "traces": {
+   "practice-kk": {
+    "kind": "vs",
+    "steps": 3151,
+    "last_tick": 372,
+    "sha1": "5e5a4f7453e8493635fb7ec37dcf261948bfca5e",
+    "sha256": "e9ac6b9541be149d705a37a21ea7e040beb934dccf9460480295dd89394d7de9",
+    "start": [
+     "vs",
+     "tools/port/oracle/scenarios/practice-kk.lisp"
+    ],
+    "replay": "live"
+   },
+   "practice-ki": {
+    "kind": "vs",
+    "steps": 1779,
+    "last_tick": 336,
+    "sha1": "6381da67eca85d86f3e00c8fd992eed96ffc4569",
+    "sha256": "832d3c0db832bab4c7e000ab30d929e4d05ef7051d5a2d0fd968f13a51794b6d",
+    "start": [
+     "vs",
+     "tools/port/oracle/scenarios/practice-ki.lisp"
+    ],
+    "replay": "live"
+   },
+   "practice-ik": {
+    "kind": "vs",
+    "steps": 2651,
+    "last_tick": 436,
+    "sha1": "1fee144aae9d3a571b43ecebeb0647b4193f39ba",
+    "sha256": "ac2efd34a336656d69593b5809870fb5906977eb9c63705b37d6a8ede37a275b",
+    "start": [
+     "vs",
+     "tools/port/oracle/scenarios/practice-ik.lisp"
+    ],
+    "replay": "live"
+   },
+   "practice-ih": {
+    "kind": "vs",
+    "steps": 1995,
+    "last_tick": 216,
+    "sha1": "b386bafe745715fd4370eb11e9db88e966ff8e31",
+    "sha256": "3fd84c5ffbc40e46dccf487c7de972817a2a79babba220bf607e7cf458318871",
+    "start": [
+     "vs",
+     "tools/port/oracle/scenarios/practice-ih.lisp"
+    ],
+    "replay": "live"
+   },
+   "practice-hk": {
+    "kind": "vs",
+    "steps": 2115,
+    "last_tick": 336,
+    "sha1": "448851a5e5ede32f7aee75fd1d5a46bfc98405f4",
+    "sha256": "b6c50c314b73b26cf95e6d41b8a5079ba4f54bf9692e4a17e404a7c45a29c3ea",
+    "start": [
+     "vs",
+     "tools/port/oracle/scenarios/practice-hk.lisp"
+    ],
+    "replay": "live"
+   },
+   "practice-hi": {
+    "kind": "vs",
+    "steps": 2251,
+    "last_tick": 808,
+    "sha1": "bdd2528fa1f13d38f038bb8f8ab2cc557d0f5fb5",
+    "sha256": "26e3bf2b28369d63a79d0588991eee35d3651687eeaeda548eb92cbed01a92a5",
+    "start": [
+     "vs",
+     "tools/port/oracle/scenarios/practice-hi.lisp"
+    ],
+    "replay": "live"
+   },
+   "practice-ko": {
+    "kind": "vs",
+    "steps": 482,
+    "last_tick": 155,
+    "sha1": "fc8a719f182c99dd6d8946105f2d193f5a34a7bc",
+    "sha256": "4d77e437b3f9cae883adf600dceabec8c058d9fbe50f4083bea192cfa2ac3fe8",
+    "start": [
+     "vs",
+     "tools/port/oracle/scenarios/practice-ko.lisp"
+    ],
+    "replay": "live"
+   },
+   "practice-rollout": {
+    "kind": "vs",
+    "steps": 1301,
+    "last_tick": 1301,
+    "sha1": "fdded813d632dae546e006164b21cd9f2add9088",
+    "sha256": "bc3901a66b3bd008bac50e1e1ede5976d89258b3245db32737e029606409ec59",
+    "start": [
+     "vs",
+     "tools/port/oracle/scenarios/practice-rollout.lisp"
+    ],
+    "replay": "live"
+   },
+   "masher-p1": {
+    "kind": "cvc",
+    "steps": 13510,
+    "last_tick": 13210,
+    "sha1": "876cb763f16d609a1a77c2b10730f2bf35e75506",
+    "sha256": "a3041dbd90825e95785c26b7bf35a03b0f8441d6b398d4c7c5abc822e70117cb",
+    "start": [
+     "cmds",
+     81030,
+     30000,
+     31101,
+     200110
+    ],
+    "replay": "brainless"
+   },
+   "masher-p2": {
+    "kind": "cvc",
+    "steps": 17795,
+    "last_tick": 17495,
+    "sha1": "f532dc4e76432980e6312f1c81def99154ca5c97",
+    "sha256": "538f680815890dadd0897648024f944b5be0c46af69d28726926b9ece87c9a73",
+    "start": [
+     "cmds",
+     81031,
+     30000,
+     31101,
+     200110
+    ],
+    "replay": "brainless"
+   },
+   "masher-both": {
+    "kind": "cvc",
+    "steps": 17070,
+    "last_tick": 16770,
+    "sha1": "0ee56951b06d82cea7709a88883167ada83168f9",
+    "sha256": "95f4b043a844fbc44f8a93a40febafc3a5753dbc0508945e28bab358f036f2b1",
+    "start": [
+     "cmds",
+     81032,
+     30000,
+     31101,
+     200110
+    ],
+    "replay": "brainless"
+   },
+   "masher-p1-yk": {
+    "kind": "cvc",
+    "steps": 17581,
+    "last_tick": 17281,
+    "sha1": "eb2ca895ced26a6a628e65b70cb4b48bf8fb3041",
+    "sha256": "ff135a03c92cc512539455873433773adfc958418a97d7cc104d41896ca2ad0d",
+    "start": [
+     "cmds",
+     81030,
+     30000,
+     31101,
+     200010
+    ],
+    "replay": "brainless"
+   }
+  },
+  "draw": {
+   "practice-phone": {
+    "frames": 13,
+    "sha1": "3f3d04cb955233059793cb0c4ae6dec6842bf165",
+    "sha256": "2af084e9f015fda4bf73967ed493b54ebc0ed638aa591b8ba66f2074a70e839a",
+    "au_sha256": "b6ab7dadf7c624a28bb4316d7e74a13c418dbb09d2b412dabf090d6c7b7cc8d8",
+    "vpad_sha256": "97881ba5d3fb6a310c40dd48d6a1a35db566719b9e3565134e0a7cc7a1c333a3"
+   },
+   "practice-pause": {
+    "frames": 28,
+    "sha1": "e99ae71f16a08e236990309b7c90f7a17b75f30a",
+    "sha256": "befa2e66e55653c2b06b582a504bf8c83aab00efc24838ed3b00d3f064c01519",
+    "au_sha256": "42598a2cc905c532337ab4c496812ebba775fe2d4307d2bb775fcdedc7c526f7",
+    "vpad_sha256": "1fe877ad74c730b73feb39248f69c0296131a9c4ad5851f73cb3602ce2779e03"
+   },
+   "practice-hud": {
+    "frames": 21,
+    "sha1": "0d4da514550db2882d3ea1583902a45e0f9efcab",
+    "sha256": "74ea46aad9494b8c3875cc7560b63d2557a966dc196448d881813c7600451331",
+    "au_sha256": "b6e0d002286256882a806e2c705c6fb4bc49ebef565a26b8fc2816df3a722ff3",
+    "vpad_sha256": "ff57d6a2766547bf6d09c1b18ff42b725f13a19f9e68ea18d52acdb84d6d01be"
+   }
+  }
  }
 }
