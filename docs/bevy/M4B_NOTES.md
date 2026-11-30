@@ -910,18 +910,18 @@ cine-ya-tenchi at 75), probe-ya stopped `draw UNPORTED … debug 87448`.
 | hold-ya-87650 / -87930 | 37 / 65 | equal, largest error 0 |
 | probe-ya | 13 | equal on every array (the RNG state each frame included), its three log lines equal to the key's |
 | battle-2028 / -2047 / -2003 / -2011 (whole) | 901 / 1034 / 880 / 918 | equal, largest error 0, 71 / 88 / 85 / 64 plays |
-| battle-2001 / -2025 (whole) | 915 / 833 | equal under the tolerance: fxa 1.94e-7 / 1.64e-7 from frame 17873 / 23186, **Ichigo's KESSA C** (VFX-IC-C-CUT's long-float `pi`, the same vertex row as cine-ic-kessa-getsuga's: IC-K-J1 at key tick 15996 / the C at 21658), not a Yamamoto look |
-| battle-2016 (whole) | 782 | equal under the tolerance: fu 3.24e-6, ft 1.37e-7 from frame 9072 (below) |
+| battle-2001 / -2025 (whole) | 915 / 833 | equal under the tolerance (**accepted by the lead, fix round 1**): fxa 1.94e-7 / 1.64e-7 from frame 17873 / 23186, **Ichigo's KESSA C** (VFX-IC-C-CUT's long-float `pi`, the same vertex row as cine-ic-kessa-getsuga's: IC-K-J1 at key tick 15996 / the C at 21658), not a Yamamoto look |
+| battle-2016 (whole) | 782 | first run: equal under the tolerance, fu 3.24e-6, ft 1.37e-7 from frame 9072 (below); **fix round 1: equal, largest error 0** (§7.6) |
 
 Every run: 0 allocations a frame (steps and `draw_frame`). Test `yamamoto_cines_match` (duel-tools tests/draw.rs) holds the twelve.
 
-**battle-2016's drift is not in these looks** (for the lead): frame 9072 is HS-AWAKEN-CINE's frame 0 (Hisagi awakening on a Bankai
+**battle-2016's drift was not in these looks** (fixed in fix round 1, §7.6): frame 9072 is HS-AWAKEN-CINE's frame 0 (Hisagi awakening on a Bankai
 Yamamoto, key tick 8094). The camera's view-proj differs by one ULP in its translation only (fu[12], [14], [15]), and the camera-facing
 ribbons drawn after it (YAMA-DRAW's East smoke: ft) follow; the difference then rides the camera's smoothing to 3.24e-6. Cause, measured:
 Hisagi stands at the arena's edge, and **a sim form later in the same step nudges his place by one ULP after START-CINE** ([13.923922
 4.522614] at START-CINE, [13.923921 4.5226135] when the queued frame-0 AT forms run, R9's `LookEvent::CineAt`); the Lisp runs the AT-0
 forms inside START-CINE and reads the earlier place (HS-AWAKEN's SHOT-ON, %KEEP-SUBJECT). The fix belongs to the shared frame-0 queue
-(the event could carry the actors' places at START-CINE), not to Task 7's lane; nothing changed here. Verified by an uncommitted
+(the event carries the actors' places at START-CINE). Verified by an uncommitted
 experiment: `CineAt` carrying a's and v's pos / yaw from START-CINE and the frame-0 AT forms run on a match with those places makes
 battle-2016 equal whole, every array `--exact` (the patch, which clones the match per cinematic start and so is not the shipping form:
 `.superpowers/sdd/2026-11-30-m4b-yamamoto/task-7-cineat-experiment.patch`).
@@ -946,6 +946,24 @@ battle-2016 equal whole, every array `--exact` (the patch, which clones the matc
   (one arm), `duel-tools/tests/draw.rs` (one test). `kits.rs`: his two cinematic arms and the two `ya_cine` fields.
 - Merged `bevy-m4b` (Task 6's fix round, 80231e0e) mid-task: no conflict; his looks use Task 6's `draw::yama::Knobs` where they read
   knobs (the garb's height); the cinematics' numbers are yama-cine.lisp's literals.
+
+### 7.6 Fix round 1 (the lead's rulings)
+
+- **battle-2016, fixed** (0349fcc5): `LookEvent::CineAt` carries the two actors' places (x y z yaw, `[[f32; 4]; 2]`) as START-CINE left
+  them; duel-look's `Scene::calls_pass` (the immediate-call pass of `apply_calls` and `LookSink::step`) swaps them into the two transforms
+  for the frame-0 `cine_at` call and swaps the step's places back after it, bit for bit. The frame-0 look forms read the actors only
+  through `pos_of` / `yaw_of` (and `hazards::body_of`'s height, unchanged by a step) plus the models (look state), so the place and the
+  yaw are all that is carried. No copy of the match, no allocation (battle-2016: 0 allocations in 12398 frames, steps and `draw_frame`).
+  The cause, as commented there: the Lisp runs the AT forms inside START-CINE, before the step's later sim forms (Hisagi clamped at the
+  arena's edge moved a float after it). `LookSink`'s contract now names this one write.
+- **battle-2001 / -2025 accepted within the tolerance** (the lead): Ichigo's KESSA C (VFX-IC-C-CUT's long-float `pi`), as
+  cine-ic-kessa-getsuga; fxa at most 1.94e-7 / 1.64e-7.
+- **Review Minor 1**: `yamamoto_battles_match` (duel-tools tests/draw.rs): battle-2028, -2047, -2003, -2011, -2016 whole, every array
+  `--exact`, 0 allocations.
+- Merged `bevy-m4b` (Task 8, 4e70211d) first: M4B_NOTES' two appended sections kept (§7, §8).
+- Gates (0349fcc5): `cargo test --release --workspace --no-fail-fast` 474 passed, 0 failed, 3 ignored; clippy 0 (native, `--release`,
+  the four crates on wasm32); `replay-gate.sh` 79 OK, `--live` 87 OK; cvc 88 / 193 / 224 lines equal; the 130-scene draw sweep `--exact`
+  127 exact (all but battle-2001, -2025 and cine-ic-kessa-getsuga); `page-smoke.sh dist/rs-m4b-t7` 15/15, `wasm memory 113.1 MB`.
 
 ## 8. Yamamoto on SELECT and on the page (Task 8)
 
