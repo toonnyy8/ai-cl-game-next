@@ -96,7 +96,7 @@ pub fn force_special(m: &mut Match, s: &mut Search, k: i64) {
             m.fighter.get_mut(p2).expect("P2").sf = 9;
             crate::fighter::start_hoho(m, p1);
         }
-        8 | 9 | 10 => {
+        8..=10 => {
             ken(m, s, Some([4.0, 5.0, 5.0][(k - 8) as usize]));
             let p1 = m.p1;
             force_cmd(m, p1, ["sig", "sp1", "sp2"][(k - 8) as usize]);

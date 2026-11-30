@@ -265,6 +265,11 @@ fn preview_scene(m: &mut Match, s: &mut Search, name: IcCine) {
     crate::cine::start_cine(m, CineName::Ichigo(name), p1, p2, None);
 }
 
+/// `Match.knobs` for a debug command's write (this match's own copy once written).
+fn knobs(m: &mut Match) -> &mut crate::knobs::Knobs {
+    std::sync::Arc::make_mut(&mut m.knobs)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -365,9 +370,4 @@ mod tests {
         }
         assert_eq!((m.unported, m.halt), (None, None));
     }
-}
-
-/// `Match.knobs` for a debug command's write (this match's own copy once written).
-fn knobs(m: &mut Match) -> &mut crate::knobs::Knobs {
-    std::sync::Arc::make_mut(&mut m.knobs)
 }
