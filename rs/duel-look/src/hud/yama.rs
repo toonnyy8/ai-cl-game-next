@@ -54,7 +54,7 @@ mod tests {
 
     /// tests/duel-rules/yamamoto.lisp 535-540: YAMA-BK-TAG on his fighter: NIL without YSS and with no marks, MARK 13 after 東 and 南,
     /// MARK 123 after 西 (YAMA-MARK!'s bits: duel_sim::yama::state::mark_add); the same constant string each read; and through the look
-    /// table, the Bankai kit's :hud-tag is this function (no unported bit).
+    /// table, the Bankai kit's :hud-tag is this function.
     #[test]
     fn yamamoto_lisp_bk_tag_on_yss() {
         let d: &'static Data = Box::leak(Box::new(Data::embedded()));
@@ -80,7 +80,7 @@ mod tests {
         use duel_sim::components::{Character, Form, KitId};
         let t = crate::kits::LookTable::new(d);
         let lh = t.get(KitId { character: Character::Yamamoto, form: Form::Bankai });
-        assert!(!lh.unported(crate::kits::Key::HudTag) && lh.hud_tag.is_some_and(|h| h(&m, a) == "MARK 123"), "the Bankai's :hud-tag");
+        assert!(lh.hud_tag.is_some_and(|h| h(&m, a) == "MARK 123"), "the Bankai's :hud-tag");
     }
 
     /// tests/duel-rules/yamamoto.lisp 603-610: the Lisp HUD's side of his marks: the Bankai's seals 東 西 南 (the first named), the

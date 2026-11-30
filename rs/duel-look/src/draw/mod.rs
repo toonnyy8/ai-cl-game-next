@@ -100,7 +100,7 @@ impl Scene<'_> {
     }
 
     /// port: camera.lisp DUEL-CAMERA (A = P1, B = P2 as PR gives them): a cinematic's shot (`Scene::cine_camera`, the caller's), the portrait camera (a tall
-    /// window, whatever the mode) or the landscape ones. A path not ported yet sets `unported` (the page shows it) and leaves the camera where it was.
+    /// window, whatever the mode) or the landscape ones.
     pub(crate) fn duel_camera(&mut self, pr: &Pair, rdt: f32, snap: bool) {
         let aspect = self.aspect();
         let d = &mut self.draw;
@@ -190,9 +190,6 @@ pub fn draw_frame(sc: &mut Scene, m: &mut Match, rdt: f32, out: &mut FrameOut) {
         let i = sc.inputs;
         sc.hud.frame(i.width, i.height, i.density, i.safe_top, i.safe_bottom, &sc.page);
         sc.hud.draw(out);
-        if let Some(u) = sc.hud.unported.take() {
-            sc.unported.get_or_insert(u);
-        }
         if let Some(g) = sc.hud.canvas_grade(m.cine.is_some()) {
             sc.draw.post.grade_desat = g; // (draw.lisp zeroed it this frame: not a cinematic)
         }
@@ -244,9 +241,7 @@ fn draw_scene(sc: &mut Scene, m: &mut Match, rdt: f32, cdt: f32, out: &mut Frame
     duel_sim::cine::cine_draw(m, &mut crate::cine::CineDraw { sc: &mut *sc, out: &mut *out, dt: cdt }); // (CINE-DRAW, its looks inline: R9)
     let d = &mut sc.draw;
     let mut c = Ctx { out: &mut *out, cam: &d.camera, cos: &mut sc.cos, fx: &mut sc.fx, clock: d.post.fx_clock };
-    if let Some(u) = fx::stamps::stamps_draw(&mut c, rdt) {
-        sc.unported.get_or_insert(u);
-    }
+    fx::stamps::stamps_draw(&mut c, rdt);
     // (*impact-next*: only the retired NOME ladder's :rung queues one)
     if c.fx.stamps.burst_flag > 0.0 {
         // a Burst ring fired: its beat (a negative frame, the white back-rim)

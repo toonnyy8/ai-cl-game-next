@@ -169,7 +169,8 @@ fn flecks(c: &mut Em, n: usize, x: f32, y: f32, z: f32, h: f32, rad: f32, hy: [f
 }
 
 /// port: vfx.lisp VFX-AURA — the body aura KIND at the feet (x y z) of a fighter HEIGHT tall, presence K; DT the frame's effect
-/// seconds. KIND is a VFX-AURA keyword's name (lower case) or a kit's :aura function name. Returns the look not ported, if any.
+/// seconds. KIND is a VFX-AURA keyword's name (lower case) or a kit's :aura function name. Returns an unknown kind's text (a data
+/// guard: the Lisp would error), if any.
 #[allow(clippy::too_many_arguments, clippy::approx_constant)]
 pub fn vfx_aura(c: &mut Ctx, x: f32, y: f32, z: f32, height: f32, kind: &str, dt: f32, k: f32) -> Option<&'static str> {
     let h = height;
@@ -364,7 +365,7 @@ pub fn trail_decay(tr: &mut Trail) {
 /// port: vfx.lisp VFX-SMEAR — the comet crescent through the blade's 0.7 points of the last drawing's samples (FX-SMEAR-CAPTURE! into
 /// SM: x0 y0 z0 x1 y1 z1 bx by bz, half-width, drawing, presence). LOOK 0 FIRE, 1 REIATSU, 2 the charcoal wash, 3 the wash with an
 /// EMBER hairline (Yamamoto's Bankai), 4 a thin FIRE wash with an orange hairline (his Shikai), 5 that wash full width with tongues (爆炎).
-pub fn vfx_smear(c: &mut Ctx, tr: &Trail, sm: &mut [f32; 12], look: i32) -> Option<&'static str> {
+pub fn vfx_smear(c: &mut Ctx, tr: &Trail, sm: &mut [f32; 12], look: i32) {
     let n = duel_sim::cl::floor_f32(tr[6 * TRAIL_N]) as usize;
     let dr = drawing_no(c.clock, 12.0);
     if sm[10] != dr {
@@ -410,5 +411,4 @@ pub fn vfx_smear(c: &mut Ctx, tr: &Trail, sm: &mut [f32; 12], look: i32) -> Opti
             }
         }
     }
-    None
 }

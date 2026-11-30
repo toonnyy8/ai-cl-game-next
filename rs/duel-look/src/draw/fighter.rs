@@ -11,7 +11,7 @@ use crate::anim::Pose;
 use crate::fx::shapes::{drawing_no, fx_shard, hash01, sage, PAL_BLACK_SMOKE, PAL_HIT};
 use crate::fx::vfx::{trail_decay, trail_push, vfx_aura, vfx_breaker_ring, vfx_smear};
 use crate::fx::{Aura, Ctx};
-use crate::kits::{DrawIn, Key, KitKnobs, KitState, LookTable};
+use crate::kits::{DrawIn, KitKnobs, KitState, LookTable};
 use crate::mesh::{BodyIds, Ids, WeaponPartId};
 use crate::rig::{body_weapon_point, joint_index, joint_point, pose_fk, Mat4, Proportions, NJ};
 use crate::scene::{push_sound, Face, Model, Rim, Scene, SoundReq};
@@ -748,14 +748,13 @@ pub(crate) fn model_and_joints<'a, 'd>(models: &'a mut [crate::scene::Model<'d>]
 }
 
 /// port: draw.lisp DRAW-FIGHTER — pose and queue fighter E: body, weapon (or the planted one), the hooks, the blade's trail, the
-/// auras. RDT = this frame's effect seconds. Returns the first look not ported (a hook or aura not ported).
+/// auras. RDT = this frame's effect seconds. Returns the auras' first unknown kind (`vfx_aura`'s data guard), if any.
 pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f32, out: &mut FrameOut) -> Option<&'static str> {
     let Scene { data, models, cos, fx, draw, fl, sounds, hums, cine, inputs, cine_time_scale: cine_ts, .. } = sc;
     let data: &Data = data;
     let f = m.fighter.get(e)?;
     let kit = duel_sim::fighter::kit_of(m, e);
     let mi = models.iter().position(|md| md.e == e)?;
-    let mut un: Option<&'static str> = None;
     let (p, yaw) = sides.at(m, e);
     let mv = duel_sim::fighter::current_move(f).map(|id| duel_sim::fighter::mv(m, id));
     let look = mv.filter(|mv| mv.kind == "kikon" || f.phase == Some(Phase::Follow)).and_then(|mv| mv.params.look.as_deref());
@@ -764,10 +763,6 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
     // port: draw.lisp PLANTED-AT
     let planted: Option<(f32, f32)> = match lh.planted {
         Some(h) => h(m, &fl.kn.kits, e, f, mv),
-        None if lh.unported(Key::Planted) => {
-            un = un.or(Some("a kit's :planted hook (Yamamoto's Bankai: M4)"));
-            None
-        }
         None => mv.filter(|mv| mv.planted && f.phase == Some(Phase::Main)).map(|_| (0.7, 0.0)),
     };
     let dsc = if cine.draw_scale_e == Some(e) { cine.draw_scale } else { 1.0 };
@@ -790,10 +785,8 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
         let pr = &props.iter().find(|q| q.0 == body_name).expect("a ported body's proportions").1;
         pose_fk(&pose, pr, x, y, z, yaw, if dsc == 1.0 { b.scale } else { dsc * b.scale }, b.hunch, &mut md.joints);
     }
-    match lh.pose {
-        Some(h) => h(m, e, sides, &mut models[mi], kits, kn, [x, y, z, yaw], draw.post.fx_clock, rdt),
-        None if lh.unported(Key::Pose) => un = un.or(Some("a kit's :pose hook (M4)")),
-        None => {}
+    if let Some(h) = lh.pose {
+        h(m, e, sides, &mut models[mi], kits, kn, [x, y, z, yaw], draw.post.fx_clock, rdt);
     }
     {
         let md = &mut models[mi];
@@ -836,28 +829,14 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
         // port: draw.lisp VICTIM-LOOK — the opponent kit's :victim-look hook (Yamamoto's Bankai only): a tint and a flash
         let o = if e == m.p1 { m.p2 } else { m.p1 };
         let (vt, vf) = if m.ents.alive(o) && m.fighter.get(o).is_some() {
-            let lo = looks.of(m, o);
-            match lo.victim_look {
+            match looks.of(m, o).victim_look {
                 Some(h) => h(m, kits, &kn.kits, o, e),
-                None => {
-                    if lo.unported(Key::VictimLook) {
-                        un = un.or(Some("an opponent kit's :victim-look hook (Yamamoto's Bankai: M4)"));
-                    }
-                    (None, None)
-                }
+                None => (None, None),
             }
         } else {
             (None, None)
         };
-        let alpha = match lh.body_alpha {
-            Some(h) => h(m, e),
-            None => {
-                if lh.unported(Key::BodyAlpha) {
-                    un = un.or(Some("a kit's :body-alpha hook (M4)"));
-                }
-                1.0
-            }
-        };
+        let alpha = lh.body_alpha.map_or(1.0, |h| h(m, e));
         let face = face_of(m, kn, e, f, kit, &models[mi], mv);
         let face = face_accent(&mut c, m, &mut models[mi], &ji, face);
         let md = &models[mi];
@@ -896,25 +875,21 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
         }
     }
     let shake = (&mut draw.cam.shake, draw.knobs.shake_mult);
-    match lh.draw {
-        Some(h) => {
-            let (md, ojm) = model_and_joints(models, mi, f.opp);
-            let di = &mut DrawIn {
-                md,
-                ojm,
-                ks: kits,
-                kn,
-                ids,
-                toon_y: *toon_y,
-                cine_ts: *cine_ts,
-                aura_off: cine.aura_off,
-                grade_cut: &mut draw.post.grade_cut,
-                win: [inputs.width, inputs.height],
-            };
-            h(&mut c, shake, m, e, sides, di, data, rdt)
-        }
-        None if lh.unported(Key::Draw) => un = un.or(Some("a kit's :draw hook (Hisagi / Yamamoto: M4)")),
-        None => {}
+    if let Some(h) = lh.draw {
+        let (md, ojm) = model_and_joints(models, mi, f.opp);
+        let di = &mut DrawIn {
+            md,
+            ojm,
+            ks: kits,
+            kn,
+            ids,
+            toon_y: *toon_y,
+            cine_ts: *cine_ts,
+            aura_off: cine.aura_off,
+            grade_cut: &mut draw.post.grade_cut,
+            win: [inputs.width, inputs.height],
+        };
+        h(&mut c, shake, m, e, sides, di, data, rdt);
     }
     let md = &mut models[mi];
     if let Some((ahead, right)) = planted
@@ -934,7 +909,6 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
         {
             match lh.charge {
                 Some(h) => h(&mut c, m, e, rdt),
-                None if lh.unported(Key::Charge) => un = un.or(Some("a kit's :charge hook (M4)")),
                 None => {
                     let full = mv.hold.as_ref().map_or(1, |h| h[1]) as f32;
                     crate::fx::stamps::vfx_charge(&mut c, tip[0], tip[1], tip[2], min_f32(1.0, f.hold as f32 / full), rdt);
@@ -950,7 +924,7 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
         } else {
             trail_decay(&mut md.trail);
         }
-        un = un.or(vfx_smear(&mut c, &md.trail, &mut md.blade_smear, kit.smear.unwrap_or(1)));
+        vfx_smear(&mut c, &md.trail, &mut md.blade_smear, kit.smear.unwrap_or(1));
     }
     let a = AuraIn {
         e,
@@ -963,7 +937,7 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
         look,
     };
     let mut w = AuraWorld { models, kn, m, sides };
-    un = un.or(fighter_auras(&mut c, &mut w, kit, lh.aura, f, mv, &a, rdt));
+    let un = fighter_auras(&mut c, &mut w, kit, lh.aura, f, mv, &a, rdt);
     if !mv.is_some_and(|mv| mv.kind == "breaker") {
         // port: feedback.lisp STOP-HUM
         let i = f.side as usize;

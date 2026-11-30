@@ -141,7 +141,7 @@ fn hooks_load() {
     assert!(m.kits.row(Character::Kenpachi, Form::Base).hooks.armor.is_some());
     assert!(m.kits.row(Character::Ichigo, Form::Base).hooks.tick.is_some()); // (Task 12)
     assert!(m.kits.row(Character::Ichigo, Form::Base).hooks.armor.is_none());
-    assert!(resolve_call("NOT-A-KIT-FN").f.is_none());
+    assert!(std::panic::catch_unwind(|| resolve_call("NOT-A-KIT-FN")).is_err()); // (an unknown symbol fails the load)
 }
 
 #[test]

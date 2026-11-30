@@ -657,8 +657,7 @@ pub struct Hazard {
     pub hw: Option<HitWin>,
     pub src: bool,
     pub hook: Option<Sym>,
-    /// HOOK's functions, resolved when the hazard spawned (None: no hook, or one not ported yet, which stops `unported!` with HOOK's
-    /// name when it would run).
+    /// HOOK's functions, resolved when the hazard spawned (None: no hook; an unknown one panics at the spawn).
     pub hz: Option<crate::kit::HzRef>,
     pub data: HzData,
     pub sp: bool,

@@ -94,6 +94,12 @@ port, not a port bug. Carry to M4: port the `:hash` hook with Hisagi, or have th
 Since the final review's fix pass a stubbed or masked run says so on its outcome line, `replay OK (stubbed: HS-TICK,YAMA-TICK;
 masked: hss-,yss-) N ticks`, and the gate's `--stubbed` rows read `OK-MASKED`, so a pasted row can't pass for the gate's verdict.
 
+**Closed in M4b.** The mode is gone: Task 3 removed `--stub` and `--mask` with `flow::stub_tick`, `Match.stubs`, the `masked`
+comparison and replay-gate.sh's `--stubbed` / OK-MASKED (M4B_NOTES §3.3), once both kits' ticks were ported; `duel-tools replay` now
+refuses either flag as an unknown argument (exit 2). Task 10 took out the rest of the M4 scaffolding (the unregistered kit's hook stubs,
+the unresolved move / hazard / style / cinematic arms, the look `unported` bits); the `unported!` macro, `Match.unported` and its
+guards stay for PRACTICE and the masher (M5) and the Lisp paths no frozen scene reaches (M4B_NOTES §10).
+
 ## 4. sin / cos: musl everywhere; the answer key once took glibc's at gcc's fused sites (Task 12, fixed 2026-11-27)
 
 **The finding (Task 12).** cvc-ik-s1 diverged at replay step 11399 on an NS3 clone's z (ICHIGO-NS-SLOT, `hz1.z` want 3E98FA3A got

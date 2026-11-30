@@ -471,7 +471,7 @@ fn force_cine(m: &mut Match, s: &mut Search, k: i64) {
             start_cine(m, name, m.p1, m.p2, None);
         }
         7 => crate::flow::start_match(m, s),
-        _ => crate::unported!(m, "force-cine of a retired kit's cinematic"),
+        _ => {} // (CASE: no clause; `*cine-names*`' NILs, Yamamoto's old 0 2 3, Kenpachi's 4 5 10, the retired kits' 11-19)
     }
     m.cine_hold = true;
     if let Some(c) = m.cine.as_mut() {

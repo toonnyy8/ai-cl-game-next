@@ -291,3 +291,12 @@ fn saved_and_pad_scenes_match() {
         all_vpad_equal(scene, &out);
     }
 }
+
+/// M4b Task 10: `hint-on` (PERFECT HINT ON from the page, 16=2; VS CPU from the menus, the human P1 standing while the CPU attacks):
+/// hud.lisp HUD-HINT's HOHO! at his head whenever a Hoho now would be perfect, whole, every array and every human vpad read (the key
+/// draws it from frame 345 on: with the brush text left out the ui array differs there).
+#[test]
+fn hint_scene_matches() {
+    let out = check_with("hint-on", &[]);
+    all_vpad_equal("hint-on", &out);
+}

@@ -284,13 +284,14 @@ pub enum Command {
     Hold,
 }
 
-/// The symbol KEY names in E's form's :hooks (what a stub reports), else KEY.
+/// The symbol KEY names in E's form's :hooks (what a probe reports), else KEY.
 fn sym_of(m: &Match, e: Entity, key: &'static str) -> &'static str {
     crate::fighter::kit_of(m, e).hooks.get(key).map_or(key, String::as_str)
 }
 
-/// The stub of hook KEY of a kit not registered yet (Hisagi until Task 3, Yamamoto until M4b): `unported!` with the symbol the data
-/// names (M1's replay mechanism: the replay stops there), answering V, the generic value, so the rest of the step runs harmlessly.
+/// The probe of hook KEY (`Hooks::stubbed`: the tests' proof that a site reaches its hook; no kit's table holds one since every
+/// character is registered, M4b): `unported!` with the symbol the data names, answering V, the generic value, so the rest of the step
+/// runs harmlessly.
 fn unp<T>(m: &mut Match, e: Entity, key: &'static str, v: T) -> T {
     let s = sym_of(m, e, key);
     crate::unported!(m, s, v)
@@ -316,7 +317,7 @@ macro_rules! hook_table {
                     _ => None,
                 }
             }
-            /// KEY's field set to its point's stub (`unp`); false when KEY is no sim hook point.
+            /// KEY's field set to its point's probe (`unp`); false when KEY is no sim hook point.
             fn set_stub(&mut self, key: &str) -> bool {
                 match key {
                     $($key => {
@@ -480,8 +481,8 @@ pub struct Reg {
     pub looks: &'static [&'static str],
 }
 
-/// Every ported kit. Adding one is its module and an entry here; a character not here (none since M4b Task 2) gets the `unported!`
-/// stubs of the hook keys his data names. (A static: its entries are compared by address.)
+/// Every ported kit. Adding one is its module and an entry here; a kit of the data whose character is not here fails the load
+/// (`hooks_for`). (A static: its entries are compared by address.)
 pub static REGISTRY: &[&Reg] = &[&crate::ken::REG, &crate::ichigo::REG, &crate::hisagi::REG, &crate::yama::REG];
 
 /// CHARACTER's registration, if his kit is ported.
@@ -514,41 +515,27 @@ pub fn check_hooks(kit: &Kit, h: &Hooks, reg: &Reg) -> Result<(), String> {
     }
 }
 
-/// KIT's hook table (CHARACTER's, None for a name `Character` lacks): his registered table for its form, checked against the data; for
-/// a character not registered, every sim key the data names set to its point's stub. An error names a key no point has or a mismatch
-/// (`check_hooks`).
+/// KIT's hook table (CHARACTER's, None for a name `Character` lacks): his registered table for its form, checked against the data. An
+/// error names a character not registered (every kit of the data is one's since M4b), a key no point has or a mismatch (`check_hooks`).
 pub fn hooks_for(c: Option<Character>, kit: &Kit) -> Result<Hooks, String> {
-    if let Some(r) = c.and_then(reg_of) {
-        let h = (r.hooks)(&kit.form);
-        check_hooks(kit, &h, r)?;
-        return Ok(h);
-    }
-    let mut h = Hooks::NONE;
-    for key in kit.hooks.keys() {
-        if !h.set_stub(key) && !LOOK_KEYS.contains(&key.as_str()) && key != "soul-break-cine" {
-            return Err(format!("kit {} {}: unknown hook key {key}", kit.character, kit.form));
-        }
-    }
+    let r = c.and_then(reg_of).ok_or_else(|| format!("kit {} {}: its character is not registered", kit.character, kit.form))?;
+    let h = (r.hooks)(&kit.form);
+    check_hooks(kit, &h, r)?;
     Ok(h)
 }
 
-/// A move's (or form's) hook symbol resolved at load: its function, or None for a kit not registered yet.
+/// A move's (or form's) hook symbol resolved at load (`resolve_call`: a symbol no registered kit has fails the load).
 #[derive(Clone, Copy)]
 pub struct MoveCall {
     pub sym: &'static str,
-    pub f: Option<MoveHook>,
+    pub f: MoveHook,
 }
 
 impl MoveCall {
-    /// FUNCALL on E: true when the run goes on; an unresolved one records `unported!(its symbol)` and gives false (the caller returns).
+    /// FUNCALL on E: true when the run goes on (false once an `unported!` path inside it stopped the step: the caller returns).
     pub fn call(self, m: &mut Match, e: Entity) -> bool {
-        match self.f {
-            Some(f) => {
-                f(m, e);
-                m.unported.is_none()
-            }
-            None => crate::unported!(m, self.sym, false),
-        }
+        (self.f)(m, e);
+        m.unported.is_none()
     }
 }
 
@@ -556,27 +543,27 @@ impl MoveCall {
 #[derive(Clone, Copy)]
 pub struct SegCall {
     pub sym: &'static str,
-    pub f: Option<SegFn>,
+    pub f: SegFn,
 }
 
 impl SegCall {
-    /// ATT's capsule now; None (and `unported!(its symbol)`) for an unresolved one.
-    pub fn call(self, m: &mut Match, att: Entity) -> Option<[f32; 7]> {
-        match self.f {
-            Some(f) => Some(f(m, att)),
-            None => crate::unported!(m, self.sym, None),
-        }
+    /// ATT's capsule now.
+    pub fn call(self, m: &mut Match, att: Entity) -> [f32; 7] {
+        (self.f)(m, att)
     }
 }
 
-/// The move / form hook named SYM through the registry.
+/// The move / form hook named SYM through the registry; panics on a symbol no registered kit has (every one of the data resolves
+/// since M4b: the load is the check).
 pub fn resolve_call(sym: &'static str) -> MoveCall {
-    MoveCall { sym, f: REGISTRY.iter().find_map(|r| r.move_hooks.iter().find(|(n, _)| *n == sym)).map(|&(_, f)| f) }
+    let f = REGISTRY.iter().find_map(|r| r.move_hooks.iter().find(|(n, _)| *n == sym)).map(|&(_, f)| f);
+    MoveCall { sym, f: f.unwrap_or_else(|| panic!("move hook {sym}: in no registered kit")) }
 }
 
-/// The :seg-fn named SYM through the registry.
+/// The :seg-fn named SYM through the registry; panics as `resolve_call`.
 pub fn resolve_seg(sym: &'static str) -> SegCall {
-    SegCall { sym, f: REGISTRY.iter().find_map(|r| r.segs.iter().find(|(n, _)| *n == sym)).map(|&(_, f)| f) }
+    let f = REGISTRY.iter().find_map(|r| r.segs.iter().find(|(n, _)| *n == sym)).map(|&(_, f)| f);
+    SegCall { sym, f: f.unwrap_or_else(|| panic!(":seg-fn {sym}: in no registered kit")) }
 }
 
 /// A move's hook symbols, resolved at load (`KitTable.moves`, by move index).
@@ -618,21 +605,22 @@ pub fn window_touches_p(
     tr: f32, th: f32,
 ) -> bool {
     match move_hooks(m, mv).seg.get(i).copied().flatten() {
-        Some(seg) => seg
-            .call(m, att)
-            .is_some_and(|[sx, sy, sz, bx, by, bz, r]| crate::hitvol::capsule_cyl_hit_p(sx, sy, sz, bx, by, bz, r, tx, ty, tz, tr, th)),
+        Some(seg) => {
+            let [sx, sy, sz, bx, by, bz, r] = seg.call(m, att);
+            crate::hitvol::capsule_cyl_hit_p(sx, sy, sz, bx, by, bz, r, tx, ty, tz, tr, th)
+        }
         None => mv.hits[i].vols.iter().any(|v| crate::hitvol::vol_hit_p(v, ax, ay, az, fx, fz, tx, ty, tz, tr, th, 0.0)),
     }
 }
 
 // port: kit.lisp SEG-GAP — how far (TX TZ) is from MV's :seg-fn capsules (ATT's, this frame) on the ground, their radius taken off;
-// None when no window of MV has a :seg-fn (every Kenpachi / Ichigo move), or (`unported!`) one is not resolved.
+// None when no window of MV has a :seg-fn (every Kenpachi / Ichigo move).
 pub fn seg_gap(m: &mut Match, mv: &'static Move, att: Entity, tx: f32, tz: f32) -> Option<f32> {
     use crate::cl::{max_f32, min_f32};
     let mut best: Option<f32> = None;
     for i in 0..move_hooks(m, mv).seg.len() {
         let Some(seg) = move_hooks(m, mv).seg[i] else { continue };
-        let [ax, _, az, bx, _, bz, r] = seg.call(m, att)?;
+        let [ax, _, az, bx, _, bz, r] = seg.call(m, att);
         let (dx, dz) = (bx - ax, bz - az);
         let u = max_f32(0.0, min_f32(1.0, ((tx - ax) * dx + (tz - az) * dz) / max_f32(1e-8, dx * dx + dz * dz)));
         let g = crate::math::hypot(tx - (ax + u * dx), tz - (az + u * dz)) - r;

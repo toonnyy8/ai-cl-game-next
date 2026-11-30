@@ -700,7 +700,7 @@ impl<'d> Scene<'d> {
     }
 
     /// port: onehand.lisp HUD-STICK — the floating stick: an ink ring at the thumb's origin while it is down (ui.lisp %RING: 48 CSS px,
-    /// 2 wide, .35 resting / .6), and a form's own ring (its kit's :deck hook: KESSA's clone dots; Hisagi's sickle dot is M4's).
+    /// 2 wide, .35 resting / .6), and a form's own ring (its kit's :deck hook: KESSA's clone dots; Hisagi's sickle dot).
     fn hud_stick(&mut self, m: &Match, ui: &mut Vec<f32>) {
         let t = &m.thumb;
         if !t.active {
@@ -712,14 +712,28 @@ impl<'d> Scene<'d> {
         if !(m.ents.alive(p1) && m.fighter.get(p1).is_some()) {
             return;
         }
-        let lh = *self.fl.looks.of(m, p1);
-        match lh.deck {
-            Some(h) => h(ui, m, p1, cx, cy, d),
-            None if lh.unported(crate::kits::Key::Deck) => {
-                self.unported.get_or_insert("a kit's :deck hook (Hisagi's sickle dot: M4)");
-            }
-            None => {}
+        if let Some(h) = self.fl.looks.of(m, p1).deck {
+            h(ui, m, p1, cx, cy, d);
         }
+    }
+
+    /// port: hud.lisp HUD-HINT — PERFECT HINT (the setting on): HOHO! at human fighter E's head (his drawn place, up by the body's hurt
+    /// height and 0.15) while a Hoho started now would be perfect (PERFECT-UP-P), `*c-hint*`, H x 0.035 in portrait, x 0.045 else (H the
+    /// window's height).
+    fn hud_hint(&mut self, m: &mut Match, e: Entity, ui: &mut Vec<f32>, h: f32) {
+        const C_HINT: [f32; 4] = [0.6, 0.95, 1.0, 1.0];
+        if !(self.hint_on(m) && m.fighter.get(e).is_some_and(|f| f.brain.is_none())) {
+            return;
+        }
+        let st = duel_sim::fighter::state_of(m, e);
+        if !crate::touch::onehand::perfect_up_p(m, e, st) {
+            return;
+        }
+        let Some(hh) = self.model(e).map(|md| self.data.bodies[md.body].hurt_h) else { return };
+        let p = self.drawn_pos(m, e);
+        let Some(v) = self.world_to_screen(p[0], (p[1] + hh) + 0.15, p[2]) else { return };
+        let em = (if self.portrait_p() { 0.035 } else { 0.045 }) * h;
+        brush_text(ui, &self.glyphs, "HOHO!", v[0], v[1], em, C_HINT, 1.0);
     }
 
     /// The PERFECT HINT setting (control.lisp `*settings*`' :hint row) is ON.
@@ -731,8 +745,8 @@ impl<'d> Scene<'d> {
     /// port: hud-screens.lisp HUD-DRAW's canvas part after AURA-CAP-UPDATE: the UI flash (faded by the frame's HUD seconds, HUD_DT), the
     /// focus lines and the impact splash (DRAW-SCREEN-FX), a cinematic's letterbox and brush title (not the intro's, the K.O.'s, TIME's:
     /// the Lisp HUD's), an ended cinematic's title slicing out, the battle's world overlays (the speed lines, the red soul flame: into the
-    /// fx streams), the big words. (PERFECT HINT's HOHO! is a human's with the setting on: `unported`, M3b; the Lisp HUD, M3b.)
-    pub(crate) fn hud_canvas(&mut self, m: &Match, out: &mut crate::draw::FrameOut, hud_dt: f32) {
+    /// fx streams), the big words. (HOHO!: PERFECT HINT, `hud_hint`.)
+    pub(crate) fn hud_canvas(&mut self, m: &mut Match, out: &mut crate::draw::FrameOut, hud_dt: f32) {
         let (w, h) = (self.inputs.width, self.inputs.height);
         let (wf, hf) = (w as f32, h as f32);
         let f = &mut self.fx.ui_flash;
@@ -775,9 +789,7 @@ impl<'d> Scene<'d> {
                 if m.ents.alive(e) {
                     self.hud_rush_lines(m, e, &mut out.ui);
                     self.hud_world(m, e, out);
-                    if m.fighter.get(e).is_some_and(|f| f.brain.is_none()) && self.hint_on(m) {
-                        self.unported.get_or_insert("PERFECT HINT's HOHO! (hud.lisp HUD-HINT: M3b, the settings)");
-                    }
+                    self.hud_hint(m, e, &mut out.ui, hf);
                 }
             }
             if m.settings.one_hand && h > w && !m.paused {

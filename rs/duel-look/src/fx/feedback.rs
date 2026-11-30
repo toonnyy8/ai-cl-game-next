@@ -8,7 +8,6 @@ use super::shapes::{PAL_BLOOD, PAL_DUST, PAL_HIT};
 use super::stamps::*;
 use super::{Em, P_T_SHARD};
 use crate::draw::fighter::{face_beat, hold_pose, smear, start_ghost};
-use crate::kits::Key;
 use crate::scene::{push_sound, Face, Scene, SoundReq};
 use duel_sim::components::Burst;
 use duel_sim::ecs::Entity;
@@ -174,13 +173,8 @@ impl<'d> Scene<'d> {
             }
             Event::Hit { att, def, x, y, z, hs, counter, dmg, kind } => {
                 self.show_hit(m, att, def, x, y, z, hs, counter, dmg, kind);
-                let lh = *self.fl.looks.of(m, att);
-                match lh.hit_fx {
-                    Some(h) => h(self, m, att, def, x, y, z, hs, counter, dmg, kind),
-                    None if lh.unported(Key::HitFx) => {
-                        self.unported.get_or_insert("a kit's :hit-fx (Hisagi's chain tip: M4)");
-                    }
-                    None => {}
+                if let Some(h) = self.fl.looks.of(m, att).hit_fx {
+                    h(self, m, att, def, x, y, z, hs, counter, dmg, kind);
                 }
             }
             Event::Blocked { att, def, x, y, z } => {
@@ -192,12 +186,8 @@ impl<'d> Scene<'d> {
                 self.sfx_at("clang", x, y, z, 1.0, 1.0);
             }
             Event::Armored { def, x, y, z } => {
-                let lh = *self.fl.looks.of(m, def);
-                match lh.armored_fx {
+                match self.fl.looks.of(m, def).armored_fx {
                     Some(h) => h(self, m, def, x, y, z),
-                    None if lh.unported(Key::ArmoredFx) => {
-                        self.unported.get_or_insert("a kit's :armored-fx (Yamamoto's garb: M4)");
-                    }
                     None => vfx_hit(&mut self.em(), x, y, z, "reiatsu", 0.0, -1.0),
                 }
                 self.sfx_at("cut", x, y, z, 0.7, 1.0);

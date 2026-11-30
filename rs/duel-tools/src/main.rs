@@ -1,19 +1,19 @@
 //! Port tools. `check-data [dir]`: load the data (from DIR, else the embedded copy), print the counts and the float checksum,
 //! exit 1 unless both equal the manifest's. `replay <trace> [--max-steps N] [--data DIR]`: the brainless replay of an oracle
-//! trace (exit 0 OK, 1 diverged / trace error, 3 unported). `--stub a,b --mask x,y`: the stubbed mode (docs/bevy/M1_NOTES.md §3).
+//! trace (exit 0 OK, 1 diverged / trace error, 3 unported). (M1's stubbed mode, `--stub` / `--mask`, left in M4b: M1_NOTES §3.)
 //! `--snap N`: a 40-step rollout every N battle ticks, restored from a clone (must stay OK: a rollout that reaches an `unported!` path
-//! stops the run `UNPORTED … in a --snap rollout`, exit 3; its summary line after the outcome). A stubbed / masked OK says so
-//! (`replay OK (stubbed: …; masked: …) N ticks`). An unknown argument, a flag without its value or with a bad one exits 2 with the usage.
+//! stops the run `UNPORTED … in a --snap rollout`, exit 3; its summary line after the outcome). An unknown argument, a flag without its
+//! value or with a bad one exits 2 with the usage.
 //! `--bench`: a cmds trace's T lines read first, then the match timed on them alone, 11 runs (`steps <n> secs <s> steps/s <r>`, the
 //! median; exit 1 unless every run's steps and last H equal the trace's); `--live --bench`: the same match with both CPUs thinking
 //! (nothing injected), plus its CPU rollouts a second.
 //! M2: `--live` (a cmds or vs trace with the brains thinking, nothing injected; T compared right after BRAIN-SYSTEM, C, A, the log, H,
 //! B; a trials trace is refused, exit 3), `--resync` (a T / A mismatch noted, the recorded vpads / sim stream / plan written back, the
 //! run goes on; exit 1, the first 20 listed after the outcome), `--inject-side N` (a vs trace's human side injected),
-//! `--inject-plan` (MC-FULL-STEP's plan changes copied from the next record at each step's end, the job sections not compared). Each needs `--live`;
-//! `--live` refuses `--stub` / `--mask`.
+//! `--inject-plan` (MC-FULL-STEP's plan changes copied from the next record at each step's end, the job sections not compared). Each needs `--live`.
 //! `cvc [--seed N] [--pairs ii,ik,kk] [--check FILE]`: G2's CPU matches, their RESULTS and hash lines (cvc.rs).
-//! `draw --check FILE.bin [--arrays …] [--mask …] [--frames A-B]`: a draw-key scene replayed and its frames compared (draw.rs).
+//! `draw --check FILE.bin [--arrays …] [--frames A-B] [--skip A-B]… [--exact] [--log] [--data DIR]`: a draw-key scene replayed and its
+//! frames compared (draw.rs).
 mod cvc;
 mod draw;
 mod draw_dev;

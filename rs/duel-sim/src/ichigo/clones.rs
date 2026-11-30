@@ -197,7 +197,7 @@ fn flag_sym(f: &str) -> Sym {
 
 /// port: ECHO-HITWIN: a copy of hit HW at MULT of its damage and guard value, with a blade's hit look (:blade adjoined: in front).
 pub fn echo_hitwin(hw: &duel_data::HitWin, mult: f32) -> HitWin {
-    assert!(hw.seg.is_none(), "a :seg-fn window copied (Hisagi's, M4)");
+    assert!(hw.seg.is_none(), "a :seg-fn window copied (only Hisagi's moves have one)");
     let mut flags: Few<Sym, 4> = hw.flags.iter().map(|f| flag_sym(f)).collect();
     if !hw.flags.iter().any(|f| f == "blade") {
         flags.insert(0, Sym(":BLADE"));
