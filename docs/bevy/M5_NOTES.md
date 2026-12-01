@@ -1210,3 +1210,155 @@ a halt and page-smoke.sh); page checks on `dist/rs-t9` (`tools/port/build-web.sh
 
 page-smoke rows 2 and 12 read `debug 2005`, the page's old line; DEBUG-COMMAND's `debug cmd 2005` replaced it in Task 4 (a279626e), so
 both rows failed on the base too. They now read `debug cmd 2005`.
+
+## 10. The sweep, the stills, the host-test audit (Task 10)
+
+### 10.1 The sweep (Step 1, carry 1)
+
+`script-sweep.py dist/rs-t10 --jobs 10` on the release dist of the merged tree (bevy-m5 5c41bac8; `tools/port/build-web.sh duel-app
+dist/rs-t10 release`; the later commits change tests, tools and docs only, no page file). Host load 140-215 for the whole run (24 cores:
+this sweep, the stills and the other page gates at once).
+
+**First pass: 105 PASS, 6 FAIL, 4 SKIP (the unstable four, §10.2) of 115**; FAILs by cause: ticks 4, hash 5, combat 2, msg 1. Every
+other stable script PASSES (the 38 that failed on the debug stream alone at Task 1's baseline, the 71 that stopped at an unported
+command, duel-practice-cancel and duel-hisagi-j1-cancel included). The six:
+- **duel-flow** (carry 1's known line): msg line 13, the frozen `duel fq load 1 7 fresh matches 0 checksum 115409` missing. FQ-TABLE's
+  LOG-MSG line was a comment in cpu/fq.rs. **Fixed** (6b35789e): `Msg::FqLoad`, logged by FQ-ATTACH! through the look queue before
+  START-MATCH's seed line, as flow.lisp 142 / 149 order them; `fq_table_load` returns the line, `fq_table` keeps its signature;
+  `tests/fq.rs` `fq_load_line` checks the vs-learn key's `duel fq load 3 1 fresh matches 0 checksum 179296`. **PASS** on the rebuilt
+  dist `dist/rs-t10b`.
+- **duel-yama-s1-phone, -j1-phone, -s3-phone, -s4-phone** (ticks): every line equal up to the script's last step (`=== END`), then the
+  Rust run ends a few virtual seconds later, short of the key's last tick (6000 / 4302 / 4200 / 2589 of 17400 / 8400 / 8400 / 7200):
+  run.mjs exits 0 by its own main path (`waitUntil(secs)` returned: no TIMEOUT line, no signal), but only when several pages run at
+  once. Alone they match the key whole: s1-phone PASSED in the second pool run (6 jobs) while j1 / s3 / s4 failed there again at the
+  same ticks; `script-sweep.py --only … --jobs 1` (one page at a time): **3 PASS** (j1-phone 8400, s3-phone 8400, s4-phone 7200, on `dist/rs-t10b`); s4-phone by `ss.run` alone and by run.mjs by hand
+  (twice, with and without a late eval): 7200, every stream equal. **The frozen page did not end early under the same pooled harness**
+  (Task 1 recorded these four in a parallel pool at load 100-250, twice each, exits 0 / 0, stable), so the Rust page is the variable:
+  cause not found. For the lead: treat it as a possible page issue (the page after its last scripted input under load, against
+  run.mjs's virtual clock hold); `--jobs 1` is a workaround, not a diagnosis.
+- **duel-ichigo-portrait** (combat, hash): a real gap, on the page shell. The script was keyed at 640x360 (its documented size is in
+  a comment, not a run line) and taps at CSS (350, 400), below the 360 px viewport. After those taps the Rust page stops reading the
+  keyboard: J never presses (no `P1 move IC-J1` at 108; P1 stays at -110), while the frozen page plays on. Minimal repro: take
+  tests/scripts/duel-ichigo-portrait.json, keep the steps at or before 16.0 s, drop the shots, add `Module._debug_cmd(2107)` at 16.5,
+  and run `RUN_QUERY='?stills&log&lisp' node tools/run.mjs DIST --secs 17 --fixed-dt 16.666667 --size 640x360 --max-heap 116.6
+  --script FILE` (the frozen dist without RUN_QUERY / --max-heap): with the taps the Rust page misses J; with the touch steps removed it
+  plays J at 108; with the taps' `y` set to 300 (inside the viewport) it plays J at 108 too. The sim never sees a focus loss (the pause does not
+  open; the hash moves on): the key events stop reaching the page. Likely winit's web keyboard listeners (on the canvas) after a
+  pointer event outside it; the frozen page's SDL listens on the window. duel-app's lane (Task 7's files, rs/duel-app/web/index.html or
+  the winit setup): for the lead. A phone never taps outside its viewport; a desktop with a touch screen could.
+
+**Final: 110 of the 111 stable scripts PASS (four of them only at `--jobs 1`: duel-flow's fix and the phone scripts above), 1 FAIL (duel-ichigo-portrait, above), 4 SKIP.** The 105 first-pass PASSes ran on
+`dist/rs-t10`, before the fq fix; the fix adds a line only where FQ-ATTACH! makes a cell (VS CPU, HARD, a human, LEARNING CPU on), and no
+other script's key holds a `duel fq load` line (each would have failed the first pass on its msg stream as duel-flow did), and no other key starts a VS CPU HARD match (`grep -l 'VS-CPU .* HARD' pages/*.log`: duel-flow only), so the Rust page cannot attach where the Lisp does not in any other script: they stand.
+
+### 10.2 The unstable four (carry 2)
+
+duel-extras, duel-gate, duel-perf and duel-shots run on the wall clock by their documented run lines (tests/scripts/duel.py, no
+`--fixed-dt`): their commands and key presses land on different ticks run to run, so their combat / hash streams cannot be keyed
+(pages/INDEX.json's reasons: extras' P1 step one tick apart, gate's matches started on different ticks, perf's last hash line, shots'
+fight a frame apart). Re-keying them at `--fixed-dt` would move them off their documented flags and rewrite pinned entries: not done.
+They stay unstable by construction. Read instead (not a gate; /media/8tsp/projects/ai-cl-game-next-bevy-t10/build/t10-unstable4.txt, the consoles in build/t10-unstable4/ there): each run on the Rust page, its LOG-MSG and
+`debug cmd` streams against both frozen runs (a prefix rule):
+- duel-extras, duel-perf: msg and debug prefix-equal to both frozen runs (13 / 11, 5 / 5 msg lines).
+- duel-shots: debug prefix-equal (24 / 24); msg differs at line 3 (`duel -> MODE` vs the match line): the Rust page's startup took
+  16.2 s at load ~200, past the script's Enter at 9.0 s, so the key press fell on the boot (the frozen runs disagree here too: MODE in
+  one, SELECT in the other). Wall clock, not the port.
+- **duel-gate: a real gap.** The match lines agree (`duel -> RESULTS winner P1 konpaku 4-3 ticks 24331 secs 405.5`, then the next
+  START-MATCH), but the Rust page prints none of GATE-UPDATE's LOG-MSG rows: `duel gate row seed … ko …`, `duel evo seed …`, the
+  per-pairing summary `duel gate A B: n matches …`, and the pacing lines `duel cups` / `duel ichigo` / `duel hisagi` (gate.lisp 147-152,
+  CUP-ACC-LINE, ICHIGO-ACC-LINE, HISAGI-ACC-LINE). rs/duel-sim/src/gate.rs leaves them out on purpose ("debug output the sim never reads
+  (not ported)", with `*blow-aways*` in combat.rs), and no DIVERGENCES row says so. They are the research tools' output on the page
+  (strategy-eval / aieval read them from the native sim, which the port does not replace). For the lead: port them (the row and the evo
+  line need MATCH-PLAY-TICKS, the final forms, `*blow-aways*` (a counter in combat.rs) and MATCH-FRAMES-LEFT; the pacing lines need the
+  cup / Ichigo / Hisagi accumulators: an estimated 150-250 lines over gate.rs, combat.rs and the kits), or rule them out with a
+  DIVERGENCES §2 row.
+
+### 10.3 The two PRACTICE scripts (carry 3)
+
+duel-practice-cancel and duel-hisagi-j1-cancel are keyed: Task 1 recorded both (pages/INDEX.json, stable, `recorded 2026-12-01 at
+febf00e1`; sha1 f03910a4 / 73dfc911, pinned under oracle-index.json `m5_t1.pages`). §6's "no key yet" line was written from an older
+INDEX. Both PASS in this sweep (ticks 111 and 600).
+
+### 10.4 The §1b ints the sweep does not exercise (carry 4)
+
+Each is reached by a Rust test that runs the command:
+- 2300-2303: `debug::scenes` `force_special_other_k` (FORCE-SPECIAL's k 0-3 do nothing: the hash line unchanged, no halt; the frozen
+  page prints only `debug cmd N` for them, pages/unstable/duel-shots.run*.log).
+- 2307: `force_special_other_k` (Ichigo's Hoho out of Kenpachi's K at 2.4 m, P2 at frame 9).
+- 2320: `mash_probe` (PROBE-MASH and PROBE-UPDATE, the probe's end, the rollout's leak).
+- 2321: `burst_scenes` (BLUE out of Kenpachi's J2).
+- 2113: **new**, `start_gate_2113`: P 3 = every pairing but the retired's (10 pairings x 2 seeds, YY seed 1 first, 19 left), turbo, and
+  the START-MATCH line `duel match seed 1 CPU-CPU YAMAMOTO vs YAMAMOTO NORMAL`, the frozen page's (duel-gate.run*.log). Its gate rows:
+  §10.2.
+
+### 10.5 Task 5's scratch draw scenes, keyed (carry 5)
+
+Appended to `tools/port/oracle/draw-scenes.json` (the scene list lives there; the carry named `scenarios/draw.lisp`, which does not
+exist), with their ten commands' notes: t5-hitboxes (2004, 2103, 2104), t5-softflame (88001, 88014, 84000), t5-cards (2500, 2509, 2518,
+2509), t5-nodraw (2500, 2121, 2120, 2123, 2122; its old note named 2507, which it never sent: fixed). `gen.py draw t5-hitboxes
+t5-softflame t5-cards t5-nodraw` from the draw image's real path (Task 1's DRAW_FAS), with the worktree's sources given an old mtime and
+the lead's `build/simgate/{duel.fas,muslm.so}` copied in, so nothing was rebuilt: draw-img/duel.fas 1f941ffe before and after. Each scene
+drawn twice, identical (21, 11, 10 and 7 frames); `draw check` PASS on 139 scenes. The old key: meshes.json byte-identical (ed3d3fec);
+draw/INDEX.json gained the four scenes, the ten command notes and total_bytes only (dropping them re-dumps it to the old file, byte for
+byte); `sha256sum -c oracle-before.sha256`: only INDEX.json (Task 1's) and draw/INDEX.json fail, both additions. Pinned under
+oracle-index.json `m5_t10`.
+Rust (`duel-tools draw --check --exact`, dq included now that the mesh ids are the key's): t5-softflame, t5-cards and t5-nodraw exact
+(t5-nodraw's dq: 4,128 floats, 129 records over its 7 frames); t5-hitboxes within the tolerance (fxb[541] at frame 320: 7.45e-9 relative,
+one ulp; Task 5's 1.81e-7 is the largest error over the scene, the same drift as battle-2001 / 2025, §5.4); 0 allocations in all four.
+`rs/duel-look/tests/mesh.rs` 135 -> 139.
+
+### 10.6 The stills (Step 2, carry 6)
+
+`tools/port/stills.py` gains `practice` (640x360: 2800, the fight with the clock's ∞, Esc's pause panel, two hands: 15 rows, then the
+cursor on row 4) and `practice-phone` (390x844 `--mobile --dpr 1`: 2506 one-handed in portrait, the ∞ tab after hd-write's 0.9 s, the
+tab tapped at CSS 68 96, the one-handed pause: 14 rows), both in DEFAULT. `stills.py --twice --rust dist/rs-t10`: **137 stills in 16
+scenarios (132 + 5), byte-identical twice, min SSIM 0.9976, none under 0.98**; the five practice stills 0.9994 (fight), 0.9999,
+0.9999, 0.9998 (tab), 0.9999 (paused). Output in build/t10-stills (not the shared build/port).
+
+### 10.7 The PORTED audit (Step 3, carry 7)
+
+rs/duel-sim/tests/PORTED.md now has a row for every `tests/*.lisp` and `tests/duel-rules/*.lisp` file (31 with checks, plus
+duel-view.lisp and duel-rules-test.lisp with none): **2,223 checks, 2,080 ported**, each other one with its reason. New ports:
+- duel-control-test 41 -> 110: `tests/control.rs` (5 tests: the vpad's buffer / consume / hold, `*commands*`' priority and modifier
+  combos, the stick and STICK-TOWARD-STRAFE, P1's / P2's device read through the bindings equal to injection, CONTROLS' rebinds and
+  codes (BIND-FROM-CODE made `pub` in settings.rs for it), the flush, SETTINGS' rows and pages, ONE-HAND-ON-P, UP-FLICK-HOHO-P, the
+  Konpaku at stake), duel-look `tests/touch.rs` `control_lisp_touch` (the up-flick through the recogniser into the vpad, RV-BUTTONS on
+  爆's chip), webhud.rs `control_lisp_bind_labels`. Partial 5 (KEY-PROMPT's :chain / :burst / :kikon texts, which no frozen caller
+  reads; `(bind-label nil)`), not ported 1 (155: RESET-BINDINGS is `Bindings::defaults` itself).
+- test-math 19 of 42: camera.rs `test_math_lisp` (euler axes and composite, inverse, translation, TRS order, look-at, perspective,
+  ANGLE-WRAP, HYPOT); the rest has no twin (no vector library, macro expansions, type errors).
+- debug-ranges-test 14 of 16: its rules noted on ranges.rs' two tests, lo <= hi now asserted; the reload / inline-body checks are the
+  Lisp registry's load mechanics.
+- Rows for the files already ported elsewhere: touch-test 95 / 95, hud-engine-test 74 / 74, paint-shapes-test 9 / 9, lhud-geom 58 / 58,
+  lhud-charset 5 / 5, lhud-menu 51 / 51; and unit-names 3 / 0 (rustc refuses a duplicate item), engine-check 73 / 0 (the ECL engine's own
+  browser checks, dist/echeck).
+
+### 10.8 Gates (carry 8 included)
+
+Sim gates on the final tree (6b35789e; release binaries); page gates on `dist/rs-t10` (bevy-m5's page code, 5c41bac8) and, after the
+fq fix, `dist/rs-t10b` (6b35789e). Host load 100-215 most of the run (this task's own pages), 18-34 for the last page-smoke.
+
+| gate | expected | result |
+|---|---|---|
+| `ORACLE=… cargo test --release --workspace --no-fail-fast` | 528 + the new | **538 passed, 0 failed, 3 ignored** (+10: control.rs 5, touch.rs `control_lisp_touch`, webhud `control_lisp_bind_labels`, camera `test_math_lisp`, scenes `start_gate_2113`, fq `fq_load_line`) |
+| `cargo clippy --workspace --all-targets --release -- -D warnings`; wasm32 (`--target wasm32-unknown-unknown`, the workspace but duel-tools); the features `duel-look/frame-timing,duel-tools/frame-timing,duel-app/pass-probe` | 0 | 0 / 0 / 0 |
+| `tools/port/replay-gate.sh` / `--snap` / `--wasm` | 83 OK | 83 / 83 / 83 OK |
+| `--live` / `--live --snap` / `--wasm --live` | 99 OK | 99 / 99 / 99 OK |
+| `duel-tools cvc --pairs … --check` cvc-tag / -h / -y | 88 / 193 / 224 lines | 88 / 193 / 224 lines equal |
+| `duel-tools draw --check FILE --exact`, every `$ORACLE/draw/*.bin` (on 24ccaeb2; the fq fix touches no draw array) | 139 scenes | **135 exact**; battle-2001 (fxa 1.86e-9), battle-2025 (2.98e-8), cine-ic-kessa-getsuga (3.73e-9), t5-hitboxes (fxb 7.45e-9) within the tolerance; 0 allocations in all 139 |
+| `page-smoke.sh` | 16/16 | 16/16 on `dist/rs-t10` (load 6.2-9.0, row 1 included) and on `dist/rs-t10b` (load 18-34, row 1 included) |
+| `page-log-check.sh` | rows 1-18 | 18 PASS on `dist/rs-t10`; row 6 (duel-flow) again on `dist/rs-t10b`: PASS |
+| `stills.py --twice` | byte-identical | 137 stills in 16 scenarios, byte-identical twice, min SSIM 0.9976 (`dist/rs-t10`; no look changed after) |
+| `script-sweep.py --selftest`; the sweep | OK; every stable script | OK; 110 of 111 PASS, duel-ichigo-portrait written up (§10.1) |
+| old key | unchanged | `sha256sum -c oracle-before.sha256`: only INDEX.json and draw/INDEX.json differ, both additions (§10.5) |
+
+The sweep's consoles: /media/8tsp/projects/ai-cl-game-next-bevy-t10/build/script-sweep/run.0kdiqh0y (the first pass),
+run.12l3z9p9 (the six on rs-t10b), the latest run.* (the three at `--jobs 1`).
+
+### 10.9 Edits outside the lane (M5-R10)
+
+Task 10's files are stills.py, PORTED.md and the ports of the unported host checks; also touched, each the smallest the work needed:
+- duel-sim: `settings.rs` (`bind_from_code` made `pub` for control.rs), `debug/ranges.rs` (test notes, lo <= hi), `debug/scenes.rs`
+  (`start_gate_2113`), `cpu/fq.rs` and `screens/mod.rs` (the fq load line, `Msg::FqLoad`), `tests/fq.rs`;
+- duel-look: `hud/webhud.rs` (a test), `draw/camera.rs` (a test module), `tests/touch.rs` (a test), `tests/mesh.rs` (the scene count);
+- tools/port/oracle/draw-scenes.json and docs/bevy/oracle-index.json (Task 1's lane: four scenes appended, `m5_t10` added).
