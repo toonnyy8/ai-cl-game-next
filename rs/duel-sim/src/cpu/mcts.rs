@@ -341,9 +341,10 @@ pub fn mc_full_rollout(r: &mut Match, s: &mut Search, dev: &mut InRollout, e: En
 pub fn rollout_start(s: &mut Search, snap: &Match, rng: u32, e: Entity, dif: Difficulty) -> (super::Slot, Entity) {
     let mut sc = match s.scratch.take() {
         Some(mut sc) => {
-            // (the last rollout's stand-in, which the restore would drop, kept for this one)
+            // (the last rollout's stand-in, which the restore would drop, kept for this one: the scratch's fighter whose slot holds a
+            // brainless fighter in SNAP, by slot as `Store::clone_from` pairs them, so a respawn's new handles keep it too)
             for f in [sc.0.p1, sc.0.p2] {
-                if snap.fighter.get(f).is_some_and(|x| !x.has_brain())
+                if snap.ents.at(f.slot()).and_then(|g| snap.fighter.get(g)).is_some_and(|x| !x.has_brain())
                     && let Some(b) = sc.0.fighter.get_mut(f).and_then(|x| x.brain.take())
                 {
                     s.spare_brain = Some(b);
