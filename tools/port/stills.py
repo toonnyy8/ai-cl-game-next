@@ -3,9 +3,10 @@
 
   python3 tools/port/stills.py [SCENE...] [--rust DIST] [--lisp DIST] [--out DIR] [--reuse-lisp] [--twice] [--jobs N]
 
-SCENE: a scenario of the looks gate (tests/style-gates.py looks_scenarios(), read, never edited); default the fourteen of M4b (the twelve of M4a, then cvc-yk and cine-yama):
+SCENE: a scenario of the looks gate (tests/style-gates.py looks_scenarios(), read, never edited); default the sixteen of M5 (the twelve of M4a, then cvc-yk and cine-yama, then practice / practice-phone):
 menus, cvc-ii (alias 2006), cvc-ik (alias 2005), cvc-kh, cvc-hk, cine-ken, cine-ko, cine-ichigo, fx-a, mobile, cine-hisagi and
-sheet-hisagi (M4a-R10, defined here), cvc-yk (Yamamoto's fight) and cine-yama (M4b-R10, defined here: his eight cinematics). Each is rendered from the frozen dist (--lisp, default
+sheet-hisagi (M4a-R10, defined here), cvc-yk (Yamamoto's fight) and cine-yama (M4b-R10, defined here: his eight cinematics), practice
+and practice-phone (M5 Task 10, defined here: PRACTICE's fight, its pause panel and the phone's ∞ tab). Each is rendered from the frozen dist (--lisp, default
 $ORACLE/frozen-dist, ORACLE defaulting to build/oracle) and the Rust dist (--rust, default dist/rs-m3a) under `run.mjs --fixed-dt
 16.666667` at the looks gate's size (640x360; mobile 390x844 with its own `--mobile --dpr 1`), from the same script, key and touch
 steps kept on both sides (since M3b Task 10: both pages have the keyboard and the deck; M3a's table was made without the keys). The
@@ -27,7 +28,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 OUT = os.path.join(ROOT, "build/port/stills")
 ALIAS = {"2005": "cvc-ik", "2006": "cvc-ii"}
 DEFAULT = ["menus", "cvc-ii", "cvc-ik", "cvc-kh", "cvc-hk", "cine-ken", "cine-ko", "cine-ichigo", "fx-a", "mobile",
-           "cine-hisagi", "sheet-hisagi", "cvc-yk", "cine-yama"]
+           "cine-hisagi", "sheet-hisagi", "cvc-yk", "cine-yama", "practice", "practice-phone"]
 SKIPPED = []
 M4 = {}          # (M4a marked the stills that showed Yamamoto; M4b ported him, nothing is left to mark)
 START = 4.0          # the looks gate's LOOKS_START
@@ -43,6 +44,7 @@ def scenarios():
     sc = m.looks_scenarios()
     sc.update(hisagi_scenarios())
     sc.update(yama_scenarios())
+    sc.update(practice_scenarios())
     return sc
 
 
@@ -70,6 +72,25 @@ def yama_scenarios():
         s += [cmd(t, c), {"at": round(t + 1.0, 3), "shot": f"{c}-1s"}, {"at": round(t + 2.0, 3), "shot": f"{c}-2s"}]
         t += 2.5
     return {"cine-yama": (s, t + 0.5, ())}
+
+
+def practice_scenarios():
+    """M5 Task 10: PRACTICE, one script per page size for both dists (M5_NOTES §10). practice (640x360): 2800 (Kenpachi against the
+    dummy Kenpachi at GUARD ALL), the fight with the clock's ∞, Esc's pause panel (two hands: 15 rows) and its cursor on the fourth row;
+    practice-phone (390x844, --mobile --dpr 1): 2506 (LHUD-SCENE's PRACTICE, one-handed in portrait), the ∞ tab once hd-write (0.9 s)
+    has drawn it, then a tap on the tab (top left, CSS px 68 96) and the one-handed pause (14 rows)."""
+    cmd = lambda t, c: {"at": round(t, 3), "eval": f"Module._debug_cmd({c})"}
+    key = lambda t, k: [{"at": round(t, 3), "key": k, "down": True}, {"at": round(t + 0.08, 3), "key": k, "down": False}]
+    shot = lambda t, n: {"at": round(t, 3), "shot": n}
+    t = START
+    s = [cmd(t, 2800), shot(t + 1.5, "fight"), *key(t + 1.7, "Escape"), shot(t + 2.3, "pause")]
+    for i in range(3): s += key(t + 2.5 + 0.2 * i, "ArrowDown")
+    s.append(shot(t + 3.4, "pause-row3"))
+    sc = {"practice": (s, t + 3.7, ())}
+    tap = lambda t, x, y: [{"at": round(t, 3), "touch": "start", "x": x, "y": y}, {"at": round(t + 0.05, 3), "touch": "end", "x": x, "y": y}]
+    s = [cmd(t, 2506), shot(t + 1.5, "tab"), *tap(t + 2.0, 68, 96), shot(t + 2.7, "paused")]
+    sc["practice-phone"] = (s, t + 3.0, ("--mobile", "--dpr", "1"))
+    return sc
 
 
 def render(dist, name, steps, secs, extra, tag):
