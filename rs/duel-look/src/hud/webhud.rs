@@ -179,6 +179,7 @@ impl<'d> Web<'d> {
                     let mut keys = [PauseKey::Resume; PAUSE_MAX];
                     let n = pause_keys(m, &mut keys);
                     let mut buf = duel_sim::practice::LabelBuf::default();
+                    // (`.min(20)`: the Lisp's `below 20`, kept; PAUSE_MAX 15 rows never reach it)
                     for (i, &k) in keys[..n.min(20)].iter().enumerate() {
                         md.put_str(10 + i, pause_label(m, k, &mut buf));
                     }

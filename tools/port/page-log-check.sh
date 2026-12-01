@@ -365,6 +365,8 @@ MSGRE=$prx pair practice "$tmp/duel-practice.json" 62
 row "duel-practice: MODE's PRACTICE, the pause's rows by keyboard, RESET POSITION, equal to the frozen page's" $?
 fi
 if want 18; then
+# (`nh -ge 1` is the frozen run's own count below the cut, its floor and ceiling at once; the cut files' diff, `d = 0`, still fails any hash
+# line the Rust page misses or adds)
 hscript duel-practice-fs-phone
 MSGRE=$prx SIZE=390x844 pair pfsphone "$tmp/duel-practice-fs-phone.json" 55.1 --mobile --dpr 1
 [ $? = 0 ] && [ $d = 0 ] && [ "$nm" -ge 21 ] && [ "$nc" -ge 52 ] && [ "$nh" -ge 1 ] && [ "$(grep -c '^duel practice' "$tmp/pfsphone-frozen.msgs")" -ge 14 ]

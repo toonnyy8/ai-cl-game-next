@@ -579,13 +579,28 @@ mod tests {
         debug_command(&mut m, &mut s, 2143); // (100 + 7: Hisagi's HY HK HR HI HS HL HB HH)
         let y = crate::components::Character::Yamamoto;
         assert_eq!((chars(&m), m.gate.len()), ([Some(Hisagi), Some(y)], 15));
+        // (the frame's applied immediate calls: the halting frame still prints the finished HK match's gate rows, as LOG-MSG printed them
+        // before START-CVC's error)
+        struct Rows(usize);
+        impl crate::look::CineLook for Rows {}
+        impl crate::look::LookSink for Rows {
+            fn step(&mut self, m: &mut Match) {
+                m.looks.clear();
+            }
+            fn frame(&mut self, m: &mut Match) {
+                self.0 += m.looks.calls().filter(|e| matches!(e, crate::look::LookEvent::Log(crate::screens::Msg::GateLine(_)))).count();
+                m.looks.take_calls();
+            }
+        }
         let mut started = vec![[Hisagi, y]];
         while m.halt.is_none() {
             m.flow = Flow::Results; // (the match ended)
             let tick = m.match_tick;
-            let ran = crate::flow::frame_headless(&mut m, &mut s, &mut crate::flow::NoInput, &mut crate::look::NoLook);
+            let mut rows = Rows(0);
+            let ran = crate::flow::frame_headless(&mut m, &mut s, &mut crate::flow::NoInput, &mut rows);
             if m.halt.is_some() {
                 assert!(!ran && m.match_tick == tick, "no step after the halt");
+                assert_eq!((rows.0, m.looks.calls().count()), (3, 0), "the halting frame's gate rows applied");
             } else {
                 started.push(m.picks);
             }

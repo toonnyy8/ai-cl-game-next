@@ -23,22 +23,7 @@ use duel_data::{Data, Move};
 use std::fmt;
 use std::sync::{Arc, Mutex};
 
-/// The DUMMY option (`*dummies*`' keys, in the data's order: `dummy_label` reads its labels by this index).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Dummy {
-    Stand,
-    GuardAll,
-    GuardHit,
-    Cpu,
-}
-
-impl Dummy {
-    pub const ALL: [Dummy; 4] = [Dummy::Stand, Dummy::GuardAll, Dummy::GuardHit, Dummy::Cpu];
-    /// `*dummies*`' key (the data's spelling).
-    pub fn key(self) -> &'static str {
-        ["stand", "guard-all", "guard-hit", "cpu"][self as usize]
-    }
-}
+pub use crate::control::Dummy; // (defined beside control.lisp's dummy rules, which read it: no control <-> practice cycle)
 
 /// port: practice.lisp PRACTICE-OPTS (conc `po-`): the pause menu's rows and the P1 AWAKEN latch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

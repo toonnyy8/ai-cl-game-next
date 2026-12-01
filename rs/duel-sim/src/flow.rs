@@ -157,7 +157,10 @@ pub fn frame(m: &mut Match, s: &mut Search, input: &mut dyn FrameInput, look: &m
     flow_update(m, s, &*input, look, rdt);
     crate::gate::gate_update(m, s);
     if m.halt.is_some() {
-        return false; // (GATE-UPDATE's error, before ADVANCE-SIM: no step runs; main.lisp GAME-FRAME)
+        // (GATE-UPDATE's error, before ADVANCE-SIM: no step runs; main.lisp GAME-FRAME. As the other halts, the immediate calls already
+        // queued apply: what the Lisp did at once before the error)
+        look.frame(m);
+        return false;
     }
     if sim_running_p(m) {
         advance_sim(m, s, rdt, input, look);

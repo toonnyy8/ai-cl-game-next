@@ -332,7 +332,8 @@ The table: every script, its flags, the key's lines per stream and last tick, an
   - the scratch (`rollout_start`, 40 lean steps): an option set after the snapshot is seen inside, the rollout's DRIVE write sets the
     live `aw_done`, and the live gauges and B line are untouched;
   - the restore (`replay --snap`'s): the B line comes back, the latch stays set.
-- DIVERGENCES §1 has the row, "for the user to rule on". What `practice-rollout` shows is pending Task 1's trace.
+- DIVERGENCES §1 has the row, "for the user to rule on". Task 1's `practice-rollout` trace shows the leak in the frozen run (the row;
+  a live-only row, §1.5).
 
 **A Lisp error inside a step, found while porting.**
 - DUMMY-STARTS can return `(NIL)`: an AS segment with no startable next segment, or an NA / SA that touched P1 with no startable next
@@ -340,13 +341,14 @@ The table: every script, its flags, the key's lines per stream and last tick, an
 - DUMMY-CANCEL-PRESS's DESTRUCTURING-BIND on that NIL errors (checked on the host ECL) whenever his hit is coming and the dummy's own
   window does not cover it.
 - The port stops there with `unported!` naming it (`practice::cancel_press`). DIVERGENCES §1 has the row. Task 9 decides how a step
-  halts (M5-R4 assumed none was known).
+  halts (M5-R4 assumed none was known). (Since Task 9 it halts the game with ECL's text, `practice::NIL_START`: §9.4.)
 
 **P2 without a brain writes nothing** (`dummy_apply`, `dummy_press`).
 - In the Lisp, PRACTICE-DUMMY! with no P2 brain is an error.
 - But a brainless replay detaches the brains, as replay.lisp's RP-DETACH does, and the trace's vpad already holds what the brain would
   write. The port cannot tell that case from the title's or VS PLAYER's P2.
 - So the title's 2809-2815 / 2832 write the option and nothing else. DIVERGENCES §2 has the row; it needs the lead's yes (M5-R2).
+  (Since Task 9 only the replay tool's detached mode writes nothing; the page halts with `practice::NO_BRAIN`, as the Lisp: §9.4.)
 
 **Added after Task 1's traces landed** in the shared ORACLE:
 - debug 2497 (MATCH-OVER on P1's side, which practice-ko sends; one arm, Task 4's table takes it).
@@ -358,7 +360,7 @@ The table: every script, its flags, the key's lines per stream and last tick, an
   both rows);
 - `debug_scene_2803`, `debug_scene_on_the_title`, `option_labels`;
 - `practice_opts_outlive_a_rollout`;
-- `practice_ko_resets`, built from the Lisp: the comparison with `practice-ko`'s log is pending Task 1;
+- `practice_ko_resets`, built from the Lisp (the `practice-ko` trace, keyed by Task 1, replays OK live, with `--snap` and in wasm32);
 - `practice_step_allocates_nothing`:
   - Ichigo in KESSA with a HARD CPU attached, against the GUARD ALL dummy with COUNTER and INFINITE on: 3,000 counted steps,
     98 steps with the dummy in a move, 0 allocations;
@@ -418,8 +420,8 @@ The table: every script, its flags, the key's lines per stream and last tick, an
 
 **Tests** (`rs/duel-sim/tests/masher.rs`):
 
-- masher.lisp's 19 checks: `masher_lisp_tables` (5, 7, 9, 10, 12, 15), `masher_lisp_pick_distribution` (22, 24, 28-30),
-  `masher_lisp_pick_ends` (32-34, 36), `masher_lisp_event_clock` (52-55, the Lisp test's own LCG).
+- masher.lisp's 19 checks: `masher_lisp_tables` (5, 7, 9, 10, 12, 15), `masher_lisp_pick_distribution` (24, 26, 30-32),
+  `masher_lisp_pick_ends` (34-36, 38), `masher_lisp_event_clock` (52-55, the Lisp test's own LCG).
 - `masher_seats` (81030-81033 at START-MATCH, the line before the seed line, mid-match applied at once, none without fighters),
   `masher_plays`, `masher_step_allocates_nothing` (seven matches with a masher seat, below), and duel-tools `live_allocs_masher`.
 - Failing first: the 6 Lisp-check and seat tests failed against a stub (`masher_step_allocates_nothing` passed there, the stub never
@@ -460,7 +462,8 @@ Not run (a duel-sim change with no look or page file touched): `draw --check`, p
   file, pin or checksum changed.
 - **`duel_sim::debug::ranges`**: `RANGES` (71 sim rows, low then high, each `Range { lo, hi, f }` with the handler it ports), `LOOK_RANGES`
   (17 rows whose handler is all look) and `PENDING_TASK3` (81030-81033, the masher; `PENDING_TASK2`'s 2800-2815 moved into `RANGES` at fix round 1's merge of Task 2):
-  the lead moves the two pending rows into `RANGES` at those merges and deletes the lists. `find` is DEBUG-RANGE-FIND over all four
+  the lead moves the two pending rows into `RANGES` at those merges and deletes the lists. (Done: at the close `RANGES` has 75 sim rows,
+  `LOOK_RANGES` 15, together the extracted 90; no pending list is left.) `find` is DEBUG-RANGE-FIND over all four
   (narrowest wins; a look or pending row wins over a wider sim row, so 2392 never reaches FORCE-SPECIAL); `dispatch` calls a sim row's
   handler and does nothing otherwise.
 - `debug_command` keeps DEBUG-COMMAND's prologue (the combat log on, `*learn-debug-off*`, the held cinematic let go unless

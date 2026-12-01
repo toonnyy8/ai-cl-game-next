@@ -2,6 +2,8 @@
 //! (`flow::frame`, the deck, `draw_frame` by its parts: duel_look::timing, `flow::frame_end`) over the frame windows given, and prints
 //! per window the mean ms per part, `draw_frame`'s median / p95 / max, and what the frame handed the renderer (records, fx vertices,
 //! the flame-layer path). Without the feature `Clock` and `Windows` are no-ops (the gate builds).
+//! With `DRAW_TIME` set the run stops after the last window's frame, so the whole-run checks (the sound frames reached, the vpad
+//! reads) may report failures in a timing run: read only its timing lines.
 use duel_look::FrameOut;
 
 #[cfg(feature = "frame-timing")]
