@@ -4,8 +4,8 @@
 use bevy::prelude::*;
 use duel_app::camera_bundle;
 use duel_app::game::Game;
-use duel_app::input::scancode;
-use duel_app::page::{mark_started, now_ms, query, raf_frames, say, take_debug, PagePlugin, Params};
+use duel_app::input::{key_event, key_events};
+use duel_app::page::{mark_started, now_ms, quality, query, raf_frames, say, take_debug, PagePlugin, Params, RenderLadder};
 use duel_app::render::{self, FrameRes, MeshSrc, RenderPlugin, SCENE_MSAA};
 use duel_data::Data;
 use duel_look::mesh::Meshes;
@@ -54,7 +54,7 @@ fn main() {
 }
 
 /// The page's fixed inputs from the real surface: the window's size in pixels and its density, the renderer's MSAA; the rest are
-/// the desktop window's (M3b makes the phone's live).
+/// the desktop window's (the game's frame sets the phone's, `drive` the ladder's render scale and lights).
 fn inputs(w: u32, h: u32, density: f32) -> SceneInputs {
     SceneInputs { width: w.max(1), height: h.max(1), density, msaa: SCENE_MSAA, render_scale: 1.0, pixel_lights: 8, coarse: false, scene_scale_cap: 1.0, safe_top: 0.0, safe_bottom: 0.0 }
 }
@@ -66,15 +66,18 @@ fn drive(
     mut g: NonSendMut<Game>,
     mut out: ResMut<FrameRes>,
     win: Single<&Window>,
-    keys: Res<ButtonInput<KeyCode>>,
+    mut keys: MessageReader<bevy::input::keyboard::KeyboardInput>,
     mouse: Res<ButtonInput<MouseButton>>,
     mut focus: MessageReader<bevy::window::WindowFocused>,
     mut occluded: MessageReader<bevy::window::WindowOccluded>,
     mut touches: MessageReader<bevy::input::touch::TouchInput>,
+    mut ladder: ResMut<RenderLadder>,
 ) {
     let g = &mut *g;
     take_debug(|n, t| g.queue_cmd_at(n as i64, t)); // (`?stills`' catch-up applies each at its arrival frame: Game::rdt_of)
-    g.sc.inputs = inputs(win.physical_width(), win.physical_height(), win.scale_factor());
+    // the render scale and per-pixel lights the ladder left in force (render.lisp END-FRAME's, for the next frame: ruling M5-R7)
+    let (render_scale, pixel_lights) = quality(ladder.level());
+    g.sc.inputs = SceneInputs { render_scale, pixel_lights, ..inputs(win.physical_width(), win.physical_height(), win.scale_factor()) };
     // the menus' pointer (window px, as the hot boxes) and platform.c's FOCUS_LOST (every key released, FOCUS-LOST-P for the frame)
     if let Some(c) = win.cursor_position() {
         let p = [c.x * win.scale_factor(), c.y * win.scale_factor()];
@@ -99,16 +102,9 @@ fn drive(
         };
         g.page_touch(t.id, ph, t.position.x, t.position.y, css, now_ms());
     }
-    for &k in keys.get_just_pressed() {
-        if let Some(sc) = scancode(k) {
-            g.key(sc, true);
-        }
-    }
-    for &k in keys.get_just_released() {
-        if let Some(sc) = scancode(k) {
-            g.key(sc, false);
-        }
-    }
+    duel_app::bridge::clear_touch_stamps(); // (the update's stamps are taken: pf_pump empties its queue each frame)
+    // the keys in the order they came (platform.c's SDL queue; input.rs key_events)
+    key_events(keys.read().map(key_event), |sc, down| g.key(sc, down));
     // the bank before the first frame: sounds while they fit in main.c's STARTUP_FRAME_MS of this update (at least one)
     let t0 = now_ms();
     let sound = loop {
@@ -152,6 +148,9 @@ fn drive(
     }
     if n > 0 {
         mark_started(); // (startup done: the `startup:` line follows)
+        // port: END-FRAME's r_timing, once per rendered frame (this update draws its last frame): on for a coarse pointer, as
+        // onehand.lisp ONEHAND-INIT sets `*auto-render-scale*`; off, the level stays 0 (r_timing returns 0)
+        ladder.frame(g.kb.deck.page.coarse, now_ms());
     }
 }
 

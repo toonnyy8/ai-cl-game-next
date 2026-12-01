@@ -34,9 +34,9 @@ fn scene_groups(rp: &mut wgpu::RenderPass, g: &Gpu) {
     rp.set_bind_group(3, &*g.g_frame, &[]);
 }
 
-/// port: r_draw_queue. Returns the records drawn.
-fn draw_queue(rp: &mut wgpu::RenderPass, g: &Gpu, pipes: &Pipes, dq: &[[f32; DQ_STRIDE]], transparent: bool) -> u32 {
-    let (mut cur_pipe, mut cur_buf, mut drawn) = (usize::MAX, u32::MAX, 0);
+/// port: r_draw_queue. Returns the records drawn and their triangles (r_tris' share).
+fn draw_queue(rp: &mut wgpu::RenderPass, g: &Gpu, pipes: &Pipes, dq: &[[f32; DQ_STRIDE]], transparent: bool) -> (u32, u32) {
+    let (mut cur_pipe, mut cur_buf, mut drawn, mut tris) = (usize::MAX, u32::MAX, 0, 0);
     for (i, q) in dq.iter().enumerate() {
         let Some(pipe) = pipe_of(q, transparent) else { continue };
         let id = q[23] as i32;
@@ -51,8 +51,9 @@ fn draw_queue(rp: &mut wgpu::RenderPass, g: &Gpu, pipes: &Pipes, dq: &[[f32; DQ_
         }
         rp.draw(m.first..m.first + m.count, i as u32..i as u32 + 1);
         drawn += 1;
+        tris += m.count / 3;
     }
-    drawn
+    (drawn, tris)
 }
 
 /// port: r_draw_batch.
@@ -144,8 +145,10 @@ pub(super) fn duel_frame(view: ViewQuery<&ViewTarget>, gpu: Option<Res<Gpu>>, mi
             rp.set_pipeline(pipes[if p[10] != 0.0 { RP_SKY_TOON } else { RP_SKY }].unwrap());
             rp.draw(0..3, 0..1); // (transparent: the clear (0,0,0,0) stays)
         }
-        draw_queue(&mut rp, g, &pipes, &mir.dq, false);
-        draw_queue(&mut rp, g, &pipes, &mir.dq, true);
+        let (d0, t0) = draw_queue(&mut rp, g, &pipes, &mir.dq, false);
+        let (d1, t1) = draw_queue(&mut rp, g, &pipes, &mir.dq, true);
+        super::DRAWS.store(d0 + d1, std::sync::atomic::Ordering::Relaxed);
+        super::TRIS.store(t0 + t1, std::sync::atomic::Ordering::Relaxed);
         if !layer {
             draw_batch(&mut rp, &pipes, RP_FXT, &g.fx[2], nft);
             if mir.fu159 > 0.0 {

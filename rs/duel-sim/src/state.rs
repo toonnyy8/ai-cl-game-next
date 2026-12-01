@@ -95,6 +95,8 @@ pub struct Match {
     pub kits: std::sync::Arc<crate::fighter::KitTable>,
     /// body.lisp `*mirror-rim*` (`Data::mirror_rim`), read and checked once at load: a mirror match P2's model rim (PARRY-WATCH).
     pub mirror_rim: [f32; 3],
+    /// fighter.lisp `*PERFECT-HW*`, built once at load from the loaded knobs (`combat::perfect_hw`): the perfect Hoho's counter window.
+    pub perfect_hw: crate::combat::Hw,
     /// `*pending*`: hits collected this step, applied together (combat.rs).
     pub pending: crate::combat::Queue<crate::combat::Pending, { crate::combat::PENDING_MAX }>,
     /// `*kikons*`: (attacker victim move) of every Kikon confirmed this step, in the order queued.
@@ -265,7 +267,7 @@ macro_rules! match_clone {
 match_clone!(
     ents, transform, motion, fighter, gauges, pilot, hazard, ics, hss, yss, p1, p2, rng, time, match_tick, flow, timer, winner, slow_acc, cine,
     cine_placed, log_on, log, skip_cines, cine_hold, turbo, cine_placed_e, cine_serial, frame_n, ft, paused, mode, picks, match_seed, cmds, gate,
-    gate_results, gate_busy, gate_seed0, gate_seeds, knobs, data, kits, mirror_rim, pending, kikons, soul_breaks, hz_keep, hz_dead, iccs,
+    gate_results, gate_busy, gate_seed0, gate_seeds, knobs, data, kits, mirror_rim, perfect_hw, pending, kikons, soul_breaks, hz_keep, hz_dead, iccs,
     pacing_log, unported, halt, probe, god, window_override, rulings, hs_trace, konpaku_start, masher_seats, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
     view_behind, settings, fq_end, looks, scr, binds, thumb, practice, mc_recs,
 );
@@ -328,6 +330,7 @@ impl Match {
             gate_busy: false,
             gate_seed0: 0,
             gate_seeds: 20,
+            perfect_hw: crate::combat::perfect_hw(&knobs),
             knobs,
             data,
             kits: std::sync::Arc::new(crate::fighter::KitTable::new(data)),
