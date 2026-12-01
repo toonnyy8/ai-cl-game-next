@@ -84,7 +84,7 @@ pub struct Match {
     /// `*gate*`: (seed, pair) matches still to run.
     pub gate: VecDeque<(i64, [Character; 2])>,
     /// `*gate-results*`: (pair, K.O.) per finished gate match (the summary's log line is not ported).
-    pub gate_results: Vec<([Character; 2], bool)>,
+    pub gate_results: Vec<([Character; 2], f32, bool)>,
     pub gate_busy: bool,
     pub gate_seed0: i64,
     pub gate_seeds: i64,
@@ -116,6 +116,12 @@ pub struct Match {
     pub iccs: Vec<crate::ichigo::clones::Icc>,
     /// `*pacing-log*`: T once START-CVC ran (never reset): Ichigo's pacing log writes its ICS slots (IC-ACC-WATCH).
     pub pacing_log: bool,
+    /// combat.lisp `*blow-aways*` (a sim-state.lisp root, so in the snapshot): blow-aways this match (the gate row's count; START-CVC
+    /// zeroes it).
+    pub blow_aways: i64,
+    /// gate.lisp / components.lisp's gate counters (`*pacing*`, `*cup-acc*`) and the rows a GATE-UPDATE formatted: outside the
+    /// snapshot, shared by every clone (gate.rs `PacingCell`).
+    pub pacing: crate::gate::PacingCell,
     /// Not Lisp's: the replay tool's brainless mode detached the brains (replay.lisp RP-DETACH; the trace's vpads hold what they would
     /// write), so P2 without a brain is a detached seat, not the title's or VS PLAYER's P2 (PRACTICE-DUMMY! / DUMMY-PRESS!, M5 Task 9).
     pub brains_detached: bool,
@@ -278,7 +284,7 @@ match_clone!(
     ents, transform, motion, fighter, gauges, pilot, hazard, ics, hss, yss, p1, p2, rng, time, match_tick, flow, timer, winner, slow_acc, cine,
     cine_placed, log_on, log, skip_cines, cine_hold, turbo, no_draw, cine_placed_e, cine_serial, frame_n, ft, paused, mode, picks, match_seed, cmds, gate,
     gate_results, gate_busy, gate_seed0, gate_seeds, knobs, data, kits, mirror_rim, perfect_hw, pending, kikons, soul_breaks, hz_keep, hz_dead, iccs,
-    pacing_log, brains_detached, halt, probe, god, window_override, rulings, hs_trace, konpaku_start, masher_seats, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
+    pacing_log, blow_aways, pacing, brains_detached, halt, probe, god, window_override, rulings, hs_trace, konpaku_start, masher_seats, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
     view_behind, settings, fq_end, looks, scr, binds, thumb, practice, mc_recs,
 );
 
@@ -353,6 +359,8 @@ impl Match {
             hz_dead: Vec::with_capacity(crate::consts::MAX_ENTITIES),
             iccs: Vec::with_capacity(ICC_RESERVE),
             pacing_log: false,
+            blow_aways: 0,
+            pacing: crate::gate::PacingCell::new(),
             brains_detached: false,
             halt: None,
             probe: crate::debug::scenes::Probe::new(),

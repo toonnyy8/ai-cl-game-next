@@ -1,6 +1,6 @@
 //! port: ichigo.lisp's hook functions (the kits' :hooks, the moves' frame / land hooks), his :tick (the stance, the parry from blockstun
 //! and its tell, the afterimage watch, the clones' replay watch, O's charge, the pacing log's ICS slots). The EMITs are looks; PACE /
-//! IC-KEY are the gate's debug counters (not in B: not ported).
+//! IC-KEY are the gate's debug counters (not in B: `crate::gate::pace`, `PaceKey`).
 use super::clones::*;
 use crate::components::{Button, Contact, Difficulty, Form, HzData, Phase, State, Sym};
 use crate::ecs::Entity;
@@ -35,10 +35,19 @@ pub fn ic(m: &mut Match, e: Entity) {
 /// port: ICHIGO-HIT (both forms' :hit): a clone's hit tells its clone what it did (its string's gate and its fate); a replayed hit
 /// carries his move's effects. HAZARD: the hazard that dealt it (its struct even if destroyed this HIT-APPLY).
 pub fn hit(m: &mut Match, att: Entity, def: Entity, res: Res, hazard: Option<Entity>) {
-    // pace: GETSUGA-WAVE / JUJI-WAVE by contact
-    let Some(HzData::Icc(c)) = hazard.and_then(|h| m.hazard_of(h)).map(|hz| hz.data) else { return };
+    use crate::gate::{pace, PaceKey, Part};
+    let hz = hazard.and_then(|h| m.hazard_of(h)).map(|hz| (hz.look, hz.data));
+    if let (Some((look, _)), Some(ct)) = (hz, contact_of(Some(res))) {
+        for (l, k) in [("ICHIGO-GETSUGA-LOOK", "GETSUGA-WAVE"), ("ICHIGO-JUJI-LOOK", "JUJI-WAVE")] {
+            if look == Some(Sym(l)) {
+                pace(m, att, PaceKey::of(Part::S(k), Part::S(ct.name())), 1);
+            }
+        }
+    }
+    let Some((_, HzData::Icc(c))) = hz else { return };
     let Some(ct) = contact_of(Some(res)) else { return };
-    let cc = &mut m.iccs[c]; // pace: CLONE contact
+    pace(m, att, PaceKey::of(Part::S("CLONE"), Part::S(ct.name())), 1);
+    let cc = &mut m.iccs[c];
     (cc.hit, cc.touched) = (Some(ct), true);
     if cc.state == IccState::Replay && ct == Contact::Hit {
         clone_replay_hit(m, att, def, c);
@@ -323,26 +332,52 @@ pub(crate) fn parry_watch(m: &mut Match, e: Entity) {
 }
 
 /// port: IC-ACC-WATCH's ICS slots (the pacing log, on in a gate: START-CVC's *pacing-log*): each move instance of his and its contact,
-/// the Kikons he took. (Its PACE counts are the gate's debug lines.)
+/// the Kikons he took, and its PACE counts (the gate's debug rows: NAME-HIT / -BLK / -WHF, the move, the stance's band, KESSA's ticks,
+/// KIKON-form-worth).
 fn acc_watch(m: &mut Match, e: Entity) {
+    use crate::gate::{pace, PaceKey, Part};
     let f = fighter(m, e);
-    let (mvid, sf, contact) = (crate::fighter::current_move(f), f.sf, f.contact);
+    let (mvid, sf, contact, form, dist, kikon_n) = (crate::fighter::current_move(f), f.sf, f.contact, f.form, f.dist, f.kikon_n);
     let kikons = m.gauges.get(e).unwrap().kikons;
+    let name = |m: &Match, id| Part::S(crate::fighter::mv(m, id).name.as_str());
+    let (acc_mv, acc_sf, acc_hit) = m.ics.get(e).map(|st| (st.acc_mv, st.acc_sf, st.acc_hit)).unwrap();
+    if let Some(old) = acc_mv
+        && (mvid != acc_mv || sf < acc_sf)
+    {
+        let r = match acc_hit {
+            Some(Contact::Hit) => "HIT",
+            Some(Contact::Block) => "BLK",
+            None => "WHF",
+        };
+        pace(m, e, PaceKey::of(name(m, old), Part::S(r)), 1);
+        m.ics.get_mut(e).unwrap().acc_mv = None;
+    }
+    if let Some(id) = mvid
+        && m.ics.get(e).unwrap().acc_mv.is_none()
+    {
+        let st = m.ics.get_mut(e).unwrap();
+        (st.acc_mv, st.acc_hit) = (mvid, None);
+        pace(m, e, PaceKey([Some(name(m, id)), None, None]), 1);
+        let n = crate::fighter::mv(m, id).name.as_str();
+        if n.eq_ignore_ascii_case("ic-tsuki") || n.eq_ignore_ascii_case("ic-tsuki-k2") {
+            let band = if dist <= 3.0 { "D3" } else if dist <= 5.5 { "D5" } else { "DFAR" };
+            pace(m, e, PaceKey::of(name(m, id), Part::S(band)), 1);
+        }
+    }
     let st = m.ics.get_mut(e).unwrap();
-    if st.acc_mv.is_some() && (mvid != st.acc_mv || sf < st.acc_sf) {
-        st.acc_mv = None; // pace: NAME-HIT / -BLK / -WHF
-    }
-    if mvid.is_some() && st.acc_mv.is_none() {
-        (st.acc_mv, st.acc_hit) = (mvid, None); // pace: the move (and the stance's distance)
-    }
     if mvid.is_some() {
         st.acc_sf = sf;
         if let Some(c) = contact {
             st.acc_hit = Some(if c == Contact::Hit || st.acc_hit == Some(Contact::Hit) { Contact::Hit } else { Contact::Block });
         }
     }
+    if form == Form::Kessa {
+        pace(m, e, PaceKey::kw("KESSA-TICKS"), 1);
+    }
+    let st = m.ics.get_mut(e).unwrap();
     if kikons > st.acc_kikons {
-        st.acc_kikons = kikons; // pace: KIKON form worth
+        st.acc_kikons = kikons;
+        pace(m, e, PaceKey::of3(Part::S("KIKON"), Part::S(form.name()), Part::I(kikon_n)), 1);
     }
 }
 

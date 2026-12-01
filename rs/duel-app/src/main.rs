@@ -136,7 +136,10 @@ fn drive(
         render::probe::set_tick(g.m.match_tick);
         duel_app::bridge::with_mixer(|mx| g.play_sounds(mx));
         for msg in g.sc.msgs.iter() {
-            say(&msg.to_string());
+            match *msg {
+                duel_sim::screens::Msg::GateLine(i) => say(&g.m.pacing.line(i)), // (GATE-UPDATE's rows: their text is the match's)
+                _ => say(&msg.to_string()),
+            }
             if *msg == duel_sim::screens::Msg::Manual {
                 duel_app::bridge::page_set(duel_sim::settings::PS_MANUAL, 1); // (OPEN-MANUAL: pwa.js opens manual.html in this window)
             }

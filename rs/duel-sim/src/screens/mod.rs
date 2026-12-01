@@ -128,6 +128,9 @@ pub enum Msg {
     Page { coarse: bool, left: bool, ix: [u8; crate::state::SETTINGS_N] },
     /// FQ-RESET-ALL's `duel fq reset`.
     FqReset,
+    /// GATE-UPDATE's rows (gate.lisp: the gate row, the evo line, the cups / Ichigo / Hisagi lines, the per-pairing summary), formatted
+    /// once a match into `Match.pacing` (gate.rs `PacingCell::line`): the page prints line I in this message's place.
+    GateLine(u16),
     /// fq-online.lisp FQ-TABLE's `duel fq load ME VS page|fresh matches M checksum C` (a cell made: from the page or fresh).
     FqLoad { me: i64, vs: i64, page: bool, matches: i64, checksum: i64 },
     /// PRACTICE's lines (practice.rs, M5 Task 2).
@@ -179,6 +182,7 @@ impl fmt::Display for Msg {
             Msg::BindReset => f.write_str("duel bind reset"),
             Msg::Manual => f.write_str("duel manual"),
             Msg::FqReset => f.write_str("duel fq reset"),
+            Msg::GateLine(i) => write!(f, "duel gate line {i}"), // (the text is `Match.pacing`'s: gate.rs)
             Msg::FqLoad { me, vs, page, matches, checksum } => {
                 write!(f, "duel fq load {me} {vs} {} matches {matches} checksum {checksum}", if page { "page" } else { "fresh" })
             }
