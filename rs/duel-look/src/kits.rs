@@ -65,7 +65,7 @@ pub type HudTagFn = fn(&Match, Entity) -> &'static str;
 pub type MeterLabelFn = fn(&Kit) -> &str;
 /// A hazard's `:look` function (hazards.lisp HAZARD-DRAW's funcall): (hazard rdt), with the frame's context, the posed-body access, the
 /// match and the drawn place of a fighter; Some: a look path not ported.
-pub type HzLookFn = fn(&mut Ctx, &mut crate::fx::hazard::HzBodies, &Match, &duel_sim::components::Hazard, &dyn Fn(Entity) -> [f32; 3], f32) -> Option<&'static str>;
+pub type HzLookFn = fn(&mut Ctx, &mut crate::fx::hazard::HzBodies, &Match, &duel_sim::components::Hazard, &dyn Fn(Entity) -> [f32; 3], f32);
 /// A kit's `:aura` function (vfx.lisp VFX-AURA's funcall): (x y z h dt k), K the presence before VFX-AURA's cap.
 pub type AuraFn = fn(&mut Ctx, &mut AuraWorld, f32, f32, f32, f32, f32, f32);
 
@@ -268,7 +268,15 @@ const NF: usize = Form::ALL.len();
 pub struct LookTable([[LookHooks; NF]; NC]);
 
 impl LookTable {
+    /// Every kit's look hooks (`LookHooks::of` panics on a symbol `LOOKS` lacks), and every move's upper-case `:look` (a wave's hazard
+    /// look: ICHIGO-GETSUGA-LOOK, YAMA-SPIRAL-LOOK …) a hazard look `hz_look` binds (HAZARD-DRAW's FUNCALL never meets an undefined
+    /// function; the sim's own hazard looks are tests/kits.rs `every_hazard_look_resolves`).
     pub fn new(d: &Data) -> LookTable {
+        for mv in &d.moves {
+            if let Some(l) = mv.params.look.as_deref().filter(|l| l.bytes().any(|b| b.is_ascii_uppercase())) {
+                assert!(hz_look(l).is_some(), "{}: :look {l} is no hazard look in kits::LOOKS", mv.id);
+            }
+        }
         let mut t = [[LookHooks::default(); NF]; NC];
         for (ci, &c) in Character::ALL.iter().enumerate() {
             for (fi, &f) in Form::ALL.iter().enumerate() {

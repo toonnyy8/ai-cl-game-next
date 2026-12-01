@@ -41,21 +41,6 @@ pub mod thumb;
 pub mod time;
 pub mod vpad;
 
-/// A sim path not ported yet: records NAME in `m.unported` (the first one wins) and returns from the calling function
-/// (with `Default::default()`, or the value given as a third argument).
-#[macro_export]
-macro_rules! unported {
-    ($m:expr, $name:expr) => {
-        $crate::unported!($m, $name, Default::default())
-    };
-    ($m:expr, $name:expr, $ret:expr) => {{
-        if $m.unported.is_none() {
-            $m.unported = Some($name);
-        }
-        return $ret;
-    }};
-}
-
 /// port: CLOG — `clog!(m, "fmt", args…)` with `m: &mut Match` (an owned match: `clog!(&mut m, …)`); the arguments are not evaluated while the log is off.
 #[macro_export]
 macro_rules! clog {
@@ -75,17 +60,5 @@ mod tests {
     #[test]
     fn sim_crate_builds() {
         assert_eq!(super::VERSION, "0.0.0");
-    }
-
-    fn first_unported_wins(m: &mut crate::state::Match, name: &'static str) -> i64 {
-        crate::unported!(m, name, 7)
-    }
-
-    #[test]
-    fn unported_records_first_and_returns() {
-        let mut m = crate::hashline::tests::new_match();
-        assert_eq!(first_unported_wins(&mut m, "CPU-A"), 7);
-        assert_eq!(first_unported_wins(&mut m, "CPU-B"), 7);
-        assert_eq!(m.unported, Some("CPU-A"));
     }
 }

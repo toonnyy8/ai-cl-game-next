@@ -45,6 +45,7 @@ function fatal(msg) {
   d.textContent = running() ? 'The game stopped: ' + msg + '. Reload to continue.' : 'Cannot start: ' + msg;
   d.style.display = 'block';
 }
+globalThis.engineFatal = fatal;   // (the wasm's halt, SHOW-FATAL's `game-frame: …`: bridge.rs engine_fatal)
 import init, * as wasm from './index.js';
 // Sound (docs/bevy/M3B_NOTES.md §6): the frozen page's SDL3 emscripten audio device, as it is. A ScriptProcessorNode of 2048 frames,
 // 0 inputs, 2 outputs pulls the mixer (wasm.audio_fill: au_cb, interleaved L R) each buffer. While the AudioContext is suspended

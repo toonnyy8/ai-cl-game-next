@@ -283,7 +283,7 @@ fn sickle_timer_on_fighters() {
     mm.gauges.get_mut(a).unwrap().awaken = max;
     hooks::tick(&mut mm, a);
     assert_eq!(mm.gauges.get(a).unwrap().awaken, max); // 137
-    assert_eq!(mm.unported, None);
+    assert_eq!(mm.halt, None);
 }
 
 /// hisagi.lisp 141-170: the anchor (a throw's first contact writes the victim's centre; a whiff its line's end on its last active
@@ -340,7 +340,7 @@ fn anchor_and_chain() {
     }
     let k2 = m("hs-k2");
     assert!(window_touches_p(&mut mm, k2, 0, a, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, -1.6, 0.38, 1.8)); // 170
-    assert_eq!(mm.unported, None);
+    assert_eq!(mm.halt, None);
 }
 
 /// hisagi.lisp 174-198: the windmill's data and hold, the ward, :ok refusing L / SP2 while out, :command's OUT graph and :HOLD.
@@ -382,7 +382,7 @@ fn windmill_ok_command() {
     idle(&mut mm, a);
     assert!(!duel_sim::fighter::try_kit_command(&mut mm, a, "f", Some(Button::Flash))); // 196
     assert_eq!(mm.fighter.get(a).unwrap().state, State::Idle); // 197
-    assert_eq!(mm.unported, None);
+    assert_eq!(mm.halt, None);
 }
 
 /// hisagi.lisp 203-213: the K enders' push from 6.0 m (Q6 B); after it the O lane and SP1 reach him, SP2's line chases him.
@@ -536,7 +536,7 @@ fn s1_charge_on_fighters() {
     put(&mut mm, a, kz, 0);
     hooks::kaza_start(&mut mm, a);
     assert!(st(&mm, a).charge == 0 && !st(&mm, a).kstr && !st(&mm, a).kz_let); // 317
-    assert_eq!(mm.unported, None);
+    assert_eq!(mm.halt, None);
 }
 
 /// hisagi.lisp 321-358 (S2): no :hit-only; K1's chain opens on a block; the leap copies; the leap's speed; the ender push uncharged.
@@ -680,7 +680,7 @@ fn kin_unlock() {
     duel_sim::core_sim::core_clash(&mut mm, h, o);
     hooks::reset(&mut mm, h);
     assert!(!st(&mm, h).kin); // 1089
-    assert_eq!(mm.unported, None);
+    assert_eq!(mm.halt, None);
 }
 
 /// triangle.lisp 202-252 / 281: his core Shikai (the tells, the routes' segments and damage, AS1's four cuts and hop, the chain's
@@ -801,7 +801,7 @@ fn hss_survives_a_rollout() {
     let mut s = duel_sim::cpu::Search::new();
     duel_sim::flow::go_title(&mut mm);
     duel_sim::debug::debug_command(&mut mm, &mut s, 83000);
-    assert_eq!(mm.unported, None);
+    assert_eq!(mm.halt, None);
     let p1 = mm.p1;
     let t = mm.match_tick;
     let h = hs(&mut mm, p1);
@@ -814,7 +814,7 @@ fn hss_survives_a_rollout() {
     for _ in 0..40 {
         duel_sim::flow::sim_step_lean(&mut mm, &mut s, &mut inp);
     }
-    assert_eq!(mm.unported, None);
+    assert_eq!(mm.halt, None);
     let moved = hs_ref(&mm, p1);
     assert!(moved.zan < 100 && moved != hs_ref(&snap, p1), "{moved:?}");
     assert_ne!(duel_sim::hashline::bits_line(&mm), b0);
@@ -856,7 +856,7 @@ fn core_start_keys() {
     }
 }
 
-/// His Shikai debug scenes (HISAGI-TEST 83000+k, 83100+k / 83200+k, 83900): each runs with nothing unported and ends with the two probe
+/// His Shikai debug scenes (HISAGI-TEST 83000+k, 83100+k / 83200+k, 83900): each runs with no Lisp error (`halt`) and ends with the two probe
 /// lines; 4 / 6 / 8 / 9 / 19 start NAGI / J1 / the windmill / NAGI with J or K latched; 2 leaves the sickle out, anchored 3 m ahead;
 /// 83125 / 83230 set his Shikai's damage dealt / taken x in this match only. (No trace keys these lines: their values are the Lisp's
 /// formats, read off HISAGI-PROBE-LINE.)
@@ -869,7 +869,7 @@ fn shikai_debug_scenes() {
     for (k, mv) in [(0, None), (1, None), (2, None), (4, Some("hs-k1")), (5, None), (6, Some("hs-j1")), (8, Some("hs-kaza")), (9, Some("hs-k1")), (19, Some("hs-k1"))] {
         mm.log.clear();
         duel_sim::debug::debug_command(&mut mm, &mut s, 83000 + k);
-        assert_eq!(mm.unported, None, "83000+{k}");
+        assert_eq!(mm.halt, None, "83000+{k}");
         let n = mm.log.len();
         assert!(mm.log[n - 2].starts_with(&format!("duel probe hisagi test {k} t ")) && mm.log[n - 1].starts_with(&format!("duel probe hisagi-bind test {k} t ")), "{:?}", &mm.log[n - 2..]);
         assert_eq!(name(&mm).as_deref(), mv, "83000+{k}");
@@ -891,7 +891,7 @@ fn shikai_debug_scenes() {
     duel_sim::debug::debug_command(&mut mm, &mut s, 83900);
     assert!(mm.log.last().unwrap().starts_with("duel probe hisagi-bind probe t "));
     duel_sim::debug::debug_command(&mut mm, &mut s, 83010);
-    assert_eq!(mm.unported, None); // (the Bankai's scenes: M4a Task 4, `bankai_debug_scenes`)
+    assert_eq!(mm.halt, None); // (the Bankai's scenes: M4a Task 4, `bankai_debug_scenes`)
 }
 
 /// HISAGI-TEST 3: Hisagi 8 m from Ichigo (the frozen code's `(setup :ichigo 8.0)`; its docstring's Yamamoto is stale), Ichigo's L
@@ -902,7 +902,7 @@ fn debug_83003_windmill_against_ichigo() {
     let mut s = duel_sim::cpu::Search::new();
     duel_sim::flow::go_title(&mut mm);
     duel_sim::debug::debug_command(&mut mm, &mut s, 83003);
-    assert_eq!(mm.unported, None);
+    assert_eq!(mm.halt, None);
     let name = |mm: &Match, e: Entity| mm.fighter.get(e).unwrap().mv.map(|i| duel_sim::fighter::mv(mm, i).name.clone());
     let (p1, p2) = (mm.p1, mm.p2);
     assert_eq!(mm.fighter.get(p2).unwrap().character, Some(Character::Ichigo));
@@ -921,7 +921,7 @@ fn debug_83007_bridge_latch() {
     let mut s = duel_sim::cpu::Search::new();
     duel_sim::flow::go_title(&mut mm);
     duel_sim::debug::debug_command(&mut mm, &mut s, 83007);
-    assert_eq!(mm.unported, None);
+    assert_eq!(mm.halt, None);
     let p1 = mm.p1;
     let f = mm.fighter.get(p1).unwrap();
     assert_eq!(f.queued, Some(duel_sim::components::Queued::Sig));
@@ -936,7 +936,7 @@ fn debug_83007_bridge_latch() {
     duel_sim::fighter::move_commands(&mut mm, p1, id, sf);
     let f = mm.fighter.get(p1).unwrap();
     assert_eq!(f.mv.map(|i| duel_sim::fighter::mv(&mm, i).name.as_str()), Some("hs-kaza-j"));
-    assert!(f.chained && f.queued.is_none() && mm.unported.is_none());
+    assert!(f.chained && f.queued.is_none() && mm.halt.is_none());
 }
 
 // ================================================================ M4a Task 4: the Bankai (hisagi.lisp 360-938, 968-1029, 1099-1107)
@@ -1219,7 +1219,7 @@ fn bankai_switch_on_stand_ins() {
     mm.fighter.get_mut(h).unwrap().cls_t = 104;
     bankai::bk_clash(&mut mm, h, o);
     assert_eq!(rei(&mm), (I(596), I(1104)));
-    assert_eq!(mm.unported, None);
+    assert_eq!(mm.halt, None);
     // the mirror, both bound: one balance a step for the pair
     let (mut mm, a, b) = pair(Character::Hisagi);
     mm.match_tick = 200;
@@ -1262,7 +1262,7 @@ fn bankai_pointer_and_as() {
         duel_sim::core_sim::core_as_start(&mut mm, a);
         assert_eq!(mv_name(&mm), to);
     }
-    assert_eq!(mm.unported, None);
+    assert_eq!(mm.halt, None);
 }
 
 /// hisagi.lisp 588, 593, 599, 611, 614, 620: B4a's dead zones (the ranged openers' only, no other move of the game but §28's bands and the Shikai's K1 / NS1);
@@ -1418,7 +1418,7 @@ fn bankai_tip() {
     for (n, g0) in [("hs-r-k1", 14), ("hs-r-k2", 14), ("hs-r-j2s", 8), ("hs-r-k3g", 18), ("hs-r-j3g", 12)] {
         assert!(fm(n).hits.iter().all(|w| w.guard == Some(duel_sim::cl::round_f32(g0 as f32 * 1.3) as i32)), "{n}");
     }
-    assert_eq!(mm.unported, None);
+    assert_eq!(mm.halt, None);
 }
 
 /// hisagi.lisp 691 (its `fboundp` half not ported), 704, 708, 717, 732, 735: the openers' volumes and the route links along the chain (HS-R-LINK-SEG out to 7 m); K1's annulus, the bind's
@@ -1560,7 +1560,7 @@ fn bankai_kin() {
     duel_sim::core_sim::core_clash(&mut mm, o, h);
     assert!(st(&mm, h).kin && mm.gauges.get(h).unwrap().reishi == I(512) && mm.gauges.get(o).unwrap().reishi == I(1188));
     bankai::bk_tick(&mut mm, h);
-    assert!(st(&mm, h).kin && mm.unported.is_none());
+    assert!(st(&mm, h).kin && mm.halt.is_none());
 }
 
 /// HSS as hisagi-oracle prints it: the slots in order and HS-HASH's string (tests/fixtures/hisagi-oracle.lisp's DUMP: the frozen
@@ -1672,7 +1672,7 @@ fn form_change_clears_the_chain() {
     steps(&mut mm, &mut s, 2);
     snap(&mm, "f2");
     let after_bind_reset = mm.clone();
-    assert_eq!(mm.unported, None);
+    assert_eq!(mm.halt, None);
     for (g, w) in got.iter().zip(want) {
         assert_eq!(g, w);
     }
@@ -1726,7 +1726,7 @@ fn awakening_clears_the_shikai_when_ruled() {
         for _ in 0..175 {
             duel_sim::flow::sim_step_lean(&mut mm, &mut s, &mut Still);
         }
-        assert_eq!(mm.unported, None);
+        assert_eq!(mm.halt, None);
         let a = hs_ref(&mm, p1);
         let shikai = (a.out_t, a.ret_t, a.anchored, a.kaza, a.charge, a.kstr, a.leapt, a.zan, a.zan_pend);
         if ruled {
@@ -1761,7 +1761,7 @@ fn bankai_cinematics() {
 
 /// His Bankai's debug scenes (HISAGI-TEST 83010-83099, 83300+k / 83400+k, the switch routes 83600+d / 83700+d, the steal scene 83815 /
 /// 83816, the fallback line). 83010's and 83012's probe lines are the key's (`$ORACLE/draw/quiet-83010.log`, `quiet-83012.log`: Task 1's
-/// scenes, the frozen page's lines copied here); the others run with nothing unported, their probe lines and their state.
+/// scenes, the frozen page's lines copied here); the others run with no Lisp error, their probe lines and their state.
 #[test]
 fn bankai_debug_scenes() {
     let mut mm = Match::new(data());
@@ -1770,7 +1770,7 @@ fn bankai_debug_scenes() {
     let mut run = |mm: &mut Match, c: i64| {
         mm.log.clear();
         duel_sim::debug::debug_command(mm, &mut s, c);
-        assert_eq!(mm.unported, None, "{c}");
+        assert_eq!(mm.halt, None, "{c}");
         mm.log.iter().filter(|l| !l.starts_with('[')).cloned().collect::<Vec<_>>()
     };
     let key = [
@@ -1856,12 +1856,12 @@ fn bankai_debug_scenes() {
     let mut m2 = Match::new(mm.data); // (a match of its own: the PRACTICE options are shared by every clone, ruling M5-R3)
     duel_sim::flow::go_title(&mut m2);
     duel_sim::debug::debug_command(&mut m2, &mut duel_sim::cpu::Search::new(), 83811);
-    assert!(m2.unported.is_none() && m2.mode == duel_sim::state::Mode::Practice && near(gap(&m2), 2.2));
+    assert!(m2.halt.is_none() && m2.mode == duel_sim::state::Mode::Practice && near(gap(&m2), 2.2));
     assert_eq!((m2.practice.get().dummy, m2.fighter.get(m2.p1).unwrap().form), (duel_sim::practice::Dummy::GuardAll, Form::Bankai));
     for c in [83500, 83901, 83946, 83980, 83994] { // (hisagi-stills.lisp's: stills.rs, Task 9)
         let mut m2 = mm.clone();
         duel_sim::debug::debug_command(&mut m2, &mut duel_sim::cpu::Search::new(), c);
-        assert!(m2.unported.is_none(), "{c}: ported");
+        assert!(m2.halt.is_none(), "{c}: ported");
     }
     // the cinematics' stills (Task 8, hisagi-stills.lisp HISAGI-CINE-DEBUG): 83966 plays 刈れ; 83972 holds it at its beat 2's middle
     // frame (*hs-cine-beats* (12 40 64 …): 64); 83976 lets go
@@ -1869,11 +1869,11 @@ fn bankai_debug_scenes() {
     let mut s2 = duel_sim::cpu::Search::new();
     duel_sim::debug::debug_command(&mut m2, &mut s2, 83966);
     let c = m2.cine.as_ref().expect("刈れ playing");
-    assert_eq!((c.name.lisp(), c.cf, c.hold, m2.hs_cine_k, m2.unported), ("HS-KARE-CINE", 0, None, 1, None));
+    assert_eq!((c.name.lisp(), c.cf, c.hold, m2.hs_cine_k, m2.halt), ("HS-KARE-CINE", 0, None, 1, None));
     duel_sim::debug::debug_command(&mut m2, &mut s2, 83972);
     assert_eq!((m2.cine.as_ref().map(|c| (c.name.lisp(), c.hold)), m2.cine_hold), (Some(("HS-KARE-CINE", Some(64))), true));
     duel_sim::debug::debug_command(&mut m2, &mut s2, 83976);
-    assert!(m2.cine.is_none() && !m2.cine_hold && m2.unported.is_none());
+    assert!(m2.cine.is_none() && !m2.cine_hold && m2.halt.is_none());
 }
 
 struct NoInput;
@@ -1938,6 +1938,6 @@ fn kubikake_cine_step_events() {
             got.push(actors(&mm, &format!("k{cf}")));
         }
     }
-    assert_eq!(mm.unported, None);
+    assert_eq!(mm.halt, None);
     assert_eq!(got, want);
 }

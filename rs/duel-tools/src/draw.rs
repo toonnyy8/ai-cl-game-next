@@ -16,7 +16,8 @@
 //! Prints `draw OK <scene> <frames>` (exit 0) or the first mismatch (scene, frame, array, index, both values; exit 1), a line with
 //! the largest error per array, and the heap allocations: the whole frame's (sink and draw included) in the frames after frame 0
 //! that run no command (the combat log off after the commands' frame, as the sim's 0-alloc gate), and `draw_frame`'s alone in every
-//! frame from frame 1 (command frames too). Exit 3: the replay reached an `unported!` sim path or a `look_unported`; exit 2: bad arguments.
+//! frame from frame 1 (command frames too). A Lisp error (`Match.halt`) stops the replay with `draw HALT <scene> frame <f>: game-frame: …`
+//! (exit 1: no keyed scene halts); exit 2: bad arguments.
 //! When the key has `<scene>.au`, the scene's sound is replayed too (M3B_NOTES §6: the bank, the Player draining each frame's
 //! `Scene.sounds`, the mixer run by the audio rule) and every keyed `.au` frame is compared, calls and PCM bit for bit; without
 //! `--frames`, a run that stops before the `.au`'s last keyed frame fails.
@@ -390,7 +391,11 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
         (sc.page, sc.pads) = (deck.page, deck.pads.mask());
         sc.hud.mn.input = MenuInput { key: INPUT_KEYS.iter().any(|&k| deck.keys.key_pressed(k)), pad: duel_look::hud::menu::pad_pressed(&deck), ..MenuInput::default() };
         let mut input = crate::draw_dev::Rec { dev: &mut deck, key: vkey.as_mut(), frame: f };
-        flow::frame(&mut m, &mut s, &mut input, &mut sc, rdt);
+        if !flow::frame(&mut m, &mut s, &mut input, &mut sc, rdt) {
+            // (a Lisp error: SHOW-FATAL, the frozen page draws nothing after it; no keyed scene halts)
+            println!("draw HALT {name} frame {f}: game-frame: {}", m.halt.unwrap_or("?"));
+            return Ok(1);
+        }
         sc.inputs.scene_scale_cap = deck.scene_scale_cap(); // (DECK-UPDATE's `*scene-scale-cap*`, read by the draw)
         deck.after_steps(&mut m);
         let d0 = crate::alloc_count::count();
@@ -422,10 +427,6 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
         if o.log {
             logs.extend(sc.msgs.iter().map(|l| format!("log {f}: {l}"))); // (after the frame's allocation count)
             logs.extend(sc.lines.iter().map(|l| format!("log {f}: {l}"))); // (a kit probe's look-side lines)
-        }
-        if let Some(u) = m.unported.or(sc.unported) {
-            println!("draw UNPORTED {name} frame {f}: {u}");
-            return Ok(3);
         }
         if ki >= key.len() || key[ki].frame != f {
             continue;

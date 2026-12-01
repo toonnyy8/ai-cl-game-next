@@ -10,7 +10,7 @@
 #    lines must be compared.
 # 2. Review Focus 5 (M4b Task 8, M4b-R1: nobody refused): the Rust page started as Kenpachi vs Yamamoto (`?p2=yamamoto`; until M4b
 #    Task 6 it stopped there as unported) plays the match: its `duel match seed ... KENPACHI vs YAMAMOTO NORMAL` line, no
-#    `duel: stopped` and no `not ported yet` line, no rendering error, the frames done rising between virtual 8 s and 10 s (the fight
+#    `game-frame:` halt line and no `not ported yet` line, no rendering error, the frames done rising between virtual 8 s and 10 s (the fight
 #    drawn). The frozen page has no URL start, so this row runs the Rust page only.
 # 3. Ruling R28, the keyboard end to end: run.mjs's key steps play a human Kenpachi against a thinking NORMAL Ichigo on both pages for
 #    KEY_SECS virtual seconds; the same lines as row 1 are equal, with at least 5 P1 key-driven lines and 2 hash lines among them (below).
@@ -90,7 +90,7 @@ pair() {   # NAME SCRIPT SECS [run.mjs args]: sets ef er d nc nh np nm
   { diff "$tmp/$n-frozen.cut" "$tmp/$n-rust.cut"; diff "$tmp/$n-frozen.msgs" "$tmp/$n-rust.msgs"; } > "$tmp/$n-diff.txt"; d=$?
   [ -s "$tmp/$n-diff.txt" ] && d=1 && head -6 "$tmp/$n-diff.txt" | sed 's/^/  /'
   # a run that timed out fails the row (run.mjs exits 1 on its TIMEOUT), whatever its lines
-  [ $ef = 0 ] && [ $er = 0 ] && clean "$n-rust" && ! grep -q '^duel: stopped' "$tmp/$n-rust.log"
+  [ $ef = 0 ] && [ $er = 0 ] && clean "$n-rust" && ! grep -q 'game-frame:' "$tmp/$n-rust.log"
 }
 
 if want 1; then
@@ -106,9 +106,9 @@ if want 2; then
 printf '[{"at":8.0,"eval":"Module._frames_done()"},{"at":10.0,"eval":"Module._frames_done()"}]' > "$tmp/yama.json"
 RUN_QUERY='?p2=yamamoto' run yamamoto "$rust" --script "$tmp/yama.json" --secs 10.5 --shot "$tmp/yamamoto.png"; e=$?
 d8=$(grep '^\[eval\]' "$tmp/yamamoto.log" | sed -n 1p | tr -dc 0-9); d10=$(grep '^\[eval\]' "$tmp/yamamoto.log" | sed -n 2p | tr -dc 0-9)
-echo "  $(grep '^duel match seed' "$tmp/yamamoto.log" | head -1); $(grep -c '^duel: stopped\|not ported yet' "$tmp/yamamoto.log") stop / refusal lines; frames done at 8 s / 10 s: ${d8:-none} / ${d10:-none}"
+echo "  $(grep '^duel match seed' "$tmp/yamamoto.log" | head -1); $(grep -c 'game-frame:\|not ported yet' "$tmp/yamamoto.log") stop / refusal lines; frames done at 8 s / 10 s: ${d8:-none} / ${d10:-none}"
 [ $e = 0 ] && clean yamamoto && grep -qE '^duel match seed [0-9]+ VS-CPU KENPACHI vs YAMAMOTO NORMAL$' "$tmp/yamamoto.log" \
-  && ! grep -q '^duel: stopped\|not ported yet' "$tmp/yamamoto.log" && [ "${d10:-0}" -gt "${d8:-0}" ]
+  && ! grep -q 'game-frame:\|not ported yet' "$tmp/yamamoto.log" && [ "${d10:-0}" -gt "${d8:-0}" ]
 row "?p2=yamamoto: Kenpachi vs Yamamoto starts and plays, nothing stopped or refused" $?
 fi
 

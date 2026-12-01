@@ -142,9 +142,6 @@ pub fn sp_atk_hit(m: &mut Match, att: Entity) {
             Some(h) => g * h(m, att), // (Hisagi's Bankai tip / spread route)
             None => g,
         };
-        if m.unported.is_some() {
-            return;
-        }
         pay_gauges(m, att, g);
         let fs = g_of(m, att).fs;
         crate::clog!(m, "{} SP hit gain {} (fs {})", side_name(m, att), f1(fs - fs0), f1(fs));
@@ -309,16 +306,15 @@ pub fn start_awake_regen(k: &Knobs, g: &mut Gauges) {
 // ---------------------------------------------------------------- forms, awakening
 
 /// port: SET-FORM: E's character changes to FORM: the old form's exit hook, the new kit, its timer, the pointer within its NS,
-/// the entry hook. False once a hook is unported.
-pub fn set_form(m: &mut Match, e: Entity, form: Form) -> bool {
+/// the entry hook.
+pub fn set_form(m: &mut Match, e: Entity, form: Form) {
     let old = kit_of(m, e);
     let (character, from) = (fighter(m, e).character.expect("a character"), fighter(m, e).kit.expect("a kit").form);
     let new = m.kits.get(character, form).0;
     if let Some(h) = m.kits.row(character, from).exit
         && !std::ptr::eq(old, new)
-        && !h.call(m, e)
     {
-        return false;
+        h.call(m, e);
     }
     let f = fighter_mut(m, e);
     (f.kit, f.form) = (Some(KitId { character, form }), form);
@@ -331,14 +327,11 @@ pub fn set_form(m: &mut Match, e: Entity, form: Form) -> bool {
     g.form_left = new.duration.map_or(0, rules::seconds_to_frames);
     // look: refresh-look (the body's hurt volume is read from the current kit: docs/bevy/M1_NOTES.md §1)
     m.look(LookEvent::RefreshLook { e, kit: KitRef(new) });
-    if let Some(h) = m.kits.row(character, form).enter
-        && !h.call(m, e)
-    {
-        return false;
+    if let Some(h) = m.kits.row(character, form).enter {
+        h.call(m, e);
     }
     m.emit(Event::Form { e, form }); // look: emit :form
     crate::clog!(m, "{} form {}", side_name(m, e), form);
-    true
 }
 
 fn form_named(s: &Option<String>) -> Form {
@@ -354,9 +347,7 @@ pub fn awaken(m: &mut Match, e: Entity) {
     start_awake_regen(k, g);
     g.sub_s = g.sub / k.sub_max; // SUBLIMATION freezes (kept x *SUB-KEEP*), SPIRIT DRIVE takes over
     (g.awakened, g.awaken, g.evolution) = (true, 0.0, false);
-    if !set_form(m, e, form_named(&kit_of(m, e).awaken_form)) {
-        return;
-    }
+    set_form(m, e, form_named(&kit_of(m, e).awaken_form));
     if let Some(st) = kit_of(m, e).meter.start {
         let g = g_mut(m, e); // (NOME's :start 0 counts: Lisp 0 is true)
         (g.meter, g.meter_idle) = (st as f32, 0);
@@ -381,9 +372,7 @@ pub fn bankai(m: &mut Match, e: Entity, form: Form, restore: bool, cine: bool) {
         let k = &m.knobs;
         start_awake_regen(k, m.gauges.get_mut(e).expect("gauges"));
     }
-    if !set_form(m, e, form) {
-        return;
-    }
+    set_form(m, e, form);
     if restore {
         let g = g_mut(m, e);
         g.reishi = crate::cl::Num::I(g.reishi_max);
@@ -413,9 +402,6 @@ fn start_kit_cine(m: &mut Match, e: Entity, c: &'static str) {
 /// gauge's refill and its delay counter.
 pub fn gauge_system(m: &mut Match) {
     m.do_entities(|m, e| m.fighter.has(e) && m.gauges.has(e), |m, e| {
-        if m.unported.is_some() {
-            return; // (a step past an unported path: the replay stops at it)
-        }
         // (bound before SET-FORM: the burn and the :tick hook are the old form's on its last step)
         let (kit, tick) = (kit_of(m, e), hooks_of(m, e).tick);
         let st = fighter(m, e).state;
@@ -455,15 +441,12 @@ pub fn gauge_system(m: &mut Match) {
             }
             g.burn_step += 1;
             g.form_left -= 1;
-            if g.form_left == 0 && !set_form(m, e, form_named(&kit.inherit)) {
-                return;
+            if g.form_left == 0 {
+                set_form(m, e, form_named(&kit.inherit));
             }
         }
         if let Some(h) = tick {
             h(m, e); // the form's own per-step mechanics (a meter, a cut)
-            if m.unported.is_some() {
-                return;
-            }
         }
         let (k, tick) = (&m.knobs, m.match_tick);
         let g = m.gauges.get_mut(e).expect("gauges");

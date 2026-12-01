@@ -13,15 +13,14 @@ use crate::rules::{
     kikon_rush_next_phase, move_end_frame, ray_room, string_chase_speed, track_step,
 };
 
-/// Runs MVD's frame hooks of frame FR on E; false once one is unported.
-fn run_on_frame(m: &mut Match, e: Entity, mvd: &'static Move, fr: i64) -> bool {
+/// Runs MVD's frame hooks of frame FR on E.
+fn run_on_frame(m: &mut Match, e: Entity, mvd: &'static Move, fr: i64) {
     for i in 0..move_hooks(m, mvd).on_frame.len() {
         let (hf, hook) = move_hooks(m, mvd).on_frame[i];
-        if hf == fr && !hook.call(m, e) {
-            return false;
+        if hf == fr {
+            hook.call(m, e);
         }
     }
-    true
 }
 
 fn kind_in(mvd: &Move, kinds: &[&str]) -> bool {
@@ -103,8 +102,8 @@ pub fn start_move(m: &mut Match, e: Entity, id: MoveId, button: Option<Button>) 
         m.emit(Event::Rush { e }); // look: emit :rush
     }
     crate::clog!(m, "{} move {}{}", side_name(m, e), mvd.name.to_uppercase(), crate::fighter::why_suffix(m, e));
-    if phase == Phase::Main && pre == 0 && !run_on_frame(m, e, mvd, enter) {
-        return id; // (a hook on the move's first frame; a pre-roll's: MAIN-PHASE-STEP runs it on that frame)
+    if phase == Phase::Main && pre == 0 {
+        run_on_frame(m, e, mvd, enter); // (a hook on the move's first frame; a pre-roll's: MAIN-PHASE-STEP runs it on that frame)
     }
     if fighter(m, e).chain > 0 {
         // ORANGE: the first move after the cancel starts later in its startup (the skipped frames' hooks run now)
@@ -115,9 +114,7 @@ pub fn start_move(m: &mut Match, e: Entity, id: MoveId, button: Option<Button>) 
                 if fighter(m, e).mv != Some(id) {
                     break;
                 }
-                if !run_on_frame(m, e, mvd, fr) {
-                    return id;
-                }
+                run_on_frame(m, e, mvd, fr);
             }
             if fighter(m, e).mv == Some(id) {
                 fighter_mut(m, e).sf = enter + cut;
@@ -172,10 +169,8 @@ pub fn move_step(m: &mut Match, e: Entity) {
 pub fn hold_phase_step(m: &mut Match, e: Entity, id: MoveId) {
     let mvd = mv(m, id);
     fighter_mut(m, e).hold += 1;
-    if let Some(t) = move_hooks(m, mvd).tick
-        && !t.call(m, e)
-    {
-        return;
+    if let Some(t) = move_hooks(m, mvd).tick {
+        t.call(m, e);
     }
     let [lo, hi] = mvd.hold.as_deref().map(|h| [h[0] as i64, h[1] as i64]).expect("a hold move");
     let f = fighter(m, e);
@@ -183,10 +178,8 @@ pub fn hold_phase_step(m: &mut Match, e: Entity, id: MoveId) {
     if f.mv == Some(id) && f.phase == Some(Phase::Hold) && (f.hold >= hi || (f.hold >= lo && !down)) {
         let f = fighter_mut(m, e);
         f.charge = f.hold;
-        if let Some(r) = move_hooks(m, mvd).release
-            && !r.call(m, e)
-        {
-            return;
+        if let Some(r) = move_hooks(m, mvd).release {
+            r.call(m, e);
         }
         if fighter(m, e).mv == Some(id) {
             enter_main(m, e);
@@ -323,13 +316,9 @@ pub fn main_phase_step(m: &mut Match, e: Entity, id: MoveId) {
     if sf == s && fighter(m, e).pre > 0 {
         m.look(LookEvent::AnimSpeed { e, speed: mvd.clip_speed }); // look: a pre-roll's (setf (anim-speed …) (mv-clip-speed mv)) at the hit pose
     }
-    if !run_on_frame(m, e, mvd, sf) {
-        return;
-    }
-    if let Some(t) = move_hooks(m, mvd).tick
-        && !t.call(m, e)
-    {
-        return;
+    run_on_frame(m, e, mvd, sf);
+    if let Some(t) = move_hooks(m, mvd).tick {
+        t.call(m, e);
     }
     if mvd.hits.iter().any(|w| w.from as i64 == sf) {
         m.emit(Event::Swing { e, kind: &mvd.kind }); // look: emit :swing on a window's first frame

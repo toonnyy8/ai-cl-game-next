@@ -77,32 +77,33 @@ fn cine_draw_per_rendered_frame() {
     }
 }
 
-/// Review Focus 5: a path the port has not got stops the page with its reason, logged once by the page and drawn on it; the frames
-/// after it return false at once (the page keeps drawing the stopped frame: no panic, no silent freeze). Since M4b Task 8 every
-/// fighter plays, and since M5 Task 4 an unclaimed or not-yet-merged debug int is silent (the registry), so the path is a debug
-/// handler's Lisp error, `Match.halt` (M5-R4 a), surfaced where `unported` is: 74011 (ICHIGO-TEST past its rows), reachable from the page
-/// by `Module._debug_cmd`. (Until M4b Task 6 it was a Kenpachi vs Yamamoto start, `?p2=yamamoto`; until M5 Task 4 an unported debug int.)
-/// M5 Task 9 replaces the stop text with the fatal overlay.
+/// Review Focus 5 (M5-R4 a, M5 Task 9): a Lisp error stops the page as the frozen RUN-FRAME's HANDLER-CASE and SHOW-FATAL do. 2809 on the
+/// title (PRACTICE-DUMMY! on the title's P2, which has no brain: `(setf (brain-off nil) …)`) halts the frame that runs it: the frame
+/// returns false, draws nothing (no `draw_frame`, no `frame_end`: OUT stays as the frame before left it), `stopped` names the error,
+/// and the page's fatal overlay reads SHOW-FATAL's `game-frame: <condition>`; every later frame does nothing. (Until M5 Task 9 the page
+/// drew a STOPPED line for an unported path; until M5 Task 4 the probe was an unported debug int, until M4b Task 6 `?p2=yamamoto`.)
 #[test]
-fn unported_surfaces_on_page() {
+fn halt_surfaces_on_page() {
     let mut g = Game::new(data(), inputs());
     let mut out = FrameOut::default();
-    g.queue_cmd(74011);
-    let mut stop = None;
-    for f in 1..=3600 {
-        if !g.frame(&mut out, flow::raw_dt(f)) {
-            stop = Some(f);
-            break;
-        }
+    for f in 1..=30 {
+        assert!(g.frame(&mut out, flow::raw_dt(f)), "{:?}", g.stopped);
     }
-    let why = g.stopped.unwrap_or_else(|| panic!("debug 74011 never stopped"));
-    println!("stopped at frame {stop:?}: unported {why}");
-    let ui = out.ui.clone();
-    assert!(!ui.is_empty(), "the reason drawn into the canvas stream");
+    assert!(!out.dq.is_empty(), "the title draws its fighters");
+    let n = g.m.frame_n;
+    g.queue_cmd(2809);
+    out.dq.clear(); // (a frame that draws fills it again)
+    assert!(!g.frame(&mut out, flow::raw_dt(31)));
+    assert_eq!(g.stopped, Some(duel_sim::practice::NO_BRAIN));
+    assert_eq!(
+        duel_app::game::fatal_text(g.stopped.unwrap()),
+        "game-frame: In function STRUCTURE-SET, the value of the first argument is  NILwhich is not of the expected type BRAIN"
+    );
+    assert!(out.dq.is_empty(), "the halted frame draws nothing");
     for _ in 0..10 {
         assert!(!g.frame(&mut out, 1.0 / 60.0));
     }
-    assert_eq!((g.stopped, &out.ui), (Some(why), &ui), "stopped stays, the frame is kept");
+    assert_eq!((g.m.frame_n, out.dq.is_empty(), g.stopped), (n + 1, true, Some(duel_sim::practice::NO_BRAIN)));
 }
 
 /// The rematch on the real path: a VS CPU match on a 3 s timer runs to TIME-UP's cinematic and GO-RESULTS, an Enter before 2.5 s of
@@ -181,7 +182,7 @@ fn rollout_reads_the_held_keys() {
     let mut f = 0;
     while s.mc_stats[1] == 0 && f < 8000 {
         f += 1;
-        assert!(flow::frame(&mut m, &mut s, &mut kb, &mut NoLook, flow::raw_dt(f)), "stopped: {:?} {:?}", m.unported, s.cut);
+        assert!(flow::frame(&mut m, &mut s, &mut kb, &mut NoLook, flow::raw_dt(f)), "stopped: {:?}", m.halt);
         flow::frame_end(&mut m, &mut s);
     }
     println!("first rollout by frame {f} (match tick {}): {} rollouts, {} P1 reads inside them, {} with W on the vpad", m.match_tick, s.mc_stats[1], kb.reads, kb.held_seen);

@@ -238,9 +238,8 @@ fn draw_scene(sc: &mut Scene, m: &mut Match, rdt: f32, cdt: f32, out: &mut Frame
         if sides.alive[i]
             && !m.no_draw[1]
             && sc.cine.card_only.is_none_or(|o| o == e)
-            && let Some(u) = fighter::draw_fighter(sc, m, e, &sides, rdt, out)
         {
-            sc.unported.get_or_insert(u);
+            fighter::draw_fighter(sc, m, e, &sides, rdt, out);
         }
     }
     if !m.no_draw[3] {
@@ -250,9 +249,7 @@ fn draw_scene(sc: &mut Scene, m: &mut Match, rdt: f32, cdt: f32, out: &mut Frame
         let slow = &sc.slow;
         let at = |e: Entity| slow.at.iter().find(|a| a.0 == e).map(|a| a.1);
         let mut bodies = fx::hazard::HzBodies { models: &sc.models, fl: &mut sc.fl, data: sc.data };
-        if let Some(u) = fx::hazard::hazard_draw(&mut c, m, at, &mut bodies, rdt) {
-            sc.unported.get_or_insert(u);
-        }
+        fx::hazard::hazard_draw(&mut c, m, at, &mut bodies, rdt);
         duel_sim::cine::cine_draw(m, &mut crate::cine::CineDraw { sc: &mut *sc, out: &mut *out, dt: cdt }); // (CINE-DRAW, its looks inline: R9)
     }
     if sc.dbg.hitboxes {

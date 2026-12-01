@@ -505,76 +505,61 @@ type Hz = duel_sim::components::Hazard;
 type Pos<'a> = &'a dyn Fn(Entity) -> [f32; 3];
 
 /// port: yama-look.lisp YAMA-SPIRAL-LOOK.
-pub fn hz_spiral(c: &mut Ctx, w: Hb, m: &Match, hz: &Hz, _pos: Pos, _rdt: f32) -> Option<&'static str> {
+pub fn hz_spiral(c: &mut Ctx, w: Hb, m: &Match, hz: &Hz, _pos: Pos, _rdt: f32) {
     shikai::spiral_look(c, &w.fl.kn.kits.ya, m, hz);
-    None
 }
 /// port: yama-look.lisp YAMA-LANCE-LOOK.
-pub fn hz_lance(c: &mut Ctx, w: Hb, m: &Match, hz: &Hz, _pos: Pos, rdt: f32) -> Option<&'static str> {
+pub fn hz_lance(c: &mut Ctx, w: Hb, m: &Match, hz: &Hz, _pos: Pos, rdt: f32) {
     shikai::lance_look(c, &w.fl.kn.kits.ya, m, hz, rdt);
-    None
 }
 /// port: yama-look.lisp YAMA-COLUMN-LOOK.
-pub fn hz_column(c: &mut Ctx, w: Hb, m: &Match, hz: &Hz, _pos: Pos, _rdt: f32) -> Option<&'static str> {
+pub fn hz_column(c: &mut Ctx, w: Hb, m: &Match, hz: &Hz, _pos: Pos, _rdt: f32) {
     shikai::column_look(c, &w.fl.kn.kits.ya, m, hz);
-    None
 }
 /// port: yama-look.lisp YAMA-TORNADO-LOOK.
-pub fn hz_tornado(c: &mut Ctx, w: Hb, m: &Match, hz: &Hz, pos: Pos, _rdt: f32) -> Option<&'static str> {
+pub fn hz_tornado(c: &mut Ctx, w: Hb, m: &Match, hz: &Hz, pos: Pos, _rdt: f32) {
     shikai::tornado_look(c, &w.fl.kn.kits.ya, m, hz, pos);
-    None
 }
 /// port: yama-look.lisp YAMA-RING-LOOK.
-pub fn hz_ring(c: &mut Ctx, w: Hb, m: &Match, hz: &Hz, _pos: Pos, rdt: f32) -> Option<&'static str> {
+pub fn hz_ring(c: &mut Ctx, w: Hb, m: &Match, hz: &Hz, _pos: Pos, rdt: f32) {
     shikai::ring_look(c, &w.fl.kn.kits.ya, m, hz, rdt);
-    None
 }
 /// port: yama-look.lisp YAMA-DOME-LOOK.
-pub fn hz_dome(c: &mut Ctx, _w: Hb, m: &Match, hz: &Hz, _pos: Pos, rdt: f32) -> Option<&'static str> {
+pub fn hz_dome(c: &mut Ctx, _w: Hb, m: &Match, hz: &Hz, _pos: Pos, rdt: f32) {
     shikai::dome_look(c, m, hz, rdt);
-    None
 }
 /// port: yama-look.lisp YAMA-ENNETSU-LOOK.
-pub fn hz_ennetsu(c: &mut Ctx, w: Hb, m: &Match, hz: &Hz, _pos: Pos, rdt: f32) -> Option<&'static str> {
+pub fn hz_ennetsu(c: &mut Ctx, w: Hb, m: &Match, hz: &Hz, _pos: Pos, rdt: f32) {
     blaze::ennetsu_look(c, &w.fl.kn.kits.ya, m, hz, rdt);
-    None
 }
 /// port: yama-look.lisp YAMA-HANDS-LOOK.
-pub fn hz_hands(c: &mut Ctx, w: Hb, _m: &Match, hz: &Hz, _pos: Pos, rdt: f32) -> Option<&'static str> {
+pub fn hz_hands(c: &mut Ctx, w: Hb, _m: &Match, hz: &Hz, _pos: Pos, rdt: f32) {
     bankai::hands_look(c, w.fl, hz, rdt);
-    None
 }
 /// port: yama-look.lisp YAMA-SWARM-LOOK.
-pub fn hz_swarm(c: &mut Ctx, w: Hb, _m: &Match, hz: &Hz, _pos: Pos, rdt: f32) -> Option<&'static str> {
+pub fn hz_swarm(c: &mut Ctx, w: Hb, _m: &Match, hz: &Hz, _pos: Pos, rdt: f32) {
     bankai::swarm_look(c, w.fl, hz, rdt);
-    None
 }
 /// port: yama-look.lisp YAMA-TOWER-LOOK.
-pub fn hz_tower(c: &mut Ctx, w: Hb, m: &Match, hz: &Hz, pos: Pos, rdt: f32) -> Option<&'static str> {
+pub fn hz_tower(c: &mut Ctx, w: Hb, m: &Match, hz: &Hz, pos: Pos, rdt: f32) {
     bankai::tower_look(c, w.fl, m, hz, pos, rdt);
-    None
 }
 /// port: yama-look.lisp YAMA-TOPPLE-LOOK.
-pub fn hz_topple(c: &mut Ctx, w: Hb, _m: &Match, hz: &Hz, _pos: Pos, rdt: f32) -> Option<&'static str> {
+pub fn hz_topple(c: &mut Ctx, w: Hb, _m: &Match, hz: &Hz, _pos: Pos, rdt: f32) {
     bankai::topple_look(c, w.fl, hz, rdt);
-    None
 }
 /// port: yama-look.lisp YAMA-SHATTER-LOOK.
-pub fn hz_shatter(c: &mut Ctx, w: Hb, _m: &Match, hz: &Hz, _pos: Pos, rdt: f32) -> Option<&'static str> {
+pub fn hz_shatter(c: &mut Ctx, w: Hb, _m: &Match, hz: &Hz, _pos: Pos, rdt: f32) {
     bankai::shatter_look(c, &w.fl.kn.kits.ya, hz, rdt);
-    None
 }
 /// port: yama-look.lisp YAMA-AS3B-LOOK.
-pub fn hz_as3b(c: &mut Ctx, _w: Hb, _m: &Match, hz: &Hz, _pos: Pos, rdt: f32) -> Option<&'static str> {
+pub fn hz_as3b(c: &mut Ctx, _w: Hb, _m: &Match, hz: &Hz, _pos: Pos, rdt: f32) {
     bankai::as3b_look(c, hz, rdt);
-    None
 }
 /// port: yama-look.lisp YAMA-PILE-LOOK.
-pub fn hz_pile(c: &mut Ctx, w: Hb, _m: &Match, hz: &Hz, _pos: Pos, rdt: f32) -> Option<&'static str> {
+pub fn hz_pile(c: &mut Ctx, w: Hb, _m: &Match, hz: &Hz, _pos: Pos, rdt: f32) {
     bankai::pile_look(c, w.fl, hz, rdt);
-    None
 }
 /// port: yama-vfx.lisp YAMA-NADE-LOOK (NADEGIRI's split entity): nothing since art S1.
-pub fn hz_nade(_c: &mut Ctx, _w: Hb, _m: &Match, _hz: &Hz, _pos: Pos, _rdt: f32) -> Option<&'static str> {
-    None
+pub fn hz_nade(_c: &mut Ctx, _w: Hb, _m: &Match, _hz: &Hz, _pos: Pos, _rdt: f32) {
 }

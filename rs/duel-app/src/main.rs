@@ -116,7 +116,7 @@ fn drive(
     let ready = render::ready() && sound;
     if !ready || g.stopped.is_some() {
         g.drop_presses();
-        return; // (stopped: logged once and drawn, on the frame that stopped; the page keeps drawing that frame)
+        return; // (halted: the fatal overlay is up; the page keeps showing the last frame drawn)
     }
     let (now, raf) = (now_ms(), raf_frames());
     let first = g.frames == 0;
@@ -142,8 +142,7 @@ fn drive(
             say(&l);
         }
         if !ok {
-            say(&format!("duel: stopped: unported {}", g.stopped.unwrap_or("?")));
-            break;
+            break; // (the halt: `Game::frame` showed the fatal overlay, `engine fatal: game-frame: …`)
         }
     }
     if n > 0 {

@@ -65,7 +65,7 @@ impl Rig {
         }
         self.f += 1;
         self.k.now_ms = self.f as f64 * (50.0 / 3.0);
-        assert!(flow::frame(&mut self.m, &mut self.s, &mut self.k, &mut self.look, flow::raw_dt(self.f)), "{:?}", self.m.unported);
+        assert!(flow::frame(&mut self.m, &mut self.s, &mut self.k, &mut self.look, flow::raw_dt(self.f)), "{:?}", self.m.halt);
         flow::frame_end(&mut self.m, &mut self.s);
         self.k.end_frame();
     }
@@ -170,7 +170,7 @@ fn yamamoto_confirms() {
         r.frames(30);
         r.frame(&[RETURN]); // the intro skipped
         r.frames(600);
-        assert_eq!((r.m.flow, r.m.unported), (Flow::Battle, None), "{want:?}: the battle plays");
+        assert_eq!((r.m.flow, r.m.halt), (Flow::Battle, None), "{want:?}: the battle plays");
     };
     use Character::{Hisagi, Ichigo, Kenpachi, Yamamoto};
     play(0, [Yamamoto, Kenpachi]);
@@ -206,5 +206,5 @@ fn results_scene_hisagi_starts() {
     r.frame(&[sc::RETURN]);
     assert_eq!(r.m.flow, Flow::Intro);
     r.frames(120);
-    assert!(r.m.unported.is_none(), "nothing stopped");
+    assert!(r.m.halt.is_none(), "nothing stopped");
 }

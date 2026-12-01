@@ -232,7 +232,7 @@ fn shikai_fire() {
     assert_eq!(count(&mm, HazardKind::YaRing), 0); // 101
     let dz = *mm.hazard.get(first(&mm, HazardKind::YaDome)).unwrap();
     assert!(near(dz.x, 0.0) && near(dz.z, 2.0) && dz.cls == Some(Cls::Ns) && dz.hw.unwrap().dmg == 80); // 103
-    assert_eq!(mm.unported, None);
+    assert_eq!(mm.halt, None);
 }
 
 /// yama.lisp 110-138: the pure heat rules (gains, the NS spend and its boost, the refund, the decay, the latch, the drain, the burn).
@@ -418,7 +418,7 @@ fn heat_on_fighters() {
     heat::tick(&mut mm, a);
     let f = mm.fighter.get(a).unwrap();
     assert!(f.form == Form::Base && std::ptr::eq(duel_sim::fighter::kit_of(&mm, a), k) && near(meter(&mm, a), 0.0)); // 251
-    assert_eq!(mm.unported, None);
+    assert_eq!(mm.halt, None);
 }
 
 /// yama.lisp 253-289: 爆炎's tornado turns after him, a wave cancelled after the next segment started pays its heat back from its own
@@ -482,7 +482,7 @@ fn heat_hazards_and_burst() {
             assert!((c == "yamamoto" && f == "blaze") || !kit_sp_free_p(kk), "{c} {f}"); // 288
         }
     }
-    assert_eq!(mm.unported, None);
+    assert_eq!(mm.halt, None);
 }
 
 /// Review Focus 2: a snapshot with his heat state, 爆炎's burn mark, a garb level and his ring alive; 40 steps of pressed buttons on the
@@ -506,7 +506,7 @@ fn yss_survives_a_rollout() {
     let mut s = duel_sim::cpu::Search::new();
     duel_sim::flow::go_title(&mut mm);
     duel_sim::debug::debug_command(&mut mm, &mut s, 87020);
-    assert_eq!(mm.unported, None);
+    assert_eq!(mm.halt, None);
     let p1 = mm.p1;
     assert!(mm.yss.has(p1), "the probe line attaches YSS");
     let t = mm.match_tick;
@@ -524,7 +524,7 @@ fn yss_survives_a_rollout() {
     for _ in 0..40 {
         duel_sim::flow::sim_step_lean(&mut mm, &mut s, &mut inp);
     }
-    assert_eq!(mm.unported, None);
+    assert_eq!(mm.halt, None);
     assert_ne!(duel_sim::hashline::bits_line(&mm), b0);
     mm.clone_from(&snap);
     assert_eq!(duel_sim::hashline::bits_line(&mm), b0);
@@ -784,7 +784,7 @@ fn bankai_reach_and_garb() {
         assert!(near(0.2, v[1]) && near(kx * 4.5, v[2]) && near(0.3, v[3]) && near(kx * 0.7, v[4]));
     }
     assert!([0, 1, 2].map(|g| garb_x(k, g)) == [1.0, 1.4, 1.7] && [0, 1, 2].map(|g| garb_size(k, g)) == [1.0, 1.2, 1.4]); // 466
-    assert_eq!(mm.unported, None);
+    assert_eq!(mm.halt, None);
 }
 
 /// yama.lisp 468-541: the stances by pointer, the turn moves' armour (pure), AS4 (E-J4 before it; one cut, its x and Konpaku by the
@@ -870,7 +870,7 @@ fn bankai_marks_and_as4() {
     assert_eq!(bankai::kikon_n(&mut mm, a, 3), 5); // (YAMA-KIKON-N: AS4 off 3 marks takes 5)
     put(&mut mm, a, kb, "ya-e-as1", 0, 970);
     assert_eq!(bankai::kikon_n(&mut mm, a, 3), 3);
-    assert_eq!(mm.unported, None);
+    assert_eq!(mm.halt, None);
 }
 
 /// yama.lisp 542-600: 南's tower on stand-in fighters (NSa raises it, NSb climbs it, NSc topples it, the line's touches), the same under
@@ -956,7 +956,7 @@ fn bankai_tower() {
     in_(&mut mm, "ya-e-sa3");
     fire::shatter_fire(&mut mm, a);
     assert!(kind(&mm, HazardKind::YaTower).is_empty() && !kind(&mm, HazardKind::Fx).is_empty()); // 598
-    assert_eq!(mm.unported, None);
+    assert_eq!(mm.halt, None);
 }
 
 /// yama.lisp 611-643 and 648-652: the armour hook and param his alone, the smears, the look hooks' owners, no :planted move, the blends;
@@ -1034,7 +1034,7 @@ fn scene_lines(name: &str, cmds: &[(u32, i64)], frames: u32, hold_j: std::ops::R
         mm.cmds.extend(cmds.iter().filter(|c| c.0 == f).map(|c| c.1));
         inp.0 = hold_j.contains(&f);
         duel_sim::flow::frame_headless(&mut mm, &mut s, &mut inp, &mut duel_sim::look::NoLook);
-        assert_eq!(mm.unported, None, "{name} frame {f}");
+        assert_eq!(mm.halt, None, "{name} frame {f}");
     }
     let got = mm.log.iter().filter(|l| keep(l)).cloned().collect();
     Some((got, want))

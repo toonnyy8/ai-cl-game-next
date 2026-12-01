@@ -295,7 +295,7 @@ fn hud_frames_allocate_nothing() {
     for f in 1..=300u64 {
         let a0 = count();
         let rdt = flow::raw_dt(m.frame_n + 1);
-        assert!(flow::frame(&mut m, &mut s, &mut NoInput, &mut sc, rdt), "stopped: {:?}", m.unported);
+        assert!(flow::frame(&mut m, &mut s, &mut NoInput, &mut sc, rdt), "stopped: {:?}", m.halt);
         if f >= 60 {
             let md = &mut sc.hud.model;
             let ser = (f % 1000) as i64 + 1;
@@ -316,7 +316,6 @@ fn hud_frames_allocate_nothing() {
         }
         draw_frame(&mut sc, &mut m, rdt, &mut out);
         flow::frame_end(&mut m, &mut s);
-        assert!(sc.unported.is_none(), "{:?}", sc.unported);
         if f == 1 {
             m.log_on = false;
             m.log.clear();

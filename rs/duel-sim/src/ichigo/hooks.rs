@@ -142,9 +142,6 @@ pub fn parry_open(m: &mut Match, e: Entity) {
 /// port: ICHIGO-TSUKI-DASH: TSUKIWATARI f0: 3.5 m in the stick direction (neutral: at him; a brain's: at him) over 12 f, iframes 9.
 pub fn tsuki_dash(m: &mut Match, e: Entity) {
     let (to, st) = if fighter(m, e).has_brain() { (1.0, 0.0) } else { crate::fighter::stick_relative(m, e) };
-    if m.unported.is_some() {
-        return;
-    }
     let (to, st) = crate::rules::step_direction(to, st, 1.0);
     let (dx, dz) = crate::fighter::world_dir(m, e, to, st);
     set_slide(m, e, 3.5, 12, dx, dz);
@@ -373,16 +370,10 @@ pub fn tick(m: &mut Match, e: Entity) {
         }
         if state == State::GuardHit {
             parry_from_blockstun(m, e);
-            if m.unported.is_some() {
-                return;
-            }
         } else {
             m.ics.get_mut(e).unwrap().bs_key = -1;
         }
         parry_watch(m, e);
-        if m.unported.is_some() {
-            return;
-        }
         echo_watch(m, e);
     } else {
         let name = crate::fighter::current_move(f).map(|id| mv(m, id).name.as_str());

@@ -146,7 +146,6 @@ impl PilotInput for Injector {
 pub enum Outcome {
     Ok(u64),
     Diverged(String),
-    Unported(String),
     Error(String),
     /// The flags do not fit the trace (exit 3, one line).
     Refused(String),
@@ -216,10 +215,10 @@ pub fn parse_args(args: &[String]) -> Result<Opts, (u8, String)> {
     Ok(o)
 }
 
-/// A run's outcome, its `--snap` counts (rollouts, cut ones) and its `--resync` mismatches (the first 20 printed, the count).
+/// A run's outcome, its `--snap` rollouts and its `--resync` mismatches (the first 20 printed, the count).
 pub struct RunResult {
     pub out: Outcome,
-    pub snaps: (u64, u64),
+    pub snaps: u64,
     pub mismatches: Vec<String>,
     pub n_mismatch: u64,
     /// The page at the run's end (`Search.page`: a vs trace's learner saves to it).
@@ -230,20 +229,19 @@ pub struct RunResult {
 }
 
 /// What `replay` prints and its exit code: the outcome line first (replay-gate.sh reads it), then the `--snap` summary and the
-/// resynced mismatches. Exit 0 OK, 1 diverged / trace error / any mismatch, 3 unported or refused.
+/// resynced mismatches. Exit 0 OK, 1 diverged (a Lisp error halting the run among them) / trace error / any mismatch, 3 refused.
 pub fn report(o: &Opts, r: &RunResult) -> (Vec<String>, u8) {
     let mut lines = vec![];
     let (line, mut code) = match &r.out {
         Outcome::Ok(n) if r.n_mismatch > 0 => (format!("replay RESYNCED {} mismatches in {n} ticks", r.n_mismatch), 1),
         Outcome::Ok(n) => (format!("replay OK {n} ticks"), 0),
         Outcome::Diverged(s) => (format!("replay DIVERGED at {s}"), 1),
-        Outcome::Unported(s) => (format!("replay UNPORTED {s}"), 3),
         Outcome::Error(s) => (format!("replay: {s}"), 1),
         Outcome::Refused(s) => return (vec![format!("replay: {s}")], 3),
     };
     lines.push(line);
     if o.snap.is_some() {
-        lines.push(format!("snap: {} rollouts of 40 sim steps, {} reached an unported path", r.snaps.0, r.snaps.1));
+        lines.push(format!("snap: {} rollouts of 40 sim steps", r.snaps));
     }
     if r.n_mismatch > 0 {
         code = 1;
@@ -347,7 +345,6 @@ struct Replayer<I: Iterator<Item = Result<Item, String>>> {
     /// `--snap`'s snapshot slot, reused by every snapshot after the first (`clone_from` into a used slot, as `cpu::POOL`'s are).
     snap_slot: Option<Match>,
     pub snaps: u64,
-    pub snaps_unported: u64,
     live: bool,
     resync: bool,
     inject_side: Option<usize>,
@@ -407,18 +404,12 @@ impl<I: Iterator<Item = Result<Item, String>>> Replayer<I> {
         None
     }
 
-    /// A CPU rollout (MC-FULL-STEP's, at the last step's end) cut short by an `unported!` path: its value was wrong, so the run is
-    /// UNPORTED (never OK, as a `--snap` rollout's cut).
-    fn check_cut(&mut self, s: &Search) {
-        if let (None, Some((name, tick))) = (&self.out, s.cut) {
-            self.out = Some(Outcome::Unported(format!("{name} in a rollout from tick {tick} (step {})", self.steps)));
-        }
-    }
-
-    /// An `unported!` hit outside a step (a debug command, a gate between matches): UNPORTED at the step due.
-    fn check_unported(&mut self, m: &Match) {
-        if let (None, Some(n)) = (&self.out, m.unported) {
-            self.out = Some(Outcome::Unported(format!("{n} at tick {} (step {})", m.match_tick, self.steps + 1)));
+    /// A Lisp error halted the run (`Match.halt`: a debug command, a gate, a step or a CPU rollout): no keyed run halts, so the
+    /// replay diverges at the step due.
+    fn check_halt(&mut self, m: &Match) {
+        if let Some(h) = m.halt {
+            let s = format!("tick {} (step {}, item {}): halt game-frame: {h}", m.match_tick, self.steps + 1, self.items);
+            self.out.get_or_insert(Outcome::Diverged(s));
         }
     }
 
@@ -440,8 +431,11 @@ impl<I: Iterator<Item = Result<Item, String>>> Replayer<I> {
         true
     }
 
-    /// port: RP-DETACH: both brains off once a match has spawned them; their vpads read the trace from their current tick.
+    /// port: RP-DETACH: both brains off once a match has spawned them; their vpads read the trace from their current tick. The match
+    /// knows its seats are detached (`Match.brains_detached`: PRACTICE's dummy without a brain writes nothing, as the trace's vpad
+    /// holds its presses, where the page halts on the Lisp's error).
     fn detach(&mut self, m: &mut Match) {
+        m.brains_detached = true;
         for (k, e) in [m.p1, m.p2].into_iter().enumerate() {
             let Some(f) = m.fighter.get_mut(e) else { continue };
             if f.brain.take().is_none() {
@@ -538,12 +532,7 @@ impl<I: Iterator<Item = Result<Item, String>>> PilotInput for Replayer<I> {
             }
             self.hard_prev = now;
         }
-        self.check_cut(s);
         if self.out.is_some() {
-            return;
-        }
-        if let Some(name) = m.unported {
-            self.out = Some(Outcome::Unported(format!("{name} at tick {} (step {})", m.match_tick, self.steps + 1)));
             return;
         }
         m.log_on = true;
@@ -616,13 +605,10 @@ impl<I: Iterator<Item = Result<Item, String>>> PilotInput for Replayer<I> {
         if self.snap.is_some_and(|n| flow::battle_p(m) && m.match_tick % n == 0) {
             self.snaps += 1;
             let mut slot = self.snap_slot.take();
-            let cut = snap_rollout(m, s, self, &mut slot);
+            snap_rollout(m, s, self, &mut slot);
             self.snap_slot = slot;
-            if let Some(name) = cut {
-                // (kept on the restored match, so the sim stops too: a --snap run with a cut rollout is never OK)
-                self.snaps_unported += 1;
-                self.out = Some(Outcome::Unported(format!("{name} in a --snap rollout from tick {} (step {})", m.match_tick, self.steps)));
-                return;
+            if m.halt.is_some() {
+                return self.check_halt(m); // (the rollout's Lisp error, kept on the restored match: the sim stops too)
             }
         }
         if self.max.is_some_and(|n| self.steps >= n) {
@@ -654,7 +640,7 @@ pub fn run(path: &str, max: Option<u64>, data: &'static duel_data::Data) -> Outc
 /// brains detached, the recorded vpads and sim stream injected), or with `--live` the brains attached and nothing injected but a vs
 /// trace's `--inject-side`.
 pub fn run_opts(o: &Opts, data: &'static duel_data::Data) -> RunResult {
-    let mut r = RunResult { out: Outcome::Ok(0), snaps: (0, 0), mismatches: vec![], n_mismatch: 0, page: Default::default(), hard: [0; 6] };
+    let mut r = RunResult { out: Outcome::Ok(0), snaps: 0, mismatches: vec![], n_mismatch: 0, page: Default::default(), hard: [0; 6] };
     let mut rd = match trace::open(&o.trace) {
         Ok(r) => r,
         Err(e) => {
@@ -699,7 +685,6 @@ pub fn run_opts(o: &Opts, data: &'static duel_data::Data) -> RunResult {
         out: None,
         snap: o.snap,
         snaps: 0,
-        snaps_unported: 0,
         snap_slot: None,
         live: o.live,
         resync: o.resync,
@@ -717,7 +702,7 @@ pub fn run_opts(o: &Opts, data: &'static duel_data::Data) -> RunResult {
     };
     let mut s = Search::new();
     r.out = drive(&mut m, &mut s, &mut rp, &start);
-    r.snaps = (rp.snaps, rp.snaps_unported);
+    r.snaps = rp.snaps;
     (r.mismatches, r.n_mismatch) = (rp.mismatches, rp.n_mismatch);
     r.page = std::mem::take(&mut s.page);
     r.hard = [rp.hard[0], rp.hard[1], rp.hard[2], rp.hard[3], s.mc_stats[0], s.mc_stats[1]];
@@ -728,7 +713,7 @@ fn drive<I: Iterator<Item = Result<Item, String>>>(m: &mut Match, s: &mut Search
     rp.advance();
     if rp.kind != Kind::Cmds {
         flow::frame_headless(m, s, rp, &mut duel_sim::look::NoLook); // (trial.lisp's start: one frame, no step)
-        rp.check_unported(m);
+        rp.check_halt(m);
         while rp.out.is_none() {
             match rp.cur.take() {
                 None => return Outcome::Ok(rp.steps),
@@ -739,7 +724,7 @@ fn drive<I: Iterator<Item = Result<Item, String>>>(m: &mut Match, s: &mut Search
                     if let Err(e) = apply_event(m, s, &words) {
                         return Outcome::Error(e);
                     }
-                    rp.check_unported(m);
+                    rp.check_halt(m);
                     // (remove-if-not #'tr-log-p …): the combat log lines only, a debug command's log-msg lines (a probe line) are not e lines
                     let got: Vec<String> = std::mem::take(&mut m.log).into_iter().filter(|l| l.starts_with('[')).collect();
                     if rp.out.is_none() && !trace::log_equal(&e_lines, &got) {
@@ -756,8 +741,7 @@ fn drive<I: Iterator<Item = Result<Item, String>>>(m: &mut Match, s: &mut Search
                     }
                     rp.advance();
                     flow::frame_headless(m, s, rp, &mut duel_sim::look::NoLook);
-                    rp.check_unported(m);
-                    rp.check_cut(s);
+                    rp.check_halt(m);
                 }
                 Some(step) => {
                     rp.cur = Some(step);
@@ -774,14 +758,13 @@ fn drive<I: Iterator<Item = Result<Item, String>>>(m: &mut Match, s: &mut Search
         }
     }
     flow::frame_headless(m, s, rp, &mut duel_sim::look::NoLook);
-    rp.check_unported(m);
+    rp.check_halt(m);
     for _ in 0..2_000_000 {
         if let Some(out) = rp.out.take() {
             return out;
         }
         let go = flow::frame_headless(m, s, rp, &mut duel_sim::look::NoLook);
-        rp.check_unported(m);
-        rp.check_cut(s);
+        rp.check_halt(m);
         if let Some(out) = rp.out.take() {
             return out;
         }
@@ -806,10 +789,10 @@ fn drive<I: Iterator<Item = Result<Item, String>>>(m: &mut Match, s: &mut Search
 /// the first), its sim stream reseeded as snaptest does, 40 lean steps played on it on the vpads as they are, then restored from SLOT
 /// by `clone_from` into the played-on match. So both directions of the game's restore path run on used storage, and a field
 /// `clone_from` misses either way leaves the live match off the trace (M2 final review minor 4: the old copy-and-discard could not see
-/// a restore hole). Returns the `unported!` path the rollout reached, if any, and keeps it in the restored match's `unported` (a run
-/// with a cut rollout is never OK). The search S is the live one: inside a rollout nothing writes it (`*in-rollout*`'s guards). INPUT:
+/// a restore hole). A Lisp error in the rollout (`Match.halt`) is kept on the restored match, as the frozen error would reach
+/// RUN-FRAME (the run halts there). The search S is the live one: inside a rollout nothing writes it (`*in-rollout*`'s guards). INPUT:
 /// the live readers, whose in-rollout calls run (a vs trace's human: his held keys, PILOT-SYSTEM's read of a brainless seat).
-fn snap_rollout(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput, slot: &mut Option<Match>) -> Option<&'static str> {
+fn snap_rollout(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput, slot: &mut Option<Match>) {
     let snap = match slot {
         Some(x) => {
             x.clone_from(m);
@@ -819,10 +802,9 @@ fn snap_rollout(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput, slot:
     };
     m.rng.set_state((m.rng.state() ^ 0x5BD1_E995) | 1);
     duel_sim::cpu::mcts::sim_rollout(m, s, &mut flow::InRollout(input), 40);
-    let cut = m.unported;
+    let halt = m.halt;
     m.clone_from(snap);
-    m.unported = m.unported.or(cut);
-    cut
+    m.halt = m.halt.or(halt);
 }
 
 /// `--bench`'s input: the trace's T lines, read before the clock starts, injected as the replay does (RP-INJECT, RP-DETACH); no
@@ -849,6 +831,7 @@ impl PilotInput for BenchInput {
         if self.live {
             return;
         }
+        m.brains_detached = true; // (RP-DETACH's, as `Replayer::detach`)
         for (k, e) in [m.p1, m.p2].into_iter().enumerate() {
             if let Some(f) = m.fighter.get_mut(e).filter(|f| f.has_brain()) {
                 f.brain = None;
@@ -914,8 +897,8 @@ pub fn bench(path: &str, data: &'static duel_data::Data, runs: usize, live: bool
         let t0 = std::time::Instant::now();
         while bench_frame(&mut m, &mut s, &mut inp) {}
         b.secs.push(t0.elapsed().as_secs_f64());
-        if let Some(n) = m.unported.or(s.cut.map(|c| c.0)) {
-            return Err(format!("--bench: unported {n}"));
+        if let Some(h) = m.halt {
+            return Err(format!("--bench: halt game-frame: {h}"));
         }
         b.same &= inp.steps == inp.ts.len() && state_hash_line(&m) == h;
         (b.steps, b.rollouts) = (inp.steps, s.mc_stats[1] + s.strat_stats[1]);
@@ -1022,7 +1005,6 @@ mod tests {
             match out {
                 Outcome::Ok(n) => format!("OK {n}"),
                 Outcome::Diverged(s) => format!("DIVERGED {s}"),
-                Outcome::Unported(s) => format!("UNPORTED {s}"),
                 Outcome::Error(s) | Outcome::Refused(s) => format!("ERROR {s}"),
             }
         };
@@ -1046,7 +1028,6 @@ mod tests {
             match out {
                 Outcome::Ok(n) => format!("OK {n}"),
                 Outcome::Diverged(s) => format!("DIVERGED {s}"),
-                Outcome::Unported(s) => format!("UNPORTED {s}"),
                 Outcome::Error(s) | Outcome::Refused(s) => format!("ERROR {s}"),
             }
         };
@@ -1105,7 +1086,7 @@ mod tests {
                     break;
                 }
             }
-            assert_eq!(m.unported, None, "{name}");
+            assert_eq!(m.halt, None, "{name}");
             eprintln!("yamamoto_bench_allocs {name}: {allocs} allocations in {steps} battle steps");
             assert!(!m.log_on && steps >= 10_000, "{name}: log {} steps {steps}", m.log_on);
             assert_eq!(allocs, 0, "{name}: allocations in {steps} battle steps");
@@ -1131,7 +1112,7 @@ mod tests {
                     break;
                 }
             }
-            assert_eq!(m.unported, None, "{name}");
+            assert_eq!(m.halt, None, "{name}");
             eprintln!("hisagi_bench_allocs {name}: {allocs} allocations in {steps} battle steps");
             assert!(!m.log_on && steps >= 10_000, "{name}: log {} steps {steps}", m.log_on);
             assert_eq!(allocs, 0, "{name}: allocations in {steps} battle steps");
@@ -1227,11 +1208,11 @@ mod tests {
                 if before && flow::battle_p(&m) {
                     (allocs, steps) = (allocs + crate::alloc_count::count() - a0, steps + (m.match_tick - t0).max(0));
                 }
-                if m.unported.is_some() || m.gate.is_empty() && !m.gate_busy && m.gate_results.is_empty() && !flow::battle_p(&m) {
+                if m.halt.is_some() || m.gate.is_empty() && !m.gate_busy && m.gate_results.is_empty() && !flow::battle_p(&m) {
                     break;
                 }
             }
-            assert_eq!(m.unported, None);
+            assert_eq!(m.halt, None);
             eprintln!("live_allocs {name}: {allocs} allocations in {steps} battle steps; {} decisions, {} rollouts", s.mc_stats[0], s.mc_stats[1]);
             assert!(steps > 10_000, "{name} {steps}");
             assert_eq!(allocs, 0, "{name}: allocations in {steps} battle steps");
@@ -1274,11 +1255,11 @@ mod tests {
                 if before && flow::battle_p(&m) {
                     (allocs, steps) = (allocs + crate::alloc_count::count() - a0, steps + (m.match_tick - t0).max(0));
                 }
-                if m.unported.is_some() || m.gate.is_empty() && !m.gate_busy && m.gate_results.is_empty() && !flow::battle_p(&m) {
+                if m.halt.is_some() || m.gate.is_empty() && !m.gate_busy && m.gate_results.is_empty() && !flow::battle_p(&m) {
                     break;
                 }
             }
-            assert_eq!(m.unported, None);
+            assert_eq!(m.halt, None);
             eprintln!("look_queue_no_alloc {name}: {allocs} allocations in {steps} battle steps; {} calls, {} events", t.0[0], t.0[1]);
             assert!(steps > 10_000 && t.0[0] > steps as u64 && t.0[1] > 0, "{name} {steps} {:?}", t.0);
             assert_eq!(allocs, 0, "{name}: allocations in {steps} battle steps");
@@ -1313,12 +1294,12 @@ mod tests {
                 if before && flow::battle_p(&m) {
                     (allocs, steps) = (allocs + crate::alloc_count::count() - a0, steps + (m.match_tick - t0).max(0));
                 }
-                if m.unported.is_some() || m.gate.is_empty() && !m.gate_busy && m.gate_results.is_empty() && !flow::battle_p(&m) {
+                if m.halt.is_some() || m.gate.is_empty() && !m.gate_busy && m.gate_results.is_empty() && !flow::battle_p(&m) {
                     break;
                 }
             }
-            assert_eq!(m.unported, None);
-            eprintln!("scene_sink_no_alloc {name}: {allocs} allocations in {steps} battle steps; {sounds} sounds; look unported: {:?}", sc.unported);
+            assert_eq!(m.halt, None);
+            eprintln!("scene_sink_no_alloc {name}: {allocs} allocations in {steps} battle steps; {sounds} sounds");
             assert!(steps > 10_000 && sounds > 0, "{name} {steps} {sounds}");
             assert_eq!(allocs, 0, "{name}: allocations in {steps} battle steps");
         }
@@ -1326,9 +1307,8 @@ mod tests {
 
     /// The draw side on battle data: the page's loop (`flow::frame`, `draw_frame`, `flow::frame_end`) with the real `Scene` on
     /// the 17 cvc gate rows, so STAMPS-DRAW, HAZARD-DRAW, the line cuts, chips, rings and every particle kind draw on whole matches: no
-    /// panic, 0 allocations in a battle frame. Turbo is off after the commands (drawn frames, one step each). `Scene.unported` must stay
-    /// None on every frame (the fighters' hooks, the clones, the hazards, the stamps, the cinematics: every look these matches reach
-    /// is ported), the menus' camera after the match included (M3b Task 5).
+    /// panic (the look guards' `unreachable!`s among them), 0 allocations in a battle frame. Turbo is off after the commands (drawn
+    /// frames, one step each); the menus' camera after the match included (M3b Task 5).
     #[test]
     fn scene_draw_no_alloc() {
         use duel_sim::look::LookSink;
@@ -1369,14 +1349,11 @@ mod tests {
                 if before && flow::battle_p(&m) {
                     (allocs, frames) = (allocs + crate::alloc_count::count() - a0, frames + 1);
                 }
-                if let Some(u) = sc.unported.take() {
-                    panic!("{name}: frame {} (match tick {}, cinematic {:?}): a look not ported: {u}", m.frame_n, m.match_tick, m.cine.map(|c| c.name.lisp()));
-                }
-                if m.unported.is_some() || m.gate.is_empty() && !m.gate_busy && m.gate_results.is_empty() && !flow::battle_p(&m) {
+                if m.halt.is_some() || m.gate.is_empty() && !m.gate_busy && m.gate_results.is_empty() && !flow::battle_p(&m) {
                     break;
                 }
             }
-            assert_eq!(m.unported, None);
+            assert_eq!(m.halt, None);
             eprintln!("scene_draw_no_alloc {name}: {allocs} allocations in {frames} battle frames ({dallocs} in draw_frame); {fx} fx floats; dropped {}", out.fx_dropped);
             // (the menus' camera after the match: M3b; a cinematic's shots are ported since Task 8)
             assert!(frames > 10_000 && fx > 0, "{name} {frames} {fx}");
@@ -1399,34 +1376,6 @@ mod tests {
         let out = run(p.to_str().unwrap(), None, data);
         let _ = std::fs::remove_file(&p);
         assert!(matches!(out, Outcome::Diverged(_)), "a run without the core-start line still passed");
-    }
-
-    /// A `--snap` rollout that reaches an `unported!` path reports it and the restored match keeps it (the masher, M5: its brain
-    /// stops at `masher-step`; Hisagi's styles, the stop before M4a Task 5, are ported); `flow::frame_headless` then returns false.
-    #[test]
-    #[ignore = "Task 9 deletes it with the macro"] // (M5 Task 3: the masher is ported, the test's one in-step `unported!` source gone)
-    fn snap_rollout_keeps_unported() {
-        let data: &'static duel_data::Data = Box::leak(Box::new(duel_data::Data::embedded()));
-        let mut m = Match::new(data);
-        flow::go_title(&mut m);
-        debug::ensure_battle(&mut m, &mut Search::new(), Character::Kenpachi, Character::Kenpachi, true);
-        let p1 = m.p1;
-        m.fighter.get_mut(p1).unwrap().brain.as_mut().unwrap().masher = true;
-        assert!(flow::sim_running_p(&m) && m.unported.is_none());
-        let tick = m.match_tick;
-        let cut = snap_rollout(&mut m, &mut Search::new(), &mut flow::NoInput, &mut None);
-        assert!(cut.is_some());
-        assert_eq!((m.unported, m.match_tick), (cut, tick));
-        // (the game loop's frame says so, runs no step; so does a cut CPU rollout's)
-        assert!(!flow::frame_headless(&mut m, &mut Search::new(), &mut flow::NoInput, &mut duel_sim::look::NoLook));
-        assert_eq!(m.match_tick, tick);
-        let (mut m2, mut s2) = (Match::new(data), Search::new());
-        flow::go_title(&mut m2);
-        debug::ensure_battle(&mut m2, &mut s2, Character::Kenpachi, Character::Kenpachi, true);
-        let t2 = m2.match_tick;
-        s2.cut = Some(("x", 1));
-        assert!(!flow::frame_headless(&mut m2, &mut s2, &mut flow::NoInput, &mut duel_sim::look::NoLook));
-        assert_eq!(m2.match_tick, t2);
     }
 
     fn args(s: &str) -> Vec<String> {
@@ -1514,17 +1463,22 @@ mod tests {
         }
     }
 
-    /// A CPU rollout cut short by an `unported!` path (`Search.cut`, MC-FULL-STEP's after the last step) fails the run at the next
-    /// step's end, as UNPORTED naming it (never OK: its value was wrong).
+    /// A Lisp error (`Match.halt`: a debug handler's, a step's, a CPU rollout's) fails the run as a divergence naming it, once (the
+    /// first outcome stays).
     #[test]
-    fn cut_rollout_fails_the_run() {
+    fn halt_fails_the_run() {
         let data: &'static duel_data::Data = Box::leak(Box::new(duel_data::Data::embedded()));
         let mut m = Match::new(data);
-        let s = &mut Search::new();
-        s.cut = Some(("hs-min-reach", 812));
         let mut rp = bare_replayer(true);
-        rp.step_end(&mut m, s);
-        assert!(matches!(&rp.out, Some(Outcome::Unported(x)) if x == "hs-min-reach in a rollout from tick 812 (step 0)"));
+        rp.check_halt(&m);
+        assert!(rp.out.is_none());
+        m.halt = Some(duel_sim::practice::NIL_START);
+        rp.check_halt(&m);
+        let want = "tick 0 (step 1, item 0): halt game-frame: Too few arguments supplied to a inlined lambda form.";
+        assert!(matches!(&rp.out, Some(Outcome::Diverged(x)) if x == want), "{:?}", rp.out.as_ref().map(|_| ()));
+        m.halt = Some("other");
+        rp.check_halt(&m);
+        assert!(matches!(&rp.out, Some(Outcome::Diverged(x)) if x == want));
     }
 
     /// `--live cvc-kk-s1`: both Kenpachi CPUs think for the whole match (the strategies, their event arm and :KEEP-STATE swaps, the
@@ -1555,7 +1509,6 @@ mod tests {
             out: None,
             snap: None,
             snaps: 0,
-            snaps_unported: 0,
             snap_slot: None,
             live,
             resync: false,
@@ -1636,24 +1589,20 @@ mod tests {
                 fn step_end(&mut self, _m: &mut Match, _s: &mut Search) {}
                 fn rollout_read(&mut self, _m: &mut Match, _side: usize) {}
                 fn after_brain(&mut self, m: &mut Match, _s: &mut Search) {
-                    if m.match_tick == 1 && m.unported.is_none() {
+                    if m.match_tick == 1 && self.0.is_none() {
                         self.0 = Some(Box::new(m.clone()));
-                        m.unported = Some("tick 1");
                     }
                 }
             }
             let mut t1 = Tick1(None);
             for _ in 0..1000 {
-                if m.unported.is_some() {
+                if t1.0.is_some() {
                     break;
                 }
                 flow::frame_headless(&mut m, s, &mut t1, &mut duel_sim::look::NoLook);
             }
-            if let Some(b) = t1.0 {
-                m = *b;
-                m.unported = Some("tick 1");
-            }
-            assert_eq!((m.match_tick, m.unported), (1, Some("tick 1")), "{name}"); // (every style is ported: none stops a step)
+            m = *t1.0.unwrap_or_else(|| panic!("{name}: no first battle step"));
+            assert_eq!((m.match_tick, m.halt), (1, None), "{name}");
             let got = duel_sim::cpu::a_line(&m, s);
             let (w, g): (Vec<&str>, Vec<&str>) = (want.split(' ').collect(), got.strip_prefix("A ").unwrap().split(' ').collect());
             for (p, e) in [("p1", m.p1), ("p2", m.p2)] {

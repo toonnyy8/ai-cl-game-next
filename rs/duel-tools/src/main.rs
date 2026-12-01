@@ -1,9 +1,9 @@
 //! Port tools. `check-data [dir]`: load the data (from DIR, else the embedded copy), print the counts and the float checksum,
 //! exit 1 unless both equal the manifest's. `replay <trace> [--max-steps N] [--data DIR]`: the brainless replay of an oracle
-//! trace (exit 0 OK, 1 diverged / trace error, 3 unported). (M1's stubbed mode, `--stub` / `--mask`, left in M4b: M1_NOTES §3.)
-//! `--snap N`: a 40-step rollout every N battle ticks, restored from a clone (must stay OK: a rollout that reaches an `unported!` path
-//! stops the run `UNPORTED … in a --snap rollout`, exit 3; its summary line after the outcome). An unknown argument, a flag without its
-//! value or with a bad one exits 2 with the usage.
+//! trace (exit 0 OK, 1 diverged / trace error, a Lisp error halting the run among them). (M1's stubbed mode, `--stub` / `--mask`, left
+//! in M4b: M1_NOTES §3.) `--snap N`: a 40-step rollout every N battle ticks, restored from a clone (must stay OK: a rollout whose Lisp
+//! error halts it keeps the halt on the restored match, so the run stops there; its summary line after the outcome). An unknown
+//! argument, a flag without its value or with a bad one exits 2 with the usage.
 //! `--bench`: a cmds trace's T lines read first, then the match timed on them alone, 11 runs (`steps <n> secs <s> steps/s <r>`, the
 //! median; exit 1 unless every run's steps and last H equal the trace's); `--live --bench`: the same match with both CPUs thinking
 //! (nothing injected), plus its CPU rollouts a second.

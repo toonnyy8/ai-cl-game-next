@@ -105,9 +105,7 @@ pub fn bk_tick(m: &mut Match, e: Entity) {
         g.konpaku -= 1;
         m.emit(crate::look::Event::Konpaku { victim: e, lost: 1 }); // look: emit :konpaku
     }
-    if !crate::gauges::set_form(m, e, Form::Nozarashi) {
-        return;
-    }
+    crate::gauges::set_form(m, e, Form::Nozarashi);
     fighter_mut(m, e).ptr = from;
     m.gauges.get_mut(e).expect("gauges").meter = 0.0;
     if fighter(m, e).state == State::Idle {
