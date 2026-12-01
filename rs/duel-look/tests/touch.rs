@@ -1,5 +1,6 @@
 //! tests/touch-test.lisp ported: the one-thumb recogniser (engine/lisp/touch.lisp -> duel_look::touch::Touch), the same rows, values
-//! and order (95 check forms; the six string routes are one form run six times, so 100 checks run, as the Lisp prints).
+//! and order (95 check forms; the six string routes are one form run six times, so 100 checks run, as the Lisp prints). Also (M5 Task
+//! 10) tests/duel-control-test.lisp's checks that run the recogniser into a vpad (226, 228, 252-256, 264): `control_lisp_touch`.
 use duel_look::touch::touch::{GestureConfig, Touch, TP_FLICK, TP_HOHO, TP_TAP, TP_TAP_HI};
 
 struct T {
@@ -332,4 +333,79 @@ fn touch_test() {
 
     assert!(t.fails.is_empty(), "touch-test failures: {:#?}", t.fails);
     assert_eq!(t.checks, 100, "touch-test runs 100 checks (95 forms, the routes' form six times)");
+}
+
+/// tests/duel-control-test.lisp 222-264 (M5 Task 10): an up-flick in a stance whose Step is a follow-up is the unmodified Step
+/// (UP-FLICK-HOHO-P into the recogniser's UP-HOHO, read as onehand.lisp TOUCH-BUTTON does), and 爆's chip as RV-BUTTONS reads it (the
+/// Burst on the press when not ready, on the lift of a tap when ready, the awakening on a hold; readiness lost mid-press kept).
+#[test]
+fn control_lisp_touch() {
+    use duel_sim::components::State;
+    use duel_sim::control::{rv_buttons, up_flick_hoho_p};
+    use duel_sim::fighter::{Cmd, COMMANDS};
+    use duel_sim::vpad::{Mod, Vpad};
+    let d = duel_data::Data::embedded();
+    let k = duel_sim::knobs::Knobs::from(&d).expect("knobs");
+    let table = COMMANDS.map(|(c, b, m)| (c, b as usize, m));
+    let up_flick = |state: State, branch: bool| {
+        let mut tr = Touch::default();
+        tr.layout(1.0, [16.0, 600.0, 276.0, 794.0], &[], &[]);
+        (tr.up_hoho, tr.rest_up_ok) = (up_flick_hoho_p(state, branch, false), false);
+        feed(&mut tr, 16.0, &[[0., 0., 100., 700., 0.]]);
+        feed(&mut tr, 150.0, &[]); // (rested)
+        feed(&mut tr, 166.0, &[[1., 0., 100., 688., 155.], [1., 0., 100., 668., 165.]]);
+        tr.take();
+        let (hoho, flick) = (tr.pulse_p(TP_HOHO), tr.pulse_p(TP_FLICK));
+        let mut vp = Vpad::duel(&d, &k).unwrap();
+        let (step, md) = (vp.index("step").unwrap(), vp.index("mod").unwrap());
+        vp.begin_step();
+        vp.set(step, flick || hoho);
+        vp.set(md, hoho);
+        let c = vp.command(&table, &[]).map(|x| *x.0);
+        (c, flick, tr.sy(), tr.sx(), vp.command_pressed_p(step, Mod::No), vp.command_pressed_p(step, Mod::Yes))
+    };
+    let (c, flick, sy, sx, plain, modded) = up_flick(State::Move, true);
+    assert!(c == Some(Cmd::Step) && flick && sy > 0.9 && sx == 0.0 && plain && !modded, "226: the stance's Step, forward");
+    assert_eq!(up_flick(State::Move, false).0, Some(Cmd::Hoho), "228: any other move, the Hoho");
+
+    // RV-RUN: STEPS (ms, events) per vpad read -> the command each read takes (consumed, as the fighter takes it)
+    let rv_run = |ready: bool, steps: &[(f32, &[[f32; 5]])]| -> Vec<Option<Cmd>> {
+        let mut tr = Touch::default();
+        tr.layout(1.0, [16.0, 600.0, 276.0, 794.0], &[[300.0, 500.0, 30.0]], &[0.0]);
+        tr.chip_hold_set(0, if ready { 300.0 } else { 0.0 });
+        let mut vp = Vpad::duel(&d, &k).unwrap();
+        let (md, aw) = (vp.index("mod").unwrap(), vp.index("awaken").unwrap());
+        steps
+            .iter()
+            .map(|&(now, evs)| {
+                feed(&mut tr, now, evs);
+                tr.take();
+                vp.begin_step();
+                let (m, a) = rv_buttons(tr.chip_down_p(0), tr.chip_hold[0] > 0.0, tr.chip_tap_p(0));
+                vp.set(md, m);
+                vp.set(aw, a);
+                let c = vp.command(&table, &[]).map(|(c, b)| (*c, b));
+                if let Some((_, b)) = c {
+                    vp.consume(b);
+                }
+                c.map(|x| x.0)
+            })
+            .collect()
+    };
+    let dn = |t: f32| [0., 0., 300., 500., t];
+    let lift = |t: f32| [2., 0., 300., 500., t];
+    let (b, a) = (Some(Cmd::Burst), Some(Cmd::Awaken));
+    assert_eq!(rv_run(false, &[(16.0, &[dn(0.0)]), (33.0, &[]), (50.0, &[lift(40.0)])]), [b, None, None], "252: not ready, on the press");
+    assert_eq!(rv_run(true, &[(16.0, &[dn(0.0)]), (133.0, &[lift(120.0)]), (150.0, &[])]), [None, b, None], "253: ready, a tap on the lift");
+    assert_eq!(rv_run(true, &[(16.0, &[dn(0.0)]), (316.0, &[]), (333.0, &[]), (400.0, &[lift(390.0)])]), [None, a, None, None], "254: held");
+    assert_eq!(rv_run(true, &[(16.0, &[dn(0.0)]), (320.0, &[]), (400.0, &[lift(390.0)])]), [None, a, None], "255");
+    assert_eq!(rv_buttons(false, false, false), (false, false), "256");
+    // 258-264: readiness flips during a press: CHIP-HOLD! leaves the running press's hold alone
+    let mut tr = Touch::default();
+    tr.layout(1.0, [16.0, 600.0, 276.0, 794.0], &[[300.0, 500.0, 30.0]], &[0.0]);
+    tr.chip_hold_set(0, 300.0);
+    feed(&mut tr, 16.0, &[dn(0.0)]);
+    tr.chip_hold_set(0, 0.0); // (no longer ready: ignored while held)
+    feed(&mut tr, 150.0, &[]);
+    assert!(!tr.chip_down_p(0) && tr.chip_hold[0] == 300.0, "264");
 }

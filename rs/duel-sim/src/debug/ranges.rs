@@ -216,7 +216,9 @@ mod tests {
         assert_eq!(have, want);
         let sim: Vec<(i64, i64)> = RANGES.iter().map(|x| (x.lo, x.hi)).collect();
         assert!(sim.windows(2).all(|w| w[0] < w[1]), "RANGES out of the registry's order");
-        // (the registry's own rule, DEBUG-RANGES-ADD: two rows nest or are apart, never overlap in part)
+        // (the registry's own rules, DEBUG-RANGES-ADD (tests/debug-ranges-test.lisp 26-31): lo <= hi; two rows nest or are apart, never
+        // overlap in part; a span claimed once (the dedup above))
+        assert!(want.iter().all(|&(lo, hi)| lo <= hi), "lo > hi");
         for (i, a) in want.iter().enumerate() {
             for b in &want[i + 1..] {
                 let apart = a.1 < b.0 || b.1 < a.0;
@@ -231,7 +233,8 @@ mod tests {
     #[test]
     fn narrowest_range_wins() {
         let span = |c: i64| find_row(c).map(|x| (x.0, x.1));
-        for (c, want) in [(2209, (2209, 2209)), (2250, (2200, 2299)), (2320, (2320, 2320)), (2305, (2300, 2399)), (2392, (2392, 2392)),
+        // (tests/debug-ranges-test.lisp 22-25: the narrowest wins in either order, the ends belong to the range)
+        for (c, want) in [(2209, (2209, 2209)), (2250, (2200, 2299)), (2200, (2200, 2299)), (2299, (2200, 2299)), (2210, (2200, 2299)), (2320, (2320, 2320)), (2305, (2300, 2399)), (2392, (2392, 2392)),
             (2611, (2610, 2612)), (2650, (2600, 2699)), (83520, (83500, 83549)), (83000, (83000, 83999)), (83990, (83986, 83994))]
         {
             assert_eq!(span(c), Some(want), "{c}");

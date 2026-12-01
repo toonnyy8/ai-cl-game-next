@@ -597,4 +597,18 @@ mod tests {
         debug_command(&mut m, &mut s, 2199); // (pairing 64 of 36)
         assert_eq!((m.log.last().map(String::as_str), m.gate.len(), m.halt), (Some("duel gate: no pairing for 74 (36 pairings)"), 0, None));
     }
+
+    /// START-GATE 2113 (M5 Task 10: the §1b int only the unstable duel-gate script sends): P 3, every pairing but the retired's (the
+    /// four that play: 10 pairings x 2 seeds, YY's seed 1 first, 19 left), from the title; its START-MATCH line is the frozen page's (`pages/unstable/duel-gate.run*.log`: `duel match seed 1 CPU-CPU YAMAMOTO vs YAMAMOTO NORMAL`).
+    #[test]
+    fn start_gate_2113() {
+        let (mut m, mut s) = title();
+        debug_command(&mut m, &mut s, 31102); // (2 seeds)
+        debug_command(&mut m, &mut s, 2113);
+        let y = crate::components::Character::Yamamoto;
+        assert_eq!((chars(&m), m.match_seed, m.gate.len(), m.turbo, m.halt), ([Some(y), Some(y)], 1, 19, true, None));
+        let lines: Vec<String> =
+            m.looks.calls().filter_map(|e| if let crate::look::LookEvent::Log(l) = e { Some(l.to_string()) } else { None }).collect();
+        assert!(lines.iter().any(|l| l == "duel match seed 1 CPU-CPU YAMAMOTO vs YAMAMOTO NORMAL"), "{lines:?}");
+    }
 }

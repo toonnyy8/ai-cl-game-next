@@ -37,7 +37,7 @@ pub fn bind_page_key(side: usize, i: usize, dev: Dev) -> i64 {
 
 /// port: control.lisp BIND-FROM-CODE — the place in `*bind-keys*` / `*bind-pads*` a saved CODE stands for (None: the default, or a
 /// code out of range).
-fn bind_from_code(m: &Match, code: i64, dev: Dev) -> Option<u8> {
+pub fn bind_from_code(m: &Match, code: i64, dev: Dev) -> Option<u8> {
     let n = m.data.tuning[if dev == Dev::Key { "*BIND-KEYS*" } else { "*BIND-PADS*" }].as_array().expect("the bindable names").len() as i64;
     (0 < code && code <= n).then(|| (code - 1) as u8)
 }
