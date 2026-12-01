@@ -1436,3 +1436,24 @@ Task 10's files are stills.py, PORTED.md and the ports of the unported host chec
 | `page-log-check.sh dist/rs-t10d` | rows 1-18 PASS |
 | `page-smoke.sh dist/rs-t10d` | **17/17** (row 17 new; row 1 included, load 9-14) |
 | `stills.py --twice --rust dist/rs-t10d` | 137 stills byte-identical twice, min SSIM 0.9976 |
+
+### 10.11 Fix round 2 (the review's I1, M1-M6)
+
+- **I1:** page-smoke row 8 stubs `document.hasFocus` false before its canvas blur (run.mjs's focus emulation keeps it true, and the
+  round-1 guard swallowed the blur, so the row passed whatever winit's unfocused mode did). New row 18 pins the guard's other half: a
+  human fight (2501), the stub and a canvas blur: FOCUS_LOST, the battle's pause, the tick holds (59 -> 59). With the guard's
+  `!document.hasFocus()` dropped (a scratch copy of the dist) row 18 FAILS (89 -> 269).
+- **M2:** gate.lisp prints each row by LOG-MSG as GATE-UPDATE runs, so a debug command's GATE-UPDATE (START-GATE, START-PAIR-GATE) and
+  the frame's own both print, in that order. The rows buffer was cleared per `gate_update` call, so the frame's call could overwrite a
+  command's rows (their `GateLine(i)` then printed another text); it is now cleared once a frame, at the top of `flow::frame` before the
+  commands.
+- **M3:** `Msg::text(&Match)` resolves `GateLine`; the page, `duel-tools draw --log` and the tests' collectors print through it
+  (`Display` keeps a placeholder that names it).
+- **M4:** `gate_results`' doc; `CUPS_RESET` one const. **M5:** debug-ranges-test 28-29 deferred (no add path): 2,078 ported.
+  **M6:** `fq_table` folded into `fq_table_load` (one entry, which logs). **M1:** §10.10's fixture counts.
+- Gates (dist/rs-t10f, built from 07d15a0b; b9caa2e0 changes a test import only): tests 539 passed, 0 failed, 3 ignored; clippy 0 (native, wasm32, features); replay
+  83 / 83 / 83 OK (plain, `--snap`, `--wasm`), 99 / 99 / 99 OK (`--live`, `--live --snap`, `--wasm --live`); cvc 88 / 193 / 224; draw 135 of
+  139 exact + the 4 within the tolerance, 0 allocations; page-smoke 18/18 (row 1 included, load 4-11); page-log-check rows 1-18; full sweep
+  108 PASS, 3 FAIL, 4 SKIP: the FAILs are s1 / j1 / s3-phone's early end in the pool (item 3 of §10.10), each PASS alone (`--only …
+  --jobs 1`, ticks 17400 / 8400 / 8400); duel-gate on the page: its msg stream equal to the frozen run2's whole (1,287 LOG-MSG lines, 138
+  gate rows) and prefix-equal to run1's.
