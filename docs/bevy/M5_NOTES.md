@@ -274,7 +274,8 @@ page changes are one condition in duel-app and no-op look arms.
 **Found (not this lane's to fix):** after any new pair (RESET POSITION, RESTART, START-MATCH) the next rollouts allocate once more:
 `mcts::rollout_start` keeps the last stand-in brain only when the snapshot still has the scratch's old entity ids, so a respawn drops it
 and the next rollout boxes a new `Brain` (22,528 B + 6,504 B) and grows its `Vec<Slot>` again (seen: a second RESET POSITION's pass,
-3 allocations). Not PRACTICE's: the same path runs after a VS CPU RESTART. cpu/ is Task 3's lane.
+3 allocations). Reachable from the page through the pause's RESET POSITION; a VS CPU RESTART takes the same code path (expected from
+the code, not measured). `cpu/mcts.rs` is in no M5 lane: for the lead to rule on.
 
 **page-log-check rows 17-18**: duel-practice (640x360, 62 s) and duel-practice-fs-phone (`--mobile` 390x844 DPR 1, 55.1 s), Task 1's
 flags (`pages/INDEX.json`), both pages, the combat / hash lines as row 1 and the LOG-MSG lines with PRACTICE's own (`duel practice`,
