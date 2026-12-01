@@ -12,11 +12,10 @@ pub use crate::render::camera::camera_bundle;
 /// (`take_debug`) into the Match's command queue.
 static PENDING: Mutex<VecDeque<(i32, f64)>> = Mutex::new(VecDeque::new());
 
-/// The debug commands that arrived since the last call, in order, with their arrival page times (ms; each logged `debug N`, as M0's
-/// drain did).
+/// The debug commands that arrived since the last call, in order, with their arrival page times (ms; DEBUG-COMMAND logs each one's
+/// `debug cmd N` when it runs: duel_sim::debug::debug_command).
 pub fn take_debug(mut f: impl FnMut(i32, f64)) {
     for (n, t) in PENDING.lock().unwrap().drain(..) {
-        say(&format!("debug {n}"));
         f(n, t);
     }
 }

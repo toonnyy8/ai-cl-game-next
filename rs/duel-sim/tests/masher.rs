@@ -163,12 +163,12 @@ fn masher_seats() {
     m.looks.clear();
     duel_sim::debug::debug_command(&mut m, &mut s, 81032);
     assert_eq!(mashers(&m), [true, true]);
-    assert_eq!(logs(&m), ["duel masher P1", "duel masher P2"]);
+    assert_eq!(logs(&m), ["debug cmd 81032", "duel masher P1", "duel masher P2"]); // (DEBUG-COMMAND logs first)
     // (no fighters yet: the seats only)
     let (mut m, mut s) = (Match::new(data()), Search::new());
     assert_eq!(m.p1, Entity::NIL);
     duel_sim::debug::debug_command(&mut m, &mut s, 81031);
-    assert_eq!((m.masher_seats, logs(&m).len()), ([false, true], 0));
+    assert_eq!((m.masher_seats, logs(&m)), ([false, true], vec!["debug cmd 81031".to_string()])); // (only DEBUG-COMMAND's own line)
 }
 
 /// MASHER-STEP on a running match: P2's masher presses (a held button, `:MASH`), P1's thinking CPU plays on; a switched-off masher

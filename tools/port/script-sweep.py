@@ -12,14 +12,14 @@ three streams, each on its own (DIVERGENCES §4: within one frame the two pages 
   combat  the combat log `[tick] ...` and §30's per-tick `duel trace t ...` lines (made in the step),
   hash    HASH-LOG's `duel hash t=...` lines,
   msg     the LOG-MSG lines `duel ...` (but those two, and WALL's: the `duel mcfull` cost line's milliseconds),
-  debug   DEBUG-COMMAND's LOG-MSG line `debug cmd N` (debug.lisp 479), a stream of its own: the Rust page prints `debug N` instead
-          (duel-app page.rs), which would otherwise fail every script that sends a command on its msg stream.
+  debug   DEBUG-COMMAND's LOG-MSG line `debug cmd N` (debug.lisp 479), a stream of its own (the Rust page printed `debug N`
+          until M5's lead fix; it prints the Lisp's line from duel_sim::debug::debug_command since).
 For a script at --fixed-dt (both pages run the same frames) the Rust page must reach the key's last match and last tick (else FAIL,
 `ticks`: a stalled page, or one with no tick line, cannot pass on lines it never printed) and the tick streams are compared up to and
 with that tick; a wall-clock script's are cut as tools/port/page-log-check.sh cuts them: below the last tick both pages reached, an
 earlier match's lines (the tick falls back at a new match) kept whole. The frozen page prints its combat log and hash lines only after a debug command
 (debug.lisp DEBUG-DISPATCH sets *COMBAT-LOG*), the Rust page (`?log`) from its start: the Rust page's tick lines before its first
-`debug N` line (page.rs) are dropped (all of them for a script that sends none). The Rust page runs with `?stills&log&lisp` (run.mjs's title
+debug command line are dropped (all of them for a script that sends none). The Rust page runs with `?stills&log&lisp` (run.mjs's title
 frames, the logs, the user's rulings off) under the startup heap gate 116.6 MB, as page-log-check's rows.
 Prints `PASS name`, `FAIL name (stream: first differing line ...)` or `SKIP name (no key: ...)` per script, then a summary. Exit 0 =
 no FAIL. Every run is bounded (timeout); logs stay in build/script-sweep/run.* (printed).
@@ -34,7 +34,7 @@ TICK = re.compile(r'^\[ *\d+\] |^duel trace t ')
 HASH = re.compile(r'^duel hash t=')
 MSG = re.compile(r'^duel |^debug cmd ')
 DEBUG = re.compile(r'^debug cmd ')
-FIRST_CMD = re.compile(r'^debug (cmd )?\d+$')   # (a page's first debug command: the frozen page's LOG-MSG line, the Rust page's own `debug N`)
+FIRST_CMD = re.compile(r'^debug (cmd )?\d+$')   # (a page's first debug command: `debug cmd N`; `debug N` from a pre-M5-fix Rust page)
 WALL = re.compile(r'^duel mcfull ')   # (LOG-MSG lines that carry wall-clock milliseconds: MC-FULL's cost line; never compared)
 STOPPED, STOP = re.compile(r'^duel: stopped', re.M), -100   # (run's code for a Rust page ended at its `duel: stopped` line)
 PHONE = {'duel-mobile', 'duel-mobile-insets', 'duel-touch', 'duel-touch-left'}   # (the touch scripts: --mobile --size 390x844 too)

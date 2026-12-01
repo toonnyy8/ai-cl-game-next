@@ -17,7 +17,7 @@ pub mod scenes;
 pub fn debug_command(m: &mut Match, s: &mut Search, c: i64) {
     m.log_on = true;
     s.learn_debug_off = true;
-    // log-msg: "debug cmd C"
+    m.look(crate::look::LookEvent::Log(crate::screens::Msg::DebugCmd(c))); // log-msg "debug cmd ~d"
     if !matches!(c, 2200..=2299 | 10000..=19999 | 35000..=35999) {
         m.cine_hold = false;
     }
