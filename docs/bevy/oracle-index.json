@@ -5958,5 +5958,38 @@
     "duel-shots": "the two frozen runs differ: combat line 5 of 742 / 758: key '[     0] cine INTRO-CINE' vs '[    49] P1 move IC-J1'; hash line 1 of 10 / 9: key 'duel hash t=600 | -150 0 0 -157 CINE NOZARASHI r1300 k9 f300 g100 w0^ m0 n2 s0 p1 | 150 0 0 157 CINE BASE r1300 k9 f300 g100 w0 m0 n2 s0 p1 | cd 0.0.0.0.0.0"
    }
   }
+ },
+ "m5_t10_note": "M5 Task 10 (docs/bevy/M5_NOTES.md \u00a710): Task 5's four look-side scenes keyed as draw scenes (tools/port/oracle/draw-scenes.json, gen.py draw t5-hitboxes t5-softflame t5-cards t5-nodraw from the draw image's real path: 139 scenes in all), each pinned by sha256 under m5_t10; every file pinned before is unchanged (draw/INDEX.json gained the four scenes, their ten commands' notes and total_bytes; meshes.json byte-identical, ed3d3fec; draw-img/duel.fas 1f941ffe, not rebuilt)",
+ "m5_t10": {
+  "draw": {
+   "t5-hitboxes": {
+    "frames": 21,
+    "sha1": "a076d8055e20fa3c3b0b4b3b77c136e582265aa1",
+    "sha256": "dae103a8c5d706934aee82b09eee845ec72d417fd8957692c0dd377cb4732200",
+    "au_sha256": "f0b34547780e61c43bd16074ec78e365a292f44abca38e60f06988087fb4560c"
+   },
+   "t5-softflame": {
+    "frames": 11,
+    "sha1": "e02b018c022477030132fde22b1276baa824bb11",
+    "sha256": "b89692ecf06c940046ae993eb4b9715551efc5f489c20a893d0093beba1a1a02",
+    "au_sha256": "f91c97172d59aa100f36e529cb0f83b74f4e7e5d5828b917b15c04e0ce3ffc66",
+    "vpad_sha256": "5b03b4fc7c7cb40731c31fafaa5df8bf8c3cbece2c0c7f89ded6ad517c628e94"
+   },
+   "t5-cards": {
+    "frames": 10,
+    "sha1": "02597792d3e0ff2c37420faf0d14bb2d1982281b",
+    "sha256": "651192299efbb35c7c02996884bef150fbc4c07ce8a280790124119fd2864bac",
+    "au_sha256": "ff25462232e2256ef5e56487a9a212126492f344f8233cbc08d2bd24a81141a6",
+    "vpad_sha256": "d367e0528574a107218645355b53eaba58bc11ada7da89c24a17c337053d857d"
+   },
+   "t5-nodraw": {
+    "frames": 7,
+    "sha1": "d856f5e7430c3d96432c36edf4884b1dc2ffd29b",
+    "sha256": "e566b00c0e8229c0dc964bc4b8c59f4659af935304fed4ebe5ef33726f335021",
+    "au_sha256": "053979ab8ff068c40185693c64d7f11907ed6c56fe73d51426a558b9cc477a64",
+    "vpad_sha256": "6bf6d45b1c1fed5b254a401569d62d2c97814cc498a831ba600a52e23ff6e91c"
+   }
+  },
+  "draw_index_sha256": "d3dee0aa735d3fd252e3378980757f302d4cb00f51cce14470e3794c45a5bf56"
  }
 }
