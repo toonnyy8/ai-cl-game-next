@@ -140,7 +140,11 @@ pub fn frame(m: &mut Match, s: &mut Search, input: &mut dyn FrameInput, look: &m
     while let Some(c) = m.cmds.pop_front() {
         crate::debug::debug_command(m, s, c);
         if m.halt.is_some() {
-            return false; // (a debug handler's Lisp error: SHOW-FATAL, the frame and the game end there)
+            // (a debug handler's Lisp error: SHOW-FATAL, the frame and the game end there. The sink drops last frame's sounds and
+            // lines and applies what the commands did at once, DEBUG-COMMAND's `debug cmd N` among them; at dt 0 its screen effects
+            // stand, as GAME-FRAME's SCREEN-FX-UPDATE never runs)
+            look.frame_begin(m, 0.0);
+            return false;
         }
     }
     // look: screen-fx-update (LookSink::frame_begin; frame time: the drawer's, before the steps; not queued), then onehand-frame (the

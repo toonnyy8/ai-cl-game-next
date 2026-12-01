@@ -1004,7 +1004,7 @@ M4B_NOTES §10.4's 14 (9 sim, 5 look) and §10.2's kept-for-M5 sites:
   at once. `replay --snap`'s rollout keeps a halt on the restored match.
 - `Match.brains_detached` (not Lisp's) is set by the replay tool's RP-DETACH (`Replayer::detach`, `--bench`'s step end). P2 without a
   brain at PRACTICE-DUMMY! / DUMMY-PRESS!: detached, nothing written (the trace's vpad holds the press); live (the page; debug 2809-2815
-  / 2832 / 83811-83814 on the title or in VS PLAYER) the Lisp's error, `NO_BRAIN`. The handlers stop after it (2809-2815's place and
+  / 2832 on the title or in VS PLAYER; 2800-2808 and 83811-83814 start a match first, which spawns the brain) the Lisp's error, `NO_BRAIN`. The handlers stop after it (2809-2815's place and
   scene line, the pause row's label line). DIVERGENCES §2's row now covers only the tool's mode.
 
 ### 9.5 The page's halt frame (decision 3)

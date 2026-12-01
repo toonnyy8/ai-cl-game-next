@@ -79,7 +79,8 @@ fn cine_draw_per_rendered_frame() {
 
 /// Review Focus 5 (M5-R4 a, M5 Task 9): a Lisp error stops the page as the frozen RUN-FRAME's HANDLER-CASE and SHOW-FATAL do. 2809 on the
 /// title (PRACTICE-DUMMY! on the title's P2, which has no brain: `(setf (brain-off nil) …)`) halts the frame that runs it: the frame
-/// returns false, draws nothing (no `draw_frame`, no `frame_end`: OUT stays as the frame before left it), `stopped` names the error,
+/// returns false, draws nothing (no `draw_frame`, no `frame_end`: OUT stays as the frame before left it), its lines and sounds are the
+/// handler's alone (`debug cmd 2809`, none of the frame before), `stopped` names the error,
 /// and the page's fatal overlay reads SHOW-FATAL's `game-frame: <condition>`; every later frame does nothing. (Until M5 Task 9 the page
 /// drew a STOPPED line for an unported path; until M5 Task 4 the probe was an unported debug int, until M4b Task 6 `?p2=yamamoto`.)
 #[test]
@@ -100,6 +101,10 @@ fn halt_surfaces_on_page() {
         "game-frame: In function STRUCTURE-SET, the value of the first argument is  NILwhich is not of the expected type BRAIN"
     );
     assert!(out.dq.is_empty(), "the halted frame draws nothing");
+    // (the page prints this frame's lines and plays its sounds after it: DEBUG-COMMAND's `debug cmd 2809`, made before the handler ran,
+    // and nothing of the frame before; SCREEN-FX-UPDATE and the rest of GAME-FRAME never ran)
+    let msgs: Vec<String> = g.sc.msgs.iter().map(|x| x.to_string()).collect();
+    assert_eq!((msgs, g.sc.sounds.len(), g.sc.lines.len()), (vec!["debug cmd 2809".to_string()], 0, 0));
     for _ in 0..10 {
         assert!(!g.frame(&mut out, 1.0 / 60.0));
     }
