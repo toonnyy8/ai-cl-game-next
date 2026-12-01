@@ -148,7 +148,9 @@ with the command).
   `duel fq load 1 7 fresh matches 0 checksum 115409` (FQ-ATTACH!'s line for the HARD CPU) before `duel match seed 23200 VS-CPU HISAGI vs
   KENPACHI HARD`; the Rust page does not print it. page-log-check row 6 compares only `duel (->|match seed|probe)` lines, so it never saw
   this line.
-- 4 SKIP: the unstable four (§1.4).
+- 4 SKIP: the unstable four (§1.4). **The §1b commands only they send are not seen by the sweep** (M5-R5's cost, made visible here):
+  2113 (duel-gate), 2300-2303 and 2307 (duel-shots), 2320 and 2321 (duel-extras); duel-perf sends 4003 / 2107 only (ported).
+  Their check needs another route (a host test of the handler, or a fixed-dt copy of the script).
 
 The table: every script, its flags, the key's lines per stream and last tick, and the baseline verdict.
 
@@ -161,7 +163,7 @@ The table: every script, its flags, the key's lines per stream and last tick, an
 | duel-cvc-kk | `--secs 60 --size 640x360` | yes | 2072 | 26 | 8 | 2 | 15904 | FAIL: the debug stream only |
 | duel-drive-switch | `--secs 60.5 --fixed-dt 16.666667 --size 640x360` | yes | 203 | 19 | 5 | 33 | 3000 | FAIL: stopped at debug 86105 |
 | duel-drive-switch-phone | `--secs 22 --fixed-dt 16.666667 --size 390x844 --mobile --dpr 1` | yes | 34 | 4 | 5 | 6 | 600 | FAIL: stopped at debug 86105 |
-| duel-extras | `--secs 50 --size 640x360` | **no**: the two frozen runs differ: combat line 2 of 23 / 22: key '[    78] P1 step' vs '[    77] P1 step'; hash line 1 of 1 / 1: key 'duel hash t=340 | -100 0 0 -157 I | | | | |  | SKIP |
+| duel-extras | `--secs 50 --size 640x360` | **no**: the two frozen runs differ: combat line 2 of 23 / 22: key '[    78] P1 step' vs '[    77] P1 step'; hash line 1 of 1 / 1: key 'duel hash t=340 \| -100 0 0 -157 I | | | | |  | SKIP |
 | duel-flow | `--secs 33 --fixed-dt 16.666667 --size 640x360` | yes | 0 | 0 | 16 | 0 | 0 | FAIL: below tick 0; msg: line 13 of 16 / 15: key 'duel fq load 1 7 fresh matches 0 checksum 115409' vs 'duel match seed 23200 VS-CPU HISAGI vs KENPACHI HARD' |
 | duel-gate | `--secs 1100 --size 640x360` | **no**: the two frozen runs differ: combat line 1 of 311734 / 314849: key '[     1] P1 step' vs '[    65] P2 move YA-N1B'; hash line 1 of 4402 / 4452: key 'duel hash t= | | | | |  | SKIP |
 | duel-hisagi-bankai | `--secs 57 --fixed-dt 16.666667 --size 640x360` | yes | 312 | 6 | 125 | 68 | 1203 | FAIL: the debug stream only |
@@ -186,13 +188,13 @@ The table: every script, its flags, the key's lines per stream and last tick, an
 | duel-keys | `--secs 40 --fixed-dt 16.666667 --size 640x360` | yes | 15 | 4 | 5 | 4 | 1800 | FAIL: stopped at debug 2108 |
 | duel-mobile | `--secs 48 --fixed-dt 16.666667 --size 390x844 --mobile --dpr 1` | yes | 24 | 1 | 29 | 22 | 0 | FAIL: the debug stream only |
 | duel-mobile-insets | `--secs 49.6 --fixed-dt 16.666667 --size 390x844 --mobile --dpr 1` | yes | 26 | 1 | 34 | 22 | 0 | FAIL: the debug stream only |
-| duel-perf | `--secs 75 --size 640x360` | **no**: the two frozen runs differ: hash line 3 of 3 / 2: key 'duel hash t=1473 | -335 0 582 -62 MOVE BASE r1124 k9 f212 g100 w18 m0 n2 s20 x1472 p1 | -281 0 508 252 MO | | | | |  | SKIP |
+| duel-perf | `--secs 75 --size 640x360` | **no**: the two frozen runs differ: hash line 3 of 3 / 2: key 'duel hash t=1473 \| -335 0 582 -62 MOVE BASE r1124 k9 f212 g100 w18 m0 n2 s20 x1472 p1 \| -281 0 508 252 MO | | | | |  | SKIP |
 | duel-practice | `--secs 62 --fixed-dt 16.666667 --size 640x360` | yes | 43 | 7 | 39 | 10 | 154 | FAIL: below tick 154; combat: line 1 of 43 / 34: key '[   144] P1 move IC-J1' vs '[     0] cine INTRO-CINE'; hash: line 1 of 6 / 5: key 'duel hash t=293 / 33 0 0 -157 IDLE BASE r1300 k9 f300 g100 w2 m0 n2 s0 p1 / 116 0 0 157 I |
 | duel-practice-cancel | `--secs 230 --fixed-dt 16.666667 --size 640x360` | yes | 684 | 0 | 169 | 49 | 111 | FAIL: stopped at debug 2800 |
 | duel-practice-fs | `--secs 75 --fixed-dt 16.666667 --size 640x360` | yes | 57 | 4 | 24 | 9 | 1800 | FAIL: stopped at debug 2800 |
 | duel-practice-fs-phone | `--secs 55.1 --fixed-dt 16.666667 --size 390x844 --mobile --dpr 1` | yes | 52 | 2 | 22 | 9 | 600 | FAIL: stopped at debug 2506 |
 | duel-shikai-dswitch | `--secs 19.5 --fixed-dt 16.666667 --size 640x360` | yes | 73 | 3 | 7 | 4 | 629 | FAIL: the debug stream only |
-| duel-shots | `--secs 140 --size 640x360` | **no**: the two frozen runs differ: combat line 5 of 742 / 758: key '[     0] cine INTRO-CINE' vs '[    49] P1 move IC-J1'; hash line 1 of 10 / 9: key 'duel hash t=600  | | | | |  | SKIP |
+| duel-shots | `--secs 140 --size 640x360` | **no**: the two frozen runs differ: combat line 5 of 742 / 758: key '[     0] cine INTRO-CINE' vs '[    49] P1 move IC-J1'; hash line 1 of 10 / 9: key 'duel hash t=600 | | | | |  | SKIP |
 | duel-soft-flame-c0 | `--secs 40 --fixed-dt 16.666667 --size 640x360` | yes | 12 | 2 | 18 | 12 | 1200 | FAIL: stopped at debug 88000 |
 | duel-soft-flame-c0-phone | `--secs 40 --fixed-dt 16.666667 --size 390x844 --mobile --dpr 1` | yes | 10 | 2 | 12 | 6 | 1200 | FAIL: stopped at debug 88000 |
 | duel-soft-flame-c1 | `--secs 23.1 --fixed-dt 16.666667 --size 640x360` | yes | 12 | 1 | 18 | 12 | 600 | FAIL: stopped at debug 88001 |
@@ -284,3 +286,5 @@ The table: every script, its flags, the key's lines per stream and last tick, an
   note `m5_t1_note`.
 - Determinism: a second recording of each of the 12 traces in a fresh process is byte-identical; each draw scene ran twice, identical;
   the pages are the twice-run comparison itself.
+- The image path (§1.3's finding) does not move the sim: practice-rollout (the MCTS rollouts, PRACTICE) and masher-p1, re-recorded with
+  the recorder's image by its real path (not through the worktree's symlink), are byte-identical to their pins (fdded813, 876cb763).
