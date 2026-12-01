@@ -5,7 +5,7 @@
 #   ROWS="6 8" tools/port/page-smoke.sh DIST: only those rows (row 1, the wall clock, fails at a load average above about 27: rerun it
 #   alone before calling it a failure). Rows 6-9 (M3b Task 9b): the wasm magic, the ready watchdog, unfocused pacing, ?stills' early
 #   commands. Row 14 (M4a Task 10): a canvas scrolled out of view is no focus loss (M4a-R11); row 15: a page hidden and shown again
-#   pauses; row 16 (M5 Task 7): five pads, the fifth dropped, no frame of lag
+#   pauses; row 16 (M5 Task 7): five pads, the fifth dropped, no frame of lag; row 17 (M5 Task 10): taps outside the viewport keep the keyboard
 # run.mjs exits 0 on a lost device, a Bevy rendering error and the page's own `engine fatal:` (docs/bevy/M0_NOTES.md §1), so
 # every row but ?nogpu and the hook's also fails on any of them in its log. Exit 0 = every row passed; logs and stills stay in the tmp dir.
 set -uo pipefail
@@ -250,6 +250,20 @@ echo "  pad 4 A read at ${r4:-?}, pad 0 A read at ${r0:-?}; duel -> lines after 
 [ $e = 0 ] && clean pads && grep -qx '\[eval\] "stubbed"' "$tmp/pads.log" && [ -n "$r4" ] && [ -n "$r0" ] \
   && [ "$(grep -c '^pads: duel -> ' "$tmp/pads.log")" = 1 ] && grep -qx "pads: duel -> MODE at $r0" "$tmp/pads.log"
 row "five pads: index 4 is no pad, pad 0's press acts in the frame that read it" $?
+fi
+
+if want 17; then
+# 17. M5 Task 10 fix round 1: a pointer outside the canvas keeps the keyboard (SDL's emscripten keyboard listens on the window, winit's
+# on the canvas: a tap below a 640x360 viewport moved the focus to the body and J stopped reaching the game; duel-ichigo-portrait). An
+# idle fight (2500), two taps at CSS (350, 400) under the viewport, then J at 3.5 s: P1 moves (`P1 move`), the canvas still holds the
+# focus, and no focus loss (a FOCUS_LOST in a battle opens the pause, and P1 would not move)
+cat > "$tmp/offtap.json" <<'JSON'
+[{"at":1.0,"eval":"Module._debug_cmd(2500)"},{"at":2.5,"touch":"start","x":350,"y":400},{"at":2.55,"touch":"end","x":350,"y":400},{"at":2.8,"touch":"start","x":350,"y":400},{"at":2.85,"touch":"end","x":350,"y":400},{"at":3.5,"key":"KeyJ","down":true},{"at":3.58,"key":"KeyJ","down":false},{"at":4.5,"eval":"document.activeElement.id"}]
+JSON
+RUN_QUERY='?stills&log&lisp' run offtap --size 640x360 --fixed-dt 16.666667 --timeout 600 --script "$tmp/offtap.json" --secs 5; e=$?
+echo "  $(grep -m1 'P1 move' "$tmp/offtap.log" || echo 'no P1 move'); focus: $(grep '^\[eval\] "' "$tmp/offtap.log" | tail -1)"
+[ $e = 0 ] && clean offtap && grep -q '^\[ *[0-9]*\] P1 move ' "$tmp/offtap.log" && grep -qx '\[eval\] "bevy"' "$tmp/offtap.log"
+row "taps outside the viewport keep the keyboard: J moves P1, the canvas keeps the focus" $?
 fi
 
 [ $fails = 0 ] && echo "page-smoke: all rows pass ($tmp)" || echo "page-smoke: $fails row(s) failed ($tmp)"
