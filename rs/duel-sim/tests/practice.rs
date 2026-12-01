@@ -444,4 +444,28 @@ fn practice_step_allocates_nothing() {
     let (b, _) = run(&mut m, &mut s, 600, 3000);
     eprintln!("practice_step_allocates_nothing: {a} allocations vs GUARD ALL ({moves} dummy move steps), {b} vs DUMMY CPU ({} rollouts)", s.mc_stats[1]);
     assert_eq!((a, b), (0, 0));
+    // (M5 Task 6, Task 2's carry) a waiting DRIVE level with both CPUs searching: RESET POSITION with P1 AWAKEN on DRIVE 50 and GAUGES
+    // INFINITE off (PRACTICE-AW-APPLY! leaves the latch NIL: he has not awakened), 3000 steps, in which every step runs the AWAKEN row,
+    // live and in the DUMMY CPU's rollouts, until a rollout in which he awakens sets the latch (M5-R3's leak). That pass is the warm-up: the
+    // fresh pair's rollouts make P1's stand-in brain (human after the reset) and grow its CPU slots once (`rollout_start`,
+    // `core_brain_step`'s `Vec<Slot>`, as after any new pair: duel-app tests/alloc.rs). Then the row chosen again (PAUSE-DO's
+    // PRACTICE-AW-APPLY!: still not awakened, so it waits again) and 3000 steps counted.
+    m.practice.update(|o| (o.inf, o.aw) = (false, 5));
+    duel_sim::practice::reset(&mut m);
+    let pass = |m: &mut Match, s: &mut Search| {
+        assert!(!m.practice.get().aw_done && !m.gauges.get(m.p1).unwrap().awakened, "DRIVE 50 waits");
+        let (r0, a0, mut waiting) = (s.mc_stats[1], alloc::count(), 0u64);
+        for _ in 0..3000 {
+            flow::sim_step(m, s, &mut NoInput, &mut NoLook);
+            waiting += !m.practice.get().aw_done as u64;
+        }
+        assert_eq!(m.unported, None);
+        (alloc::count() - a0, waiting, s.mc_stats[1] - r0)
+    };
+    let w = pass(&mut m, &mut s);
+    duel_sim::practice::aw_apply(&mut m);
+    let c = pass(&mut m, &mut s);
+    eprintln!("  waiting DRIVE level (allocations, steps waiting, rollouts): warm-up {w:?}, counted {c:?}");
+    assert!(c.1 > 0 && c.2 > 0, "the level waited while the CPUs searched");
+    assert_eq!(c.0, 0);
 }

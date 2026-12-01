@@ -567,10 +567,11 @@ pub fn option_label(m: &Match, key: Opt, buf: &mut LabelBuf) {
     };
 }
 
-/// flow.lisp CYCLE over integers: the element DIR places after ITEM in LIST (a wrap); ITEM not in LIST: from its start.
-fn cycle_i(item: i64, list: &[i64], dir: i64) -> i64 {
-    let at = list.iter().position(|&x| x == item).map_or(if dir > 0 { -1 } else { 0 }, |i| i as i64);
-    list[(at + dir).rem_euclid(list.len() as i64) as usize]
+/// flow.lisp CYCLE over a list of integers (tuning data, read in place: no allocation): the element DIR places after ITEM in LIST (a
+/// wrap); ITEM not in LIST: from its start.
+fn cycle_i(item: i64, list: &[duel_data::tuning::Value], dir: i64) -> i64 {
+    let at = list.iter().position(|x| x.as_i64() == Some(item)).map_or(if dir > 0 { -1 } else { 0 }, |i| i as i64);
+    list[(at + dir).rem_euclid(list.len() as i64) as usize].as_i64().expect("an HP step")
 }
 
 /// port: flow.lisp PAUSE-DO's option rows — option KEY moved by DIR (-1 / 1; a row chosen is 1): the record written, the dummy's
@@ -603,8 +604,7 @@ pub fn option_do(m: &mut Match, key: Opt, dir: i64) {
             let i = key as usize - Opt::P1Hp as usize;
             let v = o.rows[i] as i64;
             let nv = if i.is_multiple_of(2) {
-                let steps: Vec<i64> = tun(d, "*PRACTICE-HP*").iter().map(|x| x.as_i64().expect("an HP step")).collect();
-                cycle_i(v, &steps, dir)
+                cycle_i(v, tun(d, "*PRACTICE-HP*"), dir)
             } else {
                 crate::control::konpaku_step(v, dir, kmax)
             };

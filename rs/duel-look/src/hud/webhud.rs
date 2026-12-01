@@ -179,10 +179,12 @@ impl<'d> Web<'d> {
                 // a row changed (`*pause-dirty*`: the screens' rows serial moved), the cursor V17 (`*menu*`)
                 if !self.paused || self.pause_seen != m.scr.pause_rows {
                     self.pause_seen = m.scr.pause_rows;
-                    let mut keys = [duel_sim::screens::PauseKey::Resume; 5];
-                    let n = duel_sim::screens::pause_keys(m, &mut keys);
-                    for (i, &k) in keys[..n].iter().enumerate() {
-                        md.put_str(10 + i, duel_sim::screens::pause_label(m, k));
+                    use duel_sim::screens::{pause_keys, pause_label, PauseKey, PAUSE_MAX};
+                    let mut keys = [PauseKey::Resume; PAUSE_MAX];
+                    let n = pause_keys(m, &mut keys);
+                    let mut buf = duel_sim::practice::LabelBuf::default();
+                    for (i, &k) in keys[..n.min(20)].iter().enumerate() {
+                        md.put_str(10 + i, pause_label(m, k, &mut buf));
                     }
                     md.v[18] = n.min(20) as i64;
                     md.v[19] = (md.v[19] + 1) & 1023;
