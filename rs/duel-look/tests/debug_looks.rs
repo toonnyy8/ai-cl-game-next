@@ -72,10 +72,9 @@ fn switches_and_knobs() {
 #[test]
 fn overlays_draw() {
     let (mut sc, mut m, mut s, mut out) = battle(1280, 720);
-    let (fxb, ui, hb, dq) = (out.fxb.len(), out.ui.len(), out.hb.len(), out.dq.len());
+    let (fxb, hb, dq) = (out.fxb.len(), out.hb.len(), out.dq.len());
     send(&mut sc, &mut m, &mut s, &mut out, &[2103]);
     assert!(out.fxb.len() > fxb, "2103: the hit rings");
-    let _ = ui;
     send(&mut sc, &mut m, &mut s, &mut out, &[2103, 2509]);
     assert!(out.hb.len() > hb && out.hk.is_empty(), "2509: the card");
     send(&mut sc, &mut m, &mut s, &mut out, &[2509]);
@@ -86,6 +85,11 @@ fn overlays_draw() {
     assert!(out.hb.is_empty() && out.ui.is_empty(), "2120: no HUD");
     send(&mut sc, &mut m, &mut s, &mut out, &[2120, 2121]);
     assert!(out.dq.len() < dq, "2121: no fighters");
+    let dq1 = out.dq.len();
+    send(&mut sc, &mut m, &mut s, &mut out, &[2122]);
+    assert!(out.dq.len() < dq1, "2122: no stage either");
+    send(&mut sc, &mut m, &mut s, &mut out, &[2121, 2122]);
+    assert_eq!(out.dq.len(), dq, "all drawn again");
     // 2104 over a CPU match: each CPU's `brain-act` in green (an idle brain's NIL prints "": nothing)
     let green = |out: &FrameOut| out.ui.chunks(8).any(|v| v[4..] == [0.5, 1.0, 0.6, 1.0]);
     let (mut sc, mut m, mut s, mut out) = (Scene::new(data(), inputs(1280, 720)), Match::new(data()), Search::new(), FrameOut::default());
@@ -139,11 +143,13 @@ fn kit_probes() {
         frame(&mut sc, &mut m, &mut s, &mut out); // (the loop's frames 14+: the Getsuga thrown)
     }
     assert!(out.ft.len() > ft0, "the Getsuga's flame sheets (toon stream)");
-    sc.lines.clear();
+    // 74906 / 74907's lines are the sim's log-msg lines (m.log), in the commands' order
+    m.log.clear();
     m.cmds.extend([74000, 74906, 74907]);
     frame(&mut sc, &mut m, &mut s, &mut out);
+    let l: Vec<&str> = m.log.iter().map(String::as_str).filter(|l| l.contains("consing")).collect();
     assert_eq!(
-        sc.lines,
+        l,
         ["duel ichigo look consing (10 calls, B): pose 0, draw 0, draw K1 hit 0, draw RANGETSU hit 0", "duel ichigo hud consing (10 calls, B): tag 0, deck 0"]
     );
 }

@@ -76,6 +76,8 @@ pub enum Event {
     Evolution { e: Entity },
     /// `(:hellfire e)`: 爆炎's entry (YAMA-BLAZE-IN!).
     Hellfire { e: Entity },
+    /// `(:rung e up-p)`: a cup up (or down) the old NOME ladder (only debug 2365, FORCE-SPECIAL 65, emits it: up).
+    Rung { e: Entity, up: bool },
     /// `(:sfx key e)`: KEY the sound's keyword name (lower case, no colon, as the data names keywords).
     Sfx { key: &'static str, e: Entity },
     /// `(:ground-scar x z yaw ds r)`: DS the first N of `ds` (the Lisp's list: at most six in the data).

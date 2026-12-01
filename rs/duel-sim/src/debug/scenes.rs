@@ -150,7 +150,7 @@ pub fn force_special(m: &mut Match, s: &mut Search, k: i64) {
             ken(m, s, Some(4.0));
             let p1 = m.p1;
             force_form(m, p1, Form::Nozarashi);
-            m.look(crate::look::LookEvent::KitProbe { who: Kenpachi, code: 2365 }); // look: (emit :rung *p1* t)
+            m.emit(crate::look::Event::Rung { e: p1, up: true }); // look: (emit :rung *p1* t)
         }
         _ => {}
     }
@@ -423,7 +423,7 @@ mod tests {
         m.looks.clear();
         debug_command(&mut m, &mut s, 2365);
         assert_eq!((dist(&m), m.fighter.get(m.p1).unwrap().form), (4.0, Form::Nozarashi));
-        assert!(m.looks.calls().any(|e| *e == crate::look::LookEvent::KitProbe { who: Kenpachi, code: 2365 }));
+        assert!(m.looks.events().any(|e| *e == crate::look::Event::Rung { e: m.p1, up: true }), "65: (emit :rung *p1* t), for the next step");
         let h0 = hash(&m);
         for c in [2300, 2301, 2302, 2303, 2304, 2312, 2399] {
             debug_command(&mut m, &mut s, c);

@@ -15,14 +15,14 @@ pub(crate) fn probe(sc: &mut Scene, m: &Match, code: i64) {
     }
 }
 
-/// port: debug.lisp WEBHUD-CONSING (debug 2515) — in a battle with both fighters, the `webhud consing` line (100 calls of each model
-/// writer, B) and the plates' stake line. (Its first WEBHUD-SYNC writes what FLOW-UPDATE's writes later in the same frame from the
-/// same state: not repeated here.)
+/// port: debug.lisp WEBHUD-CONSING (debug 2515) — in a battle with both fighters: WEBHUD-SYNC once, then the `webhud consing` line (100
+/// calls of each model writer, B: they write what the first wrote, so they are not repeated) and the plates' stake line.
 fn webhud_consing(sc: &mut Scene, m: &Match) {
     let alive = |e| m.ents.alive(e) && m.fighter.get(e).is_some();
     if !(alive(m.p1) && alive(m.p2)) {
         return;
     }
+    sc.hud.web.sync(&mut sc.hud.model, m, sc.cine.caption, (sc.inputs.width, sc.inputs.height), sc.pads);
     sc.lines.push("webhud consing (100 calls, B): sync 0, side 0, prompt 0, deck 0, tag 0, stake 0, touch 0".into());
     let tf = |b: bool| if b { "T" } else { "NIL" };
     let side = |e| {

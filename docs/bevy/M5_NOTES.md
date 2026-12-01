@@ -258,13 +258,13 @@ page changes are one condition in duel-app and no-op look arms.
 | 2507 | `*hand*` flipped for the run (APPLY-SETTINGS sets it again on a SETTINGS write) | **a sim row**: `Settings.left` is `*hand*` (set by `apply_settings`, flipped by 2507); the deck (`touch::onehand`), WEBHUD's v[42] and the `duel page:` line read it |
 | 2509 | `*lhud-shapes*` NIL -> T -> :BACK | `hud::cards` `shapes_card` (all twelve cells; :BACK's slab on the back layer and `*render-transparent*`) |
 | 2514 | `*scene-transparent*` | dead in the frozen game (WEBUI-SYNC writes it again in FLOW-UPDATE before a draw): a no-op |
-| 2515 | WEBHUD-CONSING | its two lines (every count 0); DIVERGENCES §2 |
+| 2515 | WEBHUD-CONSING | its first WEBHUD-SYNC, then its two lines (every count 0) |
 | 2518 | `*lhud-still*`, LHUD-DRAW's last form | `hud::cards` `card` + `card_demo` (the hot boxes framed under the menus' mouse; `*lhud-demo-st*` in `Hud.cards`) |
 | 2520-2599 | `(camera-shift-x *camera*)` | dead in the frozen game (GAME-FRAME zeroes it before the camera): a no-op |
 | 88000-88003, 88010-88020 | `*soft-flame*` k, `*flame-alpha*` n / 10 | `Post.soft_flame` / `Post.flame_alpha`: draw/frame.rs already held them as fields with the defaults 2 / 0.8, so frame.rs (Task 7's file) is **not edited** |
 | 71000 (KitProbe) | `*reiatsu-glass*` see-through <-> opaque | `fx.knobs.glass` [3 3 2 2 3] <-> 0 |
-| 2365 (KitProbe) | FORCE-SPECIAL 65's `(emit :rung *p1* t)` | his Shikai's branch: TIER-UP and RYOTE (small, his side); DIVERGENCES §2 (a call, not an EMIT) |
-| 74906 / 74907 (KitProbe) | ICHIGO-LOOK-CONS-CHECK / ICHIGO-HUD-CONS-CHECK | the draws run (10 cloak poses, 30 ICHIGO-DRAWs standing / at K1's / RANGETSU's first hit on a copy of the match; 10 ICHIGO-DECKs) into `Scene.pre_out`, and their `duel ichigo … consing` lines with 0 |
+| 2365 | FORCE-SPECIAL 65's `(emit :rung *p1* t)` | an EMIT (`Event::Rung`, fix round 1), FEEDBACK-SYSTEM's `:rung` arm in `fx/feedback.rs`: his Shikai's branch, TIER-UP and RYOTE (small, his side) |
+| 74906 / 74907 (KitProbe) | ICHIGO-LOOK-CONS-CHECK / ICHIGO-HUD-CONS-CHECK | the draws run (10 cloak poses, 30 ICHIGO-DRAWs standing / at K1's / RANGETSU's first hit on a copy of the match; 10 ICHIGO-DECKs) into `Scene.pre_out`; their constant `duel ichigo … consing` lines (every count 0) are the sim's `m.log` lines, after ICHIGO-TEST 7's for 74907 (fix round 1) |
 | 74989, 74990-74999, 86140-86199 (KitProbe) | `*ic-pose-ang*` + 90 mod 360; ICHIGO-POSE's PLAY-CLIP at speed 0; `*ic-clip-t*` / `*ic-clip-test*` | `Scene.dbg.ic`; the pose clip by `Scene::clip` after IC-POSE-CINE's CineAt (queue order checked) |
 | IC-FLAME / CLIP / POSE-CINE | their AT 0 (card, SHOT-ON, LENS 42, the clips) and the flame's DURING (IC-FLAME-PREVIEW: IC-FLAME-SHEETS x 9 and a light) | `cine/ichigo.rs` `ic_preview_at`, `ic_flame_preview`, `ic_flame_sheets` |
 | 2109 | TOGGLE-CAM | no camera half: SET-CAM-BEHIND's `*cam-cut*` is already the `CamCut` look (Task 4's finding) |
@@ -304,7 +304,7 @@ port's 0-allocations test.
 t5-hitboxes (2004 with 2103 + 2104 at frame 10, frames 0-400/20), t5-softflame (88001, 88014, then 84000), t5-cards (2500, 2509, 2518,
 2509), t5-nodraw (2500, 2121, 2120, 2123, 2122). `duel-tools draw --check --exact --arrays fu,p,fxa,fxb,ui,ft,hb,hk,rng`: t5-cards,
 t5-nodraw, t5-softflame exact, sound and vpad equal; t5-hitboxes within the tolerance: fxb max 1.81e-7, the first difference one ulp
-of a y on P1's hurt ring at frame 320 (not explained yet: FX-LINE takes the circle's double points as singles, as the port does). `dq`
+of a y on P1's hurt ring at frame 320 (about 1.5 ulp at |y| 1.5). The ring's y is `p[1] + 0.05` / `p[1] + hurt-h` in singles as in the Lisp, so the ulp is P1's drawn height there, which also feeds his meshes in the excluded `dq`: most likely the same drawn-position drift that keeps battle-2001 / battle-2025 inside the tolerance (not traced further). `dq`
 is left out: the weapon meshes' ids depend on the recording process's memory layout (draw.lisp's own comment on `*dw-cmds*`), so a
 scratch recording's ids do not match the pinned meshes.json (frame 0's record 65: KAZESHINI's id in the key, ZANGETSU-LONG's here).
 The scenes could be added to draw-scenes.json by Task 1's lane if the lead wants them pinned.
@@ -318,5 +318,6 @@ The scenes could be added to draw-scenes.json by Task 1's lane if the lead wants
   `hud/model.rs` (`*LHUD-STAMP*` in `Tweens`), `hud/battle.rs` (`Hud.cards`), `draw/yama/shikai.rs` (its DRAW-CIRCLE copy replaced by
   the shared one in `draw/debug.rs`), `touch/onehand.rs` (`left_hand` reads `settings.left`).
 - duel-app `game.rs`: UI-TEXT moved to `duel_look::canvas::ui_text` (the page's stop text and 2104 share it).
-- 74907's order: the Lisp logs ICHIGO-TEST 7's START-MATCH lines before `duel ichigo hud consing`; the page prints a probe's
-  `Scene.lines` before the match log, so the two swap. No script sends 74907.
+- The page prints a look probe's `Scene.lines` before the frame's `m.log` (duel-app `main.rs`), so a sim line of an earlier command in the
+  same frame prints after a probe's line: one route-level DIVERGENCES §2 row (fix round 1). 74906 / 74907's lines are constants and moved
+  into the sim's log, which gives the Lisp's order; the probes formatted from look state (87448 / 87449, Hisagi's 83901 / 83902) keep it.

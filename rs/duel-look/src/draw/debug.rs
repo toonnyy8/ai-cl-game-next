@@ -49,7 +49,8 @@ pub(crate) fn apply(sc: &mut Scene, m: &Match, code: i64) {
         88000..=88003 => sc.draw.post.soft_flame = (code - 88000) as usize, // (setf *soft-flame* (- c 88000))
         88010..=88020 => sc.draw.post.flame_alpha = (code - 88010) as f32 / 10.0, // ((/ (i->f (- c 88010)) 10f0))
         2514 | 2520..=2599 => {} // ponytail: dead in the frozen game (the module's header)
-        _ => crate::draw::consing::probe(sc, m, code),
+        2328 | 2329 | 2390 | 2391 | 2392 | 2515 | 2519 => crate::draw::consing::probe(sc, m, code),
+        _ => unreachable!("no look row {code} (debug::ranges::LOOK_RANGES)"),
     }
 }
 
@@ -153,21 +154,14 @@ pub(crate) fn debug_hud(sc: &Scene, m: &Match, out: &mut FrameOut) {
 
 // ---------------------------------------------------------------- the kits' debug commands' look halves (`LookEvent::KitProbe`)
 
-/// The look half of Kenpachi's debug command CODE: ken.lisp KEN-DEBUG 71000 (`*reiatsu-glass*`: his reiatsu opaque <-> see-through)
-/// and debug.lisp FORCE-SPECIAL 65's `(emit :rung *p1* t)` (feedback.lisp :rung, a cup up the old NOME ladder: in his Shikai the
-/// TIER-UP sound and RYOTE; the :nomihose branch needs a form no kit has since the cups left).
-pub(crate) fn ken_probe(sc: &mut Scene, m: &Match, code: i64) {
+/// The look half of Kenpachi's debug command CODE: ken.lisp KEN-DEBUG 71000 (`*reiatsu-glass*`: his reiatsu opaque <-> see-through).
+pub(crate) fn ken_probe(sc: &mut Scene, code: i64) {
     match code {
         71000 => {
             let g = &mut sc.fx.knobs.glass; // (:reiatsu :nozarashi :nomihose :oni :oni-ink)
             *g = if g[2] == 0 { [3, 3, 2, 2, 3] } else { [0; 5] };
         }
-        _ => {
-            let e = m.p1;
-            sc.sfx_on(m, "tier-up", e, 1.0, 1.0);
-            let side = m.fighter.get(e).map_or(0, |f| f.side as i32);
-            sc.announce("RYOTE", None, [1.0, 0.85, 0.25, 1.0], 0.8, true, Some(side));
-        }
+        _ => unreachable!("no Kenpachi look probe {code}"),
     }
 }
 
@@ -187,7 +181,7 @@ impl Default for IcDbg {
 }
 
 /// The look half of Ichigo's debug command CODE (ichigo.lisp ICHIGO-DEBUG / ICHIGO-SUB-DEBUG): 74906 ICHIGO-LOOK-CONS-CHECK, 74907
-/// ICHIGO-HUD-CONS-CHECK's line (after the sim's ICHIGO-TEST 7), 74989 the pose camera turned 90 deg, 74990+k ICHIGO-POSE's clip,
+/// ICHIGO-HUD-CONS-CHECK's ICHIGO-DECK draws (the sim runs ICHIGO-TEST 7 and logs its line), 74989 the pose camera turned 90 deg, 74990+k ICHIGO-POSE's clip,
 /// 86140+f the clip stills' frame, 86190+n their clip.
 pub(crate) fn ichigo_probe(sc: &mut Scene, m: &Match, code: i64) {
     match code {
@@ -196,11 +190,10 @@ pub(crate) fn ichigo_probe(sc: &mut Scene, m: &Match, code: i64) {
             if code == 74906 {
                 ichigo_look_cons(sc, m, &mut pre);
             } else {
-                // ((ichigo-hud-tag e) and (ichigo-deck e 200f0 200f0 1f0), 10 calls each: the tag is a read)
+                // ((ichigo-hud-tag e) and (ichigo-deck e 200f0 200f0 1f0), 10 calls each: the tag is a read; the line is the sim's)
                 for _ in 0..10 {
                     crate::draw::ichigo::deck(&mut pre.ui, m, m.p1, 200.0, 200.0, 1.0);
                 }
-                sc.lines.push("duel ichigo hud consing (10 calls, B): tag 0, deck 0".into());
             }
             pre.dq.reserve(crate::draw::frame::DQ_RESERVE); // (the frame's own draws follow in this queue)
             sc.pre_out = Some(pre);
@@ -213,16 +206,17 @@ pub(crate) fn ichigo_probe(sc: &mut Scene, m: &Match, code: i64) {
             sc.clip(m, m.p1, clip, 0.0, 0.0, tm);
         }
         86140..=86189 => sc.dbg.ic.clip_t = code - 86140,
-        _ => {
+        86190..=86199 => {
             const CLIPS: [&str; 8] = ["ic-k-jab", "ic-k-back", "ic-k-wrap-j", "ic-k-cut", "ic-k-uchi", "ic-k-f1", "ic-k-f2", "ic-k-f3"];
             sc.dbg.ic.clip_test = CLIPS.get((code - 86190) as usize).copied().unwrap_or(""); // (NTH past the list: NIL, the stance)
         }
+        _ => unreachable!("no Ichigo look probe {code}"),
     }
 }
 
 /// port: ichigo-look.lisp ICHIGO-LOOK-CONS-CHECK (debug 74906) — 10 calls each of ICHIGO-CLOAK-POSE and ICHIGO-DRAW (dt 0.016) on P1
 /// standing, then ICHIGO-DRAW with him frozen in K1's and RANGETSU's first hit frame (his fighter put back after: here a copy of the
-/// match), into OUT; its line (every count 0).
+/// match), into OUT (its line is the sim's).
 fn ichigo_look_cons(sc: &mut Scene, m: &Match, out: &mut FrameOut) {
     let e = m.p1;
     let side = m.fighter.get(e).map_or(0, |f| f.side as usize);
@@ -248,5 +242,4 @@ fn ichigo_look_cons(sc: &mut Scene, m: &Match, out: &mut FrameOut) {
             crate::draw::ichigo::ichigo_draw(&mut c, shake, mc, e, &sides, &models[mi], &mut fl.kits.ic, &fl.kn, data, 0.016);
         }
     }
-    sc.lines.push("duel ichigo look consing (10 calls, B): pose 0, draw 0, draw K1 hit 0, draw RANGETSU hit 0".into());
 }
