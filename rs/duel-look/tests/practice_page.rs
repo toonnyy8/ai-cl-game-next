@@ -73,7 +73,7 @@ impl Rig {
         self.k.end_frame();
         let n = count() - a0;
         if keep {
-            self.msgs.extend(self.sc.msgs.iter().map(Msg::to_string));
+            self.msgs.extend(self.sc.msgs.iter().map(|x| x.text(&self.m)));
         }
         n
     }

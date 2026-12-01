@@ -83,7 +83,7 @@ pub struct Match {
     pub cmds: VecDeque<i64>,
     /// `*gate*`: (seed, pair) matches still to run.
     pub gate: VecDeque<(i64, [Character; 2])>,
-    /// `*gate-results*`: (pair, K.O.) per finished gate match (the summary's log line is not ported).
+    /// `*gate-results*`: (pair, its length in seconds without the cinematics, K.O.) per finished gate match: GATE-UPDATE's summary.
     pub gate_results: Vec<([Character; 2], f32, bool)>,
     pub gate_busy: bool,
     pub gate_seed0: i64,

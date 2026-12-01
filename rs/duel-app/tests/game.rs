@@ -103,7 +103,7 @@ fn halt_surfaces_on_page() {
     assert!(out.dq.is_empty(), "the halted frame draws nothing");
     // (the page prints this frame's lines and plays its sounds after it: DEBUG-COMMAND's `debug cmd 2809`, made before the handler ran,
     // and nothing of the frame before; SCREEN-FX-UPDATE and the rest of GAME-FRAME never ran)
-    let msgs: Vec<String> = g.sc.msgs.iter().map(|x| x.to_string()).collect();
+    let msgs: Vec<String> = g.sc.msgs.iter().map(|x| x.text(&g.m)).collect();
     assert_eq!((msgs, g.sc.sounds.len(), g.sc.lines.len()), (vec!["debug cmd 2809".to_string()], 0, 0));
     for _ in 0..10 {
         assert!(!g.frame(&mut out, 1.0 / 60.0));

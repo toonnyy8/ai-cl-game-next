@@ -33,10 +33,10 @@ fn page_roundtrip() {
     let unit = m.knobs.fq_unit;
     let lib = strat_by_id(data(), "q1-ichigo-ken").unwrap();
     let base = lib.fq().unwrap();
-    let i = fq_table(&mut s, 3, 1, lib, unit);
+    let i = fq_table_load(&mut s, 3, 1, lib, unit).0;
     let c = s.fq_tables[i].clone();
     assert!(c.st != lib && c.n == 0 && qs(c.st) == qs(lib) && c.q == qs(lib) && c.st.id() == lib.id());
-    assert_eq!(fq_table(&mut s, 3, 1, lib, unit), 0); // (in memory: the same cell)
+    assert_eq!(fq_table_load(&mut s, 3, 1, lib, unit).0, 0); // (in memory: the same cell)
     assert_eq!(s.fq_tables.len(), 1);
     // (a learned match: two crisp judgements, a win)
     let feats = [("lead", I(-1)), ("ored", I(0)), ("ost", I(0)), ("awk", I(0)), ("prev", I(0))];
@@ -57,7 +57,7 @@ fn page_roundtrip() {
     assert!((1..=codes.len()).all(|j| page_get(&s, pg + j as i64) == codes[j - 1]));
     // (forgotten, then loaded from the page)
     s.fq_tables.clear();
-    let i = fq_table(&mut s, 3, 1, lib, unit);
+    let i = fq_table_load(&mut s, 3, 1, lib, unit).0;
     let back = s.fq_tables[i].clone();
     assert_eq!((back.n, &back.q, back.st), (1, &learned.q, c.st)); // (the page's q in the cell; the pooled structure reused)
     assert_eq!(fq_checksum(&with_q(back.st, &back.q), unit), fq_checksum(&with_q(learned.st, &learned.q), unit));
@@ -65,7 +65,7 @@ fn page_roundtrip() {
     // (another offline table on the same page slot: fresh)
     s.fq_tables.clear();
     let other = strat_by_id(data(), "t0-ki-ichigo").unwrap();
-    let i = fq_table(&mut s, 3, 1, other, unit);
+    let i = fq_table_load(&mut s, 3, 1, other, unit).0;
     let fresh = s.fq_tables[i].clone();
     assert_eq!((fresh.n, qs(fresh.st), fresh.q), (0, qs(other), qs(other)));
     // (RESET LEARNING: every playable pairing's length 0, the tables gone)
@@ -218,7 +218,7 @@ fn learned_q_read_from_the_cell() {
             f
         };
         let (mut m, mut s) = (Match::new(data()), Search::new());
-        let i = fq_table(&mut s, 3, 1, lib, k.fq_unit);
+        let i = fq_table_load(&mut s, 3, 1, lib, k.fq_unit).0;
         let mut reference = base.clone();
         let num = |key: &str, d: f32| plist_get(base, key).and_then(|v| v.as_f64()).map_or(d, |v| v as f32);
         let (scale, gamma) = (num("scale", k.fq_online_scale), num("gamma", k.fq_online_gamma));
@@ -257,7 +257,7 @@ fn fq_pool_reuses_the_structure_across_resets() {
     let mut st0 = None;
     let mut m = m;
     for round in 0..10 {
-        let i = fq_table(&mut s, 3, 1, lib, unit);
+        let i = fq_table_load(&mut s, 3, 1, lib, unit).0;
         let st = *st0.get_or_insert(s.fq_tables[i].st);
         assert_eq!((s.fq_tables[i].st, s.fq_pool.len()), (st, 1), "round {round}: the pooled structure");
         let before = s.fq_tables[i].clone();
@@ -267,12 +267,12 @@ fn fq_pool_reuses_the_structure_across_resets() {
         assert!(learned.q != before.q && learned.n == before.n + 1, "round {round}: learned");
         if round % 2 == 1 {
             s.fq_tables.clear(); // (debug 2504: the cells forgotten, the page kept)
-            let i = fq_table(&mut s, 3, 1, lib, unit);
+            let i = fq_table_load(&mut s, 3, 1, lib, unit).0;
             assert_eq!((&s.fq_tables[i].q, s.fq_tables[i].n), (&learned.q, learned.n), "round {round}: the page's q after a clear");
             s.fq_tables.clear();
         } else {
             fq_reset_all(&m, &mut s); // (RESET LEARNING: the page's lengths 0)
-            let i = fq_table(&mut s, 3, 1, lib, unit);
+            let i = fq_table_load(&mut s, 3, 1, lib, unit).0;
             assert_eq!((&s.fq_tables[i].q, s.fq_tables[i].n), (&qs(lib), 0), "round {round}: the fresh q after a reset");
             fq_reset_all(&m, &mut s);
         }

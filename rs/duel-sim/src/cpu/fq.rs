@@ -159,13 +159,9 @@ fn pooled_copy(s: &mut Search, me: i64, vs: i64, lib: Strat) -> Strat {
 }
 
 /// port: FQ-TABLE — the cell of the player's copy of LIB (the lookup's Q selector) for roster indices ME / VS: in memory, else the
-/// page's when it was saved from this same offline table, else a fresh copy (made the newest cell). Returns its index in `fq_tables`.
-pub fn fq_table(s: &mut Search, me: i64, vs: i64, lib: Strat, unit: i64) -> usize {
-    fq_table_load(s, me, vs, lib, unit).0
-}
-
-/// `fq_table`, and when it made the cell (not in memory) its LOG-MSG line `duel fq load ME VS page|fresh matches M checksum C`
-/// (`Msg::FqLoad`, for the caller with the match to log it).
+/// page's when it was saved from this same offline table, else a fresh copy (made the newest cell). Returns its index in `fq_tables`,
+/// and when it made the cell (not in memory) its LOG-MSG line `duel fq load ME VS page|fresh matches M checksum C` (`Msg::FqLoad`, for
+/// the caller with the match to log it: FQ-ATTACH!).
 pub fn fq_table_load(s: &mut Search, me: i64, vs: i64, lib: Strat, unit: i64) -> (usize, Option<Msg>) {
     if let Some(i) = s.fq_tables.iter().position(|c| (c.me, c.vs) == (me, vs)) {
         return (i, None); // (ASSOC's first match; a key is never pushed twice)

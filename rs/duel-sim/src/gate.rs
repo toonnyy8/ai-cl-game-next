@@ -51,6 +51,9 @@ impl std::fmt::Display for PaceKey {
     }
 }
 
+/// gate.lisp CUP-ACC-RESET's counters: 0, the last form (14) -1 (none).
+const CUPS_RESET: [i64; 15] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1];
+
 /// The distinct PACE keys a side holds in a match, reserved once (the plists' "few dozen"; a gate's step allocates nothing below it).
 pub const PACE_KEYS: usize = 256;
 
@@ -71,7 +74,7 @@ pub struct PacingCell(Arc<Mutex<Pacing>>);
 impl PacingCell {
     pub fn new() -> PacingCell {
         let v = || Vec::with_capacity(PACE_KEYS);
-        PacingCell(Arc::new(Mutex::new(Pacing { keys: [v(), v()], cups: [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1]; 2], lines: Vec::new() })))
+        PacingCell(Arc::new(Mutex::new(Pacing { keys: [v(), v()], cups: [CUPS_RESET; 2], lines: Vec::new() })))
     }
     pub fn with<R>(&self, f: impl FnOnce(&mut Pacing) -> R) -> R {
         f(&mut self.0.lock().unwrap_or_else(|e| e.into_inner()))
@@ -107,7 +110,7 @@ pub fn pace(m: &Match, e: Entity, key: PaceKey, n: i64) {
 fn pacing_reset(m: &Match) {
     m.pacing.with(|p| {
         p.keys.iter_mut().for_each(Vec::clear);
-        p.cups = [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1]; 2];
+        p.cups = [CUPS_RESET; 2];
     });
 }
 
@@ -297,7 +300,6 @@ pub fn start_pair_gate(m: &mut Match, s: &mut Search, c1: i64, c2: i64) {
 
 /// port: GATE-UPDATE (per frame): record a finished gate match, start the next, end the gate.
 pub fn gate_update(m: &mut Match, s: &mut Search) {
-    m.pacing.with(|p| p.lines.clear()); // (the rows of an earlier frame are printed)
     if m.gate_busy && m.flow == crate::components::Flow::Results {
         let ko = [m.p1, m.p2].iter().any(|&e| m.gauges.get(e).is_some_and(|g| g.konpaku == 0));
         let secs = play_secs(m);

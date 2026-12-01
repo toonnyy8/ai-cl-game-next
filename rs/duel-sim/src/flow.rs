@@ -137,6 +137,9 @@ pub fn frame(m: &mut Match, s: &mut Search, input: &mut dyn FrameInput, look: &m
         return false;
     }
     m.frame_n += 1;
+    // (GATE-UPDATE's rows of the last frame are printed: this frame's, a debug command's GATE-UPDATE and the frame's own, index from 0 in
+    // the order the Lisp's LOG-MSG prints them)
+    m.pacing.with(|p| p.lines.clear());
     while let Some(c) = m.cmds.pop_front() {
         crate::debug::debug_command(m, s, c);
         if m.halt.is_some() {

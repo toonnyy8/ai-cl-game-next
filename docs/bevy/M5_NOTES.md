@@ -1318,7 +1318,7 @@ scenarios (132 + 5), byte-identical twice, min SSIM 0.9976, none under 0.98**; t
 ### 10.7 The PORTED audit (Step 3, carry 7)
 
 rs/duel-sim/tests/PORTED.md now has a row for every `tests/*.lisp` and `tests/duel-rules/*.lisp` file (31 with checks, plus
-duel-view.lisp and duel-rules-test.lisp with none): **2,223 checks, 2,080 ported**, each other one with its reason. New ports:
+duel-view.lisp and duel-rules-test.lisp with none): **2,223 checks, 2,078 ported** (2,080 before fix round 2: debug-ranges-test 28-29 moved to deferred), each other one with its reason. New ports:
 - duel-control-test 41 -> 110: `tests/control.rs` (5 tests: the vpad's buffer / consume / hold, `*commands*`' priority and modifier
   combos, the stick and STICK-TOWARD-STRAFE, P1's / P2's device read through the bindings equal to injection, CONTROLS' rebinds and
   codes (BIND-FROM-CODE made `pub` in settings.rs for it), the flush, SETTINGS' rows and pages, ONE-HAND-ON-P, UP-FLICK-HOHO-P, the
@@ -1327,7 +1327,7 @@ duel-view.lisp and duel-rules-test.lisp with none): **2,223 checks, 2,080 ported
   reads; `(bind-label nil)`), not ported 1 (155: RESET-BINDINGS is `Bindings::defaults` itself).
 - test-math 19 of 42: camera.rs `test_math_lisp` (euler axes and composite, inverse, translation, TRS order, look-at, perspective,
   ANGLE-WRAP, HYPOT); the rest has no twin (no vector library, macro expansions, type errors).
-- debug-ranges-test 14 of 16: its rules noted on ranges.rs' two tests, lo <= hi now asserted; the reload / inline-body checks are the
+- debug-ranges-test 12 of 16 (14 before fix round 2): its refusal rules noted on ranges.rs' two tests, lo <= hi now asserted; 28-29 (the add path's acceptance) and the reload / inline-body checks are the
   Lisp registry's load mechanics.
 - Rows for the files already ported elsewhere: touch-test 95 / 95, hud-engine-test 74 / 74, paint-shapes-test 9 / 9, lhud-geom 58 / 58,
   lhud-charset 5 / 5, lhud-menu 51 / 51; and unit-names 3 / 0 (rustc refuses a duplicate item), engine-check 73 / 0 (the ECL engine's own
@@ -1389,8 +1389,8 @@ Task 10's files are stills.py, PORTED.md and the ports of the unported host chec
   message's place.
 - Proof (exact): `rs/duel-sim/tests/gate.rs` against `tests/fixtures/gate-rows-2113.txt`, the frozen native image's rows
   (tools/simgate/run.lisp on build/simgate/duel.fas with musl's libm, commands 31102 2113: 2 seeds of the ten live pairings, 20
-  matches, both CPUs thinking): the same commands through `flow::frame_headless`, **80 rows equal** (20 gate rows, 20 evo lines, 14 cups
-  lines, 16 ichigo lines, 10 hisagi lines; the summary's ten lines with their `~,0f` lengths). On the page (`dist/rs-t10d`, duel-gate's
+  matches, both CPUs thinking): the same commands through `flow::frame_headless`, **80 rows equal** (20 gate rows, 20 evo lines, 10 cups
+  lines, 10 ichigo lines, 10 hisagi lines; the summary's ten lines with their `~,0f` lengths). On the page (`dist/rs-t10d`, duel-gate's
   own script, wall clock): the msg and debug streams prefix-equal to both frozen runs (599 LOG-MSG lines, 66 gate rows with their evo / cups / ichigo lines, before the wall-clock run ended at load ~250; build/t10-gate-page.txt).
 - No DIVERGENCES row is needed: the rows are the Lisp's. gate.rs's and the kits' "not ported" notes are gone.
 
