@@ -3754,5 +3754,2209 @@
   "file": "docs/bevy/cvc-tag-y.txt (a copy of build/oracle/cvc-tag-y.txt)",
   "sha1": "d85c202b5654f3b30fe8aa6175026ade1fc940ea",
   "lines": 224
+ },
+ "m5_t1_note": "M5 Task 1 (docs/bevy/M5_NOTES.md §1): 12 new traces (the six practice-cancel pairs, practice-ko, practice-rollout: record.lisp's vs driver with timeline entries, accepted on the live replay; masher-p1 / -p2 / -both on KK and masher-p1-yk: cmds traces), 4 new draw scenes (practice-phone, practice-pause, practice-hud, and since fix round 1 practice-pause-phone: 135 in all) and the frozen page's script logs (build/oracle/pages/, M5-R5), each pinned by sha256 under m5_t1; every file pinned before is unchanged (INDEX.json, draw/INDEX.json gained entries only); fix round 1 re-keyed duel-yama-garb and duel-yama-s3-strike as their desktop runs",
+ "m5_t1": {
+  "traces": {
+   "practice-kk": {
+    "kind": "vs",
+    "steps": 3151,
+    "last_tick": 372,
+    "sha1": "5e5a4f7453e8493635fb7ec37dcf261948bfca5e",
+    "sha256": "e9ac6b9541be149d705a37a21ea7e040beb934dccf9460480295dd89394d7de9",
+    "start": [
+     "vs",
+     "tools/port/oracle/scenarios/practice-kk.lisp"
+    ],
+    "replay": "live"
+   },
+   "practice-ki": {
+    "kind": "vs",
+    "steps": 1779,
+    "last_tick": 336,
+    "sha1": "6381da67eca85d86f3e00c8fd992eed96ffc4569",
+    "sha256": "832d3c0db832bab4c7e000ab30d929e4d05ef7051d5a2d0fd968f13a51794b6d",
+    "start": [
+     "vs",
+     "tools/port/oracle/scenarios/practice-ki.lisp"
+    ],
+    "replay": "live"
+   },
+   "practice-ik": {
+    "kind": "vs",
+    "steps": 2651,
+    "last_tick": 436,
+    "sha1": "1fee144aae9d3a571b43ecebeb0647b4193f39ba",
+    "sha256": "ac2efd34a336656d69593b5809870fb5906977eb9c63705b37d6a8ede37a275b",
+    "start": [
+     "vs",
+     "tools/port/oracle/scenarios/practice-ik.lisp"
+    ],
+    "replay": "live"
+   },
+   "practice-ih": {
+    "kind": "vs",
+    "steps": 1995,
+    "last_tick": 216,
+    "sha1": "b386bafe745715fd4370eb11e9db88e966ff8e31",
+    "sha256": "3fd84c5ffbc40e46dccf487c7de972817a2a79babba220bf607e7cf458318871",
+    "start": [
+     "vs",
+     "tools/port/oracle/scenarios/practice-ih.lisp"
+    ],
+    "replay": "live"
+   },
+   "practice-hk": {
+    "kind": "vs",
+    "steps": 2115,
+    "last_tick": 336,
+    "sha1": "448851a5e5ede32f7aee75fd1d5a46bfc98405f4",
+    "sha256": "b6c50c314b73b26cf95e6d41b8a5079ba4f54bf9692e4a17e404a7c45a29c3ea",
+    "start": [
+     "vs",
+     "tools/port/oracle/scenarios/practice-hk.lisp"
+    ],
+    "replay": "live"
+   },
+   "practice-hi": {
+    "kind": "vs",
+    "steps": 2251,
+    "last_tick": 808,
+    "sha1": "bdd2528fa1f13d38f038bb8f8ab2cc557d0f5fb5",
+    "sha256": "26e3bf2b28369d63a79d0588991eee35d3651687eeaeda548eb92cbed01a92a5",
+    "start": [
+     "vs",
+     "tools/port/oracle/scenarios/practice-hi.lisp"
+    ],
+    "replay": "live"
+   },
+   "practice-ko": {
+    "kind": "vs",
+    "steps": 482,
+    "last_tick": 155,
+    "sha1": "fc8a719f182c99dd6d8946105f2d193f5a34a7bc",
+    "sha256": "4d77e437b3f9cae883adf600dceabec8c058d9fbe50f4083bea192cfa2ac3fe8",
+    "start": [
+     "vs",
+     "tools/port/oracle/scenarios/practice-ko.lisp"
+    ],
+    "replay": "live"
+   },
+   "practice-rollout": {
+    "kind": "vs",
+    "steps": 1301,
+    "last_tick": 1301,
+    "sha1": "fdded813d632dae546e006164b21cd9f2add9088",
+    "sha256": "bc3901a66b3bd008bac50e1e1ede5976d89258b3245db32737e029606409ec59",
+    "start": [
+     "vs",
+     "tools/port/oracle/scenarios/practice-rollout.lisp"
+    ],
+    "replay": "live"
+   },
+   "masher-p1": {
+    "kind": "cvc",
+    "steps": 13510,
+    "last_tick": 13210,
+    "sha1": "876cb763f16d609a1a77c2b10730f2bf35e75506",
+    "sha256": "a3041dbd90825e95785c26b7bf35a03b0f8441d6b398d4c7c5abc822e70117cb",
+    "start": [
+     "cmds",
+     81030,
+     30000,
+     31101,
+     200110
+    ],
+    "replay": "brainless"
+   },
+   "masher-p2": {
+    "kind": "cvc",
+    "steps": 17795,
+    "last_tick": 17495,
+    "sha1": "f532dc4e76432980e6312f1c81def99154ca5c97",
+    "sha256": "538f680815890dadd0897648024f944b5be0c46af69d28726926b9ece87c9a73",
+    "start": [
+     "cmds",
+     81031,
+     30000,
+     31101,
+     200110
+    ],
+    "replay": "brainless"
+   },
+   "masher-both": {
+    "kind": "cvc",
+    "steps": 17070,
+    "last_tick": 16770,
+    "sha1": "0ee56951b06d82cea7709a88883167ada83168f9",
+    "sha256": "95f4b043a844fbc44f8a93a40febafc3a5753dbc0508945e28bab358f036f2b1",
+    "start": [
+     "cmds",
+     81032,
+     30000,
+     31101,
+     200110
+    ],
+    "replay": "brainless"
+   },
+   "masher-p1-yk": {
+    "kind": "cvc",
+    "steps": 17581,
+    "last_tick": 17281,
+    "sha1": "eb2ca895ced26a6a628e65b70cb4b48bf8fb3041",
+    "sha256": "ff135a03c92cc512539455873433773adfc958418a97d7cc104d41896ca2ad0d",
+    "start": [
+     "cmds",
+     81030,
+     30000,
+     31101,
+     200010
+    ],
+    "replay": "brainless"
+   }
+  },
+  "draw": {
+   "practice-phone": {
+    "frames": 13,
+    "sha1": "3f3d04cb955233059793cb0c4ae6dec6842bf165",
+    "sha256": "2af084e9f015fda4bf73967ed493b54ebc0ed638aa591b8ba66f2074a70e839a",
+    "au_sha256": "b6ab7dadf7c624a28bb4316d7e74a13c418dbb09d2b412dabf090d6c7b7cc8d8",
+    "vpad_sha256": "97881ba5d3fb6a310c40dd48d6a1a35db566719b9e3565134e0a7cc7a1c333a3"
+   },
+   "practice-pause": {
+    "frames": 28,
+    "sha1": "e99ae71f16a08e236990309b7c90f7a17b75f30a",
+    "sha256": "befa2e66e55653c2b06b582a504bf8c83aab00efc24838ed3b00d3f064c01519",
+    "au_sha256": "42598a2cc905c532337ab4c496812ebba775fe2d4307d2bb775fcdedc7c526f7",
+    "vpad_sha256": "1fe877ad74c730b73feb39248f69c0296131a9c4ad5851f73cb3602ce2779e03"
+   },
+   "practice-hud": {
+    "frames": 21,
+    "sha1": "0d4da514550db2882d3ea1583902a45e0f9efcab",
+    "sha256": "74ea46aad9494b8c3875cc7560b63d2557a966dc196448d881813c7600451331",
+    "au_sha256": "b6e0d002286256882a806e2c705c6fb4bc49ebef565a26b8fc2816df3a722ff3",
+    "vpad_sha256": "ff57d6a2766547bf6d09c1b18ff42b725f13a19f9e68ea18d52acdb84d6d01be"
+   },
+   "practice-pause-phone": {
+    "frames": 26,
+    "sha1": "55c9686e8936535d1f42ceddd15440d223a47f36",
+    "sha256": "c360957338e324ab1ae7962c07626aaac19ce7d2b852bc2413662fb9bd00d242",
+    "au_sha256": "4e8d10344d6c212c896e17ff95f79c8a53508c2131af74e1193e1460a264c6e7",
+    "vpad_sha256": "1fe877ad74c730b73feb39248f69c0296131a9c4ad5851f73cb3602ce2779e03"
+   }
+  },
+  "pages": {
+   "index_sha256": "996ff134817548124bf7c0fb4041a41b3aa95348c14bdca939802bd70da90ca1",
+   "frozen_dist_wasm_sha256": "e35032a74d6bcdd46adfde54caffbffcb63e68a7e6ed3c1dd86e8748ed8bf0d8",
+   "scripts": {
+    "duel-bankai": {
+     "sha256": "4bed3ad76b55f3262f40a08cc4f3c59d57500789c52a615d7ebd6188f8d9b467",
+     "lines": {
+      "combat": 19,
+      "hash": 7,
+      "msg": 9,
+      "debug": 20
+     },
+     "run_mjs_args": [
+      "--secs",
+      "60",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-blue-burn": {
+     "sha256": "f1d9cb8d9102a4508118928b794612cb9930faf051f4c5cbbed234cc3173daec",
+     "lines": {
+      "combat": 10,
+      "hash": 11,
+      "msg": 5,
+      "debug": 13
+     },
+     "run_mjs_args": [
+      "--secs",
+      "43",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-cvc-ii": {
+     "sha256": "6d83b28f0cbcadf92aef44d45e6a5ded76606320ec8f61ffe57ae69a4c8c782e",
+     "lines": {
+      "combat": 2483,
+      "hash": 32,
+      "msg": 8,
+      "debug": 2
+     },
+     "run_mjs_args": [
+      "--secs",
+      "60",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-cvc-ik": {
+     "sha256": "eb57466e435de94132038c69c586701ef3eae47669992cf7bf3607ac7df09c8a",
+     "lines": {
+      "combat": 2233,
+      "hash": 27,
+      "msg": 8,
+      "debug": 2
+     },
+     "run_mjs_args": [
+      "--secs",
+      "60",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-cvc-kk": {
+     "sha256": "9eadf5eb3fc4a25a4d988b40e0f06828a189a62730130cef83876ccd5cf000cd",
+     "lines": {
+      "combat": 2072,
+      "hash": 26,
+      "msg": 8,
+      "debug": 2
+     },
+     "run_mjs_args": [
+      "--secs",
+      "60",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-drive-switch": {
+     "sha256": "d59051189da39532064c2baa0db161fa8dfab1b6c6602af4d2afc755c00ac2be",
+     "lines": {
+      "combat": 203,
+      "hash": 19,
+      "msg": 5,
+      "debug": 33
+     },
+     "run_mjs_args": [
+      "--secs",
+      "60.5",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-drive-switch-phone": {
+     "sha256": "683c0a0b33f30d4bb842c5c570a1c495ba2d4f3414ff612185010f86dcd3feb4",
+     "lines": {
+      "combat": 34,
+      "hash": 4,
+      "msg": 5,
+      "debug": 6
+     },
+     "run_mjs_args": [
+      "--secs",
+      "22",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-flow": {
+     "sha256": "70c47be7e3ab7151a535a5551ff725c708f22d177f8c595db7fbf56aa09619a0",
+     "lines": {
+      "combat": 0,
+      "hash": 0,
+      "msg": 16,
+      "debug": 0
+     },
+     "run_mjs_args": [
+      "--secs",
+      "33",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-hisagi-bankai": {
+     "sha256": "6045aa470ea94baa7685fb4294a53c5bfb878bab3ab40e602d7ba153b7af8238",
+     "lines": {
+      "combat": 312,
+      "hash": 6,
+      "msg": 125,
+      "debug": 68
+     },
+     "run_mjs_args": [
+      "--secs",
+      "57",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-hisagi-j1-cancel": {
+     "sha256": "df5cb331eda119431d1a3f4ee8dd9b09cb5ef19066ba4d634e7c77e882a85f74",
+     "lines": {
+      "combat": 393,
+      "hash": 1,
+      "msg": 98,
+      "debug": 32
+     },
+     "run_mjs_args": [
+      "--secs",
+      "130",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-hisagi-kin": {
+     "sha256": "2ff7a0bbba962677317d7162c130d842076ac0c02aaf6c0b9b09403014efa039",
+     "lines": {
+      "combat": 101,
+      "hash": 2,
+      "msg": 83,
+      "debug": 39
+     },
+     "run_mjs_args": [
+      "--secs",
+      "35",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-hisagi-ns2": {
+     "sha256": "a60041f5ad115cf824cbaf091418e1360c745d2added837a183dfe77814b73ad",
+     "lines": {
+      "combat": 2109,
+      "hash": 2,
+      "msg": 25,
+      "debug": 7
+     },
+     "run_mjs_args": [
+      "--secs",
+      "45",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-ichigo": {
+     "sha256": "c8adfcf8478067835508b3330fb28a72106e40f1c821b89f2b4a554baeed970c",
+     "lines": {
+      "combat": 44,
+      "hash": 9,
+      "msg": 11,
+      "debug": 49
+     },
+     "run_mjs_args": [
+      "--secs",
+      "100",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-ichigo-portrait": {
+     "sha256": "04a090dc37c1fca2829d7f1ea56fd5bed951b6880fc0df5275648792e6c419d5",
+     "lines": {
+      "combat": 44,
+      "hash": 7,
+      "msg": 7,
+      "debug": 47
+     },
+     "run_mjs_args": [
+      "--secs",
+      "75.64",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-j0-a08": {
+     "sha256": "5011006e0bc8a2be8305b00bb947a0656677d3df52b18de50c431426fdee6281",
+     "lines": {
+      "combat": 27,
+      "hash": 3,
+      "msg": 40,
+      "debug": 36
+     },
+     "run_mjs_args": [
+      "--secs",
+      "42.19",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-j0-a08-phone": {
+     "sha256": "97cc79a3b2840a7da95dd23cff5c74c735bc2ad2ee9c3897574f0935adad1a3a",
+     "lines": {
+      "combat": 27,
+      "hash": 3,
+      "msg": 40,
+      "debug": 36
+     },
+     "run_mjs_args": [
+      "--secs",
+      "42.19",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-j0-a10": {
+     "sha256": "bccb4820598fd9a6712f8f0f208a30ba1a2c8cd46e9ba29ada480b826ea2a148",
+     "lines": {
+      "combat": 27,
+      "hash": 3,
+      "msg": 40,
+      "debug": 36
+     },
+     "run_mjs_args": [
+      "--secs",
+      "42.19",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-j0-a10-phone": {
+     "sha256": "de105fe87b9ddd64036926dc47fefb23b819cee3483c551df5806b785cd50936",
+     "lines": {
+      "combat": 27,
+      "hash": 3,
+      "msg": 40,
+      "debug": 36
+     },
+     "run_mjs_args": [
+      "--secs",
+      "42.19",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-j0b-a08": {
+     "sha256": "f61bffdd6db42c70d029333815b312b11036f42ff359dea876299e6bbc75d455",
+     "lines": {
+      "combat": 19,
+      "hash": 1,
+      "msg": 40,
+      "debug": 31
+     },
+     "run_mjs_args": [
+      "--secs",
+      "33.65",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-j0b-a08-phone": {
+     "sha256": "37e9f47684b7bfc04a9aea0f6bcda3b708a618d0ff2fe41dd281eacbd913069b",
+     "lines": {
+      "combat": 19,
+      "hash": 1,
+      "msg": 40,
+      "debug": 31
+     },
+     "run_mjs_args": [
+      "--secs",
+      "33.65",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-j0b-a10": {
+     "sha256": "139ac95b8ea147c3ce18b7f53f02b405e200d76b996163eccf3c58e8df5a1e0d",
+     "lines": {
+      "combat": 19,
+      "hash": 1,
+      "msg": 40,
+      "debug": 31
+     },
+     "run_mjs_args": [
+      "--secs",
+      "33.65",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-j0b-a10-phone": {
+     "sha256": "377a62e8a5f3cfacb765d8356695c2f0a0b11758722eecbafb67a13ab3fd4248",
+     "lines": {
+      "combat": 19,
+      "hash": 1,
+      "msg": 40,
+      "debug": 31
+     },
+     "run_mjs_args": [
+      "--secs",
+      "33.65",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-ken-armburst": {
+     "sha256": "939af7303f154cf68b27b028c0fe2f389f7932630b0c51ef8335520a53ce54d9",
+     "lines": {
+      "combat": 6,
+      "hash": 0,
+      "msg": 5,
+      "debug": 3
+     },
+     "run_mjs_args": [
+      "--secs",
+      "15.05",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-ken-bankai": {
+     "sha256": "5c8b696675c427beadf18a3bb1962b69adbcae048f10ccade3ec47b9b02c1468",
+     "lines": {
+      "combat": 94,
+      "hash": 15,
+      "msg": 5,
+      "debug": 35
+     },
+     "run_mjs_args": [
+      "--secs",
+      "55.6",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-ken-core": {
+     "sha256": "f041fe5f6be3a4b7bd8ea2eeb72301f71fa566b73c3633a813d11433db4b824c",
+     "lines": {
+      "combat": 94,
+      "hash": 11,
+      "msg": 5,
+      "debug": 28
+     },
+     "run_mjs_args": [
+      "--secs",
+      "43.6",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-ken-sealed": {
+     "sha256": "b23e7352fdff898ee603475526e169d4347e07111954dd5981ca2abef6c91130",
+     "lines": {
+      "combat": 169,
+      "hash": 17,
+      "msg": 5,
+      "debug": 38
+     },
+     "run_mjs_args": [
+      "--secs",
+      "62.6",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-ken-shikai": {
+     "sha256": "83a2a54889a541f01eed641badea1778bffbd01115bed883aad28c9147244999",
+     "lines": {
+      "combat": 320,
+      "hash": 25,
+      "msg": 5,
+      "debug": 68
+     },
+     "run_mjs_args": [
+      "--secs",
+      "91.1",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-keys": {
+     "sha256": "8f5ae20f9da4b87defd18bb638756f2a134606b9cdea31f52971e7f0e622d564",
+     "lines": {
+      "combat": 15,
+      "hash": 4,
+      "msg": 5,
+      "debug": 4
+     },
+     "run_mjs_args": [
+      "--secs",
+      "40",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-mobile": {
+     "sha256": "e7433d23d8efbecd32748f0b0c4d6749346dbab452f72cb4a6c7033aed706cac",
+     "lines": {
+      "combat": 24,
+      "hash": 1,
+      "msg": 29,
+      "debug": 22
+     },
+     "run_mjs_args": [
+      "--secs",
+      "48",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-mobile-insets": {
+     "sha256": "cfd056c35079090f3f978252e00f59303733fcf27c42d1dd3d50c97a7e7c09df",
+     "lines": {
+      "combat": 26,
+      "hash": 1,
+      "msg": 34,
+      "debug": 22
+     },
+     "run_mjs_args": [
+      "--secs",
+      "49.6",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-practice": {
+     "sha256": "7f2d881ae506173071dd6651434f8a623d8ae72156d481c8782d0a088bfbce69",
+     "lines": {
+      "combat": 43,
+      "hash": 7,
+      "msg": 39,
+      "debug": 10
+     },
+     "run_mjs_args": [
+      "--secs",
+      "62",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-practice-cancel": {
+     "sha256": "98e616cbd829aa982b949918f79211f4ce034daab4b7b8d1da2aa9dba6019c8d",
+     "lines": {
+      "combat": 684,
+      "hash": 0,
+      "msg": 169,
+      "debug": 49
+     },
+     "run_mjs_args": [
+      "--secs",
+      "230",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-practice-fs": {
+     "sha256": "f6c5ddb568409051d92784541837fd4d81c380caff7d35b5ecfc1ea821296b33",
+     "lines": {
+      "combat": 57,
+      "hash": 4,
+      "msg": 24,
+      "debug": 9
+     },
+     "run_mjs_args": [
+      "--secs",
+      "75",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-practice-fs-phone": {
+     "sha256": "88bb7efb1301f9f122695514d19e9d4ec1ebf6d81871590b2d033f94ccf6c5c3",
+     "lines": {
+      "combat": 52,
+      "hash": 2,
+      "msg": 22,
+      "debug": 9
+     },
+     "run_mjs_args": [
+      "--secs",
+      "55.1",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-shikai-dswitch": {
+     "sha256": "27516594e5ddf2d09098e286566ff9879a25571a7b28010803bc1311485df875",
+     "lines": {
+      "combat": 73,
+      "hash": 3,
+      "msg": 7,
+      "debug": 4
+     },
+     "run_mjs_args": [
+      "--secs",
+      "19.5",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-soft-flame-c0": {
+     "sha256": "2d8d320987a4efe2dc93ee3456f160b0de71a1acdc84da3f0113d4fbb96135b3",
+     "lines": {
+      "combat": 12,
+      "hash": 2,
+      "msg": 18,
+      "debug": 12
+     },
+     "run_mjs_args": [
+      "--secs",
+      "40",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-soft-flame-c0-phone": {
+     "sha256": "c13ee62a381d4597d570dd3116a644cfb62e7e61ef341ac2d6dda8e3b65c28f7",
+     "lines": {
+      "combat": 10,
+      "hash": 2,
+      "msg": 12,
+      "debug": 6
+     },
+     "run_mjs_args": [
+      "--secs",
+      "40",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-soft-flame-c1": {
+     "sha256": "3b4646d1472559a17fa87a1d59c6b0d2833a7a30763bf630fbbc23eb7e46dd7a",
+     "lines": {
+      "combat": 12,
+      "hash": 1,
+      "msg": 18,
+      "debug": 12
+     },
+     "run_mjs_args": [
+      "--secs",
+      "23.1",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-soft-flame-c1-phone": {
+     "sha256": "20a0ff421ba474e4c48b1ad703c9a401e391108232e1ad6be3d9d77ed661803d",
+     "lines": {
+      "combat": 8,
+      "hash": 0,
+      "msg": 12,
+      "debug": 6
+     },
+     "run_mjs_args": [
+      "--secs",
+      "17",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-soft-flame-c2": {
+     "sha256": "8a43addcf01d09d3626016994c3f8047adf1553f4712c792708e0ea1fd8ea252",
+     "lines": {
+      "combat": 12,
+      "hash": 1,
+      "msg": 18,
+      "debug": 12
+     },
+     "run_mjs_args": [
+      "--secs",
+      "23.1",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-soft-flame-c2-phone": {
+     "sha256": "e1a7c59d5459c182706517b5fd4e68a8ee9feeb36c26a27dfcac42dd2e9e8f0c",
+     "lines": {
+      "combat": 8,
+      "hash": 0,
+      "msg": 12,
+      "debug": 6
+     },
+     "run_mjs_args": [
+      "--secs",
+      "17",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-soft-flame-c3": {
+     "sha256": "86c75b48b869590be78de0c7fcad82aaae9f7a5d5e288f8e9b8ff925c071b4fa",
+     "lines": {
+      "combat": 12,
+      "hash": 1,
+      "msg": 18,
+      "debug": 12
+     },
+     "run_mjs_args": [
+      "--secs",
+      "23.1",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-soft-flame-c3-phone": {
+     "sha256": "db7a88838ace652498c6693ead3787a1d26f2f60fb313f0c5436461b7da6dbf0",
+     "lines": {
+      "combat": 8,
+      "hash": 0,
+      "msg": 12,
+      "debug": 6
+     },
+     "run_mjs_args": [
+      "--secs",
+      "17",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-sp-break": {
+     "sha256": "e02d950e28f3ab17027891c34f20fc3e41ebeb673442158c04884570ea0e6f47",
+     "lines": {
+      "combat": 5,
+      "hash": 0,
+      "msg": 6,
+      "debug": 3
+     },
+     "run_mjs_args": [
+      "--secs",
+      "14.6",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-sp-cues": {
+     "sha256": "f328781260f413b38e5039027b23f6965eada5690e78fd4a9e3af066f00054f7",
+     "lines": {
+      "combat": 20,
+      "hash": 0,
+      "msg": 14,
+      "debug": 8
+     },
+     "run_mjs_args": [
+      "--secs",
+      "18.95",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-stake": {
+     "sha256": "3e1cf54ced80f082916f94e80d53d57567d0c42bb54a5c698c0d499b1c02f151",
+     "lines": {
+      "combat": 1,
+      "hash": 0,
+      "msg": 5,
+      "debug": 14
+     },
+     "run_mjs_args": [
+      "--secs",
+      "15.5",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-steal-cap": {
+     "sha256": "1a413045fe017ed81f7e495d37f97aef6e032349456fa129b9524e8dca8854b1",
+     "lines": {
+      "combat": 216,
+      "hash": 6,
+      "msg": 62,
+      "debug": 48
+     },
+     "run_mjs_args": [
+      "--secs",
+      "110",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-strings": {
+     "sha256": "ff7348083fd306545aad52f578abf10539e0b53d6a391fe41d93fefbdfe02418",
+     "lines": {
+      "combat": 57,
+      "hash": 3,
+      "msg": 8,
+      "debug": 8
+     },
+     "run_mjs_args": [
+      "--secs",
+      "40",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-sublimation": {
+     "sha256": "6a4b372c4957dfccc45057949d178795bb00ccdfcaa766537c28b4241fbcbf6f",
+     "lines": {
+      "combat": 32,
+      "hash": 10,
+      "msg": 21,
+      "debug": 35
+     },
+     "run_mjs_args": [
+      "--secs",
+      "29.1",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-switch-routes": {
+     "sha256": "bf46200812df8f867bbe3371c1787552f2c13c7c97358a5110eb4816ce665a61",
+     "lines": {
+      "combat": 185,
+      "hash": 15,
+      "msg": 203,
+      "debug": 99
+     },
+     "run_mjs_args": [
+      "--secs",
+      "55.5",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-touch": {
+     "sha256": "eb7a951e757d9fee103745ebed3706ba00fb4883a545520e41676ef0d47438e6",
+     "lines": {
+      "combat": 19,
+      "hash": 2,
+      "msg": 4,
+      "debug": 7
+     },
+     "run_mjs_args": [
+      "--secs",
+      "40",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-touch-left": {
+     "sha256": "bd815e3e1d92bd0b22a633c77e438a3250bf7d0d1cc498544c631180b10c38e8",
+     "lines": {
+      "combat": 0,
+      "hash": 0,
+      "msg": 5,
+      "debug": 1
+     },
+     "run_mjs_args": [
+      "--secs",
+      "19",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-yama-art-a": {
+     "sha256": "2ec3208bf48b64e8497a964729618ae814f6f655b43bfc5953d6443e69353aa8",
+     "lines": {
+      "combat": 51,
+      "hash": 3,
+      "msg": 30,
+      "debug": 25
+     },
+     "run_mjs_args": [
+      "--secs",
+      "40",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-art-a-phone": {
+     "sha256": "5e21e535c6bc0e0c72a148dad88b14abef77fab4c25b82411ce8a9fdb9b81573",
+     "lines": {
+      "combat": 51,
+      "hash": 3,
+      "msg": 35,
+      "debug": 30
+     },
+     "run_mjs_args": [
+      "--secs",
+      "40",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-yama-art-b": {
+     "sha256": "ae2a26b318a54324c0fe23556ef7fa3cd9619e2eb5417947b7d379a423402eca",
+     "lines": {
+      "combat": 111,
+      "hash": 5,
+      "msg": 85,
+      "debug": 78
+     },
+     "run_mjs_args": [
+      "--secs",
+      "60",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-art-b-phone": {
+     "sha256": "197874f2e8254d2e89d5cd48aa553545144e92f337fdeb50103c2f393aa4939d",
+     "lines": {
+      "combat": 111,
+      "hash": 5,
+      "msg": 101,
+      "debug": 94
+     },
+     "run_mjs_args": [
+      "--secs",
+      "60",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-yama-art-c": {
+     "sha256": "490743dcb5b7584d481eb89d828376012d2ba49e506a0ad14a488c7873981df0",
+     "lines": {
+      "combat": 219,
+      "hash": 5,
+      "msg": 92,
+      "debug": 86
+     },
+     "run_mjs_args": [
+      "--secs",
+      "67.4",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-art-c-phone": {
+     "sha256": "920dfafccf52609aaa6377ab09719ae876b3e7702b0874e3d6a9c7de07e84a36",
+     "lines": {
+      "combat": 219,
+      "hash": 5,
+      "msg": 104,
+      "debug": 98
+     },
+     "run_mjs_args": [
+      "--secs",
+      "68",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-yama-art-d": {
+     "sha256": "7dad1c27bfd8d120fb2f7c18f05c86e731814df7a16d9a6c13e17e7be0c7e9b7",
+     "lines": {
+      "combat": 58,
+      "hash": 2,
+      "msg": 19,
+      "debug": 14
+     },
+     "run_mjs_args": [
+      "--secs",
+      "30",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-art-d-phone": {
+     "sha256": "9f631b7f3d02e849f8b7addbb15844917689ce85174a273c5a46dc9ca07bf930",
+     "lines": {
+      "combat": 54,
+      "hash": 2,
+      "msg": 21,
+      "debug": 16
+     },
+     "run_mjs_args": [
+      "--secs",
+      "30",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-yama-as4-cut": {
+     "sha256": "fdded166d692ad5c2efb5dc9d3549a87c7f3d272db71ffbce4800f4820aea010",
+     "lines": {
+      "combat": 411,
+      "hash": 8,
+      "msg": 345,
+      "debug": 339
+     },
+     "run_mjs_args": [
+      "--secs",
+      "90",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-as4-cut-phone": {
+     "sha256": "a93c0edefddbfe4c4f100a4b3a79783f9bd3a61f257644141e6f0db264f4950f",
+     "lines": {
+      "combat": 411,
+      "hash": 8,
+      "msg": 359,
+      "debug": 353
+     },
+     "run_mjs_args": [
+      "--secs",
+      "90",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-yama-bankai": {
+     "sha256": "27557e1f24c3744fee5c83218c539a30cb8997020f186fe9d721c37a6ebe02b2",
+     "lines": {
+      "combat": 73,
+      "hash": 2,
+      "msg": 25,
+      "debug": 20
+     },
+     "run_mjs_args": [
+      "--secs",
+      "34",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-bankai-phone": {
+     "sha256": "9d0e3a1860aac966f78ed5c352175b9f91c5eedaa575fa415b7140ba7762d24c",
+     "lines": {
+      "combat": 69,
+      "hash": 2,
+      "msg": 26,
+      "debug": 21
+     },
+     "run_mjs_args": [
+      "--secs",
+      "34",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-yama-blaze": {
+     "sha256": "b37a4fead4c5331ca8c667ee8bebed516a067bd78fd7accf70f336599ec2a01c",
+     "lines": {
+      "combat": 22,
+      "hash": 2,
+      "msg": 16,
+      "debug": 11
+     },
+     "run_mjs_args": [
+      "--secs",
+      "32",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-core": {
+     "sha256": "141c3ae139658e745408295f8e3c4e5259431f0231d969329dd375c583830463",
+     "lines": {
+      "combat": 98,
+      "hash": 3,
+      "msg": 17,
+      "debug": 12
+     },
+     "run_mjs_args": [
+      "--secs",
+      "40",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-east41": {
+     "sha256": "4b83d3dc2a5090f5ee4a505d8091b9980d4614ce2abbe38e928e69ec6c535368",
+     "lines": {
+      "combat": 26,
+      "hash": 4,
+      "msg": 39,
+      "debug": 34
+     },
+     "run_mjs_args": [
+      "--secs",
+      "50",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-east41-phone": {
+     "sha256": "5c629904254b6d7b83b0ba2882a0764e34a7e8cf53044dbb57d7eb06b6e2d9f4",
+     "lines": {
+      "combat": 26,
+      "hash": 4,
+      "msg": 45,
+      "debug": 40
+     },
+     "run_mjs_args": [
+      "--secs",
+      "50",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-yama-garb": {
+     "sha256": "c4fbb2e0a15f173b50e97796fa38c1c69d96423c791cb93707f02d3a88085a19",
+     "lines": {
+      "combat": 59,
+      "hash": 2,
+      "msg": 20,
+      "debug": 15
+     },
+     "run_mjs_args": [
+      "--secs",
+      "32",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-garb-phone": {
+     "sha256": "338c214e06d58e77913990249c68b3a5bd9fdebea81f69df9bda1142d0971231",
+     "lines": {
+      "combat": 59,
+      "hash": 2,
+      "msg": 20,
+      "debug": 15
+     },
+     "run_mjs_args": [
+      "--secs",
+      "32",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-yama-garb23": {
+     "sha256": "91acadc755083ca7eab52905963ddd6adf1cde8b839b82c88d00dd7bf6043424",
+     "lines": {
+      "combat": 89,
+      "hash": 6,
+      "msg": 93,
+      "debug": 74
+     },
+     "run_mjs_args": [
+      "--secs",
+      "70",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-garb23-phone": {
+     "sha256": "9b8d14d3604dcc9e26541bce72e7ca8473afcf3a1a1558760fdad8ff1f9b7ead",
+     "lines": {
+      "combat": 89,
+      "hash": 6,
+      "msg": 105,
+      "debug": 86
+     },
+     "run_mjs_args": [
+      "--secs",
+      "70",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-yama-j1": {
+     "sha256": "b76adac9c1cf69a3cf3a075efc2a4ee4c4cf6b2f595e7d7df1fb5e1fbe5ba68a",
+     "lines": {
+      "combat": 219,
+      "hash": 14,
+      "msg": 147,
+      "debug": 140
+     },
+     "run_mjs_args": [
+      "--secs",
+      "150",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-j1-phone": {
+     "sha256": "c93207be85076e8e3d7714879b23736c5bf37694b2dc2f078a86dd70c9f46ccd",
+     "lines": {
+      "combat": 219,
+      "hash": 14,
+      "msg": 171,
+      "debug": 164
+     },
+     "run_mjs_args": [
+      "--secs",
+      "150",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-yama-j3": {
+     "sha256": "8987fa2a948cb0f95ecddbd304392fef70e069380c41b48b018a482d9c3a5f3a",
+     "lines": {
+      "combat": 33,
+      "hash": 3,
+      "msg": 34,
+      "debug": 27
+     },
+     "run_mjs_args": [
+      "--secs",
+      "40",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-j3-phone": {
+     "sha256": "ae7ced36fbc4ee17d4feef20e0504b1473bdf12d6563066bdb17fec325f6492d",
+     "lines": {
+      "combat": 33,
+      "hash": 3,
+      "msg": 40,
+      "debug": 33
+     },
+     "run_mjs_args": [
+      "--secs",
+      "40",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-yama-k1": {
+     "sha256": "56805d7460d2399bec84702637688f267ef30049129a21a0eeab57608c44be76",
+     "lines": {
+      "combat": 104,
+      "hash": 6,
+      "msg": 87,
+      "debug": 72
+     },
+     "run_mjs_args": [
+      "--secs",
+      "75",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-k1-phone": {
+     "sha256": "341d9e718e193f3aa6533128e80ffd16bf724afba23fff488e5eb7f61eec7c20",
+     "lines": {
+      "combat": 104,
+      "hash": 6,
+      "msg": 109,
+      "debug": 94
+     },
+     "run_mjs_args": [
+      "--secs",
+      "75",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-yama-k2": {
+     "sha256": "6d2a798b7cd02439b8f0d13475ca2147171f5364216e57a30cfe9325fc036469",
+     "lines": {
+      "combat": 94,
+      "hash": 6,
+      "msg": 44,
+      "debug": 38
+     },
+     "run_mjs_args": [
+      "--secs",
+      "70",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-k2-phone": {
+     "sha256": "d72027aa4cb04a598d2ffbc9a09daee72e5db83e57a964550dbf3b50d2dcdd56",
+     "lines": {
+      "combat": 94,
+      "hash": 6,
+      "msg": 56,
+      "debug": 50
+     },
+     "run_mjs_args": [
+      "--secs",
+      "70",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-yama-k3": {
+     "sha256": "443208d01a2f9c90aef495fa44c5473090295930ee5118fbd55a387c9196ccac",
+     "lines": {
+      "combat": 175,
+      "hash": 10,
+      "msg": 58,
+      "debug": 52
+     },
+     "run_mjs_args": [
+      "--secs",
+      "110",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-k3-phone": {
+     "sha256": "6a936f97d4f39bb7105088c48e12c2b56dc944961eb983d5614eafa114e893f8",
+     "lines": {
+      "combat": 175,
+      "hash": 10,
+      "msg": 70,
+      "debug": 64
+     },
+     "run_mjs_args": [
+      "--secs",
+      "110",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-yama-k4": {
+     "sha256": "9e80d99e9588fe9569e5b7bfca0b0ebf57884ea097b7fc9e3d956990b6450e23",
+     "lines": {
+      "combat": 6,
+      "hash": 4,
+      "msg": 35,
+      "debug": 30
+     },
+     "run_mjs_args": [
+      "--secs",
+      "50",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-k4-kikon": {
+     "sha256": "26d2078615e777ca00d580c1d65e5aa01f1efa4b73cbd6e61d61cd4d6eeb8acd",
+     "lines": {
+      "combat": 88,
+      "hash": 7,
+      "msg": 61,
+      "debug": 37
+     },
+     "run_mjs_args": [
+      "--secs",
+      "62",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-k4-phone": {
+     "sha256": "dcc4e4e6fc0d5a2deb3c6264aa0bf00ff79ec24c550fea185a5087f108870f56",
+     "lines": {
+      "combat": 6,
+      "hash": 4,
+      "msg": 38,
+      "debug": 33
+     },
+     "run_mjs_args": [
+      "--secs",
+      "50",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-yama-k5": {
+     "sha256": "3b33362fbb02391b911aa1e006c670ae9046cc7e05409b63c9f1ce1f97e83068",
+     "lines": {
+      "combat": 57,
+      "hash": 3,
+      "msg": 27,
+      "debug": 21
+     },
+     "run_mjs_args": [
+      "--secs",
+      "40",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-k5-phone": {
+     "sha256": "28d23617f188c7c4d877b9d44cae7b9f8b2c12b0a80df1cf97bea0138d1c3d3c",
+     "lines": {
+      "combat": 57,
+      "hash": 3,
+      "msg": 32,
+      "debug": 26
+     },
+     "run_mjs_args": [
+      "--secs",
+      "40",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-yama-lean": {
+     "sha256": "0367ea275718f3f3fa93dccbbfa4485995b830b8b8e42d184bbdf95e3e12e25e",
+     "lines": {
+      "combat": 6,
+      "hash": 2,
+      "msg": 21,
+      "debug": 14
+     },
+     "run_mjs_args": [
+      "--secs",
+      "34",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-lean-phone": {
+     "sha256": "0ef5d88b3b46963bc252e5a61a5724651936ad5121982f728f2ff59025ec6b1c",
+     "lines": {
+      "combat": 6,
+      "hash": 2,
+      "msg": 24,
+      "debug": 17
+     },
+     "run_mjs_args": [
+      "--secs",
+      "34",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-yama-minami2": {
+     "sha256": "15a0e64297df0bf2bb1995fe09d6503cb6b1ccabaa2a3d348f995b8f17c281e1",
+     "lines": {
+      "combat": 4,
+      "hash": 2,
+      "msg": 26,
+      "debug": 21
+     },
+     "run_mjs_args": [
+      "--secs",
+      "34",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-minami2-phone": {
+     "sha256": "54d828fb2221e785049e33a26fba2d3a4bc16fcaa8fdc28051baf383f00fe696",
+     "lines": {
+      "combat": 4,
+      "hash": 2,
+      "msg": 27,
+      "debug": 22
+     },
+     "run_mjs_args": [
+      "--secs",
+      "34",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-yama-minami2-straight": {
+     "sha256": "8562851fade47e535e7da149c61d7e9bc6cb0880e49968add0bb032bbd81e70d",
+     "lines": {
+      "combat": 4,
+      "hash": 1,
+      "msg": 8,
+      "debug": 3
+     },
+     "run_mjs_args": [
+      "--secs",
+      "20",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-nishi2": {
+     "sha256": "4dba40b8a566c7cf52563e7ddc63860e8b58f74f11a8467ee2fbb7394cdbcb86",
+     "lines": {
+      "combat": 4,
+      "hash": 2,
+      "msg": 25,
+      "debug": 20
+     },
+     "run_mjs_args": [
+      "--secs",
+      "30",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-nishi2-phone": {
+     "sha256": "6292a1017274116b9cb393c77e7159b75472ba49d440dbade4111fd9583e4d7c",
+     "lines": {
+      "combat": 4,
+      "hash": 2,
+      "msg": 26,
+      "debug": 21
+     },
+     "run_mjs_args": [
+      "--secs",
+      "30",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-yama-s1": {
+     "sha256": "363643e9c508d9053d80c72c8834d652156bb5d6abf9a35e4a68b470f79991ea",
+     "lines": {
+      "combat": 333,
+      "hash": 30,
+      "msg": 312,
+      "debug": 304
+     },
+     "run_mjs_args": [
+      "--secs",
+      "330",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-s1-phone": {
+     "sha256": "0c5a7984ce84fa55fbda6809a6da411deef26d61e7ccea0284b67e9bf0f26f80",
+     "lines": {
+      "combat": 271,
+      "hash": 29,
+      "msg": 267,
+      "debug": 260
+     },
+     "run_mjs_args": [
+      "--secs",
+      "300",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-yama-s2": {
+     "sha256": "f9fb3fdb86ffb28aa586d17d082ee13a73e8ebadeacf6d7e181db4af684cb56c",
+     "lines": {
+      "combat": 79,
+      "hash": 11,
+      "msg": 59,
+      "debug": 53
+     },
+     "run_mjs_args": [
+      "--secs",
+      "120",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-s2-phone": {
+     "sha256": "492127f5e4bdddab2cfde1213759f470710e7a75ec978e7b564bdab0435e3f83",
+     "lines": {
+      "combat": 79,
+      "hash": 11,
+      "msg": 79,
+      "debug": 73
+     },
+     "run_mjs_args": [
+      "--secs",
+      "120",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-yama-s3": {
+     "sha256": "e1e3603da6cedd2e5ea1265fdf269d4b8e3a73d25c7316bd784ad71b7cdc5553",
+     "lines": {
+      "combat": 71,
+      "hash": 14,
+      "msg": 120,
+      "debug": 113
+     },
+     "run_mjs_args": [
+      "--secs",
+      "150",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-s3-phone": {
+     "sha256": "745aaf096957721a06bf6d5ad82e7af662fd55cba76eb75d9fbce796981c650d",
+     "lines": {
+      "combat": 71,
+      "hash": 14,
+      "msg": 156,
+      "debug": 149
+     },
+     "run_mjs_args": [
+      "--secs",
+      "150",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-yama-s3-strike": {
+     "sha256": "45cc15a842040f22d27030ab0cc3653b3642ea6e00af363a290ce489dab296ac",
+     "lines": {
+      "combat": 11,
+      "hash": 2,
+      "msg": 11,
+      "debug": 5
+     },
+     "run_mjs_args": [
+      "--secs",
+      "30",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-s3-strike-phone": {
+     "sha256": "b34125758067b4eea678f98024a104feb071ff585af859d4401928b5b479a865",
+     "lines": {
+      "combat": 11,
+      "hash": 2,
+      "msg": 13,
+      "debug": 7
+     },
+     "run_mjs_args": [
+      "--secs",
+      "30",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-yama-s4": {
+     "sha256": "2ccc4aaeabd2fcd51d1851bae3e40f707b1ac04efc506f3ae7ce467bfcbf798e",
+     "lines": {
+      "combat": 97,
+      "hash": 12,
+      "msg": 122,
+      "debug": 115
+     },
+     "run_mjs_args": [
+      "--secs",
+      "130",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-s4-phone": {
+     "sha256": "864abdea7aeff68a30c08eb91f5000cca996116e4c0ab18c0297f38987a73cc8",
+     "lines": {
+      "combat": 80,
+      "hash": 12,
+      "msg": 105,
+      "debug": 98
+     },
+     "run_mjs_args": [
+      "--secs",
+      "130",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-yama-s5": {
+     "sha256": "4a3e88b83e093a45e0d5360345580c2747e0d7ca5170ce6402a07dccdee43326",
+     "lines": {
+      "combat": 10,
+      "hash": 9,
+      "msg": 81,
+      "debug": 76
+     },
+     "run_mjs_args": [
+      "--secs",
+      "100",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-s5-kikon": {
+     "sha256": "3066f16906b0c2dc89b70dea8703ed75abc296180607b3d83c01ef6b83d5e93e",
+     "lines": {
+      "combat": 134,
+      "hash": 11,
+      "msg": 79,
+      "debug": 45
+     },
+     "run_mjs_args": [
+      "--secs",
+      "86",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-s5-phone": {
+     "sha256": "68149e356fa95766dfeb77daaca02579b662641035bcc8bb1fe64666518651c8",
+     "lines": {
+      "combat": 10,
+      "hash": 9,
+      "msg": 87,
+      "debug": 82
+     },
+     "run_mjs_args": [
+      "--secs",
+      "100",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    },
+    "duel-yama-sp30": {
+     "sha256": "1015b39c55ecb033703be24456ead06423c3e985f49925f0d3c1d829605da173",
+     "lines": {
+      "combat": 84,
+      "hash": 4,
+      "msg": 33,
+      "debug": 28
+     },
+     "run_mjs_args": [
+      "--secs",
+      "50",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-sp30b": {
+     "sha256": "34b7e5e556a9fbf06adfabe30b2321561936abb1233d95479d1b9e1bf19f5878",
+     "lines": {
+      "combat": 94,
+      "hash": 5,
+      "msg": 37,
+      "debug": 32
+     },
+     "run_mjs_args": [
+      "--secs",
+      "60",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-tower-cut": {
+     "sha256": "7f68f696de1c7ea9fcfc42c550d8d400dde012ed029220339e3bff3fd84ee306",
+     "lines": {
+      "combat": 177,
+      "hash": 6,
+      "msg": 106,
+      "debug": 99
+     },
+     "run_mjs_args": [
+      "--secs",
+      "75",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "640x360"
+     ]
+    },
+    "duel-yama-tower-cut-phone": {
+     "sha256": "dc79bc3772a052ade444a34fdab3e69ad8d64be4f4eeacee1c64e1cf39a27e17",
+     "lines": {
+      "combat": 177,
+      "hash": 6,
+      "msg": 122,
+      "debug": 115
+     },
+     "run_mjs_args": [
+      "--secs",
+      "75",
+      "--fixed-dt",
+      "16.666667",
+      "--size",
+      "390x844",
+      "--mobile",
+      "--dpr",
+      "1"
+     ]
+    }
+   },
+   "unstable": {
+    "duel-extras": "the two frozen runs differ: combat line 2 of 23 / 22: key '[    78] P1 step' vs '[    77] P1 step'; hash line 1 of 1 / 1: key 'duel hash t=340 | -100 0 0 -157 IDLE BASE r1300 k9 f224 g100 w0 m0 n2 s25 p1 | 600 0 0 157 IDLE BASE r1300 k9 f300 g100 w0 m0 n2 s0 p1 | cd 0.0.0.0.0.0.0 0.0.0.0.0.0.0 | haz",
+    "duel-gate": "the two frozen runs differ: combat line 1 of 311734 / 314849: key '[     1] P1 step' vs '[    65] P2 move YA-N1B'; hash line 1 of 4402 / 4452: key 'duel hash t=240 | -400 0 0 -157 CINE BASE r1300 k9 f300 g100 w0 m0 n2 s0 p1 | 400 0 0 157 CINE BASE r1300 k9 f300 g100 w0 m0 n2 s0 p1 | cd 0.0.0.0.0.0.0",
+    "duel-perf": "the two frozen runs differ: hash line 3 of 3 / 2: key 'duel hash t=1473 | -335 0 582 -62 MOVE BASE r1124 k9 f212 g100 w18 m0 n2 s20 x1472 p1 | -281 0 508 252 MOVE BASE r1028 k9 f33 g100 w19 m0 n2 s0 x1472 p1 | cd 0.0.0.0.0.0.0 0.0.0.0.0.0.0 | haz 0' vs '(ends)'",
+    "duel-shots": "the two frozen runs differ: combat line 5 of 742 / 758: key '[     0] cine INTRO-CINE' vs '[    49] P1 move IC-J1'; hash line 1 of 10 / 9: key 'duel hash t=600 | -150 0 0 -157 CINE NOZARASHI r1300 k9 f300 g100 w0^ m0 n2 s0 p1 | 150 0 0 157 CINE BASE r1300 k9 f300 g100 w0 m0 n2 s0 p1 | cd 0.0.0.0.0.0"
+   }
+  }
  }
 }
