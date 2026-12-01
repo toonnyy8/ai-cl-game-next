@@ -2,31 +2,38 @@
 """script-sweep.py — the browser scripts on the Rust page against the frozen page's logs (Bevy port M5 Task 1, ruling M5-R5;
 docs/bevy/M5_NOTES.md §1).
 
-  python3 tools/port/script-sweep.py RUST_DIST [--only NAME ...] [--jobs N]
+  python3 tools/port/script-sweep.py RUST_DIST [--only NAME ...] [--jobs N] [--logs DIR]
+                                                     (--logs DIR: compare the Rust consoles a run left in DIR, <script>.log, without running)
 
 Runs every tests/scripts/duel-*.json that has a key in build/oracle/pages/<name>.log (written by tools/port/oracle/gen.py pages from
 the frozen dist, e35032a7) on the Rust page, with the script's own run.mjs flags (SCRIPT_FLAGS) and its shots stripped, and compares
 three streams, each on its own (DIVERGENCES §4: within one frame the two pages interleave them differently):
   combat  the combat log `[tick] ...` and §30's per-tick `duel trace t ...` lines (made in the step),
   hash    HASH-LOG's `duel hash t=...` lines,
-  msg     the LOG-MSG lines `duel ...` (but those two) and the page's `debug cmd N` lines.
+  msg     the LOG-MSG lines `duel ...` (but those two, and WALL's: the `duel mcfull` cost line's milliseconds),
+  debug   DEBUG-COMMAND's LOG-MSG line `debug cmd N` (debug.lisp 479), a stream of its own: the Rust page prints `debug N` instead
+          (duel-app page.rs), which would otherwise fail every script that sends a command on its msg stream.
 The two tick streams are cut as tools/port/page-log-check.sh cuts them: below the last tick both pages reached, an earlier match's
 lines (the tick falls back at a new match) kept whole. The frozen page prints its combat log and hash lines only after a debug command
 (debug.lisp DEBUG-DISPATCH sets *COMBAT-LOG*), the Rust page (`?log`) from its start: the Rust page's tick lines before its first
-`debug cmd` line are dropped (all of them for a script that sends none). The Rust page runs with `?stills&log&lisp` (run.mjs's title
+`debug N` line (page.rs) are dropped (all of them for a script that sends none). The Rust page runs with `?stills&log&lisp` (run.mjs's title
 frames, the logs, the user's rulings off) under the startup heap gate 116.6 MB, as page-log-check's rows.
 Prints `PASS name`, `FAIL name (stream: first differing line ...)` or `SKIP name (no key: ...)` per script, then a summary. Exit 0 =
 no FAIL. Every run is bounded (timeout); logs stay in a tmp dir (printed).
 
 The shared parts (SCRIPTS, SCRIPT_FLAGS, RUN, STREAMS, CUT) are what gen.py pages uses for the frozen side.
 """
-import concurrent.futures as cf, glob, json, os, re, subprocess, sys, tempfile
+import concurrent.futures as cf, glob, json, os, re, subprocess, sys, tempfile, time
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 PAGES = os.path.join(ROOT, os.environ.get('ORACLE_OUT', 'build/oracle'), 'pages')
 TICK = re.compile(r'^\[ *\d+\] |^duel trace t ')
 HASH = re.compile(r'^duel hash t=')
 MSG = re.compile(r'^duel |^debug cmd ')
+DEBUG = re.compile(r'^debug cmd ')
+FIRST_CMD = re.compile(r'^debug (cmd )?\d+$')   # (a page's first debug command: the frozen page's LOG-MSG line, the Rust page's own `debug N`)
+WALL = re.compile(r'^duel mcfull ')   # (LOG-MSG lines that carry wall-clock milliseconds: MC-FULL's cost line; never compared)
+STOPPED, STOP = re.compile(r'^duel: stopped', re.M), -100   # (run's code for a Rust page ended at its `duel: stopped` line)
 PHONE = {'duel-mobile', 'duel-mobile-insets', 'duel-touch', 'duel-touch-left'}   # (the touch scripts: --mobile --size 390x844 too)
 DOC_SOURCES = ('tests/scripts/*.py', 'tests/*.py', 'tools/*.py', 'docs/**/*.md')
 
@@ -78,8 +85,10 @@ def script_flags(name):
     """The run.mjs flags SCRIPT NAME runs with: {secs, fixed_dt (None = wall clock), size, mobile, source}. A documented run line
     (DOC_SOURCES) for the script, or for its desktop twin (a -phone script), gives --secs, --fixed-dt (a documented line without it:
     the wall clock, as written; the cvc scripts follow duel-cvc-ik's line), --size and --mobile; then a generator block's --secs; else
-    the script's last step + 3 s at --fixed-dt 16.666667. The phone scripts and the touch scripts run --mobile --size 390x844 (run.mjs's
-    default DPR 3)."""
+    the script's last step + 3 s at --fixed-dt 16.666667. The phone scripts and the touch scripts run --mobile --size 390x844 --dpr 1,
+    the others at their documented --size, else 640x360: page-log-check.sh's sizes (rows 7-8 and the rest). The page's size and DPR
+    move no sim state and no log line these streams keep; at run.mjs's defaults (1280x720, a phone at DPR 3) SwiftShader under the
+    shared machine's load ran a 330 s script at about 45x and a phone one at about 90x real time, past any bound."""
     steps = json.load(open(os.path.join(ROOT, 'tests/scripts', name + '.json')))
     last = max((s['at'] for s in steps), default=0)
     doc, twin = _doc_lines(), name[:-len('-phone')] if name.endswith('-phone') else None
@@ -102,14 +111,14 @@ def script_flags(name):
     if not fl['secs']:
         fl['secs'] = f'{last + 3:g}'
         fl['source'] += '; --secs = the last step + 3'
-    if fl['mobile'] and not fl['size']:
-        fl['size'] = '390x844'
+    if not fl['size']:
+        fl['size'] = '390x844' if fl['mobile'] else '640x360'
     return fl
 
 
 def flag_args(fl):
     return (['--secs', fl['secs']] + (['--fixed-dt', fl['fixed_dt']] if fl['fixed_dt'] else []) + (['--size', fl['size']] if fl['size'] else [])
-            + (['--mobile'] if fl['mobile'] else []))
+            + (['--mobile', '--dpr', '1'] if fl['mobile'] else []))
 
 
 def run(dist, name, log, rust=False):
@@ -119,17 +128,31 @@ def run(dist, name, log, rust=False):
     sc = log + '.script.json'
     json.dump(steps, open(sc, 'w'))
     secs = float(fl['secs'])
-    wall = int(max(900, secs * 25)) if fl['fixed_dt'] else int(secs + 600)   # (SwiftShader at --fixed-dt runs 5-15x slower than real time)
+    wall = int(max(1800, secs * 60)) if fl['fixed_dt'] else int(secs + 900)   # (SwiftShader at --fixed-dt: 5-40x slower than real time)
     env = {k: v for k, v in os.environ.items() if k != 'RUN_QUERY'}
     if rust:
         env['RUN_QUERY'] = '?stills&log&lisp'
     cmd = (['node', os.path.join(ROOT, 'tools/run.mjs'), dist, '--timeout', str(wall), '--script', sc] + flag_args(fl)
            + (['--max-heap', '116.6'] if rust else []))
     with open(log, 'w') as f:
-        try:
-            return subprocess.run(cmd, cwd=ROOT, stdout=f, stderr=subprocess.STDOUT, env=env, timeout=wall + 120).returncode
-        except subprocess.TimeoutExpired:
-            return 124
+        p, t0 = subprocess.Popen(cmd, cwd=ROOT, stdout=f, stderr=subprocess.STDOUT, env=env), time.time()
+        while True:
+            try:
+                return p.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                pass
+            if rust and STOPPED.search(open(log, errors='replace').read()):   # (a stopped Rust page draws nothing more: end its run, STOP)
+                p.terminate()
+                p.wait(60)
+                return STOP
+            if time.time() - t0 > wall + 120:
+                p.kill()
+                p.wait()
+                return 124
+
+
+def is_msg(l):
+    return bool(MSG.match(l)) and not (HASH.match(l) or TICK.match(l) or WALL.match(l))
 
 
 def tick(l):
@@ -138,20 +161,20 @@ def tick(l):
 
 
 def streams(text, rust=False):
-    """A console's three streams: (combat, hash, msg), each a list of lines in console order. RUST: its tick lines before its first
+    """A console's four streams: (combat, hash, msg, debug), each a list of lines in console order. RUST: its tick lines before its first
     `debug cmd` line dropped (the frozen page's combat log starts at a debug command)."""
     lines = text.splitlines()
     if rust:
-        first = next((i for i, l in enumerate(lines) if l.startswith('debug cmd ')), len(lines))
+        first = next((i for i, l in enumerate(lines) if FIRST_CMD.match(l)), len(lines))
         lines = [l for i, l in enumerate(lines) if i >= first or not (TICK.match(l) or HASH.match(l))]
     return ([l for l in lines if TICK.match(l)], [l for l in lines if HASH.match(l)],
-            [l for l in lines if MSG.match(l) and not HASH.match(l) and not TICK.match(l)])
+            [l for l in lines if is_msg(l) and not DEBUG.match(l)], [l for l in lines if DEBUG.match(l)])
 
 
 def _ticks(text, rust=False):
     """[(line index, line)] of TEXT's combat and hash lines in console order (RUST: from its first `debug cmd` line)."""
     lines = text.splitlines()
-    first = next((i for i, l in enumerate(lines) if l.startswith('debug cmd ')), len(lines)) if rust else 0
+    first = next((i for i, l in enumerate(lines) if FIRST_CMD.match(l)), len(lines)) if rust else 0
     return [(i, l) for i, l in enumerate(lines) if i >= first and (TICK.match(l) or HASH.match(l))]
 
 
@@ -179,9 +202,9 @@ def compare(key, got, rust=True):
     """Key text (the frozen page's, already stripped) against a console -> ({stream: None or its first differing line}, the cut)."""
     c = min(last_tick(key), last_tick(got, rust))
     (kc, kh), (gc, gh) = cut(key, c), cut(got, c, rust)
-    km, gm = streams(key)[2], streams(got, rust)[2]
+    (km, kd), (gm, gd) = streams(key)[2:], streams(got, rust)[2:]
     out = {}
-    for s, a, b in (('combat', kc, gc), ('hash', kh, gh), ('msg', km, gm)):
+    for s, a, b in (('combat', kc, gc), ('hash', kh, gh), ('msg', km, gm), ('debug', kd, gd)):
         if a == b:
             out[s] = None
             continue
@@ -194,19 +217,20 @@ def compare(key, got, rust=True):
 def key_text(text, c=None):
     """The lines of a frozen console the key keeps, in console order: its tick lines cut below C (all if None), its msg lines."""
     lines, keep = text.splitlines(), _kept(text, c)
-    msg = lambda l: MSG.match(l) and not HASH.match(l) and not TICK.match(l)
-    return ''.join(l + '\n' for i, l in enumerate(lines) if i in keep or msg(l))
+    return ''.join(l + '\n' for i, l in enumerate(lines) if i in keep or is_msg(l))
 
 
 def main():
     a = sys.argv[1:]
     if not a or a[0].startswith('-'):
         sys.exit(__doc__)
-    dist, only, jobs = os.path.abspath(a[0]), [], 4
+    dist, only, jobs, logs = os.path.abspath(a[0]), [], 4, None
     i = 1
     while i < len(a):
         if a[i] == '--jobs':
             jobs, i = int(a[i + 1]), i + 2
+        elif a[i] == '--logs':
+            logs, i = os.path.abspath(a[i + 1]), i + 2
         elif a[i] == '--only':
             i += 1
             while i < len(a) and not a[i].startswith('--'):
@@ -226,8 +250,8 @@ def main():
     todo.sort(key=lambda n: -float(entries[n]['flags']['secs']))   # (the longest first)
 
     def one(n):
-        log = os.path.join(tmp, n + '.log')
-        rc = run(dist, n, log, rust=True)
+        log = os.path.join(logs or tmp, n + '.log')
+        rc = 0 if logs else run(dist, n, log, rust=True)
         got = open(log, errors='replace').read()
         key = open(os.path.join(PAGES, n + '.log')).read()
         stop = re.search(r'^duel: stopped.*$', got, re.M)
@@ -235,13 +259,18 @@ def main():
         why = [f'{s}: {d}' for s, d in res.items() if d]
         if stop:
             why.insert(0, f'the page stopped: {stop[0]}')
-        if rc:
+        if rc and rc != STOP:
             why.insert(0, f'run.mjs exit {rc}')
         return n, why, c
 
-    fails = 0
+    fails, by = 0, {}
     with cf.ThreadPoolExecutor(jobs) as ex:
         for n, why, c in ex.map(one, todo):
+            for w in why:
+                k = w.split(':')[0] if w.split(':')[0] in ('combat', 'hash', 'msg', 'debug') else 'stopped' if w.startswith('the page') else 'exit'
+                by[k] = by.get(k, 0) + 1
+            if why and all(w.startswith('debug:') for w in why):
+                by['debug only'] = by.get('debug only', 0) + 1
             if why:
                 fails += 1
                 print(f'FAIL {n} (below tick {c}; ' + '; '.join(why) + ')', flush=True)
@@ -251,7 +280,8 @@ def main():
         if not entries[n].get('stable'):
             print(f'SKIP {n} (no key: {entries[n].get("reason")})', flush=True)
     skipped = len(names) - len(todo)
-    print(f'script-sweep: {len(todo) - fails} PASS, {fails} FAIL, {skipped} SKIP of {len(names)} ({tmp})', flush=True)
+    print(f'script-sweep: {len(todo) - fails} PASS, {fails} FAIL, {skipped} SKIP of {len(names)}; FAILs by cause (a script may count '
+          f'under several): {json.dumps(by, sort_keys=True)} ({tmp})', flush=True)
     sys.exit(1 if fails else 0)
 
 

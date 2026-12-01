@@ -21,7 +21,7 @@
                                                      (rendered twice in two fresh processes and compared), stills/ (the frozen dist's 83
                                                      looks-gate stills, tests/style-gates.py looks, ~minutes; --no-stills copies an
                                                      earlier render left in build/style/looks/), then the check. --check: only the check
-  python3 tools/port/oracle/gen.py pages [NAME ...] [--jobs N]
+  python3 tools/port/oracle/gen.py pages [NAME ...] [--jobs N] [--rejudge]
                                                      (M5 Task 1, ruling M5-R5) the frozen page's script logs: every tests/scripts/duel-*.json
                                                      but the viewers' (tools/port/script-sweep.py SCRIPTS, M5-R6; NAMEs: only those) on
                                                      the frozen dist (e35032a7), twice, with its own run.mjs flags (SCRIPT_FLAGS), shots
@@ -29,7 +29,8 @@
                                                      whose two runs agree go to build/oracle/pages/<script>.log (whole, or cut below the
                                                      last tick both reached when only their ends differ); the others' two logs to
                                                      pages/unstable/; pages/INDEX.json (merged by name) lists every script, its flags,
-                                                     stable or why not, lines per stream
+                                                     stable or why not, lines per stream; --rejudge: judge the logs left
+                                                     in unstable/ again (no page runs)
   python3 tools/port/oracle/gen.py draw [NAME ...] [--check]
                                                      the draw key (M3a Task 1, docs/bevy/M3A_NOTES.md §1): builds build/oracle/draw-img/duel.fas
                                                      (SG_STUBS=tools/port/oracle/stubs-draw.c, whose header is the format), runs each scene of
@@ -876,7 +877,7 @@ def draw(names=()):
 PAGES = os.path.join(OUT, 'pages')
 
 
-def pages(names=(), jobs=6):
+def pages(names=(), jobs=6, rejudge=False):
     """The frozen page's script logs (the docstring's `pages`; tools/port/script-sweep.py has the shared parts)."""
     import threading, time
     spec = importlib.util.spec_from_file_location('script_sweep', os.path.join(ROOT, 'tools/port/script-sweep.py'))
@@ -899,7 +900,8 @@ def pages(names=(), jobs=6):
                        'page with them). <script>.log: the frozen console\'s combat / trace lines, HASH-LOG lines and LOG-MSG / debug cmd '
                        'lines (script-sweep.py STREAMS), in console order, shots stripped',
               'frozen_dist_wasm_sha256': wasm, 'run_mjs_sha1': hashlib.sha1(open(os.path.join(ROOT, 'tools/run.mjs'), 'rb').read()).hexdigest(),
-              'streams': {'combat': ss.TICK.pattern, 'hash': ss.HASH.pattern, 'msg': ss.MSG.pattern + ' (but hash / trace)'}}
+              'streams': {'combat': ss.TICK.pattern, 'hash': ss.HASH.pattern, 'msg': ss.MSG.pattern + ' (but hash, trace, debug and '
+                          + ss.WALL.pattern + ')', 'debug': ss.DEBUG.pattern}}
     done, lock, rcs = {}, threading.Lock(), {}
 
     def judge(n):
@@ -922,8 +924,9 @@ def pages(names=(), jobs=6):
         else:
             with open(os.path.join(PAGES, n + '.log'), 'w') as f:
                 f.write(k1)
-            cs, hs, ms = ss.streams(k1)
-            e |= {'stable': True, 'cut_below_tick': c, 'last_tick': ss.last_tick(k1), 'lines': {'combat': len(cs), 'hash': len(hs), 'msg': len(ms)},
+            cs, hs, ms, ds = ss.streams(k1)
+            e |= {'stable': True, 'cut_below_tick': c, 'last_tick': ss.last_tick(k1),
+                  'lines': {'combat': len(cs), 'hash': len(hs), 'msg': len(ms), 'debug': len(ds)},
                   'sha1': hashlib.sha1(k1.encode()).hexdigest(), 'bytes': len(k1.encode())}
         for k, p in enumerate(logs, 1):
             if e['stable']:
@@ -948,7 +951,17 @@ def pages(names=(), jobs=6):
         if both:
             judge(n)
 
-    tasks = sorted([(n, k) for n in todo for k in (1, 2)], key=lambda t: -float(ss.script_flags(t[0])['secs']))
+    if rejudge:   # (the logs a run left in unstable/ judged again, e.g. after a stream rule changed; no page runs)
+        for n in todo:
+            e = next((x for x in index['scripts'] if x['name'] == n), None)
+            logs = [os.path.join(unst, f'{n}.run{k}.log') for k in (1, 2)]
+            if e and not e['stable'] and all(map(os.path.exists, logs)):
+                for k, p in enumerate(logs, 1):
+                    os.replace(p, os.path.join(runs, f'{n}.run{k}.log'))
+                    rcs[(n, k)] = (e['exits'][k - 1], e['wall_s'][k - 1])
+                judge(n)
+        return
+    tasks = sorted([(n, k) for n in todo for k in (1, 2)], key=lambda t: float(ss.script_flags(t[0])['secs']))   # (the shortest first: the most scripts keyed per hour)
     with cf.ThreadPoolExecutor(jobs) as ex:
         list(ex.map(one, tasks))
     for p in glob.glob(os.path.join(runs, '*.script.json')):
@@ -971,7 +984,7 @@ def main():
     if cmd == 'pages':
         a = sys.argv[2:]
         jobs = int(a[a.index('--jobs') + 1]) if '--jobs' in a else 6
-        pages([x for i, x in enumerate(a) if not x.startswith('--') and (i == 0 or a[i - 1] != '--jobs')], jobs)
+        pages([x for i, x in enumerate(a) if not x.startswith('--') and (i == 0 or a[i - 1] != '--jobs')], jobs, '--rejudge' in a)
         sys.exit(0)
     if cmd == 'sim':
         sim(sys.argv[2:])
