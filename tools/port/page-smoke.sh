@@ -29,7 +29,7 @@ row "wall 8 s: exit 0, one startup:, >= 2 perf:" $?
 fi
 
 if want 2; then
-# 2. Module._debug_cmd(2005) at virtual 1.0 s starts the CPU fight (the driver logs `debug 2005`, nothing stops it); by virtual
+# 2. Module._debug_cmd(2005) at virtual 1.0 s starts the CPU fight (DEBUG-COMMAND logs `debug cmd 2005` since M5 Task 4, no halt stops it); by virtual
 # 16.9 s at least 900 frames were drawn, submitted and finished on the GPU (Module._frames_done(): M0's device-loss check, which
 # died at ~700-900 frames, M0_NOTES §1). M3b Task 8 fix round 1: at virtual 0.5 s `navigator.getGamepads` is made to throw (a
 # SecurityError, as under a denied `gamepad` Permissions Policy: an Artifact in a cross-origin iframe); the page reads no pad from then
@@ -42,7 +42,7 @@ run debug --size 640x360 --fixed-dt 16.666667 --timeout 1200 --script "$tmp/debu
 done_n=$(grep '^\[eval\]' "$tmp/debug.log" | tail -1 | tr -dc 0-9)
 r2=$(grep '^\[eval\]' "$tmp/debug.log" | sed -n 3p | tr -dc 0-9); r17=$(grep '^\[eval\]' "$tmp/debug.log" | sed -n 4p | tr -dc 0-9)   # (the game's frame counter)
 echo "  frames done at virtual 16.9 s: ${done_n:-none}; browser frames counted at 2 s / 16.85 s: ${r2:-none} / ${r17:-none}; $(grep '^perf:' "$tmp/debug.log" | tail -1)"
-[ $e = 0 ] && clean debug && grep -qx '\[eval\] "stubbed"' "$tmp/debug.log" && grep -qx 'debug 2005' "$tmp/debug.log" && ! grep -q 'game-frame:' "$tmp/debug.log" && [ "${done_n:-0}" -ge 900 ] && [ "${r17:-0}" -ge $(( ${r2:-0} + 800 )) ]
+[ $e = 0 ] && clean debug && grep -qx '\[eval\] "stubbed"' "$tmp/debug.log" && grep -qx 'debug cmd 2005' "$tmp/debug.log" && ! grep -q 'game-frame:' "$tmp/debug.log" && [ "${done_n:-0}" -ge 900 ] && [ "${r17:-0}" -ge $(( ${r2:-0} + 800 )) ]
 row "fixed-dt 2005 with getGamepads throwing: debug 2005, >= 900 frames done" $?
 fi
 
@@ -170,7 +170,7 @@ run plain --size 640x360 --fixed-dt 16.666667 --timeout 600 --script "$tmp/plain
 f3=$(grep '^\[eval\]' "$tmp/plain.log" | sed -n 2p | tr -dc 0-9); f6=$(grep '^\[eval\]' "$tmp/plain.log" | sed -n 3p | tr -dc 0-9)
 echo "  $(grep -m1 '^page: first frame' "$tmp/plain.log"); frames done 3 s / 6 s: ${f3:-?} / ${f6:-?}"
 [ $e = 0 ] && clean plain && grep -qE '^page: first frame at browser frame [0-9]+: 1 frame\(s\)$' "$tmp/plain.log" && grep -qx 'duel -> TITLE' "$tmp/plain.log" \
-  && grep -qx 'debug 2005' "$tmp/plain.log" && ! grep -q 'game-frame:' "$tmp/plain.log" && [ "${f6:-0}" -ge $(( ${f3:-0} + 150 )) ]
+  && grep -qx 'debug cmd 2005' "$tmp/plain.log" && ! grep -q 'game-frame:' "$tmp/plain.log" && [ "${f6:-0}" -ge $(( ${f3:-0} + 150 )) ]
 row "the default page: the title, one frame at the first ready update, then a fight" $?
 fi
 

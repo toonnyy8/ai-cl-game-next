@@ -142,7 +142,9 @@ fn drive(
             say(&l);
         }
         if !ok {
-            break; // (the halt: `Game::frame` showed the fatal overlay, `engine fatal: game-frame: …`)
+            // port: %FRAME's HANDLER-CASE: SHOW-FATAL after the lines the frame printed (DEBUG-COMMAND's `debug cmd N` first)
+            duel_app::bridge::engine_fatal(&duel_app::game::fatal_text(g.stopped.unwrap_or("?")));
+            break;
         }
     }
     if n > 0 {

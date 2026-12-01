@@ -1009,9 +1009,14 @@ M4B_NOTES §10.4's 14 (9 sim, 5 look) and §10.2's kept-for-M5 sites:
 
 ### 9.5 The page's halt frame (decision 3)
 
+A debug handler's halt also runs the sink's `frame_begin` at dt 0 before `frame` returns (the review fix, 24b3cba0): last frame's
+sounds and lines go, the handler's queued calls (its `debug cmd N` line) apply, and no screen effect advances.
+
+
 `Game::frame`: when `flow::frame` returns false, `stopped` takes `m.halt`, the frame skips `deck.after_steps`, `draw_frame` and
-`frame_end` (the frozen page presents nothing after the error: OUT keeps the last frame drawn, which the page keeps showing), and on the
-page `bridge::engine_fatal(fatal_text(why))` calls index.html's `fatal` (now also `globalThis.engineFatal`): the console's `engine
+`frame_end` (the frozen page presents nothing after the error: OUT keeps the last frame drawn, which the page keeps showing); the page's
+driver (main.rs) prints the frame's lines (DEBUG-COMMAND's `debug cmd N` first, as LOG-MSG printed it before the error), then
+`bridge::engine_fatal(fatal_text(why))` calls index.html's `fatal` (now also `globalThis.engineFatal`): the console's `engine
 fatal: game-frame: …` line and the overlay "The game stopped: game-frame: …. Reload to continue." (natively the same line on stdout).
 The frozen page prints `SOUL DUEL stopped: game-frame: …` (console.error) and its veil "THE GAME STOPPED / game-frame: … — reload to try
 again."; the Rust overlay keeps its own wording, as for its other fatal paths. page-smoke.sh, page-log-check.sh and script-sweep.py read
@@ -1036,3 +1041,24 @@ Rewritten without the stub column: tests/kit.rs `absent_hook_is_the_generic_rule
 that counts its calls in a thread-local and answers the generic rule; the run must equal the generic one and count a call); tests/fighter.rs
 `awaken_command_without_p` puts a :p that takes the press on Ichigo's row and sees TRY-COMMAND answer T. `live_first_step_matches_the_key`
 stops its loop on its own clone instead of `m.unported`.
+
+### 9.7 Gates
+
+Sim gates on 24b3cba0 (the release binaries of that tree; the last commit changes only duel-app's main.rs / game.rs print order on
+a halt and page-smoke.sh); page checks on `dist/rs-t9` (`tools/port/build-web.sh duel-app dist/rs-t9 release`), machine load 33-45.
+
+| gate | expected | result |
+|---|---|---|
+| `ORACLE=… cargo test --workspace --release --no-fail-fast` | all pass | 527 passed, 0 failed, 3 ignored |
+| `cargo clippy --workspace --all-targets --release -D warnings`; duel-app / -look / -sim / -data on wasm32 | 0 | 0 / 0 |
+| `tools/port/replay-gate.sh` / `--snap` / `--wasm` | 83 OK | 83 / 83 / 83 OK |
+| `--live` / `--live --snap` / `--wasm --live` | 99 OK | 99 / 99 / 99 OK |
+| `duel-tools cvc --check` cvc-tag / -h / -y | 88 / 193 / 224 lines | 88 / 193 / 224 lines equal |
+| `duel-tools draw --check --exact`, all 135 scenes | 132 exact + the known three | 132 exact; battle-2001 (fxa 1.86e-9), battle-2025 (2.98e-8), cine-ic-kessa-getsuga (3.73e-9); 0 allocations in all 135 (frame and `draw_frame`) |
+| `tools/port/page-log-check.sh dist/rs-t9` | rows 1-18 | 18 PASS (the 24b3cba0 dist: no halt in any row, so the print-order change does not reach them) |
+| `script-sweep.py dist/rs-t9 --only duel-practice duel-practice-fs duel-sp-cues duel-touch-left` | PASS | 4 PASS (the 24b3cba0 dist) |
+| `tools/port/page-smoke.sh dist/rs-t9` | rows 2-16 (row 1 load-bound) | 16/16 PASS (row 1 too) on the final dist |
+| the halt on the page (run.mjs, 2809 at 3 s on the title) | `debug cmd 2809`, then `engine fatal: game-frame: …`, the overlay | `debug cmd 2809`, then `engine fatal: game-frame: In function STRUCTURE-SET, …`; the overlay "The game stopped: game-frame: …. Reload to continue." shown (final dist) |
+
+page-smoke rows 2 and 12 read `debug 2005`, the page's old line; DEBUG-COMMAND's `debug cmd 2005` replaced it in Task 4 (a279626e), so
+both rows failed on the base too. They now read `debug cmd 2005`.

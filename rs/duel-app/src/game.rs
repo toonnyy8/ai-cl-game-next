@@ -178,7 +178,7 @@ impl Game {
 
     /// One frame: the commands due and the dev shortcut's start, then the loop's three calls; the frame's presses end with it. False
     /// once a Lisp error halted the game (`stopped` names it): that frame skips the draw and FRAME-END (the frozen page draws nothing
-    /// after the error, so OUT keeps the last frame drawn) and shows the fatal overlay; later frames do nothing.
+    /// after the error, so OUT keeps the last frame drawn); the page then shows the fatal overlay (`fatal_text`); later frames do nothing.
     pub fn frame(&mut self, out: &mut FrameOut, rdt: f32) -> bool {
         if self.stopped.is_some() {
             return false;
@@ -224,10 +224,7 @@ impl Game {
                 self.m.log_on = false;
                 self.m.log.clear();
             }
-            if self.page {
-                crate::bridge::engine_fatal(&fatal_text(self.m.halt.unwrap_or("?")));
-            }
-            return false;
+            return false; // (the page's driver prints the frame's lines, then shows the fatal overlay: main.rs)
         }
         if self.page && self.kb.deck.wake != self.wake {
             // port: ONEHAND-FRAME's wake lock, on a change (battle on a coarse device): page set 0
