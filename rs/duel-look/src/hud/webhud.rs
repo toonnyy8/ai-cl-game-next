@@ -413,6 +413,14 @@ mod tests {
     use super::*;
     use duel_sim::control::Dev;
 
+    /// tests/duel-control-test.lisp 159's labels (M5 Task 10): BIND-LABEL's own table, KP1 for :kp-1, D-UP. (Its `(bind-label nil)` "-"
+    /// has no twin: a Rust binding always names a key.)
+    #[test]
+    fn control_lisp_bind_labels() {
+        let d = Data::embedded();
+        assert_eq!(["lshift", "kp-1", "dpad-up", "j"].map(|n| bind_label(&d, n)), ["SHIFT", "KP1", "D-UP", "J"]);
+    }
+
     /// KEY-PROMPT follows CONTROLS: the prompt's key strings per side and device (`:sp-keys :p-key :awaken-keys`) from the live
     /// bindings, rebuilt after a rebind (`*prompt-cache*` filled with NIL), the pad's names when the side's pad is connected.
     #[test]

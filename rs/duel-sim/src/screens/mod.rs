@@ -128,6 +128,11 @@ pub enum Msg {
     Page { coarse: bool, left: bool, ix: [u8; crate::state::SETTINGS_N] },
     /// FQ-RESET-ALL's `duel fq reset`.
     FqReset,
+    /// GATE-UPDATE's rows (gate.lisp: the gate row, the evo line, the cups / Ichigo / Hisagi lines, the per-pairing summary), formatted
+    /// once a match into `Match.pacing` (gate.rs `PacingCell::line`): every printer prints line I through `Msg::text`.
+    GateLine(u16),
+    /// fq-online.lisp FQ-TABLE's `duel fq load ME VS page|fresh matches M checksum C` (a cell made: from the page or fresh).
+    FqLoad { me: i64, vs: i64, page: bool, matches: i64, checksum: i64 },
     /// PRACTICE's lines (practice.rs, M5 Task 2).
     Practice(crate::practice::PMsg),
     /// masher.lisp MASHER-APPLY!'s `duel masher P1|P2` (the side, M5 Task 3).
@@ -144,6 +149,17 @@ pub enum Msg {
     /// debug.lisp PORTRAIT-TEST 4's `portrait consing` line. The port's calls allocate nothing, so its bytes are 0 (ECL's boxing made
     /// the frozen page's 312 / 808 B: DIVERGENCES §2).
     PortraitConsing,
+}
+
+impl Msg {
+    /// The line the page prints: `Display`'s, but a `GateLine`'s, which is the match's (`Match.pacing`, formatted at GATE-UPDATE).
+    /// Every printer of the messages goes through this (the page, `duel-tools draw --log`, the tests).
+    pub fn text(&self, m: &Match) -> String {
+        match *self {
+            Msg::GateLine(i) => m.pacing.line(i),
+            _ => self.to_string(),
+        }
+    }
 }
 
 fn mode_name(m: Mode) -> &'static str {
@@ -177,6 +193,10 @@ impl fmt::Display for Msg {
             Msg::BindReset => f.write_str("duel bind reset"),
             Msg::Manual => f.write_str("duel manual"),
             Msg::FqReset => f.write_str("duel fq reset"),
+            Msg::GateLine(i) => write!(f, "duel gate line {i}"), // (its text is the match's: print through `Msg::text`)
+            Msg::FqLoad { me, vs, page, matches, checksum } => {
+                write!(f, "duel fq load {me} {vs} {} matches {matches} checksum {checksum}", if page { "page" } else { "fresh" })
+            }
             Msg::Page { coarse, left, ix } => {
                 write!(f, "duel page: coarse {} hand {} settings (", if coarse { "T" } else { "NIL" }, if left { "LEFT" } else { "RIGHT" })?;
                 for (k, v) in ix.iter().enumerate() {

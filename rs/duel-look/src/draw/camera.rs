@@ -542,3 +542,71 @@ pub fn menu_camera(st: &mut CamState, cam: &mut Camera, shot: MenuShot) {
         }
     }
 }
+
+/// tests/test-math.lisp's matrix and scalar checks (M5 Task 10; rs/duel-sim/tests/PORTED.md has the row): the ones whose
+/// functions the port has (M4-EULER! through XFORM, M4-MUL!, M4-INVERT!, M4-LOOK-AT!, M4-PERSPECTIVE!, ANGLE-WRAP, HYPOT), each naming its
+/// Lisp line, with the Lisp's tolerance (1e-4 unless it names one).
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::mesh::meshgen::{Xf, XF};
+    use duel_sim::consts::PI;
+    use duel_sim::math::hypot;
+
+    fn near(a: &[f32], b: &[f32], eps: f32) -> bool {
+        a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (x - y).abs() < eps)
+    }
+    /// M4-TRANSFORM-POINT! / -DIR! (W 1 / 0), column-major.
+    fn xf(m: &M4, v: [f32; 3], w: f32) -> [f32; 3] {
+        [0, 1, 2].map(|r| m[r] * v[0] + m[4 + r] * v[1] + m[8 + r] * v[2] + m[12 + r] * w)
+    }
+    const I: M4 = [1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.];
+
+    #[test]
+    fn test_math_lisp() {
+        let e = 1e-4;
+        assert!(near(&[angle_wrap(3.0 * PI)], &[-PI], 1e-3), "27");
+        assert_eq!(hypot(5.0 - 2.0, 4.0), 5.0, "42");
+        // 47-55: the euler axes (yaw turns +X to -Z, pitch +Y to +Z, roll +X to +Y), R = Ry(yaw) Rx(pitch) Rz(roll)
+        let h = PI / 2.0;
+        assert!(near(&xf(&Xf { yaw: h, ..XF }.m(), [1., 0., 0.], 0.0), &[0., 0., -1.], e), "50");
+        assert!(near(&xf(&Xf { pitch: h, ..XF }.m(), [0., 1., 0.], 0.0), &[0., 0., 1.], e), "51");
+        assert!(near(&xf(&Xf { roll: h, ..XF }.m(), [1., 0., 0.], 0.0), &[0., 1., 0.], e), "52");
+        let r = m4_mul(&Xf { yaw: 0.3, ..XF }.m(), &m4_mul(&Xf { pitch: 0.7, ..XF }.m(), &Xf { roll: -1.1, ..XF }.m()));
+        assert!(near(&Xf { yaw: 0.3, pitch: 0.7, roll: -1.1, ..XF }.m(), &r, e), "55");
+        // 57-65: the inverse (65: a singular matrix leaves O untouched, the Lisp's NIL)
+        let a = Xf { x: 1., y: 2., z: 3., yaw: 0.4, pitch: -0.2, roll: 0.9, sx: 2., sy: 3., sz: 0.5 }.m();
+        let mut inv = [f32::NAN; 16];
+        m4_invert(&mut inv, &a);
+        assert!(inv.iter().all(|x| x.is_finite()), "60");
+        assert!(near(&m4_mul(&a, &inv), &I, e), "61");
+        assert!(near(&m4_mul(&inv, &a), &I, e), "62");
+        let before = inv;
+        m4_invert(&mut inv, &[0.0; 16]);
+        assert_eq!(inv, before, "65");
+        // 67-69: a translation (XFORM :x :y :z, the port's only M4-TRANSLATION!): a point moves, a direction does not
+        let m = Xf { x: 1., y: 2., z: 3., ..XF }.m();
+        assert!(near(&xf(&m, [1., 1., 1.], 1.0), &[2., 3., 4.], e), "68");
+        assert!(near(&xf(&m, [1., 1., 1.], 0.0), &[1., 1., 1.], e), "69");
+        // 74-76: TRS order, scale then rotate then translate
+        assert!(near(&xf(&Xf { x: 10., yaw: PI / 2.0, sx: 2., ..XF }.m(), [1., 0., 0.], 1.0), &[10., 0., -2.], e), "76");
+        // 78-84: look-at
+        let mut v = [0.0; 16];
+        m4_look_at(&mut v, [0., 0., 5.], [0., 0., 0.], [0., 1., 0.]);
+        assert!(near(&xf(&v, [0., 0., 0.], 1.0), &[0., 0., -5.], e), "80");
+        assert!(near(&xf(&v, [1., 0., 0.], 1.0), &[1., 0., -5.], e), "81");
+        m4_look_at(&mut v, [3., 4., 5.], [-1., 0., 2.], [0., 1., 0.]);
+        assert!(near(&xf(&v, [3., 4., 5.], 1.0), &[0., 0., 0.], e), "83");
+        let d = hypot3(4.0, 4.0, 3.0);
+        assert!(near(&[xf(&v, [-1., 0., 2.], 1.0)[2]], &[-d], e), "84");
+        // 86-90: perspective (WebGPU depth): the near plane at ndc z 0, the far at 1
+        let mut p = [0.0; 16];
+        m4_perspective(&mut p, 1.0, 1.5, 0.1, 100.0);
+        let ndc_z = |z: f32| (p[10] * z + p[14]) / (p[11] * z);
+        assert!(near(&[ndc_z(-0.1)], &[0.0], e), "89");
+        assert!(near(&[ndc_z(-100.0)], &[1.0], 1e-3), "90");
+    }
+    fn hypot3(a: f32, b: f32, c: f32) -> f32 {
+        duel_sim::math::hypot3(a, b, c)
+    }
+}

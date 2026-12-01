@@ -595,7 +595,7 @@ pub fn apply_hit(m: &mut Match, att: Entity, def: Entity, hwr: HwRef, sx: f32, s
                 if blow {
                     let kb = m.knobs.stun_blow_kb;
                     set_reaction(m, def, Some(react), stun, sx, sz, kb);
-                    // gate: (incf *blow-aways*) — the gate rows' count, not ported (gate.rs)
+                    m.blow_aways += 1; // (incf *blow-aways*): the gate row's count
                     crate::clog!(m, "{} BLOWN AWAY by {} (stun tolerance {}, combo hit {})", side_name(m, def), side_name(m, att),
                         crate::cl::fmt_fixed_f32(stun_tolerance_of(&m.knobs, kit_of(m, def)), 1), hits);
                 } else {

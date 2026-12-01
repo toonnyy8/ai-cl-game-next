@@ -2,7 +2,7 @@
 //! (HS-DIST-MULT, HS-DMG-BASE, HS-TIP-NOW-P, HS-SP-GAIN-MULT), its Step onto a tip (HS-STEP-LENGTH / -DIST), the gathered J
 //! (HS-R-LINK-MOVE), the switch (HS-BK-HIT arms the bind, HS-BK-TICK starts / ends it out of a move), the bind's clash balance
 //! (HS-BIND-EVEN / -CLASH), the moves' pulls and pushes (:on-frame / :on-land / :tick / :seg-fn hooks) and the per-tick trace line of
-//! the §30 scenes (`Match.hs_trace`, `*hs-trace*`). PACE (the gate's counters, not in B) is not ported: `// pace:` lines.
+//! the §30 scenes (`Match.hs_trace`, `*hs-trace*`). PACE (the gate's counters, not in B): `crate::gate::pace`.
 use super::hooks::{cur, is_his_move, kin_mult, kin_note, kin_on, kin_step};
 use super::state::{hs, Sickle};
 use crate::cl::{fmt_fixed_f32, max_f32, min_f32, Num};
@@ -92,7 +92,7 @@ fn bind_clash(m: &mut Match, e: Entity, o: Entity) {
         let (a2, b2) = bind_even(a, b, g.reishi_max, go.reishi_max, m.knobs.hs_bind_even);
         m.gauges.get_mut(e).unwrap().reishi = a2;
         m.gauges.get_mut(o).unwrap().reishi = b2;
-        // pace: :bind-even
+        crate::gate::pace(m, e, crate::gate::PaceKey::kw("BIND-EVEN"), 1);
         crate::clog!(m, "{} BIND EVEN {a} -> {a2}, {} {b} -> {b2}", side_name(m, e), side_name(m, o));
     }
 }
@@ -108,7 +108,7 @@ pub fn bind_start(m: &mut Match, e: Entity) {
     let t = m.match_tick;
     let st = hs(m, e);
     (st.bound, st.bind_from) = (true, t);
-    // pace: :binds
+    crate::gate::pace(m, e, crate::gate::PaceKey::kw("BINDS"), 1);
     m.emit(crate::look::Event::Sfx { key: "chain-snap", e }); // look: emit :sfx :chain-snap
     let (a, b) = (m.gauges.get(e).expect("gauges").reishi, m.gauges.get(opp_of(m, e)).expect("gauges").reishi);
     crate::clog!(m, "{} BIND START reishi {a} / {b}", side_name(m, e));
@@ -117,7 +117,7 @@ pub fn bind_start(m: &mut Match, e: Entity) {
 /// port: HS-BIND-END! — the bind ends (the bind AS3's last segment over): the ranged mode next.
 pub fn bind_end(m: &mut Match, e: Entity) {
     hs(m, e).bound = false;
-    // pace: :unbinds
+    crate::gate::pace(m, e, crate::gate::PaceKey::kw("UNBINDS"), 1);
     m.emit(crate::look::Event::Sfx { key: "chain-snap", e }); // look: emit :sfx :chain-snap
     let (a, b) = (m.gauges.get(e).expect("gauges").reishi, m.gauges.get(opp_of(m, e)).expect("gauges").reishi);
     crate::clog!(m, "{} BIND END reishi {a} / {b}", side_name(m, e));
@@ -199,7 +199,7 @@ pub fn bk_hit(m: &mut Match, cx: &HitCx) {
     {
         hs(m, att).bind_arm = true;
         pull_opp_to(m, att, m.knobs.hs_kubi_yank, m.knobs.hs_kubi_yank_frames);
-        // pace: :bind-arm
+        crate::gate::pace(m, att, crate::gate::PaceKey::kw("BIND-ARM"), 1);
         crate::clog!(m, "{} KAKE: the bind armed", side_name(m, att));
     }
 }
@@ -276,7 +276,23 @@ pub fn bk_tick(m: &mut Match, e: Entity) {
     if m.hs_trace {
         trace_line(m, e);
     }
-    // pace: the bind / ranged frames and bands (*pacing-log* only)
+    if m.pacing_log {
+        let d = fighter(m, e).dist;
+        let near = |m: &Match, k| crate::gate::pace(m, e, crate::gate::PaceKey::kw(k), 1);
+        if hs(m, e).bound {
+            near(m, "BIND-FRAMES");
+            if d < 2.0 {
+                near(m, "B-NEAR");
+            }
+        } else {
+            near(m, "R-FRAMES");
+            if d < 2.0 {
+                near(m, "R-NEAR");
+            } else if (3.5..=9.0).contains(&d) {
+                near(m, "R-MID");
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------- the moves' hooks
@@ -294,7 +310,7 @@ fn push_to(m: &mut Match, e: Entity, to: f32, frames: i64) {
 /// port: HS-R-PUSH — SAHARAI's hit: pushed to `*hs-saharai-hit*` m.
 pub fn r_push(m: &mut Match, e: Entity) {
     push_to(m, e, m.knobs.hs_saharai_hit, m.knobs.hs_saharai_frames);
-    // pace: :saharai-hit
+    crate::gate::pace(m, e, crate::gate::PaceKey::kw("SAHARAI-HIT"), 1);
 }
 
 /// port: HS-R-WA-PUSH — 環 WA's first real hit (:on-land): to `*hs-r-wa-push*` m.
@@ -310,7 +326,7 @@ pub fn r_tataki_push(m: &mut Match, e: Entity) {
 /// port: HS-R-J3-PUSH — J3 旋鎖's first real hit (:on-land): to `*hs-r-j3-push*` m.
 pub fn r_j3_push(m: &mut Match, e: Entity) {
     push_to(m, e, m.knobs.hs_r_j3_push, m.knobs.ender_push_frames);
-    // pace: :j3-push
+    crate::gate::pace(m, e, crate::gate::PaceKey::kw("J3-PUSH"), 1);
 }
 
 /// port: HS-B-YOSE — the bind SA HIKIYOSE's frame 0: the chain drags him to `*hs-b-pull-to*` m, wherever he is.

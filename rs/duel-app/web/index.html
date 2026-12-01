@@ -120,6 +120,14 @@ for (const k of ['log', 'info', 'warn', 'error']) {
   // stamps a finger event in its callback (platform.c:46). Capture on the window runs before winit's listeners on the canvas; a
   // pointermove counts as many events as winit makes of it (its coalesced events where the browser has them, web_sys/event.rs).
   const cv = document.getElementById('bevy'), coalesced = 'getCoalescedEvents' in PointerEvent.prototype;
+  // the keyboard stays the page's (M5 Task 10 fix round 1): SDL's emscripten keyboard listens on the window, winit's on the canvas, so a
+  // pointer outside the canvas (the body takes the focus) cut the keys off, and winit's canvas `blur` read as the window's FOCUS_LOST.
+  // While the document keeps the focus, a canvas blur is no window event: winit never hears it and the canvas takes the focus back.
+  addEventListener('blur', e => {
+    if (e.target !== cv || !document.hasFocus()) return;   // (the window's own loss: a real FOCUS_LOST, as SDL's)
+    e.stopImmediatePropagation();
+    setTimeout(() => { if (document.hasFocus() && document.activeElement !== cv) cv.focus({ preventScroll: true }); });
+  }, true);
   [['pointerdown', 0], ['pointermove', 1], ['pointerup', 2], ['pointercancel', 3]].forEach(([ev, ph]) => addEventListener(ev, e => {
     if (e.pointerType !== 'touch' || e.target !== cv) return;
     const t = performance.now(), n = ph === 1 && coalesced ? e.getCoalescedEvents().length : 1;

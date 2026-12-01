@@ -137,6 +137,9 @@ pub fn frame(m: &mut Match, s: &mut Search, input: &mut dyn FrameInput, look: &m
         return false;
     }
     m.frame_n += 1;
+    // (GATE-UPDATE's rows of the last frame are printed: this frame's, a debug command's GATE-UPDATE and the frame's own, index from 0 in
+    // the order the Lisp's LOG-MSG prints them)
+    m.pacing.with(|p| p.lines.clear());
     while let Some(c) = m.cmds.pop_front() {
         crate::debug::debug_command(m, s, c);
         if m.halt.is_some() {
@@ -253,7 +256,10 @@ pub fn sim_step(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput, look:
     }
     crate::cpu::fq::fq_match_end_apply(m, s); // (FQ-MATCH-END's Search half: GO-RESULTS ran in this step)
     look.step(m); // FEEDBACK-SYSTEM's place
-    // port: HASH-LOG — cup-acc-step is the gate's debug bookkeeping (never read by the sim); the 600-tick hash is a log-msg
+    // port: HASH-LOG — CUP-ACC-STEP while `*pacing-log*` (the gate's counters, gate.rs); the 600-tick hash is a log-msg (the page's)
+    if m.pacing_log {
+        crate::gate::cup_acc_step(m);
+    }
     input.step_end(m, s);
     crate::cpu::mcts::mc_full_step(m, s, input);
 }

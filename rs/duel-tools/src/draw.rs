@@ -434,7 +434,7 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
             m.log.clear(); // (and its lines are dropped: a CPU snapshot clones `Match.log`, new lines would allocate in the next steps)
         }
         if o.log {
-            logs.extend(sc.msgs.iter().map(|l| format!("log {f}: {l}"))); // (after the frame's allocation count)
+            logs.extend(sc.msgs.iter().map(|l| format!("log {f}: {}", l.text(&m)))); // (after the frame's allocation count)
             logs.extend(sc.lines.iter().map(|l| format!("log {f}: {l}"))); // (a kit probe's look-side lines)
         }
         if ki >= key.len() || key[ki].frame != f {

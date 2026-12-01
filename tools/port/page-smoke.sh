@@ -5,7 +5,7 @@
 #   ROWS="6 8" tools/port/page-smoke.sh DIST: only those rows (row 1, the wall clock, fails at a load average above about 27: rerun it
 #   alone before calling it a failure). Rows 6-9 (M3b Task 9b): the wasm magic, the ready watchdog, unfocused pacing, ?stills' early
 #   commands. Row 14 (M4a Task 10): a canvas scrolled out of view is no focus loss (M4a-R11); row 15: a page hidden and shown again
-#   pauses; row 16 (M5 Task 7): five pads, the fifth dropped, no frame of lag
+#   pauses; row 16 (M5 Task 7): five pads, the fifth dropped, no frame of lag; row 17 (M5 Task 10): taps outside the viewport keep the keyboard; row 18: a real window loss still pauses
 # run.mjs exits 0 on a lost device, a Bevy rendering error and the page's own `engine fatal:` (docs/bevy/M0_NOTES.md §1), so
 # every row but ?nogpu and the hook's also fails on any of them in its log. Exit 0 = every row passed; logs and stills stay in the tmp dir.
 set -uo pipefail
@@ -108,9 +108,11 @@ fi
 if want 8; then
 # 8. unfocused pacing (M3A_NOTES §11's re-review minor): a 120 Hz screen (--fixed-dt 8.333333) keeps a Bevy update, so a rendered
 # frame, per refresh after the canvas loses focus (winit's blur; WinitSettings' unfocused_mode Continuous, not game()'s 1/60 s timer):
-# between virtual 3 s and 6 s the frames finished on the GPU grow by at least 90 % of the browser frames counted
+# between virtual 3 s and 6 s the frames finished on the GPU grow by at least 90 % of the browser frames counted. The window's loss is
+# stubbed first (`document.hasFocus` false: run.mjs's focus emulation keeps it true, and index.html swallows a canvas blur while the
+# document holds the focus, M5 Task 10 fix round 1), so the blur reaches winit
 cat > "$tmp/blur.json" <<'JSON'
-[{"at":1.0,"eval":"Module._debug_cmd(2005)"},{"at":2.0,"eval":"document.getElementById('bevy').dispatchEvent(new FocusEvent('blur')), 'blurred'"},{"at":3.0,"eval":"[Module._raf_frames(), Module._frames_done()].join(' ')"},{"at":6.0,"eval":"[Module._raf_frames(), Module._frames_done()].join(' ')"}]
+[{"at":1.0,"eval":"Module._debug_cmd(2005)"},{"at":2.0,"eval":"(document.hasFocus = () => false, document.getElementById('bevy').dispatchEvent(new FocusEvent('blur')), 'blurred')"},{"at":3.0,"eval":"[Module._raf_frames(), Module._frames_done()].join(' ')"},{"at":6.0,"eval":"[Module._raf_frames(), Module._frames_done()].join(' ')"}]
 JSON
 run blur --size 640x360 --fixed-dt 8.333333 --timeout 1200 --script "$tmp/blur.json" --secs 6.2; e=$?
 read -r r3 d3 <<< "$(grep '^\[eval\]' "$tmp/blur.log" | sed -n 3p | tr -dc '0-9 ')"; read -r r6 d6 <<< "$(grep '^\[eval\]' "$tmp/blur.log" | sed -n 4p | tr -dc '0-9 ')"
@@ -250,6 +252,35 @@ echo "  pad 4 A read at ${r4:-?}, pad 0 A read at ${r0:-?}; duel -> lines after 
 [ $e = 0 ] && clean pads && grep -qx '\[eval\] "stubbed"' "$tmp/pads.log" && [ -n "$r4" ] && [ -n "$r0" ] \
   && [ "$(grep -c '^pads: duel -> ' "$tmp/pads.log")" = 1 ] && grep -qx "pads: duel -> MODE at $r0" "$tmp/pads.log"
 row "five pads: index 4 is no pad, pad 0's press acts in the frame that read it" $?
+fi
+
+if want 17; then
+# 17. M5 Task 10 fix round 1: a pointer outside the canvas keeps the keyboard (SDL's emscripten keyboard listens on the window, winit's
+# on the canvas: a tap below a 640x360 viewport moved the focus to the body and J stopped reaching the game; duel-ichigo-portrait). An
+# idle fight (2500), two taps at CSS (350, 400) under the viewport, then J at 3.5 s: P1 moves (`P1 move`), the canvas still holds the
+# focus, and no focus loss (a FOCUS_LOST in a battle opens the pause, and P1 would not move)
+cat > "$tmp/offtap.json" <<'JSON'
+[{"at":1.0,"eval":"Module._debug_cmd(2500)"},{"at":2.5,"touch":"start","x":350,"y":400},{"at":2.55,"touch":"end","x":350,"y":400},{"at":2.8,"touch":"start","x":350,"y":400},{"at":2.85,"touch":"end","x":350,"y":400},{"at":3.5,"key":"KeyJ","down":true},{"at":3.58,"key":"KeyJ","down":false},{"at":4.5,"eval":"document.activeElement.id"}]
+JSON
+RUN_QUERY='?stills&log&lisp' run offtap --size 640x360 --fixed-dt 16.666667 --timeout 600 --script "$tmp/offtap.json" --secs 5; e=$?
+echo "  $(grep -m1 'P1 move' "$tmp/offtap.log" || echo 'no P1 move'); focus: $(grep '^\[eval\] "' "$tmp/offtap.log" | tail -1)"
+[ $e = 0 ] && clean offtap && grep -q '^\[ *[0-9]*\] P1 move ' "$tmp/offtap.log" && grep -qx '\[eval\] "bevy"' "$tmp/offtap.log"
+row "taps outside the viewport keep the keyboard: J moves P1, the canvas keeps the focus" $?
+fi
+
+if want 18; then
+# 18. M5 Task 10 fix round 2: a real window loss still reaches winit (the other half of row 17's guard): in a human fight (2501),
+# `document.hasFocus` stubbed false and a canvas blur: FOCUS_LOST, the battle's pause, so the match tick holds between the two hash lines
+# (2107 at 2.5 s and 5.5 s); index.html's listener passes a blur the document's own focus went with
+cat > "$tmp/realblur.json" <<'JSON'
+[{"at":1.0,"eval":"Module._debug_cmd(2501)"},{"at":2.0,"eval":"(document.hasFocus = () => false, document.getElementById('bevy').dispatchEvent(new FocusEvent('blur')), 'blurred')"},{"at":2.5,"eval":"Module._debug_cmd(2107)"},{"at":5.5,"eval":"Module._debug_cmd(2107)"}]
+JSON
+RUN_QUERY='?stills&log&lisp' run realblur --size 640x360 --fixed-dt 16.666667 --timeout 600 --script "$tmp/realblur.json" --secs 6; e=$?
+ts=$(grep -o '^duel hash t=[0-9]*' "$tmp/realblur.log" | cut -d= -f2 | tr '\n' ' ')
+echo "  hash ticks at 2.5 s / 5.5 s: ${ts:-none}"
+read -r t1 t2 <<< "$ts"
+[ $e = 0 ] && clean realblur && grep -qx '\[eval\] "blurred"' "$tmp/realblur.log" && [ -n "${t1:-}" ] && [ "${t1:-x}" = "${t2:-y}" ]
+row "a real window loss still pauses: a canvas blur with the document's focus gone holds the match tick" $?
 fi
 
 [ $fails = 0 ] && echo "page-smoke: all rows pass ($tmp)" || echo "page-smoke: $fails row(s) failed ($tmp)"
