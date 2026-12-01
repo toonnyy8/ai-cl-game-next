@@ -943,7 +943,8 @@ frame:
 | 2028 Bankai fight | 0.005-0.006 | 0.064-0.074 (0.064-0.073 / 0.090-0.114) | 0.011-0.012 / 0.015-0.017 / 0 / 0 / 0.005-0.006 / 0.033-0.038 | 113, 3,047 |
 | 2005 | 0.003-0.006 | 0.041-0.079 (0.041-0.076 / 0.055-0.120) | 0.009-0.019 / 0.005-0.009 / 0 / 0 / 0.004-0.007 / 0.023-0.043 | 145, 1,833 |
 
-The deck (`after_steps`, `end_frame`) costs 0.0001 ms, `frame_end` under that. The Bankai's draw list costs what the Shikai's and 2005's
+The deck (`after_steps`, `end_frame`) costs 0.0001 ms, and `frame_end` less. These are desktop scenes (one-hand NIL), so the figure
+says nothing about drawing the thumb deck. The Bankai's draw list costs what the Shikai's and 2005's
 do: about 0.07 ms. Its fighters' part is about twice as large (his Bankai body), the HUD the same. What grows is what the frame hands
 the GPU: about 47 % more toon-fx (flame) vertices than the Shikai, 66 % more than 2005. Every frame of all three windows takes the
 flame-layer path (`p[24] < 1` with toon fx), 2005 included.
@@ -966,10 +967,15 @@ against "none" is the cost of that group:
 
 (fx = the toon / alpha / additive fx batches in every pass; flame = the flame layer's passes B and C whole, so it overlaps fx.)
 
-- **The game's own code is under 1 % of the frame.** On the page `Game::frame` (both CPUs, the sim and the draw list) costs 0.25-0.30 ms,
-  the copy 0.07-0.13 ms and the encoding 0.05-0.12 ms: about 0.5 ms of a 60-72 ms frame. With every pass skipped the frame falls to
-  17.1-17.7 ms, which is the 60 Hz refresh (16.7 ms) plus Bevy and the composite. No game-code cost reaches Step 4's 5 % bar, so nothing
-  is fixed (M5-R8).
+- **The game code that was timed is under 1 % of the measured frame.** On the page:
+  - `Game::frame` (both CPUs, the sim and the draw list) costs 0.25-0.30 ms;
+  - the copy costs 0.07-0.13 ms;
+  - the encoding costs 0.05-0.12 ms.
+
+  That is about 0.5 ms of a 59-72 ms SwiftShader frame, and about 3 % of a 16.7 ms (60 Hz) frame on this desktop's wasm. A slower phone
+  CPU scales it up. Not timed: the audio mixer's callback, and Bevy's extract and prepare beyond the copy. With every pass skipped the
+  frame falls to 17.1-17.7 ms: the refresh plus Bevy and the composite. No timed game-code cost reaches Step 4's 5 % of the measured
+  frame, so nothing is fixed (M5-R8); the phone is the playtest's to judge.
 - **The rest is SwiftShader rasterising the frozen look's passes.** The opaque records cost 17-28 ms, the fx 6-15 ms, and the flame
   layer (one extra MSAA pass plus a full-screen composite) 8-15 ms. The bloom costs 1-7 ms; sky, transparent and UI / HUD sit inside
   the window-to-window spread (±5 ms).
@@ -1006,6 +1012,11 @@ counts rule it out. The 2-4 % stays unexplained and unprofiled, and the 3× gate
 
 ### 8.4 The respawn's allocations (the lead's carry from §6)
 
+- **Rollouts after a respawn: fixed**, 3 allocations → 0.
+- **The respawn call itself: not fixed**, 37 (RESET POSITION) / 40 (RESTART) allocations, 34 of them `Vpad::duel` (below).
+- For the lead to rule on: does the frame that runs RESET POSITION fall under the per-rendered-frame 0 B rule? The fix would live in the
+  shared `flow.rs` `spawn_pair`, which START-MATCH runs in every replay, so it is not made in this lane.
+
 `mcts::rollout_start` kept the last stand-in brain only while the snapshot still held the scratch's own fighter handles. After a new
 pair (RESET POSITION, RESTART, START-MATCH) the handles are new, so the next rollout boxed a new `Brain` and grew its reserves: 3
 allocations. Now the brain to keep is chosen by slot, the same pairing `Store::clone_from` uses (`snap.ents.at(f.slot())`), so a
@@ -1036,5 +1047,25 @@ Run on this lane's final tree, the release dist `dist/rs-t8` from `tools/port/bu
 | `--live` / `--live --snap` / `--wasm --live` | 99 / 99 / 99 OK |
 | `duel-tools cvc --check` cvc-tag / -h / -y | 88 / 193 / 224 lines equal |
 | `duel-tools draw --check`, all 135 scenes | 132 exact; battle-2001, battle-2025, cine-ic-kessa-getsuga within the tolerance (fxa 1.9e-7, 1.6e-7, 2.1e-7); `allocs 0` and `draw_frame allocs 0` in all 135 |
-| `page-smoke.sh dist/rs-t8` | 14 of 16. Row 1 (wall 8 s) PASS. Rows 2 and 12 FAIL on their `grep -qx 'debug 2005'`: the page prints `debug cmd 2005` since a279626e (§4.7, the sim's `Msg::DebugCmd`), and page-smoke.sh still expects the old line. Both rows' other checks hold (row 2: 1,006 frames done, the game counter +891; row 12: one frame at the first ready update, 172 → 352 frames done). Not this lane's: the script needs `debug cmd 2005` |
+| `page-smoke.sh dist/rs-t8` | 14 of 16. Row 1 (wall 8 s) PASS. Rows 2 and 12 FAIL on their `grep -qx 'debug 2005'`: the page prints `debug cmd 2005` since a279626e (§4.7, the sim's `Msg::DebugCmd`), and page-smoke.sh still expects the old line. Their other checks, verified in the row logs: no `DeviceLost` / `Caught rendering error` / `engine fatal:`, no `duel: stopped`, row 2's `[eval] "stubbed"`, 1,006 frames done (≥ 900) and the game counter +891 (≥ 800); row 12's `duel -> TITLE`, one frame at the first ready update, 172 → 352 frames done (≥ +150). run.mjs's exit code is not logged. Not this lane's: the script needs `debug cmd 2005` |
 | `page-log-check.sh dist/rs-t8` | rows 1-18 PASS |
+
+### 8.6 Edits outside the lane (M5-R10)
+
+Each edit is the smallest the measurement needed. Every one but the carry is behind a feature that is off by default.
+
+- `duel-sim/src/cpu/mcts.rs` `rollout_start`: the lead's carry (§8.4).
+- duel-look:
+  - `src/lib.rs`: the `mark!` macro and `pub mod timing` behind `frame-timing`.
+  - `src/draw/mod.rs`: `timing::start` and eight `mark!` lines.
+  - `Cargo.toml`: the feature.
+  - **Merge note:** `mark!(2)` and `mark!(3)` sit right after `draw_scene`'s `sc.unported.get_or_insert(u)` lines, which Task 9 deletes.
+    Expect a conflict there: keep the marks, drop the guards.
+- duel-tools: `src/draw.rs` (the `Clock` laps and `Windows` around the loop's calls), `src/main.rs` (`mod frame_time`), `Cargo.toml`.
+- duel-app, Task 7's lane:
+  - `src/main.rs`: `Game::frame`'s timer and the tick.
+  - `src/page.rs`: the `probe:` line before `perf:`.
+  - `src/render/mod.rs`: `pass` bits and `off`.
+  - `src/render/frame.rs`: an `off()` guard per pass group, and the encode timer.
+  - `src/render/copy.rs`: the copy timer.
+  - `Cargo.toml`: the feature.
