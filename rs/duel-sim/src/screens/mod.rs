@@ -128,6 +128,8 @@ pub enum Msg {
     Page { coarse: bool, left: bool, ix: [u8; crate::state::SETTINGS_N] },
     /// FQ-RESET-ALL's `duel fq reset`.
     FqReset,
+    /// fq-online.lisp FQ-TABLE's `duel fq load ME VS page|fresh matches M checksum C` (a cell made: from the page or fresh).
+    FqLoad { me: i64, vs: i64, page: bool, matches: i64, checksum: i64 },
     /// PRACTICE's lines (practice.rs, M5 Task 2).
     Practice(crate::practice::PMsg),
     /// masher.lisp MASHER-APPLY!'s `duel masher P1|P2` (the side, M5 Task 3).
@@ -177,6 +179,9 @@ impl fmt::Display for Msg {
             Msg::BindReset => f.write_str("duel bind reset"),
             Msg::Manual => f.write_str("duel manual"),
             Msg::FqReset => f.write_str("duel fq reset"),
+            Msg::FqLoad { me, vs, page, matches, checksum } => {
+                write!(f, "duel fq load {me} {vs} {} matches {matches} checksum {checksum}", if page { "page" } else { "fresh" })
+            }
             Msg::Page { coarse, left, ix } => {
                 write!(f, "duel page: coarse {} hand {} settings (", if coarse { "T" } else { "NIL" }, if left { "LEFT" } else { "RIGHT" })?;
                 for (k, v) in ix.iter().enumerate() {

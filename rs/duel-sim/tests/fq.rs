@@ -279,3 +279,15 @@ fn fq_pool_reuses_the_structure_across_resets() {
     }
     assert_eq!(s.fq_pool.len(), 1);
 }
+
+/// M5 Task 10 (the sweep's duel-flow): FQ-TABLE's LOG-MSG line when it makes a cell, `duel fq load ME VS page|fresh matches M checksum
+/// C`, as the key prints it (the vs-learn trace: `duel fq load 3 1 fresh matches 0 checksum 179296`, t0-ki-ichigo); none for a cell in memory.
+#[test]
+fn fq_load_line() {
+    let m = Match::new(data());
+    let mut s = Search::new();
+    let lib = strat_by_id(data(), "t0-ki-ichigo").unwrap();
+    let (i, line) = fq_table_load(&mut s, 3, 1, lib, m.knobs.fq_unit);
+    assert_eq!((i, line.map(|l| l.to_string())), (0, Some("duel fq load 3 1 fresh matches 0 checksum 179296".to_string())));
+    assert!(fq_table_load(&mut s, 3, 1, lib, m.knobs.fq_unit).1.is_none());
+}
