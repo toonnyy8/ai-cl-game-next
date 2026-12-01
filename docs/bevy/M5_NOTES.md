@@ -321,3 +321,20 @@ The scenes could be added to draw-scenes.json by Task 1's lane if the lead wants
 - The page prints a look probe's `Scene.lines` before the frame's `m.log` (duel-app `main.rs`), so a sim line of an earlier command in the
   same frame prints after a probe's line: one route-level DIVERGENCES §2 row (fix round 1). 74906 / 74907's lines are constants and moved
   into the sim's log, which gives the Lisp's order; the probes formatted from look state (87448 / 87449, Hisagi's 83901 / 83902) keep it.
+
+### 5.6 Fix round 1 (the review's Important 1-2, Minors 3, 4, 5, 7, 8) and its gates (on 003f7616)
+
+2365's `:rung` is an EMIT (`Event::Rung`, the `:rung` arm in `fx/feedback.rs`); 74906 / 74907's constant lines are the sim's `m.log`
+lines; 2515 runs its first WEBHUD-SYNC; the probe arms are explicit (`unreachable!` past them); `no_draw_3_skips_cine_draw_headless`
+(duel-sim: KEN-KR-KIKON-CINE's DURING blow-away skipped under 2123 in `frame_headless`, back after a second 2123) and a 2122 check in
+`overlays_draw`; DIVERGENCES §2: the 2365 / 2515 rows gone, one route-level row (`Scene.lines` before `m.log`), the consing row's
+leftovers completed.
+
+| gate | result |
+|---|---|
+| `cargo test --release --workspace --no-fail-fast` | 506 passed, 1 failed, 3 ignored: the failure is duel-look `meshes_match_key`, which pins 134 scenes while the shared ORACLE now holds 135 (another lane's `practice-pause-phone`, added 09:37); nothing of this branch |
+| clippy debug / `--release` / wasm32 x4 | 0 / 0 / 0 |
+| replay plain / `--snap` / `--wasm` | 79 / 79 / 79 OK |
+| `--live` / `--live --snap` / `--wasm --live` | 87 / 87 / 87 OK |
+| cvc | 88 / 193 / 224 lines equal |
+| `draw --check --exact`, all 135 | 130 exact; the 3 known KESSA C scenes within the tolerance; practice-pause and the new practice-pause-phone (Task 6's PRACTICE pause rows, not on this branch) |
