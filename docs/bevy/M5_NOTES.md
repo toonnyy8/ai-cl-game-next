@@ -280,3 +280,20 @@ and the next rollout boxes a new `Brain` (22,528 B + 6,504 B) and grows its `Vec
 flags (`pages/INDEX.json`), both pages, the combat / hash lines as row 1 and the LOG-MSG lines with PRACTICE's own (`duel practice`,
 `duel setting`, `duel camera`: the `MSGRE` added to `pair`); minimum counts from the key's logs (38 / 21 LOG-MSG lines, 24 / 14 of them
 `duel practice`, 43 / 52 combat, 7 / 2 hash; below the cut 6 / 1 hash lines: the last tick's line falls at it).
+
+**Gates** (this lane's tree, f6f8f291; the page dist `dist/rs-t6` built from 47489b79, whose code f6f8f291 does not change):
+
+| gate | result |
+|---|---|
+| `replay-gate.sh` plain / `--snap` / `--wasm` | 79 / 79 / 79 OK |
+| `--live` / `--live --snap` / `--wasm --live` | 87 / 87 / 87 OK |
+| `duel-tools cvc --check` cvc-tag / -h / -y | 88 / 193 / 224 lines equal |
+| `ORACLE=… cargo test --release --workspace` | 505 passed, 0 failed, 3 ignored (503 + 3 new − `practice_is_refused`) |
+| `duel-tools draw --check --exact`, all 134 | 131 exact (practice-pause now exact: 15 rows); battle-2001, battle-2025, cine-ic-kessa-getsuga within the tolerance (as before) |
+| `cargo clippy --workspace --all-targets`, `--release`, duel-sim / -data / -look / -app on wasm32 | 0 warnings each |
+| `script-sweep.py --only` duel-practice, -fs, -fs-phone, duel-sp-cues, duel-sp-break (Task 1's tool, run from its tree) | combat, hash and msg streams equal on all five; each FAILs on the debug stream alone (the page prints `debug N` for `debug cmd N`, §4.7's carry, duel-app page.rs: Task 7's lane). With the page's `debug N` lines mapped to `debug cmd N`, `--logs` on the same consoles: 5 PASS |
+| `stills.py --twice` | 132 stills in 14 scenarios, byte-identical twice; min SSIM 0.9976 |
+| `page-smoke.sh dist/rs-t6` | 14 of 15: row 1 (wall clock) at load ~190, as in every lane |
+| `page-log-check.sh dist/rs-t6` | rows 1-18 PASS in one run (17: 43 combat, 6 hash, 38 LOG-MSG lines equal; 18: 52 combat, 1 hash, 21 LOG-MSG lines equal) |
+
+duel-practice-cancel and duel-hisagi-j1-cancel (PRACTICE scripts too) have no key in `pages/INDEX.json` yet: not swept.
