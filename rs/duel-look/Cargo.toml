@@ -4,6 +4,10 @@ version = "0.0.0"
 edition = "2024"
 publish = false
 
+[features]
+# dev-only: draw_frame timed by parts (src/timing.rs; duel-tools draw's DRAW_TIME), never shipped
+frame-timing = []
+
 [dependencies]
 duel-sim = { path = "../duel-sim" }
 duel-data = { path = "../duel-data" }

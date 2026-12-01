@@ -127,7 +127,13 @@ fn drive(
     g.kb.deck.keys.now_ms = now;
     for i in 1..=n {
         let rdt = g.rdt_of(now, i, n);
+        #[cfg(feature = "pass-probe")]
+        let t0 = now_ms();
         let ok = g.frame(&mut out.0, rdt);
+        #[cfg(feature = "pass-probe")]
+        render::probe::game(now_ms() - t0);
+        #[cfg(feature = "pass-probe")]
+        render::probe::set_tick(g.m.match_tick);
         duel_app::bridge::with_mixer(|mx| g.play_sounds(mx));
         for msg in g.sc.msgs.iter() {
             say(&msg.to_string());

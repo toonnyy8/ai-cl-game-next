@@ -4,7 +4,8 @@
 use super::copy::Mirror;
 use super::gpu::Gpu;
 use super::pipes::*;
-use super::{ready, DREW, SCENE_MSAA};
+use super::pass::*;
+use super::{off, ready, DREW, SCENE_MSAA};
 use bevy::prelude::*;
 use bevy::render::render_resource::*;
 use bevy::render::renderer::{RenderContext, RenderQueue, ViewQuery};
@@ -93,6 +94,8 @@ fn fs_pass(enc: &mut CommandEncoder, dst: &TextureView, pipe: &RenderPipeline, g
 /// port: render.c r_frame (the copy pass is `extract_frame`'s). The swapchain is written through a view in its own (non-sRGB)
 /// format, as SDL's swapchain (the shaders encode sRGB themselves; Bevy's sRGB view would encode a second time).
 pub(super) fn duel_frame(view: ViewQuery<&ViewTarget>, gpu: Option<Res<Gpu>>, mir: Res<Mirror>, cache: Res<PipelineCache>, queue: Res<RenderQueue>, windows: Query<&ExtractedWindow>, mut ctx: RenderContext) {
+    #[cfg(feature = "pass-probe")]
+    let probe_t0 = crate::page::now_ms();
     let Some(win) = windows.iter().next() else { return };
     let (Some(st), Some(fmt)) = (win.swap_chain_texture.as_ref(), win.swap_chain_texture_format) else { return };
     // the swapchain in its own format (Chrome: bgra8unorm or rgba8unorm); a surface that is sRGB itself (native) is written as it is
@@ -141,15 +144,16 @@ pub(super) fn duel_frame(view: ViewQuery<&ViewTarget>, gpu: Option<Res<Gpu>>, mi
             multiview_mask: None,
         });
         scene_groups(&mut rp, g);
-        if p[22] == 0.0 {
+        if p[22] == 0.0 && !off(SKY) {
             rp.set_pipeline(pipes[if p[10] != 0.0 { RP_SKY_TOON } else { RP_SKY }].unwrap());
             rp.draw(0..3, 0..1); // (transparent: the clear (0,0,0,0) stays)
         }
-        let (d0, t0) = draw_queue(&mut rp, g, &pipes, &mir.dq, false);
-        let (d1, t1) = draw_queue(&mut rp, g, &pipes, &mir.dq, true);
+        let (d0, t0) = if off(OPAQUE) { (0, 0) } else { draw_queue(&mut rp, g, &pipes, &mir.dq, false) };
+        let (d1, t1) = if off(TRANSPARENT) { (0, 0) } else { draw_queue(&mut rp, g, &pipes, &mir.dq, true) };
         super::DRAWS.store(d0 + d1, std::sync::atomic::Ordering::Relaxed);
         super::TRIS.store(t0 + t1, std::sync::atomic::Ordering::Relaxed);
-        if !layer {
+        if off(FX) {
+        } else if !layer {
             draw_batch(&mut rp, &pipes, RP_FXT, &g.fx[2], nft);
             if mir.fu159 > 0.0 {
                 draw_batch(&mut rp, &pipes, RP_FXT_F, &g.fx[2], nft); // the soft flame's fringe: FU[159] = feather px
@@ -160,7 +164,7 @@ pub(super) fn duel_frame(view: ViewQuery<&ViewTarget>, gpu: Option<Res<Gpu>>, mi
             draw_batch(&mut rp, &pipes, RP_FXT_N, &g.fx[2], nft); // every toon fx but the flames
         }
     }
-    if layer {
+    if layer && !off(FLAME) {
         {
             // pass B: the flame layer, cleared to 0, sharing the scene's depth
             let (lv, lr): (&WgpuTextureView, Option<&WgpuTextureView>) = if ms { (t.flame_msaa.as_ref().unwrap(), Some(&t.flame)) } else { (&t.flame, None) };
@@ -173,8 +177,10 @@ pub(super) fn duel_frame(view: ViewQuery<&ViewTarget>, gpu: Option<Res<Gpu>>, mi
                 multiview_mask: None,
             });
             scene_groups(&mut rp, g);
-            draw_batch(&mut rp, &pipes, RP_FXT_L, &g.fx[2], nft);
-            if mir.fu159 > 0.0 {
+            if !off(FX) {
+                draw_batch(&mut rp, &pipes, RP_FXT_L, &g.fx[2], nft);
+            }
+            if mir.fu159 > 0.0 && !off(FX) {
                 draw_batch(&mut rp, &pipes, RP_FXT_FL, &g.fx[2], nft);
             }
         }
@@ -195,14 +201,17 @@ pub(super) fn duel_frame(view: ViewQuery<&ViewTarget>, gpu: Option<Res<Gpu>>, mi
         rp.set_bind_group(3, &*g.g_u_fl, &[]);
         rp.draw(0..3, 0..1);
         scene_groups(&mut rp, g); // (the Frame back for the fx below)
-        draw_batch(&mut rp, &pipes, RP_FXA, &g.fx[0], nfa);
-        draw_batch(&mut rp, &pipes, RP_FXB, &g.fx[1], nfb);
+        if !off(FX) {
+            draw_batch(&mut rp, &pipes, RP_FXA, &g.fx[0], nfa);
+            draw_batch(&mut rp, &pipes, RP_FXB, &g.fx[1], nfb);
+        }
     }
 
     // bloom: bright pass at 1/2, separable blur at 1/2 and 1/4
     let bloom = p[0] != 0.0;
+    let bloom_on = bloom && !off(BLOOM);
     let (hw, hh, qw, qh) = ((t.w / 2).max(1) as f32, (t.h / 2).max(1) as f32, (t.w / 4).max(1) as f32, (t.h / 4).max(1) as f32);
-    if bloom {
+    if bloom_on {
         let wq = |b: &Buffer, u: [f32; 4]| queue.write_buffer(b, 0, bytemuck::cast_slice(&u));
         if layer {
             wq(&g.u_bright, [p[1], p[23], p[24], 0.0]);
@@ -248,7 +257,7 @@ pub(super) fn duel_frame(view: ViewQuery<&ViewTarget>, gpu: Option<Res<Gpu>>, mi
         occlusion_query_set: None,
         multiview_mask: None,
     });
-    if nhk > 0 {
+    if nhk > 0 && !off(UI_HUD) {
         g.hud.draw(&mut rp, pipes[RP_HUD].unwrap(), &g.g_empty, &g.g_u_s, true, nhk);
     }
     rp.set_pipeline(pipes[pipe].unwrap());
@@ -257,7 +266,7 @@ pub(super) fn duel_frame(view: ViewQuery<&ViewTarget>, gpu: Option<Res<Gpu>>, mi
     rp.set_bind_group(2, &*t.g_comp, &[]);
     rp.set_bind_group(3, &*g.g_u_comp, &[]);
     rp.draw(0..3, 0..1);
-    if nui > 0 {
+    if nui > 0 && !off(UI_HUD) {
         rp.set_pipeline(pipes[RP_UI].unwrap());
         rp.set_bind_group(1, &*g.g_u_s, &[]);
         rp.set_bind_group(2, &*g.g_font, &[]);
@@ -265,11 +274,13 @@ pub(super) fn duel_frame(view: ViewQuery<&ViewTarget>, gpu: Option<Res<Gpu>>, mi
         rp.set_vertex_buffer(0, (*g.ui).slice(..));
         rp.draw(0..nui, 0..1);
     }
-    if nhb > 0 {
+    if nhb > 0 && !off(UI_HUD) {
         g.hud.draw(&mut rp, pipes[RP_HUD].unwrap(), &g.g_empty, &g.g_u_s, false, nhb);
     }
     drop(rp);
     DREW.store(true, Relaxed);
+    #[cfg(feature = "pass-probe")]
+    super::probe::encode(crate::page::now_ms() - probe_t0);
 }
 
 #[cfg(test)]

@@ -18,6 +18,8 @@ mod gpu;
 mod hud;
 pub mod meshes;
 pub mod pipes;
+#[cfg(feature = "pass-probe")]
+pub mod probe;
 pub mod ui;
 
 use bevy::ecs::schedule::ScheduleLabel;
@@ -53,6 +55,33 @@ pub struct FrameRes(pub FrameOut);
 /// The meshes to upload (main world; the render world takes the Arc once).
 #[derive(Resource, Clone)]
 pub struct MeshSrc(pub Arc<Meshes>);
+
+/// The pass groups the dev probe switches off (`off`; render/probe.rs).
+pub mod pass {
+    pub const SKY: u32 = 1;
+    pub const OPAQUE: u32 = 2;
+    pub const TRANSPARENT: u32 = 4;
+    /// The fx batches (toon fx, alpha, additive) in the scene pass and pass C.
+    pub const FX: u32 = 8;
+    /// The flame layer's passes B and C (when the frame takes the layer path).
+    pub const FLAME: u32 = 16;
+    /// The bright pass and the four blurs.
+    pub const BLOOM: u32 = 32;
+    /// The UI batch and the paint stream (front and back) in the composite.
+    pub const UI_HUD: u32 = 64;
+    pub const ALL: u32 = 127;
+}
+
+/// Is pass group BIT switched off (the dev probe, feature `pass-probe`)? Never without the feature.
+#[cfg(feature = "pass-probe")]
+fn off(bit: u32) -> bool {
+    probe::off(bit)
+}
+#[cfg(not(feature = "pass-probe"))]
+#[inline(always)]
+fn off(_: u32) -> bool {
+    false
+}
 
 static READY: AtomicBool = AtomicBool::new(false);
 static DREW: AtomicBool = AtomicBool::new(false);

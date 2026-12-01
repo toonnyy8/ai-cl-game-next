@@ -41,6 +41,8 @@ impl Default for Mirror {
 /// grows: the mirror's records are reserved for R_MAX_DRAWS and the streams' fills never pass their buffers (STREAM-ROOM-P).
 pub(super) fn extract_frame(src: Extract<Res<FrameRes>>, meshes: Extract<Option<Res<MeshSrc>>>, gpu: Option<ResMut<Gpu>>, queue: Res<RenderQueue>, mut mir: ResMut<Mirror>) {
     let Some(mut gpu) = gpu else { return };
+    #[cfg(feature = "pass-probe")]
+    let t0 = crate::page::now_ms();
     if let Some(m) = meshes.as_ref() {
         gpu.meshes.set_source(m.0.clone());
     }
@@ -59,6 +61,8 @@ pub(super) fn extract_frame(src: Extract<Res<FrameRes>>, meshes: Extract<Option<
     w(&gpu.ui, &f.ui[..mir.nui as usize * 8]);
     w(&gpu.hud.hb, &f.hb[..mir.nhb as usize * HUD_STRIDE]);
     w(&gpu.hud.hk, &f.hk[..mir.nhk as usize * HUD_STRIDE]);
+    #[cfg(feature = "pass-probe")]
+    super::probe::copy(crate::page::now_ms() - t0);
 }
 
 /// The CPU half of the copy (no allocation once `Mirror` is made: tests/alloc.rs).

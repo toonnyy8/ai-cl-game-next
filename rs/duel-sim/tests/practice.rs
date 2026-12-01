@@ -491,7 +491,8 @@ fn respawn_rollouts_allocate_nothing() {
     };
     let warm = run(&mut m, &mut s);
     assert!(warm.1 > 0, "the DUMMY CPU searched");
-    let respawns: [(&str, fn(&mut Match, &mut Search)); 2] =
+    type Respawn = fn(&mut Match, &mut Search);
+    let respawns: [(&str, Respawn); 2] =
         [("RESET POSITION", |m, _| practice::reset(m)), ("RESTART", |m, s| flow::start_match(m, s))];
     for (name, respawn) in respawns {
         let (p1, a0) = (m.p1, alloc::count());

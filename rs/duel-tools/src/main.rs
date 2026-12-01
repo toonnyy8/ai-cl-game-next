@@ -17,6 +17,7 @@
 mod cvc;
 mod draw;
 mod draw_dev;
+mod frame_time;
 mod replay;
 #[allow(dead_code)]
 mod trace;

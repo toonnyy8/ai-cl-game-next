@@ -921,3 +921,120 @@ dist/rs-m5-t7 release` (index.wasm 40,371,334 B, index.gzip.wasm 10,756,856 B), 
 | `stills.py --rust dist/rs-m5-t7 --twice --jobs 4` | byte-identical twice, none under 0.98 | 132 stills in 14 scenarios, every Rust still byte-identical over the two renders; none under 0.98, minimum SSIM 0.9976 (cvc-hk w0-0, as at M4b) |
 | `tests/mobile-probe.py` | PASS at DPR 1 and 3 | DPR 1 ALL PASS (scratch copy, see §7.4); DPR 3 23 FAIL, the surface's size under headless emulation (§7.4) |
 
+
+## 8. Performance, measured first (Task 8, M5-R8)
+
+Measured on a machine shared with other lanes. Every timing below gives its load (`/proc/loadavg`, 1 min). Native and wasm32 runs are
+pinned (`taskset`). The page runs are wall clock, headless SwiftShader 1280x720, with each state interleaved through the run. No figure
+comes from a single run.
+
+### 8.1 The Bankai split (Step 1)
+
+**Native, the game's own frame** (`duel-tools draw` with `DRAW_TIME`, built `--features frame-timing`; the feature turns on duel-look's
+`mark!` timers in `draw_frame`, `src/timing.rs`, and is off in every gate and shipped build). It times the loop's calls over key frame
+windows, the key comparison excluded. battle-2028 (YK seed 28): the Shikai fight 300-3812, YAMA-BANKAI-CINE 4557-4695, the Bankai fight
+4726-7430; battle-2005 300-7124. Two sessions of three rounds each, 2028 and 2005 alternating, load 23-33 (no quiet window came), ms per
+frame:
+
+| window | sim (`flow::frame`) | `draw_frame` mean (median / p95) | of it: stage / fighters / hazards / cine / fx / HUD | records, toon-fx vertices |
+|---|---|---|---|---|
+| 2028 Shikai | 0.003-0.006 | 0.049-0.077 (0.046-0.073 / 0.075-0.127) | 0.009-0.014 / 0.007-0.010 / 0.002-0.003 / 0 / 0.004-0.007 / 0.026-0.042 | 120, 2,072 |
+| 2028 Bankai cinematic | 0.003-0.007 | 0.065-0.108 | 0.002-0.003 / 0.016-0.028 / 0.012-0.018 / 0.002-0.004 / 0.007-0.012 / 0.025-0.040 | 78, 3,717 |
+| 2028 Bankai fight | 0.005-0.006 | 0.064-0.074 (0.064-0.073 / 0.090-0.114) | 0.011-0.012 / 0.015-0.017 / 0 / 0 / 0.005-0.006 / 0.033-0.038 | 113, 3,047 |
+| 2005 | 0.003-0.006 | 0.041-0.079 (0.041-0.076 / 0.055-0.120) | 0.009-0.019 / 0.005-0.009 / 0 / 0 / 0.004-0.007 / 0.023-0.043 | 145, 1,833 |
+
+The deck (`after_steps`, `end_frame`) costs 0.0001 ms, `frame_end` under that. The Bankai's draw list costs what the Shikai's and 2005's
+do: about 0.07 ms. Its fighters' part is about twice as large (his Bankai body), the HUD the same. What grows is what the frame hands
+the GPU: about 47 % more toon-fx (flame) vertices than the Shikai, 66 % more than 2005. Every frame of all three windows takes the
+flame-layer path (`p[24] < 1` with toon fx), 2005 included.
+
+**Page** (`dist/rs-t8-probe`: build-web.sh's release steps with `--features pass-probe`, a scratch copy of the script; the feature is
+not in `dist/rs-t8`). `render/probe.rs`, behind the feature: at every 2 s `perf:` window the page switches to the next pass state.
+The states are none, sky, opaque, transparent, fx, flame, bloom, ui-hud, all; `off(bit)` in `frame.rs` skips that group's draws. Before
+each `perf:` line the page prints `probe: tick T off STATE game G ms copy C ms encode E ms`, where G is `Game::frame`'s wasm time (the
+sim and the draw list), C is the copy pass (the CPU half and the queue writes), and E is `duel_frame`'s encoding. Without the feature,
+`off` is an `#[inline(always)]` false and the timers do not exist. `strings dist/rs-t8/index.wasm | grep -c 'probe: tick'` gives 0.
+Two runs, each a 190 s 2028 (debug 2028 at 1 s) and a 70 s 2005: run 1 at load 3.3 → 16, run 2 at 11.6 → 17. Render scale stayed 1.00,
+pixel-lights 8, throughout. Each state's figure is the median of its windows (3-6 per state and segment, from 4-6 cycles). The change
+against "none" is the cost of that group:
+
+| segment | none (all on) | sky | opaque | transparent | fx | flame layer | bloom | UI + HUD | all off (composite, Bevy, vsync) | game / copy / encode (wasm) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 2028 Shikai, run 1 / 2 | 61.1 / 63.4 | +0.3 / −0.2 | −21.7 / −21.5 | −1.3 / −1.7 | −9.1 / −6.8 | −7.5 / −10.3 | −6.6 / −6.9 | +4.8 / +2.1 | 17.1 / 17.4 | 0.28 / 0.09 / 0.11 |
+| 2028 Bankai, run 1 / 2 | 65.3 / 72.0 | +2.5 / −1.5 | −16.5 / −27.5 | −2.8 / +4.9 | −10.6 / −14.8 | −11.8 / −15.1 | −0.9 / −1.5 | +5.1 / −2.0 | 17.6 / 17.7 | 0.29 / 0.10 / 0.10 |
+| 2005, run 1 / 2 | 59.3 / 61.2 | −3.3 / −0.7 | −18.6 / −19.9 | +1.8 / +3.9 | −7.5 / −5.7 | −8.0 / −7.9 | −2.4 / −5.1 | −2.6 / +0.8 | 17.3 / 17.3 | 0.27 / 0.10 / 0.10 |
+
+(fx = the toon / alpha / additive fx batches in every pass; flame = the flame layer's passes B and C whole, so it overlaps fx.)
+
+- **The game's own code is under 1 % of the frame.** On the page `Game::frame` (both CPUs, the sim and the draw list) costs 0.25-0.30 ms,
+  the copy 0.07-0.13 ms and the encoding 0.05-0.12 ms: about 0.5 ms of a 60-72 ms frame. With every pass skipped the frame falls to
+  17.1-17.7 ms, which is the 60 Hz refresh (16.7 ms) plus Bevy and the composite. No game-code cost reaches Step 4's 5 % bar, so nothing
+  is fixed (M5-R8).
+- **The rest is SwiftShader rasterising the frozen look's passes.** The opaque records cost 17-28 ms, the fx 6-15 ms, and the flame
+  layer (one extra MSAA pass plus a full-screen composite) 8-15 ms. The bloom costs 1-7 ms; sky, transparent and UI / HUD sit inside
+  the window-to-window spread (±5 ms).
+- **The Bankai's extra 4-9 ms** (65-72 against 61-63 for the Shikai, 59-61 for 2005) is the fx and the flame layer. Their groups cost
+  about 4 ms more in the Bankai than in the Shikai (−10.6 / −14.8 and −11.8 / −15.1 against −9.1 / −6.8 and −7.5 / −10.3), matching its
+  47 % more flame vertices. That is the look's own fill on a CPU rasteriser. It is render.c's pass structure (r_frame's layer path) and
+  the frozen fx, so it is not changed (no look changes). A phone's GPU fills these passes in hardware; the user's phone check judges.
+- portrait-2028 (390x844) stops at frame 1800, before the awakening, so the key has no Bankai phone scene to time natively.
+
+### 8.2 wasm32 against native, one experiment (Step 2)
+
+`perf` is not available: `kernel.perf_event_paranoid` is 4 and there is no valgrind. Instead, call counts came from a coverage build
+(`-C instrument-coverage`, its own target dir, `replay --live cvc-kk-s1`, `llvm-cov export`'s function counts). In KK only Kenpachi's
+table makes indirect hook calls: over the match (18,133 steps, rollouts included) `dmg_mult` 414, `hit` 204, `bk_tick` 196, `armor` 153,
+`lv` 101, `link_ok` 70, `as_pick` 51. That is about 1,200 `call_indirect`s, under 0.07 a step. At a few ns each this is about 0.02 % of
+the match, far below the 2-4 %. MoveCall / SegCall hooks add under 100 more.
+
+The experiment: the hottest hook, `dmg_mult`, called directly for Kenpachi in `combat.rs`, not through `hooks_of`. Before / after
+wasm32-wasip1 and native binaries ran alternately, pinned to one core, six rounds of `--live --bench` (each the median of 11 runs),
+load 3.3-3.6:
+
+| trace | wasm32 before → after (each side's spread) | native before → after (spread) |
+|---|---|---|
+| cvc-kk-s1 | 527,958 → 522,327 (−1.1 %; 5.0 % / 4.5 %) | 844,841 → 848,327 (+0.4 %; 3.7 % / 2.6 %) |
+| cvc-ki-s1 | 469,169 → 465,025 (−0.9 %; 4.2 % / 2.9 %) | 750,402 → 740,904 (−1.3 %; 4.8 % / 4.0 %) |
+
+No win beyond the spread, so the change was dropped (never committed). The hook-call hypothesis (M4A_NOTES §12.1) does not hold: the
+counts rule it out. The 2-4 % stays unexplained and unprofiled, and the 3× gate is native's and holds.
+
+### 8.3 `musl_powf` (Step 3)
+
+`#[inline(always)]` (a2653f8e). It is bit-exact by construction: Rust never contracts or fast-maths a float expression. The replay,
+`--live`, `--wasm` and cvc gates below ran after it.
+
+### 8.4 The respawn's allocations (the lead's carry from §6)
+
+`mcts::rollout_start` kept the last stand-in brain only while the snapshot still held the scratch's own fighter handles. After a new
+pair (RESET POSITION, RESTART, START-MATCH) the handles are new, so the next rollout boxed a new `Brain` and grew its reserves: 3
+allocations. Now the brain to keep is chosen by slot, the same pairing `Store::clone_from` uses (`snap.ents.at(f.slot())`), so a
+respawn's new handles in the same slots keep it (2b6f8b96). Which brain is kept changes, not what a rollout plays: a kept brain is
+`Brain::reset`, as before. A slot whose new fighter has a brain still keeps the box `clone_from` reuses.
+
+- Test: duel-sim `tests/practice.rs` `respawn_rollouts_allocate_nothing`. The DUMMY CPU searches against a human P1, then RESET POSITION
+  (`practice::reset`) and RESTART (`flow::start_match`), each followed by 3000 steps.
+  - Base: 3 allocations after the RESET POSITION.
+  - Now: 0 after each (50 and 30 rollouts).
+- **The respawn call itself still allocates**, outside every battle step (a pause row's action):
+  - RESET POSITION 37, RESTART 40.
+  - 34 of RESET POSITION's 37 are the two `Vpad::duel` built in `spawn_fighter` (17 each); the rest are the CPU seat's new `Brain` and
+    its `jstarts` reserve.
+  - Making the call itself 0 B would mean reusing the old pilots' vpads and brains through `spawn_pair`. That is not done here: it is
+    for the lead to rule on.
+
+### 8.5 Gates
+
+Run on this lane's final tree, the release dist `dist/rs-t8` from `tools/port/build-web.sh duel-app dist/rs-t8 release` (index.wasm
+40,531,491 B, index.gzip.wasm 10,816,888 B, no probe string), load 6-44.
+
+| gate | result |
+|---|---|
+| `ORACLE=… cargo test --workspace --release --no-fail-fast` | 525 passed, 0 failed, 4 ignored (524 + `respawn_rollouts_allocate_nothing`; the 4th ignored is ecs.rs's doc example). `tests/practice.rs` was rerun after the clippy fix: 13 passed |
+| `cargo clippy --workspace --all-targets --release -D warnings`; the workspace but duel-tools on wasm32 (build-web.sh's RUSTFLAGS) | 0 / 0. Also clean with the dev features on: duel-tools `--features frame-timing`, duel-app on wasm32 `--features pass-probe` |
+| `replay-gate.sh` / `--snap` / `--wasm` | 83 / 83 / 83 OK |
+| `--live` / `--live --snap` / `--wasm --live` | 99 / 99 / 99 OK |
+| `duel-tools cvc --check` cvc-tag / -h / -y | 88 / 193 / 224 lines equal |
+| `duel-tools draw --check`, all 135 scenes | 132 exact; battle-2001, battle-2025, cine-ic-kessa-getsuga within the tolerance (fxa 1.9e-7, 1.6e-7, 2.1e-7); `allocs 0` and `draw_frame allocs 0` in all 135 |
+| `page-smoke.sh dist/rs-t8` | 14 of 16. Row 1 (wall 8 s) PASS. Rows 2 and 12 FAIL on their `grep -qx 'debug 2005'`: the page prints `debug cmd 2005` since a279626e (§4.7, the sim's `Msg::DebugCmd`), and page-smoke.sh still expects the old line. Both rows' other checks hold (row 2: 1,006 frames done, the game counter +891; row 12: one frame at the first ready update, 172 → 352 frames done). Not this lane's: the script needs `debug cmd 2005` |
+| `page-log-check.sh dist/rs-t8` | rows 1-18 PASS |
