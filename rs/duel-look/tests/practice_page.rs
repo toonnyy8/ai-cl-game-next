@@ -9,7 +9,7 @@ use duel_sim::components::{Character, Flow};
 use duel_sim::cpu::Search;
 use duel_sim::flow;
 use duel_sim::keys::Keys;
-use duel_sim::screens::{sc, Msg};
+use duel_sim::screens::sc;
 use duel_sim::state::{Match, Mode};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
