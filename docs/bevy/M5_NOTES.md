@@ -282,3 +282,41 @@ wall-clock ms and vertex counts of 33 HUD / menu views under forced state. 2392 
 viewers of M5-R6). None of their lines starts with `duel ` (the page key's msg stream) and no script sends them. They are no-ops with a
 DIVERGENCES §2 row; porting them is about 500 lines kept only for these probes, and the property they measure (0 B a frame) is the
 port's 0-allocations test.
+
+### 5.4 Tests and gates (on b6a0a272 + this note; the page dist `dist/rs-t5` built from b6a0a272)
+
+| gate | result |
+|---|---|
+| `ORACLE=… cargo test --release --workspace` | 506 passed, 0 failed, 3 ignored (503 + duel-look `tests/debug_looks.rs`' 3: `switches_and_knobs`, `overlays_draw`, `kit_probes`; the I4 test `a_pending_job_sees_a_commands_globals` now also asserts 74507's `window_override` in the job's slot) |
+| `cargo clippy --workspace --all-targets`, `--release`, duel-sim / -data / -look / -app on wasm32 (build-web.sh's RUSTFLAGS) | 0 warnings each |
+| `replay-gate.sh` plain / `--snap` / `--wasm` | 79 / 79 / 79 OK |
+| `--live` / `--live --snap` / `--wasm --live` | 87 / 87 / 87 OK |
+| `duel-tools cvc --check` cvc-tag / -h / -y | 88 / 193 / 224 lines equal |
+| `duel-tools draw --check --exact`, all 134 | 130 exact; battle-2001, battle-2025, cine-ic-kessa-getsuga within the tolerance and practice-pause (Task 6's), as on 28e96e9f |
+| `stills.py --twice` | 132 stills in 14 scenarios, byte-identical twice; min SSIM 0.9976 |
+| `page-smoke.sh dist/rs-t5` | 15 / 15 (row 1 passed this time) |
+| `page-log-check.sh dist/rs-t5` | rows 1-16 PASS (1-14 in one run, which then hit its 9000 s bound at load ~120; 15-16 rerun with `ROWS`) |
+| duel-touch-left.json on the Rust page (`--mobile --size 390x844 --dpr 1`; no page-log-check row runs it, and the hand moved to `Settings.left`) | its five `duel ` lines equal the key's `pages/duel-touch-left.log` (the page prints `debug 2105` for the key's `debug cmd 2105`, §4.7's carry) |
+| `script-sweep.py --only` | not run: Task 1's tool is not in the tree. It could not see these rows anyway: duel-stake's `webhud` lines and the flame knobs leave nothing in the key's streams |
+
+**The draw key for the new rows (Step 2).** `gen.py`'s own `draw_scene` recorded four scenes from the frozen image into a scratch key
+(nothing pinned; ORACLE_OUT in the scratchpad, the lead checkout's root and its `build/simgate/muslm.so`), each twice, identical:
+t5-hitboxes (2004 with 2103 + 2104 at frame 10, frames 0-400/20), t5-softflame (88001, 88014, then 84000), t5-cards (2500, 2509, 2518,
+2509), t5-nodraw (2500, 2121, 2120, 2123, 2122). `duel-tools draw --check --exact --arrays fu,p,fxa,fxb,ui,ft,hb,hk,rng`: t5-cards,
+t5-nodraw, t5-softflame exact, sound and vpad equal; t5-hitboxes within the tolerance: fxb max 1.81e-7, the first difference one ulp
+of a y on P1's hurt ring at frame 320 (not explained yet: FX-LINE takes the circle's double points as singles, as the port does). `dq`
+is left out: the weapon meshes' ids depend on the recording process's memory layout (draw.lisp's own comment on `*dw-cmds*`), so a
+scratch recording's ids do not match the pinned meshes.json (frame 0's record 65: KAZESHINI's id in the key, ZANGETSU-LONG's here).
+The scenes could be added to draw-scenes.json by Task 1's lane if the lead wants them pinned.
+
+### 5.5 Edits outside the lane (M5-R10), each the smallest the port needed
+
+- duel-sim: `look.rs` (the `DebugLook` variant), `debug/ranges.rs` (`dispatch` queues it; 2120-2123 / 2507 moved into `RANGES`),
+  `state.rs` (`Match.no_draw`, `Settings.hand` / `left`), `settings.rs` (`apply_settings` sets `left`; the page line reads it),
+  `flow.rs` (`frame_headless` skips CINE-DRAW under `no_draw[3]`), `debug/mod.rs` (the I4 test).
+- duel-look `hud/webhud.rs` (Task 6's file): `hand_row` gone, v[42] reads `settings.left`, `at_stake` `pub(crate)` for 2515's line.
+  `hud/model.rs` (`*LHUD-STAMP*` in `Tweens`), `hud/battle.rs` (`Hud.cards`), `draw/yama/shikai.rs` (its DRAW-CIRCLE copy replaced by
+  the shared one in `draw/debug.rs`), `touch/onehand.rs` (`left_hand` reads `settings.left`).
+- duel-app `game.rs`: UI-TEXT moved to `duel_look::canvas::ui_text` (the page's stop text and 2104 share it).
+- 74907's order: the Lisp logs ICHIGO-TEST 7's START-MATCH lines before `duel ichigo hud consing`; the page prints a probe's
+  `Scene.lines` before the match log, so the two swap. No script sends 74907.
