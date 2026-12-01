@@ -1362,3 +1362,77 @@ Task 10's files are stills.py, PORTED.md and the ports of the unported host chec
   (`start_gate_2113`), `cpu/fq.rs` and `screens/mod.rs` (the fq load line, `Msg::FqLoad`), `tests/fq.rs`;
 - duel-look: `hud/webhud.rs` (a test), `draw/camera.rs` (a test module), `tests/touch.rs` (a test), `tests/mesh.rs` (the scene count);
 - tools/port/oracle/draw-scenes.json and docs/bevy/oracle-index.json (Task 1's lane: four scenes appended, `m5_t10` added).
+
+### 10.10 Fix round 1 (the lead's rulings on §10's three concerns)
+
+**1. duel-ichigo-portrait: the keyboard after a pointer outside the canvas (fixed, a44c750b).**
+- Cause, measured (run.mjs evals of `document.activeElement` around the taps): before the taps the canvas holds the focus and takes the
+  J keydown; a tap at CSS (350, 400), below the 640x360 viewport, moves the focus to the body, and every later keydown targets the body.
+  winit's web keyboard listeners sit on the canvas (winit 0.30.13 web_sys/canvas.rs `keydown` / `keyup` / `blur` / `focus`); SDL's
+  emscripten keyboard listens on the window, so the frozen page plays on.
+- Fix (rs/duel-app/web/index.html): a window capture listener for the canvas `blur` while `document.hasFocus()`: it never reaches winit
+  (so no `WindowFocused(false)`, which the page reads as FOCUS_LOST: keys released, a battle's pause) and the canvas takes the focus back
+  (`focus({ preventScroll: true })`). A blur with the document's own focus gone (a tab switch, another window) passes: the real
+  FOCUS_LOST, as SDL's.
+- Pinned: page-smoke row 17 (an idle fight, two taps at (350, 400), J at 3.5 s: a `P1 move` line, the canvas still focused). FAIL on
+  `dist/rs-t10b` (no P1 move, focus on the body), PASS with the fix. duel-ichigo-portrait itself: PASS in the full sweep on `dist/rs-t10d` (tick 3600), and in the sweep pool's composition FAIL on the old page, PASS on the final one.
+
+**2. duel-gate: GATE-UPDATE's LOG-MSG rows ported (e15220f1).**
+- gate.rs: the gate row and the evo line (gate.lisp 147-152), CUP-ACC-LINE, ICHIGO-ACC-LINE, HISAGI-ACC-LINE (in that order, after the
+  row) and the per-pairing summary; `*blow-aways*` (`Match.blow_aways`, combat.rs's blow-away site, a sim-state.lisp root so in the
+  snapshot), `*pacing*` / PACE (`gate::pace`, its 38 sites in ichigo/ and hisagi/, IC-KEY's parts as `PaceKey`), `*cup-acc*` /
+  CUP-ACC-STEP (HASH-LOG's place in `flow::sim_step`). `*pacing*` and `*cup-acc*` are no snapshot roots in the Lisp and a rollout writes
+  neither (WITH-ROLLOUT binds `*pacing-log*` NIL, SIM-STEP-LEAN runs no HASH-LOG): they live in `Match.pacing` (`PacingCell`, a shared
+  pointer as `practice::Shared`), each side's keys reserved once (256), so a gate's step allocates nothing (the cvc traces run with
+  `*pacing-log*` on: `live_allocs` still 0). The rows are formatted once a match at GATE-UPDATE (between frames) into the cell and
+  logged through the look queue as `Msg::GateLine(i)`, in order with START-MATCH's seed line; the page prints the cell's line in the
+  message's place.
+- Proof (exact): `rs/duel-sim/tests/gate.rs` against `tests/fixtures/gate-rows-2113.txt`, the frozen native image's rows
+  (tools/simgate/run.lisp on build/simgate/duel.fas with musl's libm, commands 31102 2113: 2 seeds of the ten live pairings, 20
+  matches, both CPUs thinking): the same commands through `flow::frame_headless`, **80 rows equal** (20 gate rows, 20 evo lines, 14 cups
+  lines, 16 ichigo lines, 10 hisagi lines; the summary's ten lines with their `~,0f` lengths). On the page (`dist/rs-t10d`, duel-gate's
+  own script, wall clock): the msg and debug streams prefix-equal to both frozen runs (599 LOG-MSG lines, 66 gate rows with their evo / cups / ichigo lines, before the wall-clock run ended at load ~250; build/t10-gate-page.txt).
+- No DIVERGENCES row is needed: the rows are the Lisp's. gate.rs's and the kits' "not ported" notes are gone.
+
+**3. The four Yamamoto phone scripts' early end in a pool (time-boxed: written up, open).**
+- What an affected run looks like (§10.1's consoles): every line equal up to the script's last step, then one or two `perf:` lines
+  (the page prints one every 2 s of page time) and the run's end with exit 0, its game thousands of ticks short (s4-phone: ends at tick
+  2589 of 7200, 13 min of wall time where a passing run takes 21-34 min). run.mjs ends only by its main path here (`waitUntil(secs)`
+  returned: no TIMEOUT line, no signal, no `engine fatal`), so the page's virtual clock reached `--secs` while the game ran no frames:
+  rAF callbacks moving the clock (index.html's own per-frame tick, the pads and the frame counter, is a rAF user too) with no Bevy update
+  behind them.
+- What I measured, with a diagnostic copy of run.mjs (scratch: prints, when the final hold is reached, the page's `_raf_frames()` against
+  `_frames_done()`, and the CDP socket's and Chrome's ends):
+  - 6 s4-phone runs at once (load ~30): all 12 hash lines (to tick 7200), raf 7799 vs 7790-7792 game frames, ~1305 s each;
+  - 12 at once, 6 on the page before the focus fix and 6 after (load ~155): all 12 pass, raf 7799 vs 7789-7791, ~2050 s each;
+  - the sweep's second pool itself (s1 / j1 / s3 / s4-phone, ichigo-portrait, flow), once on the page before the fix and once on the
+    final page, side by side (load ~250): all four phone scripts PASS on both pages (raf 17999 / 8999 / 8999 / 7799 against game frames 17990-17991 / 8988-8990 / 8989-8992 / 7790-7791), and duel-ichigo-portrait FAILS on the old page (J missed) and PASSES on the final one (the focus fix, confirmed under that load).
+- It reproduces only inside script-sweep.py's own pools: 4 of 4 and 3 of 4 on the pages before the focus fix, and 1 of 4 (s1-phone,
+  at tick 6000, the same signature) in the final sweep on `dist/rs-t10d`, so the focus fix is not its cure; in my own pools (26 runs
+  of these scripts, 6 to 12 pages at once, load 30-260, through the same run.mjs logic plus the diagnostics) and one at a time it never
+  fails. In the affected runs the `perf:` lines stop with the ticks: page.rs prints one every 2 s of page time from a Bevy `Update`
+  system, so Bevy's updates themselves stopped while run.mjs's clock (index.html's rAF tick also moves it) ran on to `--secs`. Leads,
+  not checked: winit 0.30's web runner sends `Occluded` from the page's visibility and its IntersectionObserver (event_loop/runner.rs
+  380-404), and whether Bevy's winit loop then stops updating a window it believes occluded under the phone's emulation in a loaded pool
+  is open (page-smoke row 14 proves a canvas scrolled away keeps the match running on the desktop size); or the browser's rAF delivery
+  to winit's own callback stalling while index.html's keeps running. Why these four: they have the longest idle tails of the phone scripts (no step after the
+  last for 68 / 66 / 77 / 193 s of page time; s2-phone's 64 s and k3-phone's 52 s come next and passed), and their desktop twins, with
+  the same tails at 640x360, never failed: a phone page's clock that runs without game frames shows where nothing more is sent. The cause
+  of the missing game frames is not found. For the lead: an open item. A cheap guard for the sweep: compare
+  `Module._raf_frames()` with `Module._frames_done()` at the end of a fixed-dt run and fail the run, not the script, on a gap.
+
+**Fix round 1's gates** (sim gates on e15220f1's release binaries; page gates on `dist/rs-t10d`, built from e15220f1; host load
+130-260 for most of them, from this round's own pages):
+
+| gate | result |
+|---|---|
+| `ORACLE=… cargo test --release --workspace --no-fail-fast` | 539 passed, 0 failed, 3 ignored (+1: `tests/gate.rs`) |
+| clippy `-D warnings`: native, wasm32, the features | 0 / 0 / 0 |
+| replay-gate plain / `--snap` / `--wasm` | 83 / 83 / 83 OK |
+| `--live` / `--live --snap` / `--wasm --live` | 99 / 99 / 99 OK |
+| cvc | 88 / 193 / 224 lines equal |
+| draw `--check --exact`, 139 scenes | 135 exact + the 4 within the tolerance (battle-2001, battle-2025, cine-ic-kessa-getsuga, t5-hitboxes); 0 allocations |
+| `script-sweep.py dist/rs-t10d --jobs 8` | **110 PASS, 1 FAIL, 4 SKIP**: the FAIL is duel-yama-s1-phone's early end (item 3), which PASSES alone (`--only … --jobs 1`, tick 17400); duel-ichigo-portrait and duel-flow PASS |
+| `page-log-check.sh dist/rs-t10d` | rows 1-18 PASS |
+| `page-smoke.sh dist/rs-t10d` | **17/17** (row 17 new; row 1 included, load 9-14) |
+| `stills.py --twice --rust dist/rs-t10d` | 137 stills byte-identical twice, min SSIM 0.9976 |
