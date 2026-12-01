@@ -64,7 +64,8 @@ Expected lines against the real output:
   (a side run): 2800 → V0 17 (bit 16 set), V1 -1; 2506 → V0 17, V1 -1; 2505 (VS CPU) → V0 1, V1 300. The draw scenes practice-hud /
   practice-phone key the HUD those values draw.
 - *"practice-rollout must log at least one full-sim job (an A line) while `aw_done` is false: report the tick"*: met. `aw-done` is not
-  in the trace; a side run of the same scenario on the recorder's image printed it per step: NIL from match tick 2 (the pause row,
+  in the trace; a side run of the same scenario on the recorder's image (`tools/port/oracle/aw-done-probe.lisp`, its header has the
+  command line; re-run in fix round 1 with the same ticks) printed it per step: NIL from match tick 2 (the pause row,
   DRIVE FULL, P1 not awakened), full-sim jobs at ticks 134, 174 and 413 with it NIL, then **T at tick 414 with P1 not awakened in the
   live match**: a rollout of the job queued at 413 awakened him (its stand-in brain) and wrote `aw-done` T into the live `*PRACTICE*`,
   which no snapshot holds. That is the M5-R3 leak, real on the frozen image. Its effect is keyed: P1's own Mod+P at frame 700 awakens
@@ -84,12 +85,17 @@ Expected lines against the real output:
 ### 1.3 The draw scenes (Step 3)
 
 `gen.py draw practice-phone practice-pause practice-hud`: draw OK twice, identical (13 / 28 / 21 frames, 3.9 / 7.5 / 4.2 MB); `draw
---check` PASS (134 scenes, 28,513 frames).
+--check` PASS (134 scenes, 28,513 frames). Fix round 1 added practice-pause-phone (below): draw OK twice, identical (26 frames,
+6.8 MB), `draw --check` PASS (**135 scenes**, 28,539 frames). The key's draw set is now 135 (rs/duel-look/tests/mesh.rs's count is
+the lead's to update at merge).
 
 - practice-phone: 390x844 DPR 1, coarse, 2506 (the handheld PRACTICE screen, the ∞ tab).
 - practice-pause: 2800, Esc, ArrowDown through the two-handed pause's 15 rows (flow.lisp PAUSE-KEYS: RESUME, RESET POSITION, the ten
   option rows, CHARACTER SELECT, TITLE, CAMERA; the brief's "14" is the one-handed count), ArrowRight on each option row; its log has
   the ten `duel practice <row>` lines.
+- practice-pause-phone (fix round 1, the brief's "14 rows"): 390x844 DPR 1, coarse, 2506 (one-handed in portrait: its log ends
+  `one-hand T`), Esc, ArrowDown through the one-handed pause's 14 rows (no CAMERA row: PAUSE-KEYS adds it only with two hands),
+  ArrowRight on each of the ten option rows (the ten `duel practice <row>` lines). This is the pause Task 6 draws on the phone.
 - practice-hud: 2800 + 2810 (STAND), five J: the ∞ clock and the combo from the first hit.
 
 **The mesh ids and the image's path.** The first recording from this worktree failed gen.py's meshes check (mesh 1 ZANGETSU-LONG, the
@@ -121,25 +127,32 @@ desktop twin's, the cvc scripts duel-cvc-ik's) gives `--secs`, `--fixed-dt` (abs
 phone and touch scripts run `--mobile --size 390x844 --dpr 1`, the rest at their documented `--size` else 640x360 (page-log-check's
 sizes), not run.mjs's defaults (1280x720; a phone at DPR 3). The first attempt used the defaults: under the shared load a 330 s script
 ran at about 45x real time and a phone one at 90x, past every bound (it would have taken well over a day); the page's size and DPR move
-no sim state and no line these streams keep. One quirk of the line reader: duel-yama-garb's documented line ends `[--size 390x844
---mobile]` (an option), which it read as on, so duel-yama-garb runs as its phone twin does.
+no sim state and no line these streams keep. **DPR 3 is not in this key**: the phone at DPR 3 (Review Focus 5) is covered only by
+mobile-probe.py (Task 7). The line reader ignores options a documented line names in brackets or parentheses (fix round 1): the first
+run read duel-yama-garb's `[--size 390x844 --mobile]` and duel-yama-s3-strike's `(+ -phone, --mobile --size 390x844)` as set, so both
+ran as their phone twins; fix round 1 re-keyed the two as their desktop runs (`--secs 32` / `--secs 30 --fixed-dt 16.666667 --size
+640x360`: stable, 59 / 11 combat lines), and no other script's flags moved.
 
 ### 1.5 The Rust baseline (Step 5)
 
 `tools/port/script-sweep.py /media/8tsp/projects/ai-cl-game-next-bevy/dist/rs-m4b-release` (run in batches as the key filled, then
 one compare of every collected console with `--logs`): the Rust page at the script's flags with `?stills&log&lisp` and the heap gate
-116.6 MB, the same stripping, each stream compared on its own, the tick streams cut below the last tick both pages reached (an earlier
-match whole). The frozen page prints its combat log and hash lines from its first debug command (DEBUG-DISPATCH sets *COMBAT-LOG*):
+116.6 MB, the same stripping, each stream compared on its own. Tick streams (fix round 1): for a script at `--fixed-dt` (both pages run
+the same frames) the Rust page must reach the key's last match and last tick, else FAIL `ticks` (a stalled page, or one with no tick
+line, can no longer pass on lines it never printed), and the lines are compared up to and with that tick; a wall-clock script's are
+cut below the last tick both pages reached (an earlier match whole), as page-log-check cuts them. `script-sweep.py --selftest` feeds
+made-up consoles (a stalled one, one with no tick line, a changed final tick) and expects each FAIL. The frozen page prints its combat log and hash lines from its first debug command (DEBUG-DISPATCH sets *COMBAT-LOG*):
 the Rust page's tick lines before its first `debug N` line are dropped. A Rust page that prints `duel: stopped` is ended there (FAIL,
 with the command).
 
-**Summary (the baseline):** `script-sweep: 0 PASS, 111 FAIL, 4 SKIP of 115; FAILs by cause (a script may count under several):
-{"combat": 13, "debug": 110, "debug only": 38, "hash": 10, "msg": 66, "stopped": 71}`.
+**Summary (the baseline, fix round 1's rule):** `script-sweep: 0 PASS, 111 FAIL, 4 SKIP of 115; FAILs by cause (a script may count
+under several): {"combat": 70, "debug": 110, "debug only": 38, "hash": 64, "msg": 66, "stopped": 71, "ticks": 70}`. (The first
+baseline, cut below the lower last tick, had combat 13 / hash 10 and no `ticks`: the stopped pages' missing lines now count.)
 
 - **71 stop** at an unported command, every one an int of the survey's §1b (count × command): 35 × 2109, 4 × 88018, 4 × 88020,
   4 × 2800, 2 × each of 88000-88003, 86105, 84081, 84010, 74000, and 84090, 84020, 83811, 2820, 2610, 2515, 2506, 2108 once (a script
-  stops at its first unported command, so 2103 / 2314 / 2387 / 74001… behind it are not reached). Every combat / hash difference is in
-  a stopped script but one: duel-practice (PRACTICE refused on the Rust page, M3b-R1: MODE stays, the dummy never fights).
+  stops at its first unported command, so 2103 / 2314 / 2387 / 74001… behind it are not reached). Every `ticks`, combat and hash
+  failure is in a stopped script but one (no page stalls without stopping): duel-practice (PRACTICE refused on the Rust page, M3b-R1: MODE stays, the dummy never fights).
 - **The debug stream fails on 110 of 111**: the Rust page prints `debug N` (duel-app page.rs `say("debug {n}")`), never DEBUG-COMMAND's
   LOG-MSG `debug cmd N` (debug.lisp 479; rs/duel-sim/src/debug.rs carries only the comment `// log-msg: "debug cmd C"`). M5-R1 assumes
   Rust prints it. **38 scripts fail on this stream only**: they would PASS with that one line (the 3 cvc scripts, Hisagi's bankai / kin /
@@ -164,7 +177,7 @@ The table: every script, its flags, the key's lines per stream and last tick, an
 | duel-drive-switch | `--secs 60.5 --fixed-dt 16.666667 --size 640x360` | yes | 203 | 19 | 5 | 33 | 3000 | FAIL: stopped at debug 86105 |
 | duel-drive-switch-phone | `--secs 22 --fixed-dt 16.666667 --size 390x844 --mobile --dpr 1` | yes | 34 | 4 | 5 | 6 | 600 | FAIL: stopped at debug 86105 |
 | duel-extras | `--secs 50 --size 640x360` | **no**: the two frozen runs differ: combat line 2 of 23 / 22: key '[    78] P1 step' vs '[    77] P1 step'; hash line 1 of 1 / 1: key 'duel hash t=340 \| -100 0 0 -157 I | | | | |  | SKIP |
-| duel-flow | `--secs 33 --fixed-dt 16.666667 --size 640x360` | yes | 0 | 0 | 16 | 0 | 0 | FAIL: below tick 0; msg: line 13 of 16 / 15: key 'duel fq load 1 7 fresh matches 0 checksum 115409' vs 'duel match seed 23200 VS-CPU HISAGI vs KENPACHI HARD' |
+| duel-flow | `--secs 33 --fixed-dt 16.666667 --size 640x360` | yes | 0 | 0 | 16 | 0 | 0 | FAIL: tick -1; msg: line 13 of 16 / 15: key 'duel fq load 1 7 fresh matches 0 checksum 115409' vs 'duel match seed 23200 VS-CPU HISAGI vs KENPACHI HARD' |
 | duel-gate | `--secs 1100 --size 640x360` | **no**: the two frozen runs differ: combat line 1 of 311734 / 314849: key '[     1] P1 step' vs '[    65] P2 move YA-N1B'; hash line 1 of 4402 / 4452: key 'duel hash t= | | | | |  | SKIP |
 | duel-hisagi-bankai | `--secs 57 --fixed-dt 16.666667 --size 640x360` | yes | 312 | 6 | 125 | 68 | 1203 | FAIL: the debug stream only |
 | duel-hisagi-j1-cancel | `--secs 130 --fixed-dt 16.666667 --size 640x360` | yes | 393 | 1 | 98 | 32 | 600 | FAIL: stopped at debug 83811 |
@@ -189,7 +202,7 @@ The table: every script, its flags, the key's lines per stream and last tick, an
 | duel-mobile | `--secs 48 --fixed-dt 16.666667 --size 390x844 --mobile --dpr 1` | yes | 24 | 1 | 29 | 22 | 0 | FAIL: the debug stream only |
 | duel-mobile-insets | `--secs 49.6 --fixed-dt 16.666667 --size 390x844 --mobile --dpr 1` | yes | 26 | 1 | 34 | 22 | 0 | FAIL: the debug stream only |
 | duel-perf | `--secs 75 --size 640x360` | **no**: the two frozen runs differ: hash line 3 of 3 / 2: key 'duel hash t=1473 \| -335 0 582 -62 MOVE BASE r1124 k9 f212 g100 w18 m0 n2 s20 x1472 p1 \| -281 0 508 252 MO | | | | |  | SKIP |
-| duel-practice | `--secs 62 --fixed-dt 16.666667 --size 640x360` | yes | 43 | 7 | 39 | 10 | 154 | FAIL: below tick 154; combat: line 1 of 43 / 34: key '[   144] P1 move IC-J1' vs '[     0] cine INTRO-CINE'; hash: line 1 of 6 / 5: key 'duel hash t=293 / 33 0 0 -157 IDLE BASE r1300 k9 f300 g100 w2 m0 n2 s0 p1 / 116 0 0 157 I |
+| duel-practice | `--secs 62 --fixed-dt 16.666667 --size 640x360` | yes | 43 | 7 | 39 | 10 | 154 | FAIL: tick 154; combat: line 1 of 43 / 34: key '[   144] P1 move IC-J1' vs '[     0] cine INTRO-CINE'; hash: line 1 of 7 / 5: key 'duel hash t=293 / 33 0 0 -157 IDLE BASE r1300 k9 f300 g100 w2 m0 n2 s0 p1 / 116 0 0 157 IDLE BA |
 | duel-practice-cancel | `--secs 230 --fixed-dt 16.666667 --size 640x360` | yes | 684 | 0 | 169 | 49 | 111 | FAIL: stopped at debug 2800 |
 | duel-practice-fs | `--secs 75 --fixed-dt 16.666667 --size 640x360` | yes | 57 | 4 | 24 | 9 | 1800 | FAIL: stopped at debug 2800 |
 | duel-practice-fs-phone | `--secs 55.1 --fixed-dt 16.666667 --size 390x844 --mobile --dpr 1` | yes | 52 | 2 | 22 | 9 | 600 | FAIL: stopped at debug 2506 |
@@ -228,7 +241,7 @@ The table: every script, its flags, the key's lines per stream and last tick, an
 | duel-yama-core | `--secs 40 --fixed-dt 16.666667 --size 640x360` | yes | 98 | 3 | 17 | 12 | 1800 | FAIL: the debug stream only |
 | duel-yama-east41 | `--secs 50 --fixed-dt 16.666667 --size 640x360` | yes | 26 | 4 | 39 | 34 | 2400 | FAIL: the debug stream only |
 | duel-yama-east41-phone | `--secs 50 --fixed-dt 16.666667 --size 390x844 --mobile --dpr 1` | yes | 26 | 4 | 45 | 40 | 2400 | FAIL: the debug stream only |
-| duel-yama-garb | `--secs 32 --fixed-dt 16.666667 --size 390x844 --mobile --dpr 1` | yes | 59 | 2 | 20 | 15 | 1200 | FAIL: the debug stream only |
+| duel-yama-garb | `--secs 32 --fixed-dt 16.666667 --size 640x360` | yes | 59 | 2 | 20 | 15 | 1200 | FAIL: the debug stream only |
 | duel-yama-garb-phone | `--secs 32 --fixed-dt 16.666667 --size 390x844 --mobile --dpr 1` | yes | 59 | 2 | 20 | 15 | 1200 | FAIL: the debug stream only |
 | duel-yama-garb23 | `--secs 70 --fixed-dt 16.666667 --size 640x360` | yes | 89 | 6 | 93 | 74 | 3600 | FAIL: stopped at debug 2109 |
 | duel-yama-garb23-phone | `--secs 70 --fixed-dt 16.666667 --size 390x844 --mobile --dpr 1` | yes | 89 | 6 | 105 | 86 | 3600 | FAIL: stopped at debug 2109 |
@@ -260,7 +273,7 @@ The table: every script, its flags, the key's lines per stream and last tick, an
 | duel-yama-s2-phone | `--secs 120 --fixed-dt 16.666667 --size 390x844 --mobile --dpr 1` | yes | 79 | 11 | 79 | 73 | 6600 | FAIL: stopped at debug 2109 |
 | duel-yama-s3 | `--secs 150 --fixed-dt 16.666667 --size 640x360` | yes | 71 | 14 | 120 | 113 | 8400 | FAIL: stopped at debug 2109 |
 | duel-yama-s3-phone | `--secs 150 --fixed-dt 16.666667 --size 390x844 --mobile --dpr 1` | yes | 71 | 14 | 156 | 149 | 8400 | FAIL: stopped at debug 2109 |
-| duel-yama-s3-strike | `--secs 30 --fixed-dt 16.666667 --size 390x844 --mobile --dpr 1` | yes | 11 | 2 | 11 | 5 | 1200 | FAIL: stopped at debug 2109 |
+| duel-yama-s3-strike | `--secs 30 --fixed-dt 16.666667 --size 640x360` | yes | 11 | 2 | 11 | 5 | 1200 | FAIL: stopped at debug 2109 |
 | duel-yama-s3-strike-phone | `--secs 30 --fixed-dt 16.666667 --size 390x844 --mobile --dpr 1` | yes | 11 | 2 | 13 | 7 | 1200 | FAIL: stopped at debug 2109 |
 | duel-yama-s4 | `--secs 130 --fixed-dt 16.666667 --size 640x360` | yes | 97 | 12 | 122 | 115 | 7200 | FAIL: stopped at debug 2109 |
 | duel-yama-s4-phone | `--secs 130 --fixed-dt 16.666667 --size 390x844 --mobile --dpr 1` | yes | 80 | 12 | 105 | 98 | 7200 | FAIL: stopped at debug 2109 |
@@ -277,9 +290,10 @@ The table: every script, its flags, the key's lines per stream and last tick, an
 - `traces/`: practice-kk, practice-ki, practice-ik, practice-ih, practice-hk, practice-hi, practice-ko, practice-rollout, masher-p1,
   masher-p2, masher-both, masher-p1-yk (`.trace`); `INDEX.json` gained their 12 entries (the rest equal, text for text; all 115 traces'
   sha1 equal INDEX, the 103 old pins unchanged).
-- `draw/`: practice-phone, practice-pause, practice-hud (`.bin`, `.au`, `.vpad`, `.log`); `draw/INDEX.json` gained their 3 entries (the
-  old 131 entries and the header equal; `total_bytes` grew); `draw/meshes.json` byte-identical (ed3d3fec).
-- `pages/`: 111 `<script>.log`, `INDEX.json`, `unstable/` (8 logs).
+- `draw/`: practice-phone, practice-pause, practice-hud, practice-pause-phone (`.bin`, `.au`, `.vpad`, `.log`); `draw/INDEX.json`
+  gained their 4 entries (the old 131 entries and the header equal; `total_bytes` grew); `draw/meshes.json` byte-identical (ed3d3fec).
+- `pages/`: 111 `<script>.log`, `INDEX.json`, `unstable/` (8 logs); duel-yama-garb.log and duel-yama-s3-strike.log re-keyed in fix
+  round 1 (desktop flags).
 - Rewritten with the same bytes: `sp-costs-trials.lisp` (gen.py sim writes it on every run; d2345915). No image was rebuilt
   (simgate f1311c04, rec db81d5f8, draw-img 1f941ffe).
 - Pinned in `docs/bevy/oracle-index.json` under `m5_t1` (sha256 of every new trace, draw file and page log, the pages INDEX) with the

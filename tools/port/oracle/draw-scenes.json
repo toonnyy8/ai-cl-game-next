@@ -5692,6 +5692,121 @@
    ]
   ],
   "frames": "0-200/10"
+ },
+ {
+  "name": "practice-pause-phone",
+  "group": "touch",
+  "about": "M5 Task 1 fix round 1: 390x844 DPR 1, coarse (0=1): 2506 (the handheld PRACTICE scene, one-handed in portrait), Esc at 60 opens the pause; ArrowDown walks its 14 rows (flow.lisp PAUSE-KEYS, one-handed: RESUME, RESET POSITION, the ten option rows, CHARACTER SELECT, TITLE; no CAMERA row), ArrowRight steps each option row once; keyed after each press",
+  "viewport": [
+   390,
+   844,
+   1
+  ],
+  "page": {
+   "0": 1
+  },
+  "cmds": [
+   2506
+  ],
+  "press": [
+   [
+    60,
+    "Escape"
+   ],
+   [
+    120,
+    "ArrowDown"
+   ],
+   [
+    150,
+    "ArrowDown"
+   ],
+   [
+    165,
+    "ArrowRight"
+   ],
+   [
+    180,
+    "ArrowDown"
+   ],
+   [
+    195,
+    "ArrowRight"
+   ],
+   [
+    210,
+    "ArrowDown"
+   ],
+   [
+    225,
+    "ArrowRight"
+   ],
+   [
+    240,
+    "ArrowDown"
+   ],
+   [
+    255,
+    "ArrowRight"
+   ],
+   [
+    270,
+    "ArrowDown"
+   ],
+   [
+    285,
+    "ArrowRight"
+   ],
+   [
+    300,
+    "ArrowDown"
+   ],
+   [
+    315,
+    "ArrowRight"
+   ],
+   [
+    330,
+    "ArrowDown"
+   ],
+   [
+    345,
+    "ArrowRight"
+   ],
+   [
+    360,
+    "ArrowDown"
+   ],
+   [
+    375,
+    "ArrowRight"
+   ],
+   [
+    390,
+    "ArrowDown"
+   ],
+   [
+    405,
+    "ArrowRight"
+   ],
+   [
+    420,
+    "ArrowDown"
+   ],
+   [
+    435,
+    "ArrowRight"
+   ],
+   [
+    450,
+    "ArrowDown"
+   ],
+   [
+    480,
+    "ArrowDown"
+   ]
+  ],
+  "frames": "0,58,70,132,162,177,192,207,222,237,252,267,282,297,312,327,342,357,372,387,402,417,432,447,462,492"
  }
  ],
  "devices": {

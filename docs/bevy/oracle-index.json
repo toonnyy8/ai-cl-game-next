@@ -3755,7 +3755,7 @@
   "sha1": "d85c202b5654f3b30fe8aa6175026ade1fc940ea",
   "lines": 224
  },
- "m5_t1_note": "M5 Task 1 (docs/bevy/M5_NOTES.md §1): 12 new traces (the six practice-cancel pairs, practice-ko, practice-rollout: record.lisp's vs driver with timeline entries, accepted on the live replay; masher-p1 / -p2 / -both on KK and masher-p1-yk: cmds traces), 3 new draw scenes (practice-phone, practice-pause, practice-hud) and the frozen page's script logs (build/oracle/pages/, M5-R5), each pinned by sha256 under m5_t1; every file pinned before is unchanged (INDEX.json, draw/INDEX.json gained entries only)",
+ "m5_t1_note": "M5 Task 1 (docs/bevy/M5_NOTES.md §1): 12 new traces (the six practice-cancel pairs, practice-ko, practice-rollout: record.lisp's vs driver with timeline entries, accepted on the live replay; masher-p1 / -p2 / -both on KK and masher-p1-yk: cmds traces), 4 new draw scenes (practice-phone, practice-pause, practice-hud, and since fix round 1 practice-pause-phone: 135 in all) and the frozen page's script logs (build/oracle/pages/, M5-R5), each pinned by sha256 under m5_t1; every file pinned before is unchanged (INDEX.json, draw/INDEX.json gained entries only); fix round 1 re-keyed duel-yama-garb and duel-yama-s3-strike as their desktop runs",
  "m5_t1": {
   "traces": {
    "practice-kk": {
@@ -3936,10 +3936,17 @@
     "sha256": "74ea46aad9494b8c3875cc7560b63d2557a966dc196448d881813c7600451331",
     "au_sha256": "b6e0d002286256882a806e2c705c6fb4bc49ebef565a26b8fc2816df3a722ff3",
     "vpad_sha256": "ff57d6a2766547bf6d09c1b18ff42b725f13a19f9e68ea18d52acdb84d6d01be"
+   },
+   "practice-pause-phone": {
+    "frames": 26,
+    "sha1": "55c9686e8936535d1f42ceddd15440d223a47f36",
+    "sha256": "c360957338e324ab1ae7962c07626aaac19ce7d2b852bc2413662fb9bd00d242",
+    "au_sha256": "4e8d10344d6c212c896e17ff95f79c8a53508c2131af74e1193e1460a264c6e7",
+    "vpad_sha256": "1fe877ad74c730b73feb39248f69c0296131a9c4ad5851f73cb3602ce2779e03"
    }
   },
   "pages": {
-   "index_sha256": "3ecc01bf49912060ef0e261c94c7e30bac19d4830ec7c2cbf7f149881e33471f",
+   "index_sha256": "996ff134817548124bf7c0fb4041a41b3aa95348c14bdca939802bd70da90ca1",
    "frozen_dist_wasm_sha256": "e35032a74d6bcdd46adfde54caffbffcb63e68a7e6ed3c1dd86e8748ed8bf0d8",
    "scripts": {
     "duel-bankai": {
@@ -5156,7 +5163,7 @@
      ]
     },
     "duel-yama-garb": {
-     "sha256": "338c214e06d58e77913990249c68b3a5bd9fdebea81f69df9bda1142d0971231",
+     "sha256": "c4fbb2e0a15f173b50e97796fa38c1c69d96423c791cb93707f02d3a88085a19",
      "lines": {
       "combat": 59,
       "hash": 2,
@@ -5169,10 +5176,7 @@
       "--fixed-dt",
       "16.666667",
       "--size",
-      "390x844",
-      "--mobile",
-      "--dpr",
-      "1"
+      "640x360"
      ]
     },
     "duel-yama-garb-phone": {
@@ -5748,7 +5752,7 @@
      ]
     },
     "duel-yama-s3-strike": {
-     "sha256": "29c7286859a8628e16f45f55151f5b3a47f871089c6c4c00b3eb84fbe9cb11d3",
+     "sha256": "45cc15a842040f22d27030ab0cc3653b3642ea6e00af363a290ce489dab296ac",
      "lines": {
       "combat": 11,
       "hash": 2,
@@ -5761,10 +5765,7 @@
       "--fixed-dt",
       "16.666667",
       "--size",
-      "390x844",
-      "--mobile",
-      "--dpr",
-      "1"
+      "640x360"
      ]
     },
     "duel-yama-s3-strike-phone": {

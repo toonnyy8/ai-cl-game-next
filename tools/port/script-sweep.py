@@ -3,6 +3,7 @@
 docs/bevy/M5_NOTES.md §1).
 
   python3 tools/port/script-sweep.py RUST_DIST [--only NAME ...] [--jobs N] [--logs DIR]
+  python3 tools/port/script-sweep.py --selftest       (COMPARE's tick rule on made-up consoles)
                                                      (--logs DIR: compare the Rust consoles a run left in DIR, <script>.log, without running)
 
 Runs every tests/scripts/duel-*.json that has a key in build/oracle/pages/<name>.log (written by tools/port/oracle/gen.py pages from
@@ -13,13 +14,15 @@ three streams, each on its own (DIVERGENCES §4: within one frame the two pages 
   msg     the LOG-MSG lines `duel ...` (but those two, and WALL's: the `duel mcfull` cost line's milliseconds),
   debug   DEBUG-COMMAND's LOG-MSG line `debug cmd N` (debug.lisp 479), a stream of its own: the Rust page prints `debug N` instead
           (duel-app page.rs), which would otherwise fail every script that sends a command on its msg stream.
-The two tick streams are cut as tools/port/page-log-check.sh cuts them: below the last tick both pages reached, an earlier match's
-lines (the tick falls back at a new match) kept whole. The frozen page prints its combat log and hash lines only after a debug command
+For a script at --fixed-dt (both pages run the same frames) the Rust page must reach the key's last match and last tick (else FAIL,
+`ticks`: a stalled page, or one with no tick line, cannot pass on lines it never printed) and the tick streams are compared up to and
+with that tick; a wall-clock script's are cut as tools/port/page-log-check.sh cuts them: below the last tick both pages reached, an
+earlier match's lines (the tick falls back at a new match) kept whole. The frozen page prints its combat log and hash lines only after a debug command
 (debug.lisp DEBUG-DISPATCH sets *COMBAT-LOG*), the Rust page (`?log`) from its start: the Rust page's tick lines before its first
 `debug N` line (page.rs) are dropped (all of them for a script that sends none). The Rust page runs with `?stills&log&lisp` (run.mjs's title
 frames, the logs, the user's rulings off) under the startup heap gate 116.6 MB, as page-log-check's rows.
 Prints `PASS name`, `FAIL name (stream: first differing line ...)` or `SKIP name (no key: ...)` per script, then a summary. Exit 0 =
-no FAIL. Every run is bounded (timeout); logs stay in a tmp dir (printed).
+no FAIL. Every run is bounded (timeout); logs stay in build/script-sweep/run.* (printed).
 
 The shared parts (SCRIPTS, SCRIPT_FLAGS, RUN, STREAMS, CUT) are what gen.py pages uses for the frozen side.
 """
@@ -96,6 +99,8 @@ def script_flags(name):
     fl = {'secs': None, 'fixed_dt': '16.666667', 'size': None, 'mobile': name.endswith('-phone') or name in PHONE, 'source': 'default'}
     if line:
         src, _dist, text = line[0]
+        text = re.sub(r'\[[^\]]*\]|\([^)]*\)', '', text)   # (an option a line names in brackets or parentheses, `[--size 390x844 --mobile]`,
+        # `(+ -phone, --mobile --size 390x844)`: the twin's flags, not this script's)
         m = re.search(r'--secs\s+(\d+(?:\.\d+)?)', text)
         fl['secs'] = m and m[1]
         fl['fixed_dt'] = (re.search(r'--fixed-dt\s+(\S+)', text) or [None, None])[1]
@@ -143,7 +148,11 @@ def run(dist, name, log, rust=False):
                 pass
             if rust and STOPPED.search(open(log, errors='replace').read()):   # (a stopped Rust page draws nothing more: end its run, STOP)
                 p.terminate()
-                p.wait(60)
+                try:
+                    p.wait(60)
+                except subprocess.TimeoutExpired:
+                    p.kill()
+                    p.wait()
                 return STOP
             if time.time() - t0 > wall + 120:
                 p.kill()
@@ -183,27 +192,48 @@ def last_tick(text, rust=False):
     return tick(t[-1][1]) if t else 0
 
 
-def _kept(text, c, rust=False):
-    """The line indices of TEXT's tick lines below tick C, an earlier match's whole (page-log-check's rule: the last match begins after
-    the last line whose tick is lower than the line before's); C None: all."""
+def _segs(t):
+    """The indices in T (_TICKS) where a match begins (the tick falls back), the first at 0."""
+    return [0] + [k for k in range(1, len(t)) if tick(t[k][1]) < tick(t[k - 1][1])]
+
+
+def progress(text, rust=False):
+    """How far TEXT's tick lines reach: (matches, the last match's last tick); (0, -1) without a tick line."""
     t = _ticks(text, rust)
-    seg = max([k for k in range(1, len(t)) if tick(t[k][1]) < tick(t[k - 1][1])], default=0)
-    return {i for k, (i, l) in enumerate(t) if c is None or k < seg or tick(l) < c}
+    return (len(_segs(t)), tick(t[-1][1])) if t else (0, -1)
 
 
-def cut(text, c, rust=False):
+def _kept(text, c, rust=False, upto=False):
+    """The line indices of TEXT's tick lines below tick C (UPTO: at C too), an earlier match's whole (page-log-check's rule: the last
+    match begins after the last line whose tick is lower than the line before's); C None: all."""
+    t = _ticks(text, rust)
+    seg = _segs(t)[-1] if t else 0
+    return {i for k, (i, l) in enumerate(t) if c is None or k < seg or tick(l) < c or (upto and tick(l) == c)}
+
+
+def cut(text, c, rust=False, upto=False):
     """TEXT's (combat, hash) lines kept by _KEPT."""
-    lines, keep = text.splitlines(), _kept(text, c, rust)
+    lines, keep = text.splitlines(), _kept(text, c, rust, upto)
     kept = [lines[i] for i in sorted(keep)]
     return [l for l in kept if TICK.match(l)], [l for l in kept if HASH.match(l)]
 
 
-def compare(key, got, rust=True):
-    """Key text (the frozen page's, already stripped) against a console -> ({stream: None or its first differing line}, the cut)."""
-    c = min(last_tick(key), last_tick(got, rust))
-    (kc, kh), (gc, gh) = cut(key, c), cut(got, c, rust)
-    (km, kd), (gm, gd) = streams(key)[2:], streams(got, rust)[2:]
+def compare(key, got, rust=True, fixed=False):
+    """Key text (the frozen page's, already stripped) against a console -> ({stream: None or its first differing line}, the cut).
+    FIXED (a script at --fixed-dt, which both pages run to the same frame): the console must reach the key's last match and last tick
+    (else a `ticks` failure: a page that stalls or prints no tick line cannot pass on the lines it never printed), and the tick streams
+    are compared up to and with that tick. A wall-clock script is cut below the last tick both reached, as page-log-check cuts it."""
     out = {}
+    kp, gp = progress(key), progress(got, rust)
+    if fixed:
+        c = kp[1]
+        if gp < kp:
+            out['ticks'] = f'the page reaches match {gp[0]} tick {gp[1]}, the key match {kp[0]} tick {kp[1]}'
+        (kc, kh), (gc, gh) = cut(key, c, upto=True), cut(got, c, rust, upto=True)
+    else:
+        c = min(last_tick(key), last_tick(got, rust))
+        (kc, kh), (gc, gh) = cut(key, c), cut(got, c, rust)
+    (km, kd), (gm, gd) = streams(key)[2:], streams(got, rust)[2:]
     for s, a, b in (('combat', kc, gc), ('hash', kh, gh), ('msg', km, gm), ('debug', kd, gd)):
         if a == b:
             out[s] = None
@@ -220,8 +250,29 @@ def key_text(text, c=None):
     return ''.join(l + '\n' for i, l in enumerate(lines) if i in keep or is_msg(l))
 
 
+def selftest():
+    """COMPARE's tick rule on made-up consoles (python3 tools/port/script-sweep.py --selftest)."""
+    key = 'debug cmd 2005\n' + ''.join(f'[{t:6d}] P1 move X\nduel hash t={t} | a\n' for t in range(0, 601, 100))
+    rust = 'debug 2005\n' + key                                           # (the Rust page's own line, then the LOG-MSG one)
+    same, c = compare(key, rust, fixed=True)
+    assert not any(same.values()) and c == 600, same
+    stalled = 'debug 2005\ndebug cmd 2005\n' + ''.join(f'[{t:6d}] P1 move X\nduel hash t={t} | a\n' for t in range(0, 301, 100))
+    r, _ = compare(key, stalled, fixed=True)
+    assert r['ticks'] and r['combat'] and r['hash'], r                   # (stopped short: FAIL, the key's later lines missing)
+    r, _ = compare(key, 'debug 2005\ndebug cmd 2005\nduel -> BATTLE\n', fixed=True)
+    assert r['ticks'], r                                                   # (no tick line at all: FAIL)
+    last = rust.replace('[   600] P1 move X', '[   600] P1 move Y')
+    r, _ = compare(key, last, fixed=True)
+    assert r['combat'], r                                                  # (the final tick's lines are compared)
+    r, _ = compare(key, stalled, fixed=False)
+    assert not any(r.values()), r                                          # (the wall clock: cut below the last tick both reached)
+    print('script-sweep selftest: OK')
+
+
 def main():
     a = sys.argv[1:]
+    if a == ['--selftest']:
+        return selftest()
     if not a or a[0].startswith('-'):
         sys.exit(__doc__)
     dist, only, jobs, logs = os.path.abspath(a[0]), [], 4, None
@@ -244,8 +295,8 @@ def main():
     bad = [n for n in names if n not in entries]
     if bad:
         sys.exit(f'script-sweep: no such script in the key: {bad}')
-    os.makedirs('/tmp/claude-1000', exist_ok=True)
-    tmp = tempfile.mkdtemp(prefix='script-sweep.', dir='/tmp/claude-1000')
+    os.makedirs(os.path.join(ROOT, 'build', 'script-sweep'), exist_ok=True)
+    tmp = tempfile.mkdtemp(prefix='run.', dir=os.path.join(ROOT, 'build', 'script-sweep'))
     todo = [n for n in names if entries[n].get('stable')]
     todo.sort(key=lambda n: -float(entries[n]['flags']['secs']))   # (the longest first)
 
@@ -255,7 +306,7 @@ def main():
         got = open(log, errors='replace').read()
         key = open(os.path.join(PAGES, n + '.log')).read()
         stop = re.search(r'^duel: stopped.*$', got, re.M)
-        res, c = compare(key, got)
+        res, c = compare(key, got, fixed=bool(entries[n]['flags']['fixed_dt']))
         why = [f'{s}: {d}' for s, d in res.items() if d]
         if stop:
             why.insert(0, f'the page stopped: {stop[0]}')
@@ -267,15 +318,15 @@ def main():
     with cf.ThreadPoolExecutor(jobs) as ex:
         for n, why, c in ex.map(one, todo):
             for w in why:
-                k = w.split(':')[0] if w.split(':')[0] in ('combat', 'hash', 'msg', 'debug') else 'stopped' if w.startswith('the page') else 'exit'
+                k = w.split(':')[0] if w.split(':')[0] in ('ticks', 'combat', 'hash', 'msg', 'debug') else 'stopped' if w.startswith('the page') else 'exit'
                 by[k] = by.get(k, 0) + 1
             if why and all(w.startswith('debug:') for w in why):
                 by['debug only'] = by.get('debug only', 0) + 1
             if why:
                 fails += 1
-                print(f'FAIL {n} (below tick {c}; ' + '; '.join(why) + ')', flush=True)
+                print(f'FAIL {n} (tick {c}; ' + '; '.join(why) + ')', flush=True)
             else:
-                print(f'PASS {n} (below tick {c})', flush=True)
+                print(f'PASS {n} (tick {c})', flush=True)
     for n in names:
         if not entries[n].get('stable'):
             print(f'SKIP {n} (no key: {entries[n].get("reason")})', flush=True)
