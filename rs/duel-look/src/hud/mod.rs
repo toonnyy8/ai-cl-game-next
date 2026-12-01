@@ -5,6 +5,7 @@
 //! battle.rs) and its model (`webhud::Web::sync`, called at FLOW-UPDATE's end); the menus (lhud-menu*.lisp: menu*.rs, drawn by
 //! `Hud::menu_draw`) and theirs (`webui::Ui`).
 pub mod battle;
+pub mod cards;
 pub mod clock;
 pub mod data;
 pub mod deck;

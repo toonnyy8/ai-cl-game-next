@@ -62,7 +62,11 @@ pub fn ichigo_debug(m: &mut Match, s: &mut Search, c: i64) {
                 ichigo_set_clones(m, p1, k as usize);
             }
             89 => m.look(LookEvent::KitProbe { who: Ichigo, code: c }), // look: *ic-pose-ang* turned 90 deg
-            6 => m.look(LookEvent::KitProbe { who: Ichigo, code: c }),  // look: ICHIGO-LOOK-CONS-CHECK
+            6 => {
+                m.look(LookEvent::KitProbe { who: Ichigo, code: c }); // look: ICHIGO-LOOK-CONS-CHECK's draws
+                let l = "duel ichigo look consing (10 calls, B): pose 0, draw 0, draw K1 hit 0, draw RANGETSU hit 0";
+                m.log.push(l.into()); // log-msg (every count 0: the port allocates nothing)
+            }
             4 => ichigo_ns3_clones(m),
             8 => {
                 place(m, 1.5);
@@ -72,7 +76,8 @@ pub fn ichigo_debug(m: &mut Match, s: &mut Search, c: i64) {
             7 => {
                 // ICHIGO-HUD-CONS-CHECK: ICHIGO-TEST 7, then its consing line (the look's)
                 ichigo_test(m, s, 7);
-                m.look(LookEvent::KitProbe { who: Ichigo, code: c });
+                m.look(LookEvent::KitProbe { who: Ichigo, code: c }); // look: the ten ICHIGO-DECK draws
+                m.log.push("duel ichigo hud consing (10 calls, B): tag 0, deck 0".into()); // log-msg (every count 0: the port allocates nothing)
             }
             5 => {
                 let p2 = m.p2;

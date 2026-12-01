@@ -342,6 +342,14 @@ impl<'d> Scene<'d> {
                 shake(&mut self.draw, 0.2, 0.4);
                 stage_mark(&mut self.em(), false, p[0], p[2], 2.0);
             }
+            Event::Rung { e, up } => {
+                // port: feedback.lisp FEEDBACK-SYSTEM :rung — a cup up: TIER-UP and RYOTE (small, on his side). Only FORCE-SPECIAL 65 emits
+                // it, up, in his Shikai; the cup down's smoke and TSUMANNEE and :nomihose's manga page need what no command makes now.
+                assert!(up, "feedback :rung down: no command emits it");
+                self.sfx_on(m, "tier-up", e, 1.0, 1.0);
+                let side = m.fighter.get(e).map_or(0, |f| f.side as i32);
+                self.announce("RYOTE", None, [1.0, 0.85, 0.25, 1.0], 0.8, true, Some(side));
+            }
             Event::Awaken { e } => self.sfx_on(m, "awaken-boom", e, 1.0, 1.0),
             Event::Form { e, .. } => {
                 if let Some(c) = duel_sim::fighter::kit_of(m, e).callout.as_deref() {

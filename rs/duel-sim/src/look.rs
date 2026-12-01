@@ -76,6 +76,8 @@ pub enum Event {
     Evolution { e: Entity },
     /// `(:hellfire e)`: 爆炎's entry (YAMA-BLAZE-IN!).
     Hellfire { e: Entity },
+    /// `(:rung e up-p)`: a cup up (or down) the old NOME ladder (only debug 2365, FORCE-SPECIAL 65, emits it: up).
+    Rung { e: Entity, up: bool },
     /// `(:sfx key e)`: KEY the sound's keyword name (lower case, no colon, as the data names keywords).
     Sfx { key: &'static str, e: Entity },
     /// `(:ground-scar x z yaw ds r)`: DS the first N of `ds` (the Lisp's list: at most six in the data).
@@ -173,6 +175,9 @@ pub enum LookEvent {
     /// The look half of kit WHO's debug command CODE (its probes: they pose and draw his model on the live match's state as the
     /// command left it; `duel_look::kits::probe`).
     KitProbe { who: crate::components::Character, code: i64 },
+    /// A debug command whose whole handler is the look's (`debug::ranges::LOOK_RANGES`: an overlay, a look knob, a consing probe;
+    /// `duel_look::draw::debug`).
+    DebugLook { code: i64 },
     // ---- a debug command's replay of a cinematic's looks (hisagi-stills.lisp HS-RANGED-CINE-CONS: debug 83995 / 83996)
     /// 20 calls of cinematic NAME's look function (10, measured twice) at each cine frame of FRAMES, actor A, victim V: drawn into the
     /// frame the command ran in (BEGIN-FRAME reset its streams before the step), ahead of its own draw.

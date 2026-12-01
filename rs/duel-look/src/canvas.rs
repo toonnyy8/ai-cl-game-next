@@ -28,6 +28,32 @@ pub fn uvtx(v: &mut Vec<f32>, x: f32, y: f32, c: [f32; 4]) {
     v.extend_from_slice(&[x, y, WHITE_U, WHITE_V, c[0], c[1], c[2], c[3]]);
 }
 
+/// port: engine/lisp/ui.lisp UI-TEXT (one line, :left) and %GLYPH-RUN: STR's printable ASCII as quads of the 5x7 atlas (cells 6 x 8 of
+/// a 96 x 48 texture, `render::ui`), top-left at (X Y) in window pixels, glyph scale S, colour C; SHADOW a 1-scale drop shadow
+/// (0 0 0 0.75) first. A full stream drops the glyph (STREAM-ROOM-P). (The page's stop reason and debug 2104's intents: the HUD draws its own text.)
+pub fn ui_text(ui: &mut Vec<f32>, str: &str, x: f32, y: f32, s: u32, c: [f32; 4], shadow: bool) {
+    if shadow {
+        ui_text(ui, str, x + s as f32, y + s as f32, s, [0.0, 0.0, 0.0, 0.75], false);
+    }
+    let (w, h) = ((5 * s) as f32, (7 * s) as f32);
+    let (du, dv) = (5.0 / 96.0f32, 7.0 / 48.0f32);
+    let (y1, mut cx) = (y + h, x);
+    for ch in str.bytes() {
+        let gl = if (32..=126).contains(&ch) { (ch - 32) as u32 } else { 31 }; // (31 = #\?)
+        if gl != 0 {
+            let u = ((gl % 16) * 6) as f32 / 96.0;
+            let v = ((gl / 16) * 8) as f32 / 48.0;
+            let (u1, v1, x1) = (u + du, v + dv, cx + w);
+            if let Some(o) = ui_verts(ui, 6) {
+                for (px, py, pu, pv) in [(cx, y, u, v), (x1, y, u1, v), (x1, y1, u1, v1), (cx, y, u, v), (x1, y1, u1, v1), (cx, y1, u, v1)] {
+                    o.extend_from_slice(&[px, py, pu, pv, c[0], c[1], c[2], c[3]]);
+                }
+            }
+        }
+        cx += (6 * s) as f32;
+    }
+}
+
 /// port: ui.lisp UI-RECT (%UI-RECT, one colour): a filled rectangle in window pixels.
 pub fn ui_rect(ui: &mut Vec<f32>, x: f32, y: f32, w: f32, h: f32, c: [f32; 4]) {
     let (x1, y1) = (x + w, y + h);

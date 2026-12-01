@@ -507,6 +507,32 @@ mod tests {
         assert_eq!(off(&m, m.p2), Some(true));
     }
 
+    /// debug 2123 (`*no-draw*` 3): DRAW-SCENE skips CINE-DRAW, whose DURING forms write sim state, and so does the headless frame:
+    /// KEN-KR-KIKON-CINE's DURING (108-130) blows the victim away only when CINE-DRAW runs; 2123 again draws it.
+    #[test]
+    fn no_draw_3_skips_cine_draw_headless() {
+        use crate::cine::CineName;
+        use crate::ken::cine::KenCine;
+        let run = |cmds: &[i64]| {
+            let (mut m, mut s) = title();
+            debug_command(&mut m, &mut s, 2503); // (Kenpachi vs an idle Kenpachi)
+            for &c in cmds {
+                debug_command(&mut m, &mut s, c);
+            }
+            let (p1, p2) = (m.p1, m.p2);
+            crate::cine::start_cine(&mut m, CineName::Ken(KenCine::KrKikon), p1, p2, None);
+            while m.cine.as_ref().is_some_and(|c| c.cf < 115) {
+                assert!(crate::flow::frame_headless(&mut m, &mut s, &mut crate::flow::NoInput, &mut crate::look::NoLook));
+            }
+            assert_eq!(m.cine.as_ref().map(|c| c.cf), Some(115));
+            (m.no_draw, crate::fighter::pos_of(&m, p2))
+        };
+        let (on, off, again) = (run(&[]), run(&[2123]), run(&[2123, 2123]));
+        assert_eq!((on.0, off.0, again.0), ([false; 4], [false, false, false, true], [false; 4]));
+        assert_ne!(on.1, off.1, "the DURING's blow-away skipped under 2123");
+        assert_eq!(on.1, again.1);
+    }
+
     fn title() -> (Match, Search) {
         let mut m = crate::hashline::tests::new_match();
         crate::flow::go_title(&mut m);
@@ -747,12 +773,15 @@ mod tests {
         debug_command(&mut m, &mut s, 2625);
         debug_command(&mut m, &mut s, 74125);
         debug_command(&mut m, &mut s, 2400);
-        assert!(r0 != 0.25);
+        debug_command(&mut m, &mut s, 74507); // (the parry window f2..f8: `:ic-k-parry`'s :window, written in the move's params)
+        assert!(r0 != 0.25 && m.window_override.is_some());
         let j = &s.mc_jobs[0];
         let (e, rng, dif) = (j.e, j.rng, j.dif);
         let snap = s.mc_jobs[0].snap.take().unwrap();
         let (sc, _) = crate::cpu::mcts::rollout_start(&mut s, &snap.0, rng, e, dif);
         let r = &*sc.0;
         assert_eq!((r.knobs.red_threshold, r.kits.row(Ichigo, Form::Base).kit.mult, r.god), (0.25, 0.75, true));
+        let parry = crate::fighter::id_of(&m, crate::kit::find_move(m.data, "ic-k-parry").unwrap());
+        assert_eq!(r.window_override, Some((parry, (2, 8))));
     }
 }

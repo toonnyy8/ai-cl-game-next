@@ -31,6 +31,8 @@ pub struct Hud<'d> {
     pub(crate) flame: [Vec<f32>; 3],
     /// `*sh-inf*`: the practice clock's infinity (PATH-POINTS +INF-PATH+ :segs 8).
     pub(crate) sh_inf: Vec<f32>,
+    /// Debug 2509's / 2518's cards' state (`cards.rs`).
+    pub(crate) cards: super::cards::Cards,
     pub model: HudModel,
     pub web: Web<'d>,
     pub sides: [Side<'d>; 2],
@@ -112,6 +114,7 @@ impl<'d> Hud<'d> {
             tw: Tweens::new(d),
             flame: model::flames(d),
             sh_inf: super::shapes::path_points(inf, 8),
+            cards: super::cards::Cards::new(d),
             model: HudModel::default(),
             web: Web::new(d),
             sides,

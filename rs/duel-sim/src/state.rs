@@ -63,6 +63,9 @@ pub struct Match {
     /// other command).
     pub cine_hold: bool,
     pub turbo: bool,
+    /// debug.lisp `*no-draw*` (debug 2120+k): skip drawing part k, 0 the HUD, 1 the fighters, 2 the stage, 3 the hazards and CINE-DRAW
+    /// (whose DURING forms write sim state: `flow::frame_headless` skips it too).
+    pub no_draw: [bool; 4],
     /// CINE-SAVE's actors (`*cine-placed-e*`).
     pub cine_placed_e: Option<(Entity, Entity)>,
     /// Bumped by each START-CINE: CINE-STEP's `(eq c *cine*)` (a script that ended or replaced its own cinematic).
@@ -196,6 +199,10 @@ pub struct Settings {
     /// The CAMERA and LEARNING CPU rows' places in `ix`.
     camera: usize,
     learn: usize,
+    /// The HAND row's place in `ix`.
+    pub hand: usize,
+    /// `*hand*` = :left (components.lisp, :right at load): APPLY-SETTINGS sets it from the HAND row, debug 2507 flips it for the run.
+    pub left: bool,
     pub one_hand: bool,
     /// `*coarse*` (page get 0: a touch-first device; ONE-HAND-OFFERED-P, ONE-HAND-EFFECTIVE-P).
     pub coarse: bool,
@@ -218,7 +225,8 @@ impl Settings {
         }
         let camera = rows.iter().position(|r| r[0] == "camera").expect("the CAMERA row");
         let learn = rows.iter().position(|r| r[0] == "learn").expect("the LEARNING CPU row");
-        Settings { ix, camera, learn, one_hand: false, coarse: false, portrait: false }
+        let hand = rows.iter().position(|r| r[0] == "hand").expect("the HAND row");
+        Settings { ix, camera, learn, hand, left: false, one_hand: false, coarse: false, portrait: false }
     }
     /// fq-online.lisp FQ-ATTACH!'s `(zerop (setting :learn))`: LEARNING CPU ON.
     pub fn learn_on(&self) -> bool {
@@ -266,7 +274,7 @@ macro_rules! match_clone {
 
 match_clone!(
     ents, transform, motion, fighter, gauges, pilot, hazard, ics, hss, yss, p1, p2, rng, time, match_tick, flow, timer, winner, slow_acc, cine,
-    cine_placed, log_on, log, skip_cines, cine_hold, turbo, cine_placed_e, cine_serial, frame_n, ft, paused, mode, picks, match_seed, cmds, gate,
+    cine_placed, log_on, log, skip_cines, cine_hold, turbo, no_draw, cine_placed_e, cine_serial, frame_n, ft, paused, mode, picks, match_seed, cmds, gate,
     gate_results, gate_busy, gate_seed0, gate_seeds, knobs, data, kits, mirror_rim, perfect_hw, pending, kikons, soul_breaks, hz_keep, hz_dead, iccs,
     pacing_log, unported, halt, probe, god, window_override, rulings, hs_trace, konpaku_start, masher_seats, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
     view_behind, settings, fq_end, looks, scr, binds, thumb, practice, mc_recs,
@@ -316,6 +324,7 @@ impl Match {
             skip_cines: false,
             cine_hold: false,
             turbo: false,
+            no_draw: [false; 4],
             cine_placed_e: None,
             cine_serial: 0,
             frame_n: 0,
