@@ -6,6 +6,8 @@ publish = false
 
 [features]
 dev = ["bevy/file_watcher"]
+# dev-only: the page's passes switched off one group at a time for the perf windows (render/probe.rs, M5 Task 8); never shipped
+pass-probe = []
 
 [dependencies]
 duel-sim = { path = "../duel-sim" }

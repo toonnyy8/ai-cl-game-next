@@ -324,6 +324,8 @@ fn perf(mut p: ResMut<Perf>, ladder: Res<RenderLadder>) {
         let avg = p.win_sum / p.win_n as f64;
         let (scale, lights) = quality(ladder.level());
         let (draws, tris) = crate::render::draw_counts(); // (the last drawn frame's, as r_frame's count and r_tri_count)
+        #[cfg(feature = "pass-probe")]
+        say(&crate::render::probe::window_line()); // (dev-only: the window's pass state and the game's CPU time)
         say(&format!(
             "perf: startup {st:.0} ms | frame {avg:.1} ms avg ({:.1} fps) max {:.1} | render-scale {scale:.2} pixel-lights {lights} | draws \
              {draws} tris {tris} | wasm memory {:.1} MB | au-frames-mixed {}",

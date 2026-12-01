@@ -469,3 +469,40 @@ fn practice_step_allocates_nothing() {
     assert!(c.1 > 0 && c.2 > 0, "the level waited while the CPUs searched");
     assert_eq!(c.0, 0);
 }
+
+/// M5 Task 8 (the lead's carry from Task 6's note): a new pair keeps the rollouts at 0 B. The DUMMY CPU searching against P1 (human:
+/// every rollout puts a stand-in brain in his seat), then RESET POSITION (PRACTICE-RESET) and RESTART (PAUSE-DO's START-MATCH), each a
+/// respawn: new handles in the same slots. `mcts::rollout_start` keeps the last stand-in by the slot pairing `Store::clone_from` uses,
+/// so the rollouts after a respawn reuse it; before the fix they boxed a new `Brain` and grew its reserves (3 allocations). The respawn
+/// call itself (outside every battle step: a pause row) is counted apart and printed.
+#[test]
+fn respawn_rollouts_allocate_nothing() {
+    let (mut m, mut s) = scene(2803);
+    duel_sim::debug::debug_command(&mut m, &mut s, 2832);
+    m.log_on = false;
+    m.log.clear();
+    let run = |m: &mut Match, s: &mut Search| {
+        let (r0, a0) = (s.mc_stats[1], alloc::count());
+        for _ in 0..3000 {
+            flow::sim_step(m, s, &mut NoInput, &mut NoLook);
+        }
+        assert_eq!(m.unported, None);
+        (alloc::count() - a0, s.mc_stats[1] - r0)
+    };
+    let warm = run(&mut m, &mut s);
+    assert!(warm.1 > 0, "the DUMMY CPU searched");
+    type Respawn = fn(&mut Match, &mut Search);
+    let respawns: [(&str, Respawn); 2] =
+        [("RESET POSITION", |m, _| practice::reset(m)), ("RESTART", |m, s| flow::start_match(m, s))];
+    for (name, respawn) in respawns {
+        let (p1, a0) = (m.p1, alloc::count());
+        respawn(&mut m, &mut s);
+        let at = alloc::count() - a0;
+        assert!(m.p1 != p1 && m.p1.slot() == p1.slot(), "{name}: a new handle in the same slot");
+        let (a, rollouts) = run(&mut m, &mut s);
+        eprintln!("respawn_rollouts_allocate_nothing: {name}: {at} allocations in the respawn call, then {a} in 3000 steps ({rollouts} rollouts)");
+        assert_eq!(m.flow, Flow::Battle, "{name}");
+        assert!(rollouts > 0, "{name}: the DUMMY CPU searched after the respawn");
+        assert_eq!(a, 0, "{name}");
+    }
+}
