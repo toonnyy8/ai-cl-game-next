@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The replay gate (docs/bevy/M1_NOTES.md §5, M2_NOTES.md §9) through `duel-tools replay`, 4 at a time. Prints "name status first-step" rows.
-# Exit 0 when every trace is OK (with --allow-unported: OK or UNPORTED). ORACLE defaults to this checkout's build/oracle.
+# Exit 0 when every trace is OK. ORACLE defaults to this checkout's build/oracle.
 # Default: M1's 22 brainless gate traces (18 + the 4 scripted outcome traces, docs/bevy/M0_NOTES.md §4), and M4a's 25 with Hisagi
 # (docs/bevy/M4A_NOTES.md §4): his 15 cvc traces, the 5 cvctag-h, and the trials trial-sp-kits-kenpachi / -ichigo / -hisagi,
 # trial-sp-costs, trial-sp-xch-r4: 47; and M4b's 32 with Yamamoto (docs/bevy/M4B_NOTES.md §3): his 21 cvc traces, the 7 cvctag-y, and the
@@ -16,18 +16,18 @@
 # --snap: every 40 battle ticks a
 # snapshot (into the slot the last one used), a 40-step rollout on the live match, and the restore from it (M1_NOTES §5; the outcome line
 # stays first).
-# A rollout cut short by an `unported!` path fails its row even with --allow-unported, since its value was wrong: a --snap rollout's
-# (SNAP-UNP) and a CPU rollout's (MC-FULL-STEP's / STRAT-ROLL's: CPU-UNP). NAMES (env): other trace names instead of the set's.
+# A Lisp error halting a run (`Match.halt`: a debug command's, a step's, a CPU or --snap rollout's) is a DIVERGED row (no keyed run
+# halts; the `unported!` rows UNPORTED / SNAP-UNP / CPU-UNP and --allow-unported left in M5 Task 9). NAMES (env): other trace names
+# instead of the set's.
 set -u
 cd "$(dirname "$0")/../.."
-allow=0; live=0; wasm=0; extra=()
+live=0; wasm=0; extra=()
 for a in "$@"; do
   case "$a" in
-    --allow-unported) allow=1 ;;
     --snap) extra+=(--snap 40) ;;
     --live) live=1 ;;
     --wasm) wasm=1 ;;
-    *) echo "usage: $0 [--live] [--wasm] [--snap] [--allow-unported]"; exit 2 ;;
+    *) echo "usage: $0 [--live] [--wasm] [--snap]"; exit 2 ;;
   esac
 done
 ORACLE=${ORACLE:-$PWD/build/oracle}
@@ -82,9 +82,6 @@ for n in $names; do
   line=$(head -1 "$out/$n")
   case "$line" in
     "replay OK"*) st=OK ;;
-    "replay UNPORTED"*"in a --snap rollout"*) st=SNAP-UNP; ok=0 ;;
-    "replay UNPORTED"*"in a rollout from tick"*) st=CPU-UNP; ok=0 ;;
-    "replay UNPORTED"*) st=UNPORTED; [ $allow = 1 ] || ok=0 ;;
     "replay DIVERGED"*) st=DIVERGED; ok=0 ;;
     *) st=ERROR; ok=0 ;;
   esac

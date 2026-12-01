@@ -1069,3 +1069,144 @@ Each edit is the smallest the measurement needed. Every one but the carry is beh
   - `src/render/frame.rs`: an `off()` guard per pass group, and the encode timer.
   - `src/render/copy.rs`: the copy timer.
   - `Cargo.toml`: the feature.
+
+## 9. The `unported!` scaffolding out (Task 9, M5-R4)
+
+### 9.1 What left
+
+- duel-sim: the `unported!` macro (lib.rs) and its test, `Match.unported` (its slot in `match_clone!` now `brains_detached`, 9.4),
+  `Search.cut` / `cut_rollouts`, every `.unported` guard (the 68 lines of M4B_NOTES §10.2 and the rest: combat.rs's `bail!` macro and
+  its 13 uses, hazards / gauges / round / core_sim / ichigo hooks / core_ai / brain_system / flow / practice), and the hook table's
+  `stub` column (`unp`, `sym_of`, `set_stub`, `Hooks::stubbed`). The wrappers that only carried a guard's "go on" bit return nothing:
+  `MoveCall::call`, `gauges::set_form`, `core_sim::core_snap_lv`, `fighter::moves::run_on_frame`, `round::kikon_worth` (an `i64`, no
+  `Option`); their callers lost their early returns. `debug::force_form` ignores SET-FORM's result as FORCE-FORM does (DIVERGENCES §2's
+  `force_form` row gone).
+- duel-look: `Scene.unported`, the `Option<&'static str>` channel of `HzLookFn` (the 29 hazard looks), `hazard_draw`, `vfx_aura`, `aura`,
+  `draw_aura`, `fighter_auras`, `draw_fighter`: all return `()`.
+- duel-tools: `Outcome::Unported` (replay's exit 3 for it; exit 3 stays for a refused flag), `check_unported`, `check_cut`,
+  `snaps_unported` (the `snap:` line is `N rollouts of 40 sim steps`), draw's exit 3 (a halt is `draw HALT <scene> frame <f>: game-frame:
+  …`, exit 1), cvc's `unported` error text (`game-frame: …`), `snap_rollout_keeps_unported` (deleted with the macro, the lead's
+  decision 4). `replay-gate.sh` lost `--allow-unported` and its UNPORTED / SNAP-UNP / CPU-UNP rows (a halt is a DIVERGED row).
+- duel-app: the STOPPED line (`stop_text`, `text`) and `duel: stopped: unported …`; 9.5.
+
+`grep -rn unported rs` prints three history comments (kit.rs's probe doc, ichigo_ki.rs's IKS test doc, duel-app's game.rs test doc).
+
+### 9.2 Every site and how it ended
+
+M4B_NOTES §10.4's 14 (9 sim, 5 look) and §10.2's kept-for-M5 sites:
+
+| site | end | where |
+|---|---|---|
+| debug.rs `_ => "debug N"` | (d) silent, the registry (M5-R1) | Task 4 |
+| debug.rs 2393 without fighters, 2311 / 2510-2512 without P1 | (a) `Match.halt` | Task 4 |
+| debug.rs ICHIGO-TEST's P2 action | ported / past its rows (a) | Task 4 |
+| yama/debug.rs 87470-87479 out of form | (a) | Task 4 |
+| gate.rs START-PAIR-GATE without a roster slot | (a) | Task 4 |
+| combat.rs float damage, `:spare` under a float Reishi | **(c), the brief's (b) ruled out** (9.3): `KitTable::new` refuses a `:spare` window, `unreachable!(FLOAT_DMG)` | this task |
+| combat.rs float damage, chip under a float Reishi | the same (a `:chip` rate refused) | this task |
+| cpu/ichigo_ki.rs IKS integer weights | (b) ported: `acc += (w as f64 / sum as f64) as f32` (ECL's `ecl_to_float` of the ratio: number.d `ratio_to_double`, then the cast; plus.d CASE_SINGLE_FLOAT_RATIO), test `mode_pick_integer_weights` | this task |
+| vfx.rs VFX-AURA's unknown kind | **the Lisp's no-op** (9.3): VFX-AURA's catch-all funcalls a kind only when `fboundp`, no keyword is | this task |
+| vfx.rs a kit aura function through VFX-AURA | (c) `unreachable!`: `LookTable::new` binds every upper-case `:aura`, draw/fighter.rs's `aura` calls it | this task |
+| fx/hazard.rs an unknown hazard look | (c) `LookTable::new` checks every move's upper-case `:look` against `kits::hz_look`; duel-look tests/kits.rs `every_hazard_look_resolves` scans duel-sim's `Sym("…-LOOK")` / `Sym("…-WAVE")` literals (17); `unreachable!` | this task |
+| draw/ichigo.rs ICHIGO-CLONE-LOOK / -ECHO-LOOK without their data | (c) `unreachable!` naming ichigo/clones.rs's spawns (each look spawned with its ICC / ICE) | this task |
+| flow.rs PRACTICE (3 sites), hisagi/debug.rs 83811-83814 | ported | Tasks 2, 6 |
+| cpu/core_ai.rs `masher-step` | ported | Task 3 |
+| practice.rs DUMMY-CANCEL-PRESS on a NIL start | (a) inside a step (9.4) | this task |
+| kit.rs the `stub` column | removed; its two tests now probe (9.6) | this task |
+
+### 9.3 Rulings made here (for the lead's review)
+
+- **Float damage is (c), not (b).** A float damage needs a float Reishi (only a trial's `set` event writes one) *and* a `:spare` window or
+  a `:chip` rate (APPLY-HIT's MIN, CHIP-DAMAGE, against Reishi - 1). All 539 hit windows of moves.json have `chip` null and no flag list
+  holds `spare` (the flags: ranged 113, no-close 70, ender 20, breaker 4, ranged-ward 2, stance 2, guard-crush 2, through 1, keep-bind
+  1); the windows built in code (the clones' and echoes' copies of data windows, Yamamoto's fires, the delayed hits, the perfect Hoho's,
+  hashline's) have `chip: None` and no `:spare`. So no trial can reach it either, and the full `Num` port (dealt, grey, combo-dmg,
+  taken, `Event::Hit`, `DelayHit`, the bind-damage hook, the gains) would be hot-path code for data no kit has. `KitTable::new` panics on
+  such a window with `combat::FLOAT_DMG`'s text, the two float arms are `unreachable!` naming it, the integer `:spare` and chip code stays
+  as ported. Test `float_damage_windows_refused_at_load` (the data is clean; a `:chip` 0.5 or a `spare` flag on KE-Z-J1 is refused).
+  DIVERGENCES §1's trial row says so.
+- **VFX-AURA's unknown kind draws nothing**, as the Lisp (not a load check): `(t (when (and kind (fboundp kind)) (funcall …)))`.
+- **Decision 1 supersedes M5-R4's "no guard runs inside a step"**: DUMMY-CANCEL-PRESS's error is the one known Lisp error in a step, and
+  it must unwind the step at its point (9.4): four `m.halt` checks in flow.rs, one per level, plus one after each rollout.
+- **halt_surfaces_on_page uses 2809, not 2393.** On the title 2393 does not halt (the title has its pair, so `sides` finds both; the
+  Lisp's 2393 does not error there either). 2809 on the title is PRACTICE-DUMMY! on the title's brainless P2: the Lisp's error, and the
+  page side of decision 2.
+- **Halt texts.** The two new ones are ECL's own, as SHOW-FATAL prints them (`~a: ~a`, characters outside 32-126 removed, so the
+  newline of the type error goes and leaves "is  NILwhich"), checked on the host ECL against the native image `build/simgate/duel.fas`
+  (built 2026-11-22 22:58 from 94605492; practice.lisp, control.lisp, components.lisp, combat.lisp, gauges.lisp, rules.lisp,
+  cpu-ki-ichigo.lisp differ from lisp-freeze only by a comment): `practice::NIL_START` "Too few arguments supplied to a inlined lambda
+  form." and `practice::NO_BRAIN` "In function STRUCTURE-SET, the value of the first argument is  NILwhich is not of the expected type
+  BRAIN". Task 4's halts keep their descriptive texts (their ECL messages were not probed); the overlay prefixes `game-frame: ` to
+  every one.
+
+### 9.4 The halt inside a step, and the brainless flag (decisions 1, 2)
+
+- `practice::dummy_press` on DUMMY-STARTS' NIL entry sets `m.halt = NIL_START` and returns. The step unwinds as the Lisp error does:
+  PRACTICE-STEP stops (no refill, no AWAKEN row), `sim_systems` skips CORE-XCH-STEP, `sim_core` skips GOD-UPDATE / PROBE-UPDATE,
+  `sim_step` skips FQ-MATCH-END's apply, FEEDBACK-SYSTEM (`look.step`: the step's EMITs are never drawn), HASH-LOG's step end and
+  MC-FULL-STEP, `advance_sim` runs no more steps, and `frame` still applies the immediate calls already queued (`look.frame`: what the
+  Lisp did at once before the error, its LOG-MSG lines among them) and returns false.
+- Rollouts: WITH-ROLLOUT, MC-FULL-ROLL and STRAT-ROLL bind no handler (rollout.lisp, cpu-mcts.lisp, strategy-glue.lisp: no
+  `handler-case`, `ignore-errors` or `unwind-protect`), so an error in a rollout reaches RUN-FRAME. `sim_rollout` / `mc_full_rollout`
+  stop on the scratch's halt, `rollout_end` copies it onto the live match (`&mut m.halt`), and MC-FULL-STEP / STRAT-FULL-STEP return
+  at once. `replay --snap`'s rollout keeps a halt on the restored match.
+- `Match.brains_detached` (not Lisp's) is set by the replay tool's RP-DETACH (`Replayer::detach`, `--bench`'s step end). P2 without a
+  brain at PRACTICE-DUMMY! / DUMMY-PRESS!: detached, nothing written (the trace's vpad holds the press); live (the page; debug 2809-2815
+  / 2832 on the title or in VS PLAYER; 2800-2808 and 83811-83814 start a match first, which spawns the brain) the Lisp's error, `NO_BRAIN`. The handlers stop after it (2809-2815's place and
+  scene line, the pause row's label line). DIVERGENCES §2's row now covers only the tool's mode.
+
+### 9.5 The page's halt frame (decision 3)
+
+A debug handler's halt also runs the sink's `frame_begin` at dt 0 before `frame` returns (the review fix, 24b3cba0): last frame's
+sounds and lines go, the handler's queued calls (its `debug cmd N` line) apply, and no screen effect advances.
+
+
+`Game::frame`: when `flow::frame` returns false, `stopped` takes `m.halt`, the frame skips `deck.after_steps`, `draw_frame` and
+`frame_end` (the frozen page presents nothing after the error: OUT keeps the last frame drawn, which the page keeps showing); the page's
+driver (main.rs) prints the frame's lines (DEBUG-COMMAND's `debug cmd N` first, as LOG-MSG printed it before the error), then
+`bridge::engine_fatal(fatal_text(why))` calls index.html's `fatal` (now also `globalThis.engineFatal`): the console's `engine
+fatal: game-frame: …` line and the overlay "THE GAME STOPPED / game-frame: … — reload to try again." (the frozen shell's veil text, engine/web/shell.html, set at the merge on the review's Minor 1; natively the same line on stdout).
+The frozen page prints `SOUL DUEL stopped: game-frame: …` (console.error) and its veil "THE GAME STOPPED / game-frame: … — reload to try
+again."; the Rust overlay keeps its own wording, as for its other fatal paths. page-smoke.sh, page-log-check.sh and script-sweep.py read
+`game-frame:` / `engine fatal: game-frame:` where they read `duel: stopped`.
+
+### 9.6 Tests (RED on the base 8f3ca5ed, then GREEN)
+
+RED was run in a scratch worktree of 8f3ca5ed with the new tests copied in and only the constants / field they name added (no
+behaviour): each failed there, each passes here.
+
+| test | RED on the base | GREEN |
+|---|---|---|
+| duel-app `halt_surfaces_on_page` (replaces `unported_surfaces_on_page`) | "the halted frame draws nothing" (the old frame drew, then the STOPPED line) | ok |
+| duel-sim tests/practice.rs `nil_start_halts_the_step` (Kenpachi's dummy in KE-Z-J5's recovery after a hit, Ichigo's IC-N1A 6 frames off) | `(None, 4)` vs `(Some("Too few arguments …"), 4)` (the base stopped with `unported!`) | ok |
+| tests/practice.rs `debug_scene_on_the_title` (both flag settings; 2812 on the title, DUMMY-PRESS! with P2's brain gone) | no halt on the title | ok |
+| tests/kit.rs `float_damage_windows_refused_at_load` | "refused at load" (no panic) | ok |
+| cpu/ichigo_ki.rs `mode_pick_integer_weights` (2 3 5 7 0, the ECL sums' bits) | :generic (the `unported!` stop) | ok |
+| duel-look tests/kits.rs `every_hazard_look_resolves` | (new check, passes on the base) | ok |
+| duel-tools replay.rs `halt_fails_the_run` (replaces `cut_rollout_fails_the_run`) | (the API is new) | ok |
+
+Rewritten without the stub column: tests/kit.rs `absent_hook_is_the_generic_rule`'s third run is a test-local probe per key (a hook
+that counts its calls in a thread-local and answers the generic rule; the run must equal the generic one and count a call); tests/fighter.rs
+`awaken_command_without_p` puts a :p that takes the press on Ichigo's row and sees TRY-COMMAND answer T. `live_first_step_matches_the_key`
+stops its loop on its own clone instead of `m.unported`.
+
+### 9.7 Gates
+
+Sim gates on 24b3cba0 (the release binaries of that tree; the last commit changes only duel-app's main.rs / game.rs print order on
+a halt and page-smoke.sh); page checks on `dist/rs-t9` (`tools/port/build-web.sh duel-app dist/rs-t9 release`), machine load 33-45.
+
+| gate | expected | result |
+|---|---|---|
+| `ORACLE=… cargo test --workspace --release --no-fail-fast` | all pass | 527 passed, 0 failed, 3 ignored |
+| `cargo clippy --workspace --all-targets --release -D warnings`; duel-app / -look / -sim / -data on wasm32 | 0 | 0 / 0 |
+| `tools/port/replay-gate.sh` / `--snap` / `--wasm` | 83 OK | 83 / 83 / 83 OK |
+| `--live` / `--live --snap` / `--wasm --live` | 99 OK | 99 / 99 / 99 OK |
+| `duel-tools cvc --check` cvc-tag / -h / -y | 88 / 193 / 224 lines | 88 / 193 / 224 lines equal |
+| `duel-tools draw --check --exact`, all 135 scenes | 132 exact + the known three | 132 exact; battle-2001 (fxa 1.86e-9), battle-2025 (2.98e-8), cine-ic-kessa-getsuga (3.73e-9); 0 allocations in all 135 (frame and `draw_frame`) |
+| `tools/port/page-log-check.sh dist/rs-t9` | rows 1-18 | 18 PASS (the 24b3cba0 dist: no halt in any row, so the print-order change does not reach them) |
+| `script-sweep.py dist/rs-t9 --only duel-practice duel-practice-fs duel-sp-cues duel-touch-left` | PASS | 4 PASS (the 24b3cba0 dist) |
+| `tools/port/page-smoke.sh dist/rs-t9` | rows 2-16 (row 1 load-bound) | 16/16 PASS (row 1 too) on the final dist |
+| the halt on the page (run.mjs, 2809 at 3 s on the title) | `debug cmd 2809`, then `engine fatal: game-frame: …`, the overlay | `debug cmd 2809`, then `engine fatal: game-frame: In function STRUCTURE-SET, …`; the overlay "The game stopped: game-frame: …. Reload to continue." shown (final dist) |
+
+page-smoke rows 2 and 12 read `debug 2005`, the page's old line; DEBUG-COMMAND's `debug cmd 2005` replaced it in Task 4 (a279626e), so
+both rows failed on the base too. They now read `debug cmd 2005`.

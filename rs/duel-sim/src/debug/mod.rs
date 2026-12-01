@@ -349,7 +349,8 @@ pub fn place(m: &mut Match, dist: f32) {
 
 /// port: FORCE-FORM: SET-FORM, then awakened when the new kit is an awakening.
 pub fn force_form(m: &mut Match, e: Entity, form: Form) {
-    if crate::gauges::set_form(m, e, form) && crate::fighter::kit_of(m, e).awakening {
+    crate::gauges::set_form(m, e, form); // (SET-FORM's result ignored, as FORCE-FORM does)
+    if crate::fighter::kit_of(m, e).awakening {
         m.gauges.get_mut(e).unwrap().awakened = true;
     }
 }
@@ -554,7 +555,7 @@ mod tests {
         assert!(m.skip_cines && m.cine.as_ref().unwrap().skip);
         debug_command(&mut m, &mut s, 2100);
         assert!(!m.skip_cines && !m.cine_hold);
-        assert_eq!(m.unported, None);
+        assert_eq!(m.halt, None);
     }
 
     /// Debug 2106 (`*perf-log*`) changes nothing the sim or the draw reads (the state hash line); 2107 logs that line while P1 lives
@@ -574,7 +575,7 @@ mod tests {
         m.log.clear();
         debug_command(&mut m, &mut s, 2107);
         assert!(m.log.is_empty());
-        assert_eq!(m.unported, None);
+        assert_eq!(m.halt, None);
     }
 
     /// Debug 2101 (`*konpaku-start*` 2, M4b Task 8: the Yamamoto Kikon scripts send it): every later START-MATCH gives both 2 Konpaku,
@@ -589,7 +590,7 @@ mod tests {
         debug_command(&mut m, &mut s, 2101);
         assert_eq!(k(&m), [max, max], "the running match keeps its Konpaku");
         debug_command(&mut m, &mut s, 2501);
-        assert_eq!((k(&m), m.unported), ([2, 2], None), "the next START-MATCH starts both at 2");
+        assert_eq!((k(&m), m.halt), ([2, 2], None), "the next START-MATCH starts both at 2");
     }
 
     /// Debug 2393: both fighters 2.2 m apart, idle, their vpads cleared and a held CPU press let go; without fighters it is refused
@@ -605,7 +606,7 @@ mod tests {
         assert_eq!(m.fighter.get(m.p2).unwrap().brain.as_ref().unwrap().press_left, 0);
         let mut m = crate::hashline::tests::new_match(); // (no fighters spawned)
         debug_command(&mut m, &mut s, 2393);
-        assert_eq!((m.unported, m.halt), (None, Some("debug 2393 without fighters")));
+        assert_eq!(m.halt, Some("debug 2393 without fighters"));
     }
 
     /// 2311 (both awakening gauges full, `*cine-hold*` off) and 2510-2512 (P1's SP pointer), on the title's plaza and in a battle.
@@ -614,7 +615,7 @@ mod tests {
         let (mut m, mut s) = title();
         debug_command(&mut m, &mut s, 2311); // (the title's plaza fighters: the Lisp's *p1* / *p2* are set there too)
         debug_command(&mut m, &mut s, 2512);
-        assert_eq!(m.unported, None);
+        assert_eq!(m.halt, None);
         let (mut m, mut s) = title();
         debug_command(&mut m, &mut s, 83000);
         m.cine_hold = true;
@@ -625,7 +626,7 @@ mod tests {
             debug_command(&mut m, &mut s, c);
             assert_eq!(m.fighter.get(m.p1).unwrap().ptr, p);
         }
-        assert_eq!(m.unported, None);
+        assert_eq!(m.halt, None);
     }
 
     /// FORCE-SPECIAL 5, 6, 8, 9, 10 (2305-2310): P1 Kenpachi against an idle Ichigo at the scene's distance; the kit command's move
@@ -635,7 +636,7 @@ mod tests {
         for (c, d, mv) in [(2305, 7.0, None), (2306, 3.5, Some("ke-breaker")), (2308, 4.0, Some("ke-stance")), (2309, 5.0, Some("ke-buttagiru")), (2310, 5.0, Some("ke-charge"))] {
             let (mut m, mut s) = title();
             debug_command(&mut m, &mut s, c);
-            assert_eq!(m.unported, None, "{c}");
+            assert_eq!(m.halt, None, "{c}");
             let (p1, p2) = (m.p1, m.p2);
             let ch = |e| m.fighter.get(e).unwrap().character;
             assert_eq!((ch(p1), ch(p2)), (Some(Kenpachi), Some(Ichigo)), "{c}");
@@ -662,7 +663,7 @@ mod tests {
             let (mut m, mut s) = title();
             debug_command(&mut m, &mut s, 2505);
             debug_command(&mut m, &mut s, 2440 + k);
-            assert_eq!(m.unported, None, "{k}");
+            assert_eq!(m.halt, None, "{k}");
             let (p1, p2) = (m.p1, m.p2);
             assert_eq!(crate::fighter::pos_of(&m, p2)[0] - crate::fighter::pos_of(&m, p1)[0], 2.2);
             for e in [p1, p2] {
@@ -714,7 +715,7 @@ mod tests {
         let (p, q) = (crate::fighter::pos_of(&m, m.p1), crate::fighter::pos_of(&m, m.p2));
         let d = ((q[0] - p[0]).powi(2) + (q[2] - p[2]).powi(2)).sqrt();
         assert!((d - 4.0).abs() < 1e-5 && q[1] == 0.0, "{p:?} {q:?}");
-        assert_eq!(m.unported, None);
+        assert_eq!(m.halt, None);
     }
 
     /// LM-RESULTS-SCENE 3 (debug 2404, the brief's "2403": 2401-2403 are the three outcomes) puts SELECT up with P1 Hisagi; since M4a
@@ -723,7 +724,7 @@ mod tests {
     fn debug_2404_selects_hisagi() {
         let (mut m, mut s) = title();
         debug_command(&mut m, &mut s, 2404);
-        assert_eq!((m.flow, m.picks, m.unported), (Flow::Select, [Hisagi, Ichigo], None));
+        assert_eq!((m.flow, m.picks, m.halt), (Flow::Select, [Hisagi, Ichigo], None));
     }
 
     #[test]
@@ -754,7 +755,7 @@ mod tests {
         set_field(&mut m, None, "SIM-RND-STATE", &LispValue::Int(1779033703)).unwrap();
         assert_eq!((m.fighter.get(m.p2).unwrap().state, m.rng.state()), (State::Guard, 1779033703));
         assert_eq!(set_field(&mut m, Some(0), "HSS-BOUND", &LispValue::T), Ok(()));
-        assert!(m.hss.get(m.p1).unwrap().bound && m.unported.is_none()); // (Hisagi's bind flags: M4a Task 3)
+        assert!(m.hss.get(m.p1).unwrap().bound && m.halt.is_none()); // (Hisagi's bind flags: M4a Task 3)
         assert!(set_field(&mut m, Some(0), "HSS-NOPE", &LispValue::T).is_err());
     }
 

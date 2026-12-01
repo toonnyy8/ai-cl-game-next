@@ -398,7 +398,7 @@ mod tests {
             for c in unclaimed.into_iter().chain([2108]) {
                 m.log_on = false;
                 debug_command(&mut m, &mut s, c);
-                assert_eq!((hash(&m), m.log.len(), m.halt, m.unported, m.log_on), (h0.clone(), 0, None, None, true), "{c}");
+                assert_eq!((hash(&m), m.log.len(), m.halt, m.log_on), (h0.clone(), 0, None, true), "{c}");
             }
         }
         let (mut m, mut s) = title();
@@ -428,7 +428,7 @@ mod tests {
         for c in [2300, 2301, 2302, 2303, 2304, 2312, 2399] {
             debug_command(&mut m, &mut s, c);
         }
-        assert_eq!((hash(&m), m.halt, m.unported), (h0, None, None));
+        assert_eq!((hash(&m), m.halt), (h0, None));
     }
 
     /// PROBE-MASH (2320) and PROBE-UPDATE: P2's switched-off brain holds Quick down on even steps after the start, up on odd ones; past
@@ -540,7 +540,7 @@ mod tests {
         }
         let b = m.fighter.get(m.p2).unwrap().brain.as_ref().unwrap();
         assert_eq!((m.gauges.get(m.p2).unwrap().awaken, b.difficulty, b.delay), (m.knobs.awaken_max, crate::components::Difficulty::Hard, 8));
-        assert_eq!((m.halt, m.unported), (None, None));
+        assert_eq!(m.halt, None);
     }
 
     /// The knob commands (2600+k `*red-threshold*`, 22000+k / 23000+k the guard gauge's regen) hold for the run, and START-MATCH names each

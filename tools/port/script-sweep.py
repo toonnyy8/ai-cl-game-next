@@ -36,7 +36,7 @@ MSG = re.compile(r'^duel |^debug cmd ')
 DEBUG = re.compile(r'^debug cmd ')
 FIRST_CMD = re.compile(r'^debug (cmd )?\d+$')   # (a page's first debug command: `debug cmd N`; `debug N` from a pre-M5-fix Rust page)
 WALL = re.compile(r'^duel mcfull ')   # (LOG-MSG lines that carry wall-clock milliseconds: MC-FULL's cost line; never compared)
-STOPPED, STOP = re.compile(r'^duel: stopped', re.M), -100   # (run's code for a Rust page ended at its `duel: stopped` line)
+STOPPED, STOP = re.compile(r'^engine fatal: game-frame: ', re.M), -100   # (run's code for a Rust page a Lisp error halted: its fatal line)
 PHONE = {'duel-mobile', 'duel-mobile-insets', 'duel-touch', 'duel-touch-left'}   # (the touch scripts: --mobile --size 390x844 too)
 DOC_SOURCES = ('tests/scripts/*.py', 'tests/*.py', 'tools/*.py', 'docs/**/*.md')
 
@@ -146,7 +146,7 @@ def run(dist, name, log, rust=False):
                 return p.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 pass
-            if rust and STOPPED.search(open(log, errors='replace').read()):   # (a stopped Rust page draws nothing more: end its run, STOP)
+            if rust and STOPPED.search(open(log, errors='replace').read()):   # (a halted Rust page draws nothing more: end its run, STOP)
                 p.terminate()
                 try:
                     p.wait(60)
@@ -305,7 +305,7 @@ def main():
         rc = 0 if logs else run(dist, n, log, rust=True)
         got = open(log, errors='replace').read()
         key = open(os.path.join(PAGES, n + '.log')).read()
-        stop = re.search(r'^duel: stopped.*$', got, re.M)
+        stop = re.search(r'^engine fatal: game-frame: .*$', got, re.M)
         res, c = compare(key, got, fixed=bool(entries[n]['flags']['fixed_dt']))
         why = [f'{s}: {d}' for s, d in res.items() if d]
         if stop:

@@ -42,7 +42,7 @@ run debug --size 640x360 --fixed-dt 16.666667 --timeout 1200 --script "$tmp/debu
 done_n=$(grep '^\[eval\]' "$tmp/debug.log" | tail -1 | tr -dc 0-9)
 r2=$(grep '^\[eval\]' "$tmp/debug.log" | sed -n 3p | tr -dc 0-9); r17=$(grep '^\[eval\]' "$tmp/debug.log" | sed -n 4p | tr -dc 0-9)   # (the game's frame counter)
 echo "  frames done at virtual 16.9 s: ${done_n:-none}; browser frames counted at 2 s / 16.85 s: ${r2:-none} / ${r17:-none}; $(grep '^perf:' "$tmp/debug.log" | tail -1)"
-[ $e = 0 ] && clean debug && grep -qx '\[eval\] "stubbed"' "$tmp/debug.log" && grep -qx 'debug cmd 2005' "$tmp/debug.log" && ! grep -q '^duel: stopped' "$tmp/debug.log" && [ "${done_n:-0}" -ge 900 ] && [ "${r17:-0}" -ge $(( ${r2:-0} + 800 )) ]
+[ $e = 0 ] && clean debug && grep -qx '\[eval\] "stubbed"' "$tmp/debug.log" && grep -qx 'debug cmd 2005' "$tmp/debug.log" && ! grep -q 'game-frame:' "$tmp/debug.log" && [ "${done_n:-0}" -ge 900 ] && [ "${r17:-0}" -ge $(( ${r2:-0} + 800 )) ]
 row "fixed-dt 2005 with getGamepads throwing: debug cmd 2005, >= 900 frames done" $?
 fi
 
@@ -170,7 +170,7 @@ run plain --size 640x360 --fixed-dt 16.666667 --timeout 600 --script "$tmp/plain
 f3=$(grep '^\[eval\]' "$tmp/plain.log" | sed -n 2p | tr -dc 0-9); f6=$(grep '^\[eval\]' "$tmp/plain.log" | sed -n 3p | tr -dc 0-9)
 echo "  $(grep -m1 '^page: first frame' "$tmp/plain.log"); frames done 3 s / 6 s: ${f3:-?} / ${f6:-?}"
 [ $e = 0 ] && clean plain && grep -qE '^page: first frame at browser frame [0-9]+: 1 frame\(s\)$' "$tmp/plain.log" && grep -qx 'duel -> TITLE' "$tmp/plain.log" \
-  && grep -qx 'debug cmd 2005' "$tmp/plain.log" && ! grep -q '^duel: stopped' "$tmp/plain.log" && [ "${f6:-0}" -ge $(( ${f3:-0} + 150 )) ]
+  && grep -qx 'debug cmd 2005' "$tmp/plain.log" && ! grep -q 'game-frame:' "$tmp/plain.log" && [ "${f6:-0}" -ge $(( ${f3:-0} + 150 )) ]
 row "the default page: the title, one frame at the first ready update, then a fight" $?
 fi
 
@@ -178,7 +178,7 @@ if want 13; then
 # 13. a stray error leaves the running game alone (the final review's I3): after 2005 starts a fight, a `throw` from an injected
 # script's timer, a rejected promise and a `Script error.` ErrorEvent (an in-app browser's script) show no overlay and the frames go on
 # (run.mjs exits 1 on the throw and the rejection it reports: both are checked as seen); a failure after the start is worded as a stop
-# ("The game stopped: ... Reload to continue."; before the start "Cannot start", rows 10 / 11)
+# ("THE GAME STOPPED\n... — reload to try again.", the frozen shell's veil; before the start "Cannot start", rows 10 / 11)
 cat > "$tmp/stray.json" <<'JSON'
 [{"at":2.0,"eval":"Module._debug_cmd(2005)"},{"at":3.0,"eval":"(setTimeout(() => { throw new Error('stray (probe)'); }, 0), Promise.reject(new Error('rejected (probe)')), dispatchEvent(new ErrorEvent('error', { message: 'Script error.' })), 'injected')"},{"at":3.5,"eval":"Module._frames_done()"},{"at":5.0,"eval":"[document.getElementById('fatal').style.display, Module._frames_done()].join('|')"},{"at":5.1,"eval":"(console.error('Caught rendering error: Validation Error (probe)'), document.getElementById('fatal').textContent)"}]
 JSON
@@ -187,8 +187,8 @@ d35=$(grep '^\[eval\]' "$tmp/stray.log" | sed -n 3p | tr -dc 0-9); o5=$(grep '^\
 d5=$(echo "$o5" | sed 's/.*|//' | tr -dc 0-9)
 echo "  frames done 3.5 s / 5 s: ${d35:-?} / ${d5:-?}; overlay at 5 s: $o5; after the start: $(grep '^\[eval\]' "$tmp/stray.log" | sed -n 5p)"
 grep -q '^EXCEPTION:.*stray (probe)' "$tmp/stray.log" && grep -q '^EXCEPTION:.*rejected (probe)' "$tmp/stray.log" && grep -qx '\[eval\] "injected"' "$tmp/stray.log" \
-  && [ "$(echo "$o5" | cut -c1-9)" = '[eval] "|' ] && [ "${d5:-0}" -ge $(( ${d35:-0} + 60 )) ] && ! grep -q '^duel: stopped\|DeviceLost' "$tmp/stray.log" \
-  && grep '^\[eval\]' "$tmp/stray.log" | sed -n 5p | grep -q '^\[eval\] "The game stopped: Caught rendering error: Validation Error (probe)\. Reload to continue\."$'
+  && [ "$(echo "$o5" | cut -c1-9)" = '[eval] "|' ] && [ "${d5:-0}" -ge $(( ${d35:-0} + 60 )) ] && ! grep -q 'game-frame:\|DeviceLost' "$tmp/stray.log" \
+  && grep '^\[eval\]' "$tmp/stray.log" | sed -n 5p | grep -q '^\[eval\] "THE GAME STOPPED\\nCaught rendering error: Validation Error (probe) — reload to try again\."$'
 row "a stray error, a rejected promise and Script error. after the start leave the game running; a stop after the start says so" $?
 fi
 
@@ -209,7 +209,7 @@ f55=$(grep '^\[eval\]' "$tmp/scroll.log" | tail -1 | tr -dc 0-9)
 t1=$(grep -o '^duel hash t=[0-9]*' "$tmp/scroll.log" | sed -n 1p | tr -dc 0-9); t2=$(grep -o '^duel hash t=[0-9]*' "$tmp/scroll.log" | sed -n 2p | tr -dc 0-9)
 echo "  at 2.5 s: visibility ${vis:-?}, canvas bottom ${bot:-?} px; match tick ${t1:-?} -> ${t2:-?}; frames done ${f25:-?} -> ${f55:-?}"
 [ $e = 0 ] && clean scroll && grep -qx '\[eval\] "scrolled"' "$tmp/scroll.log" && [ "$vis" = visible ] && [ "${bot:-1}" -le 0 ] \
-  && [ "${t2:-0}" -ge $(( ${t1:-0} + 150 )) ] && [ "${f55:-0}" -ge $(( ${f25:-0} + 150 )) ] && ! grep -q '^duel: stopped' "$tmp/scroll.log"
+  && [ "${t2:-0}" -ge $(( ${t1:-0} + 150 )) ] && [ "${f55:-0}" -ge $(( ${f25:-0} + 150 )) ] && ! grep -q 'game-frame:' "$tmp/scroll.log"
 row "a canvas scrolled out of view in a visible page: no pause, the match runs on (M4a-R11)" $?
 fi
 
@@ -229,7 +229,7 @@ f25=$(grep '^\[eval\]' "$tmp/hide.log" | sed -n 4p | tr -dc 0-9); f55=$(grep '^\
 t1=$(grep -o '^duel hash t=[0-9]*' "$tmp/hide.log" | sed -n 1p | tr -dc 0-9); t2=$(grep -o '^duel hash t=[0-9]*' "$tmp/hide.log" | sed -n 2p | tr -dc 0-9)
 echo "  match tick ${t1:-?} -> ${t2:-?}; frames done ${f25:-?} -> ${f55:-?}"
 [ $e = 0 ] && clean hide && grep -qx '\[eval\] "hidden and shown"' "$tmp/hide.log" && [ -n "$t1" ] && [ "$t1" = "$t2" ] \
-  && [ "${f55:-0}" -ge $(( ${f25:-0} + 150 )) ] && ! grep -q '^duel: stopped' "$tmp/hide.log"
+  && [ "${f55:-0}" -ge $(( ${f25:-0} + 150 )) ] && ! grep -q 'game-frame:' "$tmp/hide.log"
 row "a page hidden and shown again without a blur: the pause opens (its hide latched), the page draws on" $?
 fi
 

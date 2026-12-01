@@ -243,7 +243,7 @@ fn scene(c: i64) -> (Match, Search) {
     for _ in 0..3 {
         flow::sim_step(&mut m, &mut s, &mut NoInput, &mut NoLook);
     }
-    assert_eq!((m.flow, m.unported), (Flow::Battle, None));
+    assert_eq!((m.flow, m.halt), (Flow::Battle, None));
     (m, s)
 }
 
@@ -258,7 +258,7 @@ fn debug_scene_2803() {
     flow::go_title(&mut m);
     let mut s = Search::new();
     duel_sim::debug::debug_command(&mut m, &mut s, 2803);
-    assert_eq!(m.unported, None);
+    assert_eq!(m.halt, None);
     assert!(msgs(&m).contains(&"duel practice scene ICHIGO vs KENPACHI DUMMY GUARD ALL COUNTER OFF".to_string()), "{:?}", msgs(&m));
     let (f1, f2) = (m.fighter.get(m.p1).unwrap(), m.fighter.get(m.p2).unwrap());
     assert!(f1.brain.is_none() && f2.brain.as_ref().unwrap().off);
@@ -272,15 +272,84 @@ fn debug_scene_2803() {
     assert_eq!((m.practice.get().dummy, m.practice.get().counter), (Dummy::GuardAll, true));
 }
 
-/// On the title (no brains) PRACTICE-DUMMY! is the Lisp's error; the port writes the option and nothing else (DIVERGENCES §2: a
-/// brainless replay's detached seat looks the same).
+/// On the title (no brains) PRACTICE-DUMMY! is the Lisp's error (M5 Task 9's decision 2): live, the page's case, 2812 writes the option,
+/// then halts the game with ECL's text before its scene line; with the brains detached (the replay tool's brainless mode, RP-DETACH) P2
+/// writes nothing and the handler goes on to its line.
 #[test]
 fn debug_scene_on_the_title() {
+    let scene_line = |m: &Match| msgs(m).iter().any(|l| l.starts_with("duel practice scene"));
     let mut m = Match::new(data());
     flow::go_title(&mut m);
     let mut s = Search::new();
     duel_sim::debug::debug_command(&mut m, &mut s, 2812);
-    assert_eq!((m.practice.get().dummy, m.unported), (Dummy::GuardHit, None));
+    assert_eq!((m.practice.get().dummy, m.halt, scene_line(&m)), (Dummy::GuardHit, Some(practice::NO_BRAIN), false));
+    assert!(!flow::frame_headless(&mut m, &mut s, &mut NoInput, &mut NoLook), "no frame runs after it");
+    let mut m = Match::new(data());
+    flow::go_title(&mut m);
+    m.brains_detached = true;
+    duel_sim::debug::debug_command(&mut m, &mut s, 2812);
+    assert_eq!((m.practice.get().dummy, m.halt, scene_line(&m)), (Dummy::GuardHit, None, true));
+    // DUMMY-PRESS! in a PRACTICE step with P2's brain gone: the same split (only a brainless replay's seat has none there)
+    for detached in [false, true] {
+        let (mut m, mut s) = scene(2803);
+        (m.brains_detached, m.fighter.get_mut(m.p2).unwrap().brain) = (detached, None);
+        flow::sim_step(&mut m, &mut s, &mut NoInput, &mut NoLook);
+        assert_eq!(m.halt, (!detached).then_some(practice::NO_BRAIN), "detached {detached}");
+    }
+}
+
+/// DUMMY-CANCEL-PRESS on DUMMY-STARTS' NIL entry (M5 Task 9's decision 1; DIVERGENCES §1's old row): GUARD ALL's dummy (Kenpachi) in
+/// the recovery of KE-Z-J5, the string's last link, which touched P1 (`:hit`: DUMMY-STARTS' `(list (opt :j (kit-next …)))` with no next
+/// link is `(NIL)`), P1's IC-N1A hit a few frames off and the dummy's own window spent: the Lisp's DESTRUCTURING-BIND errors inside PRACTICE-STEP ("Too few
+/// arguments supplied to a inlined lambda form.", ECL's text on the host image). The step unwinds at that point: no FEEDBACK-SYSTEM, no
+/// HASH-LOG step end, no MC-FULL-STEP, and the frame runs no later step and returns false.
+#[test]
+fn nil_start_halts_the_step() {
+    struct Count(u32, u32);
+    impl duel_sim::screens::ScreenInput for Count {}
+    impl duel_sim::flow::PilotInput for Count {
+        fn read(&mut self, _m: &mut Match, _side: usize) {}
+        fn step_end(&mut self, _m: &mut Match, _s: &mut Search) {
+            self.0 += 1;
+        }
+        fn rollout_read(&mut self, _m: &mut Match, _side: usize) {}
+    }
+    impl duel_sim::look::CineLook for Count {}
+    impl duel_sim::look::LookSink for Count {
+        fn step(&mut self, m: &mut Match) {
+            self.1 += 1;
+            m.looks.clear();
+        }
+    }
+    let (mut m, mut s) = scene(2803);
+    let (p1, p2) = (m.p1, m.p2);
+    let id = |m: &Match, e, name: &str| {
+        let mv = duel_sim::kit::kit_move(m.data, duel_sim::fighter::kit_of(m, e), name).expect(name);
+        duel_sim::fighter::id_of(m, mv)
+    };
+    let (j5, n1a) = (id(&m, p2, "ke-z-j5"), id(&m, p1, "ic-n1a"));
+    let put = |m: &mut Match| {
+        let (p1, p2) = (m.p1, m.p2);
+        for (e, mv, sf, cls) in [(p2, j5, 15, Cls::Na), (p1, n1a, 15, Cls::Ns)] {
+            let f = m.fighter.get_mut(e).unwrap();
+            (f.state, f.phase, f.mv, f.sf, f.cls, f.queued, f.hits, f.lock) = (State::Move, Some(duel_sim::components::Phase::Main), Some(mv), sf, Some(cls), None, 0, 0);
+        }
+        m.fighter.get_mut(p2).unwrap().contact = Some(duel_sim::components::Contact::Hit);
+    };
+    put(&mut m);
+    let (mut c, mut look, tick) = (Count(0, 0), Count(0, 0), m.match_tick);
+    flow::sim_step(&mut m, &mut s, &mut c, &mut look);
+    assert_eq!((m.halt, m.match_tick), (Some(practice::NIL_START), tick + 1));
+    assert_eq!((c.0, look.1), (0, 0), "no step end, no FEEDBACK-SYSTEM");
+    assert!(!flow::frame_headless(&mut m, &mut s, &mut c, &mut look));
+    assert_eq!((m.match_tick, c.0, look.1), (tick + 1, 0, 0), "no frame runs a step after the halt");
+    // (the frame that halts: its other steps never run; RUN-FRAME's HANDLER-CASE)
+    let (mut m, mut s) = scene(2803);
+    put(&mut m);
+    let tick = m.match_tick;
+    m.time.step_acc = 5.0 * duel_sim::time::STEP; // (a slow frame's backlog: several steps due)
+    assert!(!flow::frame(&mut m, &mut s, &mut c, &mut look, 0.0));
+    assert_eq!((m.match_tick, m.halt), (tick + 1, Some(practice::NIL_START)));
 }
 
 #[test]
@@ -336,7 +405,7 @@ fn practice_ko_resets() {
     duel_sim::debug::place(&mut m, 0.5);
     m.looks.clear();
     flow::match_over(&mut m, Some(p1));
-    assert_eq!((m.flow, m.winner, m.cine.is_none(), m.unported), (Flow::Battle, None, true, None));
+    assert_eq!((m.flow, m.winner, m.cine.is_none(), m.halt), (Flow::Battle, None, true, None));
     let (g1, g2) = (m.gauges.get(p1).unwrap(), m.gauges.get(p2).unwrap());
     assert_eq!((g1.reishi, g1.konpaku), (Num::I(g1.reishi_max), 7));
     assert_eq!((g2.reishi, g2.konpaku), (Num::I(practice_reishi(g2.reishi_max, 50)), 4));
@@ -350,7 +419,7 @@ fn practice_ko_resets() {
     assert!(m.cine.is_some());
     m.looks.clear();
     practice::reset(&mut m);
-    assert_eq!((m.flow, m.cine.is_none(), m.paused, m.unported), (Flow::Battle, true, false, None));
+    assert_eq!((m.flow, m.cine.is_none(), m.paused, m.halt), (Flow::Battle, true, false, None));
     assert_eq!(m.hazard.iter().count(), 0);
     assert_ne!(m.p1, p1, "a fresh pair");
     let g2 = m.gauges.get(m.p2).unwrap();
@@ -433,7 +502,7 @@ fn practice_step_allocates_nothing() {
             flow::sim_step(m, s, &mut NoInput, &mut NoLook);
             moves += (m.fighter.get(m.p2).unwrap().state == State::Move) as u64; // (a plain count: no allocation)
         }
-        assert_eq!((m.unported, m.flow), (None, Flow::Battle));
+        assert_eq!((m.halt, m.flow), (None, Flow::Battle));
         (alloc::count() - a0, moves)
     };
     let (a, moves) = run(&mut m, &mut s, 600, 3000);
@@ -459,7 +528,7 @@ fn practice_step_allocates_nothing() {
             flow::sim_step(m, s, &mut NoInput, &mut NoLook);
             waiting += !m.practice.get().aw_done as u64;
         }
-        assert_eq!(m.unported, None);
+        assert_eq!(m.halt, None);
         (alloc::count() - a0, waiting, s.mc_stats[1] - r0)
     };
     let w = pass(&mut m, &mut s);
@@ -486,7 +555,7 @@ fn respawn_rollouts_allocate_nothing() {
         for _ in 0..3000 {
             flow::sim_step(m, s, &mut NoInput, &mut NoLook);
         }
-        assert_eq!(m.unported, None);
+        assert_eq!(m.halt, None);
         (alloc::count() - a0, s.mc_stats[1] - r0)
     };
     let warm = run(&mut m, &mut s);

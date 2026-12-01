@@ -67,7 +67,22 @@ mod web {
         pub fn gp_get(k: i32) -> Result<i32, JsValue>;
         #[wasm_bindgen(catch, js_namespace = gamePage, js_name = set)]
         pub fn gp_set(k: i32, v: i32) -> Result<(), JsValue>;
+        // index.html's `globalThis.engineFatal` (its `fatal`: the console's `engine fatal: …` line and the overlay); `catch`: a page
+        // without it (a tool's) leaves only the throw
+        #[wasm_bindgen(catch, js_namespace = globalThis, js_name = engineFatal)]
+        pub fn engine_fatal(msg: &str) -> Result<(), JsValue>;
     }
+}
+
+/// port: engine/c/main.c m_fatal (engine_fatal) — a Lisp error's report MSG (SHOW-FATAL's `game-frame: …`) on the page: its overlay
+/// ("THE GAME STOPPED / … — reload to try again.", index.html `fatal`, the frozen shell's veil) and the console's `engine fatal: …` line; natively that line on stdout.
+pub fn engine_fatal(msg: &str) {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = web::engine_fatal(msg);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    println!("engine fatal: {msg}");
 }
 
 #[cfg(not(target_arch = "wasm32"))]

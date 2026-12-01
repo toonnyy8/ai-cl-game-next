@@ -116,10 +116,12 @@ pub struct Match {
     pub iccs: Vec<crate::ichigo::clones::Icc>,
     /// `*pacing-log*`: T once START-CVC ran (never reset): Ichigo's pacing log writes its ICS slots (IC-ACC-WATCH).
     pub pacing_log: bool,
-    /// The first unported path the sim took (`unported!`), if any.
-    pub unported: Option<&'static str>,
-    /// A Lisp error in a debug handler (M5-R4 a), set only by a debug command between steps: the page shows the fatal overlay naming it
-    /// and stops, as SHOW-FATAL does (no frame runs after it).
+    /// Not Lisp's: the replay tool's brainless mode detached the brains (replay.lisp RP-DETACH; the trace's vpads hold what they would
+    /// write), so P2 without a brain is a detached seat, not the title's or VS PLAYER's P2 (PRACTICE-DUMMY! / DUMMY-PRESS!, M5 Task 9).
+    pub brains_detached: bool,
+    /// A Lisp error (M5-R4 a): the condition's text as engine/lisp/app.lisp SHOW-FATAL prints it after `game-frame: ` (the page's fatal
+    /// overlay; the game stops there, no frame runs after it). Set by a debug handler between steps, by GATE-UPDATE, or inside a step by
+    /// DUMMY-CANCEL-PRESS on a NIL start (the step unwinds at once: `flow::sim_step`).
     pub halt: Option<&'static str>,
     /// debug.lisp `*probe*` (not a snapshot root): the running mash probe's start tick (debug 2320; PROBE-UPDATE ends it), a cell shared
     /// by every clone of the match (`debug::scenes::Probe`).
@@ -276,7 +278,7 @@ match_clone!(
     ents, transform, motion, fighter, gauges, pilot, hazard, ics, hss, yss, p1, p2, rng, time, match_tick, flow, timer, winner, slow_acc, cine,
     cine_placed, log_on, log, skip_cines, cine_hold, turbo, no_draw, cine_placed_e, cine_serial, frame_n, ft, paused, mode, picks, match_seed, cmds, gate,
     gate_results, gate_busy, gate_seed0, gate_seeds, knobs, data, kits, mirror_rim, perfect_hw, pending, kikons, soul_breaks, hz_keep, hz_dead, iccs,
-    pacing_log, unported, halt, probe, god, window_override, rulings, hs_trace, konpaku_start, masher_seats, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
+    pacing_log, brains_detached, halt, probe, god, window_override, rulings, hs_trace, konpaku_start, masher_seats, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
     view_behind, settings, fq_end, looks, scr, binds, thumb, practice, mc_recs,
 );
 
@@ -351,7 +353,7 @@ impl Match {
             hz_dead: Vec::with_capacity(crate::consts::MAX_ENTITIES),
             iccs: Vec::with_capacity(ICC_RESERVE),
             pacing_log: false,
-            unported: None,
+            brains_detached: false,
             halt: None,
             probe: crate::debug::scenes::Probe::new(),
             god: false,

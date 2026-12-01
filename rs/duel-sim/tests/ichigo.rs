@@ -27,7 +27,7 @@ fn pair(c1: Character, c2: Character, form: Form) -> (Match, Entity, Entity) {
     m.transform.get_mut(b).unwrap().pos = [1.3, 0.0, -0.2];
     duel_sim::cine::face_each_other(&mut m, a, b, None);
     if form != Form::Base {
-        assert!(duel_sim::gauges::set_form(&mut m, a, form));
+        duel_sim::gauges::set_form(&mut m, a, form);
     }
     ic(&mut m, a);
     m.log.clear();

@@ -381,7 +381,7 @@ fn iks_pick(plist: &[(String, f32)], r: f32) -> Mode {
 
 /// port: IKS-MODE-PICK — this episode's mode for roll R: IKS-PICK over *IKS-MIX* at B's difficulty, its weights replaced by the arm's
 /// :IKS-MIX-<MODE> keys when it names any (all weights 0: :generic).
-fn iks_mode_pick(m: &mut Match, b: &Brain, r: f32) -> Mode {
+fn iks_mode_pick(m: &Match, b: &Brain, r: f32) -> Mode {
     let k = &m.knobs;
     let mix = k.iks_mix.chance(b.difficulty).map_or(&[][..], |x| x.0.as_slice());
     let keys = &k.iks_mix_keys.0;
@@ -393,13 +393,14 @@ fn iks_mode_pick(m: &mut Match, b: &Brain, r: f32) -> Mode {
     if !Num::I(0).lt(sum) {
         return Mode::Generic;
     }
-    if let Num::I(_) = sum {
-        // (every weight an integer: each (/ w sum) a CL ratio, converted to a single by ECL's own rule; no shipped arm or mix has one)
-        crate::unported!(m, "iks-mode-pick integer weights", Mode::Generic)
-    }
     let mut acc = 0.0f32;
     for c in keys.chunks(2) {
-        acc += w(c).f() / sum.f();
+        acc += match (w(c), sum) {
+            // (every weight an integer: (/ w sum) a CL ratio; `(+ acc ratio)` adds ECL's ecl_to_float of it, a double's quotient
+            // (ratio_to_double, exact at fixnum sizes) cast to single: number.d 750-765, plus.d CASE_SINGLE_FLOAT_RATIO)
+            (Num::I(w), Num::I(sum)) => (w as f64 / sum as f64) as f32,
+            (w, sum) => w.f() / sum.f(),
+        };
         if r < acc {
             return Mode::of(&c[0]);
         }
@@ -1420,14 +1421,36 @@ mod tests {
     /// 0.88, then 0.03 each), the roll's place deciding; EASY's single row is always :generic.
     #[test]
     fn mode_pick_by_the_mix() {
-        let mut m = Match::new(crate::hashline::tests::data());
+        let m = Match::new(crate::hashline::tests::data());
         let b = Brain::new(Difficulty::Normal, 14);
         for (r, want) in [(0.0, Mode::Generic), (0.8799, Mode::Generic), (0.8801, Mode::Space), (0.9101, Mode::Whiff), (0.9401, Mode::Ptr3),
                           (0.9701, Mode::Kessa), (0.9999, Mode::Kessa)] {
-            assert_eq!(iks_mode_pick(&mut m, &b, r), want, "{r}");
+            assert_eq!(iks_mode_pick(&m, &b, r), want, "{r}");
         }
         let b = Brain::new(Difficulty::Easy, 14);
-        assert_eq!(iks_mode_pick(&mut m, &b, 0.9999), Mode::Generic);
+        assert_eq!(iks_mode_pick(&m, &b, 0.9999), Mode::Generic);
+    }
+
+    /// IKS-MODE-PICK with an arm naming every :IKS-MIX-<MODE> key as an integer (generic 2, space 3, whiff 5, ptr3 7, kessa 0: sum 17):
+    /// each `(/ w sum)` is a CL ratio, and `(incf acc ratio)` adds ECL's ecl_to_float of it, its double quotient cast to single. On the
+    /// host ECL the sums are 0.11764706, 0.29411766, 0.5882353, 1.0, 1.0 (M5_NOTES §9); a roll at a sum falls past it (`(< r acc)`),
+    /// kessa's 0 is never picked. (Until M5 Task 9 an `unported!` stop answering :generic.)
+    #[test]
+    fn mode_pick_integer_weights() {
+        let m = Match::new(crate::hashline::tests::data());
+        let v: Value = r#"{"base": {"iks-mix-generic": 2, "iks-mix-space": 3, "iks-mix-whiff": 5, "iks-mix-ptr3": 7, "iks-mix-kessa": 0}}"#.parse().unwrap();
+        let mut b = Brain::new(Difficulty::Hard, 14);
+        b.now = Some(Now { st: Strat(Box::leak(Box::new(v))), cues: Default::default(), gap_off: false });
+        assert_eq!(strat_out(&m.knobs, &b, "iks-mix-ptr3"), Some(Num::I(7)));
+        // (the ECL sums' bits: 2/17, 5/17, 10/17 as singles; a roll one ulp under a sum stays in its mode)
+        let mut at = 0.0f32;
+        for (bits, mode, next) in [(1039200497u32, Mode::Generic, Mode::Space), (1050056343, Mode::Space, Mode::Whiff), (1058444951, Mode::Whiff, Mode::Ptr3)] {
+            assert_eq!(iks_mode_pick(&m, &b, at), mode, "{at}");
+            assert_eq!(iks_mode_pick(&m, &b, f32::from_bits(bits - 1)), mode, "{bits}");
+            at = f32::from_bits(bits);
+            assert_eq!(iks_mode_pick(&m, &b, at), next, "{bits}");
+        }
+        assert_eq!(iks_mode_pick(&m, &b, 0.9999), Mode::Ptr3);
     }
 
     /// The struct prints as TR-B-ENC prints it: IKW's 36 slots, ALT NIL and CELL `(NIL)` among them (the key's first IKW, its fresh

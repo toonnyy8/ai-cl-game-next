@@ -116,7 +116,7 @@ fn drive(
     let ready = render::ready() && sound;
     if !ready || g.stopped.is_some() {
         g.drop_presses();
-        return; // (stopped: logged once and drawn, on the frame that stopped; the page keeps drawing that frame)
+        return; // (halted: the fatal overlay is up; the page keeps showing the last frame drawn)
     }
     let (now, raf) = (now_ms(), raf_frames());
     let first = g.frames == 0;
@@ -148,7 +148,8 @@ fn drive(
             say(&l);
         }
         if !ok {
-            say(&format!("duel: stopped: unported {}", g.stopped.unwrap_or("?")));
+            // port: %FRAME's HANDLER-CASE: SHOW-FATAL after the lines the frame printed (DEBUG-COMMAND's `debug cmd N` first)
+            duel_app::bridge::engine_fatal(&duel_app::game::fatal_text(g.stopped.unwrap_or("?")));
             break;
         }
     }

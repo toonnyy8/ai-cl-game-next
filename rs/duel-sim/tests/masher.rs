@@ -183,7 +183,7 @@ fn masher_plays() {
         let b = m.fighter.get(p2).unwrap().brain.as_ref().unwrap();
         mashed += (b.press_left > 0 && b.act == Some(Sym(":MASH"))) as i32;
     }
-    assert_eq!(m.unported, None);
+    assert_eq!(m.halt, None);
     assert!(mashed > 100, "{mashed}");
     m.fighter.get_mut(p2).unwrap().brain.as_mut().unwrap().off = true;
     masher::step(&mut m, &mut NoInput, p2); // (MASHER-STEP itself: a sim step may skip the brains, in hitstop)
@@ -254,7 +254,7 @@ fn masher_step_allocates_nothing() {
         }
         let a = alloc::count() - a0;
         eprintln!("masher_step_allocates_nothing {c} {dif:?} {p1:?} vs {p2:?}: {a} allocations in {steps} steps ({} rollouts), P1 awakened {awakened}", s.mc_stats[1]);
-        assert_eq!(m.unported, None);
+        assert_eq!(m.halt, None);
         assert!(steps > 1000, "{steps}");
         assert_eq!(a, 0, "{c}");
     }

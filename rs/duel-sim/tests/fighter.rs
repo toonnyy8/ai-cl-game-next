@@ -39,7 +39,7 @@ fn heal_and_no_bind() {
     bind_step(&mut m, a, "hits");
     bind_step(&mut m, a, "release");
     bind_resolve(&mut m, a);
-    assert!(bind_of(&m, a).is_none() && m.unported.is_none()); // 51
+    assert!(bind_of(&m, a).is_none() && m.halt.is_none()); // 51
 }
 
 /// sim.lisp 33: *RUN-COMMANDS-P* is *RUN-COMMANDS* with :awaken in front.
@@ -57,15 +57,15 @@ fn awaken_command_without_p() {
     m.gauges.get_mut(b).unwrap().awakened = true;
     m.gauges.get_mut(a).unwrap().awaken = 0.0;
     assert!(!try_command(&mut m, a, Cmd::Awaken, None)); // 136
-    assert_eq!(m.unported, None);
-    // the branch it skips: a form with a :p hook (sim.lisp's test binder; Hisagi's bind throw), here Ichigo's table holding only the
-    // :p probe (`Hooks::stubbed`: it stops `unported!` with the key, as his data names no :p symbol), so the call is seen to reach it
+    assert_eq!(m.halt, None);
+    // the branch it skips: a form with a :p hook (sim.lisp's test binder; no kit's data names one), here Ichigo's table holding a :p
+    // that takes the press (T): TRY-COMMAND answers it, so the call is seen to reach it
     let (mut m, a, _) = t_pair(Character::Ichigo, Character::Kenpachi);
     m.gauges.get_mut(a).unwrap().awakened = true;
     std::sync::Arc::make_mut(&mut m.kits).row_mut(Character::Ichigo, duel_sim::components::Form::Base).unwrap().hooks =
-        duel_sim::kit::Hooks::stubbed("p");
-    assert!(!try_command(&mut m, a, Cmd::Awaken, None));
-    assert_eq!(m.unported, Some("p"));
+        duel_sim::kit::Hooks { p: Some(|_, _, _| true), ..duel_sim::kit::Hooks::NONE };
+    assert!(try_command(&mut m, a, Cmd::Awaken, None));
+    assert_eq!(m.halt, None);
 }
 
 /// sim.lisp 176, 178, 180: the Kikon lock holds while the rusher's follow-up is coming.
@@ -202,12 +202,12 @@ fn kikon_reel_cancel() {
     let fb = |m: &Match| (m.fighter.get(b).unwrap().state, m.fighter.get(b).unwrap().sf);
     assert!(!reel(&mut m, 2, true) && fb(&m) == (State::Stun, 1)); // 184 (red: nothing does)
     assert!(!reel(&mut m, 1, false) && fb(&m) == (State::Stun, 1)); // 186 (no attack: he reels on)
-    assert_eq!(m.unported, None);
+    assert_eq!(m.halt, None);
 }
 
 /// sim.lisp 210-212, 221, 230, 234: CORE-NOHIT!'s :cancel counts as landed for both (the defender only inside his classed window);
 /// it opens the exchange on both; a same-class tie bounces both after landing. (sim.lisp stubs CORE-CLASH! / CORE-BOUNCE!; here they
-/// run: Hisagi's :clash hook, HS-CLASH in his ranged mode, turns his cancel unlock on (§29: `kin`, its tick), nothing unported; the
+/// run: Hisagi's :clash hook, HS-CLASH in his ranged mode, turns his cancel unlock on (§29: `kin`, its tick), no Lisp error; the
 /// bounce shows as both idle.)
 #[test]
 fn cancel_lands_for_both() {
@@ -239,7 +239,7 @@ fn cancel_lands_for_both() {
     assert!(fa.state == State::Move && fb.state == State::Move); // 212 (cross-class: no bounce)
     assert!(fa.xch >= 0 && fa.xch == fb.xch); // 221 (222-226: hoho_refused_in_an_exchange)
     let st = m.hss.get(b).expect("HS-CLASH attached his HSS");
-    assert!(st.kin && st.kin_t == m.match_tick && m.unported.is_none()); // (his :clash, M4a Task 3)
+    assert!(st.kin && st.kin_t == m.match_tick && m.halt.is_none()); // (his :clash, M4a Task 3)
     let sa = { let mvd = mv(&m, j1); (mvd.s + mvd.a) as i64 };
     put(&mut m, a, ns, Cls::Ns, fns);
     put(&mut m, b, j1, Cls::Na, sa); // (he is in his recovery: no cancel for him)
@@ -494,5 +494,5 @@ fn test_binder_kit() {
     assert_eq!(duel_sim::rules::time_up_winner(3, 0, 1300, 2, 1300, 1300), Some(0)); // 153
     duel_sim::flow::time_up(&mut m);
     assert!(bind_of(&m, a).is_none() && m.gauges.get(a).unwrap().konpaku == 0 && m.winner == Some(duel_sim::state::Winner::Side(1))); // 155
-    assert_eq!(m.unported, None);
+    assert_eq!(m.halt, None);
 }

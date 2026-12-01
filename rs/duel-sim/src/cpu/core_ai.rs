@@ -101,12 +101,9 @@ fn think(m: &mut Match, s: &mut Search, e: Entity, b: &mut Brain, snap: Snap, d:
             || (free && cai_clash(m, e, b, kit, &snap, d))
             || (free && cai_finish(m, e, b, kit, &snap, d))
             || glue::strat_fn_step(m, s, e, b, snap, d, ev.is_some()) // a strategy's own tactics first (DUEL_AI_STRATEGY §9)
-            || m.unported.is_some()
             || mc_neutral(m, s, e, b, &snap, d)
-            || m.unported.is_some()
             // a matchup style (under the strategy layer only as its strategy; not while a strategy is active)
             || (!glue::strat_layer_p(m) && cur.is_none() && ev.is_none() && cai_style(m, s, e, b, &snap, d))
-            || m.unported.is_some()
             || {
                 generic(m, e, b, kit, &snap, d, state);
                 true

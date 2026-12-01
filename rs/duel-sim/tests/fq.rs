@@ -164,7 +164,7 @@ fn fq_arena_no_leak() {
         m.skip_cines = true;
         let mut frames = 0;
         while m.flow != Flow::Results {
-            assert!(duel_sim::flow::frame_headless(&mut m, &mut s, &mut duel_sim::flow::NoInput, &mut duel_sim::look::NoLook), "{:?}", m.unported);
+            assert!(duel_sim::flow::frame_headless(&mut m, &mut s, &mut duel_sim::flow::NoInput, &mut duel_sim::look::NoLook), "{:?}", m.halt);
             frames += 1;
             assert!(frames < 60 * 60, "match {k} never reached RESULTS");
         }

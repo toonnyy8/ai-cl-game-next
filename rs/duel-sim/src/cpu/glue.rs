@@ -382,7 +382,7 @@ pub fn strat_layer_step(m: &mut Match, s: &mut Search, e: Entity, b: &mut Brain,
 
 /// port: STRAT-ROLL — the oldest selection's next rollout from its snapshot: both arms by their PUCT, both CPUs on them (a stand-in
 /// brain for a brainless opponent), `*strat-h*` lean steps. Returns his arm, the opponent's and the 0-1 score; records nothing.
-pub fn strat_roll(s: &mut Search, dev: &mut crate::flow::InRollout, live_tick: i64) -> (usize, usize, f32) {
+pub fn strat_roll(s: &mut Search, dev: &mut crate::flow::InRollout, live: &mut Option<&'static str>) -> (usize, usize, f32) {
     let j = &s.strat_jobs[0];
     let c = j.snap.as_ref().expect("a selection's snapshot").0.knobs.strat_c;
     let (e, dif, rng) = (j.e, j.dif, j.rng);
@@ -398,7 +398,7 @@ pub fn strat_roll(s: &mut Search, dev: &mut crate::flow::InRollout, live_tick: i
     }
     let (h, swing) = (r.knobs.strat_h, r.knobs.strat_swing);
     let sw = super::mcts::mc_full_rollout(r, s, dev, e, o, h, dif, false);
-    super::mcts::rollout_end(s, sc, live_tick);
+    super::mcts::rollout_end(s, sc, live);
     (i, k, max_f32(0.0, min_f32(1.0, 0.5 + sw / (2.0 * swing))))
 }
 
@@ -414,7 +414,10 @@ pub fn strat_full_step(m: &mut Match, s: &mut Search, dev: &mut crate::flow::InR
         let slot = s.snapshot(m);
         (s.strat_jobs[0].snap, s.strat_jobs[0].rng) = (Some(slot), m.rng.state());
     }
-    let (i, k, v) = strat_roll(s, dev, m.match_tick);
+    let (i, k, v) = strat_roll(s, dev, &mut m.halt);
+    if m.halt.is_some() {
+        return; // (the rollout's Lisp error unwinds STRAT-FULL-STEP too)
+    }
     s.strat_stats[1] += 1;
     let j = &mut s.strat_jobs[0];
     j.sums[i] += v;

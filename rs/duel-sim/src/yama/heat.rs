@@ -232,9 +232,7 @@ pub fn tick(m: &mut Match, e: Entity) {
     match form_next(&m.knobs, form, heat, free_p(m, e)) {
         Some(Form::Blaze) => blaze_in(m, e),
         Some(_) => {
-            if !crate::gauges::set_form(m, e, Form::Base) {
-                return;
-            }
+            crate::gauges::set_form(m, e, Form::Base);
             m.gauges.get_mut(e).unwrap().meter = 0.0;
             crate::clog!(m, "{} GOKUEN over: the Shikai, heat 0", side_name(m, e));
         }
@@ -245,9 +243,7 @@ pub fn tick(m: &mut Match, e: Entity) {
 /// port: YAMA-BLAZE-IN! — heat at the top and he is free: 爆炎, heat full, the entry pose (`*ya-blaze-in-frames*` invulnerable; the decay
 /// and the drain wait for its end).
 fn blaze_in(m: &mut Match, e: Entity) {
-    if !crate::gauges::set_form(m, e, Form::Blaze) {
-        return;
-    }
+    crate::gauges::set_form(m, e, Form::Blaze);
     m.gauges.get_mut(e).unwrap().meter = m.knobs.ya_heat_max;
     let pose = crate::kit::find_move(m.data, "ya-blaze-in").expect("the entry pose");
     let id = id_of(m, pose);

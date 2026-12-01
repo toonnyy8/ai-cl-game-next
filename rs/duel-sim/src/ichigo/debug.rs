@@ -300,7 +300,7 @@ mod tests {
         assert_eq!(r, (Form::Kessa, Kenpachi, Form::Base, 8.0, None, 3));
         for _ in 0..2 {
             debug_command(&mut m, &mut s, 74007);
-            assert_eq!((m.unported, m.halt), (None, None));
+            assert_eq!(m.halt, None);
             let (p1, p2) = (m.p1, m.p2);
             assert_eq!((m.fighter.get(p1).unwrap().form, m.fighter.get(p2).unwrap().character), (Form::Kessa, Some(Kenpachi)));
             assert_eq!(crate::fighter::pos_of(&m, p2)[0] - crate::fighter::pos_of(&m, p1)[0], r.3); // (the row's distance)
@@ -322,7 +322,7 @@ mod tests {
         {
             let (mut m, mut s) = title();
             debug_command(&mut m, &mut s, c);
-            assert_eq!((m.unported, m.halt), (None, None), "{c}");
+            assert_eq!((m.halt, m.halt), (None, None), "{c}");
             let f = m.fighter.get(m.p2).unwrap();
             let mv = f.mv.map(|id| crate::fighter::mv(&m, id).name.as_str());
             assert_eq!((mv, f.button), (Some(name), button), "{c}");
@@ -376,7 +376,7 @@ mod tests {
             let cine = m.cine.as_ref().expect("the preview runs");
             assert_eq!((cine.name, cine.hold, m.fighter.get(m.p1).unwrap().form, d(&m)), (CineName::Ichigo(name), None, Form::Kessa, 9.0));
         }
-        assert_eq!((m.unported, m.halt), (None, None));
+        assert_eq!(m.halt, None);
     }
 
     /// PARRY-WATCH's rim fades over the parry's `:window`, 74500+k's write included (ichigo.lisp 906-909 reads the window for both the

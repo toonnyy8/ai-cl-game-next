@@ -212,8 +212,6 @@ pub struct Scene<'d> {
     pub words: Vec<crate::canvas::Word<'d>>,
     /// The battle HUD (lhud-*.lisp) and its model (webhud.lisp).
     pub hud: crate::hud::Hud<'d>,
-    /// `look_unported`: the first look path this port does not have yet (the page stops the fight and shows it).
-    pub unported: Option<&'static str>,
     /// A debug command's replayed cinematic looks (`LookEvent::CineConsing`), drawn at the start of the frame's draw.
     pub cine_cons: Option<(duel_sim::cine::CineName, Entity, Entity, [i64; 6])>,
     /// ELAPSED-TIME (platform.c `f[10]`: seconds since the platform started, an f32), the driver's each frame: the title's orbit.
@@ -255,7 +253,6 @@ impl<'d> Scene<'d> {
             glyphs: crate::canvas::Glyphs::new(data),
             words: Vec::with_capacity(crate::canvas::WORDS_MAX),
             hud: crate::hud::Hud::new(data),
-            unported: None,
             cine_cons: None,
             elapsed: 0.0,
             page: crate::touch::PageValues::default(),

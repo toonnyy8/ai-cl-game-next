@@ -257,15 +257,30 @@ pub fn set(m: &mut Match, side: usize) {
     (g.reishi, g.konpaku) = (Num::I(hp), o.rows[2 * side + 1] as i64);
 }
 
-/// port: practice.lisp PRACTICE-DUMMY! — P2's brain for the DUMMY option: the CPU, or switched off holding nothing.
-/// ponytail: P2 without a brain writes nothing. That is a brainless replay's detached seat (the vpad the brain would write is the
-/// trace's) and also the title's / VS PLAYER's P2, where the Lisp signals an error instead: DIVERGENCES §2 (the one place the two
-/// cannot be told apart).
+/// The Lisp's error when P2 has no brain (`(setf (brain-off nil) …)`, `(setf (brain-press-left nil) …)`): ECL's text as SHOW-FATAL
+/// prints it (its newline dropped by SHOW-FATAL's filter; checked on the host ECL against the native image, M5_NOTES §9).
+pub const NO_BRAIN: &str = "In function STRUCTURE-SET, the value of the first argument is  NILwhich is not of the expected type BRAIN";
+
+/// The Lisp's error in DUMMY-CANCEL-PRESS's DESTRUCTURING-BIND on DUMMY-STARTS' NIL entry (control.lisp 247), as SHOW-FATAL prints it.
+pub const NIL_START: &str = "Too few arguments supplied to a inlined lambda form.";
+
+/// P2 without a brain at a PRACTICE-DUMMY! / DUMMY-PRESS! write: a brainless replay's detached seat writes nothing (the trace's vpad
+/// holds what the brain would write: `Match.brains_detached`); anywhere else (the title's pair, VS PLAYER's P2: debug 2809-2815 /
+/// 2832 sent there; 2800-2808 and 83811-83814 start a match first, which spawns its brain) the Lisp's error halts the game.
+fn brainless(m: &mut Match) {
+    if !m.brains_detached {
+        m.halt.get_or_insert(NO_BRAIN);
+    }
+}
+
+/// port: practice.lisp PRACTICE-DUMMY! — P2's brain for the DUMMY option: the CPU, or switched off holding nothing. Without P2's brain:
+/// `brainless` (the Lisp's error, or a detached seat).
 pub fn dummy_apply(m: &mut Match) {
     let cpu = m.practice.get().dummy == Dummy::Cpu;
     let p2 = m.p2;
-    if let Some(b) = m.fighter.get_mut(p2).and_then(|f| f.brain.as_mut()) {
-        (b.off, b.press_left, b.act) = (!cpu, 0, None);
+    match m.fighter.get_mut(p2).and_then(|f| f.brain.as_mut()) {
+        Some(b) => (b.off, b.press_left, b.act) = (!cpu, 0, None),
+        None => brainless(m),
     }
 }
 
@@ -405,7 +420,10 @@ fn dummy_press(m: &mut Match, o: &PracticeOpts) {
     let cancel = if o.dummy == Dummy::GuardAll {
         match dummy_cancel_input(m) {
             Ok(c) => c,
-            Err(()) => crate::unported!(m, "practice.lisp DUMMY-CANCEL-PRESS on a NIL start (a Lisp error)"),
+            Err(()) => {
+                m.halt.get_or_insert(NIL_START); // (a Lisp error inside the step: it unwinds from here, `flow::sim_step`)
+                return;
+            }
         }
     } else {
         None
@@ -414,7 +432,10 @@ fn dummy_press(m: &mut Match, o: &PracticeOpts) {
     let k = m.knobs.clone(); // (an Arc: a pointer copy)
     let f = m.fighter.get_mut(p2).expect("the dummy");
     let (state, sf, stun, glock) = (f.state, f.sf, f.stun, f.glock);
-    let Some(b) = f.brain.as_mut() else { return }; // (a brainless replay's detached seat: the trace's vpad holds the press; `dummy_apply`)
+    let Some(b) = f.brain.as_mut() else {
+        brainless(m); // (DUMMY-PRESS!'s first SETF on (brain *p2*))
+        return;
+    };
     match cancel {
         Some(c) => (b.press, b.press_mod, b.press_left) = (Some(QUICK), c == Press::Sp, 1),
         None if o.dummy == Dummy::GuardAll => b.press_left = 0,
@@ -430,8 +451,8 @@ fn dummy_press(m: &mut Match, o: &PracticeOpts) {
 pub fn step(m: &mut Match) {
     let o = m.practice.get();
     dummy_press(m, &o);
-    if m.unported.is_some() {
-        return;
+    if m.halt.is_some() {
+        return; // (the Lisp error unwinds PRACTICE-STEP)
     }
     let (p1, p2) = (m.p1, m.p2);
     let st2 = m.fighter.get(p2).expect("the dummy").state;
@@ -587,6 +608,9 @@ pub fn option_do(m: &mut Match, key: Opt, dir: i64) {
             let i = o.dummy as i64;
             m.practice.update(|o| o.dummy = Dummy::ALL[(i + dir).rem_euclid(4) as usize]);
             dummy_apply(m);
+            if m.halt.is_some() {
+                return; // (PRACTICE-DUMMY!'s error: no label line)
+            }
         }
         Opt::Counter => m.practice.update(|o| o.counter = !o.counter),
         Opt::Refill => m.practice.update(|o| o.refill = !o.refill),
@@ -621,7 +645,7 @@ pub fn option_do(m: &mut Match, key: Opt, dir: i64) {
 
 /// port: debug.lisp PRACTICE-CANCEL-SCENE (2800-2815): 2800 + 3a + b (a / b 0-2: Kenpachi, Ichigo, Hisagi) a PRACTICE with human P1
 /// a against dummy b on GUARD ALL, cinematics skipped; 2809 both 2.2 m apart, idle; 2810+k the DUMMY option k now; 2814 both 6 m
-/// apart; 2815 COUNTER toggled. (Without P2's brain, the title's pair, PRACTICE-DUMMY! is the Lisp's error: not reproduced, `dummy_apply`.)
+/// apart; 2815 COUNTER toggled. (Without P2's brain, the title's pair or VS PLAYER's, PRACTICE-DUMMY!'s error halts it: `dummy_apply`.)
 pub fn debug_scene(m: &mut Match, s: &mut Search, c: i64) {
     if c <= 2808 {
         let cs = [Character::Kenpachi, Character::Ichigo, Character::Hisagi];
@@ -638,6 +662,9 @@ pub fn debug_scene(m: &mut Match, s: &mut Search, c: i64) {
         m.practice.update(|o| o.counter = !o.counter);
     }
     dummy_apply(m);
+    if m.halt.is_some() {
+        return; // (PRACTICE-DUMMY!'s error ends the handler)
+    }
     if c != 2815 {
         crate::debug::place(m, if c == 2814 { 6.0 } else { 2.2 });
     }

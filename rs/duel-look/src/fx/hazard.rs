@@ -42,9 +42,9 @@ pub struct HzBodies<'a, 'd> {
 }
 
 /// port: hazards.lisp HAZARD-DRAW (RDT the frame's effect seconds); AT the drawn place of a hazard (SLOW-DRAW's, else its own). A look
-/// that names a function is a kit's: `kits::hz_look` (the registry) binds it; a keyword look on a :line hazard is VFX-LINE-CUT's.
-pub fn hazard_draw(c: &mut Ctx, m: &Match, at: impl Fn(duel_sim::ecs::Entity) -> Option<[f32; 4]>, bodies: &mut HzBodies, rdt: f32) -> Option<&'static str> {
-    let mut un = None;
+/// that names a function is a kit's: `kits::hz_look` (the registry) binds it (every look a hazard can carry resolves: the moves' :look
+/// at `LookTable::new`, the sim's own in tests/kits.rs `every_hazard_look_resolves`); a keyword look on a :line hazard is VFX-LINE-CUT's.
+pub fn hazard_draw(c: &mut Ctx, m: &Match, at: impl Fn(duel_sim::ecs::Entity) -> Option<[f32; 4]>, bodies: &mut HzBodies, rdt: f32) {
     for s in 0..m.ents.top {
         let Some(e) = m.ents.at(s) else { continue };
         let Some(h) = m.hazard.get(e) else { continue };
@@ -58,10 +58,9 @@ pub fn hazard_draw(c: &mut Ctx, m: &Match, at: impl Fn(duel_sim::ecs::Entity) ->
         match look {
             Some(l) if kw.is_none() => {
                 let pos = |e: duel_sim::ecs::Entity| at(e).map_or_else(|| duel_sim::fighter::pos_of(m, e), |a| [a[0], a[1], a[2]]);
-                match crate::kits::hz_look(l) {
-                    Some(f) => un = un.or(f(c, bodies, m, &hz, &pos, rdt)),
-                    None => un = un.or(Some("an unknown hazard look")),
-                }
+                // (the Lisp's FUNCALL of an undefined function: an error, which the load check rules out)
+                let f = crate::kits::hz_look(l).unwrap_or_else(|| unreachable!("hazard look {l}: checked at load (LookTable::new, kits.rs tests)"));
+                f(c, bodies, m, &hz, &pos, rdt);
             }
             _ => {
                 if hz.delay <= 0 && hz.kind == Some(HazardKind::Line) {
@@ -74,7 +73,6 @@ pub fn hazard_draw(c: &mut Ctx, m: &Match, at: impl Fn(duel_sim::ecs::Entity) ->
             }
         }
     }
-    un
 }
 
 /// port: vfx.lisp %CRACK — a jagged ground cut of toon strips: a DUST gash of half-width W and a REIATSU core (presences KG / KC).

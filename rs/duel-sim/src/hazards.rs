@@ -169,7 +169,7 @@ pub fn hazard_step(m: &mut Match, h: Entity) {
     if m.hazard.get(h).unwrap().hook.is_some() {
         let Some(k) = hook_of(m, h) else { return }; // (a hook is resolved at spawn: always Some here)
         let skip = k.step.is_some_and(|s| s(m, h)); // (a hook without :step: the generic step)
-        if skip || m.unported.is_some() || !m.ents.alive(h) {
+        if skip || !m.ents.alive(h) {
             return;
         }
     }
@@ -199,7 +199,7 @@ pub fn hazard_step(m: &mut Match, h: Entity) {
 
 /// port: HAZARD-SYSTEM: move / age every hazard one fixed step.
 pub fn hazard_system(m: &mut Match) {
-    m.do_entities(|m, h| m.hazard.has(h) && m.unported.is_none(), hazard_step);
+    m.do_entities(|m, h| m.hazard.has(h), hazard_step);
 }
 
 // ---------------------------------------------------------------- volumes
@@ -226,7 +226,7 @@ pub fn hazard_touches_p(m: &mut Match, h: Entity, tx: f32, ty: f32, tz: f32, tr:
 
 /// port: COLLECT-HAZARD-HITS: every active hazard's contact with its target, onto the step's pending hits.
 pub fn collect_hazard_hits(m: &mut Match) {
-    m.do_entities(|m, h| m.hazard.has(h) && m.unported.is_none(), |m, h| {
+    m.do_entities(|m, h| m.hazard.has(h), |m, h| {
         let hz = m.hazard.get(h).unwrap();
         if !hazard_active_p(hz) {
             return;
@@ -241,9 +241,6 @@ pub fn collect_hazard_hits(m: &mut Match) {
         let owner = hz.owner;
         let (sx, sz) = if hz.src { (pos_of(m, owner)[0], pos_of(m, owner)[2]) } else { (hz.x, hz.z) };
         let state = defender_state(m, tg);
-        if m.unported.is_some() {
-            return;
-        }
         crate::combat::push_pending(m, Pending { att: owner, def: tg, hw: HwRef::Hazard(h), sx, sz, hazard: Some(h), state, ..Pending::new(state) });
     });
 }
@@ -275,7 +272,7 @@ pub fn hazard_threat_p(m: &mut Match, owner: Entity, victim: Entity) -> bool {
     m.do_entities(|m, h| m.hazard.has(h), |m, h| {
         let hz = m.hazard.get(h).unwrap();
         if !found
-            && m.unported.is_none()
+           
             && hz.owner == owner
             && hz.hw.is_some()
             && hz.hits_left > 0

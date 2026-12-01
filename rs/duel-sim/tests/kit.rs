@@ -160,14 +160,14 @@ fn hook_tables_cover_the_data() {
 /// Review Focus 3: a hook point a kit does not have runs the generic rule, exactly as KIT-HOOK's NIL does, and never reads as "not
 /// ported". For each of `Hooks::KEYS` its site runs twice on a Kenpachi / Ichigo pair: every table empty (`Hooks::NONE`), and every
 /// table holding only that key, as a hook that answers the generic rule (`Hooks::generic`: KIT-HOOK's NIL branch written as a
-/// function). The two runs give the same value and the same H and B lines, with `m.unported` None in both. A third run with only that
-/// key's `unported!` stub (`Hooks::stubbed`) proves the scenario reaches the hook (else the first two would match vacuously). A key with
+/// function). The two runs give the same value and the same H and B lines, with `m.halt` None in both. A third run with only that
+/// key's probe (`probe`: a hook that counts its calls, then answers the generic rule) proves the scenario reaches the hook (else the
+/// first two would match vacuously). A key with
 /// two sites runs both: :min-reach COLLECT-MELEE's and the CPU's MV-MIN-REACH (KE-Z-J1's window given a 1.5 m dead zone, the opponent
 /// 1 m away), :ok KIT-COMMAND-OK-P's and REFUSED-CUE's, :command TRY-COMMAND's, ENDER-PUSH's and STRING-OPENER-P's (APPLY-HIT's
 /// opener pull). The bind's five fixed points run with P1 binding (a `bind` hook in every table of the three runs). Not reached, by
-/// name: :threat has no site yet (PRACTICE's dummy, M5), :hash's site is the H line (both runs print it; its stub writes nothing, as
-/// a hook answering NIL), and :siphon / :bind are read-only hooks whose
-/// stubs can't record (the first two runs still compare them).
+/// name: :threat (its site, PRACTICE's DUMMY-WAVE-THREAT, is tests/practice.rs's), :hash's site is the H line (both runs print it), and
+/// :siphon / :bind, read-only hooks the first two runs compare.
 #[test]
 fn absent_hook_is_the_generic_rule() {
     use duel_sim::combat::{apply_hit, deal_damage, HitKeys, HwRef};
@@ -324,15 +324,63 @@ fn absent_hook_is_the_generic_rule() {
             "threat" | "hash" => String::new(),
             k => panic!("no generic-rule check for the hook key {k}"),
         };
-        (format!("{v} | {} | {}", duel_sim::hashline::state_hash_line(&m), duel_sim::hashline::bits_line(&m)), m.unported)
+        (format!("{v} | {} | {}", duel_sim::hashline::state_hash_line(&m), duel_sim::hashline::bits_line(&m)), m.halt)
     }
     for &key in Hooks::KEYS {
         let (none, generic) = (site(key, Hooks::NONE), site(key, Hooks::generic(key)));
         assert_eq!((none.1, generic.1), (None, None), "{key}");
         assert_eq!(none.0, generic.0, "{key}");
         if !["threat", "hash", "siphon", "bind"].contains(&key) {
-            assert!(site(key, Hooks::stubbed(key)).1.is_some(), "{key}: its scenario never reaches the hook");
+            PROBED.with(|n| n.set(0));
+            let probed = site(key, probe(key));
+            assert_eq!(probed, generic, "{key}: the probe answers the generic rule");
+            assert!(PROBED.with(|n| n.get()) > 0, "{key}: its scenario never reaches the hook");
         }
+    }
+}
+
+thread_local! {
+    /// The probe hooks' calls since the test last cleared it (`probe`).
+    static PROBED: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+fn probed() {
+    PROBED.with(|n| n.set(n.get() + 1));
+}
+
+/// A table holding only KEY, as a hook that counts its call (`PROBED`) and answers the generic rule (`Hooks::generic`'s value): the
+/// proof a scenario reaches its hook (the `unported!` stub column left in M5 Task 9).
+fn probe(key: &str) -> Hooks {
+    let n = Hooks::NONE;
+    match key {
+        "tick" => Hooks { tick: Some(|_, _| probed()), ..n },
+        "reset" => Hooks { reset: Some(|_, _| probed()), ..n },
+        "hit" => Hooks { hit: Some(|_, _| probed()), ..n },
+        "struck" => Hooks { struck: Some(|_, _| probed()), ..n },
+        "dmg-mult" => Hooks { dmg_mult: Some(|_, _, _| { probed(); 1.0 }), ..n },
+        "parried" => Hooks { parried: Some(|_, _, _| probed()), ..n },
+        "clash" => Hooks { clash: Some(|_, _, _| probed()), ..n },
+        "unscaled" => Hooks { unscaled: Some(|_, _| { probed(); false }), ..n },
+        "armor" => Hooks { armor: Some(|_, _, _| { probed(); false }), ..n },
+        "ok" => Hooks { ok: Some(|_, _, _, _| { probed(); true }), ..n },
+        "link-ok" => Hooks { link_ok: Some(|_, _, _| { probed(); true }), ..n },
+        "p" => Hooks { p: Some(|_, _, _| { probed(); false }), ..n },
+        "command" => Hooks { command: Some(|_, _, _| { probed(); Command::Entry }), ..n },
+        "link-move" => Hooks { link_move: Some(|_, _, x| { probed(); x }), ..n },
+        "step-dist" => Hooks { step_dist: Some(|_, _, _, _, len| { probed(); len }), ..n },
+        "sp-gain-mult" => Hooks { sp_gain_mult: Some(|_, _| { probed(); 1.0 }), ..n },
+        "min-reach" => Hooks { min_reach: Some(|_, _, mn| { probed(); Some(mn) }), ..n },
+        "as-pick" => Hooks { as_pick: Some(|_, _, _| { probed(); None }), ..n },
+        "lv" => Hooks { lv: Some(|_, _| { probed(); 99 }), ..n },
+        "kikon-worth" => Hooks { kikon_worth: Some(|m, e| { probed(); duel_sim::fighter::kit_of(m, e).kikon_konpaku as i64 }), ..n },
+        "kikon-n" => Hooks { kikon_n: Some(|_, _, x| { probed(); x }), ..n },
+        "cancel" => Hooks { cancel: Some(|_, _, _, _, _| probed()), ..n },
+        "settled" => Hooks { settled: Some(|_, _, _, _| probed()), ..n },
+        "bind-damage" => Hooks { bind_damage: Some(|_, _, _, _, _| probed()), ..n },
+        "bind-heal" => Hooks { bind_heal: Some(|_, _, _, _| probed()), ..n },
+        "bind-step" => Hooks { bind_step: Some(|_, _, _| probed()), ..n },
+        "bind-resolve" => Hooks { bind_resolve: Some(|_, _| probed()), ..n },
+        "bind-snapshot" => Hooks { bind_snapshot: Some(|_, _, _| { probed(); None }), ..n },
+        k => panic!("no probe for the hook key {k}"),
     }
 }
 
@@ -686,5 +734,28 @@ fn as_writes_and_no_kikon() {
                 || (k.core.as_writes.is_none() && no_kikon(k).is_empty());
             assert!(ok, "{c} {f}");
         }
+    }
+}
+
+/// A float damage needs a float Reishi (a trial's `:p2-reishi`) and a `:spare` window or a `:chip` rate (APPLY-HIT's MIN, CHIP-DAMAGE,
+/// against Reishi - 1). None of the data's windows has either, so `KitTable::new` refuses one at load and the two float arms are
+/// `unreachable!` naming that check (M5 Task 9, `combat::FLOAT_DMG`; M5_NOTES §9).
+#[test]
+fn float_damage_windows_refused_at_load() {
+    let d = Data::embedded();
+    assert!(d.moves.iter().flat_map(|m| &m.hits).all(|w| w.chip.is_none() && !w.flags.iter().any(|f| f.contains("spare"))));
+    duel_sim::fighter::KitTable::new(Box::leak(Box::new(d)));
+    for spare in [false, true] {
+        let mut d = Data::embedded();
+        let w = &mut d.moves.iter_mut().find(|x| x.id == "kenpachi/base/ke-z-j1").expect("KE-Z-J1").hits[0];
+        if spare {
+            w.flags.push("spare".into());
+        } else {
+            w.chip = Some(0.5);
+        }
+        let d: &'static Data = Box::leak(Box::new(d));
+        let e = std::panic::catch_unwind(|| duel_sim::fighter::KitTable::new(d)).map(|_| ()).expect_err("refused at load");
+        let msg = e.downcast_ref::<String>().expect("a formatted panic");
+        assert!(msg.contains(duel_sim::combat::FLOAT_DMG) && msg.contains("ke-z-j1"), "{msg}");
     }
 }

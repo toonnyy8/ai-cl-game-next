@@ -16,7 +16,7 @@
   :root[data-theme="dark"] { --bg: #141419; --fg: #eeeeee; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); overflow: hidden; }
   #bevy { display: block; width: 100vw !important; height: 100vh !important; touch-action: none; }
-  #fatal { display: none; position: fixed; inset: 0; padding: 24px; color: var(--fg); background: var(--bg); font: 16px/1.5 sans-serif; }
+  #fatal { display: none; position: fixed; inset: 0; padding: 24px; color: var(--fg); background: var(--bg); font: 16px/1.5 sans-serif; white-space: pre-line; }
 </style>
 </head>
 <body>
@@ -42,9 +42,11 @@ const running = () => { try { return up && wasm.ready(); } catch (e) { return fa
 function fatal(msg) {
   console.log('engine fatal: ' + msg);
   const d = document.getElementById('fatal');
-  d.textContent = running() ? 'The game stopped: ' + msg + '. Reload to continue.' : 'Cannot start: ' + msg;
+  // (running: the frozen shell's veil, engine/web/shell.html engineFatal: THE GAME STOPPED / MSG — reload to try again.)
+  d.textContent = running() ? 'THE GAME STOPPED\n' + msg + ' — reload to try again.' : 'Cannot start: ' + msg;
   d.style.display = 'block';
 }
+globalThis.engineFatal = fatal;   // (the wasm's halt, SHOW-FATAL's `game-frame: …`: bridge.rs engine_fatal)
 import init, * as wasm from './index.js';
 // Sound (docs/bevy/M3B_NOTES.md §6): the frozen page's SDL3 emscripten audio device, as it is. A ScriptProcessorNode of 2048 frames,
 // 0 inputs, 2 outputs pulls the mixer (wasm.audio_fill: au_cb, interleaved L R) each buffer. While the AudioContext is suspended

@@ -136,21 +136,13 @@ pub fn core_start(m: &mut Match, e: Entity, id: MoveId, button: Option<Button>) 
     true
 }
 
-/// port: CORE-SNAP-LV!: a new NS route or AS starts: its unlock level is the kit's :lv hook now (KEN-LV), else 99. False when the
-/// hook is unported.
-pub fn core_snap_lv(m: &mut Match, e: Entity) -> bool {
+/// port: CORE-SNAP-LV!: a new NS route or AS starts: its unlock level is the kit's :lv hook now (KEN-LV), else 99.
+pub fn core_snap_lv(m: &mut Match, e: Entity) {
     let cap = match hooks_of(m, e).lv {
-        Some(h) => {
-            let cap = h(m, e);
-            if m.unported.is_some() {
-                return false;
-            }
-            cap
-        }
+        Some(h) => h(m, e),
         None => 99,
     };
     fighter_mut(m, e).lv_cap = cap;
-    true
 }
 
 /// port: CORE-SEG-OK-P: is segment MVD open in F's route (its :params :lv at most the route's level)?
@@ -164,9 +156,7 @@ pub fn core_sp_start(m: &mut Match, e: Entity) -> bool {
     let Some(mvd) = kit_core_move(m.data, kit_of(m, e), Role::Ns, ptr) else { return false };
     let f = fighter_mut(m, e);
     (f.sp_ptr, f.tmp, f.csa) = (ptr, 0, None);
-    if !core_snap_lv(m, e) {
-        return false;
-    }
+    core_snap_lv(m, e);
     let id = id_of(m, mvd);
     core_start(m, e, id, Some(Button::Quick))
 }
@@ -188,16 +178,11 @@ pub fn core_next_as(m: &Match, e: Entity) -> i64 {
 /// port: CORE-AS-START!: SP after an attack hit: the AS of the attack press count, writing the pointer (its :as-writes; a kit's :as-pick
 /// hook may pick another move and the pointer it writes: KEN-AS-PICK). T when it started.
 pub fn core_as_start(m: &mut Match, e: Entity) -> bool {
-    if !core_snap_lv(m, e) {
-        return false;
-    }
+    core_snap_lv(m, e);
     let n = core_next_as(m, e);
     let pick = match hooks_of(m, e).as_pick {
         Some(h) => {
             let pick = h(m, e, n); // (CORE-AS-START!'s :TAKEN answer is not in the type: no kit's :as-pick gives it)
-            if m.unported.is_some() {
-                return false;
-            }
             pick
         }
         None => None,
@@ -560,9 +545,6 @@ pub fn core_clash(m: &mut Match, a: Entity, b: Entity) {
     for x in [a, b] {
         if let Some(h) = hooks_of(m, x).clash {
             h(m, x, opp_of(m, x));
-            if m.unported.is_some() {
-                return;
-            }
         }
     }
 }
