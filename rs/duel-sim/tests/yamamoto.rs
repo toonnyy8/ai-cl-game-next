@@ -1006,7 +1006,7 @@ type Scene = (&'static str, Cmds, u32, std::ops::Range<u32>);
 
 /// One of Task 1's draw scenes (tools/port/oracle/draw-scenes.json) stepped headless (`flow::frame_headless`, the raw clock the
 /// scene's key ran on): CMDS (frame, command) queued at their frames, J held for P1 over frames HOLD_J; the log lines it wrote that
-/// the key's `$ORACLE/draw/<NAME>.log` also holds (the probe lines and the combat log), against the key's. None when the key is absent.
+/// the key's `$ORACLE/draw/<NAME>.log` also holds (the probe lines and the combat log), against the key's. None (the test skips) only for `ORACLE=none`; a missing key or scene panics.
 fn scene_lines(name: &str, cmds: &[(u32, i64)], frames: u32, hold_j: std::ops::Range<u32>) -> Option<(Vec<String>, Vec<String>)> {
     struct J(bool);
     impl duel_sim::screens::ScreenInput for J {}
@@ -1022,8 +1022,8 @@ fn scene_lines(name: &str, cmds: &[(u32, i64)], frames: u32, hold_j: std::ops::R
         fn step_end(&mut self, _: &mut Match, _: &mut duel_sim::cpu::Search) {}
         fn rollout_read(&mut self, _: &mut Match, _: usize) {}
     }
-    let dir = std::env::var("ORACLE").ok()?;
-    let key = std::fs::read_to_string(format!("{dir}/draw/{name}.log")).ok()?;
+    let path = duel_sim::oracle_dir()?.join(format!("draw/{name}.log"));
+    let key = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let keep = |l: &str| l.starts_with("duel probe yamamoto") || l.starts_with('[');
     let want: Vec<String> = key.lines().filter(|l| keep(l)).map(String::from).collect();
     let mut mm = Match::new(data());
@@ -1068,8 +1068,8 @@ fn form_change_keeps_the_lisp_state() {
     let mut n = 0;
     for (name, cmds, frames, j) in scenes {
         let Some((got, want)) = scene_lines(name, &cmds, frames, j) else {
-            eprintln!("form_change_keeps_the_lisp_state: no $ORACLE/draw/{name}.log, skipped");
-            continue;
+            eprintln!("form_change_keeps_the_lisp_state: ORACLE=none, skipped");
+            return;
         };
         assert!(want.iter().any(|l| l.starts_with("duel probe yamamoto")), "{name}: the key has no probe line");
         for (i, (g, w)) in got.iter().zip(&want).enumerate() {
@@ -1112,8 +1112,8 @@ fn debug_scenes_match_the_key() {
     let mut n = 0;
     for (name, cmds, frames) in scenes {
         let Some((got, want)) = scene_lines(name, &cmds, frames, 0..0) else {
-            eprintln!("debug_scenes_match_the_key: no $ORACLE/draw/{name}.log, skipped");
-            continue;
+            eprintln!("debug_scenes_match_the_key: ORACLE=none, skipped");
+            return;
         };
         assert!(want.iter().any(|l| l.starts_with("duel probe yamamoto")), "{name}: the key has no probe line");
         for (i, (g, w)) in got.iter().zip(&want).enumerate() {

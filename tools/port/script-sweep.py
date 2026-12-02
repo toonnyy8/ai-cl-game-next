@@ -4,10 +4,12 @@ docs/bevy/M5_NOTES.md §1).
 
   python3 tools/port/script-sweep.py RUST_DIST [--only NAME ...] [--jobs N] [--logs DIR]
   python3 tools/port/script-sweep.py --selftest       (COMPARE's tick rule on made-up consoles)
+  python3 tools/port/script-sweep.py --selftest-flags (the flags table against a fresh scan, SCRIPT_FLAGS, and the key's recorded
+                                                     run.mjs args: a diff, exit 1 on any; M6-R6)
                                                      (--logs DIR: compare the Rust consoles a run left in DIR, <script>.log, without running)
 
 Runs every tests/scripts/duel-*.json that has a key in build/oracle/pages/<name>.log (written by tools/port/oracle/gen.py pages from
-the frozen dist, e35032a7) on the Rust page, with the script's own run.mjs flags (SCRIPT_FLAGS) and its shots stripped, and compares
+the frozen dist, e35032a7) on the Rust page, with the script's own run.mjs flags and its shots stripped, and compares
 three streams, each on its own (DIVERGENCES §4: within one frame the two pages interleave them differently):
   combat  the combat log `[tick] ...` and §30's per-tick `duel trace t ...` lines (made in the step),
   hash    HASH-LOG's `duel hash t=...` lines,
@@ -24,7 +26,11 @@ frames, the logs, the user's rulings off) under the startup heap gate 116.6 MB, 
 Prints `PASS name`, `FAIL name (stream: first differing line ...)` or `SKIP name (no key: ...)` per script, then a summary. Exit 0 =
 no FAIL. Every run is bounded (timeout); logs stay in build/script-sweep/run.* (printed).
 
-The shared parts (SCRIPTS, SCRIPT_FLAGS, RUN, STREAMS, CUT) are what gen.py pages uses for the frozen side.
+The flags (M6-R6): since M6 a run reads only tools/port/script-flags.json, {"<script>.json": {secs, fixed_dt (null: the wall clock),
+size, mobile, dpr (null: run.mjs's default)}}, written once from SCRIPT_FLAGS's scan of the docs' and generators' comments (so a docs
+rewrite changes no run) and proved equal to it by --selftest-flags; a script without a row is a FAIL, `no flags row`. A new script
+gets its row by hand.
+The shared parts (SCRIPTS, SCRIPT_FLAGS, RUN, STREAMS, CUT) are what gen.py pages uses for the frozen side (gen.py keeps the scan).
 """
 import concurrent.futures as cf, glob, json, os, re, subprocess, sys, tempfile, time
 
@@ -39,6 +45,7 @@ WALL = re.compile(r'^duel mcfull ')   # (LOG-MSG lines that carry wall-clock mil
 STOPPED, STOP = re.compile(r'^engine fatal: game-frame: ', re.M), -100   # (run's code for a Rust page a Lisp error halted: its fatal line)
 PHONE = {'duel-mobile', 'duel-mobile-insets', 'duel-touch', 'duel-touch-left'}   # (the touch scripts: --mobile --size 390x844 too)
 DOC_SOURCES = ('tests/scripts/*.py', 'tests/*.py', 'tools/*.py', 'docs/**/*.md')
+FLAGS = os.path.join(ROOT, 'tools/port/script-flags.json')
 
 
 def scripts():
@@ -126,18 +133,66 @@ def flag_args(fl):
             + (['--mobile', '--dpr', '1'] if fl['mobile'] else []))
 
 
+def _num(s):
+    """A flag's text as a JSON number: an int when it has no '.', else a float (repr gives the text back: 16.666667, never %g's 16.6667)."""
+    return None if s is None else int(s) if re.fullmatch(r'\d+', s) else float(s)
+
+
+def table_row(fl):
+    """SCRIPT_FLAGS's dict -> the table's row (M6-R6)."""
+    return {'secs': _num(fl['secs']), 'fixed_dt': _num(fl['fixed_dt']), 'size': fl['size'], 'mobile': fl['mobile'],
+            'dpr': 1 if fl['mobile'] else None}
+
+
+def row_args(r):
+    """A table row -> its run.mjs flags (flag_args's order)."""
+    s = lambda v: str(v) if isinstance(v, int) else repr(v)
+    return (['--secs', s(r['secs'])] + (['--fixed-dt', s(r['fixed_dt'])] if r['fixed_dt'] is not None else []) + ['--size', r['size']]
+            + (['--mobile'] if r['mobile'] else []) + (['--dpr', s(r['dpr'])] if r['dpr'] is not None else []))
+
+
+_TABLE = None
+def table():
+    """tools/port/script-flags.json, {script name: row} (the .json dropped)."""
+    global _TABLE
+    if _TABLE is None:
+        _TABLE = {k[:-len('.json')]: v for k, v in json.load(open(FLAGS)).items()}
+    return _TABLE
+
+
+def selftest_flags():
+    """The table against a fresh scan of every game script (SCRIPTS) and against the key's recorded run.mjs args (INDEX.json): prints
+    each difference, exit 1 on any (python3 tools/port/script-sweep.py --selftest-flags)."""
+    tab, names, diff = table(), scripts(), []
+    diff += [f'- {n}: a table row, no script' for n in sorted(set(tab) - set(names))]
+    diff += [f'+ {n}: a script, no table row' for n in names if n not in tab]
+    for n in names:
+        if n not in tab:
+            continue
+        fl = script_flags(n)
+        if tab[n] != table_row(fl):
+            diff.append(f'! {n}: table {json.dumps(tab[n])} scan {json.dumps(table_row(fl))}')
+        if row_args(tab[n]) != flag_args(fl):
+            diff.append(f'! {n}: run.mjs args, table {row_args(tab[n])} scan {flag_args(fl)}')
+    idx = {e['name']: e for e in json.load(open(os.path.join(PAGES, 'INDEX.json')))['scripts']} if os.path.exists(os.path.join(PAGES, 'INDEX.json')) else {}
+    diff += [f'! {n}: run.mjs args, table {row_args(tab[n])} key {e["run_mjs_args"]}' for n, e in idx.items() if n in tab and row_args(tab[n]) != e['run_mjs_args']]
+    print(''.join(d + '\n' for d in diff), end='')
+    print(f'script-sweep selftest-flags: {len(tab)} rows, {len(names)} scripts scanned, {len(idx)} key entries; {len(diff)} differences')
+    sys.exit(1 if diff else 0)
+
+
 def run(dist, name, log, rust=False):
     """SCRIPT NAME (its shots stripped) on DIST, its console into LOG -> run.mjs's exit code (124: our timeout)."""
-    fl = script_flags(name)
+    fl = table()[name]   # (M6-R6: the table only; main FAILs a script without a row before this)
     steps = [s for s in json.load(open(os.path.join(ROOT, 'tests/scripts', name + '.json'))) if 'shot' not in s]
     sc = log + '.script.json'
     json.dump(steps, open(sc, 'w'))
     secs = float(fl['secs'])
-    wall = int(max(1800, secs * 60)) if fl['fixed_dt'] else int(secs + 900)   # (SwiftShader at --fixed-dt: 5-40x slower than real time)
+    wall = int(max(1800, secs * 60)) if fl['fixed_dt'] is not None else int(secs + 900)   # (SwiftShader at --fixed-dt: 5-40x slower than real time)
     env = {k: v for k, v in os.environ.items() if k != 'RUN_QUERY'}
     if rust:
         env['RUN_QUERY'] = '?stills&log&lisp'
-    cmd = (['node', os.path.join(ROOT, 'tools/run.mjs'), dist, '--timeout', str(wall), '--script', sc] + flag_args(fl)
+    cmd = (['node', os.path.join(ROOT, 'tools/run.mjs'), dist, '--timeout', str(wall), '--script', sc] + row_args(fl)
            + (['--max-heap', '116.6'] if rust else []))
     with open(log, 'w') as f:
         p, t0 = subprocess.Popen(cmd, cwd=ROOT, stdout=f, stderr=subprocess.STDOUT, env=env), time.time()
@@ -273,6 +328,8 @@ def main():
     a = sys.argv[1:]
     if a == ['--selftest']:
         return selftest()
+    if a == ['--selftest-flags']:
+        return selftest_flags()
     if not a or a[0].startswith('-'):
         sys.exit(__doc__)
     dist, only, jobs, logs = os.path.abspath(a[0]), [], 4, None
@@ -298,15 +355,18 @@ def main():
     os.makedirs(os.path.join(ROOT, 'build', 'script-sweep'), exist_ok=True)
     tmp = tempfile.mkdtemp(prefix='run.', dir=os.path.join(ROOT, 'build', 'script-sweep'))
     todo = [n for n in names if entries[n].get('stable')]
-    todo.sort(key=lambda n: -float(entries[n]['flags']['secs']))   # (the longest first)
+    tab = table()
+    todo.sort(key=lambda n: -float(tab[n]['secs']) if n in tab else 0)   # (the longest first; a script without a row fails at once)
 
     def one(n):
+        if n not in tab:
+            return n, [f'no flags row: add "{n}.json" to tools/port/script-flags.json (M6-R6)'], None
         log = os.path.join(logs or tmp, n + '.log')
         rc = 0 if logs else run(dist, n, log, rust=True)
         got = open(log, errors='replace').read()
         key = open(os.path.join(PAGES, n + '.log')).read()
         stop = re.search(r'^engine fatal: game-frame: .*$', got, re.M)
-        res, c = compare(key, got, fixed=bool(entries[n]['flags']['fixed_dt']))
+        res, c = compare(key, got, fixed=tab[n]['fixed_dt'] is not None)
         why = [f'{s}: {d}' for s, d in res.items() if d]
         if stop:
             why.insert(0, f'the page stopped: {stop[0]}')
@@ -318,7 +378,7 @@ def main():
     with cf.ThreadPoolExecutor(jobs) as ex:
         for n, why, c in ex.map(one, todo):
             for w in why:
-                k = w.split(':')[0] if w.split(':')[0] in ('ticks', 'combat', 'hash', 'msg', 'debug') else 'stopped' if w.startswith('the page') else 'exit'
+                k = w.split(':')[0] if w.split(':')[0] in ('ticks', 'combat', 'hash', 'msg', 'debug', 'no flags row') else 'stopped' if w.startswith('the page') else 'exit'
                 by[k] = by.get(k, 0) + 1
             if why and all(w.startswith('debug:') for w in why):
                 by['debug only'] = by.get('debug only', 0) + 1

@@ -950,17 +950,12 @@ mod tests {
     const CVC_GATE: [&str; 17] = ["cvc-kk-s1", "cvc-kk-s2", "cvc-kk-s3", "cvc-ki-s1", "cvc-ki-s2", "cvc-ki-s3", "cvc-ik-s1", "cvc-ik-s2",
         "cvc-ik-s3", "cvc-ii-s1", "cvc-ii-s2", "cvc-ii-s3", "cvctag-ii", "cvctag-ik", "cvctag-kk", "cvc-ki-s1-hard", "cvc-ki-s1-easy"];
 
-    /// An answer-key trace's path: `ORACLE`, else this checkout's git-ignored build/oracle; None (the test skips, with a note) when
-    /// it is absent.
+    /// An answer-key trace's path (crate::oracle::dir: `ORACLE`, else build/oracle); None (the test skips) only for `ORACLE=none`; a
+    /// key without the trace panics.
     fn oracle_trace(name: &str) -> Option<String> {
-        let dir = std::env::var("ORACLE").unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../build/oracle").into());
-        let p = format!("{dir}/traces/{name}.trace");
-        if std::path::Path::new(&p).exists() {
-            Some(p)
-        } else {
-            eprintln!("skipped: no answer key at {p} (set ORACLE)");
-            None
-        }
+        let p = crate::oracle::dir()?.join(format!("traces/{name}.trace"));
+        assert!(p.exists(), "{}: missing from the answer key", p.display());
+        Some(p.to_str().unwrap().to_string())
     }
 
     #[test]
@@ -1236,7 +1231,7 @@ mod tests {
         }
         let data: &'static duel_data::Data = Box::leak(Box::new(duel_data::Data::embedded()));
         for name in CVC_GATE {
-            let Some(path) = oracle_trace(name) else { panic!("no answer key (set ORACLE)") };
+            let Some(path) = oracle_trace(name) else { return };
             let s_line = std::io::BufRead::lines(std::io::BufReader::new(std::fs::File::open(&path).unwrap()))
                 .map(Result::unwrap)
                 .find_map(|l| l.strip_prefix("S cmds ").map(String::from))
@@ -1274,7 +1269,7 @@ mod tests {
         let data: &'static duel_data::Data = Box::leak(Box::new(duel_data::Data::embedded()));
         let inputs = duel_look::SceneInputs { width: 640, height: 360, density: 1.0, msaa: 1, render_scale: 1.0, pixel_lights: 8, coarse: false, scene_scale_cap: 1.0, safe_top: 0.0, safe_bottom: 0.0 };
         for name in CVC_GATE {
-            let Some(path) = oracle_trace(name) else { panic!("no answer key (set ORACLE)") };
+            let Some(path) = oracle_trace(name) else { return };
             let s_line = std::io::BufRead::lines(std::io::BufReader::new(std::fs::File::open(&path).unwrap()))
                 .map(Result::unwrap)
                 .find_map(|l| l.strip_prefix("S cmds ").map(String::from))
@@ -1316,7 +1311,7 @@ mod tests {
         let inputs = duel_look::SceneInputs { width: 640, height: 360, density: 1.0, msaa: 1, render_scale: 1.0, pixel_lights: 8, coarse: false, scene_scale_cap: 1.0, safe_top: 0.0, safe_bottom: 0.0 };
         let mut out = duel_look::FrameOut::default();
         for name in CVC_GATE {
-            let Some(path) = oracle_trace(name) else { panic!("no answer key (set ORACLE)") };
+            let Some(path) = oracle_trace(name) else { return };
             let s_line = std::io::BufRead::lines(std::io::BufReader::new(std::fs::File::open(&path).unwrap()))
                 .map(Result::unwrap)
                 .find_map(|l| l.strip_prefix("S cmds ").map(String::from))

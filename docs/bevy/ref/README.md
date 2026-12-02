@@ -1,0 +1,41 @@
+# Rust-vs-Rust baselines
+
+This folder holds the references for changes the user asks for after the port (M6-R3; docs/bevy/M6_NOTES.md §3). The answer key
+(`build/oracle`, `docs/bevy/oracle-index.json`, `docs/bevy/cvc-tag*.txt`) never changes. It keeps proving that nothing drifted from
+the frozen Lisp: replay, draw, cvc against `cvc-tag*.txt`, page-log-check, and stills against `frozen-dist`, all with the user's rulings
+off. A new reference is a new file in this folder, never an edit of the key.
+
+## The procedure
+
+1. **Base.** Before the change, on its parent commit, build the tools and the page:
+   `cd rs && cargo build --release -p duel-tools`, then `tools/port/build-web.sh duel-app dist/rs-base release`.
+   For a change of rules, frame data, moves' params, the shared sim or the CPU, write the CPU-match reference (the old G2 `--cvc`
+   regeneration):
+   `rs/target/release/duel-tools cvc [--seed N] [--pairs P] [--rulings all] --write docs/bevy/ref/cvc-<topic>.txt`.
+   Without `--pairs` it plays G2's three matches, II IK KK at seed 7. `--pairs` takes any of
+   `ii,ik,kk,kh,hk,hi,ih,hh,yk,ky,yi,iy,yh,hy,yy`. `--rulings all` plays with every user ruling on (`Rulings::ALL`, as the page
+   plays); the default `none` is the key's behaviour. Take `all` when the change sits behind a ruling. The file starts with one `#`
+   line naming the seed, the pairs, the rulings and the commit.
+2. **Change**, then rebuild: `cargo build --release -p duel-tools` and
+   `tools/port/build-web.sh duel-app dist/rs-new release`.
+3. **Check.**
+   - The CPU matches: `rs/target/release/duel-tools cvc <the same --seed / --pairs / --rulings> --check docs/bevy/ref/cvc-<topic>.txt`
+     prints `cvc OK` and exits 0. When the change is meant to move them, regenerate the file with `--write` (step 1's command on the
+     new tree) and commit it with the change, in the same pass as its DEVLOG §.
+   - The look (the old looks gate, for a change that must not move a pixel):
+     `python3 tools/port/stills.py --base dist/rs-base --rust dist/rs-new [SCENE...] --jobs 3`. Every still must be byte-identical:
+     the note says `base: bytes identical` (`base: DIFFER` exits 1). Both pages run `?stills`, the shipped page with the user's
+     rulings on. The sheets in `build/port/stills/<scene>-<still>.png` read Base | New | diff x4, with stills.tsv as for the parity
+     sheet. The scenarios are the looks gate's sixteen (`looks_scenarios()`, copied into stills.py, M6-R5). A change meant to move
+     the look is judged on the sheets by eye, then by the user.
+   - The data: after a hand edit of `rs/duel-data/data/*.json` (the JSON is the source once the extractor leaves `main`), run
+     `rs/target/release/duel-tools repin-data`. It rewrites `rs/duel-data/data/manifest.json`'s counts and float checksum, and keeps
+     `skipped_tuning`. Then run `rs/target/release/duel-tools check-data rs/duel-data/data`, which must print `check-data PASS`.
+     The embedded copy changes only on the next build, so `check-data` with no DIR passes after a rebuild.
+4. **Parity rows.** Run the key's gates (common.md's list) with the rulings off as always. A row that the requested change moves is
+   retired with one line in `docs/bevy/PARITY_RETIRED.md` (row, date, change, DEVLOG §). From then on the gate commands name it
+   among the rows they skip.
+
+## Files
+
+- `cvc-<topic>.txt`: a `duel-tools cvc --write` reference, one per change that needs one (none yet).

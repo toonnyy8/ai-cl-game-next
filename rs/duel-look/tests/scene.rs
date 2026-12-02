@@ -11,7 +11,8 @@ use duel_sim::state::Match;
 use duel_sim::time::STEP;
 
 fn oracle() -> String {
-    std::env::var("ORACLE").unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../build/oracle").into())
+    // (duel_sim::oracle_dir: `ORACLE`, else build/oracle; no key there panics with how to get it, M6-R7)
+    duel_sim::oracle_dir().expect("ORACLE=none: the test returned before this").to_str().unwrap().to_string()
 }
 
 fn data() -> &'static duel_data::Data {
@@ -89,6 +90,7 @@ fn start(name: &str, look: &mut dyn LookSink) -> (Match, Search) {
 /// live Scene is never handed to it.
 #[test]
 fn rollout_leaves_scene_and_cosrng() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     let d = data();
     let (mut ka, mut kb) = (Scene::new(d, key_inputs()), Scene::new(d, key_inputs()));
     let ((mut a, mut sa), (mut b, mut sb)) = (start("cvc-ki-s1", &mut ka), start("cvc-ki-s1", &mut kb));
@@ -124,6 +126,7 @@ fn rollout_leaves_scene_and_cosrng() {
 /// (a Kikon's DURING forms move actors once per rendered frame: DIVERGENCES §1, Task 10's check).
 #[test]
 fn frame_rate_120_and_30() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     struct Probe<'d> {
         scene: Scene<'d>,
         at: &'static [i64],
