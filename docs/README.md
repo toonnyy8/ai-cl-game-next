@@ -101,7 +101,7 @@ Rust + Bevy 移植（2026-11-26 起；M5 一致性掃尾的自動閘門 2026-12-
 | [M4B_NOTES.md](bevy/M4B_NOTES.md) | M4b 筆記（英文）：山本移植（答案鍵與 39 條新軌跡、YSS／始解／熱量／爆炎、卍解與過場步事件、CPU、外觀與身體、YAMA-DRAW 與火焰、八段過場、選角與頁面、靜態圖表、`unported!` 鷹架拆除、§11 收尾：數據、覆蓋率、待辦核對、全部閘門、發佈檔案清單）、交給 M5 的待辦 |
 | [M5_NOTES.md](bevy/M5_NOTES.md) | M5 筆記（英文）：一致性掃尾（PRACTICE 與木樁、亂按機、除錯指令登錄表改為資料、凍結版頁面腳本日誌當答案鍵、渲染縮放階梯、先量測的效能、`unported!` 鷹架全拆、Lisp 錯誤改為停機、111 支腳本掃描、§11 收尾：數據、覆蓋率、待辦核對、全部閘門、發佈檔案清單、給使用者的問題）、交給 M6 的待辦 |
 | [DIVERGENCES.md](bevy/DIVERGENCES.md) | 移植版與 Lisp 的差異（英文）：照搬的 Lisp 錯誤（M2–M5 找到的，含 M5 的 PRACTICE 選項漏出快照、`*mc-recs*` 快取、木樁 NIL 起手停機）、刻意保留的怪癖、無軌跡到達之路徑上的移植版差異（M5 關閉的列與新的開放項） |
-| `bevy/plans/` | M0a / M0 / M1 / M2 / M3a / M3b / M4a / M4b / M5 的實作計畫（M1：`2026-11-26-m1-sim-core.md`；M2：`2026-11-27-m2-cpu.md`；M3a：`2026-11-27-m3a-fight-picture.md`；M3b：`2026-11-28-m3b-shell.md`；M4a：`2026-11-29-m4a-hisagi.md`；M4b：`2026-11-30-m4b-yamamoto.md`；M5：`2026-11-30-m5-parity-sweep.md` 與 `2026-11-30-m5-surveys/`）；工具在 `tools/port/`，Rust workspace 在 `rs/` |
+| `bevy/plans/` | M0a / M0 / M1 / M2 / M3a / M3b / M4a / M4b / M5 / M6 的實作計畫（M1：`2026-11-26-m1-sim-core.md`；M2：`2026-11-27-m2-cpu.md`；M3a：`2026-11-27-m3a-fight-picture.md`；M3b：`2026-11-28-m3b-shell.md`；M4a：`2026-11-29-m4a-hisagi.md`；M4b：`2026-11-30-m4b-yamamoto.md`；M5：`2026-11-30-m5-parity-sweep.md` 與 `2026-11-30-m5-surveys/`；M6：`2026-12-02-m6-switch-over.md` 與 `2026-12-02-m6-surveys/`）；工具在 `tools/port/`，Rust workspace 在 `rs/` |
 
 ## 研究（`research/`）
 
