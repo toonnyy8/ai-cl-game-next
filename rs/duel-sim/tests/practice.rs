@@ -390,6 +390,81 @@ fn practice_opts_outlive_a_rollout() {
     assert!(m.practice.get().aw_done && !m.gauges.get(p1).unwrap().awakened, "the latch stays set, P1 never got his DRIVE");
 }
 
+/// The user's ruling of 2026-12-02 (「照建議」, M5_NOTES §11.6 q1; `Rulings::practice_aw_live`, the page's): a CPU rollout in which P1
+/// awakens no longer sets the P1 AWAKEN row's DRIVE latch, so the live P1 gets his DRIVE level on the step he awakens. Off (the key's,
+/// `practice_opts_outlive_a_rollout`): the rollout applies the row and its latch leaks into the live match.
+#[test]
+fn aw_latch_follows_the_live_p1_when_ruled() {
+    for ruled in [false, true] {
+        let (mut m, mut s) = scene(2800);
+        if ruled {
+            m.rulings = duel_sim::state::Rulings::ALL;
+        }
+        let p1 = m.p1;
+        m.practice.update(|o| o.aw = 5); // (DRIVE 50 before he has awakened: the latch waits)
+        practice::aw_apply(&mut m);
+        assert!(!m.practice.get().aw_done);
+        let slot = s.snapshot(&m);
+        let (mut sc, _) = duel_sim::cpu::mcts::rollout_start(&mut s, &slot.0, 1, m.p2, Difficulty::Normal);
+        let r = &mut *sc.0;
+        duel_sim::cpu::mcts::with_rollout(r, false);
+        r.gauges.get_mut(p1).unwrap().awakened = true;
+        let d0 = r.gauges.get(p1).unwrap().drive;
+        for _ in 0..40 {
+            flow::sim_step_lean(r, &mut s, &mut NoInput);
+        }
+        let rolled = r.gauges.get(p1).unwrap().drive;
+        s.scratch = Some(sc);
+        assert_eq!(m.practice.get().aw_done, !ruled, "ruled {ruled}: the rollout's latch");
+        if !ruled {
+            assert_eq!(rolled, 0.5 * m.knobs.drive_max, "the rollout applied DRIVE 50 to its P1");
+            continue;
+        }
+        assert_ne!(rolled, 0.5 * m.knobs.drive_max, "ruled: a rollout does not apply the row ({d0} -> {rolled})");
+        // the live P1 awakens: the next step gives him DRIVE 50 and sets the latch
+        m.gauges.get_mut(p1).unwrap().awakened = true;
+        flow::sim_step(&mut m, &mut s, &mut NoInput, &mut NoLook);
+        assert!(m.practice.get().aw_done);
+        assert_eq!(m.gauges.get(p1).unwrap().drive, 0.5 * m.knobs.drive_max, "the live P1 got his DRIVE level");
+    }
+}
+
+/// The user's ruling of 2026-12-02 (「照建議」, M5_NOTES §11.6 q2; `Rulings::dummy_nil_no_cancel`, the page's): `nil_start_halts_the_step`'s
+/// scene (DUMMY-STARTS' NIL entry with P1's hit coming) no longer stops the game: the GUARD ALL dummy does not cancel (no press) and
+/// play goes on. Off (the key's): the Lisp's error halts the step.
+#[test]
+fn nil_start_plays_on_when_ruled() {
+    for ruled in [false, true] {
+        let (mut m, mut s) = scene(2803);
+        if ruled {
+            m.rulings = duel_sim::state::Rulings::ALL;
+        }
+        let (p1, p2) = (m.p1, m.p2);
+        let id = |m: &Match, e, name: &str| {
+            let mv = duel_sim::kit::kit_move(m.data, duel_sim::fighter::kit_of(m, e), name).expect(name);
+            duel_sim::fighter::id_of(m, mv)
+        };
+        let (j5, n1a) = (id(&m, p2, "ke-z-j5"), id(&m, p1, "ic-n1a"));
+        for (e, mv, sf, cls) in [(p2, j5, 15, Cls::Na), (p1, n1a, 15, Cls::Ns)] {
+            let f = m.fighter.get_mut(e).unwrap();
+            (f.state, f.phase, f.mv, f.sf, f.cls, f.queued, f.hits, f.lock) = (State::Move, Some(duel_sim::components::Phase::Main), Some(mv), sf, Some(cls), None, 0, 0);
+        }
+        m.fighter.get_mut(p2).unwrap().contact = Some(duel_sim::components::Contact::Hit);
+        let tick = m.match_tick;
+        flow::sim_step(&mut m, &mut s, &mut NoInput, &mut NoLook);
+        if !ruled {
+            assert_eq!(m.halt, Some(practice::NIL_START));
+            continue;
+        }
+        assert_eq!(m.halt, None, "ruled: no halt");
+        assert_eq!(m.fighter.get(p2).unwrap().brain.as_ref().unwrap().press_left, 0, "ruled: the dummy does not cancel");
+        for _ in 0..120 {
+            assert!(flow::frame_headless(&mut m, &mut s, &mut NoInput, &mut NoLook), "ruled: play goes on");
+        }
+        assert!(m.match_tick >= tick + 120);
+    }
+}
+
 /// Review Focus 3 from the Lisp (MATCH-OVER, PRACTICE-RESET; practice-ko's trace is Task 1's, compared later): a K.O. restores both
 /// rows and resets the round with no FINISH / RESULTS, its log line queued; RESET POSITION during a cinematic aborts it, a fresh
 /// pair at the start, hazards gone, its log line.

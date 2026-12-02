@@ -280,6 +280,13 @@ pub fn sim_step_lean(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput) 
 fn sim_core(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput, look: &mut dyn crate::look::CineLook) {
     m.match_tick += 1;
     if m.cine.is_some() {
+        // The user's ruling (2026-12-02 「照建議」, M5_NOTES §11.6 q4; `Rulings::cine_during_per_step`, off for the answer key): the
+        // DURING forms' sim writes at the cinematic frame now, which the last draw (CINE-DRAW, once per rendered frame) wrote if it ran:
+        // absolute places / yaws of the frame, so a draw's write is rewritten here with the same values before anything reads it, and
+        // the step's state no longer depends on how many frames were drawn.
+        if m.rulings.cine_during_per_step {
+            cine::cine_during(m);
+        }
         pilot_read(m, input);
         cine::cine_step(m, look);
     } else if !m.time.step() {
