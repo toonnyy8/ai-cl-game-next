@@ -255,8 +255,8 @@ build's, on `lisp-archive`; pointed at `rs/` in M6):
 | `game-dev-workflow` | any feature request: the request → docs → gates → commit loop |
 | `duel-character` | designing a NEW fighter (or porting a frozen one) for the core system: the ⚠ intent questions (pointer themes, tells, holds, the phone), build order, rig / clip / CPU / cinematic rules (both Lilles, Ichigo's rebuild) |
 | `duel-character-rework` | changing an EXISTING fighter after a playtest: diagnose by frames, options, presentation / sim / input-only changes and their gates, the CPU's share of a shift, regressions, framing; retiring / removing / renaming one |
-| `duel-move-modules` | designing or restructuring a core move set: NA / NS / AS / SA, the pointer and its theme, `:core` and `:params`, the Kikon hold, waves, carried effects (charge, clones), the bug classes (from Ichigo's rebuild) |
-| `duel-character-cpu` | the generic core CPU (`core-ai.lisp`) taking a new move or rule, press lengths vs timing rules, a style search (dream-rsi) |
+| `duel-move-modules` | designing or restructuring a core move set: NA / NS / AS / SA, the pointer and its theme, a form's `core` and the moves' `params` (`kits.json`, `moves.json`), the Kikon hold, waves, carried effects (charge, clones), the bug classes (from Ichigo's rebuild) |
+| `duel-character-cpu` | the generic core CPU (`rs/duel-sim/src/cpu/core_ai.rs`) taking a new move or rule, press lengths vs timing rules, a style search (dream-rsi) |
 | `duel-motion-style` | deciding a fighter's or form's motion style, researching references (canon, other games' movesets), a theme, stance and tell per SP pointer, planning it into per-move clips, measuring before drawing (Kenpachi, the new Lille, Ichigo) |
 | `sakurai` | third-party (the git submodule `skills/sakurai-skill`, github.com/kociden/sakurai-skill, a fan-made summary of Masahiro Sakurai's game-making videos, no licence file, so linked and not copied; added at the user's request 2026-11-20; `git submodule update --init` after a clone): game feel, hit stop, motion, effects, UI, difficulty reviews |
 

@@ -26,16 +26,19 @@ a character: `reference.md` §9.
    什麼衝突嗎」: list every gesture a change would break).
 5. **Docs in the same pass**: the design § (verbatim quote, options, choice, knobs old → new), a DEVLOG §, the manual if players see it.
 6. **Classify the change**:
-   - **Presentation only** (clips, rig, VFX, camera, HUD, cinematic shots): the scripted smoke's hash / log lines and `--cvc`
-     byte-identical to a baseline saved before (`sim-balance-gates` "Since 2026-10-29"; regenerate the baseline after anyone's sim change).
-   - **Sim change**: a scripted scene per changed move (both sides' inputs, the numbers read from the combat log) plus `--cvc`; a shared
-     hook defaults off and `--cvc` proves it. Seed gates and the A/B only when the user asks (「以後不用跑平衡測試」, 2026-10-29).
-   - **Input only** (touch, the recogniser): host `touch-test`, the browser `--mobile --size 390x844`; the sim gates have no touch.
-   - **Playtest first, gates after**: publish the Artifact once host tests, pkgcheck, the build and a smoke pass; gate meanwhile.
+   - **Presentation only** (clips, rig, VFX, camera, HUD, cinematic shots): the scripted smoke's hash / log lines byte-identical to a
+     baseline saved before (no CPU match: AGENTS.md "No match tests for presentation-only changes") (`sim-balance-gates` "Since 2026-10-29"; regenerate the baseline after anyone's sim change).
+   - **Sim change**: a scripted scene per changed move (both sides' inputs, the numbers read from the combat log) plus the CPU-match check
+     (`duel-tools cvc --check`, a `docs/bevy/ref/` baseline for the pairings the change moves); a shared hook defaults off and the
+     other pairings' lines prove it. Seed gates and the A/B only when the user asks (「以後不用跑平衡測試」, 2026-10-29).
+   - **Input only** (touch, the recogniser): `cargo test -p duel-look --test touch`, the browser `--mobile --size 390x844`; the sim
+     gates have no touch.
+   - **Playtest first, gates after**: publish the Artifact once `cargo test`, clippy, the page build and `page-smoke.sh` pass; gate
+     meanwhile.
 7. **Check the CPU** when a rule reads input timing (a hold, a press window): its press lengths change its outcomes; a gate shift
    that the CPU explains is fixed in the CPU, not by retuning the rule (§440: IK 201 s until the CPU held through the confirm).
 8. **Verify like a player**: the positive and the negative case for every input (held / tapped, SP zone / attack zone, slow / quick
-   press), host tests, `pkgcheck`, `./build.sh duel`, stills from two cameras and both aspect ratios; then update the Artifact.
+   press), `cargo test`, clippy, `tools/port/build-web.sh duel-app dist/rs-release release`, stills from two cameras and both aspect ratios; then update the Artifact.
 9. **Reply** in zh-TW: the cause, what changed, the numbers, pushed or not, what needs the user's eyes or decision.
 
 ## Regressions to look for after any rule change
@@ -50,7 +53,7 @@ a character: `reference.md` §9.
   (§28.22). After any S / R change, probe every link: the frame he is free against the frame the next hit lands.
 - **An ender's push moves him out of the follow-up's reach**: the generic ender push took him from 0.81 to 2.30 m during the next
   segment's startup, so a 1.5 m follow-up always missed (§28.13). Probe the distance at the follow-up's hit frame.
-- **A copy inherits every param**: `defmove-copy` / a `:params` copy carried `:min-reach` and `:as-ptr` into moves that must not have
+- **A copy inherits every param**: a copied move (the Lisp's `defmove-copy`; in `moves.json` a duplicated entry) carried `:min-reach` and `:as-ptr` into moves that must not have
   them (§28.8, §28.20). Override them explicitly, and pin the values in the host tests.
 
 ## Feel tuning
