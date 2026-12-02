@@ -4,7 +4,7 @@
 
 1 對 1 的 3D 競技場格鬥遊戲，玩法參考《BLEACH: Rebirth of Souls》，角色取自《千年血戰篇》（TYBW）。整款遊戲用 Rust 寫成（`rs/`，遊戲引擎是 Bevy），編成 WebAssembly 在瀏覽器裡執行，畫面透過 Bevy 自己的算圖走 WebGPU。所有模型、動作、特效、字形、音效和配樂都是程式依 `rs/duel-data/data/` 的資料產生的，整個專案沒有任何美術或音訊素材檔。
 
-遊戲原本用 Common Lisp 寫成（ECL 編成 C、Emscripten 編成 WebAssembly、SDL3 的 SDL_GPU 繪圖），2026-11-26 起逐行移植到 Rust + Bevy，玩起來和凍結的 Lisp 版逐位元一致（[docs/bevy/BEVY_PORT.md](docs/bevy/BEVY_PORT.md)）；Lisp 版的程式碼、引擎和工具都保存在分支 `lisp-archive`。
+遊戲原本用 Common Lisp 寫成（ECL 編成 C、Emscripten 編成 WebAssembly、SDL3 的 SDL_GPU 繪圖），2026-11-26 起逐行移植到 Rust + Bevy，模擬、畫面與聲音和凍結的 Lisp 版逐位元比對過（[docs/bevy/BEVY_PORT.md](docs/bevy/BEVY_PORT.md)）；網頁版另外套用了使用者裁決要修的幾個 Lisp 錯誤（[docs/bevy/DIVERGENCES.md](docs/bevy/DIVERGENCES.md) §1），其餘玩起來和 Lisp 版相同；Lisp 版的程式碼、引擎和工具都保存在分支 `lisp-archive`。
 
 **線上試玩：<https://toonnyy8.github.io/ai-cl-game-next/>**（電腦用 Chrome／Edge；手機直拿可以單手玩，也能「加到主畫面」當 App 離線開）。完整的遊戲說明在遊戲內的 MANUAL，原始檔是 [rs/duel-app/web/manual.html](rs/duel-app/web/manual.html)。
 
