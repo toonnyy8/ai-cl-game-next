@@ -121,8 +121,10 @@ fn ichigo_test(m: &mut Match, s: &mut Search, k: usize) {
         };
         force_cmd(m, p2, cmd);
         if cmd == "breaker" {
-            let b = m.fighter.get_mut(p2).and_then(|f| f.brain.as_mut()).expect("P2's brain");
-            (b.press, b.press_mod, b.press_left) = (Some(Sym(":BREAKER")), false, 60);
+            // ((setf (brain-press b) …) on VS PLAYER's NIL brain: the Lisp's error after FORCE-CMD, `p2_brain`)
+            if let Some(b) = crate::debug::scenes::p2_brain(m) {
+                (b.press, b.press_mod, b.press_left) = (Some(Sym(":BREAKER")), false, 60);
+            }
         }
     }
 }

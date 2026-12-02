@@ -14,9 +14,27 @@ use crate::state::Match;
 /// run; a second, independent run starts from `Match::new`.
 pub type Probe = crate::state::Outside<Option<i64>>;
 
+/// ECL's text, as SHOW-FATAL prints it, for a fighter slot read on the NIL of a missing fighter (`(fighter-form (fighter nil))`:
+/// LHUD-P2-FORM without fighters). Probed on the host ECL against the frozen native image (M6_NOTES §7).
+pub const NO_FIGHTER: &str = "In function STRUCTURE-REF, the value of the first argument is  NILwhich is not of the expected type FIGHTER";
+/// ECL's text for PLACE without fighters (`(setf (model-flash (model nil)) 0f0)`, after CLEAR-HAZARDS, FX-CLEAR and TIME-RESET). Probed
+/// as `NO_FIGHTER`.
+pub const NO_MODEL: &str = "In function STRUCTURE-SET, the value of the first argument is  NILwhich is not of the expected type MODEL";
+
 /// A Lisp error in a debug handler (M5-R4 a): the page's fatal overlay names it and the game stops (`Match.fatal`).
 pub(crate) fn fatal(m: &mut Match, why: &'static str) {
     m.fatal.get_or_insert(why);
+}
+
+/// P2's brain for a debug handler's write, or None after `practice::brainless` when he has none (VS PLAYER's human P2: the Lisp's
+/// `(setf (brain-… nil) …)` error, `practice::NO_BRAIN`; a brainless replay's detached seat: nothing written).
+pub(crate) fn p2_brain(m: &mut Match) -> Option<&mut crate::cpu::Brain> {
+    let p2 = m.p2;
+    if m.fighter.get(p2).is_none_or(|f| f.brain.is_none()) {
+        crate::practice::brainless(m);
+        return None;
+    }
+    m.fighter.get_mut(p2).and_then(|f| f.brain.as_deref_mut())
 }
 
 /// `*p1*` / `*p2*` with a fighter each, or the halt the Lisp's `(fighter nil)` is (no fighters spawned yet).
@@ -86,8 +104,11 @@ pub fn force_special(m: &mut Match, s: &mut Search, k: i64) {
             let (p1, p2, tick) = (m.p1, m.p2, m.match_tick);
             let f = m.fighter.get_mut(p2).expect("P2");
             (f.state, f.guard_t, f.state_t) = (State::Guard, 30, tick);
-            let b = f.brain.as_mut().expect("P2's brain");
-            (b.press, b.press_left) = (Some(Sym(":GUARD")), 120); // (off: held)
+            if let Some(b) = p2_brain(m) {
+                (b.press, b.press_left) = (Some(Sym(":GUARD")), 120); // (off: held)
+            } else if m.fatal.is_some() {
+                return; // (VS PLAYER: the Lisp's error before FORCE-CMD)
+            }
             force_cmd(m, p1, "breaker");
         }
         7 => {
@@ -143,18 +164,17 @@ pub fn probe_mash(m: &mut Match, s: &mut Search) {
 }
 
 /// port: debug.lisp PROBE-UPDATE (every step, after the systems): the mash probe's presses, J down every other step through P2's
-/// switched-off brain's held button; ended after 60 steps. (P2 always has a brain here: ENSURE-BATTLE's VS CPU; a P2 without one, the
-/// Lisp's error in a step, is skipped.)
+/// switched-off brain's held button; ended after 60 steps. A P2 without a brain (2320 sent in a VS PLAYER battle, which ENSURE-BATTLE
+/// keeps) is the Lisp's error inside the step (`p2_brain`: NO_BRAIN; PROBE-UPDATE is the step core's last call, and `flow::sim_step`
+/// unwinds on it).
 pub fn probe_update(m: &mut Match) {
     let Some(t0) = m.probe.get() else { return };
     let dt = m.match_tick - t0;
-    let p2 = m.p2;
-    if let Some(b) = m.fighter.get_mut(p2).and_then(|f| f.brain.as_mut()) {
-        (b.press, b.press_mod, b.press_left) = (Some(Sym(":QUICK")), false, if dt % 2 == 0 { 1 } else { 0 });
-        if dt > 60 {
-            b.press_left = 0;
-            m.probe.set(None);
-        }
+    let Some(b) = p2_brain(m) else { return };
+    (b.press, b.press_mod, b.press_left) = (Some(Sym(":QUICK")), false, if dt % 2 == 0 { 1 } else { 0 });
+    if dt > 60 {
+        b.press_left = 0;
+        m.probe.set(None);
     }
 }
 
@@ -347,6 +367,75 @@ mod tests {
         let mut m = crate::hashline::tests::new_match();
         crate::flow::go_title(&mut m);
         (m, Search::new())
+    }
+
+    /// A VS PLAYER battle C1 against C2, entered as the select screen does with the cinematics skipped: P2 is human (no brain).
+    fn vs_player(c1: crate::components::Character, c2: crate::components::Character) -> (Match, Search) {
+        let (mut m, mut s) = title();
+        (m.picks, m.mode, m.skip_cines) = ([c1, c2], crate::state::Mode::VsPlayer, true);
+        crate::flow::start_match(&mut m, &mut s);
+        m.skip_cines = false;
+        assert!(m.flow == Flow::Battle && m.fighter.get(m.p2).unwrap().brain.is_none());
+        (m, s)
+    }
+
+    /// Counts the step ends (PilotInput) and FEEDBACK-SYSTEM's calls (LookSink).
+    struct Count(u32, u32);
+    impl crate::screens::ScreenInput for Count {}
+    impl crate::flow::PilotInput for Count {
+        fn read(&mut self, _m: &mut Match, _side: usize) {}
+        fn step_end(&mut self, _m: &mut Match, _s: &mut Search) {
+            self.0 += 1;
+        }
+        fn rollout_read(&mut self, _m: &mut Match, _side: usize) {}
+    }
+    impl crate::look::CineLook for Count {}
+    impl crate::look::LookSink for Count {
+        fn step(&mut self, m: &mut Match) {
+            self.1 += 1;
+            m.looks.clear();
+        }
+    }
+
+    /// M5 final review M1: PROBE-UPDATE with P2 brainless (2320 in VS PLAYER: ENSURE-BATTLE keeps the battle, so the probe starts on a
+    /// human P2) is the Lisp's error inside the step, `(setf (brain-press nil) …)`: ECL's NO_BRAIN, and the step unwinds there (no step
+    /// end, no FEEDBACK-SYSTEM), as `nil_start_halts_the_step`. A brainless replay's detached seat writes nothing and plays on.
+    #[test]
+    fn probe_update_without_brain_halts() {
+        let (mut m, mut s) = vs_player(Ichigo, Kenpachi);
+        debug_command(&mut m, &mut s, 2320);
+        assert_eq!((m.fatal, m.probe.get()), (None, Some(m.match_tick)), "2320 itself: no error");
+        let mut d = m.clone();
+        d.probe = crate::state::Outside::new(m.probe.get());
+        d.brains_detached = true;
+        let (mut c, mut look, tick) = (Count(0, 0), Count(0, 0), m.match_tick);
+        crate::flow::sim_step(&mut m, &mut s, &mut c, &mut look);
+        assert_eq!((m.fatal, m.match_tick), (Some(crate::practice::NO_BRAIN), tick + 1));
+        assert_eq!((c.0, look.1), (0, 0), "no step end, no FEEDBACK-SYSTEM");
+        let (mut c, mut look) = (Count(0, 0), Count(0, 0));
+        crate::flow::sim_step(&mut d, &mut s, &mut c, &mut look);
+        assert_eq!((d.fatal, c.0, look.1), (None, 1, 1), "detached: nothing written, the step ends");
+    }
+
+    /// M5 final review M2: the debug handlers that panicked halt with ECL's text at the Lisp's point (probed on the host image, M6_NOTES
+    /// §7): 2306 in VS PLAYER after P2's guard writes, before FORCE-CMD; ICHIGO-TEST's Breaker row (74004) in VS PLAYER after FORCE-CMD
+    /// (both NO_BRAIN); LHUD-P2-FORM (2508) without fighters (NO_FIGHTER); PLACE without fighters (2440-2449, 2701, 2703: NO_MODEL).
+    #[test]
+    fn debug_handlers_halt_with_ecl_texts() {
+        let (mut m, mut s) = vs_player(Kenpachi, Ichigo);
+        debug_command(&mut m, &mut s, 2306);
+        let (f1, f2) = (m.fighter.get(m.p1).unwrap(), m.fighter.get(m.p2).unwrap());
+        assert_eq!((m.fatal, f2.state, f1.mv), (Some(crate::practice::NO_BRAIN), State::Guard, None), "2306");
+        let (mut m, mut s) = vs_player(Ichigo, Kenpachi);
+        debug_command(&mut m, &mut s, 74004);
+        assert_eq!(m.fatal, Some(crate::practice::NO_BRAIN), "74004");
+        assert!(m.fighter.get(m.p2).unwrap().mv.is_some(), "74004: FORCE-CMD ran before the error");
+        for (c, want) in [(2508, super::NO_FIGHTER), (2440, super::NO_MODEL), (2445, super::NO_MODEL), (2701, super::NO_MODEL), (2703, super::NO_MODEL)] {
+            let mut m = crate::hashline::tests::new_match();
+            let mut s = Search::new();
+            debug_command(&mut m, &mut s, c);
+            assert_eq!(m.fatal, Some(want), "{c}");
+        }
     }
     fn hash(m: &Match) -> String {
         crate::hashline::state_hash_line(m)

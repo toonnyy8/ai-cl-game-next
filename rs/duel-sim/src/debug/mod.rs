@@ -89,7 +89,8 @@ fn lhud_scene_mode(m: &mut Match, s: &mut Search, practice: bool, intro: bool, p
 /// KYORAN -> ZANKAI -> sealed.
 fn lhud_p2_form(m: &mut Match) {
     let p2 = m.p2;
-    let next = match m.fighter.get(p2).expect("P2").form {
+    let Some(f) = m.fighter.get(p2) else { return scenes::fatal(m, scenes::NO_FIGHTER) }; // ((fighter-form (fighter nil)))
+    let next = match f.form {
         Form::Base => Form::Nozarashi,
         Form::Nozarashi => Form::Bankai,
         Form::Bankai => Form::Bankai2,
@@ -136,6 +137,9 @@ pub(crate) fn force_cmd(m: &mut Match, e: Entity, cmd: &'static str) {
 fn lhud_review(m: &mut Match, k: i64) {
     m.probe.set(None);
     place(m, 2.2);
+    if m.fatal.is_some() {
+        return; // (PLACE's error without fighters)
+    }
     let (fs_max, awaken_max) = (m.knobs.fs_max, m.knobs.awaken_max);
     for e in [m.p1, m.p2] {
         full_gauges(m, e, None);
@@ -337,7 +341,7 @@ pub fn place(m: &mut Match, dist: f32) {
     crate::hazards::clear_hazards(m);
     m.look(crate::look::LookEvent::Place); // look: (fx-clear) (setf *punch-t* 0.0) the models' flash / super 0
     m.time.reset();
-    let (a, b) = (m.p1, m.p2);
+    let Some((a, b)) = scenes::sides(m, scenes::NO_MODEL) else { return }; // (no fighters: `(setf (model-flash (model nil)) …)`)
     m.transform.get_mut(a).expect("P1").pos = [-0.5 * dist, 0.0, 0.0];
     m.transform.get_mut(b).expect("P2").pos = [0.5 * dist, 0.0, 0.0];
     crate::cine::face_each_other(m, a, b, None);

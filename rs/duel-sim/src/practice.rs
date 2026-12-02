@@ -233,10 +233,11 @@ pub const NO_BRAIN: &str = "In function STRUCTURE-SET, the value of the first ar
 /// The Lisp's error in DUMMY-CANCEL-PRESS's DESTRUCTURING-BIND on DUMMY-STARTS' NIL entry (control.lisp 247), as SHOW-FATAL prints it.
 pub const NIL_START: &str = "Too few arguments supplied to a inlined lambda form.";
 
-/// P2 without a brain at a PRACTICE-DUMMY! / DUMMY-PRESS! write: a brainless replay's detached seat writes nothing (the trace's vpad
-/// holds what the brain would write: `Match.brains_detached`); anywhere else (the title's pair, VS PLAYER's P2: debug 2809-2815 /
-/// 2832 sent there; 2800-2808 and 83811-83814 start a match first, which spawns its brain) the Lisp's error halts the game.
-fn brainless(m: &mut Match) {
+/// P2 without a brain at a PRACTICE-DUMMY! / DUMMY-PRESS! write (and a debug handler's: `debug::scenes::p2_brain`): a brainless
+/// replay's detached seat writes nothing (the trace's vpad holds what the brain would write: `Match.brains_detached`); anywhere else
+/// (the title's pair, VS PLAYER's P2: debug 2809-2815 / 2832 sent there; 2800-2808 and 83811-83814 start a match first, which spawns
+/// its brain) the Lisp's error halts the game.
+pub(crate) fn brainless(m: &mut Match) {
     if !m.brains_detached {
         m.fatal.get_or_insert(NO_BRAIN);
     }
