@@ -1389,21 +1389,16 @@ mod tests {
     use super::*;
     use crate::components::Difficulty;
 
-    /// Every CLOG of cpu-ki-ichigo.lisp / cpu-ki-ichigo-r2b2a1.lisp has exactly one Rust log site with the same text (`~(~a~)` `~a`
+    /// Every CLOG of cpu-ki-ichigo.lisp / cpu-ki-ichigo-r2b2a1.lisp (their format strings: tests/fixtures/ichigo-clog-tags.txt, M6-R4)
+    /// has exactly one Rust log site with the same text (`~(~a~)` `~a`
     /// `~d` `~,1f` -> `{}`), and each `ki-style <mode>` tag of the plan's census is IKS-LOG's line with that mode (or a literal one).
     #[test]
     fn ichigo_c_tags_have_a_site() {
-        let lisp = [include_str!("../../../../duel/lisp/cpu-ki-ichigo.lisp"), include_str!("../../../../duel/lisp/cpu-ki-ichigo-r2b2a1.lisp")];
+        let lisp = include_str!("../../tests/fixtures/ichigo-clog-tags.txt");
         let rust = include_str!("ichigo_ki.rs");
         let rust = &rust[..rust.find("#[cfg(test)]").unwrap()];
-        let mut fmts = vec![];
-        for src in lisp {
-            for (i, _) in src.match_indices("(clog \"") {
-                let t = &src[i + 7..];
-                let t = &t[..t.find('"').unwrap()];
-                fmts.push(t.replace("~(~a~)", "{}").replace("~,1f", "{}").replace("~a", "{}").replace("~d", "{}"));
-            }
-        }
+        let fmts: Vec<String> = lisp.lines().filter(|l| !l.starts_with('#'))
+            .map(|t| t.replace("~(~a~)", "{}").replace("~,1f", "{}").replace("~a", "{}").replace("~d", "{}")).collect();
         assert_eq!(fmts.len(), 8);
         for f in &fmts {
             // (a format string may be split over the macro's lines: its text is one literal)

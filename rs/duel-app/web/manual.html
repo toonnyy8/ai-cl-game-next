@@ -1,0 +1,651 @@
+<!doctype html>
+<!-- SOUL DUEL's player manual (zh-TW), shipped next to index.html (build.sh copies duel/web/*; sw.js caches it).
+     One self-contained page: no external fonts or scripts, so it works offline in the installed app. The game's
+     MODE menu row MANUAL opens it (pwa.js gamePage.set(1)); 「返回遊戲」 goes back to ./ . DUEL_DESIGN.md "In-game manual". -->
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07070c">
+<meta name="color-scheme" content="dark">
+<title>SOUL DUEL NEXT 說明</title>
+<link rel="icon" href="icon-192.png">
+<style>
+:root {
+  --bg: #07070c; --panel: #11111a; --panel2: #171722; --line: #2a2a38;
+  --ink: #ecebf2; --dim: #a9a7b8; --title: #ffebcc;
+  --blood: #c8283a; --ember: #e0782a; --steel: #7fa3c8; --gold: #e3c16f;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 64px; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.75 "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+a { color: var(--ember); }
+a:hover { color: var(--title); }
+.top {
+  position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 12px;
+  padding: 10px 16px; padding-top: max(10px, env(safe-area-inset-top));
+  background: rgba(7, 7, 12, 0.94); border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.top .back {
+  flex: none; padding: 6px 14px; border: 1px solid var(--blood); border-radius: 4px;
+  color: var(--ink); text-decoration: none; font-weight: 700; background: #2a0b10;
+}
+.top .back:hover { background: var(--blood); color: #fff; }
+.top .name { font-weight: 800; letter-spacing: 0.12em; color: var(--title); white-space: nowrap; }
+.top .toggle { margin-left: auto; flex: none; font: inherit; font-size: 14px; color: var(--dim); background: none;
+  border: 1px solid var(--line); border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+main { max-width: 900px; margin: 0 auto; padding: 0 16px 64px; }
+header.hero { padding: 28px 0 8px; border-bottom: 3px solid var(--blood); margin-bottom: 8px; }
+header.hero h1 { margin: 0; font-size: 34px; line-height: 1.2; letter-spacing: 0.08em; color: var(--title);
+  text-shadow: 0 0 18px rgba(200, 40, 58, 0.45); }
+header.hero p { margin: 6px 0 0; color: var(--dim); }
+h2 { margin: 48px 0 12px; padding-left: 12px; border-left: 5px solid var(--blood); font-size: 25px; line-height: 1.35;
+  color: var(--title); }
+h2 small, h3 small { font-weight: 400; color: var(--dim); font-size: 0.62em; letter-spacing: 0.04em; }
+h3 { margin: 30px 0 8px; font-size: 20px; color: var(--ink); }
+h4 { margin: 22px 0 6px; font-size: 17px; color: var(--gold); }
+p { margin: 8px 0; }
+ul, ol { padding-left: 1.3em; margin: 8px 0; }
+li { margin: 3px 0; }
+b { color: #fff; }
+kbd {
+  display: inline-block; min-width: 1.6em; padding: 0 5px; margin: 0 1px; text-align: center;
+  font: 700 0.86em/1.5 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; color: #fff;
+  background: #23232f; border: 1px solid #44445a; border-bottom-width: 2px; border-radius: 4px; white-space: nowrap;
+}
+.note, .tip { padding: 10px 14px; border-radius: 4px; background: var(--panel); border-left: 3px solid var(--steel);
+  color: var(--ink); }
+.tip { border-left-color: var(--ember); }
+.warn { border-left-color: var(--blood); }
+nav.toc { margin: 18px 0 8px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+nav.toc b { display: block; margin-bottom: 4px; color: var(--title); }
+nav.toc ol { margin: 0; padding-left: 1.4em; columns: 2 240px; column-gap: 24px; }
+nav.toc li { break-inside: avoid; }
+nav.toc ol ol { columns: 1; margin: 0 0 4px; font-size: 14px; }
+nav.toc a { color: var(--ink); text-decoration: none; }
+nav.toc a:hover { color: var(--ember); text-decoration: underline; }
+table { width: 100%; border-collapse: collapse; margin: 10px 0 14px; font-size: 15px; line-height: 1.6; }
+th, td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { color: var(--gold); font-weight: 700; background: var(--panel2); white-space: nowrap; }
+td:first-child { white-space: nowrap; }
+tbody tr:nth-child(odd) td { background: rgba(255, 255, 255, 0.018); }
+i { font-style: normal; color: var(--dim); font-size: 0.9em; letter-spacing: 0.02em; }
+.pill { display: inline-block; padding: 0 7px; border-radius: 3px; font-size: 13px; font-weight: 700; line-height: 1.7;
+  background: #2a0b10; color: #ffb3bc; border: 1px solid #5a1a24; }
+.pill.s { background: #0f1a26; color: #b9d5f0; border-color: #28415c; }
+.pill.g { background: #241d0b; color: var(--gold); border-color: #5a4a1a; }
+/* characters: collapsible */
+section.char { margin: 14px 0; }
+section.char details { border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+section.char summary { list-style: none; cursor: pointer; padding: 12px 16px; display: flex; flex-wrap: wrap;
+  align-items: baseline; gap: 4px 14px; border-left: 5px solid var(--blood); border-radius: 6px; }
+section.char summary::-webkit-details-marker { display: none; }
+section.char summary::after { content: "展開 ▾"; margin-left: auto; font-size: 13px; color: var(--dim); }
+section.char details[open] summary::after { content: "收合 ▴"; }
+section.char details[open] summary { border-bottom: 1px solid var(--line); border-radius: 6px 6px 0 0; }
+section.char summary h3 { margin: 0; font-size: 21px; color: var(--title); }
+section.char .tagline { color: var(--dim); font-size: 15px; }
+section.char details > :not(summary) { margin-left: 16px; margin-right: 16px; }
+section.char details > :last-child { margin-bottom: 16px; }
+section.char details > table { width: calc(100% - 32px); }
+table.moves td:nth-child(2) { color: #fff; }
+ul.tips li::marker { color: var(--ember); }
+footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--dim); font-size: 14px; }
+/* phones: tables become stacked cards, never a horizontal scroll */
+@media (max-width: 640px) {
+  body { font-size: 15.5px; }
+  header.hero h1 { font-size: 28px; }
+  h2 { font-size: 22px; }
+  table, tbody, tr, td { display: block; width: auto; }
+  thead { display: none; }
+  tr { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  td { border: 0; padding: 2px 4px; white-space: normal !important; }
+  tbody tr:nth-child(odd) td { background: none; }
+  td:first-child { font-weight: 700; color: var(--gold); }
+  td[data-l]::before { content: attr(data-l) "："; color: var(--dim); font-size: 0.9em; }
+  table.keys td[data-l] { display: inline-block; width: auto; margin-right: 14px; }
+  table.moves tr { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; }
+  table.moves td:nth-child(1) { grid-column: 1; }
+  table.moves td:nth-child(2) { grid-column: 2; font-weight: 700; }
+  table.moves td:nth-child(n+3) { grid-column: 1 / -1; }
+  table.moves td:nth-child(4)::before { content: "要點："; color: var(--ember); font-size: 0.9em; }
+  section.char details > :not(summary) { margin-left: 12px; margin-right: 12px; }
+  section.char details > table { width: auto; }
+}
+</style>
+</head>
+<body>
+<div class="top" id="top">
+  <a class="back" href="./">← 返回遊戲</a>
+  <span class="name">SOUL DUEL NEXT</span>
+  <button class="toggle" type="button" id="all">角色全部展開</button>
+</div>
+<main>
+<header class="hero">
+  <h1>SOUL DUEL NEXT 遊戲說明</h1>
+  <p>1 對 1 的 3D 格鬥遊戲：模式、操作、畫面、規則和四個角色（更木劍八、黑崎一護、檜佐木修兵、山本元柳齋重國）的招式。一部以《BLEACH: Rebirth of Souls》為靈感的非商業同人練習作品，模型、動作和聲音都是程式產生的。</p>
+</header>
+
+<nav class="toc" aria-label="目錄">
+<b>目錄</b>
+<ol>
+  <li><a href="#modes">模式與選單</a>
+    <ol><li><a href="#flow">從標題到對戰</a></li><li><a href="#practice">練習模式 PRACTICE</a></li>
+    <li><a href="#settings">設定 SETTINGS</a></li>
+    <li><a href="#orient">直拿與橫拿</a></li></ol></li>
+  <li><a href="#controls">操作</a>
+    <ol><li><a href="#keys">鍵盤與手把</a></li><li><a href="#touch">觸控（單手模式）</a></li><li><a href="#menukeys">選單操作</a></li></ol></li>
+  <li><a href="#hud">畫面與量表</a></li>
+  <li><a href="#rules">核心規則</a>
+    <ol><li><a href="#win">勝負：靈子與魂魄</a></li>
+    <li><a href="#move">Step、跑步、Hoho</a></li>
+    <li><a href="#burst">爆氣（三種模式）</a></li><li><a href="#awaken">覺醒</a></li>
+    <li><a href="#sp">SP 量表（瞬步）</a></li><li><a href="#blow">連段的長度限制</a></li>
+    <li><a href="#learn">會學習的電腦</a></li></ol></li>
+  <li><a href="#chars">角色</a>
+    <ol><li><a href="#ch-ken">更木劍八</a></li><li><a href="#ch-ichigo">黑崎一護</a></li>
+    <li><a href="#ch-hisagi">檜佐木修兵</a></li><li><a href="#ch-yama">山本元柳齋重國</a></li></ol></li>
+  <li><a href="#newbie">新手建議</a></li>
+</ol>
+</nav>
+
+<!-- ================================================================ modes -->
+<h2 id="modes">模式與選單 <small>MODES</small></h2>
+
+<h3 id="flow">從標題到對戰</h3>
+<p>標題畫面按任何確定鍵（或點螢幕）進入 <b>MODE</b> 選單：</p>
+<table>
+<thead><tr><th>選項</th><th>內容</th></tr></thead>
+<tbody>
+<tr><td>VS CPU</td><td data-l="內容">你對電腦。在觸控手機上直拿時，會自動變成單手操作（看設定的 ONE-HAND）。電腦預設會學習你的習慣（<a href="#learn">會學習的電腦</a>）。</td></tr>
+<tr><td>PRACTICE</td><td data-l="內容">練習模式：對假人練習，沒有時間限制、不會結束（<a href="#practice">下方說明</a>）。</td></tr>
+<tr><td>VS PLAYER</td><td data-l="內容">兩個人在同一台電腦對戰：P1 用鍵盤左半邊或 1 號手把，P2 用方向鍵加數字鍵盤或 2 號手把。</td></tr>
+<tr><td>CPU VS CPU</td><td data-l="內容">電腦對電腦，看戲用。劍八對一護時，雙方的電腦有專門對付彼此的打法（HARD 最明顯）：劍八用一護來不及反應的 J1 和 Step 進場、壓她起身、爬到始解 L3 再進卍解；一護等劍八揮空、算準時機完美 Hoho、在劍八 Hoho 用掉時拉開距離突進。一護對修兵時（2026-11-17 起），不站在修兵凪和卍解遠距 J 打得到的 3～6 公尺，看準修兵空檔用衝刺或 Hoho 貼進 3 公尺內再打。2026-11-08 起，所有角色、所有組合的電腦在中立時（可以自由行動、對手沒倒地、還不能覺醒）改用即時 MCTS 選動作：每次決策在簡化的模擬裡總共試跑 48～160 次（十種動作，每種約 5～16 次），依結果選擇（和玩家一樣不能防禦）。再用真正的遊戲模擬驗證前兩名：決定之後先等一段反應時間（EASY 24、NORMAL 14、HARD 8 幀），試跑就在這段時間裡分幀做完，所以不會多出延遲，也不會看到還來不及反應的狀態；對手是玩家時，試跑裡暫時由電腦代打玩家。它看到的是有反應延遲的局面（距離、對手在做什麼、型態、指針、Hoho 能不能用），同一個局面行為一致，難度越低越容易選到次佳的動作。出招中的接續、轉身、毀魂技按住、Hoho、Burst 則由模糊規則（依距離、對手在做什麼、量表等線索給出機率）決定。HARD 只在把握夠大時才由 MCTS 決定，其餘交給原本的打法；一護的 HARD 維持原本的打法。<b>相消（2026-11-14 起）</b>：電腦會主動找相消，中立時看到你出 NS 就用 J 去撞、看到你出 J 就用 NS 去撞（2026-11-17 起：HARD 每次都撞，EASY、NORMAL 約一半）。相消之後，J 那一方在「立刻換 AS」「再按 J」之間猜一個；NS 那一方看到你換 AS 或再出 J，就立刻按攻擊出 SA 吃掉它（相消後雙方都不能 Hoho，見<a href="#core">雙鍵三角</a>）。它是看到你出手才反應，所以有反應延遲；主動去撞的反應是 EASY、NORMAL 8 幀、HARD 4 幀（2026-11-17 起），相消之後的應對則照一般的反應延遲（EASY 24、NORMAL 14、HARD 8 幀），難度越高越來得及。<b>三個難度都用策略表（2026-11-15 起）</b>：EASY、NORMAL、HARD 整場都用同一張這組對戰的策略表來選打法，中立時多半由角色自己的打法決定，不再常常停下來等 MCTS 驗算；難度的差別在反應延遲和各種機率（之後還會加上表本身的強弱）。<b>後段收尾（2026-11-16 起）</b>：比賽時間剩 2 分鐘起（跑完 60%），時間到時會贏的電腦（先比魂魄，再比靈壓 %）不再保持距離或等待，直接逼近要擊倒你；會輸或平手的電腦，自己的打法停手約半秒沒出招也沒被打時，就改成主動壓上。三個難度都一樣。這個 CPU 也會出現在 VS CPU。</td></tr>
+<tr><td>SETTINGS</td><td data-l="內容">設定：單手模式、慣用手、觸控靈敏度、鏡頭、學習型電腦、音量（<a href="#settings">下方說明</a>）。</td></tr>
+<tr><td>CONTROLS</td><td data-l="內容">按鍵設定：P1、P2 的鍵盤和手把按鍵都可以改，改完自動存檔；在觸控裝置或直式視窗上顯示手勢卡。</td></tr>
+<tr><td>MANUAL</td><td data-l="內容">打開這份說明。按左上角「返回遊戲」回到遊戲。</td></tr>
+</tbody></table>
+<p><b>選角（SELECT）</b>：先選 P1，再選 P2（或電腦的角色），最後選電腦難度 EASY／NORMAL／HARD。可以選同一個角色（P2 會換色）。VS CPU 和 PRACTICE 用兩手操作時，這一頁也能切換鏡頭 CAMERA（上下鍵選列、左右鍵切換）。</p>
+<p><b>對戰</b>：開場演出（可跳過）→「FIGHT!」→ 一場最長 300 秒。一方的魂魄全部被打光就結束（K.O.）；時間到時魂魄多的贏，一樣多就比靈子剩下的比例，再一樣就平手。結算畫面列出雙方的傷害、Kikon 次數、完美 Hoho、最長連段、剩下的魂魄和時間，2.5 秒後可選 REMATCH／CHARACTER SELECT／TITLE。</p>
+<p><b>暫停</b>：<kbd>Esc</kbd>、手把 <kbd>Start</kbd>、單手模式點左上角的時間牌（寫著 II 止 PAUSE）或手機的「返回」手勢。選項有 RESUME／RESTART／CHARACTER SELECT／TITLE（兩手操作的 VS CPU 另有 CAMERA）。視窗失去焦點也會自動暫停。覺醒、Kikon、Soul Break 的演出不能跳過（按暫停只會暫停）；開場和 K.O. 演出可以跳過。</p>
+
+<h3 id="practice">練習模式 PRACTICE</h3>
+<p>一樣先選兩個角色（任何型態都能在對戰中打出來）。假人不會輸：被 K.O. 就直接重來一回合。連段計數（幾下、多少傷害）會一直留在畫面上。暫停選單多了這些選項，點一下或按左右鍵切換：</p>
+<table>
+<thead><tr><th>選項</th><th>值（粗體為預設）</th><th>效果</th></tr></thead>
+<tbody>
+<tr><td>RESET POSITION</td><td data-l="值">—</td><td data-l="效果">兩人回到開場位置、型態回到最初、量表全滿。</td></tr>
+<tr><td>DUMMY</td><td data-l="值"><b>STAND</b>／GUARD ALL／GUARD AFTER HIT／CPU</td><td data-l="效果">站著不動／自動出招與你相消（假人是更木、一護或檜佐木時：你的每一下攻擊，它都按三角規則選能相消的招，NA、SA 用 NS 對，NS、AS 用 NA 對；毀魂技的追擊、AS 打在它的 NS 上這些相消不了的就會打中；飛行道具（月牙）它也會算準抵達的那一刻用攻擊相消（2026-11-13 起）；你不出手它就不動。假人出招和玩家一樣要付 SP（見下面的 FLASH STEP））／被打中第一下之後才開始防（三名角色都沒有防禦，選這個和 STAND 一樣）／交給電腦（用選角時的難度）。</td></tr>
+<tr><td>COUNTER</td><td data-l="值"><b>OFF</b>／J1</td><td data-l="效果">J1：假人每次被打中或擋下、硬直（或倒地起身）一結束，第一個能動的幀就用 J1 反擊（DUMMY 是 CPU 時不作用）。用來確認自己打完會不會被確反、起身壓制時要怎麼防。</td></tr>
+<tr><td>HP REFILL</td><td data-l="值"><b>AUTO</b>／OFF</td><td data-l="效果">AUTO：連段結束後假人的靈子回到設定值；OFF：不補，可以打到紅血練 Kikon。</td></tr>
+<tr><td>GAUGES</td><td data-l="值"><b>NORMAL</b>／INFINITE</td><td data-l="效果">INFINITE：自己的靈子維持設定值，瞬步量表一直是滿的；還沒覺醒時覺醒量表和昇華一直是滿的，覺醒後 SPIRIT DRIVE 一直是滿的，SP 和覺醒隨便試。爆氣時瞬步量表照樣會燒到 0、爆氣結束後才回滿。</td></tr>
+<tr><td>FLASH STEP</td><td data-l="值"><b>KEEP</b>／FULL／ONE CELL／EMPTY</td><td data-l="效果">雙方（自己和假人）的瞬步量表，也就是 <a href="#sp">SP 量表</a>。KEEP：照一般規則花和回；FULL：一直保持 300；ONE CELL：一直保持 100（一格）；EMPTY：一直是 0，用來看 NS 第一段的減傷（×0.5）和第二段被拒絕。不是 KEEP 時會蓋過 GAUGES INFINITE 的瞬步；爆氣中照樣會燒，爆氣結束才回到設定值。（2026-11-13 起）</td></tr>
+<tr><td>P1 AWAKEN</td><td data-l="值"><b>0</b>／50／FULL／SUBLIMATION 50／SUBLIMATION FULL／DRIVE 50／DRIVE FULL</td><td data-l="效果">自己的覺醒量表（%）；SUBLIMATION：覺醒量表滿、昇華設到這個值；DRIVE：覺醒後的 SPIRIT DRIVE（還沒覺醒時先把覺醒量表補滿，覺醒後才套用）。已經覺醒時，前五個值不會改動量表。</td></tr>
+<tr><td>P1 HP／DUMMY HP</td><td data-l="值"><b>100%</b>／75／50／25／10%</td><td data-l="效果">自己／假人的靈子。25% 就是紅血。</td></tr>
+<tr><td>P1 KONPAKU／DUMMY KONPAKU</td><td data-l="值">1～<b>9</b></td><td data-l="效果">自己／假人的魂魄數。</td></tr>
+</tbody></table>
+
+<h3 id="settings">設定 SETTINGS</h3>
+<p>每一列點一下（或按左右鍵、確定鍵）就換到下一個值，立刻生效，並存在瀏覽器裡（無痕模式存不了時用預設值）。選到某一列時，下方那行字會說明它的作用。</p>
+<table>
+<thead><tr><th>設定</th><th>值（粗體為預設）</th><th>意思</th></tr></thead>
+<tbody>
+<tr><td>ONE-HAND</td><td data-l="值"><b>AUTO</b>／ON／OFF</td><td data-l="意思">單手模式。AUTO：觸控手機直拿時才開；ON：直式視窗或觸控裝置都開（電腦的橫式視窗不會）；OFF：永遠用鍵盤／手把操作。下方會顯示「在這台裝置上現在是開還是關」。</td></tr>
+<tr><td>HAND</td><td data-l="值">LEFT／<b>RIGHT</b></td><td data-l="意思">按鈕區在哪一邊（左手時左右鏡像）。</td></tr>
+<tr><td>SENSITIVITY</td><td data-l="值">1～5，預設 <b>3</b></td><td data-l="意思">撥動要劃多遠才算撥；數字越大，越短就觸發。</td></tr>
+<tr><td>CAMERA</td><td data-l="值"><b>BEHIND</b>／SIDE</td><td data-l="意思">兩手操作 VS CPU／PRACTICE 的鏡頭：角色背後，或側面雙人鏡頭。背後鏡頭在兩人距離 12 m 以內開始轉向側面，越近轉得越多，2 m 以內轉到 70°。單手時一律是直拿專用的背後鏡頭。</td></tr>
+<tr><td>LEARNING CPU</td><td data-l="值"><b>ON</b>／OFF</td><td data-l="意思">VS CPU（困難）的電腦會不會學你的習慣。選單上有這一列，它下面的 RESET LEARNING 可以清掉學到的東西。</td></tr>
+<tr><td>PERFECT HINT</td><td data-l="值"><b>OFF</b>／ON</td><td data-l="意思">完美 Hoho 提示：開啟後，現在 Hoho 就會是完美 Hoho 的那一刻，你的角色頭上會亮出藍白色的 <b>HOHO!</b>（站著或跑步中，瞬步量表夠用時）。</td></tr>
+<tr><td>VOLUME</td><td data-l="值">0～5，預設 <b>5</b></td><td data-l="意思">音樂和音效的總音量；0 是靜音，5 最大聲。</td></tr>
+<tr><td>RESET LEARNING</td><td data-l="值">—</td><td data-l="意思">讓每個電腦角色忘掉學到的東西（選單最下面、BACK 上面；按下去有確認音）。</td></tr>
+</tbody></table>
+
+<h3 id="orient">直拿與橫拿</h3>
+<ul>
+<li><b>橫拿（電腦、平板橫放）</b>：量表在上方，P1 在左、P2 在右。VS CPU 預設是角色背後的鏡頭，VS PLAYER 和 CPU VS CPU 是側面雙人鏡頭。</li>
+<li><b>直拿（手機）</b>：對手的量表在最上方，自己的在最下方；鏡頭是直拿專用的背後視角，兩人拉開時自動拉廣。單手模式時，右半邊是按鈕、下半部的大框是手勢區（<a href="#touch">觸控操作</a>）。選單、選角和結算畫面也重新排過。</li>
+<li>單手模式對戰中把手機轉成橫的會暫停，並顯示 ROTATE TO PORTRAIT。</li>
+<li>可以把遊戲「加到主畫面」當成 App 開（Android Chrome：選單 →「安裝應用程式」；iPhone Safari：分享 →「加入主畫面」）。裝好後沒有網路也能開，這份說明也一樣。</li>
+</ul>
+
+<!-- ================================================================ controls -->
+<h2 id="controls">操作 <small>CONTROLS</small></h2>
+<p>移動是相對於對手的：往前（<kbd>W</kbd>、搖桿往上）就是朝對手，左右是繞著對手走。沒有跳躍。按鍵有 10 幀（約 0.17 秒）的緩衝，稍微早按也算。</p>
+
+<h3 id="keys">鍵盤與手把</h3>
+<p>下表是預設按鍵。在 MODE 選單的 <b>CONTROLS</b> 可以自訂：上下選動作、左右選欄位（P1 鍵盤、P1 手把、P2 鍵盤、P2 手把），按 <kbd>Enter</kbd> 後按下新的鍵或手把按鈕就完成，<kbd>Esc</kbd>／<kbd>Start</kbd> 取消。新按鍵如果已經被別的動作用了，兩個動作會互換（鍵盤在 P1、P2 之間也會互換，手把只在同一個玩家的手把內）。設定會自動存在瀏覽器裡，<b>RESET DEFAULTS</b> 恢復預設。SP、Hoho、覺醒這些組合鍵跟著改：例如把 J 改到 <kbd>H</kbd>，SP 就變成 <kbd>Shift</kbd>+<kbd>H</kbd>，畫面上的提示也會跟著變。選單本身的操作（<kbd>Enter</kbd>／<kbd>J</kbd> 確定、<kbd>Esc</kbd>／<kbd>K</kbd> 返回、<kbd>Esc</kbd> 暫停）固定不變。觸控的手勢不在這裡設定。</p>
+<table class="keys">
+<thead><tr><th>動作</th><th>P1 鍵盤</th><th>P2 鍵盤</th><th>手把</th></tr></thead>
+<tbody>
+<tr><td>移動</td><td data-l="P1"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td data-l="P2">方向鍵</td><td data-l="手把">左搖桿／十字鍵</td></tr>
+<tr><td>攻擊（J）</td><td data-l="P1"><kbd>J</kbd></td><td data-l="P2">數字鍵 <kbd>1</kbd></td><td data-l="手把"><kbd>X</kbd></td></tr>
+<tr><td>SP（功能鍵＋攻擊）</td><td data-l="P1"><kbd>Shift</kbd>+<kbd>J</kbd></td><td data-l="P2"><kbd>Enter</kbd>+<kbd>1</kbd></td><td data-l="手把"><kbd>LT</kbd>+<kbd>X</kbd></td></tr>
+<tr><td>Step（按住＝跑）</td><td data-l="P1"><kbd>Space</kbd></td><td data-l="P2">數字鍵 <kbd>0</kbd></td><td data-l="手把"><kbd>A</kbd></td></tr>
+<tr><td>Hoho（瞬步繞背，功能鍵＋Step）</td><td data-l="P1"><kbd>Shift</kbd>+<kbd>Space</kbd></td><td data-l="P2"><kbd>Enter</kbd>+<kbd>0</kbd></td><td data-l="手把"><kbd>LT</kbd>+<kbd>A</kbd></td></tr>
+<tr><td>爆氣（被連段時脫出）</td><td data-l="P1"><kbd>P</kbd></td><td data-l="P2">數字鍵 <kbd>+</kbd></td><td data-l="手把"><kbd>Y</kbd>／<kbd>Back</kbd></td></tr>
+<tr><td>覺醒（功能鍵＋爆氣）</td><td data-l="P1"><kbd>Shift</kbd>+<kbd>P</kbd></td><td data-l="P2"><kbd>Enter</kbd>+<kbd>+</kbd></td><td data-l="手把"><kbd>LT</kbd>+<kbd>Y</kbd></td></tr>
+<tr><td>暫停</td><td data-l="P1"><kbd>Esc</kbd></td><td data-l="P2"><kbd>Esc</kbd></td><td data-l="手把"><kbd>Start</kbd></td></tr>
+</tbody></table>
+<p class="note">只有兩顆戰鬥鍵：<b>攻擊</b>和 <b>SP</b>（2026-10-27 的核心系統改版，見下方「核心規則」）。K、L、U（防禦）、I、O 已經沒有作用；Kikon 改成 SP 命中後<b>繼續按住</b>（命中後約 0.2 秒內放開就是普通命中，對手不會被彈開；按住超過才擊退對手、衝過去接 Kikon）。同時按下好幾個鍵時，優先順序是：覺醒 → Hoho → 爆氣 → Step → SP → 攻擊。</p>
+
+<h3 id="touch">觸控（單手模式）</h3>
+<p>手機直拿時用一根拇指玩。預設右手：畫面下方約 37% 是手勢區（網點底紋的「拇指的紙」），對手的量表在最上方。<b>自己的靈子條就是 SP 和 ATK 的分界線</b>：它斜放在手勢區裡，從離拇指遠的那一邊、手勢區頂邊往下 1 公分處，斜下到拇指那一邊（左手模式左右相反）。<b>條的上方是 SP、下方是攻擊</b>；手勢區再往上按下去也算 SP。魂火、名字和狀態寫在條的上方；扣血從拇指那一端往遠端退。<b>爆</b>印章在拇指那一側、手勢區頂邊附近：<b>印章裡的墨就是瞬步量表</b>，外圈的金線是覺醒量表，旁邊三枚小印章是 SP 指針（亮著的是下一次 NS）。<b>暫停是左上角的時間牌</b>（練習模式顯示 ∞）。按在印章或時間牌上才算按它們。（2026-10-29 起是設計稿 C「界」；之前靈子條在手勢區上方，另有一條墨線分界。）</p>
+<table>
+<thead><tr><th>手勢</th><th>效果（對應鍵盤）</th></tr></thead>
+<tbody>
+<tr><td>點斜線下方（標示 ATK）</td><td data-l="效果">攻擊（剛好點在線上也算下方）。連段就是連點。點下去的地方會留下一圈墨痕和 ATK 字樣</td></tr>
+<tr><td>點斜線上方（標示 SP）</td><td data-l="效果">SP（Shift+攻擊），墨痕是紅的。SP 命中時<b>手指按住 SP 那一邊不動</b>＝接 Kikon（拇指下會出現紅色的計時圈）</td></tr>
+<tr><td>拖曳</td><td data-l="效果">移動，往上是朝對手；拖遠一點就變成跑</td></tr>
+<tr><td>往上撥</td><td data-l="效果">向前衝刺（往前的 Step），手指繼續往前推就接著跑。<b>攻擊中往上撥是 Hoho</b>（不用先按住）：自己的 J 或 NS 一段打中後就是 Hoho 取消（見<a href="#core">雙鍵三角</a>的連段中的 Hoho）。<b>對手的攻擊正好要打到你（完美 Hoho 的時機）時往上撥，會自動變成 Hoho</b>，不用先按住，就是完美 Hoho</td></tr>
+<tr><td>往下、左、右快速撥</td><td data-l="效果">Step：往下是後退、左右是側步</td></tr>
+<tr><td>先按著不動，再往上撥</td><td data-l="效果">Hoho（站著時；攻擊中直接往上撥就是 Hoho）。只按著不動本身沒有作用（沒有防禦；2026-10-28 拿掉了 GUARD 的判讀）</td></tr>
+<tr><td>被打中、硬直或浮空時往下撥</td><td data-l="效果">藍色爆氣 BURST REVERSE</td></tr>
+<tr><td>自己的招式打中對手後往下撥</td><td data-l="效果">橙色爆氣 CHAIN REVERSE</td></tr>
+<tr><td>爆（RV 印章）</td><td data-l="效果">爆氣：任何模式都行。站著、走路、跑步中按是白色爆氣。<b>還不能覺醒時，按下去就爆氣</b>（不用等）</td></tr>
+<tr><td>爆，可以覺醒時（印章外圈填滿發光、上方亮出「覺」）</td><td data-l="效果"><b>按住 0.3 秒＝覺醒</b>（外圈填滿）；不到 0.3 秒就放開＝爆氣（放開的那一刻）。原本的 AWK 圓鈕併進來了（2026-10-28）</td></tr>
+<tr><td>左上角的時間牌（II 止 PAUSE）、手機「返回」</td><td data-l="效果">暫停。暫停選單直接點選項</td></tr>
+</tbody></table>
+<p>撥動會在手勢區畫出一道筆刷痕，並寫出這個手勢的名字（DASH、STEP、HOHO、BURST）。拇指圈外面有些角色的專屬標記，例如一護血鎖的三個紅點（分身）。</p>
+
+<h3 id="menukeys">選單操作</h3>
+<ul>
+<li>移動游標：<kbd>W</kbd>／<kbd>S</kbd>、方向鍵、十字鍵。改選項：<kbd>A</kbd>／<kbd>D</kbd>、左右方向鍵。</li>
+<li>確定：<kbd>Enter</kbd>、<kbd>J</kbd>、數字鍵 <kbd>1</kbd> 或 <kbd>Enter</kbd>、手把 <kbd>A</kbd>。返回：<kbd>Esc</kbd>、<kbd>K</kbd>、數字鍵 <kbd>2</kbd>、手把 <kbd>B</kbd>、手機「返回」。</li>
+<li>滑鼠與觸控：直接點選項（滑鼠移過去就會選到）。選角畫面點一張角色卡就選它，再點一次（或滑鼠點一下）確定；最後一頁點難度、鏡頭，再點 START。</li>
+<li>選單由遊戲引擎自己繪製（2026-11-11 起；2026-10-28 到 11-11 是網頁 HTML 畫的，樣子相同）：背後是遊戲即時的 3D 場景；選角時人物直接站在卡片上。模式選單只列出目前可玩的模式，設定只列出還有作用的 7 項，外加 RESET LEARNING。視窗太矮（例如小手機、手機橫拿）時，整個選單畫面會等比例縮小到放得下。</li>
+</ul>
+
+<!-- ================================================================ HUD -->
+<h2 id="hud">畫面與量表 <small>HUD</small></h2>
+<p>對戰畫面由遊戲引擎自己繪製（2026-11-11 起，像選單一樣；樣子沿用 2026-10-28 起的網頁版）。橫拿時自己（P1）的名牌在左上、對手在右上，中間上方是時間（最後 10 秒變紅；練習模式是 ∞）；直拿時對手在最上方，自己的在手勢區正上方，時間牌在左上角（單手模式點它就暫停）。每塊名牌由上到下：名字、漢字姓、角色狀態（修兵的「風死 · IN HAND」、一護血鎖的分身數；劍八始解在魂魄火焰旁多一列「解」三格，是解放程度）；靈子是一道筆刷，被打時後面留一段紅色殘影慢慢退掉，紅血（Kikon 必中）時整條變紅並閃動；九個魂魄火焰（每團各自搖曳；被打掉的炸開後只留一個灰色小點，對手的 Kikon 現在會拿走的幾顆描紅邊，紅血時上下浮動）；瞬步三格與覺醒的黃線（滿了發光，可以覺醒時寫著「覺醒 READY」；單手模式的自己，瞬步是爆印章裡的墨、覺醒是印章的外圈、指針印章圍在爆旁邊）；SP 指針是三枚印章，各刻那個指針的主題字（修兵：投・刈・雷；一護始解：重・月・亂，血鎖：鎖・月・影；劍八封印：拖・肩・構（拖刀、扛肩、中段），始解只有兩個指針：旋・墜（突進迴旋、扛肩墜天）；卍解只有一個指針，只刻一枚：狂嵐「狂」、斬壞「壞」；山本始解：火・城・撫（不知火、城郭炎上、撫斬），卍解：東・西・南，指針名稱後亮著已拿到的標記），亮著的是下一次 NS。招式名稱（漢字＋羅馬拼音）和連段數（幾下、傷害、傷害倍率）只出現在<b>出招那一方的名牌下面</b>，不會擋住人物。畫面下方中間的提示告訴你現在按什麼有用：J 打中後「SP · AS」、SP 打中後「Hold SP」與 Kikon 的計時圈、可以爆氣、可以覺醒。開場是名字的直書與 VS，接著 READY → 斬；結束時是「決着」與 K.O.（時間到是「時間切れ」）和勝者的魂魄、最長連段、毀魂技數。</p>
+<table>
+<thead><tr><th>量表</th><th>怎麼看</th></tr></thead>
+<tbody>
+<tr><td>靈子 <i>REISHI</i></td><td data-l="怎麼看">就是血量，每人 1300。低於 30% 時變紅並跳動，這就是「紅血」：對手的 Kikon 可以直接取走你的魂魄。白色殘影是剛受到的傷害。</td></tr>
+<tr><td>魂魄 <i>KONPAKU</i></td><td data-l="怎麼看">名字旁的 9 團魂火，就是命數，被打光就輸。<b>最後幾團深紅色的</b>代表「對手的 Kikon 現在打中的話會被削掉幾顆」；自己紅血時它們會閃，提醒你危險。</td></tr>
+<tr><td>瞬步 <i>FLASH STEP</i></td><td data-l="怎麼看">0–300，分成三格（每格 100），<b>也是 SP 量表</b>：NS、AS 每一段都從這裡付錢（<a href="#sp">SP 量表</a>）。Hoho 花 100，爆氣要一格（100）以上才能開，開了以後每秒燒掉 54：白色、橙色燒到 0 爆氣結束；<b>藍色只燒一格（100）</b>，燒完爆氣就結束，其餘的量表原封不動（例如 300 變 200）；爆氣中，正在燃燒的那一段在瞬步格子裡會變成藍色（手機的爆圓盤裡，墨也只有那一段是藍的）。自然回復只到一格：最後一次花掉 1 秒後每秒回 4.5，回到 100 就停（100 以上不會自己回）。其他來源：J／SA 打中、攻擊參與相消、受傷、Kikon（+105）、相消後的突破（見 <a href="#sp">SP 量表</a>；爆氣中這些都不會回）。完美 Hoho 不會退回瞬步。Step 和衝刺不花瞬步。<b>SP 的提示</b>：正在出的 NS／AS 那一段付的錢先以暗色留在格子上（預扣），被相消退回時直接變亮，這段打完才消失；格子上一道細線標出下一次站著按 SP（目前指針的 NS 第一段）的價錢；SP 被拒絕時三格閃紅；量表不夠而減傷的招式，招式名旁邊多一個暗色的 x0.5～x0.9；被突破時格子閃白、下方寫 BREAK。<b>手機單手</b>：瞬步是爆印章裡的墨，高度就是量，100 和 200 各有一道白線，預扣的部分是墨上方的暗色；到 100 印章的紅框和「爆」字會亮起來，代表可以爆氣，不到 100 按下去印章會抖一下、寫出 NO BURST；SP 按鈕下方的小字：SHORT（不夠付下一次 NS 第一段，會減傷）、EMPTY（0，NS 的下一段會被拒絕），被拒絕時字會抖並閃紅，自己被突破時寫 BREAK；爆氣中墨會變成白／藍／橙色一路往下掉；Hoho 時墨少三分之一、印章往下沉一下。（2026-10-29 起；之前是 0–100，Hoho 30、爆氣 70。）</td></tr>
+<tr><td>覺醒 <i>AWAKEN</i></td><td data-l="怎麼看">造成傷害、受到傷害、失去魂魄（每顆 +10.5）都會累積（每造成 1 點傷害 +0.035、每受到 1 點 +0.049，大約要打到比賽的三分之一以上才會滿）。滿了會閃 <b>EVOLUTION</b>，角色身上出現淡淡的光，這時按 <kbd>Shift</kbd>+<kbd>P</kbd> 覺醒。覺醒後這裡顯示型態名稱。</td></tr>
+<tr><td>角色量表</td><td data-l="怎麼看">各角色自己的：劍八始解的「解」三格（解放程度）等。看<a href="#chars">各角色</a>。</td></tr>
+<tr><td>標籤</td><td data-l="怎麼看">名字旁可能出現 EVOLUTION，或角色狀態的標籤（例如一護血鎖的 BUNSHIN ×分身數、檜佐木相消後的「近」）。（「攻 ×n」和攻勢一起在 2026-11-13 拿掉了。）</td></tr>
+<tr><td>計時器與連段數</td><td data-l="怎麼看">上方中間是剩餘秒數（300 秒）。被打的一方量表下會顯示「5 HITS 212」：這套連段打了幾下、多少傷害。</td></tr>
+</tbody></table>
+<p><b>畫面上的提示</b>：畫面下方中間（手機在手勢區上方）告訴你現在按什麼有用：SP 打中、可以接 Kikon 時是 <span class="pill">HOLD SP</span> 與「毀」字的計時圈；J 打中、可以接 AS 時是 <span class="pill">SP · AS</span> 加 AS 的編號和招式名；被連段、可以脫身時是 <span class="pill s">BURST</span>，自己的招式打中、可以開橙色爆氣時是 CHAIN；可以覺醒時是 <span class="pill g">AWAKEN</span>（手機上改由爆印章的「覺」字提示）。電腦版在字旁邊畫出要按的鍵（覺醒除外）。大字：PERFECT（完美 Hoho）、SOUL REVERSE／BURST REVERSE／CHAIN REVERSE（三種爆氣，字的顏色就是爆氣的顏色）、KIKON（Kikon 的追擊衝過來；對手還沒紅血時下方多一行 GUARD IT!，這時按攻擊可以抵銷它，見<a href="#core">雙鍵三角</a>）、BREAK（相消後被突破，見 <a href="#sp">SP 量表</a>）。</p>
+
+<!-- ================================================================ rules -->
+<h2 id="rules">核心規則 <small>RULES</small></h2>
+
+<h3 id="core">雙鍵三角：攻擊與 SP（2026-10-27 改版）</h3>
+<p>現在只有兩顆戰鬥鍵，而且<b>沒有防禦</b>。深度不在按鍵數量，而在「什麼時候出手、什麼時候換招」。目前可選的角色是更木劍八、黑崎一護、檜佐木修兵、山本元柳齋重國（2026-11-19 回歸，製作中）。</p>
+<ul>
+<li><b>NA</b>：站著按攻擊。J1→J2→J3，每一下要打中（或被抵銷）才接得下去。<b>NS</b>：站著按 SP，是一串節奏的連續技，每段再按 SP 接下一段，打不打中都能接。</li>
+<li><b>AS（中間 SP）</b>：攻擊打中後按 SP。是連段的最後一擊（對手倒地），並且<b>改寫 SP 指針</b>：接在第 1、2、3 下之後，下一次站著按 SP 就是第 1、2、3 招 NS。指針畫面上顯示在腳邊 <code>[1] 2 3</code>。三種 AS：1 搶走對手的瞬步量表（傷害最低；<b>每一下打中各搶固定量，沒有上限，連最後一格也搶得走，對手被搶走全額，自己只拿到其中 50%</b>；2026-11-13 起搶的量減半：檜佐木「旋」四下 5／10／15／20、一護始解「落牙」40、一護血鎖「鎖引」四下各 15）、2 擊飛、3 高傷害。<b>AS 的段數等於前面打中的攻擊數</b>（一護：AS1 一段、AS2 兩段、AS3 三段），每段再按一次 SP 接下一段，只有最後一段讓對手倒地或擊飛。<b>SA</b>：NS 的段與段之間按攻擊。</li>
+<li><b>相剋</b>：攻擊對 SP 預設互相抵銷（雙方無傷、各自接續）。<b>相消沒有攻擊方與受擊方之分（2026-11-12）</b>：雙方這一招都算命中，都能接下一下 J 或接 AS；還在前搖的一方要等到自己這招出手的那一幀才能取消。同類相撞先打到的贏、同一幀相消。AS 和 SA 是「轉折招」，帶霸體（第 6 幀起到出手前）：<b>AS 剋 NS，SA 剋 NA</b>；兩個轉折互撞，後出手的贏。所以勝負靠的是<b>換招的時機</b>：早換抓得到只會照打的對手，但會被立刻跟著換的對手反吃。<b>NS 相消後的 SA（2026-11-14）</b>：一段 NS 參與相消之後，按攻擊<b>立刻</b>出 SA，不必等這一段出手結束；所以 J 那一方相消後換 AS 時，NS 這一方看到 AS 再按攻擊，SA 後出手、吃掉 AS 反打。相消前就先按好的 SA 算是在相消那一刻出手（賭），對手相消後立刻換的 AS 比它晚，AS 贏。從相消接出的 AS 前搖多 6 幀（2026-11-16 起），讓 NS 那一方看到 AS 再按攻擊來得及。<b>相消後不能閃步（2026-11-14）</b>：相消之後，到雙方都回到中立（沒有出招、沒有被打的硬直、沒有被彈開的滑動）之前，<b>雙方都不能 Hoho</b>，按了會被拒絕（一聲悶響，這一下按鍵直接作廢，不會等相消結束才發動）；要正面用 J、AS、SA 分勝負，而不是比誰先按 Hoho 閃開。Step 不受影響（但出招中本來就不能 Step）。這段期間如果有人先打中，連段裡也不能 Hoho，要等雙方都回到中立。</li>
+<li><b>Kikon（毀魂技）</b>：NS 或 AS 命中後<b>持續按住 SP</b>（從這一段出手就按著不放；連打不算。<b>手機</b>：<b>出招中</b>（連段裡的 AS、NS 的下一段）在 SP 區（觸控板上半）<b>按下就出招</b>，手指不放就是按住；<b>站著沒出招時</b>點擊是放開才出招（因為移動、Step、Hoho 也從按下開始），所以點完 SP 後<b>在 SP 區再按下去並按住</b>，一直按到打中為止；按住攻擊區不算）。<b>打中後還要再按住約 0.3 秒</b>（衝向對手的前段；<b>手機要一直按到衝到對手面前、補刀出手為止，約 0.45–0.6 秒</b>，避免誤觸），太早放開就不接，那一下照一般命中算，招式照常繼續（所以點一下 SP 不會誤觸）。<b>月牙天衝</b>（飛出去的波）也可以：按住到波打中，一護會瞬步衝到對手面前補一刀，那一刀就是 Kikon，對手會被擊退，接著再來一擊就是 Kikon。對手（非紅血）可以按<b>攻擊</b>抵銷它，雙方彈開回到中立；紅血時什麼都不能做。Hoho 和爆氣擋不住它。</li>
+<li><b>三種指針的 Kikon 性格</b>（AS 接的 Kikon 依<b>它改寫之前的指針</b>：例如指針 2 時打出 AS3，接的是指針 2 的毀魂技，之後的 NS 才是指針 3；NS 依目前的指針）：1 重傷害（Kikon 少削 1 顆魂魄）、2 紅血即破魂線（對紅血目標的 Kikon 等於 Soul Break）、3 斬殺（Kikon 少削 1 顆，但 Soul Break 加削 2 顆）。</li>
+<li>Hoho（含無敵幀）、Step、爆氣（P）和覺醒（Shift+P）照舊。<b>連段中的 Hoho</b>：J 串（含 SA）或 NS 的一段打中後，可以取消接 Hoho 繞到對手背後；Hoho 中或剛結束時（約 0.2 秒內）按 J／SP 就<b>從原本那一段接下去</b>（J 串：J 接下一段、SP 接 AS；NS：SP 接下一段、J 接 SA），對手的硬直會撐到接上的那一招，連段數照算。AS 打中後不能這樣接。畫面上只剩<b>靈子、魂魄、瞬步、覺醒</b>四種量表（沒有防禦量表，也沒有靈壓）。</li>
+<li><b>前搖與站姿（一護，2026-10-27）</b>：每一串的<b>第一擊</b>（J1 和三種 NS 的第一段）都有一段明顯的收勢，可以看穿並用攻擊／SP 抵銷。<b>站著的姿勢會隨 SP 指針改變</b>，所以對手還沒出手就看得出下一次 SP 是哪一種：指針 1 身體站直、巨刃垂在右側（近身重擊，連砍三刀）、指針 2 側身把巨刃扛在肩後（<b>月牙蓄力</b>：第 1 段短刀蓄力、第 2 段雙刀蓄力、第 3 段放出<b>月牙十字衝</b>，長距離的十字波，側步或 Hoho 可閃；<b>波也照三角相剋判定</b>（2026-11-13 起）：它算是放出它的那一段 NS，抵達時被對手的攻擊（J 或 SA）相消就消失，一護那一段付的 SP 全額退回（就算一護已經收招）；被 AS 剋就直接消散，不退；對手正在出 NS 就看誰先打到；在第 1 或第 2 段蓄力後按攻擊，SA 會變成強化版：短刀 55／雙刀 80，比一般 SA 的 34 高；月牙的黃白光纏在蓄力過的刀上，強化 SA 和後面接的整串攻擊（J2、J3、插入的 SP 收尾）每一刀都留下黃白軌跡，<b>傷害也一起提高</b>：短刀蓄力 ×1.4、雙刀蓄力 ×1.7。覺醒（KESSA）時同一招改成大刀上的黑色焰氣，二階呈不規則十字，第三段是較小的漆黑月牙斬痕）、指針 3 壓低身體雙刃拖在身後（亂月 → 月落的突進；<b>覺醒（KESSA）時改成分身</b>：第 1 段在右側生出分身並揮砍、第 2 段在左側再生一個、第 3 段兩個分身雙手持刀左右對稱斜劈成 X（對手踉蹌，接得上 SA）；在空隙按攻擊是本體瞬步突進一刀，之後的 J 和 AS，兩個分身會<b>重現</b>本體的同一招（右邊的晚 4 幀、左邊的晚 8 幀，連月牙波和血鎖都一起重現），每個分身的傷害與效果（偷瞬步、拉近）是本體的 10%，這串攻擊一結束分身就消失；Step 和 Hoho 不再產生分身。KESSA 的站姿也隨指針變：1 壓低拖刀、2 側身高舉、3 刀尖垂地）。</li>
+<li><b>檜佐木（始解，2026-10-28 改版）</b>：鎖鏈連著鐮刀，甩出去的鎌和鎖都算近戰判定（照相剋判定，打中按住 SP 就能接 Kikon）。J 五段（第一下有明顯的收勢，約 1.7 公尺），J1–2 後接 AS1、J3–4 後 AS2、J5 後 AS3。三種指針：<b>1 投擲</b>（薙：鎖鏈橫掃到 6 公尺 → 引：鐮刀從背後拉回 → 後薙：回身掃（硬直，不倒地）；三段都是同一個 6 公尺的扇形範圍，3 公尺內打不到，沒打中時鎖鏈甩到最遠；AS1 旋風：鐮刀水平旋轉著擲出，沿鎖鏈連切 4 下（最後一下倒地），同時往後跳到 4.5 公尺、正好是薙的範圍，四下各搶 5／10／15／20 瞬步（2026-11-13 起））、<b>2 刈</b>（貼身的短鏈收割，1～2.5 公尺：短刈：踏步交叉斬 → 連刈：雙鐮交替迴旋 → 旋刈：全身迴轉、鎖鏈放成 3 公尺的圓，倒地；AS2 交刈 → 刈上，擊飛）、<b>3 縛雷</b>（只有兩段：縛：4.5 公尺的鎖鏈綁住 → 蓄電：沿鎖鏈灌電，小傷害；縛之後按攻擊是引寄（拉近），<b>蓄電之後按攻擊是放電</b>：對手原地炸開，距離越近越痛（1.6 公尺內 ×2，6.5 公尺 ×1），打完照樣接 J2，但不拉近，所以只有近身才接得上；AS3 纏 → 蓄 → 綴雷電，倒地，並在對手身上留下<b>餘電</b>。<b>餘電</b>持續 8 秒：期間修兵的 J、NS、AS 每下 +8，下一次放電再 ×1.6 並用掉餘電；蓄電打中後沒接放電，也會留下餘電）。指針 1 的後兩段和指針 3 的蓄電、放電，都會順著鎖鏈打到 6.5 公尺內的對手。NS 段與段之間按攻擊是 SA：指針 1、2 是原地砍一刀（<b>斬</b>，不拉人，所以指針 1 在遠處接不到），指針 3 的縛之後是<b>引寄</b>（先用鎖鏈把對手拉到身前，6.5 公尺內，再砍一刀）、蓄電之後是放電；接著 J2 繼續。卍解（2026-10-29 起可以開）見下面<a href="#ch-hisagi">檜佐木一節</a>。</li>
+<li><b>檜佐木的相消特性（2026-11-12）</b>：檜佐木只要參與一次<b>相消</b>（不論他是出手方還是被打的一方、始解或卍解），從那次相消接下去的這一串連段裡，遠距招式「太近打不到」的範圍就解除：始解 NS1（薙、引、後薙，原本 3 公尺內打不到）、卍解遠距模式的散（3 公尺內）和聚（2.5 公尺內）攻擊都打得到貼身的對手，但<b>解鎖的近身命中傷害只有 50%</b>（只有原本打不到的那段距離內的命中；正常距離的命中不變）。<b>一回到中立就恢復</b>（連段打完或揮空、被打中、同類相撞被彈開都算），沒有持續時間。解除期間他的名牌標籤多一個「近」，雙手閃著金色光點。</li>
+<li><b>劍八封印（2026-11-05 改版）</b>：開場的武士刀，最輕、出手最快。J 五段（約 1.8 公尺），J1–2 後接 AS1、J3–4 後 AS2、J5 後 AS3。三種指針看握法：<b>1 拖刀</b>（單手垂刀、刀尖拖地：拖地上撩 → 反手劈 → 橫掃；SA 空手推；AS1 拖地上撩擊倒）、<b>2 扛肩</b>（刀扛在肩上、胸口敞開：落肩劈 → 第二劈，兩段從第 6 幀到出招結束都能<b>硬吃一擊</b>不中斷；SA 前臂推；AS2 下劈 → 上撩擊飛）、<b>3 劍道中段</b>（雙手中段：<b>溜め</b>是反擊架，舉刀期間（約 0.5 秒）被近戰打中就格開、不受傷，對手踉蹌，立刻自動接突刺；沒被打就按 SP 接突刺 → 面打；SA 小手斬；AS3 突刺 → 小手 → 突刺擊倒）。原本的「抵銷累積強化 SA」和三段蓄力拿掉了。三個架式、J 五段和 NS／SA／AS 都是新動作。毀魂技過場也是新做的（同時是靈子歸零時的 Soul Break 過場）：指針 1「鈴」劍八原地消失，對手四處張望時背後傳來鈴聲，回頭他已經站在身後，從地上一刀撩飛；指針 2「斬ってみろよ」張開雙手讓對手砍在胸口，血噴出來也不動，低頭看傷後仰頭狂笑，雙手一刀劈回去；指針 3「両断」中段對準、雙手高舉靜止，一刀劈下，光線把對手連同畫面一分為二，地面一路裂開。</li>
+<li><b>劍八始解（2026-11-03 改版）</b>：只有兩個指針（1 突進迴旋、2 扛肩柄擊），同一指針打中就累積「解放程度」0～3，NS／AS 的段數隨之增加；用 AS 換指針是一刀必殺的爆發，傷害照解放程度（100～260）並歸零；解放 3 時開放 J4～J7，J4～J6 後 SP 是特殊 AS，J7 後 SP 進卍解。三杯、NOME 和片腕已經拿掉。詳見下面劍八一節。</li>
+<li><b>劍八卍解（2026-11-04 改版）</b>：在始解解放到最高階、打滿特殊 J 連段（J7）後按 SP 進入：劍八蓄力後引爆大量靈壓，把周圍的對手炸飛並直接進入卍解（不播特寫過場、不能接 Kikon）。卍解是特殊形態、不算覺醒，<b>進入時不回復任何狀態</b>（靈子不回滿）。<b>從哪個指針進入就是哪種卍解</b>，各只有一個指針：指針 1 進入「狂嵐 KYORAN」（快、單手揮舞：突進斬 → 迴旋 → 反迴旋 → 舞劍），指針 2 進入「斬壞 ZANKAI」（重、拖地劈砍：扛肩下劈 → 拖地上撩 → 雙手橫掃 → 迴轉劈）。兩種各有自己的 J1～J5。NS 四段；J1～J4 後按 SP 都是同一個 AS，<b>段數等於打了幾段 J</b>，最後一段擊倒；J5 後按 SP 是特殊 AS：狂嵐「千切 CHIGIRI」、斬壞「縱斷 TATE-GOTO」，可以接 Kikon。<b>卍解的每段 NS／AS 都扣自己 40 靈子</b>（最低留 1）。特殊 AS 結束（或它的 Kikon 演完）後扣 1 魂（只剩 1 魂時不扣），回到始解原本的指針，解放程度歸 0。兩種卍解的架式與 J1～J5 已換成新動作：狂嵐 J1 肩上翻起斜劈、J2 反手上撩、J3 長柄在手中轉一圈後腰高橫斬、J4 壓低反手掃腳、J5 轉身一圈大斜劈；斬壞 J1 刀頭拖地上撩、J2 舉高下劈、J3 刀頭貼地大橫掃、J4 反手拖起上撩、J5 雙手舉到右肩後砸地（地面裂開），每一下都是慢慢蓄力、最後一瞬間出手。NS 與 AS 收尾也換成新動作：狂嵐 NS 是突進撩斬 → 向右轉身肩高平圓 → 蹲低向左轉身掃膝 → 頭頂轉柄接交叉兩刀，收尾跳起空中轉一圈落地直劈；斬壞 NS 是扛肩跳起單手砸 → 拖地拉回後直直上撩 → 雙手胸高大橫掃 → 轉身一圈反手重劈，收尾雙手從左後低處全身往右上撩起。千切是拔刀式的一閃：命中後對手卡在硬直，周圍空中浮出一道道斬痕，畫面轉成黑白，劍八低頭靜靜蓄力，最後仰頭大吼、斬痕爆開，這時才真正扣血並把對手擊倒；縱斷是跳起後雙手垂直劈下，劍氣沿地面劈開 16 公尺，前方留下一道從天到地的縱縫，片刻後縱縫切開，這時才扣血擊倒。兩種卍解的 Kikon 過場也是新做的（同時是靈子歸零時的 Soul Break 過場）：狂嵐「千切・極」是黑白畫面中對手周圍浮出無數斬痕，劍八在黑幕前仰頭大吼，接著整個畫面像玻璃一樣碎裂；斬壞「盾ごと・極」是跳起雙手劈下，一道從天到地的縱縫穿過對手、地面一路裂開，片刻後縱縫切開，畫面左右錯開。</li>
+</ul>
+
+<h3 id="win">勝負：靈子與魂魄</h3>
+<ul>
+<li>每人有 <b>靈子</b>（血，1300）和 <b>9 顆魂魄</b>（命）。魂魄歸零就輸。</li>
+<li>一般攻擊只扣靈子。<b>要削魂魄只有兩種方法</b>：Kikon（見<a href="#core">雙鍵三角</a>），或把靈子打到 0 的 Soul Break。</li>
+<li>削掉魂魄之後，被削的一方靈子補滿，兩人拉開 8 公尺重新站好（約 0.8 秒不能動）；其他量表和型態照舊。</li>
+</ul>
+
+<h3 id="move">Step、跑步、Hoho</h3>
+<ul>
+<li><b>Step</b>（點 <kbd>Space</kbd>）：往搖桿方向跳 2.5 公尺（不推方向是往後），跳的前半段無敵，可以閃過攻擊。跳完落地後（第 12 幀起）按 <kbd>J</kbd> 會直接取消剩下的後搖、出 J1；跳的途中先按 J 也行，落地就出。往前 Step 再接 J 可以快速貼近。電腦也會這樣用：在差一步的距離往前 Step 接 J，閃開之後對手若在 J 的範圍內也會馬上接 J；抓技抓中後也會直接接連段。</li>
+<li><b>倒地起身</b>：被擊倒後起身時會自動轉向對手。倒地快結束時<b>按住方向</b>，就會往那個方向<b>翻滾 4 公尺</b>再站起來，用來躲開壓起身；不按方向就原地起身。兩種都是同樣的時間，全程無敵。</li>
+<li><b>跑步</b>（按住 <kbd>Space</kbd>）：跳完之後接著跑，跑的時候一直面向對手（往前衝、側滑、倒退都可以）。跑步中可以直接出任何招，招式會順勢往前滑 1 公尺；放開就煞車。跑步沒有無敵。</li>
+<li><b>Hoho</b>（<kbd>Shift</kbd>+<kbd>Space</kbd>，瞬步 100）：消失，出現在對手背後 1.6 公尺並面向他，出招的大部分時間無敵。兩次 Hoho 之間要隔 1 秒；被打的硬直中不能用。J 或 NS 一段打中後也可以用 Hoho 取消，接著從原本那一段接下去（見<a href="#core">雙鍵三角</a>）。</li>
+<li><b>完美 Hoho</b>：在對手的攻擊（或抓技、Kikon 突進）正要打到你時（打到前約 0.2 秒內，或攻擊正在判定中）Hoho，會顯示 <b>PERFECT</b>：短暫慢動作、對手約 0.7 秒不能動，Hoho 結束時自動反擊（60 傷害）。瞬步照樣花 100，不會退回。抓不到時機的話，可以在 SETTINGS 打開 <b>PERFECT HINT</b>，時機到時角色頭上會出現 <b>HOHO!</b>。</li>
+</ul>
+
+<h3 id="burst">爆氣（P，三種模式）</h3>
+<p>同一個按鍵 <kbd>P</kbd>（手機：爆印章，或撥動手勢），<b>按下去那一刻你在做什麼</b>決定是哪一種（參考 BLEACH Rebirth of Souls 的 Reverse Action）。三種都要瞬步量表 <b>100 以上</b>（一格，2026-11-13 起；之前是兩格）才能開，開的時候不扣量表；開了之後瞬步量表每秒掉 54，掉到 0 就結束（從 100 開大約 1.85 秒，滿的 300 大約 5.6 秒）。<b>爆氣期間 NS、AS 不花 SP</b>（傷害照算全額）。</p>
+<table>
+<thead><tr><th>模式</th><th>什麼時候</th><th>效果</th></tr></thead>
+<tbody>
+<tr><td>白色 <i>SOUL REVERSE</i></td><td data-l="什麼時候">站著、走路、跑步</td><td data-l="效果">爆氣期間靈子每秒回 70（會自己回血，滿量表約 5.6 秒可回約 3 成）、覺醒量表每秒回 1.4（覺醒量表已滿時改成累積昇華）。</td></tr>
+<tr><td>藍色 <i>BURST REVERSE</i></td><td data-l="什麼時候">被一套連段打到第 2 下之後的硬直或浮空</td><td data-l="效果">你立刻恢復自由、落地，約 0.3 秒無敵；對手的招式（或 Hoho、Step、跑步）被打斷、被推開 5 公尺（對手不會硬直）。被連段壓著時，這和覺醒是脫身的方法。</td></tr>
+<tr><td>橙色 <i>CHAIN REVERSE</i></td><td data-l="什麼時候">自己的招式<b>打中</b>對手之後、到那一招收招結束前（相消、揮空不行）；或對手正被你的<b>飛行道具或分身打中</b>時，不管你自己有沒有在出招、有沒有打中（例如一護的月牙打中、自己已經收招）</td><td data-l="效果">收招馬上取消。接下來 12 格（0.2 秒）內出的第一招，出招前搖縮短 40%，而且什麼招都能接：J 從 J1 重新開始，或站著按 SP 出 NS。爆氣期間打中得到的覺醒量表（和昇華、SPIRIT DRIVE）×1.5。<b>連段傷害遞減從爆氣後的下一下重新算</b>，而且爆氣期間每下只少 10%、最低 50%（平常是 15%、最低 20%，見<a href="#blow">連段的長度限制</a>）；閃步量表燒完爆氣就結束，所以不會無限連。</td></tr>
+</tbody></table>
+<ul>
+<li><b>爆氣期間瞬步量表完全不會回</b>（不自然回、挨打不回、打中和相消不回、突破和 AS1 搶到的也不給、完美 Hoho 不退）。但是<b>不滿一格（100）也能 Hoho</b>，只要量表還有剩：白色／橙色的 Hoho 會把剩下的全花掉（最多 100），量表到 0 爆氣就結束；藍色的 Hoho 花的是燃燒中那一格剩下的量。</li>
+<li><b>藍色爆氣只燒一格</b>：開了以後燒掉 100 瞬步（約 1.85 秒）就結束，其他格不會動。藍色爆氣中發動 Hoho，會把正在燃燒的那一格剩下的量一次用完（其他格不花），爆氣隨之結束。</li>
+<li>在 Kikon 突進的那一刀或追擊砍到你之前開藍色爆氣，就能逃掉 Kikon。</li>
+<li><b>Kikon 打中</b>（真的取到魂）<b>或打出 Soul Break</b> 時，攻擊方拿回約一格瞬步（105）。Kikon／Soul Break 後的重新開局會結束雙方的爆氣，所以這是爆氣結束後才加上去的。</li>
+<li>瞬步最好留著一格（100）以上，被壓的時候才能開藍色爆氣脫身；最後一格不會被突破拿走，但 AS1 搶得走。</li>
+</ul>
+
+<h3 id="awaken">覺醒</h3>
+<ul>
+<li>覺醒量表滿了（EVOLUTION）按 <kbd>Shift</kbd>+<kbd>P</kbd>（手機：爆印章按住 0.3 秒）。<b>一場只能覺醒一次</b>（劍八的卍解是始解裡的特殊型態，不算覺醒）。</li>
+<li>能按的時機（2026-11-14 起）：<b>幾乎任何時候</b>，而且不花瞬步。站著、走路、跑步、Step、防禦與防禦硬直；<b>被打到第 1 下</b>就能開（硬直或浮空都行，藍色爆氣仍要第 2 下之後）；<b>自己出招中</b>也能開（任何招式，包括相消後還沒收完的招，招式直接中斷）；<b>被 Kikon 鎖定、追擊衝過來時</b>也能開（追擊就此落空，不會被扣魂魄）；<b>倒地、起身（含翻滾）</b>也能開。不能開的時候：完美 Hoho 後被鎖住輸入的那段時間、任何演出播放中（Kikon、Soul Break、雙方的覺醒、劍八卍解、開場）、自己 Hoho 消失的途中、已經覺醒過。之前只有站著、走路、防禦，以及被連段打到第 2 下之後的硬直或浮空才能開。</li>
+<li><b>覺醒的瞬間像藍色爆氣一樣打斷對手</b>：他的招式中斷、被推開 5 公尺，你短暫無敵，接著播放覺醒演出（不能跳過）。所以被壓著打時，覺醒也是一種脫身手段。</li>
+<li><b>覺醒先回兩成血</b>：按下覺醒的那一刻，所有角色都立刻回復最大靈子的 20%（260），接著才是下面的持續回復。</li>
+<li><b>覺醒後的回復</b>：演出結束後約 5.6 秒（和閃步量表全滿時的爆氣一樣久），得到和白色爆氣一樣的回復（靈子每秒 +70，完整 5.6 秒約回 3 成），身上有淡淡的白光。它不花閃步量表，也可以和任何爆氣同時存在。劍八的卍解沒有（不算覺醒，進入時不回復任何狀態）。</li>
+<li><b>昇華 SUBLIMATION</b>：覺醒量表滿了以後，沒有馬上覺醒的話，只有<b>進攻</b>會在原本的條上累積<b>粉色</b>量表（0～100）：打出的傷害（約 1905 點填滿，橙色爆氣再加快 1.5 倍；2026-11-13 起累積速度減半，之前約 950）、讓對手失去魂魄（每顆 10.5）、白色爆氣的回復；被打和掉魂魄不會累積。越滿越強：傷害最多 +20%、受到的傷害最多 −20%、移動速度最多 +10%、閃步量表的積蓄最多 +30%（滿量表的加成叫 B）。</li>
+<li><b>SPIRIT DRIVE</b>：覺醒的瞬間，粉色量表停住，加成只保留一半；覺醒條被清空，改用<b>紅色</b>量表從 0 重新填，一樣只靠進攻累積，速度和昇華相同。紅色全滿再加上 B 的一半（所以沒有累積昇華也能靠它拿到最多一半的 B，最高 (0.5×昇華 + 0.5) B）。</li>
+<li>覺醒後會換一套招式和特殊規則。Kikon 的基本魂魄數：覺醒前 2 顆；一護血鎖和檜佐木卍解 3 顆，劍八始解仍是 2 顆、卍解 4 顆，再照<a href="#core">指針的性格</a>增減（Soul Break 多 1 顆，指針 3 再多 2 顆，最多 5 顆）。每個角色覺醒後的變化看<a href="#chars">各角色</a>；覺醒都維持到比賽結束。</li>
+</ul>
+
+<h3 id="sp">SP 量表（瞬步）<small>2026-11-13 起</small></h3>
+<p>瞬步量表就是 SP 量表：NS 和 AS 都要從這裡付錢。目的是讓 NS 不能隨便空揮、獎勵相消和之後的看破；SP 只有一格會自己回，要靠進攻拿回來。（攻勢 KŌSEI 和「攻 ×n」同一天拿掉了。）</p>
+<ul>
+<li><b>價錢看這一段的強度</b>：NS 或 AS 的每一段在<b>出手那一刻</b>付錢，價錢是這一段的傷害 ×0.4，取到 5 的倍數，最少 10、最多 60（沒有傷害的準備段 10）。劍八的 SP 價錢再打折，回到大家的平均水準（他用 SP 要付血：卍解的每段 NS／AS 另外扣自己 40 靈子）：封印 ×0.76、始解 ×0.68、卍解狂嵐 ×0.71、卍解斬壞 ×0.51。一整串的總價（Hoho 是 100）：一護始解 NS 85／80／70、AS 20／45／90；檜佐木始解 NS 75／75／25、AS 25／45／80；劍八封印 NS 55／55／60、AS 25／50／75。打中照樣要付。</li>
+<li><b>不夠付的時候</b>：NS 的每一段只要量表不是 0 就能出，付掉剩下的，但<b>傷害打折</b>：付了價錢的 P／C 就造成 ×(0.5 + 0.5 × P／C) 的傷害（最低一半）；只有傷害打折，硬直、擊倒、Kikon 都不變。NS 的<b>第一段</b>在 0 也能出（×0.5），<b>之後的段在 0 會被拒絕</b>（按了沒反應，畫面提示見<a href="#hud">量表</a>）。AS 永遠不會被拒絕，0 也能打完整套（打折）。</li>
+<li><b>不用花的</b>：爆氣期間的 NS／AS、Kikon 的按住、J 和 SA。</li>
+<li><b>相消就退錢</b>：一段 NS／AS 參與相消（不論哪一方），付的錢全額退回，每一段只退一次。</li>
+<li><b>進攻拿回來</b>：J 每打中一下 +10、SA 每打中一下 +15；J 或 SA 參與相消 +30（那一招不再另外拿打中的錢；同類相撞雙方各 +30）。檜佐木卍解：鏈尖打中的 J／SA ×1.3，散的那一串（J1 開頭的 J 連段）再 ×1.3。受傷也會回（每點傷害 0.135，隨連段數變多），Kikon 或 Soul Break 打中 +105。昇華／SPIRIT DRIVE 的加成讓這些最多再多 30%；爆氣中一律不回。自然回復只到一格（見<a href="#hud">瞬步</a>）。</li>
+<li><b>相消後的突破</b>：相消之後，到雙方都回到中立（沒有出招、沒有被打的硬直、沒有被彈開的滑動）之前，<b>第一個真正打中的</b>（任何一方、J 也算、飛行道具和分身也算）會奪走對方瞬步<b>一格以上的全部</b>；自己先固定拿 <b>50</b>，再加上奪走量的一半（例如對方 300：奪走 200，自己拿 50 + 100 = 150；對方在一格以下時奪不到，但還是拿 50）；一次相消只算一次。畫面上被突破的一方格子閃白、寫 BREAK。</li>
+<li><b>AS1 的搶奪</b>：每一下照固定量搶（見<a href="#core">雙鍵三角</a>的 AS1），<b>連最後一格也搶得走</b>，自己拿一半。和突破打在同一下時，先算搶奪，再對剩下的算突破。</li>
+<li><b>飛行道具也照相剋</b>：波的類別就是放出它的那一段；被相消就消失並退錢給放的人（就算他已經收招），被剋（例如被 AS 打到）就直接消散，不退錢。目前的飛行道具是一護的月牙和血鎖分身重現的招式；血鎖 NS3／AS3 分身自己的斬擊（含 X 字）也一樣，算是叫出它的那一段（2026-11-14 起），練習模式「全部防禦」的假人也會試著相消它們。</li>
+<li><b>指針切換付 SP</b>：NS 空檔按左／右＋SP（手機：往左右撥）臨時切到前一個／下一個指針的 NS，付的是那條 NS 第一段的價錢（不夠就打折；量表 0 時切換被拒絕，原本的下一段也因為量表是 0 而被拒絕，所以什麼都不會出）；昇華和 SPIRIT DRIVE 都不扣。覺醒量表<b>滿過一次</b>之後才能切（覺醒後也行），一條 NS 只能切一次。切換要等目前這段出完才發動，在那之前再按 SP 會預約切過去那條 NS 的下一段（2026-11-23 起，之前會被吃掉）。</li>
+</ul>
+
+<h3 id="blow">連段的長度限制</h3>
+<p>2026-10-10 起取消「受擊值超過承受範圍就被打飛」的規則：不再有隱藏的受擊上限，也沒有「第幾下一定倒地」。連段的長度只受下面這些限制：一套連段只能打浮空一次、空中最多 3 下，以及每下的傷害衰減（前 3 下全傷害，之後每下少 15%，第 4 下 85%、第 5 下 70%……最低 20%；橙色爆氣中從爆氣後重新算，每下少 10%、最低 50%）。被壓制時靠相消、Hoho、藍色爆氣或覺醒脫身。</p>
+
+<h3 id="learn">會學習的電腦</h3>
+<ul>
+<li>VS CPU（包括單手模式）的電腦可以從你的打法學習（SETTINGS 的 LEARNING CPU 開關，預設開；練習模式和 CPU VS CPU 不會學習）。</li>
+<li><b>HARD 一護對劍八</b>（2026-11-09 起）：電腦一護每 1.5 秒在兩套打法（劍八式的、他自己的）之間挑一套，起點是離線訓練好的選擇表。你用劍八和她打 VS CPU 時，每場打完（K.O. 或時間到）她會依這一場的結果小幅修正這張表，存在瀏覽器裡，下一場接著用：你常贏的情況，她就換另一套打法試試。2026-11-17 起修正幅度不再設上限，打得越多，她越能整個換掉原本的選擇；也因此換手給打法完全不同的人時，她一開始可能會比平常弱，打幾場後會再調回來（調壞了可以用下面的 RESET LEARNING 清掉）。對局中不會變，中途離開的那場不算。</li>
+<li>SETTINGS 最下面、BACK 上面的 <b>RESET LEARNING</b> 可以清掉這張表（按下去有確認音，下一場從頭開始）。</li>
+</ul>
+
+<!-- ================================================================ characters -->
+<h2 id="chars">角色 <small>FIGHTERS</small></h2>
+<p>點角色名稱展開。招式表照<a href="#core">雙鍵三角</a>的說法寫：<b>J</b> 是站著按攻擊的 NA 連段；<b>NS1～3</b> 是站著按 SP 時、依目前的 SP 指針出的那一串（每段再按 SP 接下一段）；<b>SA</b> 是 NS 段與段之間按攻擊；<b>AS</b> 是 J 打中後按 SP（J1～J2 後是 AS1、J3～J4 後 AS2、J5 後 AS3，另有註明的例外）；<b>Kikon</b> 是 NS 或 AS 打中後繼續按住 SP。表裡的傷害是<b>招式的基礎值</b>（SP 的價錢也是照它算，見 <a href="#sp">SP 量表</a>），實際扣的靈子再乘上每個型態註明的倍率，以及連段遞減（<a href="#blow">連段的長度限制</a>）；「要點」裡的 SP 是每一段的價錢與整串的總價（數字取自程式產生的價目表）。Kikon 的魂魄數是型態的基本值，實際再照指針的性格增減（見<a href="#core">雙鍵三角</a>）。</p>
+
+<section class="char" id="ch-ken">
+<details>
+<summary><h3>更木劍八 <small>ZARAKI KENPACHI（KENPACHI）</small></h3><span class="tagline">吃招換招、越打越強的血戰狂人</span></summary>
+<p>開場是封印的武士刀，最輕、出手最快，三個指針看握法：拖刀、扛肩、劍道中段（扛肩的 NS 能硬吃一擊，中段的「溜め」是反擊架）。覺醒是始解「野晒」：只有兩個指針，同一個指針打中就累積「解放程度」，段數越打越多；解放到頂、打滿特殊 J 連段再按 SP 就進卍解（狂嵐或斬壞），卍解的每段 NS／AS 都扣自己 40 靈子。越被逼越強：每少一顆魂魄，傷害 +5 %（最多 +25 %）。他的 SP 價錢有折扣（封印 ×0.76、始解 ×0.68、狂嵐 ×0.71、斬壞 ×0.51），回到大家的平均水準。</p>
+
+<h4>封印 <small>KENPACHI（2026-11-05 改版）</small></h4>
+<table class="moves">
+<thead><tr><th>按鍵</th><th>招式</th><th>效果</th><th>要點</th></tr></thead>
+<tbody>
+<tr><td><kbd>J</kbd></td><td>J1 → J2 → J3 → J4 → J5</td><td>武士刀五連斬，約 1.8 公尺；35／35／40／45／55，J5 讓對手踉蹌。</td><td>J1 有明顯的收勢（2026-11-14 起第 9 幀出手，原本第 6 幀，和始解 J1 一樣）。J1～J2 後按 SP 是 AS1、J3～J4 後 AS2、J5 後 AS3。</td></tr>
+<tr><td>NS1（拖刀）</td><td>切り上げ <i>KIRIAGE</i> → 反手劈 → 橫掃</td><td>單手垂刀、刀尖拖地：拖地上撩、反手劈、橫掃（打中跪倒）。65／55／70。</td><td>SP 20＋15＋20＝55。</td></tr>
+<tr><td>NS2（扛肩）</td><td>肩斬り <i>KATAGIRI</i> → 第二劈</td><td>刀扛在肩上、胸口敞開：落肩劈（打中跪倒）、第二劈。85／95。</td><td>兩段從第 6 幀到出招結束都能<b>硬吃一擊</b>不中斷。SP 25＋30＝55。</td></tr>
+<tr><td>NS3（中段）</td><td>溜め <i>TAME</i> → 突き <i>TSUKI</i> → 面 <i>MEN</i></td><td>溜め是反擊架：舉刀期間（約 0.5 秒）被近戰打中就格開、不受傷，對手踉蹌，立刻自動接突刺；沒被打就按 SP 接突刺（70）→ 面打（95，跪倒）。</td><td>SP 10＋20＋30＝60。</td></tr>
+<tr><td>SA</td><td>空手推／前臂推／小手斬</td><td>NS 段與段之間按攻擊：指針 1 空手推（30）、指針 2 前臂推（35）、指針 3 小手斬（40）。之後接 J2。</td><td>不花 SP。</td></tr>
+<tr><td>AS1</td><td>拖地上撩</td><td>一刀撩起，90，擊倒。</td><td>第 16 幀出手（2026-11-14 起，原本 12）。SP 25。</td></tr>
+<tr><td>AS2</td><td>下劈 → 上撩</td><td>60 → 100，最後一段擊飛。</td><td>SP 20＋30＝50。</td></tr>
+<tr><td>AS3</td><td>突刺 → 小手 → 突刺</td><td>50 → 50 → 140，最後一段擊倒。</td><td>SP 15＋15＋45＝75。</td></tr>
+<tr><td>Kikon</td><td>鈴 <i>RIN</i>／斬ってみろよ <i>KITTE MIRO YO</i>／両断 <i>RYODAN</i></td><td>指針 1「鈴」：劍八原地消失，背後傳來鈴聲，從地上一刀撩飛。指針 2「斬ってみろよ」：張開雙手讓對手砍在胸口，狂笑後一刀劈回去。指針 3「両断」：雙手高舉一刀劈下，對手連同畫面一分為二。</td><td>基本 2 顆魂魄。同時是靈子歸零時的 Soul Break 過場。</td></tr>
+</tbody></table>
+<p class="note">實際傷害 ≈ 表上的值 ×0.50（型態倍率 1.0 × 核心系統 0.42 × 角色 1.2）。</p>
+
+<h4>始解 野晒 <small>SHIKAI（2026-11-03 改版）</small></h4>
+<p>覺醒後是始解，只有<b>兩個指針</b>，靠「解放程度」越打越強。名牌魂魄火焰旁的「<b>解</b>」三格就是解放程度：亮幾格、右邊寫 L0～L2，三格全亮時寫 <b>MAX</b> 並閃動，表示特殊 J 連段（J4～J7）已開放。</p>
+<table class="moves">
+<thead><tr><th>按鍵</th><th>招式</th><th>效果</th><th>要點</th></tr></thead>
+<tbody>
+<tr><td><kbd>J</kbd></td><td>J1 → J2 → J3（解放 3 時再接 J4～J7）</td><td>單手揮大刀。J1、J2 約 2.4 公尺（40／40），J3 橫掃更遠（約 3.8 公尺，55）；J4～J7 是 45／45／50／70。</td><td>J4～J7 是「特殊 J 連段」，只有解放到 3 才打得出來。</td></tr>
+<tr><td>SP（指針 1）</td><td>突進迴旋：突進斬 → 穿身迴旋 → 反向迴旋 → 單手舞劍 → 迴旋跳劈</td><td>右手握在刀柄 0.3 處，刀身橫在肩後，跟面向成 90°；左肩在前、身體前傾半蹲，右腳往外跨一步，衝刺預備。</td><td>解放 0 只有突進斬，1 加迴旋，2 加反向迴旋，3 五段全開。70／60／65／70／100。SP 20＋15＋20＋20＋25（五段 100）。</td></tr>
+<tr><td>SP（指針 2）</td><td>扛肩柄擊：柄擊 → 柄尾上翹 → 雙手下劈 → 大劍橫掃 → 轉身大劈</td><td>刀背扛在右肩上、刀柄朝前，輕鬆站著。</td><td>解放 0 只有柄擊和上翹，之後每階多一段。45／50／110／100／140。SP 10＋15＋30＋25＋40（五段 120）。</td></tr>
+<tr><td>J 打中後 SP</td><td>AS</td><td>J1～J2 後是指針 1 的 AS，J3 後是指針 2 的 AS。</td><td>段數同樣隨解放程度增加；最高階的最後一段擊倒。<b>解放 0～2 的 AS 打完不會擊倒</b>：雙方幾乎同時恢復（差不到 8 幀），而且貼身（約 0.8 公尺），對手可以 Hoho 反打。想安全收尾，可以用換指針的爆發 AS（任何階都擊倒）。SP 指針 1：20＋15＋20＋30（四段 85）；指針 2：15＋30＋25＋40（四段 110）。</td></tr>
+<tr><td>換指針的 AS</td><td>爆發：斬返 <i>ZANGAESHI</i>（換到 1）／突進一閃 <i>TOSSHIN-ISSEN</i>（換到 2）</td><td>一刀必殺，傷害照<b>換之前</b>的解放程度：100／150／200／260。</td><td>打完解放程度歸零，從新指針重新累積。SP 25。</td></tr>
+<tr><td>J4～J6 後 SP</td><td>特殊 AS：大車輪 <i>DAISHARIN</i>（指針 1）／隕石斬 <i>INSEKI-GIRI</i>（指針 2）</td><td>大車輪三連轉 60＋60＋120 挑飛，身邊捲起白色旋風；隕石斬跳起劈落 260，刀帶著黃白色尾光落下，地面裂開。</td><td>不換指針、不歸零。SP 60。</td></tr>
+<tr><td>SP 打中後按住 SP</td><td>Kikon：回天斬 <i>KAITENZAN</i>（指針 1）／墜天斬 <i>TSUITENZAN</i>（指針 2）</td><td>回天斬：突進穿過對手，再迴旋斬回來。墜天斬：刀柄把對手挑上天，跳上高空從上方一刀劈下（慢動作），刀光裂成兩半落向兩側，三處砸裂地面。</td><td>用打中那一下的指針決定是哪一招。基本 2 顆魂魄。</td></tr>
+<tr><td>J7 後 SP</td><td>卍解</td><td>打滿特殊 J 連段再按 SP，直接進卍解。</td><td>這是卍解唯一的入口。SP 25。</td></tr>
+</tbody></table>
+<ul>
+<li><b>解放程度怎麼漲</b>：<b>一整套連段</b>裡只要有一段同指針的 NS（或不換指針的 AS）<b>打中</b>就 +1；同一套連段裡打中再多段 NS、AS 也只算一次。被擋、抵銷不算。漲到的階數從<b>下一段 NS／AS</b> 開始生效。</li>
+<li><b>什麼時候歸零</b>：只有用 AS 換指針（爆發）時。被打、時間過去都不會掉；覺醒時從 0 開始。</li>
+<li><b>臨時切換</b>（NS 空檔按左／右＋SP，花 SP，見 <a href="#sp">SP 量表</a>的指針切換）：打另一個指針的 NS，段數照目前的解放程度，<b>不會歸零</b>，打中也照樣算。</li>
+</ul>
+<p class="note">每一招都有自己的動作；揮刀的劍風隨解放程度變強（1 白色風紋、2 飛出的月牙和地上的塵線、3 第二道月牙、地面裂開）。實際傷害 ≈ 表上的值 ×0.50（型態倍率 1.0 × 0.42 × 1.2）。</p>
+
+<h4>卍解 狂嵐／斬壞 <small>BANKAI（2026-11-04 改版）</small></h4>
+<p>始解解放到 3、打滿 J1～J7 再按 SP 進入：劍八引爆靈壓把周圍的對手炸飛，直接進入卍解（不播特寫、這一下不能接 Kikon）。<b>從哪個指針進入就是哪種卍解</b>：指針 1 是「狂嵐 KYORAN」（快、單手揮舞），指針 2 是「斬壞 ZANKAI」（重、拖地劈砍）。兩種都只有一個指針。</p>
+<table class="moves">
+<thead><tr><th>按鍵</th><th>招式</th><th>效果</th><th>要點</th></tr></thead>
+<tbody>
+<tr><td><kbd>J</kbd></td><td>J1 → J2 → J3 → J4 → J5</td><td>狂嵐 40／40／45／45／65（約 1.8 公尺）；斬壞 50／55／55／60／85（約 1.9 公尺），每一下慢慢蓄力、最後一瞬間出手。J5 讓對手踉蹌。</td><td>J1～J4 後按 SP 都是同一個 AS，段數等於打了幾段 J；J5 後按 SP 是特殊 AS。</td></tr>
+<tr><td>NS（四段）</td><td>狂嵐 <i>KYORAN</i>／斬壞 <i>ZANKAI</i></td><td>狂嵐：突進撩斬 → 轉身肩高平圓 → 蹲低掃膝 → 頭頂轉柄接交叉兩刀（80／70／70／80）。斬壞：扛肩跳起單手砸 → 拖地上撩 → 雙手大橫掃 → 轉身反手重劈（100／90／100／130）。最後一段跪倒。</td><td>SP 狂嵐 25＋20＋20＋25＝90；斬壞 20＋20＋20＋25＝85。</td></tr>
+<tr><td>SA</td><td>—</td><td>NS 段與段之間按攻擊：狂嵐 40、斬壞 50，之後接 J2。</td><td>不花 SP。</td></tr>
+<tr><td>AS（J1～J4 後）</td><td>1～4 段</td><td>段數等於打了幾段 J，最後一段收尾擊倒（狂嵐 110、斬壞 150）；前面的段狂嵐 80／70／70、斬壞 100／90／100。</td><td>SP 狂嵐 30／55／75／95；斬壞 30／50／70／90（依段數）。</td></tr>
+<tr><td>特殊 AS（J5 後）</td><td>千切 <i>CHIGIRI</i>（狂嵐）／縱斷 <i>TATE-GOTO</i>（斬壞）</td><td>千切：拔刀式一閃，對手卡在硬直，周圍浮出斬痕，畫面轉黑白，最後斬痕爆開才扣血（300）擊倒。縱斷：跳起垂直劈下，劍氣沿地面劈開 16 公尺，縱縫切開才扣血（320）擊倒。</td><td>SP 60。可以接 Kikon。結束後（或它的 Kikon 演完）扣 1 顆魂魄（只剩 1 顆時不扣），回到始解原本的指針，解放程度歸 0。</td></tr>
+<tr><td>Kikon</td><td>千切・極（狂嵐）／盾ごと・極（斬壞）</td><td>狂嵐：黑白畫面中對手周圍浮出無數斬痕，畫面像玻璃一樣碎裂。斬壞：一道從天到地的縱縫穿過對手，畫面左右錯開。</td><td>基本 4 顆魂魄（卍解只有指針 1，照性格少 1 顆：Kikon 3 顆、Soul Break 5 顆）。</td></tr>
+</tbody></table>
+<p class="note"><b>卍解的每段 NS／AS 都扣自己 40 靈子</b>（最低留 1）。卍解不算覺醒，<b>進入時不回復任何狀態</b>（靈子不回滿、沒有覺醒的回復）。實際傷害 ≈ 表上的值 ×0.60（型態倍率 1.2 × 0.42 × 1.2）。</p>
+
+<h4>覺醒條件與變化</h4>
+<ul>
+<li><b>覺醒「呑め、野晒」</b>：覺醒量表滿（EVOLUTION）時按 <kbd>Shift</kbd>+<kbd>P</kbd>。回復兩成靈子（和所有角色一樣），一場只能一次，<b>永久</b>。從始解、解放程度 0 開始。</li>
+<li><b>卍解</b>：只能從始解進入：解放到 3、打滿 J1～J7 再按 SP（2026-11-03 起；以前的「三杯按 P」和 NOME 量表已經拿掉）。特殊 AS 打完會回到始解，條件湊齊可以再進。</li>
+</ul>
+
+<h4>角色量表</h4>
+<p>始解時名牌的魂魄火焰旁是黃色的「<b>解</b>」三格（解放程度，標籤 KAIHO）；卍解沒有專屬量表。</p>
+
+<h4>技巧</h4>
+<ul class="tips">
+<li>封印：J 最快，J5 後的 AS3 傷害最高；扛肩的 NS 能硬吃一擊，拿來和對手的 J 硬碰；中段的溜め等對手先出手。</li>
+<li>始解先選一個指針一直打：每套連段裡有 NS 或 AS 打中就升一階，段數越來越多。</li>
+<li>解放程度越高，換指針的爆發越痛（最高 260）；但換完歸零，要想好是現在兌現，還是繼續升到 3 打特殊 J 連段。</li>
+<li>解放 3 時，J4～J6 後按 SP 是不歸零的特殊 AS；忍到 J7 再按 SP 就開卍解。</li>
+<li>卍解每段 NS／AS 都要付 40 靈子，血少時多用 J；J5 後的特殊 AS 傷害最高，但打完會掉 1 顆魂魄、回到始解。</li>
+</ul>
+</details>
+</section>
+
+<section class="char" id="ch-ichigo">
+<details>
+<summary><h3>黑崎一護 <small>KUROSAKI ICHIGO（ICHIGO）</small></h3><span class="tagline">雙刀近身猛攻，月牙蓄力，覺醒後帶著分身圍毆</span></summary>
+<p>造型照千年血戰篇：胸前白色 X 字帶、左肩紅鱗護肩、腰間會擺動的白色腰布；大刀平常扛在右肩，左手短刀正手握、指向對手。重擊揮出時刀路會留下一道墨色月牙殘光。始解「二刀の斬月」三個指針：1 重（巨刃近身連砍）、2 月（蓄力兩段後放出月牙十字衝）、3 亂（亂月 → 月落的突進）。站姿隨指針改變，對手看得出下一次 NS 是哪一種（見<a href="#core">雙鍵三角</a>的「前搖與站姿」）。覺醒「血鎖の一護」換成白色平板大劍：指針 1 改成血鎖、指針 2 的月牙變成漆黑、指針 3 改成兩個分身。始解受到的傷害 ×0.8，覺醒後回到 ×1.0、本體傷害略降（×0.95）。</p>
+
+<h4>二刀の斬月（始解）</h4>
+<table class="moves">
+<thead><tr><th>按鍵</th><th>招式</th><th>效果</th><th>要點</th></tr></thead>
+<tbody>
+<tr><td><kbd>J</kbd></td><td>J1 → J2 → J3 → J4 → J5</td><td>左手短刀的快砍，約 1.4 公尺；32／32／32／34／40，J5 讓對手踉蹌。</td><td>J1 有明顯的收勢，之後很快。距離短，要靠近。</td></tr>
+<tr><td>NS1（重）</td><td>巨刃三連砍</td><td>站直、巨刃垂在右側：近身重擊連砍三刀，約 2.7 公尺；68／60／84，最後一刀跪倒。</td><td>SP 25＋25＋35＝85。</td></tr>
+<tr><td>NS2（月）</td><td>短刀蓄力 → 雙刀蓄力 → 月牙十字衝 <i>GETSUGA JŪJISHŌ</i></td><td>前兩段是蓄力（沒有攻擊）；第三段放出十字月牙波，寬 3.6 公尺、射程 12 公尺，150，擊倒。側步或 Hoho 可閃。</td><td>蓄力段之後按攻擊是強化 SA（短刀 55／雙刀 80），之後整串攻擊 ×1.4／×1.7。波照三角相剋（見 <a href="#sp">SP 量表</a>）。SP 10＋10＋60＝80。</td></tr>
+<tr><td>NS3（亂）</td><td>乱月 <i>RANGETSU</i> → 月落 <i>TSUKI-OTOSHI</i></td><td>乱月：突進約 2.4 公尺，短刀和大刀輪流四連斬（合計 72）；月落：跳起雙刀砸下，100，跪倒。</td><td>SP 30＋40＝70。</td></tr>
+<tr><td>SA</td><td>—</td><td>NS 段與段之間按攻擊，34（約 2.4 公尺）；NS2 蓄力後是上面的強化版。之後接 J2。</td><td>不花 SP。</td></tr>
+<tr><td>AS1</td><td>落牙 <i>RAKUGA</i></td><td>跳起單手往地面劈下，50，擊倒；<b>搶走對手 40 瞬步</b>（自己拿一半）。</td><td>SP 20。</td></tr>
+<tr><td>AS2</td><td>双牙 <i>SŌGA</i> → 月牙天衝 <i>GETSUGA TENSHŌ</i></td><td>雙刀 X 字斬（50）接一道月牙波（60，擊飛）。</td><td>SP 20＋25＝45。</td></tr>
+<tr><td>AS3</td><td>双旋 <i>SŌSEN-GIRI</i> → 乱月 → 月落</td><td>45 → 72（四連斬）→ 100，最後一段擊倒。</td><td>SP 20＋30＋40＝90。</td></tr>
+<tr><td>Kikon</td><td>落牙／王虚の閃光を込めた月牙天衝／連斬 <i>RENZAN</i></td><td>指針 1「落牙」、指針 2「月牙天衝（王虚の閃光）」、指針 3「連斬」。月牙波也能接：按住到波打中，一護瞬步衝到對手面前補一刀。</td><td>基本 2 顆魂魄。</td></tr>
+</tbody></table>
+<p class="note">實際傷害 ≈ 表上的值 ×0.55（型態倍率 1.0 × 0.42 × 角色 1.3）。</p>
+
+<h4>血鎖の一護 <i>KESSA NO ICHIGO</i>（覺醒）</h4>
+<table class="moves">
+<thead><tr><th>按鍵</th><th>招式</th><th>效果</th><th>要點</th></tr></thead>
+<tbody>
+<tr><td><kbd>J</kbd></td><td>J1 → J2 → J3 → J4 → J5</td><td>單手揮平板大劍，約 1.6～2.8 公尺；30／30／30／32／40，J5 讓對手踉蹌。</td><td>比始解的 J 長一點。</td></tr>
+<tr><td>NS1（鎖）</td><td>血鎖三段</td><td>血鎖繞身甩出，約 3 公尺；60／55／80，最後一段跪倒。</td><td>SP 25＋20＋30＝75。</td></tr>
+<tr><td>NS2（月）</td><td>黑焰蓄力 → 黑焰蓄力 → 月牙天衝 <i>GETSUGA TENSHŌ</i></td><td>同始解的蓄力，大刀纏著黑色焰氣；第三段放出漆黑的月牙波（寬 3.6 公尺、射程 12 公尺，150，擊倒）。</td><td>強化 SA 55／80 和 ×1.4／×1.7 同始解。SP 10＋10＋60＝80。</td></tr>
+<tr><td>NS3（影）</td><td>分身三段</td><td>第 1 段在右側生出分身並揮砍、第 2 段在左側再生一個、第 3 段兩個分身左右對稱斜劈成 X（對手踉蹌）。</td><td>段間按攻擊是本體瞬步突進一刀（50），之後的 J 和 AS 由兩個分身重現（各 10%），這串打完分身消失。SP 10＋10＋10＝30。</td></tr>
+<tr><td>SA</td><td>—</td><td>34（約 2.4 公尺）；NS2 蓄力後是強化版，NS3 的段間是瞬步突進一刀。之後接 J2。</td><td>不花 SP。</td></tr>
+<tr><td>AS1</td><td>鎖引 <i>KUSARI-BIKI</i></td><td>甩出血鎖，最遠約 7 公尺，四下合計 56，把對手拉到 1.6 公尺，最後一下擊倒；<b>每下搶 15 瞬步</b>（自己拿一半）。</td><td>SP 20。</td></tr>
+<tr><td>AS2</td><td>双牙 → 月牙天衝</td><td>X 字斬（50）接漆黑月牙波（60，擊飛）。</td><td>SP 20＋25＝45。</td></tr>
+<tr><td>AS3</td><td>分身 <i>BUNSHIN</i> → 双旋 → 落牙</td><td>45 → 45 → 100，最後一段擊倒。</td><td>SP 20＋20＋40＝80。</td></tr>
+<tr><td>Kikon</td><td>血鎖 <i>KESSA</i>／漆黒の月牙天衝／千影 <i>SEN'EI</i></td><td>指針 1「血鎖」、指針 2「漆黒の月牙天衝」、指針 3「千影」。</td><td>基本 3 顆魂魄。</td></tr>
+</tbody></table>
+<p class="note">實際傷害 ≈ 表上的值 ×0.52（型態倍率 0.95 × 0.42 × 1.3）。覺醒後走路比始解慢一點。Step 和 Hoho 不再產生分身（2026-10-27 起只有 NS3 有分身）。</p>
+
+<h4>覺醒條件與變化</h4>
+<ul>
+<li>覺醒量表滿了之後按 <kbd>Shift</kbd>+<kbd>P</kbd>（時機見<a href="#awaken">覺醒</a>），整場一次，和所有角色一樣先回兩成靈子，覺醒後一直維持到比賽結束。</li>
+<li>本體的傷害比始解略低，受到的傷害變多。三個指針的主題換成血鎖、漆黑月牙、分身；Kikon 的基本魂魄從 2 顆變成 3 顆。</li>
+</ul>
+
+<h4>角色量表</h4>
+<p>始解沒有專屬量表。覺醒後名牌的狀態寫 <b>BUNSHIN ×分身數</b>。</p>
+
+<h4>技巧</h4>
+<ul class="tips">
+<li>指針 2 的蓄力最值得練：蓄力後按攻擊出強化 SA，整串 J 都變痛；不想近身就把第三段的月牙十字衝放出去。</li>
+<li>月牙波會被對手的攻擊相消（SP 退回給你），被 AS 打到就消散；對手正要出手時別急著放。</li>
+<li>AS1 落牙搶 40 瞬步，對手 SP 不夠時更難出 NS；想要下一輪的威脅就換到別的指針。</li>
+<li>覺醒後 AS1 鎖引能從 7 公尺外把人拉過來；指針 3 讓兩個分身重現接下來的 J 和 AS。</li>
+</ul>
+</details>
+</section>
+
+<section class="char" id="ch-hisagi">
+<details>
+<summary><h3>檜佐木修兵 <small>HISAGI SHUHEI（HISAGI）</small></h3><span class="tagline">鎖鏈連著兩把鐮刀的中距離全能型；卍解後用垂鏈遠距抽打，套住對手就換成近身的捆綁戰</span></summary>
+<p>始解「風死」是兩把用長鎖鏈連起來的鐮刀，三個指針：1 投擲（6 公尺的鎖鏈橫掃，太近打不到）、2 刈（貼身的短鏈收割）、3 縛雷（綁住再灌電）。覺醒是卍解「風死絞縄」，分成兩個模式：平常是<b>遠距模式</b>（指針 1 散、2 聚），用鏈球垂下的鎖鏈從遠處抽打，打在鏈尖最痛；AS3「首掛」最後一段打中就進入<b>捆綁模式</b>（指針 1 鎌、2 絞），換成近身猛攻，AS3「解縛」再回到遠距模式。兩個模式各有兩個指針，AS3 是切換用的，不改指針。參與相消後他的遠距招式貼身也打得到（見<a href="#core">雙鍵三角</a>的「檜佐木的相消特性」）。</p>
+
+<h4>始解 刈れ、風死 <i>KARE, KAZESHINI</i>（2026-10-28 改版）</h4>
+<table class="moves">
+<thead><tr><th>按鍵</th><th>招式</th><th>效果</th><th>要點</th></tr></thead>
+<tbody>
+<tr><td><kbd>J</kbd></td><td>J1 → J2 → J3 → J4 → J5</td><td>放短鎖鏈甩鐮刀，約 1.7 公尺；30／30／30／30／38，J5 讓對手踉蹌。</td><td>J1 有明顯的收勢。</td></tr>
+<tr><td>NS1（投擲）</td><td>薙 → 引 → 後薙 <i>USHIRO-NAGI</i></td><td>鎖鏈橫掃到 6 公尺 → 鐮刀從背後拉回 → 回身掃（踉蹌，不倒地）；62／56／80。三段都是同一個 6 公尺的扇形，太近打不到；後兩段順著鎖鏈打到 6.5 公尺內的對手。</td><td>SP 25＋20＋30＝75。</td></tr>
+<tr><td>NS2（刈）</td><td>短刈 <i>TAN-GARI</i> → 連刈 <i>REN-GARI</i> → 旋刈 <i>SEN-GARI</i></td><td>貼身的短鏈收割，1～2.5 公尺：踏步交叉斬 → 雙鐮交替迴旋 → 全身迴轉、鎖鏈放成 3 公尺的圓（倒地）；45／50／85。</td><td>SP 20＋20＋35＝75。</td></tr>
+<tr><td>NS3（縛雷）</td><td>縛 → 蓄電 <i>CHIKUDEN</i></td><td>縛：4.5 公尺的鎖鏈綁住（40）；蓄電：沿鎖鏈灌電（25）。</td><td>縛之後按攻擊是引寄（拉到身前再砍，40）；蓄電之後按攻擊是放電 <i>HŌDEN</i>（60，1.6 公尺內 ×2）。蓄電打中沒接放電會留下餘電。SP 15＋10＝25。</td></tr>
+<tr><td>SA</td><td>斬 <i>KIRI</i>／引寄／放電</td><td>指針 1、2 是原地砍一刀（40，不拉人）；指針 3 見上。之後接 J2。</td><td>不花 SP。</td></tr>
+<tr><td>AS1</td><td>旋風 <i>TSUMUJI</i></td><td>鐮刀水平旋轉著擲出，沿鎖鏈連切 4 下（合計 64，最後一下倒地），同時往後跳到 4.5 公尺；四下各搶 5／10／15／20 瞬步（自己拿一半）。</td><td>SP 25。</td></tr>
+<tr><td>AS2</td><td>交刈 <i>KO-GARI</i> → 刈上 <i>KARI-AGE</i></td><td>45 → 60，擊飛。</td><td>SP 20＋25＝45。</td></tr>
+<tr><td>AS3</td><td>纏 <i>MATOI</i> → 蓄 <i>TAME</i> → 綴雷電 <i>TSUZURI RAIDEN</i></td><td>45 → 35 → 110，倒地，並在對手身上留下<b>餘電</b>（8 秒內他的 J、NS、AS 每下 +8，下一次放電再 ×1.6）。</td><td>SP 20＋15＋45＝80。</td></tr>
+<tr><td>Kikon</td><td>刈れ、風死／刈 <i>KARI</i>／綴雷電</td><td>指針 1「刈れ、風死」、指針 2「刈」、指針 3「破道の十一 綴雷電」。</td><td>基本 2 顆魂魄。</td></tr>
+</tbody></table>
+<p class="note">實際傷害 ≈ 表上的值 ×0.82（型態倍率 1.15 × 0.42 × 角色 1.7）。</p>
+
+<h4>卍解 風死絞縄 遠距模式 <i>FUSHI NO KŌJŌ</i>（覺醒後的預設）</h4>
+<table class="moves">
+<thead><tr><th>按鍵</th><th>招式</th><th>效果</th><th>要點</th></tr></thead>
+<tbody>
+<tr><td><kbd>J</kbd></td><td>旋鞭 J1 → J2 → J3 → J4 → J5</td><td>垂鏈抽打：J1 打 3～6 公尺（100°），J2～J5 沿用上一擊的範圍；19／16／16／16／22。</td><td>這串連段裡出過「聚」的 NS／AS 段之後，J2～J5 換成捆成一束的聚版（較慢、較重，2.5～4.5 公尺）。</td></tr>
+<tr><td>NS1（散）</td><td>環 <i>WA</i> → 扇 <i>ŌGI</i> → 一斉 <i>ISSEI</i></td><td>環：0～3 公尺整圈，把對手推到 4.5 公尺（26）；扇：3～6 公尺、60°（31）；一斉：3～6 公尺、160°，擊倒（48）。</td><td>散是快而輕的指針。SP 10＋10＋20＝40。</td></tr>
+<tr><td>NS2（聚）</td><td>束 <i>TABA</i> → 叩 <i>TATAKI</i> → 大旋 <i>ŌMEGURI</i></td><td>束：2.5～4.5 公尺的直線（50）；叩：0～3 公尺、90°，把對手推到 3.5 公尺（57）；大旋：2.5～4.5 公尺整圈，擊倒（86）。</td><td>聚是慢而重的指針。束在 3.5 公尺外打中時叩搆不到，會直接接大旋。SP 20＋25＋35＝80。</td></tr>
+<tr><td>SA</td><td>打 <i>UCHI</i></td><td>散的打 30（3～6 公尺）；NS2 前兩段後是聚的打 45（2.5～4.5 公尺）。之後接 J2。</td><td>不花 SP。</td></tr>
+<tr><td>AS1</td><td>乱鎖 <i>RANSA</i></td><td>3～6 公尺、160°，43，擊倒。指針改成 1（散）。</td><td>SP 15。</td></tr>
+<tr><td>AS2</td><td>叩 → 地走 <i>JIBASHIRI</i></td><td>57 → 70，擊倒。指針改成 2（聚）。</td><td>SP 25＋30＝55。</td></tr>
+<tr><td>AS3</td><td>首掛：投 <i>NAGE</i> → 巻 <i>MAKI</i> → 掛 <i>KAKE</i></td><td>7 公尺直線的鎖鏈（30）→ 纏住（30）→ 套索（40）。<b>最後一段真的打中</b>（不是相消、被防或揮空）就把對手扯到 2 公尺前，這招結束時進入捆綁模式。</td><td>不改指針，不能接 Kikon。SP 10＋10＋15＝35。</td></tr>
+<tr><td>Kikon</td><td>鎖雨 <i>KUSARI-AME</i>／降鎖 <i>KŌSA</i></td><td>指針 1「鎖雨」、指針 2「降鎖」。</td><td>基本 3 顆魂魄。</td></tr>
+</tbody></table>
+<p class="note"><b>鏈尖：</b>打在範圍最外側 0.5 公尺（散 5.5～6 公尺、聚 4～4.5 公尺）就是鏈尖命中：傷害 ×1.71，而且<b>不受連段的傷害遞減影響</b>；鏈尖命中的 J／SA 拿回的 SP 也 ×1.3。NS 的後兩段沿用上一擊的鏈尖判斷，AS 一律沿用上一擊打中時的判斷。走路 2.8 公尺／秒，比始解慢。實際傷害 ≈ 表上的值 ×0.71（型態倍率 1.0 × 0.42 × 1.7，捆綁模式相同）。</p>
+
+<h4>卍解 捆綁模式</h4>
+<table class="moves">
+<thead><tr><th>按鍵</th><th>招式</th><th>效果</th><th>要點</th></tr></thead>
+<tbody>
+<tr><td><kbd>J</kbd></td><td>弦 <i>GEN</i> J1 → J2 → J3 → J4 → 双弦 <i>SŌGEN</i></td><td>手上兩把鐮刀的近身斬，約 1.5 公尺；32／32／32／32／40。</td><td>貼身（1.2 公尺內）時捆綁模式的所有攻擊傷害 ×1.3。</td></tr>
+<tr><td>NS1（鎌）</td><td>鉤寄 <i>KAGIYOSE</i> → 返鎌 <i>KAESHI-GAMA</i> → 十字 <i>JŪJI</i></td><td>鉤寄：鐮刀的鎖鏈鉤住 6 公尺內的對手拉過來（35）；返鎌 45；十字：雙鐮交叉，擊倒（75）。</td><td>SP 15＋20＋30＝65。</td></tr>
+<tr><td>NS2（絞）</td><td>纏 <i>MATOI</i> → 締 <i>SHIME</i> → 絞首 <i>KŌSHU</i></td><td>纏：鎖鏈纏住、拉近（40）；締：勒緊（60）；絞首：扛過肩摔下，擊倒（95）。</td><td>SP 15＋25＋40＝80。</td></tr>
+<tr><td>SA</td><td>引寄 <i>HIKIYOSE</i></td><td>先用鎖鏈把對手拉到 1.5 公尺（多遠都行），再砍一刀（40）。之後接 J2。</td><td>不花 SP。</td></tr>
+<tr><td>AS1</td><td>鉤寄斬 <i>KAGIYOSE-GIRI</i></td><td>鉤住、拉近、一刀，55，擊倒。指針改成 1（鎌）。</td><td>SP 20。</td></tr>
+<tr><td>AS2</td><td>締 → 吊 <i>TSURI</i></td><td>55 → 70，把對手吊起擊飛。指針改成 2（絞）。</td><td>SP 20＋30＝50。</td></tr>
+<tr><td>AS3</td><td>解縛：解 <i>KAI</i> → 散 <i>SAN</i> → 放 <i>HANATSU</i></td><td>40 → 40 → 100（擊倒）。最後一段結束時<b>不管打中、被防或揮空</b>都解除捆綁，回到遠距模式。</td><td>不改指針，不能接 Kikon。SP 15＋15＋40＝70。</td></tr>
+<tr><td>Kikon</td><td>鉤刈 <i>KAGI-GARI</i>／絞首 <i>KŌSHU</i></td><td>指針 1「鉤刈」、指針 2「絞首」。Kikon 之後捆綁照樣繼續。</td><td>基本 3 顆魂魄。</td></tr>
+</tbody></table>
+<p class="note"><b>捆綁的規則</b>（2026-10-29 起）：捆綁中受到的傷害都是真的（可能被 K.O. 或 Soul Break）。每次<b>攻擊相消</b>，雙方靈子的差距縮小 25 %（高的一方降、低的一方升，總和不變；同一組招式重複相消只算一次）。只有捆綁模式的 AS3 能結束捆綁。</p>
+
+<h4>覺醒條件與變化</h4>
+<ul>
+<li>覺醒量表滿了按 <kbd>Shift</kbd>+<kbd>P</kbd>（時機見<a href="#awaken">覺醒</a>），整場一次，和所有角色一樣先回兩成靈子，卍解維持到比賽結束。覺醒後從遠距模式開始。</li>
+<li>遠距模式和捆綁模式之間只靠 AS3 切換（進入是首掛、解除是解縛）。</li>
+</ul>
+
+<h4>角色量表</h4>
+<p><b>始解：</b>名牌的狀態寫 KAZESHINI IN。<br>
+<b>卍解：</b>名牌的狀態寫 RANGED（遠距模式）或 BIND（捆綁模式），型態名稱是 FUSHI NO KOJO。相消後的解鎖期間後面多一個「近」。</p>
+
+<h4>技巧</h4>
+<ul class="tips">
+<li><b>始解的距離感：</b>貼身用 J 和指針 2 的刈，3～6 公尺用指針 1 的投擲；指針 3 的縛先綁住，近身時蓄電後接放電最痛。</li>
+<li><b>遠距模式守在鏈尖：</b>散的鏈尖 5.5～6 公尺、聚的 4～4.5 公尺；起手打在鏈尖，後面的段和 AS 都沿用，傷害 ×1.71 而且不受連段遞減。</li>
+<li><b>被貼身時：</b>指針 1 的環、指針 2 的叩都是 0～3 公尺的近身招，打中會把對手推回你的距離；參與一次相消後，遠距招式這串連段裡貼身也打得到（傷害減半）。</li>
+<li><b>進捆綁的時機：</b>J 打中後接 AS3 首掛，最後一段要真的打中才進得去；捆綁中多和對手相消，靈子落後時能把差距拉回來。</li>
+<li><b>對上他的對手：</b>遠距模式的散、聚太近都打不到（除了環、叩），貼身壓他；首掛的最後一段被相消或揮空就進不了捆綁。</li>
+</ul>
+</details>
+</section>
+
+<section class="char" id="ch-yama">
+<details>
+<summary><h3>山本元柳齋重國 <small>YAMAMOTO GENRYUSAI SHIGEKUNI（YAMAMOTO）</small></h3><span class="tagline">一刀定勝負的火焰老將：遠距火焰、火環圍堵、看不見的一斬（2026-11-19 回歸，製作中）</span></summary>
+<p>2026-11-19 起重新登場，有<b>始解、爆炎和卍解「殘火太刀」</b>。卍解的動作與東、西、南的毀魂技過場已換成新做的（2026-11-20）。始解的火焰外觀也換成新的（2026-11-20）：花越多熱量，火焰越高，花滿時火芯會發白，地上留下焦痕，但攻擊範圍不隨熱量改變。始解的站姿和全部招式的動作也換成新的（2026-11-20）：不知火站姿的刀上有慢慢旋轉的火，城郭炎上站姿的刀尖會滴火。爆炎的專屬部分也換成新的（2026-11-20）：身上的傷痕隨熱量發亮，熱量快見底時會閃；揮刀時拖著火焰尾巴；IKKOTSU 先把刀插在地上再出拳；焱熱地獄改成一排排火柱往前推進；真撫斬收招很長，刀慢慢放下。始解的三段毀魂技也各有自己的過場（2026-11-20）：不知火是對手四周亮起九點火光、化成火柱合攏，捲成火焰龍捲；焱熱地獄是刀插進地面，十二道火柱升起合成火焰圓頂把兩人罩住；撫斬是山本閉眼不動，對手出刀的瞬間被一道細線定住，山本轉身收刀，對手身上裂開一道白縫。爆炎中播同樣三段，火焰更白更高。這三段比原本的通用過場長 1.0～1.5 秒。撫斬站姿的刀往外斜，刀身有一條暗紅的餘燼線，從背後看得到（2026-11-21）。所有火焰類特效（山本的火、劍八的氣焰和卍解的氣焰柱、Kikon 的血色光環、爆發的光環、靈魂火焰、一護的火焰、地上裂縫的火線）都以 80% 不透明度顯示，重疊的地方也一樣，看得到後面的對手和場景（2026-11-21）。火舌也改成連續地搖擺、往上舔，不再一格一格跳動（2026-11-21）。城郭炎上的 NS 和 AS 回到第一版的樣子（2026-11-20）：火流是一道彎月形的火牆，火環是圓上六根火柱，收攏時是三層火舌的圓頂再爆開。</p>
+<p><b>炎熱量表</b>（名牌下的「炎」條，0～100，每 25 一格刻度）：J +8、SA +10、AS 每段 +12，只有<b>打中或相消</b>才加，揮空不加。NS 每段花 25 熱量換威力（不夠就花剩下的），傷害依實際花到的比例最多 ×1.3；熱量 0 時就是普通版。<b>熱量滿 100 時進入爆炎</b>（等回到中立才變身：脫去上衣的 0.4 秒進場動作，期間無敵）：所有招式換成強化版（J3 變成一骨，撫斬 200 但收招很長），NS 和 AS 不耗瞬步；熱量每秒掉 10、不再累積，每秒扣 2 % 靈子但最低留 1（名牌顯示「-2%/s」，扣到 1 時閃紅「MIN 1」）。爆炎中<b>每段 NS 花 25 的 1/3（約 8.3）熱量</b>（2026-11-22 起，原本 25），可以用來提早脫離；熱量歸零就在下一次中立時變回始解。<b>和爆炎中的山本相消，對手會被灼燒</b>：被相消招式傷害的 25 %，最低留 1。被相消的 NS 會退還熱量。</p>
+
+<h4>始解 流刃若火 <i>RYUJIN JAKKA</i></h4>
+<table class="moves">
+<thead><tr><th>按鍵</th><th>招式</th><th>效果</th><th>要點</th></tr></thead>
+<tbody>
+<tr><td>J ×3</td><td>HISEN → KAESHIBI → TSUKABI（燃燒的刀柄上頂）</td><td>34 → 34 → 42（第三下硬直）</td><td>第一下有明顯的收勢；J1、J2、J3 之後接 SP 分別是 AS1、AS2、AS3</td></tr>
+<tr><td>指針 1 NS</td><td>不知火</td><td>螺旋火流（8 公尺）70 → 對手腳下 4～7 公尺竄出火柱 70 → 往前推進的火龍捲 90（擊退）</td><td>遠距重擊；火柱在出招後約 0.2 秒才竄起，看準了 Step 躲得掉</td></tr>
+<tr><td>指針 2 NS</td><td>城郭炎上</td><td>近身火焰斬（2.4 公尺、前方 120°）40 → 對手周圍落下火環 → 火環合成圓頂 80（倒地）</td><td>2026-11-21 起改成近身招：火環和圓頂只落在 3 公尺內（對手更遠就落在 3 公尺處）。火環沒有碰撞，可以走過去，但跨過火線會被燒（20）；同時只有一個；第三段落在火環上。爆炎時第三段「焱熱地獄」改成以自己為中心 2.5 公尺的一圈火柱 104</td></tr>
+<tr><td>指針 3 NS</td><td>撫斬</td><td>刺擊 40 → 踏步斬 50 → 撫斬 110（倒地）</td><td>近身收尾；撫斬一出手就命中，裂開的畫面晚一點才出現</td></tr>
+<tr><td>NS 段間按 J</td><td>SA 松明</td><td>以自己為中心 2.4 公尺一圈火焰 55</td><td>四面八方都打得到；起手有霸體</td></tr>
+<tr><td>J1 後 SP</td><td>AS1</td><td>近距離的火焰突刺 50（倒地）</td><td>搶對手 30 瞬步</td></tr>
+<tr><td>J2 後 SP</td><td>AS2</td><td>火環套住 40 → 圓頂炸開 60（擊飛）</td><td></td></tr>
+<tr><td>J3 後 SP</td><td>AS3</td><td>40 → 50 → 撫斬 110（倒地）</td><td>傷害最高</td></tr>
+</tbody></table>
+
+<h4>卍解 殘火太刀 <i>ZANKA NO TACHI</i></h4>
+<p>覺醒（<kbd>Shift</kbd>+<kbd>P</kbd>）進入卍解，熱量歸零（爆炎中覺醒也會結束爆炎），之後沒有熱量和爆炎。<b>標記</b>：卍解中 AS1、AS2、AS3 真正打中時分別得到東、西、南的標記（相消、防禦、毀魂技追擊都不算；重複的只算一個），名牌指針名稱後面會亮出已有的標記。三個標記拿到後會一直保留，直到用掉為止（2026-11-22 起不再進入「北」狀態，北只剩下 AS4 天地灰尽）。<b>AS4 天地灰尽</b>（2026-11-22 起）：卍解的 J 多了第四下，J4 打中後按 SP 出 AS4。身上持有的標記越多，AS4 和接上的毀魂技越痛：AS4 是一刀斬擊（2026-11-22 起），傷害依標記數 0 / 1 / 2 / 3 個為 200 / 250 / 300 / 350；出刀瞬間整個畫面沿刀線裂成兩半、錯開約 0.3 秒，裂縫是白邊的黑色虛空，然後合回去；按住 SP 接上的是 AS4 專屬的毀魂技「天地灰尽」，拿走 2 / 3 / 4 / 5 個魂魄。用過 AS4 之後，下一次回到中立就會清空身上的標記，所以要在 AS4 之前先用 AS1～AS3 把標記集滿，三個標記時威力最大。<b>東、西、南的毀魂技各有自己的過場</b>（靈子歸零時的 Soul Break 也播同一段），用的是 SP 開始時的指針：東「旭日刃」刀尖輕點地面，片刻後地面裂成一塊邊緣破碎不規則的菱形黑色虛空，裂開瞬間噴起少量煙塵，對手站在虛空上被吞沒（2026-11-22 起；對戰中 NS 第三段和 AS1 留下的虛空也是這個形狀，2026-11-23 起 NS 第三段的菱形改短改寬：長 4.5 公尺、半寬約 0.7 公尺，和實際打得到的範圍一樣；煙塵改成一裂開就往外猛衝、很快散掉）；西「殘日獄衣」讓對手先出手，武器一碰到火衣就從刀尖化成灰，對手往後跳開；山本以和大葬陣相同的步調緩步走近，全身火衣往後飄、肩上的火焰往後倒平，每走完一步就暴漲一級（最後到 2 倍），三步後瞬移到對手身後，對手被升起的烈焰燒成灰燼；南「火火十萬億死大葬陣」詠唱後把刀插進地面，地裂從刀尖放射出去，數以萬計的骷髏從地底湧出（2026-11-22 起），從四面八方舉手抓住對手，把他從腳踝、膝蓋、腰一路拖進地下；山本背對骷髏海走向鏡頭；接著是對手掙扎的特寫，他撐地、伸手往上抓，被骨手一次次往下拽；俯瞰時骷髏捲成漩渦把對手完全吞沒，只剩一隻手伸出，魂魄碎裂後骷髏一個個沉回地底（南的過場長 5 秒）。這三段比原本的通用過場長 1.2～3.4 秒（南最長，3.4 秒）。<b>西的火衣</b>（2026-11-21 起回到原版）：指針 2 的整段時間身上都燒著橘色火焰，火舌從腳往上包住全身（面對鏡頭的那一側也有），肩上兩片火焰翅膀，腳下是熔化的雙圈；出 AS2 第二段時腳下會燒出一圈火環（2026-11-22 起火衣本身不再瞬間暴漲，只照蓄力等級平滑長大）。2026-11-21 起平常的火衣縮小到原本的 0.6 倍，NS2 第一段蓄力後放大到 1 倍、第二段後 1.4 倍，回到中立就縮回去。移動時火衣會往反方向飄，停下後晃一下再回正。爆炎時身上的火焰也重新畫出來了。</p>
+<table class="moves">
+<thead><tr><th>按鍵</th><th>招式</th><th>效果</th><th>要點</th></tr></thead>
+<tbody>
+<tr><td>J ×4</td><td>卍解的四連斬</td><td>34 → 38 → 42 → 46（第三、四下硬直）</td><td>第一下有明顯的收勢；2026-11-22 起多了第四下，只有它能接 AS4</td></tr>
+<tr><td>指針 1 NS</td><td>東 旭日刃</td><td>旭光突刺（4.6 公尺）80 → 日出斬 70 → 旭日刃（6 公尺低線）120（擊退）</td><td>直線推進</td></tr>
+<tr><td>指針 2 NS</td><td>西 殘日獄衣</td><td>原地蓄力（火衣放大）→ 帶霸體原地再蓄力（火衣更大；2026-11-22 起不再往前走）→ 帶霸體的反擊斬 153（擊退，距離 3.6 公尺）</td><td>2026-11-21 起：前兩段不攻擊，只放大火衣。蓄力後在段間按 J 出的 SA，以及之後的 J 連段和 AS，傷害 ×1.4（第一段後）或 ×1.7（第二段後），攻擊距離 +0.8 或 +1.6 公尺；回到中立就失效，火衣也縮回去。2026-11-23 起強化一直撐到回中立，段間用方向＋SP 臨時切換到東或南的 NS 也照樣強化：東的三段傷害 ×1.4 / ×1.7，第三段裂口和範圍放大 ×1.2 / ×1.4；南的塔（AS3 也算）傷害 ×1.4 / ×1.7，塔高、定身圈和倒塌長度放大 ×1.2 / ×1.4，塔上燒著火（倍率是暫定值）。臨時切到西時也會出現火衣，強化還在就一直穿著到回中立。第二、三段起手有霸體：J 被吸收，AS 照樣打得穿</td></tr>
+<tr><td>指針 3 NS</td><td>南 火火十萬億死大葬陣</td><td>骷髏在前方 1.5 公尺（2026-11-22 起，原本 2.5 公尺）爬成高塔 40（定身）→ 塔再長高 50（再定身）→ 山本壓低身子一刀斬斷塔底，上半截朝對手倒下 100（崩倒；長度等於塔高，2026-11-23 起一層和山本一樣高 1.68 公尺、兩層是 1.75 倍 2.94 公尺（11-22 為 2 / 4 公尺，更早 3 / 6 公尺），塔身也更細，所以從山本算起一層打到約 3.6 公尺、兩層約 4.9 公尺；只有一層時 70）</td><td>2026-11-21 起：塔底半徑 0.9 公尺（2026-11-23 起跟著塔身縮小；11-22 為 1.2，更早 1.6）內的對手被定身，在出招後約 0.3 秒才抓，看準了 Step 躲得掉；連段中的定身也還是定身。塔在招式結束後留 1.5 秒</td></tr>
+<tr><td>NS 段間按 J</td><td>SA</td><td>反手斬 60</td><td>西蓄力後是強化版（84 或 102）；南有塔時改成打碎高塔，骷髏往前方 60° 飛散 6 公尺 55，打中定身</td></tr>
+<tr><td>J1 後 SP</td><td>AS1</td><td>刀尖輕觸 50（倒地）</td><td>搶對手 30 瞬步；得到東的標記</td></tr>
+<tr><td>J2 後 SP</td><td>AS2</td><td>抓住 40 → 火焰爆開 70（擊飛）</td><td>得到西的標記；西蓄力後的連段接 AS2 時也有強化</td></tr>
+<tr><td>J3 後 SP</td><td>AS3</td><td>手抓住 40 → 骷髏塔在對手身邊長起 50 → 塔倒下 100（倒地）</td><td>得到南的標記；2026-11-23 起西蓄力後的強化也算：傷害 ×1.4 / ×1.7、範圍放大、著火</td></tr>
+<tr><td>J4 後 SP</td><td>AS4 天地灰尽</td><td>一刀天地灰尽 200（倒地；2026-11-22 起由四段改為一刀，畫面沿刀線錯開）</td><td>2026-11-22 起。每持有一個標記傷害 +25%；按住 SP 接專屬毀魂技「天地灰尽」，拿走 2～5 個魂魄（依標記數）；不改指針、不給標記；用過後回到中立就清空標記。花 60 瞬步</td></tr>
+</tbody></table>
+<ul>
+<li><b>操作要點：</b>遠處用不知火的火流和火柱壓制，近身用城郭炎上的火焰斬和火環困住對手，被貼身就打 J 換 AS3 或用 NS 段間的松明解圍。火焰都算飛行道具，照相剋判定：被相消時退還瞬步。</li>
+<li><b>對上他的對手：</b>火柱和火環都要等一下才發動，看到起手就橫向 Step；貼身時他的指針 1、2 收招慢。爆炎期間別硬撞（相消也會被燒），拉開距離等熱量掉完，他自己也在扣血。</li>
+</ul>
+</details>
+</section>
+
+<!-- ================================================================ tips -->
+<h2 id="newbie">新手建議 <small>TIPS</small></h2>
+<ol>
+<li><b>先到 PRACTICE 練連段。</b>把 DUMMY 設成 GUARD ALL：假人一能動就出招和你相消，連段如果真的連得上，它就插不進來；中間被它抵銷就代表有空隙。COUNTER 設成 J1 可以看自己打完會不會被確反。</li>
+<li><b>先看對手的前搖。</b>每一串的第一擊都有明顯的收勢，看穿了就用攻擊或 SP 抵銷（見「雙鍵三角」）；打中後的 AS 會改寫 SP 指針，站姿跟著變。</li>
+<li><b>對手紅血就想 Kikon。</b>NS 或 AS 命中後持續按住 SP；手機上出招中在 SP 區按著不放。</li>
+<li><b>看魂魄的紅色。</b>自己的魂火最後幾顆變紅，代表對手一次 Kikon 能拿走的數量；紅了又在閃，就別亂衝。</li>
+<li><b>瞬步留一格（100）。</b>它同時是 SP 量表，NS、AS 都從這裡付錢。被連段時按 <kbd>P</kbd> 開藍色爆氣脫身；自己打中時可以開橙色爆氣把連段接長；拉開距離、血比對手少時開白色爆氣回血；覺醒量表滿了，被打時按 <kbd>Shift</kbd>+<kbd>P</kbd> 覺醒也能打斷對手。</li>
+<li><b>角色入門順序：</b>劍八（武士刀、出手最快）→ 一護（月牙蓄力和分身）→ 檜佐木（鎖鏈與兩種距離）。</li>
+</ol>
+
+<footer>
+<p>SOUL DUEL NEXT（2026-10-29 前叫 SOUL DUEL）：以《BLEACH: Rebirth of Souls》為靈感的非商業同人練習作品。角色名稱依作品原名；所有模型、動作、特效和聲音都由程式產生，未使用原作素材。</p>
+<p><a href="./">← 返回遊戲</a>　<a href="#top" onclick="scrollTo(0,0);return false">↑ 回到頂端</a></p>
+</footer>
+</main>
+<script>
+// Characters: the button opens / closes them all; a link into a closed character opens it first.
+(function () {
+  var ds = document.querySelectorAll('section.char details'), b = document.getElementById('all');
+  function sync() { var open = [].every.call(ds, function (d) { return d.open; }); b.textContent = open ? '角色全部收合' : '角色全部展開'; }
+  b.addEventListener('click', function () { var open = b.textContent === '角色全部展開'; [].forEach.call(ds, function (d) { d.open = open; }); sync(); });
+  [].forEach.call(ds, function (d) { d.addEventListener('toggle', sync); });
+  function reveal() {
+    var t = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    var d = t && (t.querySelector('details') || t.closest('details'));
+    if (d && !d.open) { d.open = true; t.scrollIntoView(); }
+  }
+  window.addEventListener('hashchange', reveal); reveal(); sync();
+})();
+</script>
+</body>
+</html>

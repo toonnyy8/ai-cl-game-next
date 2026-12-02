@@ -1,0 +1,32 @@
+# Kenpachi's CPU CLOG format strings, one per line in file order: ken_ki.rs's test ken_c_tags_have_a_site reads them (M6-R4).
+# Frozen source (tag lisp-freeze 395fd0b6, branch lisp-archive): duel/lisp/cpu-ki-ken.lisp lines 355, 360, 364, 372, 378, 444, 459, 465, 471, 480, 495, 527, 532, 535, 595, 632, 634, 639, 644, 656, 714, 751, 753, 754, 783, 838;
+# duel/lisp/cpu-kh-ken.lisp lines 38, 102. Generated (M6 Task 2) at the lisp-archive root with:
+#   grep -ho '(clog "[^"]*"' duel/lisp/cpu-ki-ken.lisp duel/lisp/cpu-kh-ken.lisp | sed 's/^(clog "//; s/"$//'
+~a khf bait armed
+~a kh stand-off breaker at ~,1f
+~a kk climb
+~a kk bankai-plan
+~a kk meaty armed
+~a kk hoho-end plan at ~d
+~a kk wave ~a at ~,1f
+~a kk wave ~a pressed at ~,1f
+~a kk hoho-end J1 at ~,1f
+~a kk step-dodge at ~,1f
+~a kk dodge at ~,1f
+~a kk step J1 at ~,1f
+~a kk meaty J1 left ~d
+~a kk dodge now at ~,1f
+~a kk step-dodge now at ~,1f
+~a kk read ~a ~a left ~d at ~,1f
+~a kk pf J1 at ~,1f
+~a kk pick NS at ~,1f
+~a kk pick J1 at ~,1f
+~a kk hoho-in at ~,1f
+~a kk step-in at ~,1f
+~a kk awaken
+~a kk string SP after J~d
+~a kk link NS at ~,1f
+~a kk link SA at ~,1f
+~a kk link stop at ~,1f
+~a kk l3 SA
+~a kk wake-hoho at ~,1f

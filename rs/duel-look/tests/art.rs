@@ -417,19 +417,9 @@ fn kit_clips(d: &Data, k: &Kit) -> Vec<String> {
     v
 }
 
-/// core.lisp *CLIPS-5* (line 670), read off the frozen test file itself (its keywords, comments stripped).
+/// core.lisp *CLIPS-5* (line 670): its keywords, read off the frozen test file into tests/fixtures/clips-5.txt (M6-R4).
 fn clips_5() -> std::collections::BTreeSet<String> {
-    let src = include_str!("../../../tests/duel-rules/core.lisp");
-    let start = src.find("(defparameter *clips-5*").expect("core.lisp *CLIPS-5*");
-    let mut out = std::collections::BTreeSet::new();
-    for line in src[start..].lines().skip(1) {
-        let code = line.split(';').next().unwrap();
-        out.extend(code.split_whitespace().filter_map(|w| w.strip_prefix(':')).map(|w| w.trim_end_matches(')').to_string()));
-        if code.contains("))") {
-            break;
-        }
-    }
-    out
+    include_str!("fixtures/clips-5.txt").lines().filter(|l| !l.starts_with('#')).map(String::from).collect()
 }
 
 /// core.lisp lines 185, 186 (MV-CLIP-SPEED), 738 (the clip names are exactly *CLIPS-5*), 740 (KIT-WEAPON), 746 (KIT-BLADE),

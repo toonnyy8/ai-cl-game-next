@@ -1,7 +1,7 @@
 # The Rust + Bevy port (docs/bevy/BEVY_PORT.md). Bevy is pinned for the whole port (=0.20.1).
 [workspace]
 resolver = "3"
-members = ["spikes/m0a", "duel-sim", "duel-data", "duel-look", "duel-app", "duel-tools"]
+members = ["duel-sim", "duel-data", "duel-look", "duel-app", "duel-tools"]
 
 [workspace.dependencies]
 bevy = { version = "=0.20.1", default-features = false }

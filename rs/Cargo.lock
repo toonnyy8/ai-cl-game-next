@@ -3373,17 +3373,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "m0a"
-version = "0.0.0"
-dependencies = [
- "bevy",
- "getrandom",
- "js-sys",
- "wasm-bindgen",
- "web-sys",
-]
-
-[[package]]
 name = "mach2"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

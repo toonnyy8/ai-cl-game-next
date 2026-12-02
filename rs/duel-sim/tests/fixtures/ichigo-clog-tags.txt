@@ -1,0 +1,12 @@
+# Ichigo's CPU CLOG format strings, one per line in file order: ichigo_ki.rs's test ichigo_c_tags_have_a_site reads them (M6-R4).
+# Frozen source (tag lisp-freeze 395fd0b6, branch lisp-archive): duel/lisp/cpu-ki-ichigo.lisp lines 415, 804, 814, 823, 829, 871, 883;
+# duel/lisp/cpu-ki-ichigo-r2b2a1.lisp line 64. Generated (M6 Task 2) at the lisp-archive root with:
+#   grep -ho '(clog "[^"]*"' duel/lisp/cpu-ki-ichigo.lisp duel/lisp/cpu-ki-ichigo-r2b2a1.lisp | sed 's/^(clog "//; s/"$//'
+~a ki-style ~(~a~) ~(~a~) d ~,1f ptr ~d form ~(~a~)
+~a ki-style ~(~a~) as~d
+~a ki-style ~(~a~) ns-stop ~(~a~)
+~a ki-style kessa k-sa-stop ~(~a~) d ~,1f
+~a ki-style kessa k-sa d ~,1f
+~a ki-style break ~a hits ~d
+~a ki-style meaty armed d ~,1f
+~a ki-style gap off d ~,1f
