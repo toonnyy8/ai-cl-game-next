@@ -15,6 +15,9 @@ use std::sync::Arc;
 fn main() {
     let data: &'static Data = Box::leak(Box::new(Data::embedded()));
     let font = render::ui::atlas_bytes(&render::ui::font_5x7(data));
+    if duel_app::view::wanted(&query()) {
+        return duel_app::view::run(data, font); // (`?view`: the art viewer, M6-R10)
+    }
     let params = Params::parse(&query(), data);
     for b in &params.bad {
         say(&format!("duel: unknown page parameter {b} (the default kept)"));

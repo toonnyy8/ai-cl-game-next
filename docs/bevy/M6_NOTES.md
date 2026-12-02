@@ -266,6 +266,84 @@ the native gates, 80-117 during page-log-check and 93-342 during the sweep. Logs
   (f1-plc-row1.log).
 - **Clippy:** 0 / 0 / 0 (f1-clippy.log).
 
+## 5. The art viewer, `?view` (Task 5)
+
+Ruling M6-R10: the frozen art viewer (`dist/duelview`, tests/duel-view.lisp) is a mode of the Rust page, so the motion reviews keep
+their strips after the Lisp leaves `main`. `index.html?view` boots the viewer instead of the game (no match, no HUD, no sound):
+`rs/duel-look/src/view.rs` (the clip index, the strip frames, the clip owners, the camera poses, the posed bodies over the stage into
+`FrameOut`, 0 allocations per frame) and `rs/duel-app/src/view.rs` (the page: the window, a frame per browser frame, the commands;
+`main.rs` branches to it on `?view`). It prints the frozen viewer's clip list (`clip I NAME DUR[ S/A/R s/a/r]`, the strip index) at
+its first frame and each strip's `view: strip ...` line.
+
+### 5.1 The commands
+
+| Command | What |
+|---|---|
+| `1000000+1000*i+k` | the strip of clip i: k 0 four frames (0, S, S+A, end for a DEFSTRIKE clip; 0, 1/3, 2/3, end otherwise), k 1 eight frames from the side, k 2 the eight from 33° off the front; a shared `sh-` clip shows an Ichigo row and a Kenpachi row |
+| `900000+i` | clip i looping live on the actors that own it |
+| `3000+d` (d < 1000) | the turntable at d degrees |
+| `4000` | the stage off / on |
+| `6000+i` / `6100+i` | the camera on actor i: full body / head and chest |
+| `2000+k` | scene k: 0 base forms, 1 awakened, 3 mirror match, 4 on the stage |
+
+Each range is bounded (the Lisp's COND order would send a dropped branch's codes into the next one: 6200 to the close-up, 4100 to the
+turntable); any other code changes nothing and logs `view: command N is not in the Rust viewer (the frozen one on the branch
+lisp-archive has it)`. **Left on `lisp-archive`:** the sounds (5000+i), the faces (6200+, 6210+, 6300+), the grip strips (7000+k), the
+weapons alone (4100+ / 4110+), the cracks (4002 / 4003), actors off (4004), the proportions log (4005), the spin (4001), scenes 5 / 6 /
+7 / 9, the keyboard (1-5, arrows, Space, N / P, G), and the Yamamoto K2 build (its own clip numbering, `duel-view-yama-k2.json`).
+
+### 5.2 The numbering (Review Focus 5)
+
+- The index is the frozen image's clips: body.lisp's `sh-`, ken-art's `ke-`, ichigo-art's `ic-`, 196 names sorted by STRING<. The
+  data holds 400 clips; Hisagi's `hs-` sort before `ic-`, so taking every clip would renumber every strip the scripts and the skill
+  name. Hisagi's and Yamamoto's clips (and the skeletons' `sk-`) are not in `?view`: Hisagi has his strip stills in the game (83940+),
+  the Yamamoto K2 viewer stays on `lisp-archive`.
+- Two fixtures from the frozen viewer itself (their headers give the build and run lines, on `lisp-archive`):
+  `rs/duel-look/tests/fixtures/view-clips.txt` (its 196 clip-log lines) and `view-strips.txt` (STRIP's line for every clip and k 0 / 1
+  / 2: 588 commands, so each number's clip, frames and S/A/R). `rs/duel-look/tests/view.rs` checks the index, the clip lines and all
+  588 strip lines byte for byte (the Lisp's ROUNDs are half to even: `(round 17 2)` is 8), the bounded commands, and 0 allocations over
+  seven commands' frames.
+
+### 5.3 The sheet
+
+`build/view-sheet.png` (not committed): every still of `tests/scripts/duel-view-looks.json` and `duel-view-strips.json`, frozen
+`dist/duelview` (built once on `lisp-archive`) left, `dist/rs-m6-t5?view` right (`RUN_QUERY=?view`, `--fixed-dt 16.666667`, run from a
+scratch directory: shots are written relative to the working directory). For the lead's eyes: no SSIM gate (the viewer has no key).
+
+- The looks script ran unchanged on both pages (the frozen one at 1280x720, the Rust one at 640x360). The strips script's 195
+  commands and shot names ran in order but on a time-compressed copy (`build/view-strips-fast.json`, not committed: the script's 195 evals and
+  shots in their order, the j-th eval at 4 + 0.1 j s and its shot 0.05 s after it, instead of 1.35 s apart), at 640x360 on both pages: at load averages 150-180 the pages rendered
+  roughly a virtual second per one to three minutes of wall time at 1280x720, so the unchanged script (263 virtual seconds) would have
+  taken many hours per page. The Rust page then ran the unchanged strips script too (640x360, 274 virtual seconds, exit 0: all 195 shots, its 195 `view:
+  strip` lines equal to the frozen page's), so `?view` runs it as it is; the frozen page ran only its first six strips unchanged. A strip is
+  a frozen pose, so the wait before its shot changes only the stage's drifting ash; the sheet scales every still to 320x180.
+- **The in-betweens ease as the game draws them.** The frozen viewer's build has no main.lisp, the one place that sets `*key-ease*` 1,
+  so it sampled clips with the engine's default smoothstep; the Rust viewer uses the game's ease-out cubic (rig.json's `key_ease`), what a
+  motion review wants to see. Key frames match; frames between keys (a plain clip's 1/3 and 2/3, the 8-frame strips' anticipation and
+  recovery) differ by that easing. `View::frame` passes `fl.kn.key_ease` to `Anim::eval`; passing 0 there gives the frozen viewer's smoothstep.
+- The strips script's own names run one short past `ic-k-xb` (duel-view.py's clip scan misses DEFCLIP-MIRROR, its own comment), on both
+  pages alike: the numbers, not the file names, pick the clip.
+
+### 5.4 Gates
+
+On this task's tree (logs `build/gates/t5-*.log`; load averages 100-180 for most of the run, 20-60 at its end): tests 544 passed / 0
+failed / 3 ignored (538 + the 5 of `duel-look/tests/view.rs` + `view::tests`); clippy native / wasm32 / features 0 / 0 / 0
+(`t5-clippy2.log`, after a too-many-arguments fix the first run caught); replay-gate 83 (plain, `--snap`, `--wasm`) and 99 (`--live`,
+`--live --snap`, `--wasm --live`); cvc 88 / 193 / 224; draw 139 (135 `--exact`, battle-2001, battle-2025, cine-ic-kessa-getsuga,
+t5-hitboxes within the tolerance), 0 allocations; stills `--twice` from `dist/rs-m6-t5`: 137 stills in 16 scenarios byte-identical twice,
+minimum SSIM 0.9976 (cvc-hk w0-0, as M5); page-smoke 17/18: **row 1 (the wall clock) not passed**, failed in the full run and alone twice
+(load averages 30 and 57: the page had not reached its `startup:` line in 8 s of wall time); M5's release dist
+(`ai-cl-game-next-bevy-t11/dist/rs-m5-release`) fails it the same way alone at the same load, so it is the load, not this change (the
+default page's only new code is `main.rs`'s `?view` test before the App is built). Row 1's logs: `build/gates/smoke-row1-*.log`. page-log-check rows 1-18
+pass. After the fix, `cargo test --release -p duel-look -p duel-app` (with `ORACLE`): 121 passed / 0 failed (`t5-test-after-fix.log`);
+the 544 is the whole workspace on the tree just before that argument-packing change (both are in 51761344).
+
+- **script-sweep not run to completion; not a pass.** It started at a load average of 175 (8 jobs, per-script timeouts up to 5.5 h; Task 2's
+  first script had not finished after 95 minutes at a similar load) and was stopped after about 5 minutes: its output is buffered to the
+  end, so a time-boxed run leaves no partial results. What stands for it: the default page's only new code is the 3-line `?view` test in
+  `main.rs` before the App is built (no `?view`, no viewer code runs), and page-log-check rows 1-18, page-smoke rows 2-18 and stills
+  `--twice` ran on the same dist. The lead's merge-time gate run reruns it.
+
 ## 6. Performance (Task 6, M6-R13: a 6-hour box, 2026-12-02 11:15-17:15)
 
 The box covered the two costs M5 left unexplained:

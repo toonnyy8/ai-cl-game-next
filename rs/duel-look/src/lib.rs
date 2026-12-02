@@ -26,6 +26,7 @@ pub mod rig;
 pub mod rng;
 pub mod scene;
 pub mod touch;
+pub mod view;
 #[cfg(feature = "frame-timing")]
 pub mod timing;
 
