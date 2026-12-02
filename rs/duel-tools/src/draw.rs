@@ -16,7 +16,7 @@
 //! Prints `draw OK <scene> <frames>` (exit 0) or the first mismatch (scene, frame, array, index, both values; exit 1), a line with
 //! the largest error per array, and the heap allocations: the whole frame's (sink and draw included) in the frames after frame 0
 //! that run no command (the combat log off after the commands' frame, as the sim's 0-alloc gate), and `draw_frame`'s alone in every
-//! frame from frame 1 (command frames too). A Lisp error (`Match.halt`) stops the replay with `draw HALT <scene> frame <f>: game-frame: …`
+//! frame from frame 1 (command frames too). A Lisp error (`Match.fatal`) stops the replay with `draw HALT <scene> frame <f>: game-frame: …`
 //! (exit 1: no keyed scene halts); exit 2: bad arguments.
 //! When the key has `<scene>.au`, the scene's sound is replayed too (M3B_NOTES §6: the bank, the Player draining each frame's
 //! `Scene.sounds`, the mixer run by the audio rule) and every keyed `.au` frame is compared, calls and PCM bit for bit; without
@@ -396,7 +396,7 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
         let mut clk = crate::frame_time::Clock::start();
         if !flow::frame(&mut m, &mut s, &mut input, &mut sc, rdt) {
             // (a Lisp error: SHOW-FATAL, the frozen page draws nothing after it; no keyed scene halts)
-            println!("draw HALT {name} frame {f}: game-frame: {}", m.halt.unwrap_or("?"));
+            println!("draw HALT {name} frame {f}: game-frame: {}", m.fatal.unwrap_or("?"));
             return Ok(1);
         }
         clk.lap(0);

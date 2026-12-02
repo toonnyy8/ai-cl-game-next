@@ -225,7 +225,7 @@ fn rollout_reads_the_held_keys() {
     let mut f = 0;
     while s.mc_stats[1] == 0 && f < 8000 {
         f += 1;
-        assert!(flow::frame(&mut m, &mut s, &mut kb, &mut NoLook, flow::raw_dt(f)), "stopped: {:?}", m.halt);
+        assert!(flow::frame(&mut m, &mut s, &mut kb, &mut NoLook, flow::raw_dt(f)), "stopped: {:?}", m.fatal);
         flow::frame_end(&mut m, &mut s);
     }
     println!("first rollout by frame {f} (match tick {}): {} rollouts, {} P1 reads inside them, {} with W on the vpad", m.match_tick, s.mc_stats[1], kb.reads, kb.held_seen);

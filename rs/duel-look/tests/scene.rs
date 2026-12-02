@@ -105,7 +105,7 @@ fn rollout_leaves_scene_and_cosrng() {
             sb.mc_jobs[0].snap = Some(snap);
             duel_sim::cpu::mcts::mc_full_rollout(&mut sc.0, &mut sb, &mut InRollout(&mut NoInput), e, o, 60, dif, true);
             assert!(sc.0.looks.v.is_empty(), "frame {f}: the rollout's match queued {:?}", sc.0.looks.v.first());
-            duel_sim::cpu::mcts::rollout_end(&mut sb, sc, &mut b.halt);
+            duel_sim::cpu::mcts::rollout_end(&mut sb, sc, &mut b.fatal);
             assert_eq!((b.looks.clone(), digest(&kb)), (looks, before), "frame {f}: the extra rollout touched the looks");
             extra += 1;
         }
@@ -152,7 +152,7 @@ fn frame_rate_120_and_30() {
         let mut p = Probe { scene: Scene::new(data(), key_inputs()), at: AT, got: vec![], cine: false };
         let (mut m, mut s) = start("cvc-ki-s1", &mut p);
         while p.got.len() < AT.len() {
-            assert!(flow::frame(&mut m, &mut s, &mut NoInput, &mut p, dt), "{:?}", m.halt);
+            assert!(flow::frame(&mut m, &mut s, &mut NoInput, &mut p, dt), "{:?}", m.fatal);
             if !m.turbo {
                 duel_sim::cine::cine_draw(&mut m, &mut duel_sim::look::NoLook);
             }

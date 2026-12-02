@@ -240,7 +240,7 @@ fn bankai_restore_cine_and_not() {
     while m.cine.is_some() {
         duel_sim::cine::cine_step(&mut m, &mut duel_sim::look::NoLook);
     }
-    assert!([a, b].iter().all(|&e| m.fighter.get(e).unwrap().state == State::Idle) && m.halt.is_none());
+    assert!([a, b].iter().all(|&e| m.fighter.get(e).unwrap().state == State::Idle) && m.fatal.is_none());
 
     let (mut m, a, _) = pair_in(data(), Form::Nozarashi);
     let g = m.gauges.get_mut(a).unwrap();
@@ -443,7 +443,7 @@ fn apply_hit_armored_and_blocked_as_ecl() {
     m.fighter.get_mut(b).unwrap().cls = None; // (classless: two NS segments would cancel)
     m.log.clear();
     duel_sim::combat::hit_system(&mut m);
-    assert_eq!(m.halt, None);
+    assert_eq!(m.fatal, None);
     assert_eq!(tail(&m), ["P1 KE-Z-N1A -> P2 ARMORED 65", "P2 KE-Z-N2A -> P1 HIT 85", "P2 dealt 43: crumple stun 40"]);
     assert_eq!((m.gauges.get(b).unwrap().reishi.int(), m.fighter.get(b).unwrap().armor_left, m.time.hitstop), (Some(1267), 0, 10));
 
@@ -452,7 +452,7 @@ fn apply_hit_armored_and_blocked_as_ecl() {
     (f.state, f.guard_t) = (State::Guard, 99);
     m.log.clear();
     duel_sim::combat::hit_system(&mut m);
-    assert_eq!(m.halt, None);
+    assert_eq!(m.fatal, None);
     assert_eq!(tail(&m), ["P1 KE-Z-J1 -> P2 BLOCKED 35"]);
     let (fb, gb) = (m.fighter.get(b).unwrap(), m.gauges.get(b).unwrap());
     assert_eq!((fb.state, fb.stun, gb.gg, m.time.hitstop), (State::GuardHit, 10, 92.0, 3));
@@ -572,7 +572,7 @@ fn kikon_during_per_step_when_ruled() {
         m.cmds.push_back(cmd);
         let mut in_cine = 0;
         while inp.0.len() < 900 {
-            assert!(flow::frame(&mut m, &mut s, &mut inp, &mut NoLook, rdt), "{:?}", m.halt);
+            assert!(flow::frame(&mut m, &mut s, &mut inp, &mut NoLook, rdt), "{:?}", m.fatal);
             if !m.turbo {
                 cine::cine_draw(&mut m, &mut NoLook);
             }

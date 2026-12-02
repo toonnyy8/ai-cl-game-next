@@ -4,8 +4,8 @@
 //! step and 0-10 idle frames after it, and a stick held for the whole event. Its state (the event's frames left `m_left`, the stick
 //! `m_stick`; the button in the brain's PRESS slots, as AI-PRESS sets them) lives in the brain, so a snapshot keeps it.
 //!
-//! The tables are tuning.json's `*MASHER-BUTTONS*` / `*MASHER-STICKS*` / `*MASHER-HOLD*` / `*MASHER-GAP*`, read where used (a map lookup
-//! and a short walk: nothing allocates in a step).
+//! The tables are tuning.json's `*MASHER-BUTTONS*` / `*MASHER-STICKS*` / `*MASHER-HOLD*` / `*MASHER-GAP*`, typed once at load into
+//! `Knobs` (`masher_buttons`, `masher_sticks`, `masher_hold`, `masher_gap`; M6 Task 7): a step walks two short slices.
 use super::perceive::{ai_press, ai_press_write};
 use super::Search;
 use crate::cl::floor_f32;
@@ -14,9 +14,9 @@ use crate::ecs::Entity;
 use crate::look::LookEvent;
 use crate::screens::Msg;
 use crate::flow::PilotInput;
+use crate::knobs::{Knobs, Window};
 use crate::state::Match;
-use duel_data::tuning::Value;
-use duel_data::Data;
+use duel_data::tuning::{Knob, Value};
 
 const NEUTRAL: Sym = Sym(":NEUTRAL");
 const MASH: Sym = Sym(":MASH");
@@ -48,18 +48,14 @@ pub struct Pick {
     pub stick: Sym,
 }
 
-fn tab<'a>(d: &'a Data, key: &str) -> &'a [Value] {
-    d.tuning.get(key).and_then(|v| v.as_array()).unwrap_or_else(|| panic!("tuning: {key}"))
-}
-
-fn f(v: &Value) -> f32 {
-    v.as_f64().expect("masher: a float") as f32 // (serde's f64 then `as f32`, as Knob for f32)
+fn f(v: &Value) -> Option<f32> {
+    v.as_f64().map(|x| x as f32) // (serde's f64 then `as f32`, as Knob for f32)
 }
 
 /// A table name as its keyword, the text the A line prints (`brain-m-stick`, `brain-press`). ponytail: a fixed list of the tables'
-/// names; a new name in the data fails here, never silently.
-fn kw(name: &str) -> Sym {
-    Sym(match name {
+/// names; a new name in the data fails the knob load (its `Err` names the table), never silently.
+fn kw(name: &str) -> Option<Sym> {
+    Some(Sym(match name {
         "j" => ":J",
         "sp" => ":SP",
         "step" => ":STEP",
@@ -72,29 +68,56 @@ fn kw(name: &str) -> Sym {
         "left" => ":LEFT",
         "right" => ":RIGHT",
         "neutral" => ":NEUTRAL",
-        _ => unreachable!("masher: no keyword for {name}"),
-    })
+        _ => return None,
+    }))
+}
+
+/// A row's optional keyword (NIL: none).
+fn opt_kw(v: &Value) -> Option<Option<Sym>> {
+    match v.as_str() {
+        Some(n) => kw(n).map(Some),
+        None => Some(None),
+    }
+}
+
+/// The `*masher-buttons*` knob: its rows (name chance vpad-action modded).
+#[derive(Clone, Debug, Default)]
+pub struct Buttons(pub Vec<ButtonRow>);
+
+impl Knob for Buttons {
+    const KIND: &'static str = "a list of (name chance action modded) rows";
+    fn from_value(v: &Value) -> Option<Buttons> {
+        let row = |r: &Value| match r.as_array()?.as_slice() {
+            [n, c, a, m] => Some(ButtonRow { name: opt_kw(n)?, chance: f(c)?, action: opt_kw(a)?, modded: *m == Value::Bool(true) }),
+            _ => None,
+        };
+        v.as_array()?.iter().map(row).collect::<Option<Vec<_>>>().map(Buttons)
+    }
+}
+
+/// The `*masher-sticks*` knob: its rows (name chance strafe toward).
+#[derive(Clone, Debug, Default)]
+pub struct Sticks(pub Vec<StickRow>);
+
+impl Knob for Sticks {
+    const KIND: &'static str = "a list of (name chance strafe toward) rows";
+    fn from_value(v: &Value) -> Option<Sticks> {
+        let row = |r: &Value| match r.as_array()?.as_slice() {
+            [n, c, s, t] => Some(StickRow { name: kw(n.as_str()?)?, chance: f(c)?, strafe: f(s)?, toward: f(t)? }),
+            _ => None,
+        };
+        v.as_array()?.iter().map(row).collect::<Option<Vec<_>>>().map(Sticks)
+    }
 }
 
 /// `*masher-buttons*`' rows.
-pub fn buttons(d: &Data) -> impl Iterator<Item = ButtonRow> + '_ {
-    tab(d, "*MASHER-BUTTONS*").iter().map(|r| ButtonRow {
-        name: r[0].as_str().map(kw),
-        chance: f(&r[1]),
-        action: r[2].as_str().map(kw),
-        modded: r[3] == Value::Bool(true),
-    })
+pub fn buttons(k: &Knobs) -> impl Iterator<Item = ButtonRow> + '_ {
+    k.masher_buttons.0.iter().copied()
 }
 
 /// `*masher-sticks*`' rows.
-pub fn sticks(d: &Data) -> impl Iterator<Item = StickRow> + '_ {
-    tab(d, "*MASHER-STICKS*").iter().map(|r| StickRow { name: kw(r[0].as_str().expect("a stick's name")), chance: f(&r[1]), strafe: f(&r[2]), toward: f(&r[3]) })
-}
-
-/// `*masher-hold*` / `*masher-gap*`: (lo hi).
-fn span(d: &Data, key: &str) -> (i64, i64) {
-    let t = tab(d, key);
-    (t[0].as_i64().expect("an integer"), t[1].as_i64().expect("an integer"))
+pub fn sticks(k: &Knobs) -> impl Iterator<Item = StickRow> + '_ {
+    k.masher_sticks.0.iter().copied()
 }
 
 /// port: MASHER-WEIGHTED — the row U in [0,1) falls in by cumulative chance (single-float), the last one past rounding.
@@ -113,30 +136,30 @@ fn weighted<T>(u: f32, rows: impl Iterator<Item = T>, chance: impl Fn(&T) -> f32
 
 /// port: MASHER-PICK — one press event's decision from three uniforms: None unless READY. U2 gives the hold and the gap together
 /// (k = floor(U2 nh ng), the product left to right in single-float, as `(* u2 nh ng)`).
-pub fn pick(d: &Data, u1: f32, u2: f32, u3: f32, ready: bool) -> Option<Pick> {
+pub fn pick(kn: &Knobs, u1: f32, u2: f32, u3: f32, ready: bool) -> Option<Pick> {
     if !ready {
         return None;
     }
-    let ((h0, h1), (g0, g1)) = (span(d, "*MASHER-HOLD*"), span(d, "*MASHER-GAP*"));
+    let (Window(h0, h1), Window(g0, g1)) = (kn.masher_hold, kn.masher_gap);
     let (nh, ng) = (1 + h1 - h0, 1 + g1 - g0);
     let k = (nh * ng - 1).min(floor_f32(u2 * nh as f32 * ng as f32));
     Some(Pick {
-        button: weighted(u1, buttons(d), |r| r.chance).name,
+        button: weighted(u1, buttons(kn), |r| r.chance).name,
         frames: h0 + k.rem_euclid(nh),
         gap: g0 + k.div_euclid(nh),
-        stick: weighted(u3, sticks(d), |r| r.chance).name,
+        stick: weighted(u3, sticks(kn), |r| r.chance).name,
     })
 }
 
 /// port: MASHER-NEXT — one step of the event clock, LEFT = the steps left in the event: (None, LEFT-1) inside one, else a new event:
 /// (its pick, frames + gap), the event lasting frames + 1 + gap steps. DRAW is called three times per event (U1, U2, U3 in that order)
 /// and never otherwise.
-pub fn next(d: &Data, left: i64, mut draw: impl FnMut() -> f32) -> (Option<Pick>, i64) {
+pub fn next(k: &Knobs, left: i64, mut draw: impl FnMut() -> f32) -> (Option<Pick>, i64) {
     if left > 0 {
         return (None, left - 1);
     }
     let (u1, u2, u3) = (draw(), draw(), draw());
-    let p = pick(d, u1, u2, u3, true).expect("ready");
+    let p = pick(k, u1, u2, u3, true).expect("ready");
     (Some(p), p.frames + p.gap)
 }
 
@@ -147,17 +170,17 @@ pub fn step(m: &mut Match, input: &mut dyn PilotInput, e: Entity) {
     let side = m.fighter.get(e).expect("a fighter").side as usize;
     m.pilot.get_mut(e).expect("a pilot").vpad.begin_step();
     input.read(m, side);
-    let d = m.data;
+    let k: &Knobs = &m.knobs; // (a field borrow beside `m.fighter` / `m.rng`: no Arc clone)
     let b = m.fighter.get_mut(e).and_then(|f| f.brain.as_mut()).expect("a brain");
     if b.off {
         (b.press_left, b.m_stick) = (0, NEUTRAL);
     } else {
         let rng = &mut m.rng;
-        let (p, left) = next(d, b.m_left, || rng.rnd01());
+        let (p, left) = next(k, b.m_left, || rng.rnd01());
         b.m_left = left;
         match p {
             Some(p) => {
-                let row = buttons(d).find(|r| r.name == p.button).expect("the pick's row"); // (assoc (first p) *masher-buttons*)
+                let row = buttons(k).find(|r| r.name == p.button).expect("the pick's row"); // (assoc (first p) *masher-buttons*)
                 b.m_stick = p.stick;
                 match row.action {
                     Some(a) => ai_press(b, a, p.frames, row.modded, MASH),
@@ -170,7 +193,7 @@ pub fn step(m: &mut Match, input: &mut dyn PilotInput, e: Entity) {
     }
     let vp = &mut m.pilot.get_mut(e).expect("a pilot").vpad;
     ai_press_write(b, vp);
-    let st = sticks(d).find(|r| r.name == b.m_stick);
+    let st = sticks(k).find(|r| r.name == b.m_stick);
     vp.stick(st.map_or(0.0, |r| r.strafe), st.map_or(0.0, |r| r.toward));
 }
 

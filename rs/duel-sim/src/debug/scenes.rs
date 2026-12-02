@@ -9,35 +9,14 @@ use crate::ecs::Entity;
 use crate::state::Match;
 
 /// debug.lisp `*probe*`: the running mash probe's start tick (debug 2320), a global outside the snapshot (sim-state.lisp's roots do not
-/// list it). One cell shared by every clone of the match, as `practice::Shared` (ruling M5-R3): a CPU rollout's PROBE-UPDATE that runs
+/// list it). One cell shared by every clone of the match (`state::Outside`, as `practice::Shared`: ruling M5-R3): a CPU rollout's PROBE-UPDATE that runs
 /// past the probe's 60 steps ends the live probe, as in the Lisp (reachable: 2320, then 2105 turns P2's brain on). A clone is the same
 /// run; a second, independent run starts from `Match::new`.
-#[derive(Clone, Debug)]
-pub struct Probe(std::sync::Arc<std::sync::atomic::AtomicI64>);
+pub type Probe = crate::state::Outside<Option<i64>>;
 
-impl Probe {
-    const NIL: i64 = i64::MIN;
-    pub fn new() -> Probe {
-        Probe(std::sync::Arc::new(std::sync::atomic::AtomicI64::new(Probe::NIL)))
-    }
-    pub fn get(&self) -> Option<i64> {
-        let t = self.0.load(std::sync::atomic::Ordering::Relaxed);
-        (t != Probe::NIL).then_some(t)
-    }
-    pub fn set(&self, t: Option<i64>) {
-        self.0.store(t.unwrap_or(Probe::NIL), std::sync::atomic::Ordering::Relaxed);
-    }
-}
-
-impl Default for Probe {
-    fn default() -> Probe {
-        Probe::new()
-    }
-}
-
-/// A Lisp error in a debug handler (M5-R4 a): the page's fatal overlay names it and the game stops (`Match.halt`).
-pub(crate) fn halt(m: &mut Match, why: &'static str) {
-    m.halt.get_or_insert(why);
+/// A Lisp error in a debug handler (M5-R4 a): the page's fatal overlay names it and the game stops (`Match.fatal`).
+pub(crate) fn fatal(m: &mut Match, why: &'static str) {
+    m.fatal.get_or_insert(why);
 }
 
 /// `*p1*` / `*p2*` with a fighter each, or the halt the Lisp's `(fighter nil)` is (no fighters spawned yet).
@@ -45,7 +24,7 @@ pub(crate) fn sides(m: &mut Match, why: &'static str) -> Option<(Entity, Entity)
     if m.fighter.get(m.p1).is_some() && m.fighter.get(m.p2).is_some() {
         Some((m.p1, m.p2))
     } else {
-        halt(m, why);
+        fatal(m, why);
         None
     }
 }
@@ -127,7 +106,7 @@ pub fn force_special(m: &mut Match, s: &mut Search, k: i64) {
         11 => {
             // ((dolist (e (list *p1* *p2*)) (setf (gauges-awaken (gauges e)) …)): (fighter nil)'s error without P1)
             if m.fighter.get(m.p1).is_none() {
-                return halt(m, "debug 2311 without P1");
+                return fatal(m, "debug 2311 without P1");
             }
             let max = m.knobs.awaken_max;
             for e in [m.p1, m.p2] {
@@ -265,7 +244,7 @@ pub fn p1_pointer(m: &mut Match, _s: &mut Search, c: i64) {
     let p1 = m.p1;
     match m.fighter.get_mut(p1) {
         Some(f) => f.ptr = c - 2509,
-        None => halt(m, "debug 2510-2512 without P1"),
+        None => fatal(m, "debug 2510-2512 without P1"),
     }
 }
 
@@ -331,7 +310,7 @@ pub fn cpu_control_scene(m: &mut Match, _s: &mut Search, c: i64) {
             let p2 = m.p2;
             match m.fighter.get_mut(p2).and_then(|f| f.brain.as_mut()) {
                 Some(b) => (b.difficulty, b.delay) = (crate::components::Difficulty::Hard, 8),
-                None => halt(m, "debug 2833: P2 has no brain"),
+                None => fatal(m, "debug 2833: P2 has no brain"),
             }
         }
     }
@@ -398,7 +377,7 @@ mod tests {
             for c in unclaimed.into_iter().chain([2108]) {
                 m.log_on = false;
                 debug_command(&mut m, &mut s, c);
-                assert_eq!((hash(&m), m.log.len(), m.halt, m.log_on), (h0.clone(), 0, None, true), "{c}");
+                assert_eq!((hash(&m), m.log.len(), m.fatal, m.log_on), (h0.clone(), 0, None, true), "{c}");
             }
         }
         let (mut m, mut s) = title();
@@ -428,7 +407,7 @@ mod tests {
         for c in [2300, 2301, 2302, 2303, 2304, 2312, 2399] {
             debug_command(&mut m, &mut s, c);
         }
-        assert_eq!((hash(&m), m.halt), (h0, None));
+        assert_eq!((hash(&m), m.fatal), (h0, None));
     }
 
     /// PROBE-MASH (2320) and PROBE-UPDATE: P2's switched-off brain holds Quick down on even steps after the start, up on odd ones; past
@@ -540,7 +519,7 @@ mod tests {
         }
         let b = m.fighter.get(m.p2).unwrap().brain.as_ref().unwrap();
         assert_eq!((m.gauges.get(m.p2).unwrap().awaken, b.difficulty, b.delay), (m.knobs.awaken_max, crate::components::Difficulty::Hard, 8));
-        assert_eq!(m.halt, None);
+        assert_eq!(m.fatal, None);
     }
 
     /// The knob commands (2600+k `*red-threshold*`, 22000+k / 23000+k the guard gauge's regen) hold for the run, and START-MATCH names each
@@ -573,7 +552,7 @@ mod tests {
         assert_eq!((chars(&m), m.match_seed, m.gate.len(), m.turbo), ([Some(Kenpachi), Some(Kenpachi)], 1, 2, true));
         let (mut m, mut s) = title();
         debug_command(&mut m, &mut s, 2129);
-        assert_eq!(m.halt, Some("start-cvc: unknown kit (a retired pairing)"));
+        assert_eq!(m.fatal, Some("start-cvc: unknown kit (a retired pairing)"));
         let (mut m, mut s) = title();
         debug_command(&mut m, &mut s, 31102);
         debug_command(&mut m, &mut s, 2143); // (100 + 7: Hisagi's HY HK HR HI HS HL HB HH)
@@ -593,12 +572,12 @@ mod tests {
             }
         }
         let mut started = vec![[Hisagi, y]];
-        while m.halt.is_none() {
+        while m.fatal.is_none() {
             m.flow = Flow::Results; // (the match ended)
             let tick = m.match_tick;
             let mut rows = Rows(0);
             let ran = crate::flow::frame_headless(&mut m, &mut s, &mut crate::flow::NoInput, &mut rows);
-            if m.halt.is_some() {
+            if m.fatal.is_some() {
                 assert!(!ran && m.match_tick == tick, "no step after the halt");
                 assert_eq!((rows.0, m.looks.calls().count()), (3, 0), "the halting frame's gate rows applied");
             } else {
@@ -610,7 +589,7 @@ mod tests {
         assert!(!crate::flow::frame_headless(&mut m, &mut s, &mut crate::flow::NoInput, &mut crate::look::NoLook), "a halted game runs no frame");
         let (mut m, mut s) = title();
         debug_command(&mut m, &mut s, 2199); // (pairing 64 of 36)
-        assert_eq!((m.log.last().map(String::as_str), m.gate.len(), m.halt), (Some("duel gate: no pairing for 74 (36 pairings)"), 0, None));
+        assert_eq!((m.log.last().map(String::as_str), m.gate.len(), m.fatal), (Some("duel gate: no pairing for 74 (36 pairings)"), 0, None));
     }
 
     /// START-GATE 2113 (M5 Task 10: the §1b int only the unstable duel-gate script sends): P 3, every pairing but the retired's (the
@@ -621,7 +600,7 @@ mod tests {
         debug_command(&mut m, &mut s, 31102); // (2 seeds)
         debug_command(&mut m, &mut s, 2113);
         let y = crate::components::Character::Yamamoto;
-        assert_eq!((chars(&m), m.match_seed, m.gate.len(), m.turbo, m.halt), ([Some(y), Some(y)], 1, 19, true, None));
+        assert_eq!((chars(&m), m.match_seed, m.gate.len(), m.turbo, m.fatal), ([Some(y), Some(y)], 1, 19, true, None));
         let lines: Vec<String> =
             m.looks.calls().filter_map(|e| if let crate::look::LookEvent::Log(l) = e { Some(l.to_string()) } else { None }).collect();
         assert!(lines.iter().any(|l| l == "duel match seed 1 CPU-CPU YAMAMOTO vs YAMAMOTO NORMAL"), "{lines:?}");

@@ -67,7 +67,7 @@ impl Rig {
         self.f += 1;
         self.k.now_ms = self.f as f64 * (50.0 / 3.0);
         let rdt = flow::raw_dt(self.f);
-        assert!(flow::frame(&mut self.m, &mut self.s, &mut self.k, &mut self.sc, rdt), "stopped: {:?}", self.m.halt);
+        assert!(flow::frame(&mut self.m, &mut self.s, &mut self.k, &mut self.sc, rdt), "stopped: {:?}", self.m.fatal);
         draw_frame(&mut self.sc, &mut self.m, rdt, &mut self.out);
         flow::frame_end(&mut self.m, &mut self.s);
         self.k.end_frame();

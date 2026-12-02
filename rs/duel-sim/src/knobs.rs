@@ -674,6 +674,11 @@ knobs! {
     ya_as4_konpaku: Ints,
     ya_tower_stand: i64, // yama.lisp (the Bankai's tower, Task 3)
     ya_tower_ahead: f32, // yama.lisp
+    // masher.lisp's tables (M6 Task 7: read once here, no longer per step from tuning.json)
+    masher_buttons: crate::cpu::masher::Buttons,
+    masher_sticks: crate::cpu::masher::Sticks,
+    masher_hold: Window,
+    masher_gap: Window,
 }
 
 /// An integer knob that may be the keyword :DASH instead (`*core-kikon-confirm-touch*`): None = :DASH.

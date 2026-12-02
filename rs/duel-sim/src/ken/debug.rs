@@ -69,7 +69,7 @@ pub fn ken_core_debug(m: &mut Match, s: &mut Search, c: i64) {
         _ => {
             let p1 = m.p1;
             if m.gauges.get(p1).is_none() {
-                return crate::debug::scenes::halt(m, "debug 84000-84099 without P1");
+                return crate::debug::scenes::fatal(m, "debug 84000-84099 without P1");
             }
             let amax = m.knobs.awaken_max;
             let g = m.gauges.get_mut(p1).unwrap();

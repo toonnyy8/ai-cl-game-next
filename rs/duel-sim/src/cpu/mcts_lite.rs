@@ -26,19 +26,14 @@ pub type Rec = [i64; 10];
 /// snapshot root). The first call's KIT decides the record's class code for good: a move first seen in its own form keeps that class
 /// when a later call passes another kit (the opponent's snapped move from before his form change: KIT-CLASS of the new kit is NIL).
 /// A Lisp quirk kept (DIVERGENCES §1). One cell per move id (`data.moves`' index: one id per EQ move object: a derived form shares its parent's move object, and its id, where extract.lisp's parent walk finds it EQ),
-/// preallocated, shared by every clone of the match as the global is (`practice::Shared`'s rule); an independent run starts from
+/// preallocated, shared by every clone of the match as the global is (`state::Outside`); an independent run starts from
 /// `Match::new`, as the key's traces each start a fresh image.
-#[derive(Clone, Debug)]
-pub struct McRecs(std::sync::Arc<std::sync::Mutex<Vec<Option<Rec>>>>);
+pub type McRecs = crate::state::Outside<Vec<Option<Rec>>>;
 
 impl McRecs {
-    pub fn new(moves: usize) -> McRecs {
-        McRecs(std::sync::Arc::new(std::sync::Mutex::new(vec![None; moves])))
-    }
     /// port: MC-MOVE-REC — MV's (id ID) cached record, built in KIT on its first call.
     pub fn rec(&self, k: &Knobs, kit: &Kit, id: crate::components::MoveId, mv: &Move) -> Rec {
-        let mut v = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        *v[id.0 as usize].get_or_insert_with(|| mc_move_rec(k, kit, mv))
+        self.with(|v| *v[id.0 as usize].get_or_insert_with(|| mc_move_rec(k, kit, mv)))
     }
 }
 
@@ -568,7 +563,7 @@ mod tests {
         let j2 = kit_move(d, base, "ya-j2").expect("YA-J2");
         let id = MoveId(d.moves.iter().position(|x| std::ptr::eq(x, j2)).expect("a move of the data") as u16);
         assert_eq!(mc_move_rec(&k, bankai, j2)[R_CLS], 0, "built in the Bankai kit: KIT-CLASS NIL");
-        let recs = McRecs::new(d.moves.len());
+        let recs = McRecs::new(vec![None; d.moves.len()]);
         let r = recs.rec(&k, base, id, j2);
         assert_eq!(r, mc_move_rec(&k, base, j2));
         assert_ne!(r[R_CLS], 0);

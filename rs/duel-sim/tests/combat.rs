@@ -82,7 +82,7 @@ fn deal_damage_queues_the_soul_break() {
     let ga = m.gauges.get(a).unwrap();
     assert_eq!((ga.konpaku, ga.reishi.int().unwrap(), m.gauges.get(b).unwrap().kikons), (0, ga.reishi_max, 1));
     assert_eq!(m.log.last().map(|l| l.split_once("] ").unwrap().1), Some("P2 KIKON on P1: -2 konpaku, 0 left (BASE)"));
-    assert_eq!(m.halt, None);
+    assert_eq!(m.fatal, None);
 }
 
 /// SP-ATK-HIT!: a J's damaging window gives `*sp-gain-j*` through PAY-GAUGES and logs `SP hit gain`; an NS gives nothing.
@@ -169,7 +169,7 @@ fn hit_system_lands_a_j1() {
     let fs0 = 100.0;
     m.log.clear();
     duel_sim::combat::hit_system(&mut m);
-    assert_eq!(m.halt, None);
+    assert_eq!(m.fatal, None);
     let k = &m.knobs;
     let kit = duel_sim::kit::find_kit(d, "kenpachi", "base");
     let atk = duel_sim::kit::kit_atk_mods(k, kit, 0, duel_sim::rules::hit_px(k, 1.0, 0.0, 1.0, 1.0), None);
@@ -231,7 +231,7 @@ fn destroyed_hazard_still_hits() {
     assert_eq!(look.slot(), h.slot()); // (the freed slot, a new generation)
     let before = *m.hazard.get(look).unwrap();
     apply(&mut m);
-    assert_eq!(m.halt, None);
+    assert_eq!(m.fatal, None);
     assert_eq!(m.log, alive.log);
     for e in [a, b] {
         assert_eq!((m.fighter.get(e), m.gauges.get(e)), (alive.fighter.get(e), alive.gauges.get(e)));
