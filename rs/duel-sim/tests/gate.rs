@@ -58,3 +58,31 @@ fn gate_rows_match_the_frozen_gate() {
     }
     assert_eq!(got.len(), want.len());
 }
+
+/// M5 final review I2: debug 2114-2117 (`*gate-log*` t) — HASH-LOG's `pace t=N | FORM mM rR gG[!] kK wW | …` LOG-MSG line every 60
+/// battle ticks (gate.lisp 76-81), against the frozen Lisp's. The key: `tests/fixtures/gate-pace-2116.txt`, the `pace t=` lines of the
+/// native frozen image (`ecl --norc --load tools/simgate/run.lisp -- build/simgate/duel.fas 31101 2116`, musl's libm preloaded: one
+/// seed of pairing 2, KENPACHI vs KENPACHI, both CPUs thinking, 294 lines).
+#[test]
+fn pace_lines_match_the_frozen_gate_log() {
+    let want: Vec<&str> = include_str!("fixtures/gate-pace-2116.txt").lines().collect();
+    let mut m = Match::new(data());
+    let mut s = Search::new();
+    flow::go_title(&mut m);
+    for c in [31101, 2116] {
+        duel_sim::debug::debug_command(&mut m, &mut s, c);
+    }
+    let mut rows = Rows::default();
+    let mut got = Vec::new();
+    for _ in 0..2_000_000 {
+        assert!(flow::frame_headless(&mut m, &mut s, &mut flow::NoInput, &mut rows), "a halt: {:?}", m.halt);
+        got.extend(m.log.drain(..).filter(|l| l.starts_with("pace ")));
+        if m.gate.is_empty() && !m.gate_busy && m.gate_results.is_empty() && m.flow != Flow::Battle {
+            break;
+        }
+    }
+    for (i, (g, w)) in got.iter().zip(&want).enumerate() {
+        assert_eq!(g, w, "line {i}");
+    }
+    assert_eq!(got.len(), want.len());
+}

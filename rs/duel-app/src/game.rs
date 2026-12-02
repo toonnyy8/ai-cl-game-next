@@ -68,8 +68,8 @@ pub struct Game {
     /// The Lisp error that halted the game (`Match.halt`, M5-R4 a): the page's fatal overlay names it (`fatal_text`) and no frame
     /// runs after it, as RUN-FRAME's HANDLER-CASE and SHOW-FATAL.
     pub stopped: Option<&'static str>,
-    /// Keep the combat log as the commands set it (`m.log` filled, as the frozen page prints it), and HASH-LOG's lines: the page's
-    /// `?log` (a diagnostic: the lines allocate).
+    /// Keep the combat log as the commands set it (CLOG's lines in `m.log`, as the frozen page prints them), and HASH-LOG's lines: the
+    /// page's `?log` (a diagnostic: the lines allocate). The other LOG-MSG lines in `m.log` print either way (`Match.clog_mute`).
     pub log: bool,
     /// The mouse as the menus' pointer reads it (window px, its motion and a left click since the last frame: `MenuInput`'s).
     pub pointer: MenuInput,
@@ -216,13 +216,15 @@ impl Game {
         self.sc.hud.mn.input = MenuInput { key, pad: duel_look::hud::menu::pad_pressed(&self.kb.deck), ..self.pointer };
         self.pointer.moved = false;
         self.pointer.click = false;
+        // (without `?log` CLOG writes nothing, but every LOG-MSG line a sim writer puts in `m.log` stays for the page's driver to print, as
+        // the frozen page prints every LOG-MSG line: main.rs drains it after each frame)
+        self.m.clog_mute = !self.log;
         let ran = flow::frame(&mut self.m, &mut self.s, &mut self.kb, &mut self.sc, rdt);
         if !ran {
             // port: engine/lisp/app.lisp %FRAME's HANDLER-CASE: SHOW-FATAL, the main loop stops (no END-FRAME, no draw)
             self.stopped = self.m.halt;
             if !self.log {
                 self.m.log_on = false;
-                self.m.log.clear();
             }
             return false; // (the page's driver prints the frame's lines, then shows the fatal overlay: main.rs)
         }
@@ -238,7 +240,6 @@ impl Game {
         self.kb.deck.end_frame();
         if !self.log {
             self.m.log_on = false; // (a command turns the combat log on; its lines allocate: the page keeps it off unless asked)
-            self.m.log.clear(); // (and drops the command frame's lines: never read here, and a CPU snapshot would clone them each step)
         }
         true
     }
@@ -388,6 +389,32 @@ mod tests {
         g.queue_cmd(2005);
         assert!(g.frame(&mut out, ms(17)));
         assert!(g.m.cmds.is_empty() && g.pending.is_empty() && g.m.flow != duel_sim::components::Flow::Title, "2005 applied at the next frame");
+    }
+
+    /// M5 final review I1: the page without `?log` prints every LOG-MSG line a sim writer puts in `m.log` (main.rs drains it after each
+    /// frame), as the frozen page prints every LOG-MSG line (engine/lisp/package.lisp LOG-MSG: muted only in a rollout); only CLOG's
+    /// combat lines and HASH-LOG's 600-tick hash stay behind `?log`. 2650 writes `*red-threshold*` 0.5 (START-MATCH's DEBUG-KNOBS-LINE
+    /// names it), 2005 starts a match and turns the combat log on (DEBUG-COMMAND), 2107 is a hash line on demand.
+    #[test]
+    fn log_msg_lines_reach_the_page_without_the_log_flag() {
+        let mut g = Game::new(data(), inputs());
+        assert!(!g.log, "the default page");
+        let mut out = FrameOut::default();
+        let mut lines = Vec::new();
+        g.queue_cmd(2650);
+        g.queue_cmd(2005);
+        for f in 0..240 {
+            if f == 200 {
+                g.queue_cmd(2107);
+            }
+            assert!(g.frame(&mut out, if f == 0 { 0.0 } else { 1.0 / 60.0 }), "{:?}", g.stopped);
+            lines.append(&mut g.m.log); // (main.rs's drain)
+        }
+        let knobs: Vec<_> = lines.iter().filter(|l| l.starts_with("duel match knobs:")).collect();
+        assert_eq!(knobs.len(), 1, "{lines:?}");
+        assert!(knobs[0].starts_with("duel match knobs: *RED-THRESHOLD* 0.5 (written "), "{}", knobs[0]);
+        assert_eq!(lines.iter().filter(|l| l.starts_with("duel hash t=")).count(), 1, "2107's line alone: {lines:?}");
+        assert!(!lines.iter().any(|l| l.starts_with('[')), "no combat line without ?log: {lines:?}");
     }
 
     /// Review I3: a stall is one frame whose dt RUN-FRAME clamps to 0.1 s, and RUN-FIXED-STEPS runs at most 6 steps of it (engine/lisp/

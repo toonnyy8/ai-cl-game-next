@@ -49,7 +49,7 @@ fn masher_lisp_tables() {
     assert_eq!(st, [(0.0, 1.0), (0.0, -1.0), (-1.0, 0.0), (1.0, 0.0), (0.0, 0.0)]);
 }
 
-/// Lines 18-34: the pick's shares over an even grid match the rates (button by U1, stick by U3); every (hold, gap) pair equally often
+/// Lines 17-32: the pick's shares over an even grid match the rates (button by U1, stick by U3); every (hold, gap) pair equally often
 /// over an even grid of U2 (uniform, independent), inside 2-12 / 0-10.
 #[test]
 fn masher_lisp_pick_distribution() {
@@ -62,7 +62,7 @@ fn masher_lisp_pick_distribution() {
         *bs.entry(p.button.map(|s| s.0)).or_default() += 1;
         *ss.entry(p.stick.0).or_default() += 1;
     }
-    // 22, 24
+    // 24, 26
     assert!(masher::buttons(d).all(|r| ((*bs.get(&r.name.map(|s| s.0)).unwrap_or(&0) as f32 / n as f32) - r.chance).abs() < 2e-3), "{bs:?}");
     assert!(masher::sticks(d).all(|r| ((*ss.get(&r.name.0).unwrap_or(&0) as f32 / n as f32) - r.chance).abs() < 2e-3), "{ss:?}");
     let (mut h, n) = (HashMap::<(i64, i64), i32>::new(), 121 * 50);
@@ -70,12 +70,12 @@ fn masher_lisp_pick_distribution() {
         let p = masher::pick(d, 0.5, (i as f32 + 0.5) / n as f32, 0.5, true).unwrap();
         *h.entry((p.frames, p.gap)).or_default() += 1;
     }
-    assert_eq!(h.len(), 121); // 28
-    assert!(h.values().all(|&v| v == 50), "{h:?}"); // 29
-    assert!(h.keys().all(|&(f, g)| (2..=12).contains(&f) && (0..=10).contains(&g))); // 30
+    assert_eq!(h.len(), 121); // 30
+    assert!(h.values().all(|&v| v == 50), "{h:?}"); // 31
+    assert!(h.keys().all(|&(f, g)| (2..=12).contains(&f) && (0..=10).contains(&g))); // 32
 }
 
-/// Lines 32-36: the ends of [0,1); 0.5 is past J's 0.50 (SP); no decision between events.
+/// Lines 33-38: the ends of [0,1); 0.5 is past J's 0.50 (SP); no decision between events.
 #[test]
 fn masher_lisp_pick_ends() {
     let d = data();

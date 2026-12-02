@@ -1,10 +1,11 @@
-//! port: components.lisp CLOG — the combat log line `[tick] …` (prefix `"[~6d] "`) while `*combat-log*` is on.
+//! port: components.lisp CLOG — the combat log line `[tick] …` (prefix `"[~6d] "`) while `*combat-log*` is on (and the page has not
+//! muted it: `Match.clog_mute`).
 //! Call through `clog!(m, "…", args)`, which, as the Lisp macro, evaluates nothing when the log is off.
 use crate::state::Match;
 use std::fmt::{self, Write};
 
 pub fn clog(m: &mut Match, args: fmt::Arguments) {
-    if m.log_on {
+    if m.log_on && !m.clog_mute {
         let mut s = format!("[{:6}] ", m.match_tick);
         s.write_fmt(args).unwrap();
         m.log.push(s);

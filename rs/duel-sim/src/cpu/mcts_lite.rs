@@ -25,7 +25,7 @@ pub type Rec = [i64; 10];
 /// mcts-lite.lisp `*mc-recs*`: MOVE -> its record, an EQ table filled on a move's first MC-MOVE-REC and never cleared (a defvar, not a
 /// snapshot root). The first call's KIT decides the record's class code for good: a move first seen in its own form keeps that class
 /// when a later call passes another kit (the opponent's snapped move from before his form change: KIT-CLASS of the new kit is NIL).
-/// A Lisp quirk kept (DIVERGENCES §1). One cell per move id (`data.moves`' index: one per Lisp move object, a derived form's own),
+/// A Lisp quirk kept (DIVERGENCES §1). One cell per move id (`data.moves`' index: one id per EQ move object: a derived form shares its parent's move object, and its id, where extract.lisp's parent walk finds it EQ),
 /// preallocated, shared by every clone of the match as the global is (`practice::Shared`'s rule); an independent run starts from
 /// `Match::new`, as the key's traces each start a fresh image.
 #[derive(Clone, Debug)]

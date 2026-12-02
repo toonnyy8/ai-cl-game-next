@@ -5,9 +5,25 @@ use crate::cl::max_f32;
 use crate::components::{Cls, State};
 use crate::knobs::Knobs;
 use crate::math::{f_abs, f_sqrt, fwd_x, fwd_z};
-use crate::practice::Dummy;
 
 // ---------------------------------------------------------------- the PRACTICE dummy (practice.rs `step`)
+
+/// The DUMMY option (`*dummies*`' keys, in the data's order: `dummy_label` reads its labels by this index).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dummy {
+    Stand,
+    GuardAll,
+    GuardHit,
+    Cpu,
+}
+
+impl Dummy {
+    pub const ALL: [Dummy; 4] = [Dummy::Stand, Dummy::GuardAll, Dummy::GuardHit, Dummy::Cpu];
+    /// `*dummies*`' key (the data's spelling).
+    pub fn key(self) -> &'static str {
+        ["stand", "guard-all", "guard-hit", "cpu"][self as usize]
+    }
+}
 
 // port: control.lisp DUMMY-GUARD-LEFT
 pub fn dummy_guard_left(k: &Knobs, dummy: Dummy, state: State, left: i64) -> i64 {

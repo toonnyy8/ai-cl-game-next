@@ -523,19 +523,21 @@ fn practice_step_allocates_nothing() {
     duel_sim::practice::reset(&mut m);
     let pass = |m: &mut Match, s: &mut Search| {
         assert!(!m.practice.get().aw_done && !m.gauges.get(m.p1).unwrap().awakened, "DRIVE 50 waits");
-        let (r0, a0, mut waiting) = (s.mc_stats[1], alloc::count(), 0u64);
+        let (r0, a0, mut waiting, mut wr) = (s.mc_stats[1], alloc::count(), 0u64, 0i64);
         for _ in 0..3000 {
+            let (w0, r) = (!m.practice.get().aw_done, s.mc_stats[1]);
             flow::sim_step(m, s, &mut NoInput, &mut NoLook);
             waiting += !m.practice.get().aw_done as u64;
+            wr += if w0 { s.mc_stats[1] - r } else { 0 }; // (rollouts in a step that began with the level waiting)
         }
         assert_eq!(m.halt, None);
-        (alloc::count() - a0, waiting, s.mc_stats[1] - r0)
+        (alloc::count() - a0, waiting, s.mc_stats[1] - r0, wr)
     };
     let w = pass(&mut m, &mut s);
     duel_sim::practice::aw_apply(&mut m);
     let c = pass(&mut m, &mut s);
-    eprintln!("  waiting DRIVE level (allocations, steps waiting, rollouts): warm-up {w:?}, counted {c:?}");
-    assert!(c.1 > 0 && c.2 > 0, "the level waited while the CPUs searched");
+    eprintln!("  waiting DRIVE level (allocations, steps waiting, rollouts, rollouts while waiting): warm-up {w:?}, counted {c:?}");
+    assert!(c.1 > 0 && c.3 > 0, "the level waited while the CPUs searched");
     assert_eq!(c.0, 0);
 }
 

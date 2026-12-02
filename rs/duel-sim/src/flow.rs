@@ -157,7 +157,10 @@ pub fn frame(m: &mut Match, s: &mut Search, input: &mut dyn FrameInput, look: &m
     flow_update(m, s, &*input, look, rdt);
     crate::gate::gate_update(m, s);
     if m.halt.is_some() {
-        return false; // (GATE-UPDATE's error, before ADVANCE-SIM: no step runs; main.lisp GAME-FRAME)
+        // (GATE-UPDATE's error, before ADVANCE-SIM: no step runs; main.lisp GAME-FRAME. As the other halts, the immediate calls already
+        // queued apply: what the Lisp did at once before the error)
+        look.frame(m);
+        return false;
     }
     if sim_running_p(m) {
         advance_sim(m, s, rdt, input, look);
@@ -256,11 +259,13 @@ pub fn sim_step(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput, look:
     }
     crate::cpu::fq::fq_match_end_apply(m, s); // (FQ-MATCH-END's Search half: GO-RESULTS ran in this step)
     look.step(m); // FEEDBACK-SYSTEM's place
-    // port: HASH-LOG — CUP-ACC-STEP while `*pacing-log*` (the gate's counters, gate.rs); the 600-tick hash is a log-msg (the page's)
+    // port: HASH-LOG — CUP-ACC-STEP while `*pacing-log*` (the gate's counters, gate.rs); the 600-tick hash is a log-msg (the page's);
+    // the pace line while `*gate-log*`
     if m.pacing_log {
         crate::gate::cup_acc_step(m);
     }
     input.step_end(m, s);
+    crate::gate::pace_line(m);
     crate::cpu::mcts::mc_full_step(m, s, input);
 }
 

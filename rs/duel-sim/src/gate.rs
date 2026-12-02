@@ -114,6 +114,22 @@ fn pacing_reset(m: &Match) {
     });
 }
 
+/// port: gate.lisp HASH-LOG's pace line — while `*gate-log*` (debug 2114-2117), every 60 battle ticks a LOG-MSG `pace t=N` with, per
+/// side, `| FORM mM rR gG[!] kK wW` (the meter, the guard gauge and the awakening gauge rounded as CL's ROUND).
+pub fn pace_line(m: &mut Match) {
+    if !(m.gate_log && m.flow == crate::components::Flow::Battle && m.match_tick > 0 && m.match_tick % 60 == 0) {
+        return;
+    }
+    use crate::cl::round_f32 as r;
+    let mut l = format!("pace t={}", m.match_tick);
+    for e in [m.p1, m.p2] {
+        let (f, g) = (m.fighter.get(e).expect("pace: FIGHTER"), m.gauges.get(e).expect("pace: GAUGES"));
+        let bang = if g.guardless { "!" } else { "" };
+        write!(l, " | {} m{} r{} g{}{bang} k{} w{}", f.form, r(g.meter), g.reishi, r(g.gg), g.konpaku, r(g.awaken)).unwrap();
+    }
+    m.log.push(l); // log-msg
+}
+
 /// port: gate.lisp CUP-ACC-STEP — per battle step outside cinematics, every Kenpachi side's cup bookkeeping (HASH-LOG, `*pacing-log*`).
 pub fn cup_acc_step(m: &Match) {
     use crate::components::Form;
@@ -282,6 +298,7 @@ pub fn start_cvc(m: &mut Match, s: &mut Search, seed: i64, pair: Option<[Charact
 
 /// port: START-PAIR-GATE: seeds gate-seed0 + 1 .. + gate-seeds of roster C1 against roster C2, back to back.
 pub fn start_pair_gate(m: &mut Match, s: &mut Search, c1: i64, c2: i64) {
+    m.gate_log = false; // (the Lisp's SETF runs before any slot is read)
     let roster = &m.data.kits.roster;
     let ch = |i: i64| roster.get(i as usize).and_then(|s| Character::from_name(s));
     let (Some(a), Some(b)) = (ch(c1), ch(c2)) else {
@@ -292,7 +309,7 @@ pub fn start_pair_gate(m: &mut Match, s: &mut Search, c1: i64, c2: i64) {
         }
         return;
     };
-    (m.turbo, m.skip_cines, m.log_on, m.gate_busy) = (true, false, false, false);
+    (m.turbo, m.skip_cines, m.log_on, m.gate_busy) = (true, false, false, false); // (and `*gate-log*` nil: above)
     m.gate_results.clear();
     m.gate = (m.gate_seed0 + 1..=m.gate_seed0 + m.gate_seeds).map(|s| (s, [a, b])).collect();
     gate_update(m, s);
