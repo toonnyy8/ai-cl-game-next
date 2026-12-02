@@ -40,7 +40,7 @@ fn key_meshes(names: &BTreeMap<u32, (String, u32)>) -> BTreeMap<u32, (String, Ve
     let mut out: BTreeMap<u32, (String, Vec<f32>)> = BTreeMap::new();
     let mut files: Vec<_> = std::fs::read_dir(draw_dir()).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|x| x == "bin")).collect();
     files.sort();
-    assert_eq!(files.len(), 131, "131 scenes (M3A_NOTES §1: 44; the 3 page-dt ones since Task 9 fix round 2, §9; M3B_NOTES §1: the 17 shell scenes; M4a Task 1: Hisagi's 34; M4b Task 1: Yamamoto's 35; M4b Task 10: hint-on)");
+    assert_eq!(files.len(), 139, "139 scenes (M3A_NOTES §1: 44; the 3 page-dt ones since Task 9 fix round 2, §9; M3B_NOTES §1: the 17 shell scenes; M4a Task 1: Hisagi's 34; M4b Task 1: Yamamoto's 35; M4b Task 10: hint-on; M5 Task 1: practice-hud, -phone, -pause, -pause-phone; M5 Task 10: Task 5's t5-hitboxes, -softflame, -cards, -nodraw)");
     for p in files {
         let scene = p.file_stem().unwrap().to_string_lossy().to_string();
         let log = std::fs::read_to_string(p.with_extension("log")).unwrap_or_else(|e| panic!("{scene}.log: {e}"));

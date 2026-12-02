@@ -169,10 +169,9 @@ fn flecks(c: &mut Em, n: usize, x: f32, y: f32, z: f32, h: f32, rad: f32, hy: [f
 }
 
 /// port: vfx.lisp VFX-AURA — the body aura KIND at the feet (x y z) of a fighter HEIGHT tall, presence K; DT the frame's effect
-/// seconds. KIND is a VFX-AURA keyword's name (lower case) or a kit's :aura function name. Returns an unknown kind's text (a data
-/// guard: the Lisp would error), if any.
+/// seconds. KIND is a VFX-AURA keyword's name (lower case): draw/fighter.rs calls a kit's :aura function itself (`aura`).
 #[allow(clippy::too_many_arguments, clippy::approx_constant)]
-pub fn vfx_aura(c: &mut Ctx, x: f32, y: f32, z: f32, height: f32, kind: &str, dt: f32, k: f32) -> Option<&'static str> {
+pub fn vfx_aura(c: &mut Ctx, x: f32, y: f32, z: f32, height: f32, kind: &str, dt: f32, k: f32) {
     let h = height;
     let ka = aura_ka(c, x, y, z, h, k);
     let glass = c.fx.knobs.glass;
@@ -277,13 +276,13 @@ pub fn vfx_aura(c: &mut Ctx, x: f32, y: f32, z: f32, height: f32, kind: &str, dt
             c.light(x, y + 0.6, z, 1.0, 0.4, 0.1, 4.5, 0.8 * kc, 8);
         }
         "garb" => garb_aura(c, x, y, z, h, k, dt, None, None),
-        // (VFX-AURA's catch-all funcalls a kind only when it is fbound: the keyword :heat (the Bankai's) never is: nothing drawn)
-        "heat" => {}
-        // (a kit's aura function: draw/fighter.rs's dispatch calls it with the fighters it reads, never this one)
-        "ICHIGO-AURA-BASE" | "ICHIGO-AURA-KESSA" => return Some("a kit aura function outside DRAW-AURA"),
-        _ => return Some("an unknown aura kind"),
+        // (a kit's aura function: draw/fighter.rs's `aura` calls it with the fighters it reads; LookTable::new binds every upper-case
+        // :aura, so none reaches this match)
+        "ICHIGO-AURA-BASE" | "ICHIGO-AURA-KESSA" => unreachable!("kit aura {kind}: draw/fighter.rs calls it (bound at LookTable::new)"),
+        // (VFX-AURA's catch-all funcalls a kind only when it is fbound, and no keyword is: :heat (the Bankai's) or any other unknown
+        // keyword draws nothing)
+        _ => {}
     }
-    None
 }
 
 /// VFX-AURA's presence KA: K clamped, faded within ~4 m of the eye and by `*aura-cap*` (what it passes a kit's aura function).

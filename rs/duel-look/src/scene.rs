@@ -212,8 +212,6 @@ pub struct Scene<'d> {
     pub words: Vec<crate::canvas::Word<'d>>,
     /// The battle HUD (lhud-*.lisp) and its model (webhud.lisp).
     pub hud: crate::hud::Hud<'d>,
-    /// `look_unported`: the first look path this port does not have yet (the page stops the fight and shows it).
-    pub unported: Option<&'static str>,
     /// A debug command's replayed cinematic looks (`LookEvent::CineConsing`), drawn at the start of the frame's draw.
     pub cine_cons: Option<(duel_sim::cine::CineName, Entity, Entity, [i64; 6])>,
     /// ELAPSED-TIME (platform.c `f[10]`: seconds since the platform started, an f32), the driver's each frame: the title's orbit.
@@ -230,6 +228,8 @@ pub struct Scene<'d> {
     /// What a debug command's look half drew before this frame's draw (render.lisp: RUN-FRAME runs the commands after BEGIN-FRAME, so
     /// their draws are this frame's own): `draw_frame` takes it right after BEGIN-FRAME (`FrameOut::adopt`).
     pub pre_out: Option<Box<crate::draw::FrameOut>>,
+    /// debug.lisp's look switches (debug 2103 / 2104 / 2509 / 2518: `draw::debug`).
+    pub dbg: crate::draw::debug::Dbg,
 }
 
 impl<'d> Scene<'d> {
@@ -253,7 +253,6 @@ impl<'d> Scene<'d> {
             glyphs: crate::canvas::Glyphs::new(data),
             words: Vec::with_capacity(crate::canvas::WORDS_MAX),
             hud: crate::hud::Hud::new(data),
-            unported: None,
             cine_cons: None,
             elapsed: 0.0,
             page: crate::touch::PageValues::default(),
@@ -261,6 +260,7 @@ impl<'d> Scene<'d> {
             probe: crate::draw::probe::FrameProbe::default(),
             lines: Vec::new(),
             pre_out: None,
+            dbg: crate::draw::debug::Dbg::default(),
         }
     }
 
@@ -439,6 +439,7 @@ impl<'d> Scene<'d> {
             LookEvent::PortraitConsing { p, q, behind_yaw } => crate::draw::probe::portrait_consing(self, p, q, behind_yaw),
             LookEvent::Weapon { e, weapon } => self.set_weapon(e, weapon),
             LookEvent::KitProbe { who, code } => crate::kits::probe(self, m, who, code),
+            LookEvent::DebugLook { code } => crate::draw::debug::apply(self, m, code),
             LookEvent::CineConsing { name, a, v, frames } => self.cine_cons = Some((name, a, v, frames)), // (drawn by DRAW-FRAME)
             LookEvent::Emit(_) => {}                                     // (the second pass)
         }

@@ -153,7 +153,17 @@
   "2025": "as 2005, seed 25: ICHIGO vs YAMAMOTO",
   "2016": "as 2005, seed 16: YAMAMOTO vs HISAGI",
   "2003": "as 2005, seed 3: HISAGI vs YAMAMOTO",
-  "2011": "as 2005, seed 11: YAMAMOTO vs YAMAMOTO"
+  "2011": "as 2005, seed 11: YAMAMOTO vs YAMAMOTO",
+  "2103": "debug.lisp: *hitboxes* toggled (DRAW-HITBOXES: each fighter's circle, hit and hurt volumes, the reach line, the hazards' rings)",
+  "2104": "debug.lisp: *intents* toggled (DEBUG-HUD: each CPU's intent over its head)",
+  "2120": "debug.lisp 2120+k: *no-draw* switch k toggled (2120 the HUD, 2121 the fighters, 2122 the stage, 2123 the hazards and CINE-DRAW: draw.lisp 330-335, main.lisp 147)",
+  "2121": "as 2120 (k = 1)",
+  "2122": "as 2120 (k = 2)",
+  "2123": "as 2120 (k = 3)",
+  "2509": "debug.lisp: *lhud-shapes* cycles NIL -> T -> :BACK -> NIL (the paint shapes' test card, DUEL_LISP_HUD §10; :BACK draws it on the back layer)",
+  "2518": "debug.lisp: *lhud-still* toggled (the Lisp HUD's still mode: the legibility card)",
+  "88001": "debug.lisp 88000+k: *soft-flame* = k (the soft flame's candidate, STYLE_STORM_DESIGN §15)",
+  "88014": "debug.lisp 88010+n: *flame-alpha* = n / 10 (the flames' opacity, §15.6)"
  },
  "scenes": [
   {
@@ -5515,7 +5525,393 @@
     ]
    ],
    "frames": "0-500/2"
-  }
+  },
+ {
+  "name": "practice-phone",
+  "group": "touch",
+  "about": "M5 Task 1: 390x844 DPR 1, coarse (0=1): 2506 (LHUD-SCENE's PRACTICE: human Ichigo one-handed against Kenpachi, his brain off, cinematics skipped): the handheld PRACTICE screen, the clock's ∞ tab",
+  "viewport": [
+   390,
+   844,
+   1
+  ],
+  "page": {
+   "0": 1
+  },
+  "cmds": [
+   2506
+  ],
+  "frames": "0-240/20"
+ },
+ {
+  "name": "practice-pause",
+  "group": "shell",
+  "about": "M5 Task 1: 2800 (PRACTICE, Kenpachi against the dummy Kenpachi at GUARD ALL), Esc at 60 opens the pause; ArrowDown walks its rows (flow.lisp PAUSE-KEYS, two-handed: RESUME, RESET POSITION, the ten option rows, CHARACTER SELECT, TITLE, CAMERA), ArrowRight steps each option row once (DUMMY, COUNTER, HP REFILL, GAUGES, FLASH STEP, P1 AWAKEN, the four HP / KONPAKU rows, CAMERA); keyed after each press",
+  "viewport": [
+   1280,
+   720,
+   1
+  ],
+  "cmds": [
+   2800
+  ],
+  "press": [
+   [
+    60,
+    "Escape"
+   ],
+   [
+    120,
+    "ArrowDown"
+   ],
+   [
+    150,
+    "ArrowDown"
+   ],
+   [
+    165,
+    "ArrowRight"
+   ],
+   [
+    180,
+    "ArrowDown"
+   ],
+   [
+    195,
+    "ArrowRight"
+   ],
+   [
+    210,
+    "ArrowDown"
+   ],
+   [
+    225,
+    "ArrowRight"
+   ],
+   [
+    240,
+    "ArrowDown"
+   ],
+   [
+    255,
+    "ArrowRight"
+   ],
+   [
+    270,
+    "ArrowDown"
+   ],
+   [
+    285,
+    "ArrowRight"
+   ],
+   [
+    300,
+    "ArrowDown"
+   ],
+   [
+    315,
+    "ArrowRight"
+   ],
+   [
+    330,
+    "ArrowDown"
+   ],
+   [
+    345,
+    "ArrowRight"
+   ],
+   [
+    360,
+    "ArrowDown"
+   ],
+   [
+    375,
+    "ArrowRight"
+   ],
+   [
+    390,
+    "ArrowDown"
+   ],
+   [
+    405,
+    "ArrowRight"
+   ],
+   [
+    420,
+    "ArrowDown"
+   ],
+   [
+    435,
+    "ArrowRight"
+   ],
+   [
+    450,
+    "ArrowDown"
+   ],
+   [
+    480,
+    "ArrowDown"
+   ],
+   [
+    510,
+    "ArrowDown"
+   ],
+   [
+    525,
+    "ArrowRight"
+   ]
+  ],
+  "frames": "0,58,70,132,162,177,192,207,222,237,252,267,282,297,312,327,342,357,372,387,402,417,432,447,462,492,522,537"
+ },
+ {
+  "name": "practice-hud",
+  "group": "battle",
+  "about": "M5 Task 1: 2800 then 2810 at 1 (PRACTICE, Kenpachi against the dummy Kenpachi at STAND), J at 30 / 50 / 70 / 90 / 110: the clock's ∞ (no timer) and the combo counter from the first hit (webhud.lisp: PRACTICE shows it from one hit)",
+  "viewport": [
+   1280,
+   720,
+   1
+  ],
+  "cmds": [
+   2800,
+   [
+    1,
+    2810
+   ]
+  ],
+  "press": [
+   [
+    30,
+    "KeyJ"
+   ],
+   [
+    50,
+    "KeyJ"
+   ],
+   [
+    70,
+    "KeyJ"
+   ],
+   [
+    90,
+    "KeyJ"
+   ],
+   [
+    110,
+    "KeyJ"
+   ]
+  ],
+  "frames": "0-200/10"
+ },
+ {
+  "name": "practice-pause-phone",
+  "group": "touch",
+  "about": "M5 Task 1 fix round 1: 390x844 DPR 1, coarse (0=1): 2506 (the handheld PRACTICE scene, one-handed in portrait), Esc at 60 opens the pause; ArrowDown walks its 14 rows (flow.lisp PAUSE-KEYS, one-handed: RESUME, RESET POSITION, the ten option rows, CHARACTER SELECT, TITLE; no CAMERA row), ArrowRight steps each option row once; keyed after each press",
+  "viewport": [
+   390,
+   844,
+   1
+  ],
+  "page": {
+   "0": 1
+  },
+  "cmds": [
+   2506
+  ],
+  "press": [
+   [
+    60,
+    "Escape"
+   ],
+   [
+    120,
+    "ArrowDown"
+   ],
+   [
+    150,
+    "ArrowDown"
+   ],
+   [
+    165,
+    "ArrowRight"
+   ],
+   [
+    180,
+    "ArrowDown"
+   ],
+   [
+    195,
+    "ArrowRight"
+   ],
+   [
+    210,
+    "ArrowDown"
+   ],
+   [
+    225,
+    "ArrowRight"
+   ],
+   [
+    240,
+    "ArrowDown"
+   ],
+   [
+    255,
+    "ArrowRight"
+   ],
+   [
+    270,
+    "ArrowDown"
+   ],
+   [
+    285,
+    "ArrowRight"
+   ],
+   [
+    300,
+    "ArrowDown"
+   ],
+   [
+    315,
+    "ArrowRight"
+   ],
+   [
+    330,
+    "ArrowDown"
+   ],
+   [
+    345,
+    "ArrowRight"
+   ],
+   [
+    360,
+    "ArrowDown"
+   ],
+   [
+    375,
+    "ArrowRight"
+   ],
+   [
+    390,
+    "ArrowDown"
+   ],
+   [
+    405,
+    "ArrowRight"
+   ],
+   [
+    420,
+    "ArrowDown"
+   ],
+   [
+    435,
+    "ArrowRight"
+   ],
+   [
+    450,
+    "ArrowDown"
+   ],
+   [
+    480,
+    "ArrowDown"
+   ]
+  ],
+  "frames": "0,58,70,132,162,177,192,207,222,237,252,267,282,297,312,327,342,357,372,387,402,417,432,447,462,492"
+ },
+ {
+  "name": "t5-hitboxes",
+  "group": "t5",
+  "about": "M5 Task 10 (Task 5's look-side commands, keyed): 2004 (seeded CPU vs CPU, seed 4), 2103 at 10 (DRAW-HITBOXES: the circles, volumes, reach lines and hazards' rings) and 2104 at 10 (DEBUG-HUD's intents over each CPU)",
+  "viewport": [
+   640,
+   360,
+   1
+  ],
+  "cmds": [
+   2004,
+   [
+    10,
+    2103
+   ],
+   [
+    10,
+    2104
+   ]
+  ],
+  "frames": "0-400/20"
+ },
+ {
+  "name": "t5-softflame",
+  "group": "t5",
+  "about": "M5 Task 10 (Task 5's): 88001 (the soft flame's candidate 1) and 88014 (the flames' opacity 0.4) before 84000 (Kenpachi's core scene, sealed)",
+  "viewport": [
+   640,
+   360,
+   1
+  ],
+  "cmds": [
+   88001,
+   88014,
+   84000
+  ],
+  "frames": "0-200/20"
+ },
+ {
+  "name": "t5-cards",
+  "group": "t5",
+  "about": "M5 Task 10 (Task 5's): 2500 (an idle fight), 2509 at 10 (the paint shapes' test card), 2518 at 40 (the Lisp HUD's still card), 2509 at 60 (the shapes card's third state, :BACK)",
+  "viewport": [
+   640,
+   360,
+   1
+  ],
+  "cmds": [
+   2500,
+   [
+    10,
+    2509
+   ],
+   [
+    40,
+    2518
+   ],
+   [
+    60,
+    2509
+   ]
+  ],
+  "frames": "0-90/10"
+ },
+ {
+  "name": "t5-nodraw",
+  "group": "t5",
+  "about": "M5 Task 10 (Task 5's): 2500 (an idle fight), 2121 and 2120 at 10, 2123 and 2122 at 30 (*no-draw*'s four parts off: the fighters and the HUD, then the hazards / CINE-DRAW and the stage; 2507 is not sent)",
+  "viewport": [
+   640,
+   360,
+   1
+  ],
+  "cmds": [
+   2500,
+   [
+    10,
+    2121
+   ],
+   [
+    10,
+    2120
+   ],
+   [
+    30,
+    2123
+   ],
+   [
+    30,
+    2122
+   ]
+  ],
+  "frames": "0-60/10"
+ }
  ],
  "devices": {
   "keys": "[F, DOM code, down|up]: a key event in frame F (gen.py KEYMAP: the code -> its SDL3 scancode; INDEX key_map)",

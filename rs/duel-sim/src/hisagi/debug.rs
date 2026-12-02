@@ -3,7 +3,7 @@
 //! probe lines only), 83100+k / 83200+k / 83300+k / 83400+k (the Shikai's / the ranged mode's damage dealt / taken x), the switch
 //! routes 83550-83559 and 83590-83799 (DUEL_SUBLIMATION §17.7), the steal scene 83815 / 83816 and 83900's probe lines; any other
 //! command its log line. The CPU's range scenes 83800-83810 are cpu/hisagi_range.rs's (cpu-hisagi-range.lisp); PRACTICE's 83811-83814
-//! (M5) stop `unported!`. hisagi-stills.lisp's narrower ranges inside this one go to their own modules first, each claiming exactly
+//! HS-J1-CANCEL-SCENE (M5 Task 2). hisagi-stills.lisp's narrower ranges inside this one go to their own modules first, each claiming exactly
 //! its registry ranges: the strips, the art probes and the model sheets to `stills`, the cinematics' stills
 //! 83965-83978 / 83995-83998 to `cine_stills`.
 use super::hooks;
@@ -13,9 +13,8 @@ use crate::cpu::Search;
 use crate::debug::{brain_off, ensure_battle, force_cmd, full_gauges, place};
 use crate::state::Match;
 
-/// The command's scene (the engine's narrower ranges and the other lanes' commands `unported!`).
+/// The command's scene.
 pub fn hisagi_debug(m: &mut Match, s: &mut Search, c: i64) {
-    let unp = |m: &mut Match| crate::unported!(m, Box::leak(format!("debug {c}").into_boxed_str()));
     match c {
         // hisagi-stills.lisp's narrower ranges, exactly as its DEFINE-DEBUG-RANGEs claim them (no arm order matters)
         83901..=83904 | 83910..=83964 | 83500..=83549 | 83560..=83579 | 83580..=83589 | 83980..=83985 | 83986..=83994 => super::stills::stills_debug(m, s, c),
@@ -26,7 +25,7 @@ pub fn hisagi_debug(m: &mut Match, s: &mut Search, c: i64) {
         83400..=83499 => set_kit_x(m, Form::Bankai, None, Some(0.5 + (c - 83400) as f32 / 100.0)),
         83550..=83559 | 83590..=83799 => switch_route(m, s, c),
         83800..=83810 => crate::cpu::hisagi_range::range_scene(m, s, c - 83800), // (HISAGI-RANGE-SCENE, cpu/hisagi_range.rs)
-        83811..=83814 => unp(m), // (HS-J1-CANCEL-SCENE: PRACTICE, M5)
+        83811..=83814 => j1_cancel_scene(m, s, c - 83811),
         83815 => {
             test(m, s, 0);
             steal_scene_fs(m, "tsumuji");
@@ -57,7 +56,7 @@ fn switch_route(m: &mut Match, s: &mut Search, c: i64) {
 }
 
 /// port: core-sim.lisp STEAL-SCENE-FS! — the steal scene's gauges: P1 flash-step 100, P2's full; the `duel steal` line.
-fn steal_scene_fs(m: &mut Match, tag: &str) {
+pub(crate) fn steal_scene_fs(m: &mut Match, tag: &str) {
     let (p1, p2, max) = (m.p1, m.p2, m.knobs.fs_max);
     m.gauges.get_mut(p1).expect("gauges").fs = 100.0;
     m.gauges.get_mut(p2).expect("gauges").fs = max;
@@ -65,11 +64,30 @@ fn steal_scene_fs(m: &mut Match, tag: &str) {
 }
 
 /// port: core-sim.lisp STEAL-FS-LINE — a `duel steal` line, both sides' flash-step now (log-msg).
-fn steal_fs_line(m: &mut Match, tag: &str) {
+pub(crate) fn steal_fs_line(m: &mut Match, tag: &str) {
     use crate::cl::fmt_fixed_f32 as f1;
     let (a, b) = (m.gauges.get(m.p1).expect("gauges").fs, m.gauges.get(m.p2).expect("gauges").fs);
     let line = format!("duel steal {tag} t {} fs p1 {} p2 {}", m.match_tick, f1(a, 1), f1(b, 1));
     m.log.push(line);
+}
+
+/// port: HS-J1-CANCEL-SCENE (83811-83814) — PRACTICE vs Kenpachi, P1 in the ranged mode, idle; K 0 / 1 the dummy on GUARD ALL 2.2 /
+/// 4.5 m apart, 2 / 3 on STAND 2.2 / 4.5 m.
+fn j1_cancel_scene(m: &mut Match, s: &mut Search, k: i64) {
+    use crate::practice::Dummy;
+    (m.picks, m.mode, m.match_seed) = ([Character::Hisagi, Character::Kenpachi], crate::state::Mode::Practice, 1);
+    m.practice.update(|o| o.dummy = if k >= 2 { Dummy::Stand } else { Dummy::GuardAll });
+    let skip = std::mem::replace(&mut m.skip_cines, true); // (let ((*skip-cines* t)) …)
+    crate::flow::start_match(m, s);
+    m.skip_cines = skip;
+    brain_off(m, m.p1, true); // ((when (brain *p1*) …))
+    crate::practice::dummy_apply(m);
+    place(m, if k % 2 == 0 { 2.2 } else { 4.5 });
+    let (p1, p2) = (m.p1, m.p2);
+    hooks::reset(m, p1);
+    full_gauges(m, p1, None);
+    full_gauges(m, p2, None);
+    awaken_now(m, p1);
 }
 
 /// port: HS-AWAKEN-NOW! — a scene's awakening (no cinematic, no heal): E in the Bankai's ranged mode, the gauge spent.

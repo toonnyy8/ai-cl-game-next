@@ -217,6 +217,25 @@ fn hw_of_runtime(w: &HitWin) -> Hw {
     }
 }
 
+/// port: fighter.lisp `*PERFECT-HW*`, a DEFPARAMETER evaluated once at load (MAKE-HITWIN's defaults otherwise: kb 0.0, no chip /
+/// guard / flags): built from KNOBS as tuning.lisp loaded them, at `Match::new` (`Match.perfect_hw`), never from the match's live copy a
+/// debug command may write.
+pub fn perfect_hw(k: &crate::knobs::Knobs) -> Hw {
+    Hw {
+        dmg: k.perfect_counter_damage,
+        react: Phase::Stagger,
+        kb: 0.0,
+        hs: k.hitstop_heavy,
+        chip: None,
+        stun: Some(k.perfect_counter_stun),
+        guard: None,
+        steal: None,
+        min: None,
+        vol: None,
+        flags: 0,
+    }
+}
+
 /// The window HW names, now.
 pub fn hw_of(m: &Match, hw: HwRef) -> Hw {
     match hw {
@@ -236,20 +255,7 @@ pub fn hw_of(m: &Match, hw: HwRef) -> Hw {
                 flags: flag_bits(w.flags.iter().map(String::as_str)),
             }
         }
-        // port: fighter.lisp *PERFECT-HW* (MAKE-HITWIN's defaults otherwise: kb 0.0, no chip / guard / flags)
-        HwRef::Perfect => Hw {
-            dmg: m.knobs.perfect_counter_damage,
-            react: Phase::Stagger,
-            kb: 0.0,
-            hs: m.knobs.hitstop_heavy,
-            chip: None,
-            stun: Some(m.knobs.perfect_counter_stun),
-            guard: None,
-            steal: None,
-            min: None,
-            vol: None,
-            flags: 0,
-        },
+        HwRef::Perfect => m.perfect_hw, // (the load-time window: `perfect_hw`)
         HwRef::Hazard(h) => hw_of_runtime(m.hazard_of(h).expect("a pending hazard").hw.as_ref().expect("a hit hazard's window")),
     }
 }
@@ -299,9 +305,6 @@ pub fn delay_hit_hook(m: &mut Match, h: Entity) -> bool {
                 let kb = m.knobs.kikon_follow_kb;
                 set_reaction(m, def, Some(Phase::Stagger), s, sx, sz, kb);
                 core_set_kikon_n(m, att, red);
-                if m.unported.is_some() {
-                    return false;
-                }
                 let fa = fighter_mut(m, att);
                 (fa.kikon_undo, fa.phase, fa.hold, fa.follow) = (None, Some(Phase::Follow), 0, true);
                 fighter_mut(m, def).kikon_lock = if red { 2 } else { 1 };
@@ -327,9 +330,6 @@ pub fn deal_damage(m: &mut Match, att: Entity, def: Entity, dmg: i64, n: i64) ->
     }
     if let (Some(h), Some(b)) = (h, bd) {
         h(m, b, att, def, dmg);
-        if m.unported.is_some() {
-            return false;
-        }
     }
     fighter_mut(m, def).combo_dmg += dmg;
     gain_gauges(m, att, dmg, 0, n);
@@ -395,16 +395,15 @@ fn has_flag(mvd: &Move, f: &str) -> bool {
     mvd.flags.iter().any(|x| x == f)
 }
 
+/// A float damage: a :spare window or a :chip rate (APPLY-HIT's MIN / CHIP-DAMAGE against Reishi - 1) under a float Reishi (a trial's
+/// `:p2-reishi`). Not ported: no window can carry either (`KitTable::new` checks every data window; the windows built in code, the
+/// clones' and echoes' copies of data windows, Yamamoto's fires (`yama::fire`), the delayed hits, the perfect Hoho's, have no chip
+/// rate and no :spare flag; M5_NOTES §9).
+pub const FLOAT_DMG: &str = "float damage needs a :spare window or a :chip rate, which KitTable::new refuses at load";
+
 /// port: APPLY-HIT: hit HW of ATT on DEF from (SX SZ) (the attacker or the hazard: guard facing and push direction). Returns
-/// RESOLVE-CONTACT's result (None = no effect). Stops (None, `m.unported` set) at the first unported hook, at the Lisp's point.
+/// RESOLVE-CONTACT's result (None = no effect).
 pub fn apply_hit(m: &mut Match, att: Entity, def: Entity, hwr: HwRef, sx: f32, sz: f32, k: HitKeys) -> Option<Res> {
-    macro_rules! bail {
-        () => {
-            if m.unported.is_some() {
-                return None;
-            }
-        };
-    }
     let hw = hw_of(m, hwr);
     let HitKeys { mv: mvid, hazard, def_state, bonus, crush, red } = k;
     let mvd = mvid.map(|id| mv(m, id));
@@ -452,7 +451,6 @@ pub fn apply_hit(m: &mut Match, att: Entity, def: Entity, hwr: HwRef, sx: f32, s
             Some(h) => h(m, &HitCx { e: att, other: def, res: None, hw, mv: mvd, hazard, ranged }, d2), // (a kit's distance x)
             None => 1.0,
         };
-        bail!();
         let fa = fighter(m, att);
         let sps = match hazard {
             Some(h) => m.hazard_of(h).unwrap().sp_scale,
@@ -533,7 +531,6 @@ pub fn apply_hit(m: &mut Match, att: Entity, def: Entity, hwr: HwRef, sx: f32, s
                     None => mvd.is_some_and(|x| sp_move_p(m.data, kit_of(m, att), x)),
                 }
                 || hooks_of(m, att).unscaled.is_some_and(|h| h(m, att));
-            bail!();
             let idx = (hits - combo_from).max(1);
             let orange = m.gauges.get(att).unwrap().burst == Some(crate::components::Burst::Orange);
             let d = hit_damage(&m.knobs, base, atk, dmods, if unscaled { 1 } else { idx }, !flat && counter, orange);
@@ -541,8 +538,7 @@ pub fn apply_hit(m: &mut Match, att: Entity, def: Entity, hwr: HwRef, sx: f32, s
                 let r = m.gauges.get(def).unwrap().reishi;
                 match Num::I(d).min(Num::I(0).max(r - 1)).int() {
                     Some(x) => x,
-                    // ponytail: a float Reishi (a trial's) under the hit makes the damage a float, then DEALT, COMBO-DMG, the gains
-                    None => crate::unported!(m, "float damage (:spare under a float Reishi)", None),
+                    None => unreachable!("{FLOAT_DMG}"),
                 }
             } else {
                 d
@@ -571,7 +567,6 @@ pub fn apply_hit(m: &mut Match, att: Entity, def: Entity, hwr: HwRef, sx: f32, s
             }
             if own && hazard.is_none() && dmg > 0 {
                 sp_atk_hit(m, att); // a J / SA hit window that dealt damage (DUEL_SP §5)
-                bail!();
             }
             m.time.hitstop(hw.hs as f32);
             let kind: &'static str = if hw.has(flag::ICE) {
@@ -597,11 +592,10 @@ pub fn apply_hit(m: &mut Match, att: Entity, def: Entity, hwr: HwRef, sx: f32, s
                 let later = at as i64 - fighter(m, att).sf;
                 delay_hit(m, att, def, dmg, n, react, stun, sx, sz, hw.kb, later, mvid.unwrap(), red);
             } else if !deal_damage(m, att, def, dmg, n) {
-                bail!();
                 if blow {
                     let kb = m.knobs.stun_blow_kb;
                     set_reaction(m, def, Some(react), stun, sx, sz, kb);
-                    // gate: (incf *blow-aways*) — the gate rows' count, not ported (gate.rs)
+                    m.blow_aways += 1; // (incf *blow-aways*): the gate row's count
                     crate::clog!(m, "{} BLOWN AWAY by {} (stun tolerance {}, combo hit {})", side_name(m, def), side_name(m, att),
                         crate::cl::fmt_fixed_f32(stun_tolerance_of(&m.knobs, kit_of(m, def)), 1), hits);
                 } else {
@@ -620,7 +614,6 @@ pub fn apply_hit(m: &mut Match, att: Entity, def: Entity, hwr: HwRef, sx: f32, s
                     }
                     if let Some(x) = mvd.filter(|x| own && hazard.is_none() && has_flag(x, "ender") && matches!(x.kind.as_str(), "quick" | "flash")) {
                         ender_push(m, att, def, id_of(m, x)); // J3 / K3: out of J1 / K1's reach at once
-                        bail!();
                     }
                     if let Some(x) = mvd.filter(|_| own && hazard.is_none() && !fighter(m, att).chained)
                         && string_opener_p(m, att, x)
@@ -632,16 +625,13 @@ pub fn apply_hit(m: &mut Match, att: Entity, def: Entity, hwr: HwRef, sx: f32, s
                             set_slide(m, att, pull, fr, dx, dz);
                         }
                     }
-                    bail!();
                 }
             }
-            bail!();
             if let Some(id) = mvid.filter(|&id| hazard.is_none() && kit_class(kit_of(m, att), Some(mv(m, id))) == Some(MoveClass::As)) {
                 core_on_hit(m, att, def, id, 1.0, hw.steal);
             }
             if follow && let Some(w) = wave {
                 core_wave_follow(m, att, w); // a wave's: he flash-steps in to its strike
-                bail!();
             }
             if follow && (own || wave.is_some()) {
                 // the rush dashes in, then strikes again (KIKON-RUSH-STEP)
@@ -660,7 +650,6 @@ pub fn apply_hit(m: &mut Match, att: Entity, def: Entity, hwr: HwRef, sx: f32, s
                 fighter_mut(m, att).kikon_undo = undo;
                 if has_undo {
                     core_set_kikon_n(m, att, red);
-                    bail!();
                 }
                 let fa = fighter_mut(m, att);
                 (fa.phase, fa.hold, fa.follow) = (Some(Phase::Follow), 0, true);
@@ -693,7 +682,6 @@ pub fn apply_hit(m: &mut Match, att: Entity, def: Entity, hwr: HwRef, sx: f32, s
                 && siphon_of(m, def).is_none()
             {
                 h(m, def, att); // its own catch (KESSA's)
-                bail!();
             }
             m.emit(Event::Parried { att, def, x, y, z }); // look: emit :parried
             let c = fighter(m, def).mv.and_then(|id| kit_next(m.data, kit_of(m, def), &mv(m, id).name, "land"));
@@ -721,9 +709,7 @@ pub fn apply_hit(m: &mut Match, att: Entity, def: Entity, hwr: HwRef, sx: f32, s
                 None => m.knobs.hazard_blockstun,
             };
             let v = hw.guard.unwrap_or(m.knobs.gg_hazard as f32);
-            let Some(chip) = chip_damage(base, hw.chip, m.gauges.get(def).unwrap().reishi).int() else {
-                crate::unported!(m, "float damage (chip under a float Reishi)", None) // ponytail: as :spare's
-            };
+            let Some(chip) = chip_damage(base, hw.chip, m.gauges.get(def).unwrap().reishi).int() else { unreachable!("{FLOAT_DMG}") };
             if drain_guard(m, def, v, "BLOCK") {
                 let (st, kb) = (m.knobs.guard_crush_stun, m.knobs.block_pushback);
                 set_reaction(m, def, Some(Phase::GuardBreak), st, sx, sz, kb);
@@ -764,15 +750,12 @@ pub fn apply_hit(m: &mut Match, att: Entity, def: Entity, hwr: HwRef, sx: f32, s
             m.emit(Event::StanceBreak { att, def, x, y, z }); // look: emit :stance-break
         }
     }
-    bail!();
     // a character's own hit rules: the attacker's :hit, then the defender's :struck
     if let Some(h) = hooks_of(m, att).hit {
         h(m, &HitCx { e: att, other: def, res: Some(r), hw, mv: mvd, hazard, ranged });
-        bail!();
     }
     if let Some(h) = hooks_of(m, def).struck {
         h(m, &HitCx { e: def, other: att, res: Some(r), hw, mv: mvd, hazard, ranged });
-        bail!();
     }
     if matches!(r, Res::Hit | Res::Counter) {
         core_break(m, att, def); // a real hit in an exchange after a cancel: the breakthrough (DUEL_SP §6)
@@ -780,9 +763,8 @@ pub fn apply_hit(m: &mut Match, att: Entity, def: Entity, hwr: HwRef, sx: f32, s
     if first
         && m.cine.is_none()
         && let Some(h) = mvd.and_then(|x| move_hooks(m, x).on_land)
-        && !h.call(m, att)
     {
-        return None;
+        h.call(m, att);
     }
     res
 }
@@ -807,9 +789,6 @@ pub fn collect_melee(m: &mut Match, e: Entity) {
     }
     if f.state == State::Hoho && f.perfect && f.sf == m.knobs.hoho_counter_strike {
         let state = defender_state(m, o);
-        if m.unported.is_some() {
-            return;
-        }
         push_pending(m, Pending { att: e, def: o, hw: HwRef::Perfect, sx: p[0], sz: p[2], ..Pending::new(state) });
     }
     let f = fighter(m, e);
@@ -831,14 +810,8 @@ pub fn collect_melee(m: &mut Match, e: Entity) {
         let follow = fighter(m, e).follow;
         let far = mn.is_none_or(|mn| follow || crate::math::hypot(q[0] - p[0], q[2] - p[2]) >= mn);
         let touches = far && window_touches_p(m, mvd, i, e, p[0], p[1], p[2], fx, fz, q[0], q[1], q[2], tr, th);
-        if m.unported.is_some() {
-            return;
-        }
         if touches {
             let state = defender_state(m, o);
-            if m.unported.is_some() {
-                return;
-            }
             let f = fighter(m, e);
             let red = gauges_red_p(&m.knobs, m.gauges.get(o).unwrap());
             let (bonus, crush) = (f.dmg_bonus, f.crush);
@@ -865,7 +838,7 @@ pub fn cut_hazards(m: &mut Match, e: Entity) {
         if !((w.from as i64) <= sf && sf < w.to as i64) {
             continue;
         }
-        m.do_entities(|m, h| m.hazard.has(h) && m.unported.is_none(), |m, h| {
+        m.do_entities(|m, h| m.hazard.has(h), |m, h| {
             let hz = m.hazard.get(h).unwrap();
             let touched = hz.owner != e
                 && hz.kind == Some(HazardKind::Wave) // (:fireball / :bind left with the retired kits)
@@ -927,9 +900,6 @@ pub fn hit_system(m: &mut Match) {
         }
     }
     hit_apply(m);
-    if m.unported.is_some() {
-        return;
-    }
     if let Some(a) = a {
         crate::gauges::bind_step(m, a, "hits");
     }
@@ -939,12 +909,9 @@ pub fn hit_system(m: &mut Match) {
 
 /// port: HIT-APPLY: Nozarashi's cuts, then the melee and hazard hits collected, then applied together, in collection order.
 pub fn hit_apply(m: &mut Match) {
-    m.do_entities(|m, e| m.fighter.has(e) && m.unported.is_none(), cut_hazards);
-    m.do_entities(|m, e| m.fighter.has(e) && m.unported.is_none(), collect_melee);
+    m.do_entities(|m, e| m.fighter.has(e), cut_hazards);
+    m.do_entities(|m, e| m.fighter.has(e), collect_melee);
     collect_hazard_hits(m);
-    if m.unported.is_some() {
-        return;
-    }
     let hits = m.pending;
     let verdicts = core_verdicts(m, &hits);
     m.pending.clear();
@@ -957,9 +924,6 @@ pub fn hit_apply(m: &mut Match) {
             core_nohit(m, &h, verdict);
             true
         };
-        if m.unported.is_some() {
-            break;
-        }
         if hit {
             if let Some(hz) = h.hazard {
                 hazard_connected(m, hz);
@@ -995,9 +959,6 @@ pub fn perfect_now_p(m: &mut Match, e: Entity) -> bool {
                 let (fx, fz) = (crate::math::fwd_x(yaw), crate::math::fwd_z(yaw));
                 perfect_hoho_p(&m.knobs, sf, w.from as i64, w.to as i64, &w.vols, q[0], q[1], q[2], fx, fz, p[0], p[1], p[2], tr, th)
             };
-            if m.unported.is_some() {
-                return false;
-            }
             if hit {
                 return true;
             }
@@ -1011,4 +972,22 @@ pub fn perfect_now_p(m: &mut Match, e: Entity) -> bool {
         }
     }
     hazard_threat_p(m, o, e)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// DIVERGENCES §2's `HwRef::Perfect` row (M4A_NOTES §12.4's carry): fighter.lisp's `*PERFECT-HW*` is a DEFPARAMETER built once at
+    /// load, so a knob written mid-run (a debug command's knob set) leaves the counter strike's window as it was at load.
+    #[test]
+    fn perfect_hw_is_a_load_time_snapshot() {
+        let mut m = crate::hashline::tests::new_match();
+        let at_load = hw_of(&m, HwRef::Perfect);
+        assert_eq!((at_load.dmg, at_load.stun, at_load.hs), (60, Some(36), 8), "tuning.lisp's 60 / 36 / 8");
+        let k = std::sync::Arc::make_mut(&mut m.knobs);
+        (k.perfect_counter_damage, k.perfect_counter_stun, k.hitstop_heavy) = (999, 99, 9);
+        let w = hw_of(&m, HwRef::Perfect);
+        assert_eq!((w.dmg, w.stun, w.hs), (60, Some(36), 8), "the knobs written mid-run: the load-time window");
+    }
 }

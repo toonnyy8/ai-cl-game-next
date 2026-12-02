@@ -60,7 +60,7 @@ fn queue_order_matches_sites() {
     m.cmds.extend(s_line("cvc-ki-s1"));
     let (s, mut rec) = (&mut Search::new(), Rec::default());
     for _ in 0..200_000 {
-        assert!(flow::frame_headless(&mut m, s, &mut NoInput, &mut rec), "{:?}", m.unported);
+        assert!(flow::frame_headless(&mut m, s, &mut NoInput, &mut rec), "{:?}", m.halt);
         m.log_on = true;
         if m.flow == Flow::Results {
             break;

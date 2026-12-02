@@ -1,7 +1,7 @@
 //! port: ichigo.lisp's hazards — KESSA's clones 分身 (ICC, an :fx hazard with the ICHIGO-CLONE-HZ hook), their strikes and his echoes'
 //! (:ic-hit hazards, ICHIGO-STRIKE-HZ), 残像's afterimages (ICE, ICHIGO-ECHO-HZ), the NS3 clones' replay of his J / AS, the Getsuga waves,
 //! JUJISHO's cut, the vanish on a real hit and O's charge. An ICC is shared: the clone hazard and every strike it throws hold the same
-//! struct (`Match.iccs`, `HzData::Icc(index)`). The look functions and the EMITs are looks; PACE is the gate's debug counter (not ported).
+//! struct (`Match.iccs`, `HzData::Icc(index)`). The look functions and the EMITs are looks; PACE is the gate's debug counter (`crate::gate::pace`).
 use crate::cl::{fmt_fixed_f32, max_f32, min_f32, round_f32};
 use crate::components::{Cls, Contact, Few, HazardKind, HitWin, HzData, MoveId, Num, Phase, State, Sym};
 use crate::ecs::Entity;
@@ -270,7 +270,8 @@ pub fn clone_spawn(m: &mut Match, e: Entity, x: f32, z: f32, src: Src) -> usize 
     let q = pos_of(m, opp_of(m, e));
     if let Some(i) = i {
         let c = icc_of(m, live[i]).unwrap();
-        clone_fade(icc_mut(m, c)); // pace: :clone-evicted
+        clone_fade(icc_mut(m, c));
+        crate::gate::pace(m, e, crate::gate::PaceKey::kw("CLONE-EVICTED"), 1);
     }
     m.iccs.push(Icc { born: m.match_tick, life: m.knobs.clone_life, src: Some(src), ..Icc::default() });
     let c = m.iccs.len() - 1;
@@ -458,7 +459,9 @@ fn clone_answer_step(m: &mut Match, e: Entity, h: Entity, c: usize) {
         let w = icc_mut(m, c).queued.remove(0);
         clone_link(m, c, w, l);
     } else if sf >= s + a + r {
-        // pace: :clone-whiff-strings
+        if !icc(m, c).touched {
+            crate::gate::pace(m, e, crate::gate::PaceKey::kw("CLONE-WHIFF-STRINGS"), 1);
+        }
         let cc = icc(m, c);
         if clone_after_string(cc.touched, cc.life) == IccState::Fade && !(ns_clone_p(cc) && cc.life > 0) {
             clone_fade(icc_mut(m, c));
@@ -655,7 +658,8 @@ pub fn clone_hz_step(m: &mut Match, h: Entity) {
         IccState::Replay => clone_replay_step(m, e, h, c),
         IccState::Idle => {
             if icc(m, c).life <= 0 {
-                clone_fade(icc_mut(m, c)); // pace: :clone-expired
+                crate::gate::pace(m, e, crate::gate::PaceKey::kw("CLONE-EXPIRED"), 1);
+                clone_fade(icc_mut(m, c));
             } else if fighter(m, e).state != State::Move && icc(m, c).rq.is_empty() {
                 clone_fade(icc_mut(m, c)); // his attack is over: gone
             }
@@ -713,7 +717,8 @@ pub fn vanish(m: &mut Match, e: Entity) {
         spawn_look(m, e, Sym("ICHIGO-BURST-LOOK"), Some(x), Some(z), 0.0, 0.6, 12, 0, HzData::Nil);
     }
     if !at.is_empty() {
-        crate::clog!(m, "{} CLONES GONE {}", side_name(m, e), at.len()); // pace: :clones-vanished
+        crate::gate::pace(m, e, crate::gate::PaceKey::kw("CLONES-VANISHED"), at.len() as i64);
+        crate::clog!(m, "{} CLONES GONE {}", side_name(m, e), at.len());
     }
 }
 
@@ -728,7 +733,8 @@ pub fn o_press(m: &mut Match, e: Entity) {
             c.state = IccState::Charge;
         }
     }
-    // pace: O-RED / O-POKE n
+    let o = if crate::round::kikon_ready_p(m, e) { "O-RED" } else { "O-POKE" };
+    crate::gate::pace(m, e, crate::gate::PaceKey::of(crate::gate::Part::S(o), crate::gate::Part::I(n)), 1);
     let (bonus, tick, worth) = (n * m.knobs.clone_burst_dmg, m.match_tick, clone_konpaku(&m.knobs.clone_konpaku.0, n));
     let f = fighter_mut(m, e);
     (f.kikon_n, f.dmg_bonus) = (worth, bonus);

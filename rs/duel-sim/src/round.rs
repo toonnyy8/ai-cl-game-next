@@ -11,17 +11,16 @@ use crate::rules::{awakening_gain, reset_placement, sub_attack_gain};
 use crate::state::Match;
 
 /// port: KIKON-WORTH: Konpaku E's Kikon would take now: a running rush's worth (fixed at its start), else the kit's :kikon-worth hook
-/// (ICHIGO-KIKON-WORTH), else the kit's :kikon-konpaku. (None: the hook is unported, `m.unported` set.)
-pub fn kikon_worth(m: &mut Match, e: Entity) -> Option<i64> {
+/// (ICHIGO-KIKON-WORTH), else the kit's :kikon-konpaku.
+pub fn kikon_worth(m: &mut Match, e: Entity) -> i64 {
     let f = fighter(m, e);
     if f.mv.is_some_and(|id| f.state == State::Move && mv(m, id).kind == "kikon") {
-        return Some(f.kikon_n);
+        return f.kikon_n;
     }
     if let Some(h) = hooks_of(m, e).kikon_worth {
-        let n = h(m, e);
-        return m.unported.is_none().then_some(n);
+        return h(m, e);
     }
-    Some(kit_of(m, e).kikon_konpaku as i64)
+    kit_of(m, e).kikon_konpaku as i64
 }
 
 /// port: KIKON-READY-P: is E's opponent red (would E's Kikon rush, connecting now with the button held, be the Kikon)?
@@ -36,8 +35,8 @@ pub fn settle_konpaku(m: &mut Match, att: Entity, def: Entity, soul_break: bool)
     let bound = crate::gauges::bind_of(m, def).is_some();
     // N is read first (KIKON-WORTH may call the kit's hook); every kit has a :core (Kit.core is required), so the count is
     // CORE-KONPAKU-RESULT's and KIKON-RESULT's branch (which would read N) is never taken
-    if soul_break && kikon_worth(m, att).is_none() {
-        return false;
+    if soul_break {
+        kikon_worth(m, att);
     }
     let konpaku = m.gauges.get(def).unwrap().konpaku;
     let (left, lost, ko) = crate::core_sim::core_konpaku_result(m, konpaku, att, soul_break);
@@ -45,9 +44,6 @@ pub fn settle_konpaku(m: &mut Match, att: Entity, def: Entity, soul_break: bool)
     (gd.konpaku, gd.reishi) = (left, crate::cl::Num::I(gd.reishi_max));
     if let Some(h) = hooks_of(m, def).settled {
         h(m, def, lost, left); // (no live kit holds one)
-        if m.unported.is_some() {
-            return false;
-        }
     }
     if siphon_of(m, def).is_none() {
         let x = awakening_gain(&m.knobs, 0, 0, lost);
@@ -94,16 +90,10 @@ pub fn settle_souls(m: &mut Match, kk: &Queue<KikonQ, SOULS_MAX>, sb: &Queue<(En
         if settle_konpaku(m, k.att, k.def, false) {
             kos.push(k.def);
         }
-        if m.unported.is_some() {
-            return;
-        }
     }
     for (att, def) in sb.iter() {
         if settle_konpaku(m, att, def, true) {
             kos.push(def);
-        }
-        if m.unported.is_some() {
-            return;
         }
     }
     let (a, v) = match kk.get(0) {
@@ -164,9 +154,7 @@ pub fn reset_round(m: &mut Match, a: Entity, v: Entity) {
         (g.gg, g.gg_idle, g.guardless, g.stun) = (gg, 0, false, 0.0);
         if let Some(rf) = kit_of(m, e).reset_form.as_deref() {
             let form = crate::components::Form::from_name(rf).unwrap_or_else(|| panic!("a reset form {rf}"));
-            if !set_form(m, e, form) {
-                return;
-            }
+            set_form(m, e, form);
             let g = m.gauges.get_mut(e).unwrap();
             (g.meter, g.meter_idle) = (0.0, 0);
         }
@@ -177,9 +165,6 @@ pub fn reset_round(m: &mut Match, a: Entity, v: Entity) {
         }
         if let Some(h) = hooks_of(m, e).reset {
             h(m, e); // (the form's own reset: Hisagi's sickle back in hand)
-            if m.unported.is_some() {
-                return;
-            }
         }
         to_idle(m, e, 0.0);
     }

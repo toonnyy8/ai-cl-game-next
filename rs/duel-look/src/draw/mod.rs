@@ -1,6 +1,8 @@
 //! The draw core (docs/bevy/M3A_NOTES.md §5): a rendered frame's picture as the arrays `r_frame` gets (`FrameOut`), made by
 //! `draw_frame` in GAME-FRAME's order after the steps (duel/lisp/main.lisp GAME-FRAME, draw.lisp DRAW-SCENE, render.lisp END-FRAME).
 pub mod camera;
+pub mod consing;
+pub mod debug;
 pub mod fighter;
 pub mod frame;
 pub mod hem;
@@ -134,6 +136,8 @@ impl Scene<'_> {
 /// M is `&mut` only for DRAW-SCENE's CINE-DRAW (a script's DURING forms move the actors: DIVERGENCES §1); nothing else writes it.
 /// The live match only: a CPU rollout never draws.
 pub fn draw_frame(sc: &mut Scene, m: &mut Match, rdt: f32, out: &mut FrameOut) {
+    #[cfg(feature = "frame-timing")]
+    crate::timing::start();
     out.begin(); // (BEGIN-FRAME's queues; its UPDATE-CAMERA is redone below before anything reads the camera)
     if let Some(mut pre) = sc.pre_out.take() {
         out.adopt(&mut pre); // (a debug command's draws: made after BEGIN-FRAME in the Lisp)
@@ -175,10 +179,14 @@ pub fn draw_frame(sc: &mut Scene, m: &mut Match, rdt: f32, out: &mut FrameOut) {
     }
     let aspect = sc.aspect();
     sc.draw.camera.update(aspect);
+    mark!(0);
     if !m.turbo {
         let cdt = if fx_frozen_p(sc, m) { 0.0 } else { rdt }; // (CINE-DT: unscaled)
         draw_scene(sc, m, fdt, cdt, out);
-        // HUD-DRAW unless turbo: its first form, AURA-CAP-UPDATE (hud-screens.lisp), sets the next frame's `*aura-cap*` from the drawn
+    }
+    if !m.turbo && !m.no_draw[0] {
+        let cdt = if fx_frozen_p(sc, m) { 0.0 } else { rdt };
+        // HUD-DRAW unless turbo or `*no-draw*` 0 (debug 2120): its first form, AURA-CAP-UPDATE (hud-screens.lisp), sets the next frame's `*aura-cap*` from the drawn
         // places (before SLOW-DRAW-END; ruling R4), then its canvas part (`canvas.rs`); the Lisp HUD it draws next is M3b
         let alive = |e: Entity| m.ents.alive(e) && m.fighter.get(e).is_some();
         let pq = (alive(m.p1) && alive(m.p2)).then(|| (sc.drawn_pos(m, m.p1), sc.drawn_pos(m, m.p2)));
@@ -190,25 +198,37 @@ pub fn draw_frame(sc: &mut Scene, m: &mut Match, rdt: f32, out: &mut FrameOut) {
         let i = sc.inputs;
         sc.hud.frame(i.width, i.height, i.density, i.safe_top, i.safe_bottom, &sc.page);
         sc.hud.draw(out);
+        if sc.dbg.still {
+            // (LHUD-DRAW's last form: debug 2518's card and its rows)
+            let mouse = sc.hud.mn.input.mouse;
+            sc.hud.card(out, sc.data);
+            sc.hud.card_demo(out, sc.data, mouse);
+        }
         if let Some(g) = sc.hud.canvas_grade(m.cine.is_some()) {
             sc.draw.post.grade_desat = g; // (draw.lisp zeroed it this frame: not a cinematic)
         }
         sc.hud.menu_draw(out); // (LHUD-MENU-DRAW, after LHUD-DRAW's frame)
+        if sc.dbg.shapes != debug::Shapes::Off {
+            sc.hud.shapes_card(out, sc.data, sc.dbg.shapes == debug::Shapes::Back, &mut sc.draw.post.render_transparent); // (debug 2509)
+        }
+        debug::debug_hud(sc, m, out); // (DEBUG-HUD: debug 2104's intents)
     }
+    mark!(6);
     if sc.probe.on {
         probe::step(sc, m); // (FRAME-PROBE-STEP, inside SLOW-DRAW: the drawn places)
     }
     slow::end(sc, m);
     end_frame(sc, out);
+    mark!(7);
 }
 
 /// port: draw.lisp DRAW-SCENE (RDT the effect seconds; CDT a cinematic DURING's CINE-DT).
 fn draw_scene(sc: &mut Scene, m: &mut Match, rdt: f32, cdt: f32, out: &mut FrameOut) {
-    // *scene-transparent* (webui.lisp WEBUI-SYNC: SELECT; debug 2514's toggle is not ported): no stage, no sky, the canvas keeps its
-    // alpha; (*no-draw*: debug 2120+, not ported); a card beat hides the stage
+    // *scene-transparent* (webui.lisp WEBUI-SYNC: SELECT; debug 2514's toggle is dead: draw/debug.rs): no stage, no sky, the canvas
+    // keeps its alpha; `*no-draw*` 2 (debug 2122) or a card beat hides the stage
     if m.flow == Flow::Select {
         sc.draw.post.render_transparent = true;
-    } else if sc.cine.card.is_none() {
+    } else if !m.no_draw[2] && sc.cine.card.is_none() {
         let d = &mut sc.draw;
         let mut c = Ctx { out: &mut *out, cam: &d.camera, cos: &mut sc.cos, fx: &mut sc.fx, clock: d.post.fx_clock };
         stage::stage_draw(&mut c, &d.stage_meshes, &mut d.stage, rdt);
@@ -217,28 +237,33 @@ fn draw_scene(sc: &mut Scene, m: &mut Match, rdt: f32, cdt: f32, out: &mut Frame
         sc.draw.post.grade_desat = 0.0;
         form_grade(sc, m);
     }
-    // (*no-draw*: debug 2120+, not ported); a card beat's one actor (*card-only*)
+    mark!(1);
+    // `*no-draw*` 1 (debug 2121); a card beat's one actor (*card-only*)
     let sides = fighter::Sides::of(sc, m);
     for (i, e) in sides.e.into_iter().enumerate() {
         if sides.alive[i]
+            && !m.no_draw[1]
             && sc.cine.card_only.is_none_or(|o| o == e)
-            && let Some(u) = fighter::draw_fighter(sc, m, e, &sides, rdt, out)
         {
-            sc.unported.get_or_insert(u);
+            fighter::draw_fighter(sc, m, e, &sides, rdt, out);
         }
     }
-    {
-        // HAZARD-DRAW (*no-draw*: debug 2120+, not ported)
+    mark!(2);
+    if !m.no_draw[3] {
+        // HAZARD-DRAW and CINE-DRAW unless `*no-draw*` 3 (debug 2123)
         let d = &mut sc.draw;
         let mut c = Ctx { out: &mut *out, cam: &d.camera, cos: &mut sc.cos, fx: &mut sc.fx, clock: d.post.fx_clock };
         let slow = &sc.slow;
         let at = |e: Entity| slow.at.iter().find(|a| a.0 == e).map(|a| a.1);
         let mut bodies = fx::hazard::HzBodies { models: &sc.models, fl: &mut sc.fl, data: sc.data };
-        if let Some(u) = fx::hazard::hazard_draw(&mut c, m, at, &mut bodies, rdt) {
-            sc.unported.get_or_insert(u);
-        }
+        fx::hazard::hazard_draw(&mut c, m, at, &mut bodies, rdt);
+        mark!(3);
+        duel_sim::cine::cine_draw(m, &mut crate::cine::CineDraw { sc: &mut *sc, out: &mut *out, dt: cdt }); // (CINE-DRAW, its looks inline: R9)
+        mark!(4);
     }
-    duel_sim::cine::cine_draw(m, &mut crate::cine::CineDraw { sc: &mut *sc, out: &mut *out, dt: cdt }); // (CINE-DRAW, its looks inline: R9)
+    if sc.dbg.hitboxes {
+        debug::draw_hitboxes(sc, m, out); // (debug 2103)
+    }
     let d = &mut sc.draw;
     let mut c = Ctx { out: &mut *out, cam: &d.camera, cos: &mut sc.cos, fx: &mut sc.fx, clock: d.post.fx_clock };
     fx::stamps::stamps_draw(&mut c, rdt);
@@ -254,6 +279,7 @@ fn draw_scene(sc: &mut Scene, m: &mut Match, rdt: f32, cdt: f32, out: &mut Frame
     fx::draw_particles(&mut c);
     fx::rings_update(&mut c, rdt);
     fx::vfx::lights_flush(&mut c);
+    mark!(5);
 }
 
 /// port: draw.lisp FORM-GRADE — a form's world grade (kit :grade :spot: the composite's spot-keep mode 4) while the form is on, else

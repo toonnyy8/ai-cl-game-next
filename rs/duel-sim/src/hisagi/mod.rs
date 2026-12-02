@@ -1,8 +1,7 @@
 //! port: duel/lisp/hisagi.lisp (and hisagi-cine.lisp's cinematics' step events) — Hisagi Shuhei's sim side: his state HSS and pure
 //! rules (`state`), the chain's geometry and :seg-fns (`chain`), the Shikai's hooks and his moves' frame / tick hooks (`hooks`), the
 //! Bankai's two modes (`bankai`), his cinematics' step events (`cine`), his debug scenes (`debug`), and his registration (`REG`, in
-//! `kit::REGISTRY`). His looks (HISAGI-DRAW, HS-POSE, HS-DECK, the HUD tags), his pacing counters (PACE, HISAGI-ACC-LINE: the gate's
-//! debug rows, not ported) and his CPU are not here.
+//! `kit::REGISTRY`). His looks (HISAGI-DRAW, HS-POSE, HS-DECK, the HUD tags), HISAGI-ACC-LINE (gate.rs's rows) and his CPU are not here.
 pub mod bankai;
 pub mod chain;
 pub mod cine;
@@ -65,7 +64,7 @@ const MOVE_HOOKS: [(&str, MoveHook); 16] = {
         ("HS-THROW-OUT", throw_out),
         ("HS-SICKLE-IN", sickle_in),
         ("HS-KAZA-START", kaza_start),
-        ("HS-KAZA-UP", |_, _| {}), // (PACE only)
+        ("HS-KAZA-UP", |m, e| crate::gate::pace(m, e, crate::gate::PaceKey::kw("WINDMILL"), 1)), // port: HS-KAZA-UP (PACE only)
         ("HS-KAZA-TICK", kaza_tick),
         ("HS-LEAP-TICK", leap_tick),
         ("HS-YOSE", yose),

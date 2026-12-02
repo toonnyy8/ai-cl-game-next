@@ -20,6 +20,7 @@ pub mod hisagi_own;
 pub mod hisagi_range;
 pub mod ichigo_ki;
 pub mod ken_ki;
+pub mod masher;
 pub mod mcts;
 pub mod mcts_lite;
 pub mod perceive;
@@ -369,7 +370,7 @@ pub struct Search {
     pub strat_picks: Vec<i64>,
     /// `*fq-tables*`: the players' copies, newest first (FQ-TABLE pushes).
     pub fq_tables: Vec<fq::FqCell>,
-    /// Not Lisp's: the copies' leaked structures, one per (me, vs, library entry) ever made (`fq::fq_table`; a cell made again after a
+    /// Not Lisp's: the copies' leaked structures, one per (me, vs, library entry) ever made (`fq::fq_table_load`; a cell made again after a
     /// reset reuses its own, a learned match adds none: ruling R27).
     pub fq_pool: Vec<fq::FqShape>,
     /// fq-online.lisp `*learn-debug-off*`: a debug command ran, so no CPU learns (DEBUG-COMMAND sets it; debug 2504 clears it).
@@ -391,10 +392,6 @@ pub struct Search {
     /// Not Lisp's: the last rollout's stand-in brain for a brainless opponent, made again (`Brain::reset`) by the next rollout that
     /// needs one, so a vs rollout allocates no brain.
     pub spare_brain: Option<Box<Brain>>,
-    /// Rollouts cut short by an `unported!` path (`m.unported` of the rollout's match): their value is wrong, so the replay fails.
-    pub cut_rollouts: u64,
-    /// The first such path and the live tick of its rollout.
-    pub cut: Option<(&'static str, i64)>,
 }
 
 /// Snapshot slots made at a match's start (`Search::warm`): the jobs alive at once (one per side, a second while a job finishes).
@@ -418,8 +415,6 @@ impl Search {
             pool: Vec::new(),
             scratch: None,
             spare_brain: None,
-            cut_rollouts: 0,
-            cut: None,
         }
     }
 
@@ -485,9 +480,7 @@ impl Default for Search {
 /// kit has a :core). INPUT is the vpads' reader: a CPU's fires in CORE-BRAIN-STEP's VPAD-BEGIN-STEP! (the recorder's C split).
 pub fn brain_system(m: &mut Match, s: &mut Search, input: &mut dyn crate::flow::PilotInput) {
     m.do_entities(|m, e| m.fighter.get(e).is_some_and(|f| f.has_brain()), |m, e| {
-        if m.unported.is_none() {
-            core_ai::core_brain_step(m, s, input, e);
-        }
+        core_ai::core_brain_step(m, s, input, e);
     });
 }
 
@@ -510,12 +503,7 @@ pub fn start_match_cpu(m: &mut Match, s: &mut Search) {
             fq::fq_attach(m, s, e); // (a Q selector facing a human plays the player's copy)
         }
     }
-    // port: MASHER-APPLY! with no seat (*masher-seats*: debug 81030+, M5)
-    for e in [m.p1, m.p2] {
-        if let Some(b) = m.fighter.get_mut(e).and_then(|f| f.brain.as_mut()) {
-            (b.masher, b.m_left, b.press_left) = (false, 0, 0);
-        }
-    }
+    masher::apply(m); // (debug 81030+s: a seat's CPU as the button-masher)
 }
 
 /// A Lisp vector `[a,b]` of a slice.

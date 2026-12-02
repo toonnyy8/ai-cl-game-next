@@ -374,7 +374,7 @@ mod tests {
         crate::flow::go_title(&mut m);
         crate::debug::debug_command(&mut m, &mut crate::cpu::Search::new(), 2209);
         let c = m.cine.as_ref().expect("a cinematic");
-        assert_eq!((c.name, c.hold, c.a, m.flow, m.unported), (CineName::Ko, None, m.p1, Flow::Finish, None));
+        assert_eq!((c.name, c.hold, c.a, m.flow, m.halt), (CineName::Ko, None, m.p1, Flow::Finish, None));
     }
 
     /// tests/cine-test.lisp's checks deferred from M1 (the debug hold and the actor hook), on the INTRO script: 76 (CINE-HOLD-FRAME is

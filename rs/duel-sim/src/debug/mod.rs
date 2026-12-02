@@ -1,114 +1,48 @@
-//! port: duel/lisp/debug.lisp DEBUG-COMMAND, the ranges the gate traces, the draw key and the page checks use (any other code is
-//! `unported!("debug N")`), and the
+//! port: duel/lisp/debug.lisp DEBUG-COMMAND (the prologue here, the registry's dispatch in `ranges`: engine/lisp/debug-ranges.lisp),
+//! debug.lisp's handlers, and the
 //! scenario helpers a trial trace's E lines apply (tools/port/oracle/trace.lisp TR-APPLY-EVENT): ENSURE-BATTLE, PLACE, FORCE-FORM,
 //! FULL-GAUGES!, and the fields an `E set` line names.
 use crate::cl::Num;
 use crate::components::Character::{Hisagi, Ichigo, Kenpachi};
-use crate::components::{Burst, Character, Difficulty, Flow, Form, State};
+use crate::components::{Burst, Character, Flow, Form, State};
 use crate::ecs::Entity;
-use crate::gate::{start_cvc, start_pair_gate};
 use crate::cpu::Search;
 use crate::state::{Match, Mode};
+
+pub mod ranges;
+pub mod scenes;
 
 /// port: DEBUG-COMMAND (`*stats-log*` is the logs'). Every command sets `*learn-debug-off*`: no CPU learns in a debug run (debug 2504
 /// clears it again); any but a cinematic still's (CINE-STILL-COMMAND-P) clears `*cine-hold*`.
 pub fn debug_command(m: &mut Match, s: &mut Search, c: i64) {
     m.log_on = true;
     s.learn_debug_off = true;
-    // log-msg: "debug cmd C"
+    m.look(crate::look::LookEvent::Log(crate::screens::Msg::DebugCmd(c))); // log-msg "debug cmd ~d"
     if !matches!(c, 2200..=2299 | 10000..=19999 | 35000..=35999) {
         m.cine_hold = false;
     }
-    match c {
-        2000..=2099 => start_cvc(m, s, c - 2000, None),
-        2209 => match_over_scene(m, s),
-        2401..=2404 => lm_results_scene(m, s, c - 2401),
-        2200..=2299 => force_cine(m, s, c - 2200),
-        10000..=19999 => cine_at(m, s, (c - 10000) / 1000, c % 1000),
-        35000..=35999 => cine_at(m, s, 9 + (c - 35000) / 1000, c % 1000),
-        75000..=75599 => {
-            use crate::ichigo::cine::IcCine::*;
-            let i = ((c - 75000) / 80).min(6) as usize;
-            ichigo_cine_at(m, s, [Kikon, KessaKikon, Kessa, KessaGetsuga, HeavyKikon, RushKikon, ChainKikon][i], 3 * ((c - 75000) % 80));
-        }
-        86110 => ichigo_cine_at(m, s, crate::ichigo::cine::IcCine::Haste, 40),
-        84006..=84008 | 84094..=84097 => ken_core_cine(m, s, c),
-        2504 => debug_vs_learner(m, s),
-        2102 => m.turbo = !m.turbo,
-        2100 => {
-            // (setf *skip-cines* (not *skip-cines*)) (when *skip-cines* (skip-cine)): two in a row release a held cinematic
-            m.skip_cines = !m.skip_cines;
-            if m.skip_cines {
-                crate::cine::skip_cine(m);
-            }
-        }
-        // (do-entities (e (b brain)) (setf (brain-off b) (not (brain-off b)))): only a CPU side has a brain (SPAWN-FIGHTER); after
-        // 2501 it turns the idle Ichigo into a thinking one (the keyboard parity check, tools/port/page-log-check.sh row 3)
-        2107 => {
-            if m.ents.alive(m.p1) {
-                let l = crate::hashline::state_hash_line(m); // log-msg: the state hash line
-                m.log.push(l);
-            }
-        }
-        2105 => {
-            for e in [m.p1, m.p2] {
-                if let Some(b) = m.fighter.get_mut(e).and_then(|f| f.brain.as_mut()) {
-                    b.off = !b.off;
-                }
-            }
-        }
-        3000..=3999 => start_cvc(m, s, c - 3000, Some([Ichigo, Ichigo])),
-        4000..=4999 => start_cvc(m, s, c - 4000, Some([Ichigo, Kenpachi])),
-        5000..=5999 => start_cvc(m, s, c - 5000, Some([Kenpachi, Kenpachi])),
-        30000..=30999 => m.gate_seed0 = c - 30000,
-        31101..=31199 => m.gate_seeds = c - 31100,
-        81020..=81022 => m.gate_difficulty = [Difficulty::Easy, Difficulty::Normal, Difficulty::Hard][(c - 81020) as usize],
-        200000..=209999 => start_pair_gate(m, s, c / 100 % 10, c / 10 % 10),
-        2394..=2397 => string_test(m, s, (c - 2394) as usize),
-        2500..=2503 => debug_vs_idle(m, s, (c - 2500) as usize),
-        2505 => lhud_scene(m, s, false),
-        2495 => lhud_scene(m, s, true),
-        // (`*perf-log*`'s toggle: render.c r_timing's `perf:` line every 5 s, no state the sim or the draw reads. The Rust page prints its
-        // own `perf:` line every 2 s always (M3A_NOTES §10), so there is nothing to switch: M3B_NOTES §9a)
-        2106 => {}
-        2101 => m.konpaku_start = Some(2), // port: debug.lisp 2101 — (setf *konpaku-start* 2): the next START-MATCH's Konpaku
-        2393 if m.fighter.get(m.p1).is_some() && m.fighter.get(m.p2).is_some() => {
-            // port: debug.lisp 2393 — P1 and P2 2.2 m apart, each vpad cleared and a switched-off CPU's held press let go (a guard).
-            // (Without fighters the Lisp's PLACE signals an error: the next arm.)
-            place(m, 2.2);
-            for e in [m.p1, m.p2] {
-                m.pilot.get_mut(e).expect("a pilot").vpad.clear();
-                if let Some(b) = m.fighter.get_mut(e).and_then(|f| f.brain.as_mut()) {
-                    b.press_left = 0;
-                }
-            }
-        }
-        2393 => crate::unported!(m, "debug 2393 without fighters"), // (the Lisp's PLACE signals an error; never sent so in a frozen scene)
-        2700..=2709 => portrait_test(m, c - 2700),
-        // FORCE-SPECIAL's Kenpachi scenes (the other k are retired kits' or no-ops; 2320-2329 / 2390-2397 are narrower ranges, unported)
-        2305 | 2306 | 2308..=2310 => force_special(m, s, c - 2300),
-        2440..=2449 => lhud_review(m, c - 2440),
-        2325 => deck_scene(m, s),
-        74007 => ichigo_test(m, s, 7), // (the in-scope scripts' only ICHIGO-TEST row; the others stay unported)
-        74904 => ichigo_ns3_clones(m), // (trial-sp-costs' WAVE clone replay: M4a Task 4)
-        2508 => lhud_p2_form(m),
-        2513 => m.time.slowmo(m.knobs.core_clash_slowmo_scale, 3.0, false),
-        // (the Lisp's (fighter *p1*) on NIL is an error: 2510-2512 read P1 only; 2311's gauges loop takes each side that has one)
-        2311 | 2510..=2512 if m.fighter.get(m.p1).is_some() => hisagi_script_helpers(m, c),
-        2311 | 2510..=2512 => crate::unported!(m, "debug 2311 / 2510-2512 without P1"),
-        84000 | 84001 | 84004 | 84005 => ken_core_scene(m, s, c),
-        83000..=83999 => crate::hisagi::debug::hisagi_debug(m, s, c),
-        87000..=87999 => crate::yama::debug::yama_debug(m, s, c),
-        // ponytail: leaked once per run, on the path that stops it
-        _ => crate::unported!(m, Box::leak(format!("debug {c}").into_boxed_str())),
+    ranges::dispatch(m, s, c);
+    sync_jobs(m, s);
+}
+
+/// The Lisp's globals a debug command writes are no snapshot roots (sim-state.lisp): the knobs (2600+, 22000+, 23000+, 2829 / 2831, the
+/// 74600-74999 knobs), the kits' factors (KIT-MULT / KIT-TAKEN: kits are SNAPSHOT-SHARED), `*god*` and a move's `:window` (74500+). A
+/// CPU job's rollout still to come reads them live there. The port's pending jobs hold copies of the match (their slots), so each gets
+/// the live values after every command (`*probe*`, which a step writes, is a shared cell instead: `scenes::Probe`).
+fn sync_jobs(m: &Match, s: &mut Search) {
+    let slots = s.mc_jobs.iter_mut().filter_map(|j| j.snap.as_mut()).chain(s.strat_jobs.iter_mut().filter_map(|j| j.snap.as_mut()));
+    for slot in slots {
+        let r = &mut *slot.0;
+        (r.knobs, r.kits, r.god, r.window_override) = (m.knobs.clone(), m.kits.clone(), m.god, m.window_override);
     }
 }
 
 /// port: debug 2504 — human Kenpachi vs a HARD Ichigo CPU that learns (DUEL_AI_STRATEGY §8.14): VS CPU, the learner on as in play,
-/// `*fq-tables*` forgotten (the attach reads the page), the match started with its cinematics skipped. (`*probe*` is never set here;
-/// `*one-hand*` is ONE-HAND-EFFECTIVE-P, NIL headless: the touch deck's branches are M3's.)
+/// `*fq-tables*` forgotten (the attach reads the page), the match started with its cinematics skipped, the mash probe off.
+/// (`*one-hand*` is ONE-HAND-EFFECTIVE-P, NIL headless: the touch deck's branches are M3's.)
 fn debug_vs_learner(m: &mut Match, s: &mut Search) {
     (m.picks, m.mode, m.difficulty) = ([Kenpachi, Ichigo], Mode::VsCpu, crate::components::Difficulty::Hard);
+    m.probe.set(None);
     m.settings.one_hand = m.settings.one_hand_effective_p();
     s.learn_debug_off = false;
     s.fq_tables.clear();
@@ -118,11 +52,12 @@ fn debug_vs_learner(m: &mut Match, s: &mut Search) {
 }
 
 /// port: debug 2500+k — human P1 vs an idle CPU P2 (its brain off), VS CPU, `*match-seed*` 1, the match started with its cinematics
-/// skipped: K 0 Ichigo vs Kenpachi, 1 Kenpachi vs Ichigo, 2 Ichigo vs Ichigo, 3 Kenpachi vs Kenpachi. (`*probe*` is never set here;
-/// `*one-hand*` is ONE-HAND-EFFECTIVE-P.)
+/// skipped: K 0 Ichigo vs Kenpachi, 1 Kenpachi vs Ichigo, 2 Ichigo vs Ichigo, 3 Kenpachi vs Kenpachi; the mash probe off. (`*one-hand*`
+/// is ONE-HAND-EFFECTIVE-P.)
 fn debug_vs_idle(m: &mut Match, s: &mut Search, k: usize) {
     m.picks = [[Ichigo, Kenpachi], [Kenpachi, Ichigo], [Ichigo, Ichigo], [Kenpachi, Kenpachi]][k];
     (m.mode, m.match_seed) = (Mode::VsCpu, 1);
+    m.probe.set(None);
     m.settings.one_hand = m.settings.one_hand_effective_p();
     let skip = std::mem::replace(&mut m.skip_cines, true); // (let ((*skip-cines* t)) …)
     crate::flow::start_match(m, s);
@@ -130,11 +65,18 @@ fn debug_vs_idle(m: &mut Match, s: &mut Search, k: usize) {
     brain_off(m, m.p2, true);
 }
 
-/// port: debug.lisp LHUD-SCENE (2505 / 2495: PRACTICE nil, the default picks; 2495 plays the intro) — human Ichigo (P1) vs Kenpachi
-/// with his CPU off, VS CPU, `*match-seed*` 1, one-handed where it is in effect (ONE-HAND-EFFECTIVE-P), cinematics skipped unless
-/// INTRO. (`*probe*` NIL: never set by a ported command.)
-fn lhud_scene(m: &mut Match, s: &mut Search, intro: bool) {
-    (m.picks, m.mode, m.match_seed) = ([Ichigo, Kenpachi], Mode::VsCpu, 1);
+/// port: debug.lisp LHUD-SCENE in VS CPU (2495 / 2496; 2505's is `scenes::lhud_phone_scene`).
+fn lhud_scene(m: &mut Match, s: &mut Search, intro: bool, picks: [Character; 2]) {
+    lhud_scene_mode(m, s, false, intro, picks);
+}
+
+/// port: debug.lisp LHUD-SCENE (2505 / 2506 the phone scene, VS CPU / PRACTICE; 2495 the intro played; 2496 other PICKS) — human P1 vs
+/// P2 with his CPU off, `*match-seed*` 1, the mash probe off, one-handed where it is in effect (ONE-HAND-EFFECTIVE-P), cinematics skipped
+/// unless INTRO.
+fn lhud_scene_mode(m: &mut Match, s: &mut Search, practice: bool, intro: bool, picks: [Character; 2]) {
+    (m.picks, m.match_seed) = (picks, 1);
+    m.probe.set(None);
+    m.mode = if practice { Mode::Practice } else { Mode::VsCpu };
     m.settings.one_hand = m.settings.one_hand_effective_p();
     let skip = std::mem::replace(&mut m.skip_cines, !intro); // (let ((*skip-cines* (not intro))) …)
     crate::flow::start_match(m, s);
@@ -187,67 +129,12 @@ pub(crate) fn force_cmd(m: &mut Match, e: Entity, cmd: &'static str) {
     crate::fighter::try_kit_command(m, e, cmd, button);
 }
 
-/// port: debug.lisp FORCE-SPECIAL (2300+k) — Kenpachi's scenes (P1 Kenpachi vs an idle Ichigo, CPUs off): 5 his Shikai 7 m out told
-/// SP1 (NIL in the Shikai: nothing starts), 6 his Breaker 3.5 m into P2's held guard, 8 the stance 4 m out, 9 BUTTAGIRU and 10 the SP2
-/// charge 5 m out. (The dispatch sends only these k.)
-fn force_special(m: &mut Match, s: &mut Search, k: i64) {
-    m.cine_hold = false;
-    ensure_battle(m, s, Kenpachi, Ichigo, false);
-    place(m, [7.0, 3.5, 0.0, 4.0, 5.0, 5.0][(k - 5) as usize]);
-    let (p1, p2) = (m.p1, m.p2);
-    match k {
-        5 => {
-            force_form(m, p1, Form::Nozarashi);
-            force_cmd(m, p1, "sp1");
-        }
-        6 => {
-            let tick = m.match_tick;
-            let f = m.fighter.get_mut(p2).expect("P2");
-            (f.state, f.guard_t, f.state_t) = (State::Guard, 30, tick);
-            let b = f.brain.as_mut().expect("P2's brain");
-            (b.press, b.press_left) = (Some(crate::components::Sym(":GUARD")), 120); // (off: held)
-            force_cmd(m, p1, "breaker");
-        }
-        8 => force_cmd(m, p1, "sig"),
-        9 => force_cmd(m, p1, "sp1"),
-        10 => force_cmd(m, p1, "sp2"),
-        _ => unreachable!("debug 2300+{k}: the dispatch sends 5, 6, 8-10"),
-    }
-}
-
-/// port: debug.lisp FORCE-SPECIAL 11 (2311: `*cine-hold*` off, both awakening gauges full) and 2510-2512 (P1's SP pointer 1 / 2 / 3), the
-/// generic commands Hisagi's scripts send (duel-hisagi-bankai.json; page-log-check row 10, M4a Task 10).
-fn hisagi_script_helpers(m: &mut Match, c: i64) {
-    if c == 2311 {
-        m.cine_hold = false;
-        let max = m.knobs.awaken_max;
-        for e in [m.p1, m.p2] {
-            if let Some(g) = m.gauges.get_mut(e) {
-                g.awaken = max;
-            }
-        }
-    } else {
-        let p1 = m.p1;
-        m.fighter.get_mut(p1).expect("P1").ptr = c - 2509;
-    }
-}
-
-/// port: debug.lisp 2322-2325's 2325 row — Ichigo vs Kenpachi 3.5 m apart, P1's flash step full and no burst, `*one-hand*`
-/// ONE-HAND-EFFECTIVE-P (the one-hand deck's scenes, deck-83000 / deck-83010). 2322-2324 (a burst on P1 too) stay unported.
-fn deck_scene(m: &mut Match, s: &mut Search) {
-    ensure_battle(m, s, Ichigo, Kenpachi, false);
-    place(m, 3.5);
-    let fs = m.knobs.fs_max;
-    let g = m.gauges.get_mut(m.p1).expect("P1's gauges");
-    (g.fs, g.burst) = (fs, None);
-    m.settings.one_hand = m.settings.one_hand_effective_p();
-}
-
 /// port: debug.lisp LHUD-REVIEW (2440+k) — the handheld screen's review states on the running battle: both 2.2 m apart, idle, full
 /// gauges, pointer 1, no awakening / SUBLIMATION / DRIVE, then by K: 1 / 2 pointer 2 / 3; 3 Reishi 15 % and P1's Konpaku 6; 4 the flash
 /// step empty; 5 at half; 6 the awakening ready; 7 P1 awakened in KESSA with DRIVE 60; 8 SUBLIMATION 60 over a full awakening; 9 the
-/// clock at 9 s. (`*probe*` NIL: never set by a ported command.)
+/// clock at 9 s; the mash probe off.
 fn lhud_review(m: &mut Match, k: i64) {
+    m.probe.set(None);
     place(m, 2.2);
     let (fs_max, awaken_max) = (m.knobs.fs_max, m.knobs.awaken_max);
     for e in [m.p1, m.p2] {
@@ -306,100 +193,6 @@ fn portrait_test(m: &mut Match, k: i64) {
             m.look(crate::look::LookEvent::PortraitConsing { p, q, behind_yaw });
         }
         _ => {} // (CASE: no clause)
-    }
-}
-
-/// One row of ichigo.lisp `*ichigo-tests*`: P1's form, P2's character and form, the distance, P2's action (a kit command), P1's
-/// clones.
-type IchigoTest = (Form, Character, Form, f32, Option<String>, usize);
-
-/// Row K of `*ichigo-tests*` from duel-data (tuning.json `*ICHIGO-TESTS*`: `["kessa", "kenpachi", "base", 8.0, null, 3]`), read when
-/// the command runs.
-fn ichigo_test_row(m: &Match, k: usize) -> IchigoTest {
-    let r = m.data.tuning["*ICHIGO-TESTS*"][k].as_array().unwrap_or_else(|| panic!("*ichigo-tests*: no row {k}"));
-    let kw = |i: usize| r[i].as_str().unwrap_or_else(|| panic!("*ichigo-tests* row {k}: {i} not a keyword"));
-    let form = |i: usize| Form::from_name(kw(i)).unwrap_or_else(|| panic!("*ichigo-tests* row {k}: no form {}", kw(i)));
-    let c2 = Character::from_name(kw(1)).unwrap_or_else(|| panic!("*ichigo-tests* row {k}: no character {}", kw(1)));
-    let d = r[3].as_f64().expect("*ichigo-tests*: the distance") as f32;
-    (form(0), c2, form(2), d, r[4].as_str().map(String::from), r[5].as_u64().expect("*ichigo-tests*: the clones") as usize)
-}
-
-/// port: ichigo.lisp ICHIGO-TEST — row K of `*ichigo-tests*`: P1 Ichigo in form F1 D m from C2 in form F2 (CPUs off), both gauges
-/// full, P1's clones N (ICHIGO-SET-CLONES), P2 told ACT.
-fn ichigo_test(m: &mut Match, s: &mut Search, k: usize) {
-    let (f1, c2, f2, d, act, n) = ichigo_test_row(m, k);
-    ensure_battle(m, s, Ichigo, c2, false);
-    let (p1, p2) = (m.p1, m.p2);
-    for (e, f) in [(p1, f1), (p2, f2)] {
-        if m.fighter.get(e).expect("fighter").form != f {
-            force_form(m, e, f);
-        }
-    }
-    place(m, d);
-    full_gauges(m, p1, None);
-    full_gauges(m, p2, None);
-    if n > 0 {
-        ichigo_set_clones(m, p1, n);
-    }
-    if act.is_some() {
-        crate::unported!(m, "ichigo-test's P2 action") // (rows 2, 4, 10)
-    }
-}
-
-/// port: ichigo.lisp ICHIGO-SET-CLONES — E's clones exactly N (the old ones destroyed), on a ring 1.2 m round him, 0.9 rad apart from
-/// his yaw (source `:debug`).
-fn ichigo_set_clones(m: &mut Match, e: Entity, n: usize) {
-    use crate::ichigo::clones::{clone_spawn, ichigo_clones, Src};
-    for h in ichigo_clones(m, e) {
-        m.destroy(h);
-    }
-    let (p, yaw) = (crate::fighter::pos_of(m, e), crate::fighter::yaw_of(m, e));
-    for i in 0..n {
-        let a = yaw + (i as f32 - 1.0) * 0.9; // ((+ yaw (* (- i 1) 0.9)))
-        clone_spawn(m, e, p[0] + 1.2 * crate::math::fwd_x(a), p[2] + 1.2 * crate::math::fwd_z(a), Src::Debug);
-    }
-}
-
-/// port: ichigo.lisp ICHIGO-DEBUG 74904 — P1's clones replaced by two NS3 clones (they replay his J / AS: the steal scene), at his
-/// right (`:ns-a`) and his left (`:ns-b`) (ICHIGO-NS-SLOT).
-fn ichigo_ns3_clones(m: &mut Match) {
-    use crate::ichigo::clones::{clone_spawn, ichigo_clones, ns_slot, Src};
-    let e = m.p1;
-    for h in ichigo_clones(m, e) {
-        m.destroy(h);
-    }
-    for (src, side) in [(Src::NsA, 1), (Src::NsB, -1)] {
-        let (p, yaw) = (crate::fighter::pos_of(m, e), crate::fighter::yaw_of(m, e));
-        let (x, z) = ns_slot(m, side, p[0], p[2], yaw);
-        clone_spawn(m, e, x, z, src);
-    }
-}
-
-/// port: ken.lisp KEN-CORE-DEBUG's scene (84000 / 84001 / 84004 / 84005): human P1 Kenpachi and an idle Ichigo P2 2.2 m apart, both
-/// CPUs off, gauges full, P1's awakening / SUBLIMATION / DRIVE cleared; 84001 in the Shikai (awakened, L 0), 84004 / 84005 in the
-/// Bankai KYORAN / ZANKAI (awakened).
-fn ken_core_scene(m: &mut Match, s: &mut Search, c: i64) {
-    ensure_battle(m, s, Kenpachi, Ichigo, false);
-    brain_off(m, m.p1, true);
-    place(m, 2.2);
-    let (p1, p2) = (m.p1, m.p2);
-    full_gauges(m, p1, None);
-    full_gauges(m, p2, None);
-    let g = m.gauges.get_mut(p1).expect("gauges");
-    (g.awakened, g.aw_full, g.awaken, g.sub, g.sub_s, g.drive) = (false, false, 0.0, 0.0, 0.0, 0.0);
-    match c {
-        84001 => {
-            force_form(m, p1, Form::Nozarashi);
-            let g = m.gauges.get_mut(p1).unwrap();
-            (g.awakened, g.meter) = (true, 0.0);
-        }
-        84004 | 84005 => {
-            force_form(m, p1, if c == 84004 { Form::Bankai } else { Form::Bankai2 });
-            m.gauges.get_mut(p1).unwrap().awakened = true;
-            let kit = crate::look::KitRef(crate::fighter::kit_of(m, p1));
-            m.look(crate::look::LookEvent::RefreshLook { e: p1, kit }); // look: (refresh-look *p1*)
-        }
-        _ => {}
     }
 }
 
@@ -491,53 +284,19 @@ fn cine_at(m: &mut Match, s: &mut Search, k: i64, f: i64) {
     }
 }
 
-/// port: ichigo.lisp ICHIGO-CINE-AT (75000 + 80 i + k: cinematic i at frame 3k; 86110 the 超速連斬 at 40): P1 Ichigo 3 m from Kenpachi
-/// in its form (4 Kikon souls for 千影), the cinematic held at frame F; when it already runs, it goes on to F.
-fn ichigo_cine_at(m: &mut Match, s: &mut Search, name: crate::ichigo::cine::IcCine, f: i64) {
-    use crate::ichigo::cine::IcCine::*;
-    let cn = crate::cine::CineName::Ichigo(name);
-    if m.cine.as_ref().map(|c| c.name) != Some(cn) {
-        crate::cine::abort_cine(m);
-        m.cine_hold = false;
-        ensure_battle(m, s, Ichigo, Kenpachi, false);
-        place(m, 3.0);
-        let p1 = m.p1;
-        force_form(m, p1, if matches!(name, Kikon | HeavyKikon | RushKikon) { Form::Base } else { Form::Kessa });
-        if name == KessaKikon {
-            m.fighter.get_mut(p1).unwrap().kikon_n = 4;
-        }
-        crate::cine::start_cine(m, cn, m.p1, m.p2, None);
+/// `(setf (kit-mult / kit-taken (find-kit C FORM)) X)`: this match's kit row points at a copy with the new factor (the data is shared;
+/// the match's KitTable is its own once written, so a snapshot keeps the old one).
+/// ponytail: leaks one Kit per command (debug only).
+pub(crate) fn set_kit_x(m: &mut Match, c: Character, form: Form, mult: Option<f32>, taken: Option<f32>) {
+    let row = std::sync::Arc::make_mut(&mut m.kits).row_mut(c, form).expect("the kit");
+    let mut k = row.kit.clone();
+    if let Some(x) = mult {
+        k.mult = x;
     }
-    if let Some(c) = m.cine.as_mut() {
-        m.cine_hold = true;
-        c.hold = Some(f);
+    if let Some(x) = taken {
+        k.taken = x;
     }
-}
-
-/// port: ken.lisp KEN-CORE-DEBUG's played Kikon cinematics, each on its scene 3 m apart: 84094 / 84095 the Shikai's pointer 1 / 2 (on
-/// 84001), 84096 / 84097 the Bankai's 狂嵐 / 斬壞 (on 84004 / 84005, 4 souls, CINE-STAGE), 84006-84008 the sealed form's 鈴 / 斬ってみろよ /
-/// 両断 (on 84000, 3 souls, CINE-STAGE).
-fn ken_core_cine(m: &mut Match, s: &mut Search, c: i64) {
-    use crate::cine::{cine_stage, start_cine, CineName};
-    use crate::ken::cine::KenCine::*;
-    let (scene, name, souls) = match c {
-        84094 => (84001, SKikon1, None),
-        84095 => (84001, SKikon2, None),
-        84096 => (84004, KrKikon, Some(4)),
-        84097 => (84005, ZhKikon, Some(4)),
-        84006 => (84000, ZKikon1, Some(3)),
-        84007 => (84000, ZKikon2, Some(3)),
-        _ => (84000, ZKikon3, Some(3)),
-    };
-    ken_core_scene(m, s, scene);
-    place(m, 3.0);
-    m.cine_hold = false;
-    let (p1, p2) = (m.p1, m.p2);
-    if let Some(n) = souls {
-        m.fighter.get_mut(p1).unwrap().kikon_n = n;
-        cine_stage(m, p1, p2);
-    }
-    start_cine(m, CineName::Ken(name), p1, p2, None);
+    row.kit = Box::leak(Box::new(k));
 }
 
 /// `(setf (brain-off (brain e)) off)` when E has a brain.
@@ -590,7 +349,8 @@ pub fn place(m: &mut Match, dist: f32) {
 
 /// port: FORCE-FORM: SET-FORM, then awakened when the new kit is an awakening.
 pub fn force_form(m: &mut Match, e: Entity, form: Form) {
-    if crate::gauges::set_form(m, e, form) && crate::fighter::kit_of(m, e).awakening {
+    crate::gauges::set_form(m, e, form); // (SET-FORM's result ignored, as FORCE-FORM does)
+    if crate::fighter::kit_of(m, e).awakening {
         m.gauges.get_mut(e).unwrap().awakened = true;
     }
 }
@@ -748,6 +508,32 @@ mod tests {
         assert_eq!(off(&m, m.p2), Some(true));
     }
 
+    /// debug 2123 (`*no-draw*` 3): DRAW-SCENE skips CINE-DRAW, whose DURING forms write sim state, and so does the headless frame:
+    /// KEN-KR-KIKON-CINE's DURING (108-130) blows the victim away only when CINE-DRAW runs; 2123 again draws it.
+    #[test]
+    fn no_draw_3_skips_cine_draw_headless() {
+        use crate::cine::CineName;
+        use crate::ken::cine::KenCine;
+        let run = |cmds: &[i64]| {
+            let (mut m, mut s) = title();
+            debug_command(&mut m, &mut s, 2503); // (Kenpachi vs an idle Kenpachi)
+            for &c in cmds {
+                debug_command(&mut m, &mut s, c);
+            }
+            let (p1, p2) = (m.p1, m.p2);
+            crate::cine::start_cine(&mut m, CineName::Ken(KenCine::KrKikon), p1, p2, None);
+            while m.cine.as_ref().is_some_and(|c| c.cf < 115) {
+                assert!(crate::flow::frame_headless(&mut m, &mut s, &mut crate::flow::NoInput, &mut crate::look::NoLook));
+            }
+            assert_eq!(m.cine.as_ref().map(|c| c.cf), Some(115));
+            (m.no_draw, crate::fighter::pos_of(&m, p2))
+        };
+        let (on, off, again) = (run(&[]), run(&[2123]), run(&[2123, 2123]));
+        assert_eq!((on.0, off.0, again.0), ([false; 4], [false, false, false, true], [false; 4]));
+        assert_ne!(on.1, off.1, "the DURING's blow-away skipped under 2123");
+        assert_eq!(on.1, again.1);
+    }
+
     fn title() -> (Match, Search) {
         let mut m = crate::hashline::tests::new_match();
         crate::flow::go_title(&mut m);
@@ -769,7 +555,7 @@ mod tests {
         assert!(m.skip_cines && m.cine.as_ref().unwrap().skip);
         debug_command(&mut m, &mut s, 2100);
         assert!(!m.skip_cines && !m.cine_hold);
-        assert_eq!(m.unported, None);
+        assert_eq!(m.halt, None);
     }
 
     /// Debug 2106 (`*perf-log*`) changes nothing the sim or the draw reads (the state hash line); 2107 logs that line while P1 lives
@@ -789,7 +575,7 @@ mod tests {
         m.log.clear();
         debug_command(&mut m, &mut s, 2107);
         assert!(m.log.is_empty());
-        assert_eq!(m.unported, None);
+        assert_eq!(m.halt, None);
     }
 
     /// Debug 2101 (`*konpaku-start*` 2, M4b Task 8: the Yamamoto Kikon scripts send it): every later START-MATCH gives both 2 Konpaku,
@@ -804,11 +590,11 @@ mod tests {
         debug_command(&mut m, &mut s, 2101);
         assert_eq!(k(&m), [max, max], "the running match keeps its Konpaku");
         debug_command(&mut m, &mut s, 2501);
-        assert_eq!((k(&m), m.unported), ([2, 2], None), "the next START-MATCH starts both at 2");
+        assert_eq!((k(&m), m.halt), ([2, 2], None), "the next START-MATCH starts both at 2");
     }
 
     /// Debug 2393: both fighters 2.2 m apart, idle, their vpads cleared and a held CPU press let go; without fighters it is refused
-    /// (the Lisp's PLACE errors), never handed to FORCE-SPECIAL's range.
+    /// (the Lisp's PLACE errors: the halt, M5-R4 a), never handed to FORCE-SPECIAL's range.
     #[test]
     fn debug_2393_places_or_refuses() {
         let (mut m, mut s) = title();
@@ -820,7 +606,7 @@ mod tests {
         assert_eq!(m.fighter.get(m.p2).unwrap().brain.as_ref().unwrap().press_left, 0);
         let mut m = crate::hashline::tests::new_match(); // (no fighters spawned)
         debug_command(&mut m, &mut s, 2393);
-        assert_eq!(m.unported, Some("debug 2393 without fighters"));
+        assert_eq!(m.halt, Some("debug 2393 without fighters"));
     }
 
     /// 2311 (both awakening gauges full, `*cine-hold*` off) and 2510-2512 (P1's SP pointer), on the title's plaza and in a battle.
@@ -829,7 +615,7 @@ mod tests {
         let (mut m, mut s) = title();
         debug_command(&mut m, &mut s, 2311); // (the title's plaza fighters: the Lisp's *p1* / *p2* are set there too)
         debug_command(&mut m, &mut s, 2512);
-        assert_eq!(m.unported, None);
+        assert_eq!(m.halt, None);
         let (mut m, mut s) = title();
         debug_command(&mut m, &mut s, 83000);
         m.cine_hold = true;
@@ -840,7 +626,7 @@ mod tests {
             debug_command(&mut m, &mut s, c);
             assert_eq!(m.fighter.get(m.p1).unwrap().ptr, p);
         }
-        assert_eq!(m.unported, None);
+        assert_eq!(m.halt, None);
     }
 
     /// FORCE-SPECIAL 5, 6, 8, 9, 10 (2305-2310): P1 Kenpachi against an idle Ichigo at the scene's distance; the kit command's move
@@ -850,7 +636,7 @@ mod tests {
         for (c, d, mv) in [(2305, 7.0, None), (2306, 3.5, Some("ke-breaker")), (2308, 4.0, Some("ke-stance")), (2309, 5.0, Some("ke-buttagiru")), (2310, 5.0, Some("ke-charge"))] {
             let (mut m, mut s) = title();
             debug_command(&mut m, &mut s, c);
-            assert_eq!(m.unported, None, "{c}");
+            assert_eq!(m.halt, None, "{c}");
             let (p1, p2) = (m.p1, m.p2);
             let ch = |e| m.fighter.get(e).unwrap().character;
             assert_eq!((ch(p1), ch(p2)), (Some(Kenpachi), Some(Ichigo)), "{c}");
@@ -877,7 +663,7 @@ mod tests {
             let (mut m, mut s) = title();
             debug_command(&mut m, &mut s, 2505);
             debug_command(&mut m, &mut s, 2440 + k);
-            assert_eq!(m.unported, None, "{k}");
+            assert_eq!(m.halt, None, "{k}");
             let (p1, p2) = (m.p1, m.p2);
             assert_eq!(crate::fighter::pos_of(&m, p2)[0] - crate::fighter::pos_of(&m, p1)[0], 2.2);
             for e in [p1, p2] {
@@ -929,31 +715,7 @@ mod tests {
         let (p, q) = (crate::fighter::pos_of(&m, m.p1), crate::fighter::pos_of(&m, m.p2));
         let d = ((q[0] - p[0]).powi(2) + (q[2] - p[2]).powi(2)).sqrt();
         assert!((d - 4.0).abs() < 1e-5 && q[1] == 0.0, "{p:?} {q:?}");
-        assert_eq!(m.unported, None);
-    }
-
-    /// ICHIGO-TEST 7 (74007): P1 Ichigo in KESSA 8 m from an idle Kenpachi, gauges full, three `:debug` clones (not NS3's), the old ones
-    /// gone; a second 74007 keeps exactly three.
-    #[test]
-    fn ichigo_test_7_three_clones() {
-        use crate::ichigo::clones::{ichigo_clones, live_clones, ns_clone_p, Src};
-        let (mut m, mut s) = title();
-        // (the row is duel-data's tuning.json `*ICHIGO-TESTS*`[7], not a copy: `(:kessa :kenpachi :base 8.0 nil 3)`)
-        let r = ichigo_test_row(&m, 7);
-        assert_eq!(r, (Form::Kessa, Kenpachi, Form::Base, 8.0, None, 3));
-        for _ in 0..2 {
-            debug_command(&mut m, &mut s, 74007);
-            assert_eq!(m.unported, None);
-            let (p1, p2) = (m.p1, m.p2);
-            assert_eq!((m.fighter.get(p1).unwrap().form, m.fighter.get(p2).unwrap().character), (Form::Kessa, Some(Kenpachi)));
-            assert_eq!(crate::fighter::pos_of(&m, p2)[0] - crate::fighter::pos_of(&m, p1)[0], r.3); // (the row's distance)
-            assert_eq!(m.gauges.get(p1).unwrap().fs, m.knobs.fs_max);
-            assert_eq!((ichigo_clones(&mut m, p1).len(), live_clones(&mut m, p1).len()), (r.5, r.5)); // (the row's clones)
-            for h in ichigo_clones(&mut m, p1) {
-                let crate::components::HzData::Icc(i) = m.hazard.get(h).unwrap().data else { panic!("a clone's ICC") };
-                assert!(m.iccs[i].src == Some(Src::Debug) && !ns_clone_p(&m.iccs[i]));
-            }
-        }
+        assert_eq!(m.halt, None);
     }
 
     /// LM-RESULTS-SCENE 3 (debug 2404, the brief's "2403": 2401-2403 are the three outcomes) puts SELECT up with P1 Hisagi; since M4a
@@ -962,7 +724,7 @@ mod tests {
     fn debug_2404_selects_hisagi() {
         let (mut m, mut s) = title();
         debug_command(&mut m, &mut s, 2404);
-        assert_eq!((m.flow, m.picks, m.unported), (Flow::Select, [Hisagi, Ichigo], None));
+        assert_eq!((m.flow, m.picks, m.halt), (Flow::Select, [Hisagi, Ichigo], None));
     }
 
     #[test]
@@ -993,7 +755,34 @@ mod tests {
         set_field(&mut m, None, "SIM-RND-STATE", &LispValue::Int(1779033703)).unwrap();
         assert_eq!((m.fighter.get(m.p2).unwrap().state, m.rng.state()), (State::Guard, 1779033703));
         assert_eq!(set_field(&mut m, Some(0), "HSS-BOUND", &LispValue::T), Ok(()));
-        assert!(m.hss.get(m.p1).unwrap().bound && m.unported.is_none()); // (Hisagi's bind flags: M4a Task 3)
+        assert!(m.hss.get(m.p1).unwrap().bound && m.halt.is_none()); // (Hisagi's bind flags: M4a Task 3)
         assert!(set_field(&mut m, Some(0), "HSS-NOPE", &LispValue::T).is_err());
+    }
+
+    /// A debug command between two rollouts of one CPU job: the second rollout reads the command's knob, kit and `*god*` writes (the
+    /// Lisp's globals, no snapshot roots), not the values the job's snapshot was taken with.
+    #[test]
+    fn a_pending_job_sees_a_commands_globals() {
+        let (mut m, mut s) = title();
+        debug_command(&mut m, &mut s, 4005); // (Ichigo vs Kenpachi, both NORMAL CPUs: full-sim jobs)
+        let mut frames = 0;
+        while !s.mc_jobs.first().is_some_and(|j| j.n == 1) {
+            assert!(crate::flow::frame_headless(&mut m, &mut s, &mut crate::flow::NoInput, &mut crate::look::NoLook) && frames < 20_000);
+            frames += 1;
+        }
+        let r0 = m.knobs.red_threshold;
+        debug_command(&mut m, &mut s, 2625);
+        debug_command(&mut m, &mut s, 74125);
+        debug_command(&mut m, &mut s, 2400);
+        debug_command(&mut m, &mut s, 74507); // (the parry window f2..f8: `:ic-k-parry`'s :window, written in the move's params)
+        assert!(r0 != 0.25 && m.window_override.is_some());
+        let j = &s.mc_jobs[0];
+        let (e, rng, dif) = (j.e, j.rng, j.dif);
+        let snap = s.mc_jobs[0].snap.take().unwrap();
+        let (sc, _) = crate::cpu::mcts::rollout_start(&mut s, &snap.0, rng, e, dif);
+        let r = &*sc.0;
+        assert_eq!((r.knobs.red_threshold, r.kits.row(Ichigo, Form::Base).kit.mult, r.god), (0.25, 0.75, true));
+        let parry = crate::fighter::id_of(&m, crate::kit::find_move(m.data, "ic-k-parry").unwrap());
+        assert_eq!(r.window_override, Some((parry, (2, 8))));
     }
 }

@@ -23,6 +23,7 @@ use crate::ecs::Entity;
 use crate::fighter::fighter;
 use crate::hashline::Enc;
 use crate::state::{Match, Mode, Winner};
+use crate::screens::Msg;
 use duel_data::tuning::Value;
 use duel_data::Data;
 
@@ -158,10 +159,12 @@ fn pooled_copy(s: &mut Search, me: i64, vs: i64, lib: Strat) -> Strat {
 }
 
 /// port: FQ-TABLE — the cell of the player's copy of LIB (the lookup's Q selector) for roster indices ME / VS: in memory, else the
-/// page's when it was saved from this same offline table, else a fresh copy (made the newest cell). Returns its index in `fq_tables`.
-pub fn fq_table(s: &mut Search, me: i64, vs: i64, lib: Strat, unit: i64) -> usize {
+/// page's when it was saved from this same offline table, else a fresh copy (made the newest cell). Returns its index in `fq_tables`,
+/// and when it made the cell (not in memory) its LOG-MSG line `duel fq load ME VS page|fresh matches M checksum C` (`Msg::FqLoad`, for
+/// the caller with the match to log it: FQ-ATTACH!).
+pub fn fq_table_load(s: &mut Search, me: i64, vs: i64, lib: Strat, unit: i64) -> (usize, Option<Msg>) {
     if let Some(i) = s.fq_tables.iter().position(|c| (c.me, c.vs) == (me, vs)) {
-        return i; // (ASSOC's first match; a key is never pushed twice)
+        return (i, None); // (ASSOC's first match; a key is never pushed twice)
     }
     let base = fq_page_base(me, vs);
     let n = page_get(s, base).clamp(0, 999);
@@ -170,11 +173,12 @@ pub fn fq_table(s: &mut Search, me: i64, vs: i64, lib: Strat, unit: i64) -> usiz
         Some((fq, m)) => (Some(fq), m),
         None => (None, 0),
     };
-    // log-msg: "duel fq load ME VS page|fresh matches M checksum C" (a console line: the trace's R line, never compared)
+    // log-msg: "duel fq load ME VS page|fresh matches M checksum C" (the offline table's FQ-CHECKSUM)
+    let line = Msg::FqLoad { me, vs, page: fq.is_some(), matches: m, checksum: super::strategy::fq_checksum(lib.fq().unwrap(), unit) };
     let st = pooled_copy(s, me, vs, lib);
     let q = q_of(fq.as_ref().unwrap_or_else(|| lib.fq().unwrap())); // (the page's q, else the entry's: never a forgotten cell's)
     s.fq_tables.insert(0, FqCell { me, vs, st, n: m, q }); // (PUSH)
-    0
+    (0, Some(line))
 }
 
 /// port: FQ-RESET-ALL — RESET LEARNING (SETTINGS): every online table forgotten, in memory and on the page (length 0 loads as fresh).
@@ -207,7 +211,10 @@ pub fn fq_attach(m: &mut Match, s: &mut Search, e: Entity) {
     }
     let me = roster(f.character.expect("a character"));
     let vs = roster(fighter(m, o).character.expect("a character"));
-    let i = fq_table(s, me, vs, lib, unit);
+    let (i, line) = fq_table_load(s, me, vs, lib, unit);
+    if let Some(l) = line {
+        m.look(crate::look::LookEvent::Log(l)); // log-msg (FQ-TABLE's, before START-MATCH's seed line)
+    }
     let st = s.fq_tables[i].st;
     let b = m.fighter.get_mut(e).unwrap().brain.as_mut().unwrap();
     (b.strat, b.fql) = (Some(st), Some(Fql { me, vs, base, recs: Vec::new() }));

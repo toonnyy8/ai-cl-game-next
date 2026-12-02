@@ -1,7 +1,7 @@
 //! port: duel/lisp/hisagi.lisp — the Shikai's hooks (lines 849-1074): his kit's :tick / :ok / :command / :hit / :struck / :reset /
 //! :hash / :link-ok / :dmg-mult / :clash / :min-reach, his moves' frame and tick hooks (the throw, the pulls, the windmill, the leap,
 //! YOSE, AS1's hop), 餘電 (§27) and the cancel's unlock (§29, every form's). PACE is the gate's debug counter (`*pacing*`, not in B):
-//! `// pace:` lines.
+//! `crate::gate::pace`.
 use super::chain::{anchor_point, hand_dist, n1_anchor, set_anchor};
 use super::state::*;
 use crate::cl::fmt_fixed_f32;
@@ -37,7 +37,7 @@ pub fn kin_on(m: &mut Match, e: Entity) {
     let st = hs(m, e);
     if !st.kin {
         (st.kin, st.kin_t) = (true, t);
-        // pace: :kin
+        crate::gate::pace(m, e, crate::gate::PaceKey::kw("KIN"), 1);
         crate::clog!(m, "{} KIN on (the cancel unlocks his close range) d {}", side_name(m, e), fmt_fixed_f32(fighter(m, e).dist, 2));
     }
 }
@@ -67,7 +67,7 @@ pub(super) fn kin_note(m: &mut Match, cx: &HitCx) {
     let Some(res) = cx.res else { return };
     let att = cx.e;
     if hs(m, att).kin && kin_hit_p(true, cx.hw.min, kin_d(m, att)) {
-        // pace: :kin-hit
+        crate::gate::pace(m, att, crate::gate::PaceKey::kw("KIN-HIT"), 1);
         let x = m.knobs.hs_kin_dmg;
         crate::clog!(
             m,
@@ -140,11 +140,17 @@ pub fn throw_out(m: &mut Match, e: Entity) {
     let st = hs(m, e);
     let n = if st.kstr { st.charge } else { 0 };
     (st.state, st.anchored, st.out_t, st.throw_t, st.throw_n) = (Sickle::Out, false, 0, t, n);
-    // pace: :throw / :maki
+    let k = if slot_name(m, e).eq_ignore_ascii_case("hs-k1") { "THROW" } else { "MAKI" };
+    crate::gate::pace(m, e, crate::gate::PaceKey::kw(k), 1);
     crate::clog!(m, "{} SICKLE OUT {}", side_name(m, e), cur_name(m, e));
 }
 
 /// E's FIGHTER-MOVE's name as `~a` prints it.
+/// `(mv-name (fighter-move (fighter e)))` as the data spells it (no allocation: the PACE keys').
+fn slot_name(m: &Match, e: Entity) -> &'static str {
+    mv(m, fighter(m, e).mv.expect("a hook's move")).name.as_str()
+}
+
 fn cur_name(m: &Match, e: Entity) -> String {
     mv(m, fighter(m, e).mv.expect("a hook's move")).name.to_uppercase()
 }
@@ -152,7 +158,15 @@ fn cur_name(m: &Match, e: Entity) -> String {
 /// port: HS-SICKLE-IN — a pull's / MODOSHI's / SP1's S frame: the sickle IN.
 pub fn sickle_in(m: &mut Match, e: Entity) {
     if hs(m, e).state != Sickle::In {
-        // pace: :modoshi / :raiden-in / :pull
+        let n = slot_name(m, e);
+        let k = if n.eq_ignore_ascii_case("hs-modoshi") {
+            "MODOSHI"
+        } else if n.eq_ignore_ascii_case("hs-raiden") {
+            "RAIDEN-IN"
+        } else {
+            "PULL"
+        };
+        crate::gate::pace(m, e, crate::gate::PaceKey::kw(k), 1);
         crate::clog!(m, "{} SICKLE IN {}", side_name(m, e), cur_name(m, e));
     }
     let st = hs(m, e);
@@ -171,7 +185,9 @@ pub fn kaza_start(m: &mut Match, e: Entity) {
     let st = hs(m, e);
     (st.charge, st.kstr, st.kz_let) = (0, false, false);
     fighter_mut(m, e).ward_until = 0;
-    // pace: :bridge (HS-KAZA-J)
+    if slot_name(m, e).eq_ignore_ascii_case("hs-kaza-j") {
+        crate::gate::pace(m, e, crate::gate::PaceKey::kw("BRIDGE"), 1);
+    }
 }
 
 /// port: HS-LEAP-TICK — J2K / J3K's :tick (S2): in the startup the leap toward the victim's position (the move step's velocity replaced).
@@ -181,7 +197,7 @@ pub fn leap_tick(m: &mut Match, e: Entity) {
     let (sf, s, d, ox, oz) = (f.sf, x.s as i64, f.dist, f.ox, f.oz);
     let sp = leap_speed(&m.knobs, d, x.reach, s, sf);
     if sf == 1 {
-        // pace: :leap
+        crate::gate::pace(m, e, crate::gate::PaceKey::kw("LEAP"), 1);
         hs(m, e).leapt = true;
     }
     if sp > 0.0 {
@@ -244,7 +260,8 @@ pub fn kaza_tick(m: &mut Match, e: Entity) {
         hs(m, e).kstr = true;
         if crate::fighter::try_kit_command(m, e, "f", Some(Button::Flash)) {
             m.pilot.get_mut(e).unwrap().vpad.consume(Button::Flash as usize);
-            // pace: :kaza-k, :charge
+            crate::gate::pace(m, e, crate::gate::PaceKey::kw("KAZA-K"), 1);
+            crate::gate::pace(m, e, crate::gate::PaceKey::kw("CHARGE"), hs_ref(m, e).charge);
             let c = charge_scale(&m.knobs, hs_ref(m, e).charge);
             crate::clog!(m, "{} windmill -> K string x{}", side_name(m, e), fmt_fixed_f32(c, 2));
             return;
@@ -275,7 +292,7 @@ pub fn as1_hop(m: &mut Match, e: Entity) {
         let yaw = yaw_of(m, e);
         let (sx, sz) = if d > 1e-3 { (dx, dz) } else { (-crate::math::f_sin(yaw), -crate::math::f_cos(yaw)) };
         crate::fighter::set_slide(m, e, to - d, n, sx, sz);
-        // pace: :as1-hop
+        crate::gate::pace(m, e, crate::gate::PaceKey::kw("AS1-HOP"), 1);
     }
 }
 
@@ -307,17 +324,28 @@ pub fn hit(m: &mut Match, cx: &HitCx) {
     if throw_name_p(&m.knobs, &x.name) && is_his_move(m, att, x) && !hs(m, att).anchored {
         let q = pos_of(m, cx.other);
         set_anchor(m, att, q[0], q[2]);
-        // pace: :throw-hit / :throw-touch
+        let k = if crate::rules::contact_of(Some(res)) == Some(Contact::Hit) { "THROW-HIT" } else { "THROW-TOUCH" };
+        crate::gate::pace(m, att, crate::gate::PaceKey::kw(k), 1);
     }
-    // pace: the pulls' :pull-hit / :pull-touch
+    if m.knobs.hs_pulls.has(&x.name) {
+        let k = if crate::rules::contact_of(Some(res)) == Some(Contact::Hit) { "PULL-HIT" } else { "PULL-TOUCH" };
+        crate::gate::pace(m, att, crate::gate::PaceKey::kw(k), 1);
+    }
     if crate::rules::contact_of(Some(res)) == Some(Contact::Hit) && is_his_move(m, att, x) {
         let k = std::sync::Arc::clone(&m.knobs);
         zan_hit(&k, hs(m, att), x);
     }
 }
 
-/// port: HS-STRUCK — his :struck hook: the windmill's counters only (PACE).
-pub fn struck(_m: &mut Match, _cx: &HitCx) {}
+/// port: HS-STRUCK — his :struck hook: the windmill's counters only (PACE: a ranged hit warded, a crush).
+pub fn struck(m: &mut Match, cx: &HitCx) {
+    let def = cx.e;
+    if cx.ranged && cx.res.is_some() && hs_ref(m, def).kaza {
+        let f = fighter(m, def);
+        let crush = f.state == crate::components::State::Stun && f.phase == Some(crate::components::Phase::GuardBreak);
+        crate::gate::pace(m, def, crate::gate::PaceKey::kw(if crush { "WINDMILL-CRUSH" } else { "WINDMILL-BLOCK" }), 1);
+    }
+}
 
 /// port: HS-TICK — his :tick hook in the Shikai (every step, after the hits).
 pub fn tick(m: &mut Match, e: Entity) {
@@ -362,7 +390,7 @@ pub fn tick(m: &mut Match, e: Entity) {
         let (p, yaw) = (pos_of(m, e), yaw_of(m, e));
         let (ax, az) = anchor_point(&m.knobs, p[0], p[2], yaw, v.params.throw.expect("a throw's :throw"));
         set_anchor(m, e, ax, az);
-        // pace: :throw-whiff
+        crate::gate::pace(m, e, crate::gate::PaceKey::kw("THROW-WHIFF"), 1);
     }
     match hs_ref(m, e).state {
         Sickle::Out => {
@@ -376,7 +404,8 @@ pub fn tick(m: &mut Match, e: Entity) {
             st.out_t = n;
             if s == Sickle::Ret {
                 (st.state, st.ret_t) = (Sickle::Ret, ret);
-                // pace: :auto-return / :far-return
+                let k = if n >= m.knobs.hs_out_frames { "AUTO-RETURN" } else { "FAR-RETURN" };
+                crate::gate::pace(m, e, crate::gate::PaceKey::kw(k), 1);
                 crate::clog!(m, "{} SICKLE RETURNING", side_name(m, e));
             }
         }
@@ -393,7 +422,15 @@ pub fn tick(m: &mut Match, e: Entity) {
     let kaza = x.is_some_and(|v| m.knobs.hs_kazas.has(&v.name));
     hs(m, e).kaza = kaza;
     zan_tick(m, e, x.map(|v| v.name.as_str()));
-    // pace: :out-frames, the band (*pacing-log* only)
+    if m.pacing_log {
+        if hs_ref(m, e).state != Sickle::In {
+            crate::gate::pace(m, e, crate::gate::PaceKey::kw("OUT-FRAMES"), 1);
+        }
+        // port: HS-BAND (§6): :at-close < 1.8, :at-mid < 4, :at-far <= 6.5, else :at-out
+        let d = fighter(m, e).dist;
+        let band = if d < 1.8 { "AT-CLOSE" } else if d < 4.0 { "AT-MID" } else if d <= 6.5 { "AT-FAR" } else { "AT-OUT" };
+        crate::gate::pace(m, e, crate::gate::PaceKey::kw(band), 1);
+    }
 }
 
 /// port: HS-SCALED's K1 — the move K string move NAME plays at a charge of N frames: K1's copy (`var/hs-k1-scaled/hs-k1#n`, n 1-60;

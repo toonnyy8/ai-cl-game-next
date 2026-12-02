@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Bevy port M3a Task 10 (+ Task 11's row 3): the Rust page's console against the frozen page's (docs/bevy/M3A_NOTES.md §10, §11).
+# Bevy port M3a Task 10 (+ Task 11's row 3; rows up to 18 since M5 Task 6): the Rust page's console against the frozen page's (docs/bevy/M3A_NOTES.md §10, §11).
 #   tools/port/page-log-check.sh [RUST_DIST] [FROZEN_DIST] [SECS] [KEY_SECS]   (dist/rs-m3a, build/oracle/frozen-dist, 60, 36)
 # (every row at --fixed-dt 16.666667 but row 4's 8.333333: run's DT)
 # 1. Both pages under `run.mjs --fixed-dt 16.666667 --size 640x360`, Module._debug_cmd(2005) at virtual 1.0 s, SECS virtual seconds:
@@ -10,7 +10,7 @@
 #    lines must be compared.
 # 2. Review Focus 5 (M4b Task 8, M4b-R1: nobody refused): the Rust page started as Kenpachi vs Yamamoto (`?p2=yamamoto`; until M4b
 #    Task 6 it stopped there as unported) plays the match: its `duel match seed ... KENPACHI vs YAMAMOTO NORMAL` line, no
-#    `duel: stopped` and no `not ported yet` line, no rendering error, the frames done rising between virtual 8 s and 10 s (the fight
+#    `game-frame:` halt line and no `not ported yet` line, no rendering error, the frames done rising between virtual 8 s and 10 s (the fight
 #    drawn). The frozen page has no URL start, so this row runs the Rust page only.
 # 3. Ruling R28, the keyboard end to end: run.mjs's key steps play a human Kenpachi against a thinking NORMAL Ichigo on both pages for
 #    KEY_SECS virtual seconds; the same lines as row 1 are equal, with at least 5 P1 key-driven lines and 2 hash lines among them (below).
@@ -33,6 +33,11 @@
 # 14-16. M4b Task 8 (M4B_NOTES §8): Yamamoto's own scripts, unmodified (their shots dropped), on both pages: duel-yama-core and
 #    duel-yama-blaze (his Shikai's NS / AS, heat, 爆炎, the probe lines), duel-yama-bankai and duel-yama-k4-kikon (the Bankai, its marks,
 #    a Kikon cinematic played), duel-yama-s5-kikon and duel-yama-sp30 (the Shikai's Kikon cinematics, SP on the gauge, 87448 / 87449).
+# 17-18. M5 Task 6 (M5_NOTES §6): PRACTICE played on the page, its own scripts unmodified (their shots dropped) with Task 1's flags
+#    (build/oracle/pages/INDEX.json): duel-practice (MODE -> SETTINGS -> PRACTICE by keyboard, the dummy's rows, GAUGES, CAMERA, the HP /
+#    KONPAKU rows, RESET POSITION, the P1 AWAKEN row) at 640x360 for 62 s, and duel-practice-fs-phone (the handheld PRACTICE scene 2506,
+#    FLASH STEP's row by keyboard, NS1 x3 per level) at --mobile 390x844 DPR 1 for 55.1 s. The same lines as row 1 and the LOG-MSG lines
+#    with PRACTICE's own (`duel practice ...`, `duel setting ...`, `duel camera ...`: MSGRE) equal.
 # The Rust page runs under the startup heap gate 116.6 MB (M4b-R2: 112.6 + 4, Yamamoto's meshes; page-smoke's), the frozen page under
 # run.mjs's default 110.
 # ROWS="6 9" runs only those rows (a rerun of a row that timed out under load).
@@ -78,13 +83,14 @@ pair() {   # NAME SCRIPT SECS [run.mjs args]: sets ef er d nc nh np nm
   nt=$(grep -c '^duel trace' "$tmp/$n-frozen.cut")
   echo "  frozen: $(wc -l < "$tmp/$n-frozen.lines") lines to tick $lf; rust: $(wc -l < "$tmp/$n-rust.lines") lines to tick $lr; compared below tick $cut: $nc combat ($np P1 moves, steps, Hoho and rolls), $nh hash, $nt trace"
   # (the probe lines, `duel probe ...`: a command's, made on its frame, whole; M4a Task 10)
-  for f in frozen rust; do grep -E '^duel (->|match seed|probe) ' "$tmp/$n-$f.log" > "$tmp/$n-$f.msgs"; done
+  # (rows 17-18 add PRACTICE's lines: MSGRE)
+  for f in frozen rust; do grep -E "${MSGRE:-^duel (->|match seed|probe) }" "$tmp/$n-$f.log" > "$tmp/$n-$f.msgs"; done
   nm=$(wc -l < "$tmp/$n-frozen.msgs"); nq=$(grep -c '^duel probe' "$tmp/$n-frozen.msgs")
   echo "  LOG-MSG lines: frozen $nm ($nq probe), rust $(wc -l < "$tmp/$n-rust.msgs")"
   { diff "$tmp/$n-frozen.cut" "$tmp/$n-rust.cut"; diff "$tmp/$n-frozen.msgs" "$tmp/$n-rust.msgs"; } > "$tmp/$n-diff.txt"; d=$?
   [ -s "$tmp/$n-diff.txt" ] && d=1 && head -6 "$tmp/$n-diff.txt" | sed 's/^/  /'
   # a run that timed out fails the row (run.mjs exits 1 on its TIMEOUT), whatever its lines
-  [ $ef = 0 ] && [ $er = 0 ] && clean "$n-rust" && ! grep -q '^duel: stopped' "$tmp/$n-rust.log"
+  [ $ef = 0 ] && [ $er = 0 ] && clean "$n-rust" && ! grep -q 'game-frame:' "$tmp/$n-rust.log"
 }
 
 if want 1; then
@@ -100,9 +106,9 @@ if want 2; then
 printf '[{"at":8.0,"eval":"Module._frames_done()"},{"at":10.0,"eval":"Module._frames_done()"}]' > "$tmp/yama.json"
 RUN_QUERY='?p2=yamamoto' run yamamoto "$rust" --script "$tmp/yama.json" --secs 10.5 --shot "$tmp/yamamoto.png"; e=$?
 d8=$(grep '^\[eval\]' "$tmp/yamamoto.log" | sed -n 1p | tr -dc 0-9); d10=$(grep '^\[eval\]' "$tmp/yamamoto.log" | sed -n 2p | tr -dc 0-9)
-echo "  $(grep '^duel match seed' "$tmp/yamamoto.log" | head -1); $(grep -c '^duel: stopped\|not ported yet' "$tmp/yamamoto.log") stop / refusal lines; frames done at 8 s / 10 s: ${d8:-none} / ${d10:-none}"
+echo "  $(grep '^duel match seed' "$tmp/yamamoto.log" | head -1); $(grep -c 'game-frame:\|not ported yet' "$tmp/yamamoto.log") stop / refusal lines; frames done at 8 s / 10 s: ${d8:-none} / ${d10:-none}"
 [ $e = 0 ] && clean yamamoto && grep -qE '^duel match seed [0-9]+ VS-CPU KENPACHI vs YAMAMOTO NORMAL$' "$tmp/yamamoto.log" \
-  && ! grep -q '^duel: stopped\|not ported yet' "$tmp/yamamoto.log" && [ "${d10:-0}" -gt "${d8:-0}" ]
+  && ! grep -q 'game-frame:\|not ported yet' "$tmp/yamamoto.log" && [ "${d10:-0}" -gt "${d8:-0}" ]
 row "?p2=yamamoto: Kenpachi vs Yamamoto starts and plays, nothing stopped or refused" $?
 fi
 
@@ -348,6 +354,23 @@ pair ysp30 "$tmp/duel-yama-sp30.json" 37.5
 [ $? = 0 ] && [ $d = 0 ] && [ "$nc" -ge 82 ] && [ "$nh" -ge 2 ] && [ "$nq" -ge 28 ]; e2=$?
 [ $e1 = 0 ] && [ $e2 = 0 ]
 row "duel-yama-s5-kikon and duel-yama-sp30: the Shikai's Kikon cinematics and SP on the gauge, equal to the frozen page's" $?
+fi
+
+# 17-18. PRACTICE on the page (see the header); the minimum counts are the frozen run's (the key's logs: build/oracle/pages; the hash counts below the cut: the last tick's line falls at it)
+prx='^duel (->|match seed|probe|practice|setting|camera) '
+if want 17; then
+hscript duel-practice
+MSGRE=$prx pair practice "$tmp/duel-practice.json" 62
+[ $? = 0 ] && [ $d = 0 ] && [ "$nm" -ge 38 ] && [ "$nc" -ge 43 ] && [ "$nh" -ge 6 ] && [ "$(grep -c '^duel practice' "$tmp/practice-frozen.msgs")" -ge 24 ]
+row "duel-practice: MODE's PRACTICE, the pause's rows by keyboard, RESET POSITION, equal to the frozen page's" $?
+fi
+if want 18; then
+# (`nh -ge 1` is the frozen run's own count below the cut, its floor and ceiling at once; the cut files' diff, `d = 0`, still fails any hash
+# line the Rust page misses or adds)
+hscript duel-practice-fs-phone
+MSGRE=$prx SIZE=390x844 pair pfsphone "$tmp/duel-practice-fs-phone.json" 55.1 --mobile --dpr 1
+[ $? = 0 ] && [ $d = 0 ] && [ "$nm" -ge 21 ] && [ "$nc" -ge 52 ] && [ "$nh" -ge 1 ] && [ "$(grep -c '^duel practice' "$tmp/pfsphone-frozen.msgs")" -ge 14 ]
+row "duel-practice-fs-phone: the handheld PRACTICE's FLASH STEP row, equal to the frozen page's" $?
 fi
 
 [ $fails = 0 ] && echo "page-log-check: all rows pass ($tmp)" || echo "page-log-check: $fails row(s) failed ($tmp)"

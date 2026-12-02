@@ -167,7 +167,7 @@ fn with_a_job() -> (Match, Search) {
     let mut m = ki_battle(&mut s);
     for _ in 0..30_000 {
         sim_step(&mut m, &mut s, &mut NoInput, &mut duel_sim::look::NoLook);
-        assert_eq!(m.unported, None);
+        assert_eq!(m.halt, None);
         if s.mc_jobs.first().is_some_and(|j| j.snap.is_some() && j.n < 2) {
             return (m, s);
         }
@@ -176,11 +176,11 @@ fn with_a_job() -> (Match, Search) {
 }
 
 /// Everything of `Search` a rollout must leave alone (the port's rollouts run on a scratch match, so pollution could only show here):
-/// the jobs after the first SKIP, the strategy jobs, the decisions count, the strategy stats and picks, the page, a cut.
+/// the jobs after the first SKIP, the strategy jobs, the decisions count, the strategy stats and picks, the page.
 fn search_rest(s: &Search, skip: usize) -> String {
     let jobs: Vec<String> = s.mc_jobs.iter().skip(skip).map(|j| format!("{} {} {} {:?} {} {} {} {}", j.side, j.a1, j.a2, j.dif, j.n, j.v1, j.v2, j.rng)).collect();
     let st: Vec<String> = s.strat_jobs.iter().map(|j| format!("{} {:?} {:?} {:?} {:?} {}", j.side, j.sums, j.ns, j.hsums, j.hns, j.n)).collect();
-    format!("{jobs:?} {st:?} {} {:?} {:?} {:?} {:?}", s.mc_stats[0], s.strat_stats, s.strat_picks, s.page, s.cut)
+    format!("{jobs:?} {st:?} {} {:?} {:?} {:?}", s.mc_stats[0], s.strat_stats, s.strat_picks, s.page)
 }
 
 /// Review Focus 1 (fulltest.lisp): a rollout of the oldest job, the way MC-FULL-STEP runs one, both ways it ends. The job's second
@@ -209,12 +209,12 @@ fn rollout_leaves_live_state_and_keeps_search() {
     assert_eq!(digest(&m, &s), before);
     assert_eq!(search_rest(&s, 1), rest, "the other jobs, the strategy state, the page");
     assert_eq!((m.mc_plan, s.mc_jobs.len(), s.mc_jobs[0].n, s.mc_jobs[0].rng), (plan, 1, 1, m.rng.state()));
-    assert!(s.mc_jobs[0].snap.is_some() && s.mc_jobs[0].v1.is_finite() && s.cut_rollouts == 0);
-    // the live state stays usable: the match plays on with no unported path
+    assert!(s.mc_jobs[0].snap.is_some() && s.mc_jobs[0].v1.is_finite() && m.halt.is_none());
+    // the live state stays usable: the match plays on with no Lisp error
     for _ in 0..600 {
         sim_step(&mut m, &mut s, &mut NoInput, &mut duel_sim::look::NoLook);
     }
-    assert_eq!(m.unported, None);
+    assert_eq!(m.halt, None);
 }
 
 /// Review Focus 2: a cinematic, a pause or the match's end while jobs are pending (SIM-SNAPSHOT-OK-P false): the jobs are dropped
@@ -397,7 +397,7 @@ fn strat_full_step_picks_after_its_rolls() {
         assert_eq!(digest(&m, &s), before, "the live match after rollout {k}");
     }
     let tot: f32 = s.strat_jobs[0].ns.iter().sum::<f32>() + s.strat_jobs[0].hns.iter().sum::<f32>();
-    assert!(tot > 0.0 && s.strat_jobs[0].snap.is_some() && s.cut_rollouts == 0);
+    assert!(tot > 0.0 && s.strat_jobs[0].snap.is_some() && m.halt.is_none());
     mc_full_step(&mut m, &mut s, &mut NoInput); // (the last rollout: its score counts before the pick)
     assert!(s.strat_jobs.is_empty());
     let st = m.fighter.get(e).unwrap().brain.as_ref().unwrap().strat.expect("the pick");

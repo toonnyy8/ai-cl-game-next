@@ -21,14 +21,12 @@ use crate::input::Keyboard;
 use duel_look::hud::menu::{MenuInput, INPUT_KEYS};
 use duel_sim::screens::ScreenInput;
 use duel_data::Data;
-use duel_look::canvas::{ui_scale, ui_verts};
 use duel_look::audio::{Bank, Mixer, Player};
 use duel_look::{draw_frame, FrameOut, Scene, SceneInputs};
 use duel_sim::components::{Character, Difficulty};
 use duel_sim::cpu::Search;
 use duel_sim::flow;
 use duel_sim::state::Match;
-use std::fmt::Write;
 
 /// The title catch-up's first-update bound (15 s of title frames).
 pub const TITLE_CATCH_UP: u64 = 900;
@@ -67,13 +65,12 @@ pub struct Game {
     cmd_cut: f64,
     /// A match to start at the next frame (the page's start parameters).
     pub start: Option<Start>,
-    /// Why the fight stopped (an unported path), logged once and drawn on the page.
+    /// The Lisp error that halted the game (`Match.halt`, M5-R4 a): the page's fatal overlay names it (`fatal_text`) and no frame
+    /// runs after it, as RUN-FRAME's HANDLER-CASE and SHOW-FATAL.
     pub stopped: Option<&'static str>,
-    /// Keep the combat log as the commands set it (`m.log` filled, as the frozen page prints it), and HASH-LOG's lines: the page's
-    /// `?log` (a diagnostic: the lines allocate).
+    /// Keep the combat log as the commands set it (CLOG's lines in `m.log`, as the frozen page prints them), and HASH-LOG's lines: the
+    /// page's `?log` (a diagnostic: the lines allocate). The other LOG-MSG lines in `m.log` print either way (`Match.clog_mute`).
     pub log: bool,
-    /// The stop's text, reserved once.
-    text: String,
     /// The mouse as the menus' pointer reads it (window px, its motion and a left click since the last frame: `MenuInput`'s).
     pub pointer: MenuInput,
     /// The frozen page's clock (its RUN-FRAME dt).
@@ -129,7 +126,6 @@ impl Game {
             stopped: None,
             log: false,
             pointer: MenuInput::default(),
-            text: String::with_capacity(256),
             clock: flow::PageClock::default(),
             page,
             wake: false,
@@ -181,7 +177,8 @@ impl Game {
     }
 
     /// One frame: the commands due and the dev shortcut's start, then the loop's three calls; the frame's presses end with it. False
-    /// once the fight stopped (`stopped` names the path; the reason is drawn into OUT once, and OUT is kept).
+    /// once a Lisp error halted the game (`stopped` names it): that frame skips the draw and FRAME-END (the frozen page draws nothing
+    /// after the error, so OUT keeps the last frame drawn); the page then shows the fatal overlay (`fatal_text`); later frames do nothing.
     pub fn frame(&mut self, out: &mut FrameOut, rdt: f32) -> bool {
         if self.stopped.is_some() {
             return false;
@@ -219,7 +216,18 @@ impl Game {
         self.sc.hud.mn.input = MenuInput { key, pad: duel_look::hud::menu::pad_pressed(&self.kb.deck), ..self.pointer };
         self.pointer.moved = false;
         self.pointer.click = false;
-        flow::frame(&mut self.m, &mut self.s, &mut self.kb, &mut self.sc, rdt);
+        // (without `?log` CLOG writes nothing, but every LOG-MSG line a sim writer puts in `m.log` stays for the page's driver to print, as
+        // the frozen page prints every LOG-MSG line: main.rs drains it after each frame)
+        self.m.clog_mute = !self.log;
+        let ran = flow::frame(&mut self.m, &mut self.s, &mut self.kb, &mut self.sc, rdt);
+        if !ran {
+            // port: engine/lisp/app.lisp %FRAME's HANDLER-CASE: SHOW-FATAL, the main loop stops (no END-FRAME, no draw)
+            self.stopped = self.m.halt;
+            if !self.log {
+                self.m.log_on = false;
+            }
+            return false; // (the page's driver prints the frame's lines, then shows the fatal overlay: main.rs)
+        }
         if self.page && self.kb.deck.wake != self.wake {
             // port: ONEHAND-FRAME's wake lock, on a change (battle on a coarse device): page set 0
             self.wake = self.kb.deck.wake;
@@ -232,13 +240,8 @@ impl Game {
         self.kb.deck.end_frame();
         if !self.log {
             self.m.log_on = false; // (a command turns the combat log on; its lines allocate: the page keeps it off unless asked)
-            self.m.log.clear(); // (and drops the command frame's lines: never read here, and a CPU snapshot would clone them each step)
         }
-        self.stopped = self.m.unported.or(self.s.cut.map(|_| "a cut CPU rollout")).or(self.sc.unported);
-        if let Some(why) = self.stopped {
-            stop_text(out, &mut self.text, why, &self.sc.inputs);
-        }
-        self.stopped.is_none()
+        true
     }
 
     /// A page event at NOW_MS stamped on the page clock, since its origin (platform.c's `ts - pf_t0`): TOUCH-NOW counts from the same
@@ -337,47 +340,9 @@ impl Game {
     }
 }
 
-/// ui.lisp TEXT-WIDTH of one line at glyph scale S.
-fn text_w(s: &str, sc: u32) -> f32 {
-    (s.len() as u32 * 6 * sc).saturating_sub(sc) as f32
-}
-
-/// The stop's reason on the page, centred, drawn once on the frame that stopped (OUT keeps it while the page draws on).
-fn stop_text(out: &mut FrameOut, t: &mut String, why: &str, i: &SceneInputs) {
-    t.clear();
-    let _ = write!(t, "STOPPED: unported {why}");
-    let mut s = 2 * ui_scale(i.width, i.height, i.density) as u32;
-    while s > 1 && text_w(t, s) > i.width as f32 - 8.0 {
-        s -= 1; // (a long reason: smaller glyphs, down to scale 1)
-    }
-    let x = ((i.width as f32 - text_w(t, s)) * 0.5).max(4.0).floor();
-    ui_text(&mut out.ui, t, x, (i.height as f32 * 0.5).floor(), s, [1.0, 0.35, 0.3, 1.0], true);
-}
-
-/// port: engine/lisp/ui.lisp UI-TEXT (one line, :left) and %GLYPH-RUN: STR's printable ASCII as quads of the 5x7 atlas (cells 6 x 8 of
-/// a 96 x 48 texture, `render::ui`), top-left at (X Y) in window pixels, glyph scale S, colour C; SHADOW a 1-scale drop shadow
-/// (0 0 0 0.75) first. A full stream drops the glyph (STREAM-ROOM-P). (The stop's reason only: the HUD draws its own text.)
-pub fn ui_text(ui: &mut Vec<f32>, str: &str, x: f32, y: f32, s: u32, c: [f32; 4], shadow: bool) {
-    if shadow {
-        ui_text(ui, str, x + s as f32, y + s as f32, s, [0.0, 0.0, 0.0, 0.75], false);
-    }
-    let (w, h) = ((5 * s) as f32, (7 * s) as f32);
-    let (du, dv) = (5.0 / 96.0f32, 7.0 / 48.0f32);
-    let (y1, mut cx) = (y + h, x);
-    for ch in str.bytes() {
-        let gl = if (32..=126).contains(&ch) { (ch - 32) as u32 } else { 31 }; // (31 = #\?)
-        if gl != 0 {
-            let u = ((gl % 16) * 6) as f32 / 96.0;
-            let v = ((gl / 16) * 8) as f32 / 48.0;
-            let (u1, v1, x1) = (u + du, v + dv, cx + w);
-            if let Some(o) = ui_verts(ui, 6) {
-                for (px, py, pu, pv) in [(cx, y, u, v), (x1, y, u1, v), (x1, y1, u1, v1), (cx, y, u, v), (x1, y1, u1, v1), (cx, y1, u, v1)] {
-                    o.extend_from_slice(&[px, py, pu, pv, c[0], c[1], c[2], c[3]]);
-                }
-            }
-        }
-        cx += (6 * s) as f32;
-    }
+/// The page's fatal overlay text for the Lisp error WHY: engine/lisp/app.lisp SHOW-FATAL's `~a: ~a` of RUN-FRAME's `game-frame`.
+pub fn fatal_text(why: &str) -> String {
+    format!("game-frame: {why}")
 }
 
 #[cfg(test)]
@@ -424,6 +389,32 @@ mod tests {
         g.queue_cmd(2005);
         assert!(g.frame(&mut out, ms(17)));
         assert!(g.m.cmds.is_empty() && g.pending.is_empty() && g.m.flow != duel_sim::components::Flow::Title, "2005 applied at the next frame");
+    }
+
+    /// M5 final review I1: the page without `?log` prints every LOG-MSG line a sim writer puts in `m.log` (main.rs drains it after each
+    /// frame), as the frozen page prints every LOG-MSG line (engine/lisp/package.lisp LOG-MSG: muted only in a rollout); only CLOG's
+    /// combat lines and HASH-LOG's 600-tick hash stay behind `?log`. 2650 writes `*red-threshold*` 0.5 (START-MATCH's DEBUG-KNOBS-LINE
+    /// names it), 2005 starts a match and turns the combat log on (DEBUG-COMMAND), 2107 is a hash line on demand.
+    #[test]
+    fn log_msg_lines_reach_the_page_without_the_log_flag() {
+        let mut g = Game::new(data(), inputs());
+        assert!(!g.log, "the default page");
+        let mut out = FrameOut::default();
+        let mut lines = Vec::new();
+        g.queue_cmd(2650);
+        g.queue_cmd(2005);
+        for f in 0..240 {
+            if f == 200 {
+                g.queue_cmd(2107);
+            }
+            assert!(g.frame(&mut out, if f == 0 { 0.0 } else { 1.0 / 60.0 }), "{:?}", g.stopped);
+            lines.append(&mut g.m.log); // (main.rs's drain)
+        }
+        let knobs: Vec<_> = lines.iter().filter(|l| l.starts_with("duel match knobs:")).collect();
+        assert_eq!(knobs.len(), 1, "{lines:?}");
+        assert!(knobs[0].starts_with("duel match knobs: *RED-THRESHOLD* 0.5 (written "), "{}", knobs[0]);
+        assert_eq!(lines.iter().filter(|l| l.starts_with("duel hash t=")).count(), 1, "2107's line alone: {lines:?}");
+        assert!(!lines.iter().any(|l| l.starts_with('[')), "no combat line without ?log: {lines:?}");
     }
 
     /// Review I3: a stall is one frame whose dt RUN-FRAME clamps to 0.1 s, and RUN-FIXED-STEPS runs at most 6 steps of it (engine/lisp/

@@ -1,9 +1,103 @@
-//! port: duel/lisp/control.lisp — its pure helpers, CONTROLS' live bindings (`Bindings`: REBIND, RESET-BINDINGS, BIND-CODE) and
-//! ONE-HAND-ON-P. Not here: the PRACTICE dummy (`dummy-*`, M5), the bindings' load from and save to the page (settings.rs).
+//! port: duel/lisp/control.lisp — its pure helpers (the PRACTICE dummy's rules included: DUMMY-GUARD-LEFT, DUMMY-COUNTER-NOW-P,
+//! DUMMY-CANCEL-PRESS, WAVE-ARRIVAL, PRACTICE-REISHI), CONTROLS' live bindings (`Bindings`: REBIND, RESET-BINDINGS, BIND-CODE) and
+//! ONE-HAND-ON-P. Not here: the bindings' load from and save to the page (settings.rs).
 use crate::cl::max_f32;
-use crate::components::State;
+use crate::components::{Cls, State};
 use crate::knobs::Knobs;
 use crate::math::{f_abs, f_sqrt, fwd_x, fwd_z};
+
+// ---------------------------------------------------------------- the PRACTICE dummy (practice.rs `step`)
+
+/// The DUMMY option (`*dummies*`' keys, in the data's order: `dummy_label` reads its labels by this index).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dummy {
+    Stand,
+    GuardAll,
+    GuardHit,
+    Cpu,
+}
+
+impl Dummy {
+    pub const ALL: [Dummy; 4] = [Dummy::Stand, Dummy::GuardAll, Dummy::GuardHit, Dummy::Cpu];
+    /// `*dummies*`' key (the data's spelling).
+    pub fn key(self) -> &'static str {
+        ["stand", "guard-all", "guard-hit", "cpu"][self as usize]
+    }
+}
+
+// port: control.lisp DUMMY-GUARD-LEFT
+pub fn dummy_guard_left(k: &Knobs, dummy: Dummy, state: State, left: i64) -> i64 {
+    match dummy {
+        Dummy::GuardAll => 999,
+        Dummy::GuardHit if matches!(state, State::Stun | State::Air | State::Down | State::Wakeup | State::GuardHit) => k.dummy_guard_hold,
+        Dummy::GuardHit => 0.max(left - 1),
+        _ => 0,
+    }
+}
+
+// port: control.lisp DUMMY-COUNTER-NOW-P
+pub fn dummy_counter_now_p(k: &Knobs, state: State, sf: i64, stun: i64, glock: bool) -> bool {
+    match state {
+        State::Stun | State::GuardHit => 1 + sf >= stun && !(state == State::GuardHit && glock),
+        State::Wakeup => 1 + sf >= k.reaction_frames.get("wakeup", 0), // ((getf … :wakeup): the data has it)
+        _ => false,
+    }
+}
+
+/// A press DUMMY-CANCEL-PRESS answers with (:J / :SP).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Press {
+    J,
+    Sp,
+}
+
+/// One of DUMMY-STARTS' entries: (PRESS CLASS D-MIN D-MAX LEN HF).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Start {
+    pub press: Press,
+    pub cls: Option<Cls>,
+    pub dmin: i64,
+    pub dmax: i64,
+    pub len: i64,
+    pub hf: i64,
+}
+
+/// DUMMY-CANCEL-PRESS's CANCELS-P: does a move of class C cancel his of class P-CLS (the dummy's move starts later: :att-t 0 :def-t 1)?
+pub fn dummy_cancels_p(p_cls: Option<Cls>, c: Option<Cls>) -> bool {
+    p_cls.is_some()
+        && c.is_some()
+        && crate::core::core_verdict(p_cls.map(Into::into), c.map(Into::into), false, Some(0), Some(1)) == crate::core::Verdict::Cancel
+}
+
+/// DUMMY-CANCEL-PRESS's first test: the dummy's own window (OWN-CLS, OWN-LEFT frames) already covers his hit HIT-IN frames away.
+pub fn dummy_covered_p(hit_in: i64, p_cls: Option<Cls>, own_cls: Option<Cls>, own_left: i64) -> bool {
+    dummy_cancels_p(p_cls, own_cls) && hit_in < own_left
+}
+
+// port: control.lisp DUMMY-CANCEL-PRESS (HIT-IN NIL = None; STARTS in DUMMY-STARTS' order)
+#[allow(clippy::too_many_arguments)]
+pub fn dummy_cancel_press(k: &Knobs, hit_in: Option<i64>, gap: i64, p_cls: Option<Cls>, own_cls: Option<Cls>, own_left: i64, starts: &[Start]) -> Option<Press> {
+    let cancels_p = |c: Option<Cls>| dummy_cancels_p(p_cls, c);
+    let hit_in = hit_in?;
+    if dummy_covered_p(hit_in, p_cls, own_cls, own_left) {
+        return None;
+    }
+    let (mut best, mut best_turn) = (None, true);
+    for o in starts {
+        let r = hit_in - o.dmin; // its frame (from its start) at his hit, pressed now
+        let dbl = o.hf - gap + 1; // the least R whose own hit lands inside his window
+        let turn = matches!(o.cls, Some(Cls::As | Cls::Sa));
+        if cancels_p(o.cls)
+            && 0 <= r
+            && r < o.len
+            && (r <= k.dummy_cancel_lead || r == dbl || o.dmin >= o.dmax)
+            && (best.is_none() || (best_turn && !turn))
+        {
+            (best, best_turn) = (Some(o.press), turn);
+        }
+    }
+    best
+}
 
 // port: control.lisp UP-FLICK-HOHO-P
 pub fn up_flick_hoho_p(state: State, step_branch: bool, perfect: bool) -> bool {

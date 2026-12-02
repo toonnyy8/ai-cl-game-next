@@ -112,7 +112,8 @@
         (cons 'full-gauges! (lambda (e &optional meter) (list "full-gauges" (tr-side-of e) meter)))
         (cons 'debug-command (lambda (c) (list "cmd" c)))
         (cons 'core-start! (lambda (e mv) (list "core-start" (tr-side-of e) (tr-move-key e mv))))
-        (cons 'tr-vs-start (lambda (c1 c2 dif seed) (list "vs-start" c1 c2 dif seed))))
+        (cons 'tr-vs-start (lambda (c1 c2 dif seed) (list "vs-start" c1 c2 dif seed)))
+        (cons 'pause-do (lambda (k dir) (list "pause" k dir))))
   "The sim actions TRIAL-RUN calls between frames and their E lines (trace.lisp's grammar; TR-APPLY-EVENT applies them).")
 
 (defun rec-wrap-actions ()
@@ -188,22 +189,67 @@ device's reader does. RESET (the vpad's tick now) releases everything and starts
               (setf (vpad-sx vp) sx (vpad-sy vp) sy))
             (lambda (tick) (setf last tick downs 0 sx 0f0 sy 0f0 hold 0 gap 0 stick 0))))))
 
+;; M5 Task 1: a scenario's entries may run a set number of frames (PRACTICE never leaves the battle) with a timeline of debug commands,
+;; pause rows and P1's scripted presses. An entry: (:cmd N | :vs-start C1 C2 DIF SEED | :pause KEY DIR &key frames at random). Without
+;; :frames: P1's random device until the flow leaves the battle (the vs traces before M5). With :frames F: F frames, P1 REC-SCRIPT-DEVICE
+;; (or with :random T the random device); the :at items ((frame item) ...) run before that frame (counted from the entry's start):
+;; (F :cmd N), (F :pause KEY DIR), or a press (F BUTTON [ticks, default 3]) with BUTTON :j :sp :step :hoho :burst :awaken (J, Mod+J,
+;; Space, Mod+Space, P, Mod+P). Whenever P1's vpad changes (a scene's new match, RESET POSITION) the device starts again on it.
+(defun rec-bits (&rest as) (loop for a in as sum (ash 1 (position a *vpad-actions*))))
+
+(defun rec-button-bits (b)
+  (ecase b (:j (rec-bits :quick)) (:sp (rec-bits :mod :quick)) (:step (rec-bits :step)) (:hoho (rec-bits :mod :step))
+           (:burst (rec-bits :awaken)) (:awaken (rec-bits :mod :awaken))))
+
+(defun rec-script-device ()
+  "P1's scripted device: (reader reset arm). ARM (bits ticks) queues a press; on a new vpad tick outside a rollout the queued presses start
+and every started press holds its buttons for its ticks (the reader contract: trace.lisp's header); every read writes the held state."
+  (let ((last -1) (queue nil) (active nil) (held 0))
+    (list (lambda (vp)
+            (when (and (not *in-rollout*) (/= (vpad-tick vp) last))
+              (setf last (vpad-tick vp) active (append active (nreverse queue)) queue nil
+                    held (reduce #'logior active :key #'car :initial-value 0)
+                    active (loop for (b . n) in active when (> n 1) collect (cons b (1- n)))))
+            (loop for a across *vpad-actions* for bit from 0 do (vpad-set! vp a (logbitp bit held)))
+            (setf (vpad-sx vp) 0f0 (vpad-sy vp) 0f0))
+          (lambda (tick) (setf last tick queue nil active nil held 0))
+          (lambda (bits n) (push (cons bits n) queue)))))
+
 (defun rec-run-vs (path)
-  "A vs scenario's matches (the file header): each start action, P1's device on his new vpad, frames until the flow leaves the battle."
+  "A vs scenario's entries (the file header, and above): each start action, P1's device on his new vpad, then its frames."
   (let* ((spec (with-open-file (in path) (let ((*package* (find-package :duel)) (*read-eval* nil)) (read in))))
-         (dev (rec-vs-device (getf spec :seed))))
+         (dev (rec-vs-device (getf spec :seed))) (vp nil) (cur nil))
     (setf engine::*oracle-page* (make-hash-table))
     (setf *combat-log* t)
-    (dolist (m (getf spec :matches))
-      (ecase (first m)
-        (:cmd (debug-command (second m)))
-        (:vs-start (apply #'tr-vs-start (rest m))))
-      (let ((vp (pilot-vpad (pilot *p1*))))
-        (when (brain *p1*) (error "record: P1 of a vs scenario has a brain"))
-        (funcall (cdr dev) (vpad-tick vp))
-        (setf (vpad-reader vp) (car dev)))
-      (unless (loop repeat 200000 while (battle-p) do (unless (engine::%frame) (ext:quit 3)) finally (return (not (battle-p))))
-        (ext:quit 4)))))
+    (labels ((attach (reader reset &optional force)
+               (let ((v (pilot-vpad (pilot *p1*))))
+                 (when (brain *p1*) (error "record: P1 of a vs scenario has a brain"))
+                 (when (or force (not (eq v vp)) (not (eq reader cur)))
+                   (setf vp v cur reader)
+                   (funcall reset (vpad-tick v))
+                   (setf (vpad-reader v) reader))))
+             (act (item)
+               (ecase (first item)
+                 (:cmd (debug-command (second item)))
+                 (:vs-start (apply #'tr-vs-start (subseq item 1 5)))
+                 (:pause (pause-do (second item) (third item)))))
+             (frame () (unless (engine::%frame) (ext:quit 3))))
+      (dolist (m (getf spec :matches))
+        (act m)
+        (destructuring-bind (&key frames at random) (nthcdr (ecase (first m) (:cmd 2) (:vs-start 5) (:pause 3)) m)
+          (cond ((null frames)
+                 (attach (car dev) (cdr dev) t)
+                 (unless (loop repeat 200000 while (battle-p) do (frame) finally (return (not (battle-p))))
+                   (ext:quit 4)))
+                (random
+                 (dotimes (i frames) (attach (car dev) (cdr dev)) (frame)))
+                (t (destructuring-bind (reader reset arm) (rec-script-device)
+                     (dotimes (i frames)
+                       (let ((now (remove i at :key #'first :test-not #'eql)))
+                         (dolist (x now) (when (member (second x) '(:cmd :pause)) (act (rest x))))
+                         (attach reader reset)
+                         (dolist (x now) (unless (member (second x) '(:cmd :pause)) (funcall arm (rec-button-bits (second x)) (or (third x) 3))))
+                         (frame)))))))))))
 
 (when *rec-plain*                                         ; (a plain run: the scenario on this image, nothing recorded)
   (cl-user::sg-init) (engine::%frame)

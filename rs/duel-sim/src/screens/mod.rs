@@ -2,13 +2,14 @@
 //! PAUSE-DO, SETTINGS-STEP), WEBUI-COMMAND (webui.lisp: the Lisp menus' pointer commands) and the SETTINGS / CONTROLS writes they make
 //! (onehand.lisp SET-SETTING / SAVE-BINDINGS). `flow::flow_update` runs them in FLOW-SCREENS' slot (ruling R30's hook), on the frame's
 //! presses (`ScreenInput`); never in a rollout. Their sounds and LOG-MSG lines go out as looks (`LookEvent::Sfx`, `LookEvent::Log`).
-//! Ruling M3b-R1: a pick of PRACTICE (M5) is refused (`:back`, a log line), never stopped. Every fighter on SELECT plays (Hisagi since
-//! M4a Task 10, Yamamoto since M4b Task 8).
+//! Every mode on MODE plays (PRACTICE since M5 Task 6: its pause rows write `Match.practice` through practice.rs), every fighter on
+//! SELECT too (Hisagi since M4a Task 10, Yamamoto since M4b Task 8).
 use crate::components::{Character, Difficulty, Flow};
 use crate::control::Dev;
 use crate::cpu::Search;
 use crate::flow::{go_title, set_flow, spawn_pair, start_match};
 use crate::look::LookEvent;
+use crate::practice::{self, LabelBuf, Opt};
 use crate::state::{Match, Mode, Winner};
 use std::fmt;
 
@@ -127,8 +128,17 @@ pub enum Msg {
     Page { coarse: bool, left: bool, ix: [u8; crate::state::SETTINGS_N] },
     /// FQ-RESET-ALL's `duel fq reset`.
     FqReset,
-    /// Ruling M3b-R1: `duel: NAME is not ported yet (M5)` (PRACTICE's).
-    Refused { name: &'static str, milestone: &'static str },
+    /// GATE-UPDATE's rows (gate.lisp: the gate row, the evo line, the cups / Ichigo / Hisagi lines, the per-pairing summary), formatted
+    /// once a match into `Match.pacing` (gate.rs `PacingCell::line`): every printer prints line I through `Msg::text`.
+    GateLine(u16),
+    /// fq-online.lisp FQ-TABLE's `duel fq load ME VS page|fresh matches M checksum C` (a cell made: from the page or fresh).
+    FqLoad { me: i64, vs: i64, page: bool, matches: i64, checksum: i64 },
+    /// PRACTICE's lines (practice.rs, M5 Task 2).
+    Practice(crate::practice::PMsg),
+    /// masher.lisp MASHER-APPLY!'s `duel masher P1|P2` (the side, M5 Task 3).
+    Masher(usize),
+    /// debug.lisp DEBUG-COMMAND's `debug cmd C` (logged before the command runs).
+    DebugCmd(i64),
     /// debug.lisp FRAME-PROBE-LINE (debug 2700 with the probe on): the window W x H and its CSS size, `*band*` [2] [3], the probe's
     /// samples, P1 in, P2 in, both in, and the text floor `(ceiling (* 11 (pixel-density)) 7)`. (`*text-min*` is always 1000 / NIL
     /// here: only debug-hud's words note a glyph size, and the port draws none of them.)
@@ -139,6 +149,17 @@ pub enum Msg {
     /// debug.lisp PORTRAIT-TEST 4's `portrait consing` line. The port's calls allocate nothing, so its bytes are 0 (ECL's boxing made
     /// the frozen page's 312 / 808 B: DIVERGENCES §2).
     PortraitConsing,
+}
+
+impl Msg {
+    /// The line the page prints: `Display`'s, but a `GateLine`'s, which is the match's (`Match.pacing`, formatted at GATE-UPDATE).
+    /// Every printer of the messages goes through this (the page, `duel-tools draw --log`, the tests).
+    pub fn text(&self, m: &Match) -> String {
+        match *self {
+            Msg::GateLine(i) => m.pacing.line(i),
+            _ => self.to_string(),
+        }
+    }
 }
 
 fn mode_name(m: Mode) -> &'static str {
@@ -172,6 +193,10 @@ impl fmt::Display for Msg {
             Msg::BindReset => f.write_str("duel bind reset"),
             Msg::Manual => f.write_str("duel manual"),
             Msg::FqReset => f.write_str("duel fq reset"),
+            Msg::GateLine(i) => write!(f, "duel gate line {i}"), // (its text is the match's: print through `Msg::text`)
+            Msg::FqLoad { me, vs, page, matches, checksum } => {
+                write!(f, "duel fq load {me} {vs} {} matches {matches} checksum {checksum}", if page { "page" } else { "fresh" })
+            }
             Msg::Page { coarse, left, ix } => {
                 write!(f, "duel page: coarse {} hand {} settings (", if coarse { "T" } else { "NIL" }, if left { "LEFT" } else { "RIGHT" })?;
                 for (k, v) in ix.iter().enumerate() {
@@ -179,7 +204,9 @@ impl fmt::Display for Msg {
                 }
                 f.write_str(")")
             }
-            Msg::Refused { name, milestone } => write!(f, "duel: {name} is not ported yet ({milestone})"),
+            Msg::Practice(p) => p.fmt(f),
+            Msg::Masher(side) => write!(f, "duel masher P{}", side + 1),
+            Msg::DebugCmd(c) => write!(f, "debug cmd {c}"),
             Msg::FrameLine { w, h, css, band, counts: [n, a, b, ab], floor } => {
                 let fx = crate::cl::fmt_fixed_f32;
                 let pct = (100.0 * ab as f32) / n.max(1) as f32; // ((/ (* 100.0 both) (max 1 samples)))
@@ -341,7 +368,7 @@ pub fn set_cam_behind(m: &mut Match, on: bool) {
 }
 
 /// port: TOGGLE-CAM — the CAMERA option flips (saved as the setting).
-pub(super) fn toggle_cam(m: &mut Match, s: &mut Search) {
+pub(crate) fn toggle_cam(m: &mut Match, s: &mut Search) {
     let pos = m.data.tuning["*SETTINGS*"].as_array().unwrap().iter().position(|r| r[0] == "camera").expect("CAMERA");
     let to = if m.settings.cam_behind() { 1 } else { 0 };
     set_setting(m, s, pos, to);
@@ -353,37 +380,67 @@ fn one_hand_effective_p(m: &Match, i: &dyn ScreenInput) -> bool {
     crate::control::one_hand_on_p(m.settings.ix[0], m.settings.coarse, i.portrait())
 }
 
-/// port: PAUSE-KEYS — the pause rows (PRACTICE's are M5's: refused at MODE, M3b-R1).
+/// port: PAUSE-KEYS' rows: PRACTICE's RESET POSITION and its ten option rows (`practice::Opt`) besides the rest.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PauseKey {
     Resume,
     Restart,
+    Reset,
+    Opt(Opt),
     Select,
     Title,
     Camera,
 }
-pub fn pause_keys(m: &Match, out: &mut [PauseKey; 5]) -> usize {
-    *out = [PauseKey::Resume, PauseKey::Restart, PauseKey::Select, PauseKey::Title, PauseKey::Camera];
-    if vs_cpu_p(m) && !m.settings.one_hand { 5 } else { 4 }
+/// The most pause rows: PRACTICE's 14 and two-handed CAMERA.
+pub const PAUSE_MAX: usize = 15;
+/// port: PAUSE-KEYS — the pause menu's rows into OUT, their count: PRACTICE's options replace RESTART; VS CPU / PRACTICE with two hands
+/// add the CAMERA toggle.
+pub fn pause_keys(m: &Match, out: &mut [PauseKey; PAUSE_MAX]) -> usize {
+    let mut n = 0;
+    let mut push = |k| {
+        out[n] = k;
+        n += 1;
+    };
+    push(PauseKey::Resume);
+    if m.mode == Mode::Practice {
+        push(PauseKey::Reset);
+        Opt::ALL.into_iter().for_each(|o| push(PauseKey::Opt(o)));
+    } else {
+        push(PauseKey::Restart);
+    }
+    push(PauseKey::Select);
+    push(PauseKey::Title);
+    if vs_cpu_p(m) && !m.settings.one_hand {
+        push(PauseKey::Camera);
+    }
+    n
 }
-/// port: PAUSE-LABEL.
-pub fn pause_label(m: &Match, k: PauseKey) -> &'static str {
+/// port: PAUSE-LABEL — row K's label: a fixed string, or an option row's written into BUF (no allocation).
+pub fn pause_label<'a>(m: &Match, k: PauseKey, buf: &'a mut LabelBuf) -> &'a str {
     match k {
         PauseKey::Resume => "RESUME",
         PauseKey::Restart => "RESTART",
+        PauseKey::Reset => "RESET POSITION",
         PauseKey::Select => "CHARACTER SELECT",
         PauseKey::Title => "TITLE",
         PauseKey::Camera => camera_label(m.settings.cam_behind()),
+        PauseKey::Opt(o) => {
+            practice::option_label(m, o, buf);
+            buf.as_str()
+        }
     }
 }
-/// port: PAUSE-DO — row K chosen (DIR 1) or moved by left / right; the rows written again (`*pause-dirty*`).
-fn pause_do(m: &mut Match, s: &mut Search, k: PauseKey) {
+/// port: PAUSE-DO — row K chosen (DIR 1) or an option row moved by left / right (DIR -1 / 1); the rows written again (`*pause-dirty*`).
+/// An option row's `duel practice <label>` line is `practice::option_do`'s.
+fn pause_do(m: &mut Match, s: &mut Search, k: PauseKey, dir: i64) {
     match k {
         PauseKey::Resume => m.paused = false,
         PauseKey::Restart => start_match(m, s),
         PauseKey::Select => go_select(m),
         PauseKey::Title => go_title(m),
         PauseKey::Camera => toggle_cam(m, s),
+        PauseKey::Reset => practice::reset(m),
+        PauseKey::Opt(o) => practice::option_do(m, o, dir),
     }
     m.scr.pause_rows = m.scr.pause_rows.wrapping_add(1);
 }
@@ -514,11 +571,6 @@ fn mode_screen(m: &mut Match, i: &dyn ScreenInput) {
             _ => None,
         };
         match (mode, key) {
-            (Some(Mode::Practice), _) => {
-                // ruling M3b-R1: PRACTICE's sim step and rows are M5's
-                sfx(m, "back");
-                log(m, Msg::Refused { name: "PRACTICE", milestone: "M5" });
-            }
             (Some(k), _) => {
                 m.mode = k;
                 m.settings.one_hand = matches!(k, Mode::VsCpu | Mode::Practice) && one_hand_effective_p(m, i);
@@ -540,16 +592,16 @@ fn battle_screen(m: &mut Match, s: &mut Search, i: &dyn ScreenInput) {
         if pause_p(i) {
             m.paused = false;
         } else {
-            let mut keys = [PauseKey::Resume; 5];
+            let mut keys = [PauseKey::Resume; PAUSE_MAX];
             let n = pause_keys(m, &mut keys);
             let nav = menu_nav(m, i, n as i64);
             let d = option_dir(m, i);
-            let k = keys.get(nav.unwrap_or(m.scr.menu) as usize).filter(|_| (nav.unwrap_or(m.scr.menu) as usize) < n).copied();
-            match (nav, k) {
-                (Some(_), Some(k)) => pause_do(m, s, k),
-                (None, Some(PauseKey::Camera)) if d.is_some() => {
+            let k = usize::try_from(nav.unwrap_or(m.scr.menu)).ok().filter(|&r| r < n).map(|r| keys[r]); // ((nth (or i *menu*) keys))
+            match (nav, k, d) {
+                (Some(_), Some(k), _) => pause_do(m, s, k, 1),
+                (None, Some(k @ (PauseKey::Camera | PauseKey::Opt(_))), Some(d)) => {
                     sfx(m, "select");
-                    pause_do(m, s, PauseKey::Camera);
+                    pause_do(m, s, k, d);
                 }
                 _ => {}
             }

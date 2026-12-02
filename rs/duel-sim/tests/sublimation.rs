@@ -182,7 +182,7 @@ fn awaken_into_nozarashi() {
     assert_eq!(g.reishi, (1000 + (0.2f32 * g.reishi_max as f32).round_ties_even() as i64).min(g.reishi_max));
     assert!(m.log.iter().any(|l| l.ends_with("P1 form NOZARASHI")));
     let c = m.cine.as_ref().map(|c| (c.name.lisp(), c.len, c.a, c.v));
-    assert_eq!((m.unported, c), (None, Some(("KEN-NOZARASHI-CINE", 108, a, m.p2))));
+    assert_eq!((m.halt, c), (None, Some(("KEN-NOZARASHI-CINE", 108, a, m.p2))));
     assert!([a, m.p2].iter().all(|&e| m.fighter.get(e).unwrap().state == duel_sim::components::State::Cine));
     while m.cine.is_some() {
         duel_sim::cine::cine_step(&mut m, &mut duel_sim::look::NoLook);
@@ -205,5 +205,5 @@ fn gauge_system_guard_back_evolution() {
     assert_eq!(m.log, ["[    77] P1 GUARD BACK", "[    77] P1 EVOLUTION"]);
     assert!(drain_guard(&mut m, a, 9999.0, "BLOCK"));
     assert_eq!(m.log.last().unwrap(), "[    77] P1 GUARDLESS BLOCK");
-    assert_eq!(m.unported, None);
+    assert_eq!(m.halt, None);
 }

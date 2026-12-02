@@ -187,7 +187,7 @@ fn brain_read_fires_inside_brain_system() {
     // (P1's brain: after its vpad clock moved, after the frame's line; then P2's, Ichigo's style)
     assert_eq!(spy.0[0], (0, 1, 1));
     assert_eq!((spy.0.len(), spy.0[1].0, spy.0[1].2), (2, 1, 1));
-    assert_eq!(m.unported, None); // (both styles ported: Tasks 6-7)
+    assert_eq!(m.halt, None); // (both styles ported: Tasks 6-7)
 }
 
 /// BRAIN-PERCEIVE on the first battle step: the fresh ring holds 32 views of Ichigo at the round's start, the head moved to 1.
@@ -233,11 +233,11 @@ fn time_up_reads_a_float_reishi_on_a_konpaku_tie() {
     m.gauges.get_mut(p1).unwrap().reishi = duel_sim::cl::Num::F(512.5);
     m.gauges.get_mut(p2).unwrap().konpaku -= 1;
     duel_sim::flow::time_up(&mut m);
-    assert_eq!((m.unported, m.winner), (None, Some(duel_sim::state::Winner::Side(0))));
+    assert_eq!((m.halt, m.winner), (None, Some(duel_sim::state::Winner::Side(0))));
     let mut m = ki_battle();
     m.gauges.get_mut(m.p1).unwrap().reishi = duel_sim::cl::Num::F(512.5);
     duel_sim::flow::time_up(&mut m);
-    assert_eq!((m.unported, m.winner), (None, Some(duel_sim::state::Winner::Side(1))));
+    assert_eq!((m.halt, m.winner), (None, Some(duel_sim::state::Winner::Side(1))));
     use duel_sim::cl::Num::{F, I};
     use duel_sim::rules::time_up_winner;
     assert_eq!(time_up_winner(2, F(650.0), 1300, 2, I(650), 1300), None); // (845000.0 = 845000: CL's exact compare)
@@ -332,7 +332,7 @@ fn mc_plan_apply_picks_and_clears() {
 }
 
 /// The generic CPU with no strategy (every brain's BRAIN-STRAT cleared) in a Kenpachi mirror (no matchup style): it plays its
-/// neutral and the MCTS neutral's search and full-sim jobs (Task 8), never reaching an unported path.
+/// neutral and the MCTS neutral's search and full-sim jobs (Task 8), never halting (`Match.halt`).
 #[test]
 fn generic_cpu_runs_the_mcts() {
     let mut m = Match::new(data());
@@ -346,11 +346,11 @@ fn generic_cpu_runs_the_mcts() {
         m.fighter.get_mut(e).unwrap().brain.as_mut().unwrap().strat = None;
     }
     let mut n = 0;
-    while m.unported.is_none() && n < 2000 {
+    while m.halt.is_none() && n < 2000 {
         duel_sim::flow::sim_step(&mut m, s, &mut Null, &mut duel_sim::look::NoLook);
         n += 1;
     }
-    assert_eq!((m.unported, n), (None, 2000));
+    assert_eq!((m.halt, n), (None, 2000));
     assert!(s.mc_stats[0] > 0 && s.mc_stats[1] > 0, "decisions and rollouts: {:?}", s.mc_stats);
 }
 
@@ -458,6 +458,6 @@ fn range_scenes() {
         for _ in 0..120 {
             duel_sim::flow::sim_step(&mut m, s, &mut Null, &mut duel_sim::look::NoLook);
         }
-        assert_eq!(m.unported, None, "{k}");
+        assert_eq!(m.halt, None, "{k}");
     }
 }

@@ -21,8 +21,7 @@ pub struct DeckKnobs {
     pub chip_holds: [f32; 8],
     /// `*glyph-names*` (the combat log's gesture names).
     pub glyph_names: [&'static str; 8],
-    /// The SETTINGS rows: HAND, TAP SPLIT's values, SENSITIVITY's values; `*input-buffer*`.
-    hand_row: usize,
+    /// The SETTINGS rows: TAP SPLIT's values, SENSITIVITY's values; `*input-buffer*`.
     tap_row: usize,
     tap_vals: Vec<f32>,
     flick_row: usize,
@@ -60,7 +59,6 @@ impl DeckKnobs {
             rv_under_line: f(&t["*RV-UNDER-LINE*"]),
             chip_holds: std::array::from_fn(|i| f(&t["*CHIP-HOLDS*"][i])),
             glyph_names: std::array::from_fn(|i| t["*GLYPH-NAMES*"][i].as_str().expect("a glyph name")),
-            hand_row: row("hand"),
             tap_row,
             tap_vals: vals(tap_row),
             flick_row,
@@ -69,9 +67,9 @@ impl DeckKnobs {
         }
     }
 
-    /// `*hand*` = :left (APPLY-SETTINGS: HAND option 0).
+    /// `*hand*` = :left (APPLY-SETTINGS: HAND option 0; debug 2507 flips it for the run).
     pub fn left_hand(&self, m: &Match) -> bool {
-        m.settings.ix[self.hand_row] == 0
+        m.settings.left
     }
 }
 

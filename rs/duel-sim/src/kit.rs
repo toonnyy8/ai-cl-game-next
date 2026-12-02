@@ -284,21 +284,8 @@ pub enum Command {
     Hold,
 }
 
-/// The symbol KEY names in E's form's :hooks (what a probe reports), else KEY.
-fn sym_of(m: &Match, e: Entity, key: &'static str) -> &'static str {
-    crate::fighter::kit_of(m, e).hooks.get(key).map_or(key, String::as_str)
-}
-
-/// The probe of hook KEY (`Hooks::stubbed`: the tests' proof that a site reaches its hook; no kit's table holds one since every
-/// character is registered, M4b): `unported!` with the symbol the data names, answering V, the generic value, so the rest of the step
-/// runs harmlessly.
-fn unp<T>(m: &mut Match, e: Entity, key: &'static str, v: T) -> T {
-    let s = sym_of(m, e, key);
-    crate::unported!(m, s, v)
-}
-
 macro_rules! hook_table {
-    ($($(#[doc = $doc:literal])* $field:ident $key:literal: $ty:ty = stub $stub:expr, generic $gen:expr;)*) => {
+    ($($(#[doc = $doc:literal])* $field:ident $key:literal: $ty:ty = generic $gen:expr;)*) => {
         /// port: kit.lisp KIT-HOOK, resolved at load — a kit's hook table: one `Option<fn>` per sim hook point of a defkit's :hooks
         /// (kit.lisp 616-651). None runs the generic rule, exactly as KIT-HOOK's NIL. One per (character, form) in `fighter::KitRow`.
         #[derive(Clone, Copy)]
@@ -317,22 +304,6 @@ macro_rules! hook_table {
                     _ => None,
                 }
             }
-            /// KEY's field set to its point's probe (`unp`); false when KEY is no sim hook point.
-            fn set_stub(&mut self, key: &str) -> bool {
-                match key {
-                    $($key => {
-                        self.$field = Some($stub);
-                        true
-                    })*
-                    _ => false,
-                }
-            }
-            /// A table holding only KEY's stub (the test of review focus 3 proves each site reaches its hook). Panics on a key no point has.
-            pub fn stubbed(key: &str) -> Hooks {
-                let mut h = Hooks::NONE;
-                assert!(h.set_stub(key), "no hook point {key}");
-                h
-            }
             /// A table holding only KEY, as a hook that answers the generic rule (KIT-HOOK's NIL branch written as a function; the
             /// test of review focus 3 runs each site with it and without). Panics on a key no point has.
             pub fn generic(key: &str) -> Hooks {
@@ -347,85 +318,69 @@ macro_rules! hook_table {
 
 hook_table! {
     /// (e) every sim step, after the hits (GAUGE-SYSTEM).
-    tick "tick": fn(&mut Match, Entity) = stub |m, e| unp(m, e, "tick", ()), generic |_, _| {};
+    tick "tick": fn(&mut Match, Entity) = generic |_, _| {};
     /// (e) a Kikon / Soul Break reset put him back (RESET-ROUND).
-    reset "reset": fn(&mut Match, Entity) = stub |m, e| unp(m, e, "reset", ()), generic |_, _| {};
+    reset "reset": fn(&mut Match, Entity) = generic |_, _| {};
     /// the end of APPLY-HIT, the attacker's kit.
-    hit "hit": fn(&mut Match, &HitCx) = stub |m, cx| unp(m, cx.e, "hit", ()), generic |_, _| {};
+    hit "hit": fn(&mut Match, &HitCx) = generic |_, _| {};
     /// the end of APPLY-HIT, the defender's kit.
-    struck "struck": fn(&mut Match, &HitCx) = stub |m, cx| unp(m, cx.e, "struck", ()), generic |_, _| {};
+    struck "struck": fn(&mut Match, &HitCx) = generic |_, _| {};
     /// (att def hw mv hazard d2) -> x: a hit's damage factor (APPLY-HIT; D2 the squared distance).
-    dmg_mult "dmg-mult": fn(&mut Match, &HitCx, f32) -> f32 = stub |m, cx, _| unp(m, cx.e, "dmg-mult", 1.0), generic |_, _, _| 1.0;
+    dmg_mult "dmg-mult": fn(&mut Match, &HitCx, f32) -> f32 = generic |_, _, _| 1.0;
     /// (def att) a catch by the form's parry (APPLY-HIT).
-    parried "parried": fn(&mut Match, Entity, Entity) = stub |m, e, _| unp(m, e, "parried", ()), generic |_, _, _| {};
+    parried "parried": fn(&mut Match, Entity, Entity) = generic |_, _, _| {};
     /// (e other) a clash, once a step for the pair (CORE-CLASH!).
-    clash "clash": fn(&mut Match, Entity, Entity) = stub |m, e, _| unp(m, e, "clash", ()), generic |_, _, _| {};
+    clash "clash": fn(&mut Match, Entity, Entity) = generic |_, _, _| {};
     /// (att) true: his hit skips the combo scaling (APPLY-HIT).
-    unscaled "unscaled": fn(&mut Match, Entity) -> bool = stub |m, e| unp(m, e, "unscaled", false), generic |_, _| false;
+    unscaled "unscaled": fn(&mut Match, Entity) -> bool = generic |_, _| false;
     /// (e f mv) true: DEFENDER-STATE reports :armor while E is in MV (OWN-ARMOR-P).
-    armor "armor": fn(&mut Match, Entity, &'static Move) -> bool = stub |m, e, _| unp(m, e, "armor", false), generic |_, _, _| false;
+    armor "armor": fn(&mut Match, Entity, &'static Move) -> bool = generic |_, _, _| false;
     /// (e cmd combo) may the kit command start (KIT-COMMAND-OK-P; REFUSED-CUE).
-    ok "ok": fn(&mut Match, Entity, &str, Option<MoveId>) -> bool = stub |m, e, _, _| unp(m, e, "ok", true), generic |_, _, _, _| true;
+    ok "ok": fn(&mut Match, Entity, &str, Option<MoveId>) -> bool = generic |_, _, _, _| true;
     /// (e next) NIL: the kit refuses that latched link, the string ends (MOVE-COMMANDS).
-    link_ok "link-ok": fn(&mut Match, Entity, &'static Move) -> bool = stub |m, e, _| unp(m, e, "link-ok", true), generic |_, _, _| true;
+    link_ok "link-ok": fn(&mut Match, Entity, &'static Move) -> bool = generic |_, _, _| true;
     /// (e free) P when the awakening does not take it: T, the press taken (TRY-COMMAND).
-    p "p": fn(&mut Match, Entity, bool) -> bool = stub |m, e, _| unp(m, e, "p", false), generic |_, _, _| false;
+    p "p": fn(&mut Match, Entity, bool) -> bool = generic |_, _, _| false;
     /// (e cmd) the move a neutral command starts (KIT-COMMAND-MOVE with E).
-    command "command": fn(&mut Match, Entity, &str) -> Command = stub |m, e, _| unp(m, e, "command", Command::Entry),
-        generic |_, _, _| Command::Entry;
+    command "command": fn(&mut Match, Entity, &str) -> Command = generic |_, _, _| Command::Entry;
     /// (e next) the move a latched J / K link starts instead of NEXT (MOVE-COMMANDS).
-    link_move "link-move": fn(&mut Match, Entity, &'static Move) -> &'static Move = stub |m, e, n| unp(m, e, "link-move", n),
-        generic |_, _, n| n;
+    link_move "link-move": fn(&mut Match, Entity, &'static Move) -> &'static Move = generic |_, _, n| n;
     /// (e f to st len) a Step's distance (START-STEP).
-    step_dist "step-dist": fn(&mut Match, Entity, f32, f32, f32) -> f32 = stub |m, e, _, _, len| unp(m, e, "step-dist", len),
-        generic |_, _, _, _, len| len;
+    step_dist "step-dist": fn(&mut Match, Entity, f32, f32, f32) -> f32 = generic |_, _, _, _, len| len;
     /// (att) x his flash-step gain on a hit (SP-ATK-HIT!).
-    sp_gain_mult "sp-gain-mult": fn(&mut Match, Entity) -> f32 = stub |m, e| unp(m, e, "sp-gain-mult", 1.0), generic |_, _| 1.0;
+    sp_gain_mult "sp-gain-mult": fn(&mut Match, Entity) -> f32 = generic |_, _| 1.0;
     /// (e m) the dead zone, M or NIL, of his window whose :min-reach is M, now (COLLECT-MELEE, the CPU's MV-MIN-REACH).
-    min_reach "min-reach": fn(&mut Match, Entity, f32) -> Option<f32> = stub |m, e, mn| unp(m, e, "min-reach", Some(mn)),
-        generic |_, _, mn| Some(mn);
+    min_reach "min-reach": fn(&mut Match, Entity, f32) -> Option<f32> = generic |_, _, mn| Some(mn);
     /// (e f n) the move the AS press N starts and the pointer it writes (CORE-AS-START!).
-    as_pick "as-pick": fn(&mut Match, Entity, i64) -> Option<(MoveId, Option<i64>)> = stub |m, e, _| unp(m, e, "as-pick", None),
-        generic |_, _, _| None;
+    as_pick "as-pick": fn(&mut Match, Entity, i64) -> Option<(MoveId, Option<i64>)> = generic |_, _, _| None;
     /// (e) his level cap (CORE-SNAP-LV!).
-    lv "lv": fn(&mut Match, Entity) -> i64 = stub |m, e| unp(m, e, "lv", 99), generic |_, _| 99;
+    lv "lv": fn(&mut Match, Entity) -> i64 = generic |_, _| 99;
     /// (e) the Konpaku his Kikon would take now (KIKON-WORTH).
-    kikon_worth "kikon-worth": fn(&mut Match, Entity) -> i64 = stub |m, e| {
-        let v = crate::fighter::kit_of(m, e).kikon_konpaku as i64;
-        unp(m, e, "kikon-worth", v)
-    }, generic |m, e| crate::fighter::kit_of(m, e).kikon_konpaku as i64;
+    kikon_worth "kikon-worth": fn(&mut Match, Entity) -> i64 = generic |m, e| crate::fighter::kit_of(m, e).kikon_konpaku as i64;
     /// (att n) -> n the Konpaku a core Kikon takes (CORE-SET-KIKON-N!).
-    kikon_n "kikon-n": fn(&mut Match, Entity, i64) -> i64 = stub |m, e, n| unp(m, e, "kikon-n", n), generic |_, _, n| n;
+    kikon_n "kikon-n": fn(&mut Match, Entity, i64) -> i64 = generic |_, _, n| n;
     /// (e other mv hz) his move or hazard took part in a triangle cancel (CORE-CANCEL-HOOK!).
-    cancel "cancel": fn(&mut Match, Entity, Entity, Option<MoveId>, Option<Entity>) = stub |m, e, _, _, _| unp(m, e, "cancel", ()),
-        generic |_, _, _, _, _| {};
+    cancel "cancel": fn(&mut Match, Entity, Entity, Option<MoveId>, Option<Entity>) = generic |_, _, _, _, _| {};
     /// (def lost left) a Kikon / Soul Break settled on him (SETTLE-KONPAKU).
-    settled "settled": fn(&mut Match, Entity, i64, i64) = stub |m, e, _, _| unp(m, e, "settled", ()), generic |_, _, _, _| {};
-    /// (e o slack) the frames and class of his soonest classed hit no window of his move shows (PRACTICE's dummy: M5, no site yet).
-    threat "threat": fn(&mut Match, Entity, Entity, f32) -> Option<(i64, Cls)> = stub |m, e, _, _| unp(m, e, "threat", None),
-        generic |_, _, _, _| None;
-    /// (o e) read off the opponent's kit at every gain of E: true, O takes it (SIPHON-OF). A stub can't stop a read-only call: it panics
-    /// (no unregistered kit's data names one).
-    siphon "siphon": fn(&Match, Entity, Entity) -> bool = stub |m, o, _| {
-        panic!("{}: a :siphon hook of a kit not registered", sym_of(m, o, "siphon"))
-    }, generic |_, _, _| false;
-    /// (e) his part of the state-hash line (STATE-HASH-LINE: Task 4 calls it). The stub writes nothing, as the H line does today.
-    hash "hash": fn(&Match, Entity, &mut String) = stub |_, _, _| {}, generic |_, _, _| {};
-    /// (x) true while X binds (BIND-OF). A stub panics, as :siphon's.
-    bind "bind": fn(&Match, Entity) -> bool = stub |m, x| panic!("{}: a :bind hook of a kit not registered", sym_of(m, x, "bind")),
-        generic |_, _| false;
+    settled "settled": fn(&mut Match, Entity, i64, i64) = generic |_, _, _, _| {};
+    /// (e o slack) the frames and class of his soonest classed hit no window of his move shows (PRACTICE's dummy, DUMMY-WAVE-THREAT).
+    threat "threat": fn(&mut Match, Entity, Entity, f32) -> Option<(i64, Cls)> = generic |_, _, _, _| None;
+    /// (o e) read off the opponent's kit at every gain of E: true, O takes it (SIPHON-OF).
+    siphon "siphon": fn(&Match, Entity, Entity) -> bool = generic |_, _, _| false;
+    /// (e) his part of the state-hash line (STATE-HASH-LINE).
+    hash "hash": fn(&Match, Entity, &mut String) = generic |_, _, _| {};
+    /// (x) true while X binds (BIND-OF).
+    bind "bind": fn(&Match, Entity) -> bool = generic |_, _| false;
     /// (b att def dmg) ATT dealt DMG inside the bind (DEAL-DAMAGE).
-    bind_damage "bind-damage": fn(&mut Match, Entity, Entity, Entity, i64) = stub |m, b, _, _, _| unp(m, b, "bind-damage", ()),
-        generic |_, _, _, _, _| {};
+    bind_damage "bind-damage": fn(&mut Match, Entity, Entity, Entity, i64) = generic |_, _, _, _, _| {};
     /// (b e n) E was healed N for real (HEAL!).
-    bind_heal "bind-heal": fn(&mut Match, Entity, Entity, i64) = stub |m, b, _, _| unp(m, b, "bind-heal", ()), generic |_, _, _, _| {};
+    bind_heal "bind-heal": fn(&mut Match, Entity, Entity, i64) = generic |_, _, _, _| {};
     /// (b phase) the bind's fixed points of the step, PHASE "release" / "hits" (BIND-STEP!).
-    bind_step "bind-step": fn(&mut Match, Entity, &'static str) = stub |m, b, _| unp(m, b, "bind-step", ()), generic |_, _, _| {};
+    bind_step "bind-step": fn(&mut Match, Entity, &'static str) = generic |_, _, _| {};
     /// (b) time-up inside the bind (BIND-RESOLVE!).
-    bind_resolve "bind-resolve": fn(&mut Match, Entity) = stub |m, b| unp(m, b, "bind-resolve", ()), generic |_, _| {};
+    bind_resolve "bind-resolve": fn(&mut Match, Entity) = generic |_, _| {};
     /// (b e) E's Reishi and Konpaku at the bind's start (BIND-SNAPSHOT-OF).
-    bind_snapshot "bind-snapshot": fn(&mut Match, Entity, Entity) -> Option<(i64, i64)> = stub |m, b, _| unp(m, b, "bind-snapshot", None),
-        generic |_, _, _| None;
+    bind_snapshot "bind-snapshot": fn(&mut Match, Entity, Entity) -> Option<(i64, i64)> = generic |_, _, _| None;
 }
 
 /// A move's hook (MV-ON-FRAME's, :tick, :release, :on-land) or a form's :enter-hook / :exit-hook: FUNCALL on fighter E alone.
@@ -532,10 +487,9 @@ pub struct MoveCall {
 }
 
 impl MoveCall {
-    /// FUNCALL on E: true when the run goes on (false once an `unported!` path inside it stopped the step: the caller returns).
-    pub fn call(self, m: &mut Match, e: Entity) -> bool {
+    /// FUNCALL on E.
+    pub fn call(self, m: &mut Match, e: Entity) {
         (self.f)(m, e);
-        m.unported.is_none()
     }
 }
 

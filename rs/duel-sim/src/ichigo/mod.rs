@@ -1,10 +1,11 @@
 //! port: duel/lisp/ichigo.lisp (and ichigo-look.lisp's cinematics) — Kurosaki Ichigo's sim side: his kits' hooks and his moves'
 //! frame / land hooks (`hooks`), KESSA's clones, their strikes, the afterimages and the waves (`clones`), his cinematics' step events
 //! (`cine`), and his registration (`REG`, in `kit::REGISTRY`). His looks (ICHIGO-DRAW, -CLOAK-POSE, -DECK, -HUD-TAG / -LABEL, the
-//! auras, the look functions of his hazards), the pacing counters (PACE, IC-KEY), his CPU (ICHIGO-AI-*, IC-P), the debug / test
+//! auras, the look functions of his hazards), his CPU (ICHIGO-AI-*, IC-P), the debug / test
 //! functions and ICHIGO-AB-GATE are not here.
 pub mod cine;
 pub mod clones;
+pub mod debug;
 pub mod hooks;
 
 use crate::cine::CineName;

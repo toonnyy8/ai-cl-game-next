@@ -56,13 +56,22 @@ pub struct Match {
     pub cine_placed: [f32; 7],
     /// `*combat-log*`.
     pub log_on: bool,
-    /// The combat log lines (CLOG) since the caller last drained it.
+    /// The page without `?log`: CLOG writes nothing (the combat log's lines allocate on every hit; DIVERGENCES §2). Every LOG-MSG line
+    /// in `log` still prints, as on the frozen page. Off everywhere else (the tools, the keys).
+    pub clog_mute: bool,
+    /// `*gate-log*` (debug 2114-2117): HASH-LOG's `pace t=…` line every 60 battle ticks (`gate::pace_line`).
+    pub gate_log: bool,
+    /// The LOG-MSG lines a sim writer makes (the debug commands' and the kits' probes) and the combat log (CLOG), in the order written,
+    /// since the caller last drained it.
     pub log: Vec<String>,
     pub skip_cines: bool,
     /// `*cine-hold*`: a cinematic started now stops at its `:hold` frame (the still commands set it; DEBUG-COMMAND clears it for any
     /// other command).
     pub cine_hold: bool,
     pub turbo: bool,
+    /// debug.lisp `*no-draw*` (debug 2120+k): skip drawing part k, 0 the HUD, 1 the fighters, 2 the stage, 3 the hazards and CINE-DRAW
+    /// (whose DURING forms write sim state: `flow::frame_headless` skips it too).
+    pub no_draw: [bool; 4],
     /// CINE-SAVE's actors (`*cine-placed-e*`).
     pub cine_placed_e: Option<(Entity, Entity)>,
     /// Bumped by each START-CINE: CINE-STEP's `(eq c *cine*)` (a script that ended or replaced its own cinematic).
@@ -80,8 +89,8 @@ pub struct Match {
     pub cmds: VecDeque<i64>,
     /// `*gate*`: (seed, pair) matches still to run.
     pub gate: VecDeque<(i64, [Character; 2])>,
-    /// `*gate-results*`: (pair, K.O.) per finished gate match (the summary's log line is not ported).
-    pub gate_results: Vec<([Character; 2], bool)>,
+    /// `*gate-results*`: (pair, its length in seconds without the cinematics, K.O.) per finished gate match: GATE-UPDATE's summary.
+    pub gate_results: Vec<([Character; 2], f32, bool)>,
     pub gate_busy: bool,
     pub gate_seed0: i64,
     pub gate_seeds: i64,
@@ -95,6 +104,8 @@ pub struct Match {
     pub kits: std::sync::Arc<crate::fighter::KitTable>,
     /// body.lisp `*mirror-rim*` (`Data::mirror_rim`), read and checked once at load: a mirror match P2's model rim (PARRY-WATCH).
     pub mirror_rim: [f32; 3],
+    /// fighter.lisp `*PERFECT-HW*`, built once at load from the loaded knobs (`combat::perfect_hw`): the perfect Hoho's counter window.
+    pub perfect_hw: crate::combat::Hw,
     /// `*pending*`: hits collected this step, applied together (combat.rs).
     pub pending: crate::combat::Queue<crate::combat::Pending, { crate::combat::PENDING_MAX }>,
     /// `*kikons*`: (attacker victim move) of every Kikon confirmed this step, in the order queued.
@@ -111,8 +122,27 @@ pub struct Match {
     pub iccs: Vec<crate::ichigo::clones::Icc>,
     /// `*pacing-log*`: T once START-CVC ran (never reset): Ichigo's pacing log writes its ICS slots (IC-ACC-WATCH).
     pub pacing_log: bool,
-    /// The first unported path the sim took (`unported!`), if any.
-    pub unported: Option<&'static str>,
+    /// combat.lisp `*blow-aways*` (a sim-state.lisp root, so in the snapshot): blow-aways this match (the gate row's count; START-CVC
+    /// zeroes it).
+    pub blow_aways: i64,
+    /// gate.lisp / components.lisp's gate counters (`*pacing*`, `*cup-acc*`) and the rows a GATE-UPDATE formatted: outside the
+    /// snapshot, shared by every clone (gate.rs `PacingCell`).
+    pub pacing: crate::gate::PacingCell,
+    /// Not Lisp's: the replay tool's brainless mode detached the brains (replay.lisp RP-DETACH; the trace's vpads hold what they would
+    /// write), so P2 without a brain is a detached seat, not the title's or VS PLAYER's P2 (PRACTICE-DUMMY! / DUMMY-PRESS!, M5 Task 9).
+    pub brains_detached: bool,
+    /// A Lisp error (M5-R4 a): the condition's text as engine/lisp/app.lisp SHOW-FATAL prints it after `game-frame: ` (the page's fatal
+    /// overlay; the game stops there, no frame runs after it). Set by a debug handler between steps, by GATE-UPDATE, or inside a step by
+    /// DUMMY-CANCEL-PRESS on a NIL start (the step unwinds at once: `flow::sim_step`).
+    pub halt: Option<&'static str>,
+    /// debug.lisp `*probe*` (not a snapshot root): the running mash probe's start tick (debug 2320; PROBE-UPDATE ends it), a cell shared
+    /// by every clone of the match (`debug::scenes::Probe`).
+    pub probe: crate::debug::scenes::Probe,
+    /// debug.lisp `*god*` (debug 2400; not a snapshot root): GOD-UPDATE keeps both Reishi at 400 or more.
+    pub god: bool,
+    /// A move's `:window` param written by a debug command (74500+k: `(setf (getf (mv-params (find-move …)) :window) …)` writes the
+    /// move's data, which no match resets): that move and its window (`fighter::move_window` reads it).
+    pub window_override: Option<(crate::components::MoveId, (i64, i64))>,
     /// The user's rulings on DIVERGENCES §1's Lisp quirks the port plays (default: none, the frozen Lisp's behaviour, which the answer
     /// key and every tool or test checked against it need; the page turns them on: `Rulings::ALL`).
     pub rulings: Rulings,
@@ -120,6 +150,9 @@ pub struct Match {
     pub hs_trace: bool,
     /// flow.lisp `*konpaku-start*` (a defvar: no match resets it): START-MATCH's Konpaku, `*konpaku-max*` (None) until debug 2101 sets 2.
     pub konpaku_start: Option<i64>,
+    /// masher.lisp `*masher-seats*` (a defvar: no match resets it; debug 81030+s): the seats (by FIGHTER-SIDE) whose CPU is the masher
+    /// from START-MATCH on. Read only between steps (MASHER-APPLY!), so a plain field: a rollout never writes it.
+    pub masher_seats: [bool; 2],
     /// hisagi-stills.lisp's defvars (the strip slot and view, the model sheets' shots: no match resets them).
     pub hs_stills: crate::hisagi::stills::Stills,
     /// hisagi-stills.lisp `*hs-cine-k*` (a defvar): the cinematic the last 83965+c picked (83970+b holds it at a beat).
@@ -163,6 +196,12 @@ pub struct Match {
     pub binds: crate::control::Bindings,
     /// The thumb deck as the game sees it (onehand.lisp's `*touch*` / `*deck*`), the touch device's to write: thumb.rs.
     pub thumb: crate::thumb::Thumb,
+    /// practice.lisp `*practice*`: PRACTICE's options (a defvar no match resets: they last until the page reloads). Outside the
+    /// snapshot (ruling M5-R3): shared by every clone of the match, the rollouts' scratch included (`practice::Shared`).
+    pub practice: crate::practice::Shared,
+    /// mcts-lite.lisp `*mc-recs*`: the light model's move records, each built on its move's first call (a defvar never cleared, not a
+    /// snapshot root): shared by every clone of the match (`cpu::mcts_lite::McRecs`).
+    pub mc_recs: crate::cpu::mcts_lite::McRecs,
 }
 
 /// The page's SETTINGS line (control.lisp `*setting-ix*`: each row's chosen option index, in `*settings*`' order; onehand.lisp
@@ -174,6 +213,10 @@ pub struct Settings {
     /// The CAMERA and LEARNING CPU rows' places in `ix`.
     camera: usize,
     learn: usize,
+    /// The HAND row's place in `ix`.
+    pub hand: usize,
+    /// `*hand*` = :left (components.lisp, :right at load): APPLY-SETTINGS sets it from the HAND row, debug 2507 flips it for the run.
+    pub left: bool,
     pub one_hand: bool,
     /// `*coarse*` (page get 0: a touch-first device; ONE-HAND-OFFERED-P, ONE-HAND-EFFECTIVE-P).
     pub coarse: bool,
@@ -196,7 +239,8 @@ impl Settings {
         }
         let camera = rows.iter().position(|r| r[0] == "camera").expect("the CAMERA row");
         let learn = rows.iter().position(|r| r[0] == "learn").expect("the LEARNING CPU row");
-        Settings { ix, camera, learn, one_hand: false, coarse: false, portrait: false }
+        let hand = rows.iter().position(|r| r[0] == "hand").expect("the HAND row");
+        Settings { ix, camera, learn, hand, left: false, one_hand: false, coarse: false, portrait: false }
     }
     /// fq-online.lisp FQ-ATTACH!'s `(zerop (setting :learn))`: LEARNING CPU ON.
     pub fn learn_on(&self) -> bool {
@@ -244,10 +288,10 @@ macro_rules! match_clone {
 
 match_clone!(
     ents, transform, motion, fighter, gauges, pilot, hazard, ics, hss, yss, p1, p2, rng, time, match_tick, flow, timer, winner, slow_acc, cine,
-    cine_placed, log_on, log, skip_cines, cine_hold, turbo, cine_placed_e, cine_serial, frame_n, ft, paused, mode, picks, match_seed, cmds, gate,
-    gate_results, gate_busy, gate_seed0, gate_seeds, knobs, data, kits, mirror_rim, pending, kikons, soul_breaks, hz_keep, hz_dead, iccs,
-    pacing_log, unported, rulings, hs_trace, konpaku_start, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
-    view_behind, settings, fq_end, looks, scr, binds, thumb,
+    cine_placed, log_on, clog_mute, gate_log, log, skip_cines, cine_hold, turbo, no_draw, cine_placed_e, cine_serial, frame_n, ft, paused, mode, picks, match_seed, cmds, gate,
+    gate_results, gate_busy, gate_seed0, gate_seeds, knobs, data, kits, mirror_rim, perfect_hw, pending, kikons, soul_breaks, hz_keep, hz_dead, iccs,
+    pacing_log, blow_aways, pacing, brains_detached, halt, probe, god, window_override, rulings, hs_trace, konpaku_start, masher_seats, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
+    view_behind, settings, fq_end, looks, scr, binds, thumb, practice, mc_recs,
 );
 
 /// The user's rulings on DIVERGENCES §1, one flag each (`false`: the frozen Lisp's behaviour). Each flag is one `if` at its site; M6
@@ -265,6 +309,8 @@ impl Rulings {
 
 impl Match {
     pub fn new(data: &'static Data) -> Match {
+        let knobs = std::sync::Arc::new(Knobs::from(data).expect("knobs"));
+        let practice = crate::practice::Shared::new(&knobs);
         Match {
             ents: Entities::default(),
             transform: Store::default(),
@@ -288,10 +334,13 @@ impl Match {
             cine: None,
             cine_placed: [0.0; 7],
             log_on: false,
+            clog_mute: false,
+            gate_log: false,
             log: Vec::new(),
             skip_cines: false,
             cine_hold: false,
             turbo: false,
+            no_draw: [false; 4],
             cine_placed_e: None,
             cine_serial: 0,
             frame_n: 0,
@@ -306,7 +355,8 @@ impl Match {
             gate_busy: false,
             gate_seed0: 0,
             gate_seeds: 20,
-            knobs: std::sync::Arc::new(Knobs::from(data).expect("knobs")),
+            perfect_hw: crate::combat::perfect_hw(&knobs),
+            knobs,
             data,
             kits: std::sync::Arc::new(crate::fighter::KitTable::new(data)),
             mirror_rim: data.mirror_rim(),
@@ -317,10 +367,17 @@ impl Match {
             hz_dead: Vec::with_capacity(crate::consts::MAX_ENTITIES),
             iccs: Vec::with_capacity(ICC_RESERVE),
             pacing_log: false,
-            unported: None,
+            blow_aways: 0,
+            pacing: crate::gate::PacingCell::new(),
+            brains_detached: false,
+            halt: None,
+            probe: crate::debug::scenes::Probe::new(),
+            god: false,
+            window_override: None,
             rulings: Rulings::default(),
             hs_trace: false,
             konpaku_start: None,
+            masher_seats: [false; 2],
             hs_stills: Default::default(),
             hs_cine_k: 0,
             mc_plan: [0; 10],
@@ -340,6 +397,8 @@ impl Match {
             scr: Default::default(),
             binds: crate::control::Bindings::defaults(data),
             thumb: crate::thumb::Thumb::default(),
+            practice,
+            mc_recs: crate::cpu::mcts_lite::McRecs::new(data.moves.len()),
         }
     }
 

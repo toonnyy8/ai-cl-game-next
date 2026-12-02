@@ -157,7 +157,8 @@ pub struct KitRow {
 impl KitTable {
     /// The table of DATA, every kit's hooks checked (a kit's :hooks that does not match its registered table, or names a key no hook
     /// point has, panics naming it; also a kit outside `Character::ALL` x `Form::ALL`, which has no row), and every cinematic symbol
-    /// of the data (a kit's :cine and :kikon-cines, a move's :cine) a registered one (START-CINE never meets an unknown name).
+    /// of the data (a kit's :cine and :kikon-cines, a move's :cine) a registered one (START-CINE never meets an unknown name); no hit
+    /// window has a :chip rate or the :spare flag (`combat::FLOAT_DMG`: a float damage under a trial's float Reishi is not ported).
     pub fn new(data: &'static duel_data::Data) -> KitTable {
         let cine = |s: &str, at: &dyn std::fmt::Display| {
             assert!(crate::cine::CineName::from_lisp(s).is_some(), "{at}: cinematic {s} in no registered kit");
@@ -171,6 +172,10 @@ impl KitTable {
         }
         for mv in &data.moves {
             mv.cine.iter().for_each(|s| cine(s, &mv.id));
+            for w in &mv.hits {
+                let spare = w.flags.iter().any(|f| f.trim_start_matches(':').eq_ignore_ascii_case("spare"));
+                assert!(w.chip.is_none() && !spare, "{}: a hit window with a :chip rate or :spare: {}", mv.id, crate::combat::FLOAT_DMG);
+            }
         }
         let mut rows = [[None; NF]; NC];
         for (ci, &c) in Character::ALL.iter().enumerate() {
@@ -212,6 +217,13 @@ pub fn id_of(m: &Match, x: &Move) -> MoveId {
     let p = x as *const Move;
     assert!(ms.as_ptr_range().contains(&p), "a move of the data");
     MoveId(((p as usize - ms.as_ptr() as usize) / std::mem::size_of::<Move>()) as u16)
+}
+/// MVD's `:window` param: its data's, or the window a debug command wrote into it (`Match.window_override`).
+pub fn move_window(m: &Match, mvd: &Move) -> Option<(i64, i64)> {
+    match m.window_override {
+        Some((id, w)) if id == id_of(m, mvd) => Some(w),
+        _ => mvd.params.window.map(|[a, b]| (a as i64, b as i64)),
+    }
 }
 /// port: CURRENT-MOVE: F's move while his state is :move.
 pub fn current_move(f: &Fighter) -> Option<MoveId> {

@@ -3,6 +3,7 @@
 //! looks (KEN-DRAW, KEN-BK-HIT-FX, KEN-HUD-LABEL, the forest card, the sword wind), his CPU lines and KEN-DEBUG / KEN-CORE-DEBUG are
 //! not here.
 pub mod cine;
+pub mod debug;
 pub mod hooks;
 
 use crate::cine::CineName;

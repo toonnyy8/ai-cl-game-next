@@ -71,6 +71,47 @@ impl<'d> Scene<'d> {
             IcCine::RushKikon => self.ic_rush_at(m, cf, a, v),
             IcCine::ChainKikon => self.ic_chain_at(m, cf, a, v),
             IcCine::Kessa => self.ic_kessa_at(m, cf, a, v),
+            IcCine::Flame | IcCine::Clip | IcCine::Pose if cf == 0 => self.ic_preview_at(m, k, a, v),
+            IcCine::Flame | IcCine::Clip | IcCine::Pose => {}
+        }
+    }
+
+    /// port: ichigo-look.lisp IC-FLAME-CINE / IC-CLIP-CINE / IC-POSE-CINE's frame 0 after FACE-EACH-OTHER (the debug previews, 86130 /
+    /// 86140+ / 74990+): a white card, the camera 90 deg round KESSA 9 m off (the flame) or at `*ic-pose-ang*` 4.2 m (the clip) / 3.6 m
+    /// (a pose, no card), lens 42; the flame plays K1's swing, the clip stills hold `*ic-clip-test*` at frame `*ic-clip-t*`, the victim
+    /// stands in his Kikon pose.
+    fn ic_preview_at(&mut self, m: &Match, k: IcCine, a: Entity, v: Entity) {
+        let ic = self.dbg.ic;
+        if k != IcCine::Pose {
+            self.card(Some(Card::White), None);
+        }
+        match k {
+            IcCine::Flame => self.shot_on(m, a, 90.0, 9.0, 1.4, 1.2, 0.0, 0.0),
+            IcCine::Clip => self.shot_on(m, a, ic.pose_ang, 4.2, 1.1, 1.0, 0.0, 0.0),
+            _ => self.shot_on(m, a, ic.pose_ang, 3.6, 1.1, 1.0, 0.0, 0.0),
+        }
+        self.lens(42.0, 0.0);
+        match k {
+            IcCine::Flame => self.clip(m, a, "ic-k-f1", 0.0, 1.0, 0.0),
+            IcCine::Clip => self.clip(m, a, ic.clip_test, 0.0, 0.0, ic.clip_t as f32 / 60.0),
+            _ => return,
+        }
+        self.clip(m, v, "sh-kikon-victim", 0.0, 1.0, 0.0);
+    }
+
+    /// port: ichigo-look.lisp IC-FLAME-PREVIEW — the preview's Getsuga at frame CF of its loop (90 f): gathering on the blade (to f14),
+    /// thrown (f14-24), flying on and thinning out; a violet light on it.
+    fn ic_flame_preview(&mut self, m: &Match, e: Entity, cf: i64, out: &mut FrameOut) {
+        let (p, yaw) = (pos_of(m, e), yaw_of(m, e));
+        let (fx, fz, cf) = (fwd_x(yaw), fwd_z(yaw), cf as f32);
+        let g = max_f32(0.0, cf - 14.0);
+        let k = min_f32(1.0, g / 6.0) * (1.0 - min_f32(1.0, max_f32(0.0, cf - 62.0) / 24.0));
+        let (r, d) = (0.5 + min_f32(0.9, 0.05 * g), 0.9 + min_f32(1.7, 0.06 * g));
+        if k > 0.01 {
+            let c = &mut self.ctx(out);
+            let (x, z) = (p[0] + d * fx, p[2] + d * fz);
+            ic_flame_sheets(c, x, 1.35, z, yaw, r, 3.2, k, cf / 60.0, 9); // (IC-GETSUGA-FLAME)
+            c.light(x, 1.35, z, 0.45, 0.25, 0.9, 5.0, 1.5 * k, 8);
         }
     }
 
@@ -721,6 +762,12 @@ impl<'d> Scene<'d> {
                     }
                 }
             }
+            IcCine::Flame => {
+                if during(cf, 0, 9999).is_some() {
+                    self.ic_flame_preview(m, a, cf.rem_euclid(90), out);
+                }
+            }
+            IcCine::Clip | IcCine::Pose => {}
         }
     }
 
@@ -1094,6 +1141,35 @@ fn vfx_ic_c_cut(c: &mut Ctx, px: f32, pz: f32, ux: f32, uz: f32, d: f32, k: f32,
             seg(c, 0.83, 0.83, 0.4, [0.01, 0.01, 0.015], k, 1.0);
             seg(c, 0.5, 0.5, 0.42, [0.01, 0.01, 0.015], k, 1.0);
             seg(c, 0.17, 0.17, 0.4, [0.01, 0.01, 0.015], k, 1.0);
+        }
+    }
+}
+
+/// port: ichigo-look.lisp IC-FLAME-SHEETS — N wide flat flame ribbons along an arc of SPAN radians and radius R at (CX CY CZ) facing
+/// YAW, each flowing back and curling at the tips, broad at the base and narrowing to a point: a black sheet, a blood-red one riding
+/// on it, an ember core on every third (presence K, time TM).
+#[allow(clippy::too_many_arguments, clippy::approx_constant)] // (the Lisp's own `pi*` 3.14159)
+fn ic_flame_sheets(c: &mut Ctx, cx: f32, cy: f32, cz: f32, yaw: f32, r: f32, span: f32, k: f32, tm: f32, n: usize) {
+    use crate::fx::shapes::{tongue, PAL_BLACK_SMOKE, PAL_BLOOD, PAL_EMBER, TOON_FLAME};
+    let (fx, fz, pi) = (fwd_x(yaw), fwd_z(yaw), 3.14159f32);
+    for i in 0..n {
+        let fi = i as f32;
+        let u = (fi + 0.5) / n as f32;
+        let a = span * (u - 0.5);
+        let (ca, sa, sg) = (f_cos(a), f_sin(a), if a < 0.0 { -1.0 } else { 1.0 });
+        let env = f_sin(pi * u);
+        let (px, py, pz) = (cx + r * ca * fx, cy + r * sa, cz + r * ca * fz);
+        let len = r * (0.9 + 1.7 * env) * (0.9 + 0.1 * f_sin(4.0 * tm + 1.9 * fi));
+        let cur = 0.9 * (1.0 - env);
+        let ax = len * (-0.9 * fx + cur * sg * -sa * fx);
+        let ay = len * (cur * sg * ca);
+        let az = len * (-0.9 * fz + cur * sg * -sa * fz);
+        let (w, sway, ph, sd) = (r * (0.14 + 0.3 * env), 0.14 * len, 3.0 * tm + 1.3 * fi, 2.0 * fi); // (one seed a sheet)
+        tongue(c, [px, py, pz], [ax, ay, az], w, PAL_BLACK_SMOKE + TOON_FLAME, 0.95 * k, sd, ph, sway, 12, 0.0);
+        let q = |o: f32| [px + o * r * fx, py, pz + o * r * fz];
+        tongue(c, q(0.04), [0.85 * ax, 0.85 * ay, 0.85 * az], 0.8 * w, PAL_BLOOD + TOON_FLAME, 0.85 * k, sd + 50.0, ph + 1.1, 1.2 * sway, 10, 0.0);
+        if i % 3 == 0 {
+            tongue(c, q(0.06), [0.7 * ax, 0.7 * ay, 0.7 * az], 0.3 * w, PAL_EMBER, 0.8 * k, sd + 90.0, ph + 2.0, 1.1 * sway, 8, 0.0);
         }
     }
 }

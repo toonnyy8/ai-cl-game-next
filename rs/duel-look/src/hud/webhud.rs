@@ -45,8 +45,6 @@ pub struct Web<'d> {
     keys_of: Option<duel_sim::control::Bindings>,
     /// `*web-seen-f*`: [0] TOUCH-GLYPH-T last published, [1] its serial (a float count).
     seen_f: [f32; 2],
-    /// The HAND row's place in the SETTINGS (`*hand*` :left = option 0).
-    hand_row: usize,
     /// The kits' look hooks (WEBHUD-TAG's :hud-tag and the meter's :label).
     looks: LookTable,
 }
@@ -64,10 +62,8 @@ fn bind_label(d: &Data, name: &str) -> String {
 
 impl<'d> Web<'d> {
     pub fn new(d: &Data) -> Web<'d> {
-        let rows = d.tuning["*SETTINGS*"].as_array().expect("*SETTINGS*");
-        let hand_row = rows.iter().position(|r| r[0] == "hand").expect("the HAND row");
         let keys = Default::default();
-        Web { refused: [0; 2], brk: [0; 2], seen: [0; 8], callout: [None; 2], paused: false, pause_seen: 0, caption: None, keys, keys_of: None, seen_f: [0.0; 2], hand_row, looks: LookTable::new(d) }
+        Web { refused: [0; 2], brk: [0; 2], seen: [0; 8], callout: [None; 2], paused: false, pause_seen: 0, caption: None, keys, keys_of: None, seen_f: [0.0; 2], looks: LookTable::new(d) }
     }
 
     /// port: control.lisp KEY-PROMPT's cache — the prompt's key strings from M's live bindings, made again only when they changed since
@@ -179,10 +175,13 @@ impl<'d> Web<'d> {
                 // a row changed (`*pause-dirty*`: the screens' rows serial moved), the cursor V17 (`*menu*`)
                 if !self.paused || self.pause_seen != m.scr.pause_rows {
                     self.pause_seen = m.scr.pause_rows;
-                    let mut keys = [duel_sim::screens::PauseKey::Resume; 5];
-                    let n = duel_sim::screens::pause_keys(m, &mut keys);
-                    for (i, &k) in keys[..n].iter().enumerate() {
-                        md.put_str(10 + i, duel_sim::screens::pause_label(m, k));
+                    use duel_sim::screens::{pause_keys, pause_label, PauseKey, PAUSE_MAX};
+                    let mut keys = [PauseKey::Resume; PAUSE_MAX];
+                    let n = pause_keys(m, &mut keys);
+                    let mut buf = duel_sim::practice::LabelBuf::default();
+                    // (`.min(20)`: the Lisp's `below 20`, kept; PAUSE_MAX 15 rows never reach it)
+                    for (i, &k) in keys[..n.min(20)].iter().enumerate() {
+                        md.put_str(10 + i, pause_label(m, k, &mut buf));
                     }
                     md.v[18] = n.min(20) as i64;
                     md.v[19] = (md.v[19] + 1) & 1023;
@@ -207,7 +206,7 @@ impl<'d> Web<'d> {
         (v[34], v[35]) = (hround(1000.0 * t.split_at[0]), hround(1000.0 * t.split_at[1]));
         (v[36], v[37], v[38]) = (px(dk[4 + 21]), py(dk[5 + 21]), px(dk[6 + 21])); // chip 7
         (v[39], v[40], v[41]) = (px(dk[4 + 18]), py(dk[5 + 18]), px(dk[6 + 18])); // chip 6
-        v[42] = (m.settings.ix[self.hand_row] == 0) as i64;
+        v[42] = m.settings.left as i64; // (*hand*)
         v[43] = py(dk[1]); // the pad's top: the deck's paper is drawn up to it
         let sf = &mut self.seen_f;
         if t.glyph_t != sf[0] && t.glyph != 5 {
@@ -390,7 +389,7 @@ fn webhud_tag<'a>(m: &'a Match, e: Entity, kit: &'a duel_data::Kit, lh: &LookHoo
 }
 
 /// port: webhud.lisp AT-STAKE — E's Konpaku flames the opponent's Kikon would take if it landed now (a core kit's: CORE-KIKON-STAKE).
-fn at_stake(m: &Match, e: Entity) -> i64 {
+pub(crate) fn at_stake(m: &Match, e: Entity) -> i64 {
     let o = fighter(m, e).opp;
     let g = m.gauges.get(e).expect("gauges");
     if !(m.ents.alive(o) && m.fighter.get(o).is_some()) {
@@ -414,6 +413,14 @@ fn at_stake(m: &Match, e: Entity) -> i64 {
 mod tests {
     use super::*;
     use duel_sim::control::Dev;
+
+    /// tests/duel-control-test.lisp 159's labels (M5 Task 10): BIND-LABEL's own table, KP1 for :kp-1, D-UP. (Its `(bind-label nil)` "-"
+    /// has no twin: a Rust binding always names a key.)
+    #[test]
+    fn control_lisp_bind_labels() {
+        let d = Data::embedded();
+        assert_eq!(["lshift", "kp-1", "dpad-up", "j"].map(|n| bind_label(&d, n)), ["SHIFT", "KP1", "D-UP", "J"]);
+    }
 
     /// KEY-PROMPT follows CONTROLS: the prompt's key strings per side and device (`:sp-keys :p-key :awaken-keys`) from the live
     /// bindings, rebuilt after a rebind (`*prompt-cache*` filled with NIL), the pad's names when the side's pad is connected.

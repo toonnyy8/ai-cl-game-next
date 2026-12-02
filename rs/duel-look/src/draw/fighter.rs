@@ -628,46 +628,40 @@ fn oni_aura_k(c: &mut Ctx, i: usize, attacking: bool, rdt: f32) -> f32 {
 /// port: vfx.lisp VFX-AURA's dispatch: a kit's aura function (`(funcall kind x y z h ka dt)`, KA the capped presence) or a keyword
 /// kind.
 #[allow(clippy::too_many_arguments)]
-fn aura(c: &mut Ctx, w: &mut AuraWorld, x: f32, y: f32, z: f32, h: f32, a: Aura, dt: f32, k: f32) -> Option<&'static str> {
+fn aura(c: &mut Ctx, w: &mut AuraWorld, x: f32, y: f32, z: f32, h: f32, a: Aura, dt: f32, k: f32) {
     match a.kit {
-        Some(f) => {
-            f(c, w, x, y, z, h, dt, k);
-            None
-        }
+        Some(f) => f(c, w, x, y, z, h, dt, k),
         None => vfx_aura(c, x, y, z, h, a.kind, dt, k),
     }
 }
 
 /// port: draw.lisp DRAW-AURA — side I's body AURA (crossfaded over 350 / 300 ms when it changes), height H, presence K.
 #[allow(clippy::too_many_arguments)]
-fn draw_aura<'d>(c: &mut Ctx<'_, 'd>, w: &mut AuraWorld, i: usize, aura_kind: Option<Aura<'d>>, x: f32, y: f32, z: f32, h: f32, rdt: f32, k: f32) -> Option<&'static str> {
+fn draw_aura<'d>(c: &mut Ctx<'_, 'd>, w: &mut AuraWorld, i: usize, aura_kind: Option<Aura<'d>>, x: f32, y: f32, z: f32, h: f32, rdt: f32, k: f32) {
     if aura_kind.map(|a| a.kind) != c.fx.aura_now[i].map(|a| a.kind) {
         (c.fx.aura_was[i], c.fx.aura_now[i], c.fx.aura_t[i]) = (c.fx.aura_now[i], aura_kind, c.clock);
     }
     let ms = (floor_f32(1000.0 * (c.clock - c.fx.aura_t[i])) as i32).min(100000);
-    let mut un = None;
     if let Some(was) = c.fx.aura_was[i]
         && ms < 350
     {
-        un = un.or(aura(c, w, x, y, z, h, was, rdt, k * (1.0 - ms as f32 / 350.0)));
+        aura(c, w, x, y, z, h, was, rdt, k * (1.0 - ms as f32 / 350.0));
     }
     if let Some(a) = aura_kind {
-        un = un.or(if ms >= 300 {
+        if ms >= 300 {
             aura(c, w, x, y, z, h, a, rdt, k)
         } else {
             aura(c, w, x, y, z, h * (1.0 + 0.35 * (1.0 - ms as f32 / 300.0)), a, rdt, k * min_f32(1.0, 0.2 + ms as f32 / 120.0))
-        });
+        }
     }
-    un
 }
 
 /// port: draw.lisp DRAW-FIGHTER's aura tail: the form's aura, the bind's ash, EVOLUTION, a burst, the Breaker, the Kikon rush.
 #[allow(clippy::too_many_arguments)]
-fn fighter_auras<'d>(c: &mut Ctx<'_, 'd>, w: &mut AuraWorld<'_, 'd>, kit: &'d Kit, kit_aura: Option<crate::kits::AuraFn>, f: &Fighter, mv: Option<&Move>, a: &AuraIn, rdt: f32) -> Option<&'static str> {
+fn fighter_auras<'d>(c: &mut Ctx<'_, 'd>, w: &mut AuraWorld<'_, 'd>, kit: &'d Kit, kit_aura: Option<crate::kits::AuraFn>, f: &Fighter, mv: Option<&Move>, a: &AuraIn, rdt: f32) {
     let m = w.m;
     let [x, y, z] = a.p;
     let (hh, side, look) = (a.hh, a.side, a.look);
-    let mut un = None;
     if !(a.flashing || a.alpha <= 0.0 || a.aura_off) {
         let aura_kind = kit.aura.as_deref();
         // ((getf (mv-params mv) :aura-k): no in-scope move has one; moves.json's params have no such key)
@@ -682,14 +676,14 @@ fn fighter_auras<'d>(c: &mut Ctx<'_, 'd>, w: &mut AuraWorld<'_, 'd>, kit: &'d Ki
             1.0
         };
         let resolved = aura_kind.map(|kind| Aura { kind, kit: kit_aura });
-        un = un.or(draw_aura(c, w, side, resolved, x, y, z, 1.1 * hh, rdt, k));
+        draw_aura(c, w, side, resolved, x, y, z, 1.1 * hh, rdt, k);
     }
     if f.state == State::Stun && f.phase == Some(Phase::Bind) {
-        un = un.or(vfx_aura(c, x, y, z, hh, "bound", rdt, 1.0));
+        vfx_aura(c, x, y, z, hh, "bound", rdt, 1.0);
     }
     let g = m.gauges.get(a.e);
     if g.is_some_and(|g| g.evolution) {
-        un = un.or(vfx_aura(c, x, y, z, hh, "evolution", rdt, 0.5));
+        vfx_aura(c, x, y, z, hh, "evolution", rdt, 0.5);
     }
     let bm = g.and_then(|g| g.burst);
     if let Some(bm) = bm
@@ -701,21 +695,21 @@ fn fighter_auras<'d>(c: &mut Ctx<'_, 'd>, w: &mut AuraWorld<'_, 'd>, kit: &'d Ki
             Burst::Blue => "burst-blue",
             _ => "burst-orange",
         };
-        un = un.or(vfx_aura(c, x, y, z, hh, kind, rdt, 1.0));
+        vfx_aura(c, x, y, z, hh, kind, rdt, 1.0);
     }
     if bm.is_none() && g.is_some_and(|g| g.awake_regen > 0) && a.alpha > 0.0 && f.state != State::Cine {
-        un = un.or(vfx_aura(c, x, y, z, hh, "burst-white", rdt, 0.6));
+        vfx_aura(c, x, y, z, hh, "burst-white", rdt, 0.6);
     }
     if let Some(mv) = mv
         && mv.kind == "breaker"
     {
         if f.phase != Some(Phase::Main) {
-            un = un.or(vfx_aura(c, x, y, z, hh, "breaker", rdt, if f.phase == Some(Phase::Dash) { 1.0 } else { 0.5 }));
+            vfx_aura(c, x, y, z, hh, "breaker", rdt, if f.phase == Some(Phase::Dash) { 1.0 } else { 0.5 });
             let age = c.clock;
             vfx_breaker_ring(c, x, z, age);
         }
         if f.phase == Some(Phase::Main) && f.sf < mv.s as i64 {
-            un = un.or(vfx_aura(c, x, y, z, hh, "breaker", rdt, 1.0 + f.sf as f32 / mv.s as f32));
+            vfx_aura(c, x, y, z, hh, "breaker", rdt, 1.0 + f.sf as f32 / mv.s as f32);
         }
     }
     if let Some(mv) = mv
@@ -724,9 +718,8 @@ fn fighter_auras<'d>(c: &mut Ctx<'_, 'd>, w: &mut AuraWorld<'_, 'd>, kit: &'d Ki
         && !a.flashing
         && (f.phase != Some(Phase::Main) || f.sf < mv.s as i64)
     {
-        un = un.or(vfx_aura(c, x, y, z, hh, "kikon", rdt, 1.0));
+        vfx_aura(c, x, y, z, hh, "kikon", rdt, 1.0);
     }
-    un
 }
 
 // ---------------------------------------------------------------- DRAW-FIGHTER
@@ -748,13 +741,13 @@ pub(crate) fn model_and_joints<'a, 'd>(models: &'a mut [crate::scene::Model<'d>]
 }
 
 /// port: draw.lisp DRAW-FIGHTER — pose and queue fighter E: body, weapon (or the planted one), the hooks, the blade's trail, the
-/// auras. RDT = this frame's effect seconds. Returns the auras' first unknown kind (`vfx_aura`'s data guard), if any.
-pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f32, out: &mut FrameOut) -> Option<&'static str> {
+/// auras. RDT = this frame's effect seconds.
+pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f32, out: &mut FrameOut) {
     let Scene { data, models, cos, fx, draw, fl, sounds, hums, cine, inputs, cine_time_scale: cine_ts, .. } = sc;
     let data: &Data = data;
-    let f = m.fighter.get(e)?;
+    let Some(f) = m.fighter.get(e) else { return };
     let kit = duel_sim::fighter::kit_of(m, e);
-    let mi = models.iter().position(|md| md.e == e)?;
+    let Some(mi) = models.iter().position(|md| md.e == e) else { return };
     let (p, yaw) = sides.at(m, e);
     let mv = duel_sim::fighter::current_move(f).map(|id| duel_sim::fighter::mv(m, id));
     let look = mv.filter(|mv| mv.kind == "kikon" || f.phase == Some(Phase::Follow)).and_then(|mv| mv.params.look.as_deref());
@@ -937,7 +930,7 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
         look,
     };
     let mut w = AuraWorld { models, kn, m, sides };
-    let un = fighter_auras(&mut c, &mut w, kit, lh.aura, f, mv, &a, rdt);
+    fighter_auras(&mut c, &mut w, kit, lh.aura, f, mv, &a, rdt);
     if !mv.is_some_and(|mv| mv.kind == "breaker") {
         // port: feedback.lisp STOP-HUM
         let i = f.side as usize;
@@ -946,5 +939,4 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
             push_sound(sounds, SoundReq::HumStop { side: i });
         }
     }
-    un
 }

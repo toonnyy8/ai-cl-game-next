@@ -32,7 +32,7 @@ const ROLL: Sym = Sym(":ROLL");
 /// port: CORE-BRAIN-STEP — one step of the core CPU: perceive, then hold the press in progress, or decide for the state he is in.
 pub fn core_brain_step(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput, e: Entity) {
     if m.fighter.get(e).and_then(|f| f.brain.as_ref()).is_some_and(|b| b.masher) {
-        crate::unported!(m, "masher-step") // (masher.lisp, debug 81030+: M5)
+        return super::masher::step(m, input, e); // (a masher brain plays MASHER-STEP instead: no CPU at all)
     }
     let f = m.fighter.get(e).expect("a fighter");
     let (o, side) = (f.opp, f.side as usize);
@@ -101,12 +101,9 @@ fn think(m: &mut Match, s: &mut Search, e: Entity, b: &mut Brain, snap: Snap, d:
             || (free && cai_clash(m, e, b, kit, &snap, d))
             || (free && cai_finish(m, e, b, kit, &snap, d))
             || glue::strat_fn_step(m, s, e, b, snap, d, ev.is_some()) // a strategy's own tactics first (DUEL_AI_STRATEGY §9)
-            || m.unported.is_some()
             || mc_neutral(m, s, e, b, &snap, d)
-            || m.unported.is_some()
             // a matchup style (under the strategy layer only as its strategy; not while a strategy is active)
             || (!glue::strat_layer_p(m) && cur.is_none() && ev.is_none() && cai_style(m, s, e, b, &snap, d))
-            || m.unported.is_some()
             || {
                 generic(m, e, b, kit, &snap, d, state);
                 true

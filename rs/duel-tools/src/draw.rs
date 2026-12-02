@@ -16,7 +16,8 @@
 //! Prints `draw OK <scene> <frames>` (exit 0) or the first mismatch (scene, frame, array, index, both values; exit 1), a line with
 //! the largest error per array, and the heap allocations: the whole frame's (sink and draw included) in the frames after frame 0
 //! that run no command (the combat log off after the commands' frame, as the sim's 0-alloc gate), and `draw_frame`'s alone in every
-//! frame from frame 1 (command frames too). Exit 3: the replay reached an `unported!` sim path or a `look_unported`; exit 2: bad arguments.
+//! frame from frame 1 (command frames too). A Lisp error (`Match.halt`) stops the replay with `draw HALT <scene> frame <f>: game-frame: …`
+//! (exit 1: no keyed scene halts); exit 2: bad arguments.
 //! When the key has `<scene>.au`, the scene's sound is replayed too (M3B_NOTES §6: the bank, the Player draining each frame's
 //! `Scene.sounds`, the mixer run by the audio rule) and every keyed `.au` frame is compared, calls and PCM bit for bit; without
 //! `--frames`, a run that stops before the `.au`'s last keyed frame fails.
@@ -366,6 +367,8 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     let last = if o.frames.is_none() { snd.as_ref().and_then(|sn| sn.key.frames.last()).map_or(last, |k| last.max(k.frame)) } else { last };
     let mut ns_prev = 0u64; // (the previous pump's clock, SDL's ns: a finger event's stamp)
     let mut logs: Vec<String> = Vec::new();
+    let mut tw = crate::frame_time::Windows::from_env(); // (dev-only: DRAW_TIME, feature frame-timing)
+    let last = tw.last().map_or(last, |t| t.min(last));
     for f in 0..=last {
         let has_cmd = cmds.iter().any(|c| c.0 == f);
         m.cmds.extend(cmds.iter().filter(|c| c.0 == f).map(|c| c.1));
@@ -390,16 +393,27 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
         (sc.page, sc.pads) = (deck.page, deck.pads.mask());
         sc.hud.mn.input = MenuInput { key: INPUT_KEYS.iter().any(|&k| deck.keys.key_pressed(k)), pad: duel_look::hud::menu::pad_pressed(&deck), ..MenuInput::default() };
         let mut input = crate::draw_dev::Rec { dev: &mut deck, key: vkey.as_mut(), frame: f };
-        flow::frame(&mut m, &mut s, &mut input, &mut sc, rdt);
+        let mut clk = crate::frame_time::Clock::start();
+        if !flow::frame(&mut m, &mut s, &mut input, &mut sc, rdt) {
+            // (a Lisp error: SHOW-FATAL, the frozen page draws nothing after it; no keyed scene halts)
+            println!("draw HALT {name} frame {f}: game-frame: {}", m.halt.unwrap_or("?"));
+            return Ok(1);
+        }
+        clk.lap(0);
         sc.inputs.scene_scale_cap = deck.scene_scale_cap(); // (DECK-UPDATE's `*scene-scale-cap*`, read by the draw)
         deck.after_steps(&mut m);
+        clk.lap(1);
         let d0 = crate::alloc_count::count();
         draw_frame(&mut sc, &mut m, rdt, &mut out);
+        clk.lap(2);
         if f > 0 {
             draw_allocs += crate::alloc_count::count() - d0; // (draw_frame alone, every frame from 1, command frames too)
         }
         flow::frame_end(&mut m, &mut s);
+        clk.lap(3);
         deck.end_frame();
+        clk.lap(1);
+        tw.record(f, &clk, &out);
         if let Some(sn) = snd.as_mut() {
             sn.frame(&name, f, &sc, rdt, &mut cmp, skipped(f));
         }
@@ -420,12 +434,8 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
             m.log.clear(); // (and its lines are dropped: a CPU snapshot clones `Match.log`, new lines would allocate in the next steps)
         }
         if o.log {
-            logs.extend(sc.msgs.iter().map(|l| format!("log {f}: {l}"))); // (after the frame's allocation count)
+            logs.extend(sc.msgs.iter().map(|l| format!("log {f}: {}", l.text(&m)))); // (after the frame's allocation count)
             logs.extend(sc.lines.iter().map(|l| format!("log {f}: {l}"))); // (a kit probe's look-side lines)
-        }
-        if let Some(u) = m.unported.or(sc.unported) {
-            println!("draw UNPORTED {name} frame {f}: {u}");
-            return Ok(3);
         }
         if ki >= key.len() || key[ki].frame != f {
             continue;
@@ -467,6 +477,7 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
             break;
         }
     }
+    tw.print();
     let worst: Vec<String> = cmp.worst.iter().map(|(a, e)| format!("{a} {e:.2e} ({} floats)", cmp.count[a])).collect();
     let per = if counted > 0 { allocs as f64 / counted as f64 } else { 0.0 };
     if let Some(sn) = snd.as_ref().filter(|sn| o.frames.is_none() && sn.ki < sn.key.frames.len()) {

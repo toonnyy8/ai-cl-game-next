@@ -4,6 +4,10 @@ version = "0.0.0"
 edition = "2024"
 publish = false
 
+[features]
+# dev-only: `draw` with DRAW_TIME times the frame loop and draw_frame's parts (M5 Task 8)
+frame-timing = ["duel-look/frame-timing"]
+
 [dependencies]
 duel-sim = { path = "../duel-sim" }
 duel-data = { path = "../duel-data" }
