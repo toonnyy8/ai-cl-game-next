@@ -265,6 +265,42 @@ pub fn clear_touch_stamps() {
     STAMPS.lock().unwrap().clear();
 }
 
+/// `?stall=N`, test-only (ruling M6-R12, M6_NOTES §4): the browser frame after which the page's updates stop; 0 = off (no query).
+static STALL_AT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// main.rs, once before the app runs: `?stall=N` from the page URL's query Q (absent or not a number: off).
+pub fn set_stall(q: &str) {
+    let n = q.trim_start_matches('?').split('&').find_map(|kv| kv.strip_prefix("stall=")?.parse().ok()).unwrap_or(0);
+    STALL_AT.store(n, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The forced stall that proves run.mjs's stall guard (M6-R12): past browser frame `?stall=N` Bevy's own updates stop, as in M5's
+/// phone early end (M5_NOTES §10.10 item 3: the `perf:` lines stopped with the ticks while index.html's rAF loop moved run.mjs's clock).
+/// The update mode becomes Reactive with no wake-up, so bevy_winit requests no more redraws and no event wakes it: no game frame, no
+/// render, `frames_done` stops while `raf_frames` climbs. Without `?stall` it reads one atomic per update and changes nothing.
+pub fn stall(mut s: bevy::prelude::ResMut<bevy::winit::WinitSettings>) {
+    use bevy::winit::UpdateMode;
+    let n = STALL_AT.load(std::sync::atomic::Ordering::Relaxed);
+    if n == 0 || crate::page::raf_frames() <= n || matches!(s.focused_mode, UpdateMode::Reactive { .. }) {
+        return;
+    }
+    let off = UpdateMode::Reactive { wait: std::time::Duration::MAX, react_to_device_events: false, react_to_user_events: false, react_to_window_events: false };
+    (s.focused_mode, s.unfocused_mode) = (off, off);
+    crate::page::say(&format!("page: stall at browser frame {} (?stall={n})", crate::page::raf_frames()));
+}
+
+/// The window events M5's phone early end left as leads (M5_NOTES §10.10 item 3, M6_NOTES §4): winit's `Occluded` (the page's
+/// visibility and the canvas's IntersectionObserver) and Bevy's lifecycle (a Suspended app requests no redraw), each printed with the
+/// page time it arrived at. Rare events (none in a plain run); nothing else reads them here.
+pub fn page_events(mut occ: bevy::prelude::MessageReader<bevy::window::WindowOccluded>, mut life: bevy::prelude::MessageReader<bevy::window::AppLifecycle>) {
+    for o in occ.read() {
+        crate::page::say(&format!("page: occluded {} at {:.0} ms", o.occluded, crate::page::now_ms()));
+    }
+    for l in life.read() {
+        crate::page::say(&format!("page: lifecycle {l:?} at {:.0} ms", crate::page::now_ms()));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

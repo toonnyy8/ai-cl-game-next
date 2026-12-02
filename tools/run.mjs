@@ -18,6 +18,13 @@
 // startup heap (the engine's `startup: heap N MB` line) is over --max-heap MB (default 116.6 since M6, the Rust page's gate: M4b-R2,
 // 112.6 + 4; the frozen Lisp page's 110 before, docs/engine/ARCHITECTURE.md "Runtime model": a 359 MB heap from the build's #n= constants
 // went unnoticed until the user felt hitches, 2026-10-26; the tools that still run the frozen page pass --max-heap 110).
+// Exit code 3, the stall guard (ruling M6-R12, docs/bevy/M6_NOTES.md §4): at a --fixed-dt run's end, a page that counts its browser
+//   frames and its rendered ones (`Module._raf_frames()`, `Module._frames_done()`: the Rust page) must not have rendered more than
+//   STALL_GAP frames fewer than its rAF loop counted, else it prints `stall: N rAF frames, M frames done` and exits 3 (an exit 1
+//   failure wins). That is M5's phone early end (M5_NOTES §10.10 item 3): the page's updates stopped while its own rAF loop moved this
+//   clock to --secs. A page without the exports (the frozen page) or one that printed `engine fatal` (a loud stop) is not checked.
+//   RUN_FRAMES=1 also samples both counters every 10 s of wall time while a --fixed-dt run waits (`[run] frames at T s: ..`): where a
+//   gap opens, and whether it closes again.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 import { spawn } from 'node:child_process';
 
@@ -47,6 +54,9 @@ const send = (method, params = {}) => new Promise(res => { const i = ++id; pendi
 const done = code => { chrome.once('exit', () => { spawn('sh', ['-c', `sleep 3; rm -rf '${udd}'`], { detached: true, stdio: 'ignore' }).unref(); process.exit(code); }); chrome.kill('SIGKILL'); srv.close(); };
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => done(130));   // e.g. `timeout` — never orphan Chrome
 let failed = false;
+// a passing run's gap is the frames before the renderer was ready (7-11 in M5's runs, M6_NOTES §4); a stall's is thousands
+const STALL_GAP = 120;
+let loudStop = false;
 
 for (let i = 0; ; i++) {
   try { const dport = fs.readFileSync(`${udd}/DevToolsActivePort`, 'utf8').split('\n')[0]; const t = await (await fetch(`http://127.0.0.1:${dport}/json`)).json(); const p = t.find(x => x.type === 'page'); if (p) { ws = new WebSocket(p.webSocketDebuggerUrl); break; } } catch {}
@@ -57,7 +67,7 @@ ws.onmessage = m => {
   const d = JSON.parse(m.data);
   if (d.id && pending.has(d.id)) { pending.get(d.id)(d.result ?? d.error); pending.delete(d.id); return; }
   const gpuErr = t => /WebGPU:|render: pipeline .* failed/.test(t) && (failed = true);
-  if (d.method === 'Runtime.consoleAPICalled') { const t = d.params.args.map(x => x.value ?? x.description).join(' '); console.log(t); gpuErr(t);
+  if (d.method === 'Runtime.consoleAPICalled') { const t = d.params.args.map(x => x.value ?? x.description).join(' '); console.log(t); gpuErr(t); if (t.startsWith('engine fatal')) loudStop = true;
     if (t.startsWith('startup: heap')) { console.log(`[run] startup done ${wall().toFixed(2)} s after navigation`);
       const mb = parseFloat(t.slice(14)); if (mb > maxHeap) { failed = true; console.log(`[run] HEAP OVER BUDGET: ${mb} MB > ${maxHeap} MB`); } } }
   if (d.method === 'Log.entryAdded' && d.params.entry.level !== 'verbose') { console.log(`[browser ${d.params.entry.level}]`, d.params.entry.text); gpuErr(d.params.entry.text); }
@@ -103,9 +113,15 @@ await send('Page.navigate', { url: `http://127.0.0.1:${port}/index.html${process
 const t0 = Date.now(), wall = () => (Date.now() - t0) / 1000;
 const vnow = async () => (await send('Runtime.evaluate', { expression: 'window.__vt ? __vt() / 1000 : -1', returnByValue: true })).result?.value ?? -1;
 const held = async t => (await send('Runtime.evaluate', { expression: `!!window.__hold && __hold(${t})`, returnByValue: true })).result?.value;
+let traced = 0;
+const traceFrames = async () => {   // RUN_FRAMES's sample (the stall guard's counters mid-run)
+  const r = (await send('Runtime.evaluate', { returnByValue: true, expression: 'window.__vt && window.Module && typeof Module._raf_frames === "function" ? [__vt() / 1000, Module._raf_frames(), Module._frames_done()] : null' })).result?.value;
+  if (r) console.log(`[run] frames at ${r[0].toFixed(2)} s: ${r[1]} rAF, ${r[2]} done`);
+};
 const waitUntil = async t => {       // wall mode: sleep; fixed mode: hold the page at virtual time T and wait for it
   if (!fixed) { while (wall() < t) await sleep(10); return; }
   while (!await held(t)) {           // (re)sent every poll: the first ones may hit about:blank
+    if (process.env.RUN_FRAMES && wall() - traced >= 10) { traced = wall(); await traceFrames(); }
     if (wall() > wallMax) { console.log(`[run] TIMEOUT at virtual ${(await vnow()).toFixed(2)} s`); failed = true; return; }
     await sleep(20);
   }
@@ -135,4 +151,15 @@ await waitUntil(secs);
 if (shot) await save(shot);
 const fps = await send('Runtime.evaluate', { expression: 'document.getElementById("status")?.textContent', returnByValue: true });
 if (fps.result?.value) console.log('[run] status:', fps.result.value);
-done(failed ? 1 : 0);
+let stall = false;
+if (fixed && !loudStop) {
+  const r = (await send('Runtime.evaluate', { returnByValue: true, expression: `(m => m && typeof m._raf_frames === 'function' && typeof m._frames_done === 'function'
+    ? [m._raf_frames(), m._frames_done(), document.visibilityState, document.hasFocus(), innerWidth + 'x' + innerHeight,
+       (c => c ? [c.x, c.y, c.width, c.height].map(Math.round).join(' ') : '-')(document.getElementById('bevy')?.getBoundingClientRect())]
+    : null)(window.Module)` })).result?.value;
+  if (r) {
+    console.log(`[run] frames: ${r[0]} rAF, ${r[1]} done (visibility ${r[2]}, focus ${r[3]}, viewport ${r[4]}, canvas ${r[5]})`);
+    if (r[0] - r[1] > STALL_GAP) { stall = true; console.log(`stall: ${r[0]} rAF frames, ${r[1]} frames done`); }
+  }
+}
+done(failed ? 1 : stall ? 3 : 0);
