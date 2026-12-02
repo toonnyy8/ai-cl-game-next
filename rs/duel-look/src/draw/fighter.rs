@@ -399,7 +399,7 @@ fn rot_to(k: [f32; 3], c: f32, v: [f32; 3]) -> [f32; 3] {
 /// port: body.lisp GRIP-LEFT! — two-bone IK after the FK: the left fist W of the way onto the right hand's handle (its :weapon-r +Z
 /// axis, 0.14-0.62 m behind the grip, the point nearest the posed fist), the elbow bent in the plane the pose gave it; a second pass
 /// at W 1. As the Lisp runs it, only the elbow's, wrist's and fist's origins move (its axis rotations are a no-op: below).
-fn grip_left(jm: &mut [Mat4; NJ], w: f32, ji: &Ji) {
+pub(crate) fn grip_left(jm: &mut [Mat4; NJ], w: f32, ji: &Ji) {
     let (ua, la, hd, wl, wr) = (ji.upper_arm_l, ji.lower_arm_l, ji.hand_l, ji.weapon_l, ji.weapon_r);
     let clamp = crate::fx::shapes::f_clamp;
     let h3 = crate::fx::f_hypot3;
