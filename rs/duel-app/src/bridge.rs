@@ -11,7 +11,7 @@
 //! - The page's visibility (ruling M4a-R11): `page_hidden`, and the hide latched by index.html's listener (`page_went_hidden`).
 use duel_look::audio::Mixer;
 use duel_look::touch::Phase;
-use duel_sim::pads::{Pads, W3cPad, PF_NPAD, W3C_NA, W3C_NB};
+use duel_sim::pads::{Pads, W3cPad, W3C_NA, W3C_NB, W3C_NPAD};
 use std::sync::{LazyLock, Mutex};
 
 /// The page's buffer: SDL3's emscripten device, `SDL_GetDefaultSampleFramesFromFreq(48000) * 2` frames (measured on the frozen
@@ -148,22 +148,22 @@ pub fn take_went_hidden() -> bool {
 /// x W3C_NA (index.html's tick writes them; f64: the axes are JS numbers, as emscripten's EmscriptenGamepadEvent keeps them).
 pub const PAD_REC: usize = 4 + 2 * W3C_NB + W3C_NA;
 
-static PADS_IN: Mutex<[f64; PF_NPAD * PAD_REC]> = Mutex::new([0.0; PF_NPAD * PAD_REC]);
+static PADS_IN: Mutex<[f64; W3C_NPAD * PAD_REC]> = Mutex::new([0.0; W3C_NPAD * PAD_REC]);
 
-/// index.html's tick: where it copies `navigator.getGamepads()` (`PF_NPAD` records of `PAD_REC` f64; the view is made again each tick
+/// index.html's tick: where it copies `navigator.getGamepads()` (`W3C_NPAD` records of `PAD_REC` f64; the view is made again each tick
 /// over `audio_memory`, as the memory may have grown). Natively the tests write it through `with_pads_in`.
 ///
 /// Soundness of the raw pointer (no `unsafe` on the Rust side, which only reads `PADS_IN` through its lock): it points into a `static`
 /// array, so it stays valid for the whole run at a fixed address (memory growth moves no linear-memory address; only the JS view over
 /// `audio_memory().buffer` is made again). The one writer through it is index.html's rAF tick, between Rust calls on the page's single
-/// thread, never while Rust holds the lock (no Rust code runs during the tick); it writes `PF_NPAD * PAD_REC` f64s, the array's length.
+/// thread, never while Rust holds the lock (no Rust code runs during the tick); it writes `W3C_NPAD * PAD_REC` f64s, the array's length.
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn pads_buffer() -> *mut f64 {
     PADS_IN.lock().unwrap().as_mut_ptr()
 }
 
 /// F on the raw pads buffer (the native tests' getGamepads).
-pub fn with_pads_in<R>(f: impl FnOnce(&mut [f64; PF_NPAD * PAD_REC]) -> R) -> R {
+pub fn with_pads_in<R>(f: impl FnOnce(&mut [f64; W3C_NPAD * PAD_REC]) -> R) -> R {
     f(&mut PADS_IN.lock().unwrap())
 }
 
@@ -171,7 +171,7 @@ pub fn with_pads_in<R>(f: impl FnOnce(&mut [f64; PF_NPAD * PAD_REC]) -> R) -> R 
 /// (`Pads::pump`: the slots, PAD-PRESSED against the last frame run).
 pub fn read_pads(pads: &mut Pads) {
     let buf = PADS_IN.lock().unwrap();
-    let w: [Option<W3cPad>; PF_NPAD] = std::array::from_fn(|i| {
+    let w: [Option<W3cPad>; W3C_NPAD] = std::array::from_fn(|i| {
         let r = &buf[i * PAD_REC..(i + 1) * PAD_REC];
         (r[0] != 0.0).then(|| {
             let (nb, na) = ((r[2] as usize).min(W3C_NB), (r[3] as usize).min(W3C_NA));
