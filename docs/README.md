@@ -2,19 +2,21 @@
 
 SOUL DUEL 的總覽、快速開始和建置需求在根目錄的 [README.md](../README.md)；給 AI agent 的專案總覽與工作規則在 [AGENTS.md](../AGENTS.md)。第一次接觸這個專案，先讀 [guides/TUTORIAL.zh-TW.md](guides/TUTORIAL.zh-TW.md)。技術參考文件大多是英文，是開發時各模組之間的「合約」；中文的開發紀錄說明這些決定背後的理由。
 
-Claude skill 在 repo 根目錄的 `skills/`（連結到 `~/.claude/skills/`），對應 [guides/PLAYBOOK.zh-TW.md](guides/PLAYBOOK.zh-TW.md)。
+Claude skill 在 repo 根目錄的 `skills/`（Claude Code 經由 `.claude/skills/<name>` 的連結讀取），對應 [guides/PLAYBOOK.zh-TW.md](guides/PLAYBOOK.zh-TW.md)。
 
 ## 入門與經驗
 
 | 文件 | 內容 |
 |---|---|
-| [TUTORIAL.zh-TW.md](guides/TUTORIAL.zh-TW.md) | 學習路徑：建置與執行、專案地圖、幀迴圈與 GC、ECS、純函式規則、事件、算圖、RAVEN EDGE 的組成、SOUL DUEL 的組成（虛擬手把、角色即資料、同時結算、過場導演、決定性）、練習題（中文） |
+| [TUTORIAL.zh-TW.md](guides/TUTORIAL.zh-TW.md) | （lisp-archive：Lisp 實作紀錄，程式在分支 `lisp-archive`）學習路徑：建置與執行、專案地圖、幀迴圈與 GC、ECS、純函式規則、事件、算圖、RAVEN EDGE 的組成、SOUL DUEL 的組成（虛擬手把、角色即資料、同時結算、過場導演、決定性）、練習題（中文） |
 | [PLAYBOOK.zh-TW.md](guides/PLAYBOOK.zh-TW.md) | 遊戲開發經驗手冊：引擎與工具鏈、模擬與平衡測試、美術與演出風格、開發流程與協作、新遊戲啟動清單；對應 repo 裡 `skills/` 的九個 Claude skill（中文） |
 | [CHARACTER_DESIGN.zh-TW.md](guides/CHARACTER_DESIGN.zh-TW.md) | 角色設計與開發手冊（以利傑·巴羅為範本）：開工前必須先確認的設計意圖（⚠ 清單與每項的代價）、流程、建模注意事項、動作模組要點、玩法系統規劃、平衡、演出與過場、多 agent 分工、新角色提問單；對應 skill `duel-character`、`duel-character-rework`（中文） |
 | [DREAM_RSI.zh-TW.md](guides/DREAM_RSI.zh-TW.md) | 用 dream-rsi 搜尋每個角色 CPU AI 的經驗筆記：設定、流程與分數、踩到的問題、下次的檢查清單（中文） |
 | [DEVLOG.zh-TW.md](DEVLOG.zh-TW.md) | 開發紀錄與技術思辨：從 GLES3 到 SDL_GPU（WebGPU）、建置管線、GC 問題、ECL 效能、算圖、音訊、玩法設計、團隊分工、已知限制、引擎／遊戲拆分與 ECS 重構、用第二款遊戲驗證引擎（中文） |
 
-## 引擎（`engine/`）
+## 引擎（`engine/`，lisp-archive）
+
+Lisp 引擎的實作紀錄：程式碼 2026-12 起在分支 `lisp-archive`，遊戲改由 `rs/` 的 Rust + Bevy 版維護（[bevy/BEVY_PORT.md](bevy/BEVY_PORT.md)）。每份文件開頭都有同一行說明。
 
 | 文件 | 內容 |
 |---|---|
@@ -32,7 +34,7 @@ Claude skill 在 repo 根目錄的 `skills/`（連結到 `~/.claude/skills/`）�
 | 文件 | 內容 |
 |---|---|
 | [DUEL_DESIGN.md](duel/DUEL_DESIGN.md) | SOUL DUEL 的設計（照實作）：與 RoS 的差異、規則、操作、共通機制、兩個角色的招式表、AI、流程、開發中改過的決定；角色程式的檔案配置（角色檔同前綴、按職責拆分：`-ai` `-art` `-draw` `-meter` …）與共用的 hook 表 |
-| [DUEL_GAMEPLAY.md](duel/DUEL_GAMEPLAY.md) | SOUL DUEL 的建置與操作、時間模型、除錯指令、log、測試腳本、決定性檢查、節奏測試結果、效能、主機測試 |
+| [DUEL_GAMEPLAY.md](duel/DUEL_GAMEPLAY.md) | SOUL DUEL 的建置與操作、時間模型、除錯指令、log、測試腳本、決定性檢查、節奏測試結果、效能、主機測試（建置、檔案、時間模型、實體、角色資料、測試腳本、節奏測試、主機測試各節是 Lisp 實作紀錄，lisp-archive；除錯指令、log 與決定性仍適用 `rs/`） |
 | [DUEL_STRINGS.md](duel/DUEL_STRINGS.md) | J／K 連段、O 收尾與「攻勢」KŌSEI（2026-09-27，已實作）：最多三段、J／K 只能切換一次、接觸閘門、揮空硬直、幀數預算、O 收尾只接在打中的第 3 段之後、進攻獎勵的公式、AI 調整、使用者的決定、實作偏離之處與節奏測試結果（英文） |
 | [DUEL_YAMA_REWORK.md](duel/DUEL_YAMA_REWORK.md) | 山本卍解重製（2026-09-27，已實作）：U 從『東・旭日刃』切到『西・殘日獄衣』、東的穿透、西的全方位霸體防禦、新 L 技旭光／焦熱地獄、使用者的決定與實作偏離之處（英文） |
 | [DUEL_YAMA_TYBW.md](duel/DUEL_YAMA_TYBW.md) | 山本千年血戰篇造型與動作模組重做（2026-10-13）：披風羽織、獄炎、卍解的燒破死霸裝、各型態動作、卍解東西的判定跟著刀走、gate（英文） |
@@ -68,7 +70,7 @@ Claude skill 在 repo 根目錄的 `skills/`（連結到 `~/.claude/skills/`）�
 | [DUEL_ROGUE.md](duel/DUEL_ROGUE.md) | （已移除 2026-11-13：斷界行隨 R4 離開 main，存檔在分支 `frozen-modes`）疊在 ENDLESS 上的 roguelite 新模式（暫名斷界行）：10 步一輪、兩扇門、分類格數的獎勵、精英與頭目、靈壓階（設計中，英文，2026-10-22） |
 | [DUEL_ROGUE_B1_PLAN.md](duel/DUEL_ROGUE_B1_PLAN.md) | （已移除 2026-11-13：同上）斷界行第 1 批（骨架）的實作計畫：純規則、疊在 ENDLESS 上的一輪、門的畫面、MODE 列、測試與文件（英文，2026-10-22） |
 | [DUEL_WEBUI.md](duel/DUEL_WEBUI.md) | HTML／CSS／SVG 的選單（§1–§5）與對戰畫面（HUD、手機操作區、暫停、開場與結算，§6–§7）的設計紀錄：2026-11-11 HTML 版已移除，Lisp HUD 照這份設計重現（英文，2026-10-28） |
-| [DUEL_LISP_HUD.md](duel/DUEL_LISP_HUD.md) | 用 Lisp 畫的 HUD 與選單：還原標準、HTML 介面盤點、引擎有什麼缺什麼、離線烘焙的 SDF 圖集、繪製流、版面、補間、分階段計畫與各階段結果；2026-11-11 起是唯一的繪製方式，HTML 版移除（§16，英文，2026-11-10） |
+| [DUEL_LISP_HUD.md](duel/DUEL_LISP_HUD.md) | （lisp-archive：Lisp 實作紀錄，外觀設計仍適用；Rust 版在 `rs/duel-look/src/hud/`）用 Lisp 畫的 HUD 與選單：還原標準、HTML 介面盤點、引擎有什麼缺什麼、離線烘焙的 SDF 圖集、繪製流、版面、補間、分階段計畫與各階段結果；2026-11-11 起是唯一的繪製方式，HTML 版移除（§16，英文，2026-11-10） |
 | [DUEL_SP.md](duel/DUEL_SP.md) | SP 消耗改由閃步量表支付：每段依強度消耗、相消退還、ATK 恢復、相消後突破奪取（2026-11-12 規則定案，尚未實作） |
 | [DUEL_MOBILE_DESIGN.md](duel/DUEL_MOBILE_DESIGN.md) | 單手（片手）直式手機模式的設計 v2：預設右手、FULL 輔助不打折、不做本機直式雙人、日後藍牙／Wi-Fi 對戰；§12 是 2026-09-26 已做好的簡單版（P0 + PWA）與偏離之處 |
 
@@ -85,7 +87,7 @@ Babylon.js + TypeScript 移植版 2026-10-06 起不再開發；它的程式碼�
 
 ## Bevy 移植版（`bevy/`）
 
-Rust + Bevy 移植（2026-11-26 起；M5 一致性掃尾的自動閘門 2026-12-02 全過，待使用者試玩與手機檢查；下一步 M6 切換）：Lisp 版在 `lisp-freeze`（395fd0b6）凍結作為標準答案。
+Rust + Bevy 移植（2026-11-26 起；M5 一致性掃尾的自動閘門 2026-12-02 全過；M6 切換進行中：Lisp 版移到分支 `lisp-archive`，`rs/` 成為遊戲本體）：Lisp 版在 `lisp-freeze`（395fd0b6）凍結作為標準答案（`build/oracle`，不進 git；取得方式見 M6_NOTES §1）。
 
 | 文件 | 內容 |
 |---|---|
@@ -100,6 +102,11 @@ Rust + Bevy 移植（2026-11-26 起；M5 一致性掃尾的自動閘門 2026-12-
 | [M4A_NOTES.md](bevy/M4A_NOTES.md) | M4a 筆記（英文）：檜佐木移植（答案鍵與基準堆積、掛鉤表、始解與卍解、CPU 與 HARD 搜尋、外觀掛鉤表與身體、HISAGI-DRAW、九段過場、靜態指令、選角與頁面、靜態圖表、§12 收尾：數據、覆蓋率、待辦核對、全部閘門、發佈檔案清單）、交給 M4b／M5 的待辦 |
 | [M4B_NOTES.md](bevy/M4B_NOTES.md) | M4b 筆記（英文）：山本移植（答案鍵與 39 條新軌跡、YSS／始解／熱量／爆炎、卍解與過場步事件、CPU、外觀與身體、YAMA-DRAW 與火焰、八段過場、選角與頁面、靜態圖表、`unported!` 鷹架拆除、§11 收尾：數據、覆蓋率、待辦核對、全部閘門、發佈檔案清單）、交給 M5 的待辦 |
 | [M5_NOTES.md](bevy/M5_NOTES.md) | M5 筆記（英文）：一致性掃尾（PRACTICE 與木樁、亂按機、除錯指令登錄表改為資料、凍結版頁面腳本日誌當答案鍵、渲染縮放階梯、先量測的效能、`unported!` 鷹架全拆、Lisp 錯誤改為停機、111 支腳本掃描、§11 收尾：數據、覆蓋率、待辦核對、全部閘門、發佈檔案清單、給使用者的問題）、交給 M6 的待辦 |
+| [M6_NOTES.md](bevy/M6_NOTES.md) | M6 筆記（英文）：切換。標準答案的備份與重新產生（§1）、`rs/` 自給自足（網頁檔、字型授權、測試 fixture、`lispless-check.sh`）、切換後的閘門（缺答案鍵時大聲失敗、`ORACLE=none`、Rust 對 Rust 基準 `cvc --write`／`repin-data`／`stills.py --base`、腳本旗標表）、`?view` 美術檢視器、效能、使用者的 DIVERGENCES 裁決 |
+| [BACKLOG.md](bevy/BACKLOG.md) | 移植留下的整理小項待辦清單（M6-R14），每項附出處（英文） |
+| [PARITY_RETIRED.md](bevy/PARITY_RETIRED.md) | 使用者要求的改動讓哪些一致性比對列退休：列、日期、改動、DEVLOG §（M6-R3，英文） |
+| [ref/](bevy/ref/README.md) | 移植後改動用的 Rust 對 Rust 基準：先建 base、改、再用 `duel-tools cvc --check`、`stills.py --base`、`repin-data` 檢查的流程，與存放的參考檔（英文） |
+| `bevy/cvc-tag*.txt`、`bevy/oracle-index.json` | 標準答案進 git 的部分：CPU 對戰的參考行（88／193／224 行）與答案鍵的索引 |
 | [DIVERGENCES.md](bevy/DIVERGENCES.md) | 移植版與 Lisp 的差異（英文）：照搬的 Lisp 錯誤（M2–M5 找到的，含 M5 的 PRACTICE 選項漏出快照、`*mc-recs*` 快取、木樁 NIL 起手停機）、刻意保留的怪癖、無軌跡到達之路徑上的移植版差異（M5 關閉的列與新的開放項） |
 | `bevy/plans/` | M0a / M0 / M1 / M2 / M3a / M3b / M4a / M4b / M5 / M6 的實作計畫（M1：`2026-11-26-m1-sim-core.md`；M2：`2026-11-27-m2-cpu.md`；M3a：`2026-11-27-m3a-fight-picture.md`；M3b：`2026-11-28-m3b-shell.md`；M4a：`2026-11-29-m4a-hisagi.md`；M4b：`2026-11-30-m4b-yamamoto.md`；M5：`2026-11-30-m5-parity-sweep.md` 與 `2026-11-30-m5-surveys/`；M6：`2026-12-02-m6-switch-over.md` 與 `2026-12-02-m6-surveys/`）；工具在 `tools/port/`，Rust workspace 在 `rs/` |
 

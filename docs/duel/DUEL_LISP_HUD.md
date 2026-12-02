@@ -1,5 +1,7 @@
 # DUEL_LISP_HUD — the HTML HUD and menus redrawn by Lisp (design, 2026-11-10)
 
+Lisp implementation record: the code is on the branch `lisp-archive`; the game is `rs/` (docs/bevy/BEVY_PORT.md).
+
 Status: **phase 0 (the spike) built and measured, 2026-11-10 (§8); phase 1 built in three parallel worktrees and merged, 2026-11-11: 1a the full bake (§9), 1b the paint stream's shapes (§10), 1c text layout, tweens, layout, input and the small-text weight (§11), the merge and its cross-phase fixes (§12); phase 2, the handheld portrait battle screen, built 2026-11-11 (§13); phases 3-4, the landscape battle screen and the overlays (pause, intro, READY / 斬, finish), built 2026-11-11 (§14): under `:lisp` nothing of the canvas HUD draws in a battle**; phases 5-6, the menus, built 2026-11-11 (§15); accepted 2026-11-11: **the Lisp renderer is the only one, the HTML UI is removed (§16; the user: 「將 lisp 版設為預設並移除 html」), and the old canvas HUD with it (「舊的 Canvas HUD 也移除」, §16.6)**. The source of the look is the HTML UI as it stands at main 5c212105
 (`duel/web/hud.js`, `hud.css`, `menu.js`, `menu.css`, removed 2026-11-11 (§16): `git show 562acb37:duel/web/…`; its record is DUEL_WEBUI). Background: DUEL_WEBUI §18,
 docs/engine/REFACTOR_2026-11.md §6 D4 and §10, DEVLOG §448, §458, §704, §705.

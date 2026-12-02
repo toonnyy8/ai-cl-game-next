@@ -1,5 +1,7 @@
 # Refactor round 4 (2026-11): consistency, cohesion, leftovers, engine moves (audit and plan)
 
+Lisp implementation record: the code is on the branch `lisp-archive`; the game is `rs/` (docs/bevy/BEVY_PORT.md).
+
 Status: **audit and plan only** (2026-11-10, from main fd9e7180). No code changed. Nothing here is decided until the user
 answers the ⚠ questions in §6; the batches in §7 that need no decision can start as soon as the user says go. Earlier
 rounds: `REFACTOR_2026-10.md` (round 1), `REFACTOR_2026-10-21.md` (round 2), `REFACTOR_2026-10-21-R3.md` (round 3),

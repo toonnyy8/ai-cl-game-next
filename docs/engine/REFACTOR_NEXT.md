@@ -1,5 +1,7 @@
 # Refactor: the next round (backlog)
 
+Lisp implementation record: the code is on the branch `lisp-archive`; the game is `rs/` (docs/bevy/BEVY_PORT.md).
+
 Recorded 2026-10-09 after the 2026-10 refactor merged (`REFACTOR_2026-10.md`, DEVLOG §153–§155). The user: 「把下一輪的修改事項紀錄下來，之後再執行」.
 Round 2 (2026-10-21, `REFACTOR_2026-10-21.md`, DEVLOG §304) worked through it: each item below says what it did. Each item says why, where, what to measure first, and how to know it is done. When the user asks
 for the next round, pick from here, keep the same bar as 2026-10 (§ "Bar" below), and tick the item off with its DEVLOG §.
