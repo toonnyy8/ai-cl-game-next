@@ -1470,7 +1470,8 @@ On bevy-m5-t11, cut from bevy-m5 at 2a1d168a (Tasks 1-10 merged). Code: the clos
 rules, GATE-UPDATE's halt applying the frame's queued calls, the waiting-level alloc test, comments); the rest is docs (this section,
 §2 / §3 / §4.1 / §8's stale lines, BEVY_PORT §7, DIVERGENCES §1 / §2, docs/README.md).
 
-**Result.** M5 is done. PRACTICE plays on the page whole (the dummy, its options, the pause's rows, RESET POSITION, a K.O.'s reset), with
+**Result.** M5's automated gates pass (§11.4); the milestone's other half, the user's playtest v8 and phone check (§11.6, BEVY_PORT §7's
+M5 gate), is the lead's to close. PRACTICE plays on the page whole (the dummy, its options, the pause's rows, RESET POSITION, a K.O.'s reset), with
 its options outside the snapshot as the Lisp's (M5-R3, a §1 row); the masher plays (81030-81033); every claimed debug range has its Lisp
 behaviour through the registry as data (75 sim rows + 15 look rows = the 90 extracted, M5-R1 / R2, the consing probes the lead's
 exception); the frozen pages' 111 stable script logs are key artifacts and the Rust page matches them (M5-R5, the sweep); the
@@ -1482,7 +1483,9 @@ pools (each passes alone: DIVERGENCES §2, carried to M6).
 ### 11.1 The numbers (BEVY_PORT §6.4; M4B_NOTES §11.1's table, M4b's column kept)
 
 Measured on the final tree's binaries (duel-tools from 44ce1d81; the release dist `dist/rs-m5-release` from 44ce1d81), one session,
-2026-12-02 05:30-05:47, the machine quiet (load average 1.3-3.1 for the sim, 5-12 for the page rows). M4b's binary is duel-tools built
+2026-12-02 05:30-05:47, the machine quiet (load average 1.3-3.1 for the sim, 5-12 for the page rows). The frozen Lisp's steps/s are
+M4B_NOTES §11.1's (the frozen build does not change; not rerun this session), so each × ratio spans two sessions; the head / base ratios
+are one session's. M4b's binary is duel-tools built
 from 6c8cefc9 (`main`, M4b's final code) in its own target dir, run alternately with the head, both pinned to one core (`taskset -c 5`),
 three rounds of `--live --bench` (each the median of 11 runs; the table gives the median round).
 
@@ -1501,10 +1504,10 @@ three rounds of `--live --bench` (each the median of 11 runs; the table gives th
 | `index.wasm` / `index.gzip.wasm` | 11,899,490 / 3,761,550 B | 40,563,457 / 10,827,336 B (under the Artifact's 15 MB) | 40,369,902 / 10,755,398 B |
 | allocations a step and a frame | (Lisp conses) | 0: `draw --check` in all 139 scenes (§11.4); the battle steps with both CPUs on (`live_allocs*`), PRACTICE's step against GUARD ALL and the DUMMY CPU and with a DRIVE level waiting (`practice_step_allocates_nothing`: 0 / 0 / 0, the waiting pass with one rollout while it waits), the rollouts after a respawn (`respawn_rollouts_allocate_nothing`), the masher (`masher_step_allocates_nothing`), the page loop's frames (duel-app tests/alloc.rs, the 14 pause rows included), in `cargo test` | 0 |
 
-- **Task 10's pacing port costs 3-6 % on the K / I / H pairings natively.** A third binary, bevy-m5 before Task 10 (5c41bac8), alternated
+- **Task 10 costs 3-6 % on the K / I / H pairings natively** (bisected: 5c41bac8 → head; the pacing port is the likely part, not profiled). A third binary, bevy-m5 before Task 10 (5c41bac8), alternated
   with the head and M4b's over KK / KI / HK / HI / HH (two rounds, load 1.3, build/bench-t9.log): before Task 10 1.0-2.4 % *faster* than
   M4b's (946,234 / 833,039 / 889,593 / 747,605 / 523,040), the head 3.3-6.4 % below it. Task 10 ported GATE-UPDATE's rows with their
-  inputs: `*pacing*`'s PACE at 38 sites and CUP-ACC-STEP at HASH-LOG's place, which run every step of a cvc match (START-CVC turns
+  inputs, the likely cost: `*pacing*`'s PACE at 38 sites and CUP-ACC-STEP at HASH-LOG's place, which run every step of a cvc match (START-CVC turns
   `*pacing-log*` on). The frozen Lisp's numbers include the same work, so the ratios stand; Yamamoto's pairings, where the rollouts
   dominate, are unchanged. Not profiled further: the 3× gate holds on all nine rows, the least HK at 5.80×.
 - **wasm32** follows the same pattern against M4b's table (one session apart, so within ±3 % of session spread as well); the 2-4 % gap
@@ -1544,7 +1547,7 @@ a host test or by none:
 
 | site | reached by |
 |---|---|
-| `debug::scenes::halt` / `sides` (2393, 2314, 2516, 2820-2830, 74900-74909, 84010 / 84011, 86120 without fighters) | `debug_2393_places_or_refuses` (2393 without fighters); the others share `sides`, untested one by one |
+| `debug::scenes::halt` / `sides` (2393, 2516, 2820-2822, 2823-2826, 2827-2828, 2830, 74900-74909, 84010 / 84011, 86120 without fighters; 2314 without P2) | `debug_2393_places_or_refuses` (2393 without fighters); the others share `sides`, untested one by one |
 | 2311 / 2510-2512 / 84000-84099 without P1 | none (the title has its pair; only a match-less `Match::new` lacks P1) |
 | 2833 without P2's brain; 2809-2815 / 2832 `NO_BRAIN` | `debug_scene_on_the_title` (both ways), duel-app `halt_surfaces_on_page` (2809 on the title: the page's fatal overlay) |
 | ICHIGO-TEST past its rows | `ichigo_test_actions` (74011) |
@@ -1617,7 +1620,26 @@ Checked against the code at 44ce1d81 (grep), not copied from the ledger.
 
 ### 11.4 The gates (Step 4; the final tree 44ce1d81, release dist `dist/rs-m5-release`)
 
-(Filled in when the gate run on this tree ends.)
+Every row run on this tree in this session by one script (`build/gates.sh m5c dist/rs-m5-release`, a copy of the lead's with its log
+directory moved and the dist built once beforehand; logs `build/gates/m5c-*.log` in the worktree). The CPU rows ran at load 1-20, the
+page rows at 15-100 (other work on the machine from about 06:50). Every key check runs with `Match.rulings` at its default (off: the
+frozen Lisp); the page plays `Rulings::ALL`, and page-log-check's and the sweep's Rust side run `?lisp` (off).
+
+| gate | expected (task-11-carries.md) | result |
+|---|---|---|
+| `ORACLE=… cargo test --workspace --release --no-fail-fast` | 539 passed, 0 failed, 3 ignored | **539 passed, 0 failed, 3 ignored** (m5c-test.log; the close changed two tests and added none) |
+| `cargo clippy -D warnings`: `--workspace --all-targets --release`; the workspace on wasm32; `--all-targets` with `duel-look/frame-timing,duel-tools/frame-timing,duel-app/pass-probe` | 0 / 0 / 0 | **0 / 0 / 0** (m5c-clippy.log) |
+| `#![forbid(unsafe_code)]` in duel-sim / duel-look / duel-data | present, builds | present (each lib.rs), builds |
+| `tools/port/replay-gate.sh` / `--snap` / `--wasm` | 83 OK | **83 / 83 / 83 OK** (m5c-replay.log) |
+| `--live` / `--live --snap` / `--wasm --live` | 99 OK | **99 / 99 / 99 OK** |
+| `duel-tools cvc --check` cvc-tag / `--pairs kh,hk,hi,ih,hh` cvc-tag-h / `--pairs yk,ky,yi,iy,yh,hy,yy` cvc-tag-y | 88 / 193 / 224 lines | **88 / 193 / 224 lines equal** (m5c-cvc.log) |
+| `duel-tools draw --check --exact`, every scene | 135 exact + 4 within the tolerance; 0 allocations | **139 scenes: 135 `--exact`**; battle-2001 fxa 1.94e-7, battle-2025 fxa 1.64e-7, cine-ic-kessa-getsuga fxa 2.05e-7, t5-hitboxes fxb 1.81e-7 within the tolerance (the full runs without `--exact`, m5c-drawtol.log; the `--exact` runs stop at the first frame over 0: 1.86e-9 for battle-2001); sound bit for bit and `allocs 0` / `draw_frame allocs 0` in all 139 (m5c-draw.log) |
+| `tools/port/page-smoke.sh` | 18/18 (heap gate 116.6 MB) | **18/18**, row 1 (the 8 s wall clock) included (m5c-smoke.log) |
+| `tools/port/page-log-check.sh` | rows 1-18 PASS | **rows 1-18 PASS** (m5c-plc.log) |
+| `tools/port/script-sweep.py --jobs 8` | 111 stable PASS but the known phone early ends | **108 PASS, 3 FAIL, 4 SKIP of 115** (m5c-sweep.log, load 70-100): the SKIPs are the four unstable scripts (no key, §10.2); the FAILs are duel-yama-s1 / j1 / s3-phone's early end inside the pool (hash lines end at tick 6000 / 4302 / 4200 of 17400 / 8400 / 8400: §10.10 item 3), each **PASS alone** (`--only duel-yama-s1-phone duel-yama-j1-phone duel-yama-s3-phone --jobs 1`: ticks 17400 / 8400 / 8400, m5c-sweep-alone.log, load 13-70): **111 of 111 stable scripts pass**, the pool's early end the open item (DIVERGENCES §2, M6) |
+| `stills.py --rust dist/rs-m5-release --twice --jobs 4` | 137 byte-identical twice, none under 0.98 | **137 stills in 16 scenarios, every Rust still byte-identical over the two renders; none under 0.98**, minimum SSIM 0.9976 (cvc-hk w0-0, as at M4b), both sides rendered fresh into `build/stills-m5` (m5c-stills.log) |
+| `tests/mobile-probe.py` (run.mjs's `--mobile`, DPR 3) | fails under headless emulation (§7.4) | **23 FAIL**, the same 23 as Task 7's (every size's CvC framing and most set shots: the canvas's backing store at DPR 3 under emulation, DIVERGENCES §2's new row); DPR 1 was ALL PASS at Task 7 and nothing in the page's surface code changed since (m5c-mprobe.log); the phone check decides |
+| PORTED.md | no "owed by" | **2,223 checks, 2,078 ported**, 145 deferred, partial or not ported with their reasons (Task 10's audit; the close changed only masher.lisp's line citations) |
 
 ### 11.5 The release dist (Step 5; not published: the lead publishes the Artifact, playtest v8)
 
@@ -1651,7 +1673,7 @@ DIVERGENCES §1 row is put here as a question. "Keep" leaves the Lisp's behaviou
 for every key check, on for the page, as the HSS ruling of 2026-11-30); M6 deletes the struct with the key, so a fix becomes the only
 behaviour after the switch-over. The recommendation is first.
 
-**The Lisp bugs and quirks (DIVERGENCES §1, 14 rows):**
+**The Lisp bugs and quirks (DIVERGENCES §1, 14 rows; rows 9 and 13 already ruled, 12 questions):**
 
 1. **PRACTICE's P1 AWAKEN at a DRIVE level never reaches P1 when the DUMMY CPU is searching** (`*practice*` outside the snapshot, M5-R3;
    the practice-rollout trace shows it in the frozen game). A CPU rollout in which P1 awakens sets the latch, so the live P1 never gets
@@ -1661,26 +1683,26 @@ behaviour after the switch-over. The recommendation is first.
    P1's hit coming, errors and the page shows the fatal overlay (`game-frame: Too few arguments …`).
    (a) **fix: the dummy just does not cancel there and play goes on** (recommended: a crash, no trace changes); (b) keep.
 3. **A NORMAL CPU's MCTS scores the opponent's reply from the wrong row** (MC-SEARCH's UCB macro captures `a`).
-   (a) fix: the intended search (the play of every match where a NORMAL / EASY CPU searches changes; judge by a playtest); (b) **keep**
-   (recommended until a playtest says the fixed search plays better: the current CPU is the one the user tuned against).
+   (a) **keep** (recommended until a playtest says the fixed search plays better: the current CPU is the one the user tuned against);
+   (b) fix: the intended search (the play of every match where a NORMAL / EASY CPU searches changes; judge by a playtest).
 4. **A Kikon cinematic's draw pass moves the fighters, so the frame rate changes the sim** (Kenpachi's KR / ZH / Z-1 / S-1 / S-2
    cinematics: a victim's leftover facing after the cinematic; on a 120 / 144 Hz screen the match differs from 60 Hz).
    (a) **fix: the draw pass writes only looks** (recommended: the same inputs then give the same match on any screen; the only visible
    change is the victim's facing after the cinematic); (b) keep.
 5. **A CPU searching against a human reads the human's held keys inside its rollouts** (the stand-in brain; the phone's pending touch
    pulses too).
-   (a) fix: the stand-in plays the human's seat from its own presses only (the CPU's choices change where the human holds a key while it
-   searches); (b) **keep** (recommended unless the playtest finds the VS CPU opponent odd).
+   (a) **keep** (recommended unless the playtest finds the VS CPU opponent odd); (b) fix: the stand-in plays the human's seat from its
+   own presses only (the CPU's choices change where the human holds a key while it searches).
 6. **A tied search defers** (MC-NEUTRAL's `*mc-sure*` reads an empty LOOP MAXIMIZE as 0): a NORMAL Hisagi mirror hands the step to the
    generic CPU when all ten estimates tie.
-   (a) fix: no deferral on a tie (the full-sim job decides); (b) **keep** (recommended: rare, and the generic CPU's choice is reasonable).
+   (a) **keep** (recommended: rare, and the generic CPU's choice is reasonable); (b) fix: no deferral on a tie (the full-sim job decides).
 7. **The CPU's move-record cache keeps a move's first class** (`*mc-recs*`): right after the opponent's form change the CPU scores his
    old-form move by the class it first saw.
-   (a) fix: the record built in the kit asked for; (b) **keep** (recommended: a few steps after a form change, invisible in play).
+   (a) **keep** (recommended: a few steps after a form change, invisible in play); (b) fix: the record built in the kit asked for.
 8. **The two-handed grip's arm rotations are a no-op** (GRIP-LEFT!'s %ROT-COLS!): the left arm's meshes sit at the IK points but are not
    turned toward them, in every two-handed clip. A look only.
-   (a) fix: the rotations applied (the left arm then follows the grip; a look change the user judges from stills); (b) **keep**
-   (recommended: every clip was authored and reviewed with the current look).
+   (a) **keep** (recommended: every clip was authored and reviewed with the current look); (b) fix: the rotations applied (the left
+   arm then follows the grip; a look change the user judges from stills).
 9. **Hisagi's Shikai state at the awakening:** **already ruled** (the user, 2026-11-30: 「卍解後就清除」; DEVLOG §880): the page clears it.
    Left as the Lisp: the slots no reader uses and HS-RESET's leftovers (invisible). No question.
 10. **DIR-YAW and YAW-TO differ in the last bit** (two yaw functions). (a) **keep** (recommended: the Lisp's docstring keeps it for the
@@ -1689,8 +1711,8 @@ behaviour after the switch-over. The recommendation is first.
     drop the write.
 12. **A trial's Reishi can become a float** (`:p2-reishi`, the trial runner's, never a real match). (a) **keep** (recommended: tool
     only); (b) integer Reishi in trials (M6 retires the trial runner with the key anyway).
-13. **The hidden stun never blows anyone away** (`*stun-blow-away*` NIL: the user's ruling, DEVLOG §173). (a) **keep** (recommended:
-    the user's own decision); (b) turn the blow-away on.
+13. **The hidden stun never blows anyone away** (`*stun-blow-away*` NIL): **already ruled** (the user's own decision, DEVLOG §173). No
+    question.
 14. **Dead branches** (RUN-STEP's guard branch, old K / L / SP1 command clauses, Hisagi's sickle hooks no move names). (a) **keep as
     they are** (recommended: no behaviour); (b) delete them at M6 with the Lisp.
 
