@@ -1625,9 +1625,15 @@ directory moved and the dist built once beforehand; logs `build/gates/m5c-*.log`
 page rows at 15-100 (other work on the machine from about 06:50). Every key check runs with `Match.rulings` at its default (off: the
 frozen Lisp); the page plays `Rulings::ALL`, and page-log-check's and the sweep's Rust side run `?lisp` (off).
 
+**Rerun after the final review's fix pass (§11.7, 2ae84b43; `build/gates-fix.sh fix dist/rs-m5-release`, logs `build/gates/fix-*.log`):** the
+tests (541 passed, 0 failed, 3 ignored: the two new tests), clippy 0 / 0 / 0, replay 83 / 83 / 83 and 99 / 99 / 99, cvc 88 / 193 / 224,
+draw 135 of 139 exact + the same 4 within the tolerance with 0 allocations, the release dist rebuilt (§11.5), page-smoke 18/18 and
+page-log-check rows 1-18 on it. The sweep, the stills, mobile-probe and PORTED were not rerun: the fixes touch the console's lines
+only (no sim state of a keyed run, no pixel), and the rows below give their results on 44ce1d81's build.
+
 | gate | expected (task-11-carries.md) | result |
 |---|---|---|
-| `ORACLE=… cargo test --workspace --release --no-fail-fast` | 539 passed, 0 failed, 3 ignored | **539 passed, 0 failed, 3 ignored** (m5c-test.log; the close changed two tests and added none) |
+| `ORACLE=… cargo test --workspace --release --no-fail-fast` | 539 passed, 0 failed, 3 ignored | **539 passed, 0 failed, 3 ignored** (m5c-test.log; the close changed two tests and added none); **541 / 0 / 3** after §11.7 (fix-test.log) |
 | `cargo clippy -D warnings`: `--workspace --all-targets --release`; the workspace on wasm32; `--all-targets` with `duel-look/frame-timing,duel-tools/frame-timing,duel-app/pass-probe` | 0 / 0 / 0 | **0 / 0 / 0** (m5c-clippy.log) |
 | `#![forbid(unsafe_code)]` in duel-sim / duel-look / duel-data | present, builds | present (each lib.rs), builds |
 | `tools/port/replay-gate.sh` / `--snap` / `--wasm` | 83 OK | **83 / 83 / 83 OK** (m5c-replay.log) |
@@ -1643,22 +1649,22 @@ frozen Lisp); the page plays `Rulings::ALL`, and page-log-check's and the sweep'
 
 ### 11.5 The release dist (Step 5; not published: the lead publishes the Artifact, playtest v8)
 
-`tools/port/build-web.sh duel-app dist/rs-m5-release release` on 44ce1d81 (the commits after it change docs only). `index.gzip.wasm` is
-10,827,336 B (under the Artifact's 15 MB) and **decompresses to `index.wasm` byte for byte** (`gzip -dc index.gzip.wasm | cmp - index.wasm`:
-equal; index.wasm 40,563,457 B, sha256 `c47e481e173737f869ad0630b1ecfc0b7eeb7a4e00904596a1527eee67c484fc`, not published). sw.js's `FILES`
+`tools/port/build-web.sh duel-app dist/rs-m5-release release`, rebuilt on 2ae84b43 (§11.7's fixes; first built on 44ce1d81). `index.gzip.wasm` is
+10,828,929 B (under the Artifact's 15 MB) and **decompresses to `index.wasm` byte for byte** (`gzip -dc index.gzip.wasm | cmp - index.wasm`:
+equal; index.wasm 40,566,779 B, sha256 `efc5abb813d382524833b3b97cf1b1224d8d3dc0215e89240e59bb771e2795a9`, not published). sw.js's `FILES`
 names index.gzip.wasm and not index.wasm (M3B_NOTES §8's ruling). manual.html is duel/web/manual.html unchanged (sha256 504139a7…, M5-R9);
 its MODES and PRACTICE sections were re-read against the page: PRACTICE's ten rows, their values and defaults are the ones the page's pause
 shows (the labels come from the extracted tables, and page-log-check rows 17-18 print the frozen page's `duel practice <label>` lines);
-no other section describes anything an M5 lane changed. page-smoke, page-log-check, the sweep, the stills and mobile-probe of §11.4 ran on
-this dist. The files the Artifact publishes (also `build/rs-m5-release.sha256` in the worktree, every file):
+no other section describes anything an M5 lane changed. page-smoke and page-log-check of §11.4 ran on this rebuilt dist; the sweep, the stills
+and mobile-probe on 44ce1d81's. The files the Artifact publishes (also `build/rs-m5-release.sha256` in the worktree, every file):
 
 | file | bytes | sha256 |
 |---|---|---|
 | index.html | 14,306 | `fa57f0bfacb1c43794a17227ed07bc0b1f579e0e4cae376188521c18c2ee4e30` |
 | index.js | 114,677 | `c4347c91905d2ebe8381275d5f2ea959cf8997960f319fc6932f5ffbd3a75964` |
-| index.gzip.wasm | 10,827,336 | `f1d087619c3a1ade1a36d91f8e8335d1ccef655092029c1212341c7aa5eae473` |
+| index.gzip.wasm | 10,828,929 | `9506469df8320f529a829a08e05588511c686514a701b157e10ecd57933e5a82` |
 | pwa.js | 9,715 | `45bd19341866be4d8a5b0bf9ab29e7130b72d0d5fe5b67c99117e5cf66baa7ce` |
-| sw.js | 1,888 | `9cde9f53b82ba118a05447f38522af4c0178e65163465a259de50795ad8ad1cf` |
+| sw.js | 1,888 | `d9eaaa0395410ba3717d8b76cbdb7215730be822930d8d7638000ca27c3213d7` |
 | manifest.webmanifest | 584 | `fd1ac6e20cd7ce95f71fde3643e7c030a4a986e2e9396da97b3298d50b395b97` |
 | apple-touch-icon.png | 15,112 | `01977fb64663b2a5b3fef847aa997d4669af9370d8113f7f10f6c1adfec53951` |
 | icon-192.png | 17,704 | `350d602b8bcb3424b2ff512531323e87ddf64f6322cc8164631a5f087aec3c03` |
@@ -1736,3 +1742,27 @@ behaviour after the switch-over. The recommendation is first.
 8. **PRACTICE on the phone** (Task 6): the ∞ tab, the pause rows, the FLASH STEP row, RESET POSITION, and the dummy's options (the §1
    rows 1-2 above are reachable here).
 9. **Sound** on a 44.1 kHz device (DIVERGENCES §2's AudioContext row): the browser resamples the 48 kHz stream; nothing should crackle.
+
+### 11.7 The final review's fixes (2026-12-02; final-review.md I1, I2, M3)
+
+- **I1, every LOG-MSG line on the default page.**
+  - The frozen page prints every LOG-MSG line; only a rollout mutes them (`*log-mute*`). The Rust page without `?log` cleared
+    `Match.log` at each frame's end, which dropped every sim writer's LOG-MSG line with the combat lines. That included
+    `duel match knobs: …`, `duel gate: no pairing …`, 2107's hash line and the kits' debug lines.
+  - Now `Game::frame` sets `Match.clog_mute = !?log`: CLOG writes nothing, `Match.log` is no longer cleared, and main.rs prints
+    whatever is left in it.
+  - `?log` pages print exactly what they printed before: the same lines, in the same order.
+  - The combat lines and HASH-LOG's 600-tick hash line still print only under `?log` (DIVERGENCES §4's new `?log` row; the console
+    order row amended).
+  - Test `log_msg_lines_reach_the_page_without_the_log_flag` (duel-app `game.rs`): 2650, 2005, then 2107 through `Game::frame` with
+    the flag off. RED 0 knobs lines against 1; GREEN.
+- **I2, 2114-2117's pace line.**
+  - Ported at HASH-LOG's place (`gate::pace_line` after the step end, under `Match.gate_log`). The flag is set by 2114-2117 and
+    cleared by START-GATE / START-PAIR-GATE; rollouts run the lean step, which has no HASH-LOG.
+  - Test `pace_lines_match_the_frozen_gate_log` (duel-sim `tests/gate.rs`): 31101 2116 (one KENPACHI vs KENPACHI match) against the
+    frozen native image's 294 `pace t=` lines (`tests/fixtures/gate-pace-2116.txt`). RED 0 against 294 with the call removed; GREEN,
+    every line equal.
+  - Every claimed debug range now has its Lisp behaviour, but the consing probes (DIVERGENCES §2).
+- **M3.** Only the GUARD ALL dummy reaches DUMMY-STARTS' NIL entry: DUMMY-PRESS! calls DUMMY-CANCEL-INPUT only under
+  `(eq dummy :guard-all)`. DIVERGENCES §1's row and §11.6's question 2 now say so.
+
