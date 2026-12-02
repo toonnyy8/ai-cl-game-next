@@ -237,8 +237,8 @@ fi
 
 if want 16; then
 # 16. M5 Task 7: five pads (a stubbed `navigator.getGamepads` returning W3C indices 0-4, all connected and standard); the page copies
-# indices 0-3 (index.html's tick: platform.c's PF_NPAD 4 slots, all taken, so SDL never opens a fifth: the frozen page logs `gamepad 0`
-# .. `gamepad 3` and no `gamepad 4`). On the title, pad 4's A at 3.0 s is no press (no `duel ->` line before 4.0 s); pad 0's A at 4.0 s
+# indices 0-7 since M6 Task 7, and index 4 appears with platform.c's PF_NPAD 4 slots all taken, so it is never opened (pf_pad_added runs
+# once per GAMEPAD_ADDED: the frozen page logs `gamepad 0` .. `gamepad 3` and no `gamepad 4`; duel-sim `fifth_pad_after_unplug`). On the title, pad 4's A at 3.0 s is no press (no `duel ->` line before 4.0 s); pad 0's A at 4.0 s
 # opens MODE in the browser frame that first read it (no frame of lag: index.html's tick runs before winit's callback in each refresh,
 # so the frame reads this refresh's copy, as SDL samples the pads inside the frame). Times are run.mjs's virtual clock (one value per
 # refresh): the stub logs when it first returns a press, a console wrapper when `duel ->` arrives

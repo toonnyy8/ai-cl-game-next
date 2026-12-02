@@ -243,7 +243,7 @@ fn scene(c: i64) -> (Match, Search) {
     for _ in 0..3 {
         flow::sim_step(&mut m, &mut s, &mut NoInput, &mut NoLook);
     }
-    assert_eq!((m.flow, m.halt), (Flow::Battle, None));
+    assert_eq!((m.flow, m.fatal), (Flow::Battle, None));
     (m, s)
 }
 
@@ -258,7 +258,7 @@ fn debug_scene_2803() {
     flow::go_title(&mut m);
     let mut s = Search::new();
     duel_sim::debug::debug_command(&mut m, &mut s, 2803);
-    assert_eq!(m.halt, None);
+    assert_eq!(m.fatal, None);
     assert!(msgs(&m).contains(&"duel practice scene ICHIGO vs KENPACHI DUMMY GUARD ALL COUNTER OFF".to_string()), "{:?}", msgs(&m));
     let (f1, f2) = (m.fighter.get(m.p1).unwrap(), m.fighter.get(m.p2).unwrap());
     assert!(f1.brain.is_none() && f2.brain.as_ref().unwrap().off);
@@ -282,19 +282,19 @@ fn debug_scene_on_the_title() {
     flow::go_title(&mut m);
     let mut s = Search::new();
     duel_sim::debug::debug_command(&mut m, &mut s, 2812);
-    assert_eq!((m.practice.get().dummy, m.halt, scene_line(&m)), (Dummy::GuardHit, Some(practice::NO_BRAIN), false));
+    assert_eq!((m.practice.get().dummy, m.fatal, scene_line(&m)), (Dummy::GuardHit, Some(practice::NO_BRAIN), false));
     assert!(!flow::frame_headless(&mut m, &mut s, &mut NoInput, &mut NoLook), "no frame runs after it");
     let mut m = Match::new(data());
     flow::go_title(&mut m);
     m.brains_detached = true;
     duel_sim::debug::debug_command(&mut m, &mut s, 2812);
-    assert_eq!((m.practice.get().dummy, m.halt, scene_line(&m)), (Dummy::GuardHit, None, true));
+    assert_eq!((m.practice.get().dummy, m.fatal, scene_line(&m)), (Dummy::GuardHit, None, true));
     // DUMMY-PRESS! in a PRACTICE step with P2's brain gone: the same split (only a brainless replay's seat has none there)
     for detached in [false, true] {
         let (mut m, mut s) = scene(2803);
         (m.brains_detached, m.fighter.get_mut(m.p2).unwrap().brain) = (detached, None);
         flow::sim_step(&mut m, &mut s, &mut NoInput, &mut NoLook);
-        assert_eq!(m.halt, (!detached).then_some(practice::NO_BRAIN), "detached {detached}");
+        assert_eq!(m.fatal, (!detached).then_some(practice::NO_BRAIN), "detached {detached}");
     }
 }
 
@@ -339,7 +339,7 @@ fn nil_start_halts_the_step() {
     put(&mut m);
     let (mut c, mut look, tick) = (Count(0, 0), Count(0, 0), m.match_tick);
     flow::sim_step(&mut m, &mut s, &mut c, &mut look);
-    assert_eq!((m.halt, m.match_tick), (Some(practice::NIL_START), tick + 1));
+    assert_eq!((m.fatal, m.match_tick), (Some(practice::NIL_START), tick + 1));
     assert_eq!((c.0, look.1), (0, 0), "no step end, no FEEDBACK-SYSTEM");
     assert!(!flow::frame_headless(&mut m, &mut s, &mut c, &mut look));
     assert_eq!((m.match_tick, c.0, look.1), (tick + 1, 0, 0), "no frame runs a step after the halt");
@@ -349,7 +349,7 @@ fn nil_start_halts_the_step() {
     let tick = m.match_tick;
     m.time.step_acc = 5.0 * duel_sim::time::STEP; // (a slow frame's backlog: several steps due)
     assert!(!flow::frame(&mut m, &mut s, &mut c, &mut look, 0.0));
-    assert_eq!((m.match_tick, m.halt), (tick + 1, Some(practice::NIL_START)));
+    assert_eq!((m.match_tick, m.fatal), (tick + 1, Some(practice::NIL_START)));
 }
 
 #[test]
@@ -357,12 +357,12 @@ fn practice_opts_outlive_a_rollout() {
     let (mut m, mut s) = scene(2800);
     let p1 = m.p1;
     // P1's AWAKEN row at DRIVE 50 before he has awakened: the latch waits
-    m.practice.update(|o| o.aw = 5);
+    m.practice.with(|o| o.aw = 5);
     practice::aw_apply(&mut m);
     assert!(!m.practice.get().aw_done);
     // (1) the scratch
     let slot = s.snapshot(&m);
-    m.practice.update(|o| o.counter = true); // (after the snapshot)
+    m.practice.with(|o| o.counter = true); // (after the snapshot)
     let (g0, b0) = (m.gauges.get(p1).unwrap().clone(), duel_sim::hashline::bits_line(&m));
     let (mut sc, _) = duel_sim::cpu::mcts::rollout_start(&mut s, &slot.0, 1, m.p2, Difficulty::Normal);
     let r = &mut *sc.0;
@@ -378,7 +378,7 @@ fn practice_opts_outlive_a_rollout() {
     assert_eq!(m.gauges.get(p1).unwrap(), &g0, "the live gauges are untouched");
     assert_eq!(duel_sim::hashline::bits_line(&m), b0);
     // (2) the restore path
-    m.practice.update(|o| o.aw_done = false);
+    m.practice.with(|o| o.aw_done = false);
     let snap = m.clone();
     let b0 = duel_sim::hashline::bits_line(&m);
     m.gauges.get_mut(p1).unwrap().awakened = true;
@@ -401,7 +401,7 @@ fn aw_latch_follows_the_live_p1_when_ruled() {
             m.rulings = duel_sim::state::Rulings::ALL;
         }
         let p1 = m.p1;
-        m.practice.update(|o| o.aw = 5); // (DRIVE 50 before he has awakened: the latch waits)
+        m.practice.with(|o| o.aw = 5); // (DRIVE 50 before he has awakened: the latch waits)
         practice::aw_apply(&mut m);
         assert!(!m.practice.get().aw_done);
         let slot = s.snapshot(&m);
@@ -453,10 +453,10 @@ fn nil_start_plays_on_when_ruled() {
         let tick = m.match_tick;
         flow::sim_step(&mut m, &mut s, &mut NoInput, &mut NoLook);
         if !ruled {
-            assert_eq!(m.halt, Some(practice::NIL_START));
+            assert_eq!(m.fatal, Some(practice::NIL_START));
             continue;
         }
-        assert_eq!(m.halt, None, "ruled: no halt");
+        assert_eq!(m.fatal, None, "ruled: no halt");
         assert_eq!(m.fighter.get(p2).unwrap().brain.as_ref().unwrap().press_left, 0, "ruled: the dummy does not cancel");
         for _ in 0..120 {
             assert!(flow::frame_headless(&mut m, &mut s, &mut NoInput, &mut NoLook), "ruled: play goes on");
@@ -472,7 +472,7 @@ fn nil_start_plays_on_when_ruled() {
 fn practice_ko_resets() {
     let (mut m, mut s) = scene(2803);
     let (p1, p2) = (m.p1, m.p2);
-    m.practice.update(|o| (o.rows[2], o.rows[3], o.rows[1]) = (50, 4, 7));
+    m.practice.with(|o| (o.rows[2], o.rows[3], o.rows[1]) = (50, 4, 7));
     for (e, k) in [(p1, 1), (p2, 1)] {
         let g = m.gauges.get_mut(e).unwrap();
         (g.reishi, g.konpaku) = (Num::I(3), k);
@@ -480,7 +480,7 @@ fn practice_ko_resets() {
     duel_sim::debug::place(&mut m, 0.5);
     m.looks.clear();
     flow::match_over(&mut m, Some(p1));
-    assert_eq!((m.flow, m.winner, m.cine.is_none(), m.halt), (Flow::Battle, None, true, None));
+    assert_eq!((m.flow, m.winner, m.cine.is_none(), m.fatal), (Flow::Battle, None, true, None));
     let (g1, g2) = (m.gauges.get(p1).unwrap(), m.gauges.get(p2).unwrap());
     assert_eq!((g1.reishi, g1.konpaku), (Num::I(g1.reishi_max), 7));
     assert_eq!((g2.reishi, g2.konpaku), (Num::I(practice_reishi(g2.reishi_max, 50)), 4));
@@ -494,7 +494,7 @@ fn practice_ko_resets() {
     assert!(m.cine.is_some());
     m.looks.clear();
     practice::reset(&mut m);
-    assert_eq!((m.flow, m.cine.is_none(), m.paused, m.halt), (Flow::Battle, true, false, None));
+    assert_eq!((m.flow, m.cine.is_none(), m.paused, m.fatal), (Flow::Battle, true, false, None));
     assert_eq!(m.hazard.iter().count(), 0);
     assert_ne!(m.p1, p1, "a fresh pair");
     let g2 = m.gauges.get(m.p2).unwrap();
@@ -521,7 +521,7 @@ fn option_labels() {
         got,
         ["DUMMY  GUARD ALL", "COUNTER  OFF", "HP REFILL  AUTO", "GAUGES  NORMAL", "FLASH STEP  KEEP", "P1 AWAKEN  0", "P1 HP  100%", "P1 KONPAKU  9", "DUMMY HP  100%", "DUMMY KONPAKU  9"]
     );
-    m.practice.update(|o| o.aw = 4);
+    m.practice.with(|o| o.aw = 4);
     practice::option_label(&m, practice::Opt::P1Aw, &mut b);
     assert_eq!(b.as_str(), "P1 AWAKEN  SUBLIMATION FULL");
 }
@@ -566,7 +566,7 @@ fn practice_step_allocates_nothing() {
     b.off = false;
     m.fighter.get_mut(p1).unwrap().brain = Some(Box::new(b));
     m.pilot.get_mut(p1).unwrap().cam_relative = false;
-    m.practice.update(|o| (o.counter, o.inf) = (true, true));
+    m.practice.with(|o| (o.counter, o.inf) = (true, true));
     assert_eq!(m.fighter.get(p1).unwrap().character, Some(Character::Ichigo));
     let run = |m: &mut Match, s: &mut Search, warm: usize, n: usize| {
         for _ in 0..warm {
@@ -577,7 +577,7 @@ fn practice_step_allocates_nothing() {
             flow::sim_step(m, s, &mut NoInput, &mut NoLook);
             moves += (m.fighter.get(m.p2).unwrap().state == State::Move) as u64; // (a plain count: no allocation)
         }
-        assert_eq!((m.halt, m.flow), (None, Flow::Battle));
+        assert_eq!((m.fatal, m.flow), (None, Flow::Battle));
         (alloc::count() - a0, moves)
     };
     let (a, moves) = run(&mut m, &mut s, 600, 3000);
@@ -594,7 +594,7 @@ fn practice_step_allocates_nothing() {
     // fresh pair's rollouts make P1's stand-in brain (human after the reset) and grow its CPU slots once (`rollout_start`,
     // `core_brain_step`'s `Vec<Slot>`, as after any new pair: duel-app tests/alloc.rs). Then the row chosen again (PAUSE-DO's
     // PRACTICE-AW-APPLY!: still not awakened, so it waits again) and 3000 steps counted.
-    m.practice.update(|o| (o.inf, o.aw) = (false, 5));
+    m.practice.with(|o| (o.inf, o.aw) = (false, 5));
     duel_sim::practice::reset(&mut m);
     let pass = |m: &mut Match, s: &mut Search| {
         assert!(!m.practice.get().aw_done && !m.gauges.get(m.p1).unwrap().awakened, "DRIVE 50 waits");
@@ -605,14 +605,16 @@ fn practice_step_allocates_nothing() {
             waiting += !m.practice.get().aw_done as u64;
             wr += if w0 { s.mc_stats[1] - r } else { 0 }; // (rollouts in a step that began with the level waiting)
         }
-        assert_eq!(m.halt, None);
+        assert_eq!(m.fatal, None);
         (alloc::count() - a0, waiting, s.mc_stats[1] - r0, wr)
     };
     let w = pass(&mut m, &mut s);
     duel_sim::practice::aw_apply(&mut m);
     let c = pass(&mut m, &mut s);
     eprintln!("  waiting DRIVE level (allocations, steps waiting, rollouts, rollouts while waiting): warm-up {w:?}, counted {c:?}");
-    assert!(c.1 > 0 && c.3 > 0, "the level waited while the CPUs searched");
+    // (c.3 is 1 on the frozen rules: the one rollout that sets the latch ends the wait, M5-R3's leak, so this bar has no margin: a
+    // change that ends the wait a rollout earlier fails it without a 0 B regression; lengthen the pass then)
+    assert!(c.1 > 0 && c.3 > 0, "the level waited while the CPUs searched (rollouts while waiting: {}, the bar 1, no margin)", c.3);
     assert_eq!(c.0, 0);
 }
 
@@ -632,7 +634,7 @@ fn respawn_rollouts_allocate_nothing() {
         for _ in 0..3000 {
             flow::sim_step(m, s, &mut NoInput, &mut NoLook);
         }
-        assert_eq!(m.halt, None);
+        assert_eq!(m.fatal, None);
         (alloc::count() - a0, s.mc_stats[1] - r0)
     };
     let warm = run(&mut m, &mut s);

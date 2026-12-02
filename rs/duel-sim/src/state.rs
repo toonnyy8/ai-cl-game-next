@@ -10,6 +10,39 @@ use duel_data::Data;
 
 pub use crate::cine::Cine;
 
+/// A Lisp global outside the snapshot (no sim-state.lisp root): one cell shared by every clone of the match, so a clone (a snapshot,
+/// a restore, a CPU rollout's scratch) writes the live match's value, as a rollout writes the Lisp's global. Code that forks a `Match`
+/// into a second, independent run (the Lisp: another process) starts it from `Match::new`, which makes fresh cells. Nothing allocates
+/// after a cell is made. An `Rc<RefCell>`: no match crosses a thread (the page holds its `Game` as a `NonSend`), and a lock costs two
+/// atomic instructions per access natively (M6_NOTES §6). The cells: `practice::Shared`, `gate::PacingCell`, `cpu::mcts_lite::McRecs`,
+/// `debug::scenes::Probe`.
+#[derive(Debug, Default)]
+pub struct Outside<T>(std::rc::Rc<std::cell::RefCell<T>>);
+
+impl<T> Clone for Outside<T> {
+    fn clone(&self) -> Self {
+        Outside(self.0.clone())
+    }
+}
+
+impl<T> Outside<T> {
+    pub fn new(v: T) -> Outside<T> {
+        Outside(std::rc::Rc::new(std::cell::RefCell::new(v)))
+    }
+    pub fn with<R>(&self, f: impl FnOnce(&mut T) -> R) -> R {
+        f(&mut self.0.borrow_mut())
+    }
+    pub fn set(&self, v: T) {
+        *self.0.borrow_mut() = v;
+    }
+}
+
+impl<T: Copy> Outside<T> {
+    pub fn get(&self) -> T {
+        *self.0.borrow()
+    }
+}
+
 /// `*mode*`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
@@ -134,7 +167,7 @@ pub struct Match {
     /// A Lisp error (M5-R4 a): the condition's text as engine/lisp/app.lisp SHOW-FATAL prints it after `game-frame: ` (the page's fatal
     /// overlay; the game stops there, no frame runs after it). Set by a debug handler between steps, by GATE-UPDATE, or inside a step by
     /// DUMMY-CANCEL-PRESS on a NIL start (the step unwinds at once: `flow::sim_step`).
-    pub halt: Option<&'static str>,
+    pub fatal: Option<&'static str>,
     /// debug.lisp `*probe*` (not a snapshot root): the running mash probe's start tick (debug 2320; PROBE-UPDATE ends it), a cell shared
     /// by every clone of the match (`debug::scenes::Probe`).
     pub probe: crate::debug::scenes::Probe,
@@ -290,7 +323,7 @@ match_clone!(
     ents, transform, motion, fighter, gauges, pilot, hazard, ics, hss, yss, p1, p2, rng, time, match_tick, flow, timer, winner, slow_acc, cine,
     cine_placed, log_on, clog_mute, gate_log, log, skip_cines, cine_hold, turbo, no_draw, cine_placed_e, cine_serial, frame_n, ft, paused, mode, picks, match_seed, cmds, gate,
     gate_results, gate_busy, gate_seed0, gate_seeds, knobs, data, kits, mirror_rim, perfect_hw, pending, kikons, soul_breaks, hz_keep, hz_dead, iccs,
-    pacing_log, blow_aways, pacing, brains_detached, halt, probe, god, window_override, rulings, hs_trace, konpaku_start, masher_seats, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
+    pacing_log, blow_aways, pacing, brains_detached, fatal, probe, god, window_override, rulings, hs_trace, konpaku_start, masher_seats, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
     view_behind, settings, fq_end, looks, scr, binds, thumb, practice, mc_recs,
 );
 
@@ -320,7 +353,7 @@ impl Rulings {
 impl Match {
     pub fn new(data: &'static Data) -> Match {
         let knobs = std::sync::Arc::new(Knobs::from(data).expect("knobs"));
-        let practice = crate::practice::Shared::new(&knobs);
+        let practice = Outside::new(crate::practice::PracticeOpts::new(&knobs));
         Match {
             ents: Entities::default(),
             transform: Store::default(),
@@ -378,10 +411,10 @@ impl Match {
             iccs: Vec::with_capacity(ICC_RESERVE),
             pacing_log: false,
             blow_aways: 0,
-            pacing: crate::gate::PacingCell::new(),
+            pacing: crate::gate::pacing_cell(),
             brains_detached: false,
-            halt: None,
-            probe: crate::debug::scenes::Probe::new(),
+            fatal: None,
+            probe: Outside::new(None),
             god: false,
             window_override: None,
             rulings: Rulings::default(),
@@ -408,7 +441,7 @@ impl Match {
             binds: crate::control::Bindings::defaults(data),
             thumb: crate::thumb::Thumb::default(),
             practice,
-            mc_recs: crate::cpu::mcts_lite::McRecs::new(data.moves.len()),
+            mc_recs: Outside::new(vec![None; data.moves.len()]),
         }
     }
 

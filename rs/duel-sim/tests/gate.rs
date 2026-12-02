@@ -47,7 +47,7 @@ fn gate_rows_match_the_frozen_gate() {
     }
     let mut rows = Rows::default();
     for _ in 0..2_000_000 {
-        assert!(flow::frame_headless(&mut m, &mut s, &mut flow::NoInput, &mut rows), "a halt: {:?}", m.halt);
+        assert!(flow::frame_headless(&mut m, &mut s, &mut flow::NoInput, &mut rows), "a halt: {:?}", m.fatal);
         if m.gate.is_empty() && !m.gate_busy && m.gate_results.is_empty() && m.flow != Flow::Battle {
             break;
         }
@@ -75,7 +75,7 @@ fn pace_lines_match_the_frozen_gate_log() {
     let mut rows = Rows::default();
     let mut got = Vec::new();
     for _ in 0..2_000_000 {
-        assert!(flow::frame_headless(&mut m, &mut s, &mut flow::NoInput, &mut rows), "a halt: {:?}", m.halt);
+        assert!(flow::frame_headless(&mut m, &mut s, &mut flow::NoInput, &mut rows), "a halt: {:?}", m.fatal);
         got.extend(m.log.drain(..).filter(|l| l.starts_with("pace ")));
         if m.gate.is_empty() && !m.gate_busy && m.gate_results.is_empty() && m.flow != Flow::Battle {
             break;

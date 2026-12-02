@@ -76,7 +76,7 @@ pub(crate) fn steal_fs_line(m: &mut Match, tag: &str) {
 fn j1_cancel_scene(m: &mut Match, s: &mut Search, k: i64) {
     use crate::practice::Dummy;
     (m.picks, m.mode, m.match_seed) = ([Character::Hisagi, Character::Kenpachi], crate::state::Mode::Practice, 1);
-    m.practice.update(|o| o.dummy = if k >= 2 { Dummy::Stand } else { Dummy::GuardAll });
+    m.practice.with(|o| o.dummy = if k >= 2 { Dummy::Stand } else { Dummy::GuardAll });
     let skip = std::mem::replace(&mut m.skip_cines, true); // (let ((*skip-cines* t)) …)
     crate::flow::start_match(m, s);
     m.skip_cines = skip;

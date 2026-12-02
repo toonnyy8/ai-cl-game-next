@@ -6,7 +6,7 @@
 //! cinematic from frame 0: YAMA-CINE-AT), 87601-87699 / 87910-87999 (the running cinematic held), 87490 P2 moved 3 m to P1's right,
 //! 87500+h his heat, 87700+r / 87800+r P1's / P2's Reishi, 87900 the probe line, 87901 the phone's deck setting. The looks' own
 //! commands (87448 / 87449's consing lines, 87480's camera, 87481's footprints) go to the look (`LookEvent::KitProbe`, draw/yama/probe.rs);
-//! a 爆炎 / Bankai segment with P1 not in that form (the Lisp's error) halts (`Match.halt`, M5-R4 a); any other number logs "no debug command", as
+//! a 爆炎 / Bankai segment with P1 not in that form (the Lisp's error) halts (`Match.fatal`, M5-R4 a); any other number logs "no debug command", as
 //! the Lisp. Every command ends with the probe line.
 use super::fire::live_hz;
 use super::state::ys;
@@ -22,7 +22,7 @@ use crate::state::Match;
 
 /// The command's scene, then the probe line.
 pub fn yama_debug(m: &mut Match, s: &mut Search, c: i64) {
-    let unp = |m: &mut Match| crate::debug::scenes::halt(m, "yama-debug: P1 not in that segment's form");
+    let unp = |m: &mut Match| crate::debug::scenes::fatal(m, "yama-debug: P1 not in that segment's form");
     let p1 = m.p1;
     match c {
         87000..=87199 => scene(m, s, Character::Kenpachi, (c - 87000) as f32 / 10.0),

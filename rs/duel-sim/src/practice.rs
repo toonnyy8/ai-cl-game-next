@@ -5,7 +5,7 @@
 //! PRACTICE-CANCEL-SCENE (`debug_scene`). The dummy's pure rules are control.rs's.
 //!
 //! Ruling M5-R3: the options live outside the snapshot, as the Lisp's global does. A rollout plays on `Search.scratch`, another
-//! `Match`, so the record is shared (`Shared`: one value behind an `Arc`, which every clone and restore copies as a pointer): the live
+//! `Match`, so the record is shared (`Shared`: one `state::Outside` cell, which every clone and restore copies as a pointer): the live
 //! match, every snapshot slot and the scratch read and write the same options, and a rollout's write to `aw_done` stays in the live
 //! match (a Lisp bug kept: DIVERGENCES §1; the page plays the user's fix, `Rulings::practice_aw_live`, in `step`).
 use crate::cl::Num;
@@ -21,7 +21,6 @@ use crate::screens::Msg;
 use crate::state::{Match, Mode};
 use duel_data::{Data, Move};
 use std::fmt;
-use std::sync::{Arc, Mutex};
 
 pub use crate::control::Dummy; // (defined beside control.lisp's dummy rules, which read it: no control <-> practice cycle)
 
@@ -53,24 +52,9 @@ impl PracticeOpts {
     }
 }
 
-/// `*practice*` as the port holds it (ruling M5-R3, the module's header): one record behind a shared pointer. `Clone` (and so a
-/// snapshot, a restore, the scratch's restore) copies the pointer; nothing allocates after `Match::new`. A clone is the same run's
-/// state (a rollout, a snapshot): code that forks a `Match` into a second, independent run (the Lisp: another process) gives the copy
-/// its own record (`Shared::new`) or starts from `Match::new`.
-#[derive(Clone, Debug)]
-pub struct Shared(Arc<Mutex<PracticeOpts>>);
-
-impl Shared {
-    pub fn new(k: &Knobs) -> Shared {
-        Shared(Arc::new(Mutex::new(PracticeOpts::new(k))))
-    }
-    pub fn get(&self) -> PracticeOpts {
-        *self.0.lock().unwrap_or_else(|e| e.into_inner())
-    }
-    pub fn update<R>(&self, f: impl FnOnce(&mut PracticeOpts) -> R) -> R {
-        f(&mut self.0.lock().unwrap_or_else(|e| e.into_inner()))
-    }
-}
+/// `*practice*` as the port holds it (ruling M5-R3, the module's header): one record outside the snapshot (`state::Outside`), so every
+/// clone, snapshot and restore shares it; nothing allocates after `Match::new`.
+pub type Shared = crate::state::Outside<PracticeOpts>;
 
 // ---------------------------------------------------------------- the tables (tuning.json, read where used: no step reads them but
 // the AWAKEN row's while a DRIVE level waits)
@@ -224,7 +208,7 @@ pub fn aw_apply(m: &mut Match) {
         }
     };
     let (awaken, sub, drive, awakened) = (g.awaken, g.sub, g.drive, g.awakened);
-    m.practice.update(|o| o.aw_done = done);
+    m.practice.with(|o| o.aw_done = done);
     m.look(LookEvent::Log(Msg::Practice(PMsg::Awaken { label, awaken, sub, drive, awakened })));
 }
 
@@ -249,12 +233,13 @@ pub const NO_BRAIN: &str = "In function STRUCTURE-SET, the value of the first ar
 /// The Lisp's error in DUMMY-CANCEL-PRESS's DESTRUCTURING-BIND on DUMMY-STARTS' NIL entry (control.lisp 247), as SHOW-FATAL prints it.
 pub const NIL_START: &str = "Too few arguments supplied to a inlined lambda form.";
 
-/// P2 without a brain at a PRACTICE-DUMMY! / DUMMY-PRESS! write: a brainless replay's detached seat writes nothing (the trace's vpad
-/// holds what the brain would write: `Match.brains_detached`); anywhere else (the title's pair, VS PLAYER's P2: debug 2809-2815 /
-/// 2832 sent there; 2800-2808 and 83811-83814 start a match first, which spawns its brain) the Lisp's error halts the game.
-fn brainless(m: &mut Match) {
+/// P2 without a brain at a PRACTICE-DUMMY! / DUMMY-PRESS! write (and a debug handler's: `debug::scenes::p2_brain`): a brainless
+/// replay's detached seat writes nothing (the trace's vpad holds what the brain would write: `Match.brains_detached`); anywhere else
+/// (the title's pair, VS PLAYER's P2: debug 2809-2815 / 2832 sent there; 2800-2808 and 83811-83814 start a match first, which spawns
+/// its brain) the Lisp's error halts the game.
+pub(crate) fn brainless(m: &mut Match) {
     if !m.brains_detached {
-        m.halt.get_or_insert(NO_BRAIN);
+        m.fatal.get_or_insert(NO_BRAIN);
     }
 }
 
@@ -410,7 +395,7 @@ fn dummy_press(m: &mut Match, o: &PracticeOpts) {
             // each the list's only entry, so the list without it is empty and DUMMY-CANCEL-PRESS would answer NIL.
             Err(()) if m.rulings.dummy_nil_no_cancel => None,
             Err(()) => {
-                m.halt.get_or_insert(NIL_START); // (a Lisp error inside the step: it unwinds from here, `flow::sim_step`)
+                m.fatal.get_or_insert(NIL_START); // (a Lisp error inside the step: it unwinds from here, `flow::sim_step`)
                 return;
             }
         }
@@ -440,7 +425,7 @@ fn dummy_press(m: &mut Match, o: &PracticeOpts) {
 pub fn step(m: &mut Match) {
     let o = m.practice.get();
     dummy_press(m, &o);
-    if m.halt.is_some() {
+    if m.fatal.is_some() {
         return; // (the Lisp error unwinds PRACTICE-STEP)
     }
     let (p1, p2) = (m.p1, m.p2);
@@ -597,22 +582,22 @@ pub fn option_do(m: &mut Match, key: Opt, dir: i64) {
     match key {
         Opt::Dummy => {
             let i = o.dummy as i64;
-            m.practice.update(|o| o.dummy = Dummy::ALL[(i + dir).rem_euclid(4) as usize]);
+            m.practice.with(|o| o.dummy = Dummy::ALL[(i + dir).rem_euclid(4) as usize]);
             dummy_apply(m);
-            if m.halt.is_some() {
+            if m.fatal.is_some() {
                 return; // (PRACTICE-DUMMY!'s error: no label line)
             }
         }
-        Opt::Counter => m.practice.update(|o| o.counter = !o.counter),
-        Opt::Refill => m.practice.update(|o| o.refill = !o.refill),
-        Opt::Gauges => m.practice.update(|o| o.inf = !o.inf),
+        Opt::Counter => m.practice.with(|o| o.counter = !o.counter),
+        Opt::Refill => m.practice.with(|o| o.refill = !o.refill),
+        Opt::Gauges => m.practice.with(|o| o.inf = !o.inf),
         Opt::Fs => {
             let n = fs_levels(d) as i64;
-            m.practice.update(|o| o.fs = (o.fs as i64 + step).rem_euclid(n) as u8);
+            m.practice.with(|o| o.fs = (o.fs as i64 + step).rem_euclid(n) as u8);
         }
         Opt::P1Aw => {
             let n = aw_levels(d) as i64;
-            m.practice.update(|o| o.aw = (o.aw as i64 + step).rem_euclid(n) as u8);
+            m.practice.with(|o| o.aw = (o.aw as i64 + step).rem_euclid(n) as u8);
             aw_apply(m);
         }
         Opt::P1Hp | Opt::P1Kon | Opt::DmHp | Opt::DmKon => {
@@ -623,7 +608,7 @@ pub fn option_do(m: &mut Match, key: Opt, dir: i64) {
             } else {
                 crate::control::konpaku_step(v, dir, kmax)
             };
-            m.practice.update(|o| o.rows[i] = nv as i32);
+            m.practice.with(|o| o.rows[i] = nv as i32);
             set(m, if i < 2 { 0 } else { 1 });
         }
     }
@@ -642,18 +627,18 @@ pub fn debug_scene(m: &mut Match, s: &mut Search, c: i64) {
         let cs = [Character::Kenpachi, Character::Ichigo, Character::Hisagi];
         (m.picks, m.mode, m.match_seed) = ([cs[((c - 2800) / 3) as usize], cs[((c - 2800) % 3) as usize]], Mode::Practice, 1);
         m.probe.set(None); // (*probe* nil)
-        m.practice.update(|o| o.dummy = Dummy::GuardAll);
+        m.practice.with(|o| o.dummy = Dummy::GuardAll);
         let skip = std::mem::replace(&mut m.skip_cines, true); // (let ((*skip-cines* t)) …)
         crate::flow::start_match(m, s);
         m.skip_cines = skip;
         crate::debug::brain_off(m, m.p1, true); // ((when (brain *p1*) …))
     } else if (2810..=2813).contains(&c) {
-        m.practice.update(|o| o.dummy = Dummy::ALL[(c - 2810) as usize]);
+        m.practice.with(|o| o.dummy = Dummy::ALL[(c - 2810) as usize]);
     } else if c == 2815 {
-        m.practice.update(|o| o.counter = !o.counter);
+        m.practice.with(|o| o.counter = !o.counter);
     }
     dummy_apply(m);
-    if m.halt.is_some() {
+    if m.fatal.is_some() {
         return; // (PRACTICE-DUMMY!'s error ends the handler)
     }
     if c != 2815 {
@@ -667,6 +652,6 @@ pub fn debug_scene(m: &mut Match, s: &mut Search, c: i64) {
 
 /// port: debug.lisp 2832 — the DUMMY CPU from now, in mid-fight (no reset).
 pub fn debug_dummy_cpu(m: &mut Match) {
-    m.practice.update(|o| o.dummy = Dummy::Cpu);
+    m.practice.with(|o| o.dummy = Dummy::Cpu);
     dummy_apply(m);
 }

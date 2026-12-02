@@ -9,8 +9,10 @@ use duel_sim::ecs::Entity;
 use duel_sim::math::angle_wrap;
 use duel_sim::state::Match;
 
-/// `*slow-now*` (entity -> x y z yaw clip-time blend the frame drew over, made once per entity), `*slow-drawn*`, and the drawn
-/// places (x y z yaw) while drawn.
+/// `*slow-now*` (entity -> x y z yaw clip-time blend the frame drew over), `*slow-drawn*`, and the drawn places (x y z yaw) while
+/// drawn. The Lisp's `*slow-now*` keeps a vector per entity it ever drew (made once, never cleared); only SLOW-DRAW-END of the same
+/// frame reads it, and only an entity SLOW-DRAW-BEGIN wrote that frame, so here `begin` empties it first (M6 Task 7: with entity
+/// generations it otherwise grew past its reserve, one entry per hazard ever slow-drawn).
 #[derive(Clone, Debug, Default)]
 pub struct SlowDraw {
     pub now: Vec<(Entity, [f32; 6])>,
@@ -23,7 +25,7 @@ impl SlowDraw {
         let n = duel_sim::consts::MAX_ENTITIES;
         SlowDraw { now: Vec::with_capacity(n), drawn: false, at: Vec::with_capacity(n) }
     }
-    /// port: main.lisp SLOW-KEEP on `*slow-now*`: E's vector (made once).
+    /// port: main.lisp SLOW-KEEP on `*slow-now*`: E's vector (made once per frame: `begin` empties the list).
     fn keep(&mut self, e: Entity) -> &mut [f32; 6] {
         let i = match self.now.iter().position(|n| n.0 == e) {
             Some(i) => i,
@@ -45,6 +47,7 @@ fn slow_mix(w: &[f32; 4], i: usize, now: f32, a: f32) -> f32 {
 pub fn begin(sc: &mut Scene, m: &Match) {
     sc.slow.drawn = false;
     sc.slow.at.clear();
+    sc.slow.now.clear();
     if !(duel_sim::flow::sim_running_p(m) && m.cine.is_none() && m.time.slowmo_scale(false) < 1.0) {
         return;
     }

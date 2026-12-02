@@ -548,6 +548,63 @@ with it):
 - page-log-check: rows 1-15 PASS. Rows 16-18, the script sweep and the stills `--twice` did not finish inside the box at load
   300+, so they were stopped.
 
+## 7. The tidiness batch (Task 7, M6-R14)
+
+M6-R14's named items, each with its test or gate; every other carried minor is one line of `docs/bevy/BACKLOG.md` (119 lines, 94
+entries, each with its source). Baseline on this tree before any change: 542 passed, 0 failed, 3 ignored.
+
+| item | what changed | test / gate |
+|---|---|---|
+| the masher's tables into `Knobs` (M5 Task 3's carry) | `*MASHER-BUTTONS*` / `-STICKS*` typed once at load (`masher::Buttons`, `masher::Sticks`, the knob loader's `Err` naming a bad row), `-HOLD*` / `-GAP*` as `Window`s; `pick` / `next` / `step` read `Knobs` (a field borrow, no Arc clone) | pure: masher.lisp's 19 checks (tests/masher.rs), `masher_step_allocates_nothing`, the masher traces in replay |
+| the fifth pad (index 4; DIVERGENCES §2's pads row) | index.html copies `getGamepads()` indices 0-7 (`pads::W3C_NPAD`, `bridge::PADS_IN`); `Pads::pump` opens a pad only on the pump it appears in, as platform.c's pf_pad_added runs once per SDL GAMEPAD_ADDED (the lowest free slot, else never opened, even after a slot frees) | duel-sim `fifth_pad_after_unplug`: RED with the wider pump alone (`[Some(0), Some(4), Some(2), Some(3)]` against `[Some(0), None, Some(2), Some(3)]`: the rescan slotted the never-opened fifth), GREEN. page-smoke row 16 (five pads at once, index 4 no pad) passes unchanged (it passed on the old page too: index 4 was never copied); the page-side copy (index.html's 8 records against `bridge::PADS_IN`) was checked by reading |
+| the final review's M1 | PROBE-UPDATE without P2's brain (2320 in a VS PLAYER battle) halts inside the step with `practice::NO_BRAIN`; it was skipped | `probe_update_without_brain_halts`: RED `(None, 1)` against `(Some(NO_BRAIN), 1)`; GREEN (no step end, no FEEDBACK-SYSTEM; a detached seat plays on) |
+| the final review's M2 | the panicking debug sites halt with ECL's text at the Lisp's point: 2306 and 74004 in VS PLAYER (`NO_BRAIN`, before / after FORCE-CMD), 2508 without fighters (`debug::scenes::NO_FIGHTER`), PLACE without fighters (2440-2449, 2701, 2703: `NO_MODEL`, after CLEAR-HAZARDS / FX-CLEAR / TIME-RESET). The brain sites share `scenes::p2_brain` (over `practice::brainless`: a brainless replay's detached seat writes nothing). ichigo/debug.rs:84 (74905) was already behind the 74900-74909 `sides` guard | `debug_handlers_halt_with_ecl_texts`: RED (2306's `expect("P2's brain")` panicked), GREEN |
+| the final review's M5 | `Match.halt` -> `Match.fatal`, `debug::scenes::halt` -> `fatal` (SHOW-FATAL's name); `fighter::halt` stays (HALT!'s port), so "halt" names one thing | pure: the gates bit-identical |
+| the final review's M6 | one generic `state::Outside<T>` (an `Rc<RefCell>`, the rule written once) for `practice::Shared`, `gate::PacingCell`, `cpu::mcts_lite::McRecs` and `debug::scenes::Probe` (was `Arc<Mutex>` / `Arc<AtomicI64>` / its own `Rc<RefCell>`; Task 6's ruling) | pure: the gates bit-identical, 0 allocations |
+| M5 Task 11's review minors 1 and 2 | the waiting-DRIVE alloc test's assertion states its 1-rollout margin; flow.rs's GATE-UPDATE halt comment says `look.frame` may run the drawer's frame pass. (Its minor 3, the pacing port as Task 10's cost, was settled by Task 6's profile, §6.) | comments only |
+| `SlowDraw.now` (M3a's final review) | emptied at SLOW-DRAW-BEGIN: SLOW-DRAW-END reads only what BEGIN wrote that frame; with entity generations it grew one entry per hazard ever slow-drawn, past its reserve | pure: draw scenes (slowmo-2513 among them) |
+
+**ECL's texts.** Probed on the host ECL (`ecl-emscripten-host`) against `ai-cl-game-next-bevy/build/simgate/duel.fas` (built
+2026-11-26; that tree's `duel/lisp` and `engine/lisp` equal `lisp-freeze`), each handler run in its scene inside a `handler-case`
+printing the condition through SHOW-FATAL's 32-126 filter: 2306 / 74004 / PROBE-UPDATE in VS PLAYER give NO_BRAIN; 2508 gives
+STRUCTURE-REF … FIGHTER; 2440, 2445, 2701, 2703 give STRUCTURE-SET … MODEL (`(model nil)` is NIL: the component getter takes the NIL
+handle). DIVERGENCES §2's halt-text row lists them; the older descriptive texts stay (a BACKLOG line).
+
+**Docs.** DIVERGENCES §2: the halt-text row (the new ECL texts, `fatal`), the pads row (the fifth pad closed; index 8+ is the new
+ceiling), §1's NIL-entry row (`m.fatal`). page-smoke row 16's comment says why index 4 is still no pad.
+
+**For the lead.** A `.halt` that Tasks 4 / 5 add on `Match` (duel-app main.rs / bridge.rs) must read `.fatal` at merge. bridge.rs's
+pads buffer grew from 4 to 8 records (`W3C_NPAD`), a local edit beside Task 4 / 5's functions.
+
+### 7.1 Gates
+
+On the tree 19755ee8 (every code change of the task), `build/gates.sh t7 dist/rs-m6-t7` (the lead's script, logs moved to
+`build/gates/t7-*.log` in the worktree), at load 40-175 from the other lanes. Every key check runs with `Match.rulings` off.
+
+- tests: **545 passed, 0 failed, 3 ignored** (542 + `fifth_pad_after_unplug`, `probe_update_without_brain_halts`,
+  `debug_handlers_halt_with_ecl_texts`);
+- clippy: **0 native, 0 wasm32, 0** with `duel-look/frame-timing,duel-tools/frame-timing,duel-app/pass-probe`;
+- replay-gate: **83 OK** plain, `--snap`, `--wasm`; **99 OK** `--live`, `--live --snap`, `--wasm --live`;
+- cvc: **88 / 193 / 224 lines** equal to the key;
+- draw: **135 `--exact`**, plus battle-2001 (fxa 1.94e-7), battle-2025 (1.64e-7), cine-ic-kessa-getsuga (2.05e-7) and t5-hitboxes
+  (fxb 1.81e-7) within the tolerance, the same maxima as M5's close (t7-drawtol.log); **0 allocations** in all 139;
+- the release page `dist/rs-m6-t7` built; page-smoke **17 of 18**: row 16 (five pads) PASS; row 1, the 8 s wall clock, FAILED at
+  load ~50 (no `startup:` inside 8 s), the load row the lead expects to fail above about 27: its rerun alone is in §7.2;
+- page-log-check: **rows 1-18 PASS**;
+- script-sweep: run after page-log-check at load ~155; its result is in §7.2;
+- stills `--twice`: not run (not in the gate script; `SlowDraw.now`'s draw is covered by the draw scenes, and index.html's change is
+  its pads copy only).
+
+
+### 7.2 The page rows the load stopped (not passed)
+
+- **page-smoke row 1** (the 8 s wall clock), rerun alone (`ROWS=1 tools/port/page-smoke.sh dist/rs-m6-t7`, 22:15, load ~237;
+  `build/gates/t7-smoke1.log`): **FAIL** again (no `startup:` inside the 8 s), as the lead's note expects above about 27. Not passed:
+  for Task 9's quiet entry run.
+- **script-sweep** (`--jobs 8`) started at 21:22 at load ~155 and rose to ~240; at 22:15 about 22 of 115 scripts had run (two every
+  9 minutes, some 6 hours left), so the gates job was stopped there. **Unfinished, not passed**: for Task 9's quiet entry run. No
+  stable script's result was read from the partial run.
+
 ## 8. The docs and skills point at `rs/` (Task 8)
 
 Markdown only; no code, no gate run but the two checks below (the lead's ruling: the machine at load 170-200, Task 9 reruns every gate).

@@ -10,8 +10,6 @@ use crate::flow::start_match;
 use crate::screens::Msg;
 use crate::state::{Match, Mode, Winner};
 use std::fmt::Write as _;
-use std::cell::RefCell;
-use std::rc::Rc;
 
 /// One part of a PACE key: a name (a keyword's or a string's, as `~a` prints it) or an integer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,30 +81,21 @@ pub struct Pacing {
     pub lines: Vec<String>,
 }
 
-/// The gate's counters behind a shared pointer (a clone, a snapshot, a restore copies the pointer; nothing allocates after
-/// `Match::new` while a side holds at most `PACE_KEYS` keys). An `Rc<RefCell>`, not `practice::Shared`'s `Arc<Mutex>`: CUP-ACC-STEP,
-/// PACE and the frame's clear write it 2-4 times a step of a cvc match, and natively each lock is two atomic instructions (M6_NOTES
-/// §6). No match crosses a thread (the page holds its `Game` as a `NonSend`).
-#[derive(Clone, Debug)]
-pub struct PacingCell(Rc<RefCell<Pacing>>);
+/// The gate's counters outside the snapshot (`state::Outside`: a clone, a snapshot, a restore shares them; nothing allocates after
+/// `Match::new` while a side holds at most `PACE_KEYS` keys). CUP-ACC-STEP, PACE and the frame's clear write it 2-4 times a step of a
+/// cvc match (M6_NOTES §6: why the cell is no lock).
+pub type PacingCell = crate::state::Outside<Pacing>;
+
+/// `Match::new`'s empty counters.
+pub fn pacing_cell() -> PacingCell {
+    let v = || Vec::with_capacity(PACE_KEYS);
+    crate::state::Outside::new(Pacing { keys: [v(), v()], slots: [[0; PACE_SLOTS]; 2], cups: [CUPS_RESET; 2], lines: Vec::new() })
+}
 
 impl PacingCell {
-    pub fn new() -> PacingCell {
-        let v = || Vec::with_capacity(PACE_KEYS);
-        PacingCell(Rc::new(RefCell::new(Pacing { keys: [v(), v()], slots: [[0; PACE_SLOTS]; 2], cups: [CUPS_RESET; 2], lines: Vec::new() })))
-    }
-    pub fn with<R>(&self, f: impl FnOnce(&mut Pacing) -> R) -> R {
-        f(&mut self.0.borrow_mut())
-    }
     /// The text of `Msg::GateLine(i)` (the page prints it in the message's place).
     pub fn line(&self, i: u16) -> String {
         self.with(|p| p.lines.get(i as usize).cloned().unwrap_or_default())
-    }
-}
-
-impl Default for PacingCell {
-    fn default() -> Self {
-        Self::new()
     }
 }
 
@@ -330,7 +319,7 @@ pub fn start_pair_gate(m: &mut Match, s: &mut Search, c1: i64, c2: i64) {
         // (`(nth c *roster*)` NIL past the roster: the first match's START-MATCH errors, if the gate has one; a retired slot halts in
         // GATE-UPDATE like any retired pairing)
         if m.gate_seeds >= 1 {
-            crate::debug::scenes::halt(m, "start-pair-gate: no character in that roster slot");
+            crate::debug::scenes::fatal(m, "start-pair-gate: no character in that roster slot");
         }
         return;
     };
@@ -356,7 +345,7 @@ pub fn gate_update(m: &mut Match, s: &mut Search) {
             // (a retired pairing (START-GATE's CHAR-PAIRS, a START-PAIR-GATE slot): START-CVC's FIND-KIT errors, the fatal overlay; this runs
             // between steps, and `flow::frame` ends the frame on it: M5-R4 a)
             if pair.iter().any(|c| m.data.kits.retired.iter().any(|r| Character::from_name(r) == Some(*c))) {
-                return crate::debug::scenes::halt(m, "start-cvc: unknown kit (a retired pairing)");
+                return crate::debug::scenes::fatal(m, "start-cvc: unknown kit (a retired pairing)");
             }
             start_cvc(m, s, seed, Some(pair));
             m.gate_busy = true;

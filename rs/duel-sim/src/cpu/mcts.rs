@@ -32,13 +32,13 @@ pub fn with_rollout(r: &mut Match, styles_off: bool) {
 }
 
 /// port: SIM-ROLLOUT — up to STEPS lean steps as a search's rollout (the styles kept), stopping when the flow leaves the battle, a
-/// cinematic runs, or a Lisp error halts it (`r.halt`: the error unwinds the rollout, the caller passes it to the live match). Returns
+/// cinematic runs, or a Lisp error halts it (`r.fatal`: the error unwinds the rollout, the caller passes it to the live match). Returns
 /// the steps run. R is a scratch match (the caller's restore).
 /// DEV: the vpad readers inside it (a brainless human's device, read by PILOT-SYSTEM, writes his held keys).
 pub fn sim_rollout(r: &mut Match, s: &mut Search, dev: &mut InRollout, steps: i64) -> i64 {
     with_rollout(r, false);
     let mut i = 0;
-    while i < steps && r.flow == Flow::Battle && r.cine.is_none() && r.halt.is_none() {
+    while i < steps && r.flow == Flow::Battle && r.cine.is_none() && r.fatal.is_none() {
         crate::flow::sim_step_lean(r, s, dev);
         i += 1;
     }
@@ -304,7 +304,7 @@ pub fn mc_full_contact(m: &Match, e: Entity, a: Entity, d: Entity, dif: Difficul
 
 /// port: MC-FULL-ROLLOUT — one rollout from R's state now (lean steps, the generic CPUs' styles off): E's score, the health swing to
 /// the first contact (or STEPS) plus the table's value of it. STOP false: no stop at a contact (the strategy layer's rollouts). An
-/// Lisp error (`r.halt`) unwinds it. DEV: the vpad readers inside it (a human's device writes his held keys).
+/// Lisp error (`r.fatal`) unwinds it. DEV: the vpad readers inside it (a human's device writes his held keys).
 #[allow(clippy::too_many_arguments)]
 pub fn mc_full_rollout(r: &mut Match, s: &mut Search, dev: &mut InRollout, e: Entity, o: Entity, steps: i64, dif: Difficulty, stop: bool) -> f32 {
     with_rollout(r, true);
@@ -319,7 +319,7 @@ pub fn mc_full_rollout(r: &mut Match, s: &mut Search, dev: &mut InRollout, e: En
             break;
         }
         crate::flow::sim_step_lean(r, s, dev);
-        if r.halt.is_some() {
+        if r.fatal.is_some() {
             break; // (a Lisp error in the rollout: no handler between it and RUN-FRAME, `rollout_end`)
         }
         let (se, so) = (fighter(r, e).state, fighter(r, o).state);
@@ -378,7 +378,7 @@ pub fn rollout_start(s: &mut Search, snap: &Match, rng: u32, e: Entity, dif: Dif
 /// catch it on the way (WITH-ROLLOUT, MC-FULL-ROLL and STRAT-ROLL bind no handler), so it halts the live match LIVE.
 pub fn rollout_end(s: &mut Search, sc: super::Slot, live: &mut Option<&'static str>) {
     if live.is_none() {
-        *live = sc.0.halt;
+        *live = sc.0.fatal;
     }
     s.scratch = Some(sc);
 }
@@ -432,8 +432,8 @@ pub fn mc_full_step(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput) {
     if m.mc_plan[k] != 1 {
         s.pop_mc_job(); // (its plan is gone: he was hit, or it came due)
     } else {
-        mc_full_roll(s, dev, &mut m.halt);
-        if m.halt.is_some() {
+        mc_full_roll(s, dev, &mut m.fatal);
+        if m.fatal.is_some() {
             return; // (the rollout's Lisp error unwinds MC-FULL-STEP too)
         }
         s.mc_stats[1] += 1;

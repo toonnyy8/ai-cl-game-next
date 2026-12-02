@@ -65,7 +65,7 @@ pub struct Game {
     cmd_cut: f64,
     /// A match to start at the next frame (the page's start parameters).
     pub start: Option<Start>,
-    /// The Lisp error that halted the game (`Match.halt`, M5-R4 a): the page's fatal overlay names it (`fatal_text`) and no frame
+    /// The Lisp error that halted the game (`Match.fatal`, M5-R4 a): the page's fatal overlay names it (`fatal_text`) and no frame
     /// runs after it, as RUN-FRAME's HANDLER-CASE and SHOW-FATAL.
     pub stopped: Option<&'static str>,
     /// Keep the combat log as the commands set it (CLOG's lines in `m.log`, as the frozen page prints them), and HASH-LOG's lines: the
@@ -222,7 +222,7 @@ impl Game {
         let ran = flow::frame(&mut self.m, &mut self.s, &mut self.kb, &mut self.sc, rdt);
         if !ran {
             // port: engine/lisp/app.lisp %FRAME's HANDLER-CASE: SHOW-FATAL, the main loop stops (no END-FRAME, no draw)
-            self.stopped = self.m.halt;
+            self.stopped = self.m.fatal;
             if !self.log {
                 self.m.log_on = false;
             }

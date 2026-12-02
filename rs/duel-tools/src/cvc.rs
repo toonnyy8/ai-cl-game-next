@@ -63,7 +63,7 @@ impl PilotInput for Lines {
 }
 
 /// One pair's match (`ii` / `ik` / `kk` at SEED; Hisagi's five and Yamamoto's seven at their own seeds): its lines, or the Lisp error
-/// that halted it (`Match.halt`).
+/// that halted it (`Match.fatal`).
 pub fn run_pair(data: &'static duel_data::Data, pair: &'static str, seed: i64, rulings: Rulings) -> Result<Vec<String>, String> {
     let cmd = match pair {
         "ii" => 3000 + seed,
@@ -92,7 +92,7 @@ pub fn run_pair(data: &'static duel_data::Data, pair: &'static str, seed: i64, r
         let go = flow::frame_headless(&mut m, s, &mut l, &mut duel_sim::look::NoLook);
         m.log.clear();
         if !go {
-            return Err(format!("{pair}: game-frame: {}", m.halt.unwrap_or("?")));
+            return Err(format!("{pair}: game-frame: {}", m.fatal.unwrap_or("?")));
         }
         if m.gate.is_empty() && !m.gate_busy && m.gate_results.is_empty() && !flow::battle_p(&m) {
             return Ok(l.out);

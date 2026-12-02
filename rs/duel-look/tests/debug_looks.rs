@@ -1,6 +1,6 @@
 //! M5 Task 5: the look-side debug commands (`LookEvent::DebugLook`, the kits' `KitProbe` look halves) through the frame and the draw,
 //! each checked against its Lisp handler's effect: the switches and knobs they set, what the overlays add to the streams, the probes'
-//! lines; no panic, no Lisp error (`Match.halt`).
+//! lines; no panic, no Lisp error (`Match.fatal`).
 use duel_look::cine::Card;
 use duel_look::draw::debug::Shapes;
 use duel_look::{draw_frame, FrameOut, Scene, SceneInputs};
@@ -20,7 +20,7 @@ fn inputs(w: u32, h: u32) -> SceneInputs {
 
 /// A frame: the queued commands, the steps, the draw into OUT, the end.
 fn frame(sc: &mut Scene, m: &mut Match, s: &mut Search, out: &mut FrameOut) {
-    assert!(flow::frame(m, s, &mut NoInput, sc, 1.0 / 60.0), "{:?}", m.halt);
+    assert!(flow::frame(m, s, &mut NoInput, sc, 1.0 / 60.0), "{:?}", m.fatal);
     draw_frame(sc, m, 1.0 / 60.0, out);
     flow::frame_end(m, s);
 }
