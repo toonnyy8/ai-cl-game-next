@@ -266,6 +266,141 @@ the native gates, 80-117 during page-log-check and 93-342 during the sweep. Logs
   (f1-plc-row1.log).
 - **Clippy:** 0 / 0 / 0 (f1-clippy.log).
 
+## 4. The phone early end: the stall guard (Task 4, M6-R12; the switch's entry condition)
+
+M5's open item (M5_NOTES §10.10 item 3, DIVERGENCES §2): inside script-sweep.py's pools some Yamamoto phone scripts ended with exit 0
+but thousands of ticks short. Bevy's updates (and the page's `perf:` lines) stopped while index.html's own rAF loop moved run.mjs's
+virtual clock on to `--secs`. Each passed alone.
+
+### 4.1 The counters (Step 1)
+
+Nothing to add. The Rust page already exports both on `Module` once the wasm is up (index.html):
+- `_raf_frames()`: page.rs `RAF`, ticked once per browser frame by index.html's rAF loop (ruling R32);
+- `_frames_done()`: render/mod.rs `DONE`, one per Bevy update that rendered (`duel_frame`'s ready path sets `DREW`; `count_frames`
+  counts it when the GPU has finished it). It counts Bevy renders, not `Game::frame` calls: a halted or paused game keeps rendering
+  its last frame, so it keeps counting.
+
+Before the wasm is up index.html's placeholder `Module` returns 0 for both, so a page that never starts reads 0 against 0. The frozen
+page has no `_raf_frames`, so it is never checked.
+
+### 4.2 The guard (Step 2)
+
+`tools/run.mjs`, at the end of a `--fixed-dt` run (after the final `waitUntil(secs)` and its settle, so done = submitted): one
+`Runtime.evaluate` reads both counters. If `raf - done > STALL_GAP` (120) it prints `stall: N rAF frames, M frames done` and exits 3.
+- Exit 1 wins over 3: a run with a JS exception, a 404, a WebGPU error, a heap over budget or a TIMEOUT stays a plain failure and is
+  never rerun as a stall.
+- Not checked: a page without both exports (the frozen page), and a page that printed `engine fatal` (a loud stop, which says more).
+- One-sided: a Bevy update an input event triggers also renders, so `done` can run ahead of `raf`; only a page that rendered fewer
+  frames than its browser counted is a stall.
+- Every checked run prints `[run] frames: N rAF, M done (visibility V, focus F, viewport WxH, canvas X Y W H)`, the evidence for a
+  stall and for the threshold.
+- `RUN_FRAMES=1` (the hunt's sampler) also prints `[run] frames at T s: N rAF, M done` every 10 s of wall time while a `--fixed-dt`
+  run waits: where a gap opens and whether it closes.
+- STALL_GAP 120 (2 s of frames). A passing run's gap is the browser frames before the renderer was ready, a constant count, not a
+  time, because run.mjs's clock moves one frame per browser frame whatever the load. Measured: 7-11 in all 108 `--fixed-dt` runs of
+  the hunt's full sweep at load 58-258 (12 x 7, 27 x 8, 61 x 9, 7 x 10, 1 x 11; the three wall-clock cvc scripts are not checked) and 8
+  in the plain proof run below; M5 saw 7-11 too. A stall's gap is the rest of the run: 607 in the forced one, thousands in M5's. A
+  partial stall under 120 frames is still caught by the sweep's `ticks` rule if it leaves the page short of the key's last tick.
+
+**The forced stall.** `?stall=N`, test-only (bridge.rs `set_stall` / `stall`, one line each in main.rs): past browser frame N the
+update mode becomes Reactive with no wake-up (`wait: Duration::MAX`, no event reacts), so bevy_winit requests no more redraws and
+Bevy's updates stop, as in M5's runs; index.html's rAF loop goes on moving the clock. It prints `page: stall at browser frame R
+(?stall=N)`. Without the query `set_stall` stores 0 and `stall` returns after one atomic load: no effect on the sim, the frame loop or
+the allocations.
+- Proof (`dist/rs-m6-t4`, a fight by debug 2005 at virtual 1 s, `--fixed-dt 16.666667 --size 640x360 --secs 20`, both runs at once,
+  load 50-61; build/gates/t4-forced*.log):
+  - `RUN_QUERY='?stills&log&stall=600'`: `page: stall at browser frame 601 (?stall=600)`, then `[run] frames: 1199 rAF, 592 done`,
+    `stall: 1199 rAF frames, 592 frames done`, **exit 3**; no hash line at tick 600 (the match stopped with the updates);
+  - `RUN_QUERY='?stills&log'`: `duel hash t=600`, `[run] frames: 1199 rAF, 1191 done`, **exit 0**.
+
+**The hunt's log.** bridge.rs `page_events` prints `page: occluded B at T ms` for winit's `Occluded` (the page's visibility and the
+canvas's IntersectionObserver) and `page: lifecycle L at T ms` for Bevy's `AppLifecycle` (a Suspended app requests no redraw:
+bevy_winit state.rs 751). Both are rare events; neither is in a compared stream (`page:` lines are not `duel ` lines).
+
+### 4.3 script-sweep's STALL (Step 3)
+
+A run that ends with exit 3 is held back from the verdict; once the pool has drained, each such script runs again alone. A clean PASS
+alone (exit 0, every stream equal) reports `STALL name (tick T; in the pool: run.mjs exit 3; stall: N rAF frames, M frames done; ...;
+alone: PASS)`; anything else is FAIL with both runs' reasons. The first log stays (`<script>.log`), the rerun's goes beside it
+(`<script>.rerun.log`). The summary counts STALL apart from PASS and FAIL, and only FAIL makes the exit 1. The verdict is
+`sweep(todo, one, jobs, report)`; `--selftest` drives it with a fake runner: 3 then a clean pass is STALL, 3 then 3 is FAIL, 3 then a
+stream difference is FAIL, an exit 1 is FAIL with no rerun, a halt's STOP and a clean pass are unchanged, only stalled runs rerun, and
+the reruns come after every pool run.
+
+### 4.4 The hunt (Step 4; 4 hours at most)
+
+2026-12-02 19:10-23:10, on `dist/rs-m6-t4` (this task's release build: the guard, `?stall`, the event log). The machine was shared
+with Tasks 5 and 7's builds and gates and this task's own gates; the load average is sampled every 60 s beside each sweep
+(build/gates/hunt*-load.log).
+
+**What M5's affected runs show, re-read** (M5's last failing pool, bevy tree build/script-sweep/run.kgiku94b, the 04:00 sweep of
+§10.11): in s1 / j1 / s3-phone every line is equal up to the script's last step (`=== END`), then one `perf:` line (and s1's hash at
+tick 6000) and the run's end. So in each the page's updates stopped within about 2-4 s of page time after the last scripted step,
+not at a random point of the idle tail: a chain broken mid-script would have lost the later `debug cmd` lines, and none was lost.
+s4-phone passed in that pool. The last steps are debug evals (87448 / 87449, the looks' 0-byte "consing" probes, which draw every
+Yamamoto look ten times in one frame; j1's 87500 heat and 2109 the camera), the same as in the desktop twins, which never failed. None
+of these scripts has a touch step: their phone mode is the emulation alone (`--mobile --size 390x844 --dpr 1`, touch emulation on).
+
+**Run 1: the full sweep at `--jobs 8`, with the guard and RUN_FRAMES** (19:09-21:49, load 58-258, most of it 150-240; build/gates/
+hunt1-sweep.log, the runs in build/script-sweep/run.pgw65eiz): **111 PASS, 0 FAIL, 0 STALL, 4 SKIP of 115.** All four of M5's
+affected scripts passed whole (s1-phone tick 17400, `[run] frames: 17999 rAF, 17990 done`; j1-phone 8400, 8999 / 8990; s3-phone 8400,
+8999 / 8990; s4-phone 7200, 7799 / 7791), and so did every other phone script.
+- The gap mid-run: 7,544 RUN_FRAMES samples over the 108 fixed-dt runs, gap 4-12 everywhere (12 at most after the first 5 s): it never
+  opened, so no update chain broke and healed unseen.
+- winit's `Occluded`: **no `page: occluded` line in any run**, phone or desktop; the IntersectionObserver and `visibilitychange` sent
+  nothing (the guard's own line reads `visibility visible, focus true, viewport 390x844, canvas 0 0 390 844` on every phone run).
+- Bevy's lifecycle: one `page: lifecycle Running` per run (at 50-83 ms, the start); never `WillSuspend` / `Suspended`, which would stop
+  bevy_winit's redraw requests (state.rs 751).
+
+**Run 2: the 26 stable Yamamoto phone scripts alone, `--only ... --jobs 8`** (21:50-22:50, load 33-245; build/gates/hunt2-sweep.log,
+build/script-sweep/run.8l45xevi): eight phone pages at once all the way through, the pool with the most of M5's affected kind. **26
+PASS, 0 FAIL, 0 STALL.** s1 / j1 / s3 / s4-phone at 17400 / 8400 / 8400 / 7200; end gaps 7-10; 2,705 mid-run samples, gap at most 11;
+again no `page: occluded`, one `page: lifecycle Running` per run.
+
+**The rAF delivery, read in the code** (no run reproduced it, so this is the reading only):
+- bevy_winit 0.20.1 on wasm under `UpdateMode::Continuous` sets `ControlFlow::Wait` and asks for a redraw at every iteration
+  (state.rs 690-757); its only clock is winit's own `requestAnimationFrame` (winit 0.30.13 web `AnimationFrameHandler`, re-requested by
+  each update's `request_redraw`). If one such request is lost, nothing but an input event starts the loop again, and these tails
+  have none. index.html's own rAF loop (the pads, `raf_tick`) is separate, so run.mjs's clock goes on: exactly M5's signature.
+- Where a request could be lost: winit's `send_events` drops into its queue without running when the runner is borrowed or polling
+  (runner.rs 489-517: the redraw id stays in `redraw_pending` until some later run), and run.mjs's `--fixed-dt` wrapper re-queues a held
+  callback under the same handle and forwards `cancelAnimationFrame` (M3A_NOTES §11's fix). Neither path was seen to fail; neither can
+  be told apart from the other without a reproduction.
+
+**Verdict: the cause is not found and nothing in Rust is changed for it.** The early end did not reproduce in 137 pooled runs
+on this tree (two at `--jobs 8`, load 33-258), nor in Task 3's sweep (111 PASS at load 93-342); it showed in M5's pools at 1-4 of 4
+per sweep. Whether something since M5 made it rarer (Tasks 6 and 11 changed the sim since M5's close, Task 2 moved the page files unchanged, and this task adds its own two systems) or it is
+only rare is open. What changed is that it can no longer pass silently or fail without a name: the guard ends such a run with exit 3
+and its numbers, the sweep reruns it alone and reports STALL apart from FAIL, and `page: occluded` / `page: lifecycle` lines and
+RUN_FRAMES samples are there for the next one. DIVERGENCES §2's row stays open with these numbers; the user's phone check of a long
+idle fight remains the real device's answer.
+
+
+### 4.5 The entry condition and the gates (Step 5)
+
+**Entry condition for Task 9: met on this tree.** The full sweep at `--jobs 8` (hunt run 1, which is also this task's gate sweep, on
+the release dist of the committed code): **111 stable scripts PASS, 0 FAIL, 0 STALL** (4 SKIP, the unstable four with no key), load
+58-258. With the 26 phone scripts' pool, 137 pooled runs and no STALL. This says the early end was not seen, not that it is gone
+(§4.4); Task 9's quiet entry run quotes its own STALL count.
+
+Gates (`dist/rs-m6-t4`, `tools/port/build-web.sh duel-app dist/rs-m6-t4 release`; logs in build/gates/, git-ignored):
+
+| gate | result |
+|---|---|
+| `ORACLE=… cargo test --workspace --release --no-fail-fast` | 546 passed, 0 failed, 3 ignored (t4-test.log; the tree's count before this task, no test added) |
+| clippy `-D warnings`: native, wasm32, the features | 0 / 0 / 0 (t4-clippy.log) |
+| replay-gate plain / `--snap` / `--wasm` | 83 / 83 / 83 OK |
+| `--live` / `--live --snap` / `--wasm --live` | 99 / 99 / 99 OK (t4-replay.log) |
+| cvc | 88 / 193 / 224 lines equal (t4-cvc.log) |
+| draw, 139 scenes | 135 `--exact` + battle-2001, battle-2025, cine-ic-kessa-getsuga, t5-hitboxes within the tolerance; 0 allocations in all 139 (t4-draw*.log) |
+| `page-log-check.sh dist/rs-m6-t4` | rows 1-18 PASS (t4-plc.log; load 60-258, beside the hunt sweeps) |
+| `page-smoke.sh dist/rs-m6-t4` | 18/18, row 1 included (t4-smoke.log; load 60-133); its 11 checked `--fixed-dt` runs end with gaps 6-10, no stall |
+| `script-sweep.py dist/rs-m6-t4 --jobs 8` | **111 PASS, 0 FAIL, 0 STALL, 4 SKIP of 115** (hunt1-sweep.log, load 58-258; run with `RUN_FRAMES=1`, the read-only sampler) |
+| `script-sweep.py --selftest`, `--selftest-flags` | OK (the stall rule's cases); 115 rows, 0 differences |
+| forced stall `?stall=600` / plain | exit 3 / exit 0 (t4-forced*.log) |
+| `stills.py --twice --rust dist/rs-m6-t4` | 137 stills byte-identical twice, min SSIM 0.9976 against the frozen page (t4-stills.log; load 7-100) |
+
+
 ## 6. Performance (Task 6, M6-R13: a 6-hour box, 2026-12-02 11:15-17:15)
 
 The box covered the two costs M5 left unexplained:

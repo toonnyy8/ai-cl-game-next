@@ -23,8 +23,12 @@ earlier match's lines (the tick falls back at a new match) kept whole. The froze
 (debug.lisp DEBUG-DISPATCH sets *COMBAT-LOG*), the Rust page (`?log`) from its start: the Rust page's tick lines before its first
 debug command line are dropped (all of them for a script that sends none). The Rust page runs with `?stills&log&lisp` (run.mjs's title
 frames, the logs, the user's rulings off) under the startup heap gate 116.6 MB, as page-log-check's rows.
-Prints `PASS name`, `FAIL name (stream: first differing line ...)` or `SKIP name (no key: ...)` per script, then a summary. Exit 0 =
-no FAIL. Every run is bounded (timeout); logs stay in build/script-sweep/run.* (printed).
+Prints `PASS name`, `FAIL name (stream: first differing line ...)`, `STALL name (...)` or `SKIP name (no key: ...)` per script, then a
+summary. Exit 0 = no FAIL (a STALL is counted apart and quoted, never a pass in disguise: M6-R12).
+STALL (ruling M6-R12, docs/bevy/M6_NOTES.md §4): a run that run.mjs's stall guard ends (exit 3, `stall: N rAF frames, M frames done`:
+the page's updates stopped while its rAF loop moved the clock, M5's phone early end) is run once more, alone, after the pool; a clean
+PASS alone makes it STALL, anything else FAIL. The first run's log is kept (<script>.log), the rerun's beside it (<script>.rerun.log).
+Every run is bounded (timeout); logs stay in build/script-sweep/run.* (printed).
 
 The flags (M6-R6): since M6 a run reads only tools/port/script-flags.json, {"<script>.json": {secs, fixed_dt (null: the wall clock),
 size, mobile, dpr (null: run.mjs's default)}}, written once from SCRIPT_FLAGS's scan of the docs' and generators' comments (so a docs
@@ -42,6 +46,7 @@ MSG = re.compile(r'^duel |^debug cmd ')
 DEBUG = re.compile(r'^debug cmd ')
 FIRST_CMD = re.compile(r'^debug (cmd )?\d+$')   # (a page's first debug command: `debug cmd N`; `debug N` from a pre-M5-fix Rust page)
 WALL = re.compile(r'^duel mcfull ')   # (LOG-MSG lines that carry wall-clock milliseconds: MC-FULL's cost line; never compared)
+STALL_RC = 3   # (run.mjs's stall guard's exit code, M6-R12)
 STOPPED, STOP = re.compile(r'^engine fatal: game-frame: ', re.M), -100   # (run's code for a Rust page a Lisp error halted: its fatal line)
 PHONE = {'duel-mobile', 'duel-mobile-insets', 'duel-touch', 'duel-touch-left'}   # (the touch scripts: --mobile --size 390x844 too)
 DOC_SOURCES = ('tests/scripts/*.py', 'tests/*.py', 'tools/*.py', 'docs/**/*.md')
@@ -321,7 +326,41 @@ def selftest():
     assert r['combat'], r                                                  # (the final tick's lines are compared)
     r, _ = compare(key, stalled, fixed=False)
     assert not any(r.values()), r                                          # (the wall clock: cut below the last tick both reached)
+    # the stall rule (M6-R12): exit 3 in the pool, then the verdict of the rerun alone
+    runs = {('a', False): (['ticks: short'], 3), ('a', True): ([], 0),          # stalled, clean alone: STALL
+            ('b', False): (['ticks: short'], 3), ('b', True): (['ticks: short'], 3),  # stalled twice: FAIL
+            ('c', False): ([], 3), ('c', True): (['combat: line 9'], 0),       # stalled, a diff alone: FAIL
+            ('d', False): (['run.mjs exit 1'], 1),                               # exit 1: FAIL, no rerun
+            ('e', False): ([], STOP), ('f', False): ([], 0)}                     # a halt's STOP (no why): as before; a clean PASS
+    seen, got = [], {}
+    def fake(n, rerun=False):
+        seen.append((n, rerun))
+        why, rc = runs[(n, rerun)]
+        return n, list(why), 600, rc
+    sweep(list('abcdef'), fake, 3, lambda st, n, why, c: got.__setitem__(n, st))
+    assert got == {'a': 'STALL', 'b': 'FAIL', 'c': 'FAIL', 'd': 'FAIL', 'e': 'PASS', 'f': 'PASS'}, got
+    assert sorted(r for r in seen if r[1]) == [('a', True), ('b', True), ('c', True)], seen   # (only the stalled runs rerun)
+    assert seen.index(('a', True)) > max(seen.index((n, False)) for n in 'abcdef'), seen       # (alone: after the pool drained)
     print('script-sweep selftest: OK')
+
+
+def sweep(todo, one, jobs, report):
+    """ONE(name, rerun=False) -> (name, why, tick, run.mjs's code) over TODO in a pool of JOBS; REPORT(status, name, why, tick) for each,
+    PASS / FAIL as the pool yields them; a run the stall guard ended (STALL_RC) is run again alone once the pool is done: STALL if that
+    is a clean PASS (exit 0, no difference), else FAIL with both runs' reasons (M6-R12)."""
+    stalled = []
+    with cf.ThreadPoolExecutor(jobs) as ex:
+        for n, why, c, rc in ex.map(one, todo):
+            if rc == STALL_RC:
+                stalled.append((n, why))
+            else:
+                report('FAIL' if why else 'PASS', n, why, c)
+    for n, why in stalled:
+        _, why2, c, rc = one(n, rerun=True)
+        if rc == 0 and not why2:
+            report('STALL', n, [f'in the pool: {"; ".join(why)}', 'alone: PASS'], c)
+        else:
+            report('FAIL', n, [f'stalled in the pool ({"; ".join(why)})', f'alone: {"; ".join(why2) or f"run.mjs exit {rc}"}'], c)
 
 
 def main():
@@ -358,10 +397,10 @@ def main():
     tab = table()
     todo.sort(key=lambda n: -float(tab[n]['secs']) if n in tab else 0)   # (the longest first; a script without a row fails at once)
 
-    def one(n):
+    def one(n, rerun=False):
         if n not in tab:
-            return n, [f'no flags row: add "{n}.json" to tools/port/script-flags.json (M6-R6)'], None
-        log = os.path.join(logs or tmp, n + '.log')
+            return n, [f'no flags row: add "{n}.json" to tools/port/script-flags.json (M6-R6)'], None, 0
+        log = os.path.join(logs or tmp, n + ('.rerun' if rerun else '') + '.log')
         rc = 0 if logs else run(dist, n, log, rust=True)
         got = open(log, errors='replace').read()
         key = open(os.path.join(PAGES, n + '.log')).read()
@@ -372,26 +411,29 @@ def main():
             why.insert(0, f'the page stopped: {stop[0]}')
         if rc and rc != STOP:
             why.insert(0, f'run.mjs exit {rc}')
-        return n, why, c
+        if rc == STALL_RC:
+            why.insert(1, (re.search(r'^stall: .*$', got, re.M) or ['stall: (no line)'])[0])
+        return n, why, c, rc
 
-    fails, by = 0, {}
-    with cf.ThreadPoolExecutor(jobs) as ex:
-        for n, why, c in ex.map(one, todo):
+    count, by = {'PASS': 0, 'FAIL': 0, 'STALL': 0}, {}
+
+    def report(st, n, why, c):
+        count[st] += 1
+        if st == 'FAIL':
             for w in why:
-                k = w.split(':')[0] if w.split(':')[0] in ('ticks', 'combat', 'hash', 'msg', 'debug', 'no flags row') else 'stopped' if w.startswith('the page') else 'exit'
+                k = w.split(':')[0] if w.split(':')[0] in ('ticks', 'combat', 'hash', 'msg', 'debug', 'no flags row') else 'stopped' if w.startswith('the page') else 'stall' if w.startswith('stalled') else 'exit'
                 by[k] = by.get(k, 0) + 1
-            if why and all(w.startswith('debug:') for w in why):
+            if all(w.startswith('debug:') for w in why):
                 by['debug only'] = by.get('debug only', 0) + 1
-            if why:
-                fails += 1
-                print(f'FAIL {n} (tick {c}; ' + '; '.join(why) + ')', flush=True)
-            else:
-                print(f'PASS {n} (tick {c})', flush=True)
+        print(f'{st} {n} (tick {c}' + ''.join('; ' + w for w in why) + ')', flush=True)
+
+    sweep(todo, one, jobs, report)
     for n in names:
         if not entries[n].get('stable'):
             print(f'SKIP {n} (no key: {entries[n].get("reason")})', flush=True)
     skipped = len(names) - len(todo)
-    print(f'script-sweep: {len(todo) - fails} PASS, {fails} FAIL, {skipped} SKIP of {len(names)}; FAILs by cause (a script may count '
+    fails = count['FAIL']
+    print(f'script-sweep: {count["PASS"]} PASS, {fails} FAIL, {count["STALL"]} STALL, {skipped} SKIP of {len(names)}; FAILs by cause (a script may count '
           f'under several): {json.dumps(by, sort_keys=True)} ({tmp})', flush=True)
     sys.exit(1 if fails else 0)
 

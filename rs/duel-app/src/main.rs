@@ -16,6 +16,7 @@ fn main() {
     let data: &'static Data = Box::leak(Box::new(Data::embedded()));
     let font = render::ui::atlas_bytes(&render::ui::font_5x7(data));
     let params = Params::parse(&query(), data);
+    duel_app::bridge::set_stall(&query()); // (test-only `?stall=N`, run.mjs's stall guard's proof: M6-R12)
     for b in &params.bad {
         say(&format!("duel: unknown page parameter {b} (the default kept)"));
     }
@@ -50,6 +51,7 @@ fn main() {
             c.spawn(camera_bundle());
         })
         .add_systems(Update, drive)
+        .add_systems(Update, (duel_app::bridge::stall, duel_app::bridge::page_events)) // (M6-R12: the forced stall, the hunt's log)
         .run();
 }
 
