@@ -612,7 +612,9 @@ fn practice_step_allocates_nothing() {
     duel_sim::practice::aw_apply(&mut m);
     let c = pass(&mut m, &mut s);
     eprintln!("  waiting DRIVE level (allocations, steps waiting, rollouts, rollouts while waiting): warm-up {w:?}, counted {c:?}");
-    assert!(c.1 > 0 && c.3 > 0, "the level waited while the CPUs searched");
+    // (c.3 is 1 on the frozen rules: the one rollout that sets the latch ends the wait, M5-R3's leak, so this bar has no margin: a
+    // change that ends the wait a rollout earlier fails it without a 0 B regression; lengthen the pass then)
+    assert!(c.1 > 0 && c.3 > 0, "the level waited while the CPUs searched (rollouts while waiting: {}, the bar 1, no margin)", c.3);
     assert_eq!(c.0, 0);
 }
 

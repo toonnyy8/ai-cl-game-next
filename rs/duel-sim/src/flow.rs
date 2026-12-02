@@ -158,7 +158,9 @@ pub fn frame(m: &mut Match, s: &mut Search, input: &mut dyn FrameInput, look: &m
     crate::gate::gate_update(m, s);
     if m.fatal.is_some() {
         // (GATE-UPDATE's error, before ADVANCE-SIM: no step runs; main.lisp GAME-FRAME. As the other halts, the immediate calls already
-        // queued apply: what the Lisp did at once before the error)
+        // queued apply: what the Lisp did at once before the error. On the page's sink `look.frame` may also run the drawer's frame pass
+        // (SLOW-DRAW, the fx clock), which the Lisp's aborted GAME-FRAME never reached: harmless, the fatal overlay covers that frame
+        // and no frame follows)
         look.frame(m);
         return false;
     }
