@@ -10,7 +10,8 @@ use crate::flow::start_match;
 use crate::screens::Msg;
 use crate::state::{Match, Mode, Winner};
 use std::fmt::Write as _;
-use std::sync::{Arc, Mutex};
+use std::cell::RefCell;
+use std::rc::Rc;
 
 /// One part of a PACE key: a name (a keyword's or a string's, as `~a` prints it) or an integer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,6 +35,16 @@ impl PaceKey {
     pub const fn of3(a: Part, b: Part, c: Part) -> PaceKey {
         PaceKey([Some(a), Some(b), Some(c)])
     }
+    /// FNV-1a over the parts: PACE tests it before the parts (an Ichigo side holds a few dozen keys, his move names among them, and
+    /// his PACE runs every step: comparing every key's names was a cvc match's cost, M6_NOTES §6).
+    fn fp(&self) -> u64 {
+        let eat = |h: u64, b: u8| (h ^ b as u64).wrapping_mul(0x100_0000_01b3);
+        self.0.iter().fold(0xcbf2_9ce4_8422_2325, |h, p| match p {
+            None => eat(h, 0),
+            Some(Part::S(s)) => s.bytes().fold(eat(h, 1), eat),
+            Some(Part::I(n)) => n.to_le_bytes().into_iter().fold(eat(h, 2), eat),
+        })
+    }
 }
 
 impl std::fmt::Display for PaceKey {
@@ -56,28 +67,36 @@ const CUPS_RESET: [i64; 15] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1];
 
 /// The distinct PACE keys a side holds in a match, reserved once (the plists' "few dozen"; a gate's step allocates nothing below it).
 pub const PACE_KEYS: usize = 256;
+/// `Pacing.slots`' size per side.
+pub const PACE_SLOTS: usize = 64;
 
 /// `*pacing*` (per side: key -> count, oldest first; the Lisp's plist puts a new key on its front, so the rows print it reversed),
 /// `*cup-acc*` (per side: CUP-ACC-STEP's 15 counters) and the rows a GATE-UPDATE formatted this frame (`Msg::GateLine` indexes them).
 #[derive(Debug)]
 pub struct Pacing {
-    pub keys: [Vec<(PaceKey, i64)>; 2],
+    /// (the key's `fp`, the key, its count)
+    pub keys: [Vec<(u64, PaceKey, i64)>; 2],
+    /// Per side, `fp % PACE_SLOTS` -> the index + 1 of the key PACE last found there (0: none): the step's own keys (Ichigo's
+    /// KESSA-TICKS, Hisagi's OUT-FRAMES and band) skip the search.
+    pub slots: [[u16; PACE_SLOTS]; 2],
     pub cups: [[i64; 15]; 2],
     pub lines: Vec<String>,
 }
 
-/// The gate's counters behind a shared pointer, as `practice::Shared` (a clone, a snapshot, a restore copies the pointer; nothing
-/// allocates after `Match::new` while a side holds at most `PACE_KEYS` keys).
+/// The gate's counters behind a shared pointer (a clone, a snapshot, a restore copies the pointer; nothing allocates after
+/// `Match::new` while a side holds at most `PACE_KEYS` keys). An `Rc<RefCell>`, not `practice::Shared`'s `Arc<Mutex>`: CUP-ACC-STEP,
+/// PACE and the frame's clear write it 2-4 times a step of a cvc match, and natively each lock is two atomic instructions (M6_NOTES
+/// §6). No match crosses a thread (the page holds its `Game` as a `NonSend`).
 #[derive(Clone, Debug)]
-pub struct PacingCell(Arc<Mutex<Pacing>>);
+pub struct PacingCell(Rc<RefCell<Pacing>>);
 
 impl PacingCell {
     pub fn new() -> PacingCell {
         let v = || Vec::with_capacity(PACE_KEYS);
-        PacingCell(Arc::new(Mutex::new(Pacing { keys: [v(), v()], cups: [CUPS_RESET; 2], lines: Vec::new() })))
+        PacingCell(Rc::new(RefCell::new(Pacing { keys: [v(), v()], slots: [[0; PACE_SLOTS]; 2], cups: [CUPS_RESET; 2], lines: Vec::new() })))
     }
     pub fn with<R>(&self, f: impl FnOnce(&mut Pacing) -> R) -> R {
-        f(&mut self.0.lock().unwrap_or_else(|e| e.into_inner()))
+        f(&mut self.0.borrow_mut())
     }
     /// The text of `Msg::GateLine(i)` (the page prints it in the message's place).
     pub fn line(&self, i: u16) -> String {
@@ -97,12 +116,17 @@ pub fn pace(m: &Match, e: Entity, key: PaceKey, n: i64) {
         return;
     }
     let side = crate::fighter::fighter(m, e).side as usize;
+    let fp = key.fp();
     m.pacing.with(|p| {
-        let v = &mut p.keys[side];
-        match v.iter_mut().find(|(k, _)| *k == key) {
-            Some(c) => c.1 += n,
-            None => v.push((key, n)),
+        let (v, slot) = (&mut p.keys[side], &mut p.slots[side][(fp % PACE_SLOTS as u64) as usize]);
+        let is = |c: &(u64, PaceKey, i64)| c.0 == fp && c.1 == key;
+        // (the key's slot first, then the search: either way the same entry, so the rows never see the slots)
+        let at = (*slot as usize).checked_sub(1).filter(|&i| v.get(i).is_some_and(is)).or_else(|| v.iter().position(is));
+        match at {
+            Some(i) => v[i].2 += n,
+            None => v.push((fp, key, n)),
         }
+        *slot = at.unwrap_or(v.len() - 1) as u16 + 1;
     });
 }
 
@@ -110,6 +134,7 @@ pub fn pace(m: &Match, e: Entity, key: PaceKey, n: i64) {
 fn pacing_reset(m: &Match) {
     m.pacing.with(|p| {
         p.keys.iter_mut().for_each(Vec::clear);
+        p.slots = [[0; PACE_SLOTS]; 2];
         p.cups = [CUPS_RESET; 2];
     });
 }
@@ -232,7 +257,7 @@ fn match_rows(m: &Match, out: &mut Vec<String>) {
             };
             let mut l = format!("duel {head} {} seed {seed} {flag} ", crate::fighter::side_name(m, e));
             m.pacing.with(|p| {
-                for (i, (k, n)) in p.keys[f.side as usize].iter().rev().enumerate() {
+                for (i, (_, k, n)) in p.keys[f.side as usize].iter().rev().enumerate() {
                     let _ = write!(l, "{}{k} {n}", if i > 0 { " " } else { "" });
                 }
             });
