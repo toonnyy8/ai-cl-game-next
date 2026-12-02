@@ -13,7 +13,7 @@ lengths; measure what a rule actually fires, and read every gate shift for a CPU
 version of this skill: `git show e55304e:skills/duel-character-cpu/SKILL.md`.
 
 ## How the core CPU decides (`cpu/core_ai.rs`)
-Knobs are `rs/duel-data/data/tuning.json` keys (`*cai-think*`), typed as `Knobs` fields (`cai_think`, `rs/duel-sim/src/knobs.rs`).
+Knobs are `rs/duel-data/data/tuning.json` keys (written upper case, `*CAI-THINK*`; the table below uses lower case), typed as `Knobs` fields (`cai_think`, `rs/duel-sim/src/knobs.rs`).
 
 | Where | What | Knob |
 |---|---|---|
@@ -21,8 +21,8 @@ Knobs are `rs/duel-data/data/tuning.json` keys (`*cai-think*`), typed as `Knobs`
 | `cai_own_rolls` | three rolls per own move start (turn, continue, Kikon), kept until the next start | — |
 | `cai_neutral` | walk to `*cai-range*`; NA or NS (`*cai-ns-near*` / `-far*`); a ranged NS from the kit's `core` `ns-range` with a gap | `*cai-ranged-p*`, `*cai-ranged-gap*` |
 | `cai_move_step` | after an NA hit: AS or the next link; in an NS gap: the SA (turn) or the next segment; in an AS: the next segment unless holding | `*cai-turn-p*`, `*cai-cont-p*` |
-| `cai_sp` | SP as a tap (1 frame) or a hold (40 frames) for the Kikon; red victims raise the chance | `*fz-kikon*` (fuzzy rules; `*cai-kikon-p*` before them) |
-| `:stun` | cancel a coming Kikon follow-up by an attack | `*fz-cancel*` (fuzzy rules; `*cai-cancel-p*` before them) |
+| `cai_sp` | SP as a tap (1 frame) or a hold (40 frames) for the Kikon; red victims raise the chance | `Knobs.fz_kikon` (fuzzy rules, not a JSON number; `*cai-kikon-p*` before them) |
+| `:stun` | cancel a coming Kikon follow-up by an attack | `Knobs.fz_cancel` (fuzzy rules, not a JSON number; `*cai-cancel-p*` before them) |
 | `cai_next_ok_p` | before any SP press for the next NS segment (generic or a style's): the sim's own refusal test `kit::kit_sp_start_p` over the CPU's live gauge; refused at 0: no press, a `cpu holds` log line (DUEL_SP S7). A new press site asks it too | — |
 
 Every chance is a plist by difficulty, EASY ≤ NORMAL ≤ HARD, rolled once per event (never per step).
