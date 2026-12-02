@@ -7,7 +7,7 @@
 //! Ruling M5-R3: the options live outside the snapshot, as the Lisp's global does. A rollout plays on `Search.scratch`, another
 //! `Match`, so the record is shared (`Shared`: one value behind an `Arc`, which every clone and restore copies as a pointer): the live
 //! match, every snapshot slot and the scratch read and write the same options, and a rollout's write to `aw_done` stays in the live
-//! match (a Lisp bug kept: DIVERGENCES §1).
+//! match (a Lisp bug kept: DIVERGENCES §1; the page plays the user's fix, `Rulings::practice_aw_live`, in `step`).
 use crate::cl::Num;
 use crate::components::{Character, Cls, Gauges, HazardKind, Phase, State, Sym};
 use crate::control::{dummy_cancel_press, dummy_counter_now_p, dummy_guard_left, practice_reishi, wave_arrival, Press, Start};
@@ -405,6 +405,10 @@ fn dummy_press(m: &mut Match, o: &PracticeOpts) {
     let cancel = if o.dummy == Dummy::GuardAll {
         match dummy_cancel_input(m) {
             Ok(c) => c,
+            // The user's ruling (2026-12-02 「照建議」, M5_NOTES §11.6 q2; `Rulings::dummy_nil_no_cancel`, off for the answer key): the
+            // dummy just does not cancel. The same as DUMMY-STARTS dropping its NIL entry: only the AS and NA / SA branches keep one,
+            // each the list's only entry, so the list without it is empty and DUMMY-CANCEL-PRESS would answer NIL.
+            Err(()) if m.rulings.dummy_nil_no_cancel => None,
             Err(()) => {
                 m.halt.get_or_insert(NIL_START); // (a Lisp error inside the step: it unwinds from here, `flow::sim_step`)
                 return;
@@ -442,7 +446,9 @@ pub fn step(m: &mut Match) {
     let (p1, p2) = (m.p1, m.p2);
     let st2 = m.fighter.get(p2).expect("the dummy").state;
     refill_apply(m, p2, &o, st2);
-    if !o.aw_done {
+    // The user's ruling (2026-12-02 「照建議」, M5_NOTES §11.6 q1; `Rulings::practice_aw_live`, off for the answer key): the row and its
+    // latch follow the live P1 only, so a rollout neither applies it nor sets the latch the live P1 still waits on.
+    if !o.aw_done && !(m.rulings.practice_aw_live && m.in_rollout) {
         aw_apply(m);
     }
     let st1 = m.fighter.get(p1).expect("P1").state;

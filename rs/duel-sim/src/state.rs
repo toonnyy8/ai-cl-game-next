@@ -300,11 +300,21 @@ match_clone!(
 pub struct Rulings {
     /// 2026-11-30 「卍解後就清除」: Hisagi's Shikai run state (餘電 included) cleared once he awakens (`hisagi::bankai::bk_tick`).
     pub hs_clear_shikai: bool,
+    /// 2026-12-02 「照建議」 (M5_NOTES §11.6 q1): PRACTICE's P1 AWAKEN row (its DRIVE latch `aw_done`, outside the snapshot) follows the
+    /// live P1 only: a rollout neither applies the row nor sets the latch (`practice::step`).
+    pub practice_aw_live: bool,
+    /// 2026-12-02 「照建議」 (q2): DUMMY-STARTS' NIL entry no longer stops the game: the GUARD ALL dummy just does not cancel there
+    /// (`practice::dummy_press`).
+    pub dummy_nil_no_cancel: bool,
+    /// 2026-12-02 「照建議」 (q4): a played cinematic's DURING forms that move the actors (Kenpachi's KR / ZH / Z-1 / S-1 / S-2) run once
+    /// per sim step, at its start, as well as per rendered frame: a draw's writes no longer reach the match (the step rewrites them with
+    /// the same values before any reader), so the match is the same at any frame rate (`flow::sim_core`, `cine::cine_during`).
+    pub cine_during_per_step: bool,
 }
 
 impl Rulings {
     /// Every ruling on: the page's play.
-    pub const ALL: Rulings = Rulings { hs_clear_shikai: true };
+    pub const ALL: Rulings = Rulings { hs_clear_shikai: true, practice_aw_live: true, dummy_nil_no_cancel: true, cine_during_per_step: true };
 }
 
 impl Match {

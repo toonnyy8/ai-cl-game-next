@@ -219,10 +219,18 @@ pub fn script(name: CineName, cf: i64, a: Entity, v: Entity, m: &mut Match) {
 pub fn cine_draw(m: &mut Match, look: &mut dyn CineLook) {
     let Some(c) = m.cine.as_ref() else { return };
     let (name, cf, a, v) = (c.name, c.cf, c.a, c.v);
+    cine_during(m);
+    look.forms(m, name, cf, a, v, false);
+}
+
+/// The running script's DURING forms that write sim state, at the cine frame now (a kit's `Reg.cines.draw`: Kenpachi's). CINE-DRAW
+/// runs them per rendered frame; under `Rulings::cine_during_per_step` each sim step also runs them first (`flow::sim_core`).
+pub fn cine_during(m: &mut Match) {
+    let Some(c) = m.cine.as_ref() else { return };
+    let (name, cf, a, v) = (c.name, c.cf, c.a, c.v);
     for r in crate::kit::REGISTRY {
         (r.cines.draw)(name, cf, a, v, m); // (each kit's skips the others')
     }
-    look.forms(m, name, cf, a, v, false);
 }
 
 /// port: CINE-BEGIN (*cine-begin-hook*).
