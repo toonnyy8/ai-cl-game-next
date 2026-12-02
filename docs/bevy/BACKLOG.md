@@ -44,6 +44,7 @@ Done in Task 7 and so not listed: the masher's tables, the fifth pad, the final 
 - M3b Task 9a: `try_kit_command` is `pub`. (M3B_NOTES §11, via M5_NOTES §11.3)
 - The RNG chase: the wasm branch of `mod_f32` has no wasm-run test. (M3B_NOTES §11, via M5_NOTES §11.3)
 - The debug handlers' older descriptive halt texts (DIVERGENCES §2's row: `debug 2393 without fighters`, `debug 2833: P2 has no brain`, …) are not ECL's; M6 Task 7 probed only the sites it turned from panics into halts. (M6 Task 7, M6_NOTES §7)
+- PORTRAIT-TEST 2702 without fighters panics at `expect("P2")` (rs/duel-sim/src/debug/mod.rs:190) and 2704 reads `pos_of`'s zeros, where the Lisp errors (`(pos-of nil)`): both want M2's halt with a probed ECL text. Found while closing M2 for 2701 / 2703. (M6 Task 7, M6_NOTES §7)
 - The strategy layer's JSON interpretation (`plist_get`, `strat_ante`, `strat_value_of` and their `memcmp`) is 15-25 % of wasm32's profile samples: a table built at load would take it. (M6 Task 6, M6_NOTES §6)
 
 ## Looks and the page (duel-look, duel-app)

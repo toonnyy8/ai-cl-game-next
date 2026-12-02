@@ -313,13 +313,13 @@ with it):
 
 ## 7. The tidiness batch (Task 7, M6-R14)
 
-M6-R14's named items, each with its test or gate; every other carried minor is one line of `docs/bevy/BACKLOG.md` (118 lines, 93
+M6-R14's named items, each with its test or gate; every other carried minor is one line of `docs/bevy/BACKLOG.md` (119 lines, 94
 entries, each with its source). Baseline on this tree before any change: 542 passed, 0 failed, 3 ignored.
 
 | item | what changed | test / gate |
 |---|---|---|
 | the masher's tables into `Knobs` (M5 Task 3's carry) | `*MASHER-BUTTONS*` / `-STICKS*` typed once at load (`masher::Buttons`, `masher::Sticks`, the knob loader's `Err` naming a bad row), `-HOLD*` / `-GAP*` as `Window`s; `pick` / `next` / `step` read `Knobs` (a field borrow, no Arc clone) | pure: masher.lisp's 19 checks (tests/masher.rs), `masher_step_allocates_nothing`, the masher traces in replay |
-| the fifth pad (index 4; DIVERGENCES §2's pads row) | index.html copies `getGamepads()` indices 0-7 (`pads::W3C_NPAD`, `bridge::PADS_IN`); `Pads::pump` opens a pad only on the pump it appears in, as platform.c's pf_pad_added runs once per SDL GAMEPAD_ADDED (the lowest free slot, else never opened, even after a slot frees) | duel-sim `fifth_pad_after_unplug`: RED with the wider pump alone (`[Some(0), Some(4), Some(2), Some(3)]` against `[Some(0), None, Some(2), Some(3)]`: the rescan slotted the never-opened fifth), GREEN; page-smoke row 16 (five pads at once, index 4 no pad) |
+| the fifth pad (index 4; DIVERGENCES §2's pads row) | index.html copies `getGamepads()` indices 0-7 (`pads::W3C_NPAD`, `bridge::PADS_IN`); `Pads::pump` opens a pad only on the pump it appears in, as platform.c's pf_pad_added runs once per SDL GAMEPAD_ADDED (the lowest free slot, else never opened, even after a slot frees) | duel-sim `fifth_pad_after_unplug`: RED with the wider pump alone (`[Some(0), Some(4), Some(2), Some(3)]` against `[Some(0), None, Some(2), Some(3)]`: the rescan slotted the never-opened fifth), GREEN. page-smoke row 16 (five pads at once, index 4 no pad) passes unchanged (it passed on the old page too: index 4 was never copied); the page-side copy (index.html's 8 records against `bridge::PADS_IN`) was checked by reading |
 | the final review's M1 | PROBE-UPDATE without P2's brain (2320 in a VS PLAYER battle) halts inside the step with `practice::NO_BRAIN`; it was skipped | `probe_update_without_brain_halts`: RED `(None, 1)` against `(Some(NO_BRAIN), 1)`; GREEN (no step end, no FEEDBACK-SYSTEM; a detached seat plays on) |
 | the final review's M2 | the panicking debug sites halt with ECL's text at the Lisp's point: 2306 and 74004 in VS PLAYER (`NO_BRAIN`, before / after FORCE-CMD), 2508 without fighters (`debug::scenes::NO_FIGHTER`), PLACE without fighters (2440-2449, 2701, 2703: `NO_MODEL`, after CLEAR-HAZARDS / FX-CLEAR / TIME-RESET). The brain sites share `scenes::p2_brain` (over `practice::brainless`: a brainless replay's detached seat writes nothing). ichigo/debug.rs:84 (74905) was already behind the 74900-74909 `sides` guard | `debug_handlers_halt_with_ecl_texts`: RED (2306's `expect("P2's brain")` panicked), GREEN |
 | the final review's M5 | `Match.halt` -> `Match.fatal`, `debug::scenes::halt` -> `fatal` (SHOW-FATAL's name); `fighter::halt` stays (HALT!'s port), so "halt" names one thing | pure: the gates bit-identical |
@@ -355,8 +355,18 @@ On the tree 19755ee8 (every code change of the task), `build/gates.sh t7 dist/rs
   load ~50 (no `startup:` inside 8 s), the load row the lead expects to fail above about 27: its rerun alone is in §7.2;
 - page-log-check: **rows 1-18 PASS**;
 - script-sweep: run after page-log-check at load ~155; its result is in §7.2;
-- stills `--twice`: not run (no change can move a pixel: `SlowDraw.now`'s draw is covered by the draw scenes, and the pads change
-  touches no frame without a pad).
+- stills `--twice`: not run (not in the gate script; `SlowDraw.now`'s draw is covered by the draw scenes, and index.html's change is
+  its pads copy only).
+
+
+### 7.2 The page rows the load stopped (not passed)
+
+- **page-smoke row 1** (the 8 s wall clock), rerun alone (`ROWS=1 tools/port/page-smoke.sh dist/rs-m6-t7`, 22:15, load ~237;
+  `build/gates/t7-smoke1.log`): **FAIL** again (no `startup:` inside the 8 s), as the lead's note expects above about 27. Not passed:
+  for Task 9's quiet entry run.
+- **script-sweep** (`--jobs 8`) started at 21:22 at load ~155 and rose to ~240; at 22:15 about 22 of 115 scripts had run (two every
+  9 minutes, some 6 hours left), so the gates job was stopped there. **Unfinished, not passed**: for Task 9's quiet entry run. No
+  stable script's result was read from the partial run.
 
 ## 11. The user's DIVERGENCES §1 rulings (Task 11, M6-R15)
 
