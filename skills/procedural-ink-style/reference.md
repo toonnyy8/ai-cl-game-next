@@ -5,6 +5,15 @@ Main evidence: `docs/style/STYLE_STORM_DESIGN.md` (SD), `docs/style/STYLE_STORM_
 `docs/babylon/BABYLON_LOOK.md` (BL, on the branch `babylon` since 2026-10-27), `docs/duel/DUEL_MOBILE_DESIGN.md` (MD), `docs/DEVLOG.zh-TW.md` (DL), `duel/lisp/*`, `engine/lisp/*`,
 `tools/*`, `tests/style-*`. "G" = generalizable lesson, "P" = project-specific fact or number.
 
+**Lisp implementation record (since M6):** the `P:` paths and forms below (`engine/lisp/*`, `duel/lisp/*`, `defclip` / `defstrike`
+/ `defsound` / `defcine`, `tests/style-*`, the bakers) are the Lisp build's, on the branch `lisp-archive`. The Rust port draws the same
+numbers (docs/bevy/BEVY_PORT.md; draw-key scenes equal to the frozen build's): bodies and rig `rs/duel-look/src/{mesh,rig.rs,anim.rs}`;
+clips, poses, bodies, glyphs and the HUD atlas as data in `rs/duel-data/data/` (`clips.json`, `poses.json`, `bodies.json`,
+`glyphs.json`, `hud-font/`); per-kit drawing `rs/duel-look/src/draw/`; VFX `rs/duel-look/src/fx/`; cinematics `rs/duel-look/src/cine/`
+(looks) and `rs/duel-sim/src/cine.rs` + each kit's `cine.rs` (sim beats); sound `rs/duel-look/src/audio/`; the shaders
+`rs/duel-app/assets/shaders/*.wgsl`. The gates: G2 → `duel-tools cvc --check`; the looks gate → `tools/port/stills.py --base`; the
+consing probes → the counting-allocator tests; the art-vs-hit test → `rs/duel-look/tests/art.rs`.
+
 ## 1. Style pillars and how the style was decided
 ### 1.1 The look in one sentence (P)
 - SOUL DUEL v4 brief (SD §A): use the *techniques* of Naruto Ultimate Ninja Storm (toon shading, ink hulls, drawn and
@@ -243,7 +252,7 @@ Main evidence: `docs/style/STYLE_STORM_DESIGN.md` (SD), `docs/style/STYLE_STORM_
   `tests/shots/*-sheet.png`, `style-final-gallery.png`; 1137 committed PNGs). The user approved the whole restyle from
   `style-final-gallery.png`.
 
-### 3.2 Standing gates after every phase (SD §9; `tests/style-gates.py`)
+### 3.2 Standing gates after every phase (SD §9; the Lisp's `tests/style-gates.py`, on `lisp-archive`; today's in the header)
 - **G1 identity of the other game**: RAVEN frozen stills byte-identical (base built twice to get the noise floor),
   ECL-generated C diffed function by function, consing within +10 %, frame time within noise.
 - **G2 determinism**: CvC result and hash lines unchanged against `tests/style-cvc-ref.txt`. This is what lets the

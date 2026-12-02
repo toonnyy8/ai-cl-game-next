@@ -26,7 +26,8 @@ is "done" until it is measured, committed and pushed — but never deployed unle
    numbers), `docs/DEVLOG.zh-TW.md` new § (`## N. 標題（YYYY-MM-DD）`, opens `使用者：「…」`, bullets: 決定／原因／改動／
    試過但拿掉／測試結果／還沒解決), the player manual (zh-TW) if players see it, every place a changed reference number
    is quoted.
-6. **Rebuild what the user runs** (`./build.sh <game>`) — the last build before reporting is the shipping build.
+6. **Rebuild what the user runs** (`tools/port/build-web.sh duel-app dist/rs-release release`) — the last build before reporting is
+   the shipping build.
 7. **Commit + push main at the milestone** without asking; subject = the change, "(the user, YYYY-MM-DD)", key numbers,
    doc § refs; scope caveats in parentheses; the session's attribution trailers. Never commit `.claude/` or scratch;
    research is committed only once moved under `docs/research/<topic>/`.
@@ -66,7 +67,7 @@ is "done" until it is measured, committed and pushed — but never deployed unle
 ## Red flags
 - "I'll update the docs later" / only in the scratchpad → write them now.
 - "The gate is a bit off, I'll nudge another knob" → report and ask.
-- "It passed natively" → did you rebuild `dist/`?
+- "It passed natively" (`cargo test`, `duel-tools`) → did you rebuild `dist/`?
 - "The input works" from one press style → try the negative case too (a tap vs a hold, the other touch zone).
 - "They'll want it live" → deploy only on their word.
 - Building while the user is still describing (a storyboard over several messages) → append to the doc, hold the build.

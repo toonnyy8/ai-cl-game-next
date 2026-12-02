@@ -3,6 +3,13 @@
 Source repo: /media/8tsp/projects/ai-cl-game-next (SOUL DUEL, Lisp→wasm; RAVEN EDGE was removed 2026-10-27). Evidence paths are repo-relative
 unless they start with `~/.claude` (auto-memory). "G" = generalizable, "P" = project-specific.
 
+**Since M6 (2026-12):** the game is the Rust port in `rs/` (docs/bevy/BEVY_PORT.md); the Lisp files and tools named below
+(`*.lisp`, `tests/*.lisp`, `tests/style-cvc-ref.txt`, `tools/assistgate.py`, `./build.sh`) are the Lisp build's, on the branch
+`lisp-archive`, and the workflow lessons carry over unchanged. Today's equivalents: knobs in `rs/duel-data/data/tuning.json`
+(`duel-sim` `knobs.rs`); the reference logs `docs/bevy/cvc-tag*.txt` (the key) and `docs/bevy/ref/` (a change the user asks for);
+host tests `cd rs && cargo test`; the build `tools/port/build-web.sh duel-app dist/rs-release release`; the manual
+`rs/duel-app/web/manual.html`.
+
 ---------------------------------------------------------------------------------------------------------------------
 ## 1. The per-change loop
 
@@ -96,7 +103,7 @@ unless they start with `~/.claude` (auto-memory). "G" = generalizable, "P" = pro
 | DUEL_GAMEPLAY.md | build/run, debug commands, test scripts, gate policy, measured gate tables | EN |
 | Feature/character docs (DUEL_STRINGS, DUEL_RUKIA, DUEL_ICHIGO, DUEL_SENJUMARU, DUEL_KEN_BANKAI, DUEL_YAMA_REWORK, DUEL_NOZARASHI_V2, DUEL_ASSIST, DUEL_AI_V2, DUEL_MOBILE_DESIGN, BABYLON_PORT) | one per feature: request → decisions → design → self-critique → as-built deviations → measurements → later dated revisions | EN, user-facing summary/questions in zh-TW |
 | docs/research/<topic>/ (tools first write research_notes/, reports/; moved here before commit) | source research with confidence tags | EN notes, zh-TW report |
-| duel/web/manual.html | in-game player manual | zh-TW |
+| rs/duel-app/web/manual.html | in-game player manual | zh-TW |
 
 - Rule from the user (feedback-docs-sync.md, 2026-09-26: 「這些設計要求記得要同步更新到文檔中」): **every user decision goes
   into repo docs in the same pass**, including decided-but-unbuilt designs; never only in scratchpad notes.

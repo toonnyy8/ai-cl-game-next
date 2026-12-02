@@ -15,11 +15,11 @@ the CPU `duel-character-cpu`; changing a fighter `duel-character-rework`; the lo
 
 ## ⚠ Confirm before building (AskUserQuestion, 2–4 options, recommended first, record the rejected ones)
 Concept
-- **Role against Kenpachi / Ichigo / Hisagi** (the playable three): "what does he do when caught at 2 m?" Probe with a scripted scene
+- **Role against Kenpachi / Ichigo / Hisagi / Yamamoto** (the playable four): "what does he do when caught at 2 m?" Probe with a scripted scene
   (both sides' inputs, `tests/scripts/duel.py`), not a CPU match.
 - **Three pointer themes per form** (DUEL_CORE §5b): pointer n's stance, NS, AS n and Kikon cinematic share one theme. Name the three
   themes first; fill the table from them.
-- **Every form reachable in PRACTICE**; later forms the same system stronger, or their own `:core`?
+- **Every form reachable in PRACTICE**; later forms the same system stronger, or their own `core` (`kits.json`)?
 - **Reuse** an existing system shape (Ichigo's charge > SA, KESSA's clones, a wave's `:kikon-strike`) before inventing one.
 
 Mechanics
@@ -31,7 +31,7 @@ Mechanics
 - **Each press: tap or hold, and the phone** (the one-thumb pad: tap on the lift in neutral, on the press inside a move; SP the upper
   zone; flick Step, rest + up-flick Hoho). Anything held is checked with a tap and with the other zone (§442).
 - **Ranged hits are hazards**: never judged by the triangle, so they beat every class at range. What answers them (side Step, Hoho)?
-- **Pace**: the kit's `:core :mult` is the lever when tells cut the landed hits (Ichigo 1.3).
+- **Pace**: the kit's `core` `mult` is the lever when tells cut the landed hits (Ichigo 1.3).
 
 Model and look
 - **Which part hits; is the weapon visible** from the behind camera. Keep the rig's strike point invisible and draw the weapon to it.
@@ -48,9 +48,12 @@ Wording
 ## Build order
 1. A concept talk (no code), canon research with graded claims, a model sheet.
 2. The design doc (the pointer table, the segment table) plus an adversarial review.
-3. Batch 1: the kit's `:core` with functional clips at the right reach; the generic core CPU plays it at once (`core-ai.lisp`). Measure.
-4. Playtest Artifact loop, **the fast checks (host tests, pkgcheck, build, smoke), then publish at once**; `--cvc` meanwhile, balance gates only when asked. Explain causes, offer 3–4 lettered, composable directions.
-5. Art batches, presentation only: the scripted smoke's hash / log lines and `--cvc` byte-identical, FK reach ±0.15 m, 0 B/frame
+3. Batch 1: the kit's `core` with functional clips at the right reach; the generic core CPU plays it at once
+   (`rs/duel-sim/src/cpu/core_ai.rs`). Measure.
+4. Playtest Artifact loop, **the fast checks (`cargo test`, clippy, `build-web.sh`, `page-smoke.sh`), then publish at once**; the
+   CPU-match check (`duel-tools cvc`) meanwhile, balance gates only when asked. Explain causes, offer 3–4 lettered, composable directions.
+5. Art batches, presentation only: the scripted smoke's hash / log lines and the CPU-match lines byte-identical, FK reach ±0.15 m,
+   0 allocations per frame
    (seed gates only when asked, since 2026-10-29). Order that worked for Hisagi's Bankai (DUEL_HISAGI §28):
    - the sim, with a reach table the user rules on;
    - the clips and stances, one batch per mode;
@@ -60,13 +63,18 @@ Wording
 7. The Kikon cinematics last, from the agreed storyboards.
 
 ## Implementation rules
-- Files by role under one prefix (`<char>.lisp`, `-art`, `-clips`, `-cine`, `-look`, …). Shared files only get generic hooks that default
-  off; prove them off (the other pairings and G2 byte-identical).
-- Roster: the `:base` defkit appends the index to `*roster*` (never reorder; a retired slot stays). Add the name to `tools/simgate.py`
-  `ROSTER`, claim a debug range in DUEL_GAMEPLAY "Debug commands", list the forms in the host tests, re-pin the looks gate's seeds.
-- Each form plays its own clips (`:clip-s` retimes a clip; never a sibling form's clip sped up).
+- One module per character in each crate, split by role: `rs/duel-sim/src/<char>/` (hooks, cine, debug, state), his CPU reads in
+  `rs/duel-sim/src/cpu/`, `rs/duel-look/src/draw/<char>`, `cine/<char>.rs`, HUD bits in `hud/`; his data in `rs/duel-data/data/`
+  (`kits.json` forms with their `core`, `moves.json`, `clips.json`, `bodies.json`, `poses.json`), hand-written since the extractor left
+  with the Lisp (`lisp-archive`), then `duel-tools repin-data`. Shared code only gets generic hooks that default off (a field of
+  `duel-sim` `kit::Hooks`, `duel-look` `kits::LookHooks`); prove them off (the other pairings and the CPU-match lines byte-identical).
+- Roster: append him to `kits.json`'s `roster` (never reorder; a retired slot stays) and to the `Character` enum
+  (`rs/duel-sim/src/components.rs`), register his hook table (`kit::reg_of`), add his pairings to `duel-tools cvc`'s `PAIRS`, claim a
+  debug range (DUEL_GAMEPLAY "Debug commands", then `debug_ranges.json` and `debug/ranges.rs`), list the forms in the host tests, add
+  his stills to `tools/port/stills.py`'s scenarios.
+- Each form plays its own clips (a move's `clip_speed` retimes a clip; never a sibling form's clip sped up).
 - Every mechanic gets the core CPU's use (a roll per event, EASY ≤ NORMAL ≤ HARD) and a counter in the combat log.
-- Pin the combo arithmetic and the class tags in host tests (`tests/duel-rules/triangle.lisp`, the character's own file).
+- Pin the combo arithmetic and the class tags in host tests (`rs/duel-sim/tests/triangle.rs`, the character's own `rs/duel-sim/tests/<char>.rs`).
 - A failing gate is reported, not retuned around; exceptions go into AGENTS.md with the user's words.
 
 ## Red flags

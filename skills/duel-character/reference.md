@@ -1,5 +1,8 @@
 # Designing a new fighter: evidence
 
+Lisp implementation record (since M6): code names below (`.lisp` files, `defkit` / `defmove` forms, `:core` plists) are the Lisp
+build's, on the branch `lisp-archive`; the Rust modules and data files are in SKILL.md "Implementation rules".
+
 Two sources:
 - **The two Lilles** (2026-10-06 → 10-13). They were built on the old fight system, and their records stay:
   - `docs/duel/DUEL_LILLE.md`, `DUEL_LILLE_V2.md`, `DUEL_LILLE_V3.md`;
@@ -61,7 +64,8 @@ e55304e:skills/duel-character/reference.md`. "G" = generalizable, "P" = project-
 - One 21-joint rig and the same hurt cylinder for every form; floats and lifts are drawn only (`:lift`, never baked into clips).
 - **Strike point and weapon:** the strike point is an invisible rig hand, and the visible weapon is drawn to it.
 - **Translucency:** use an emissive glow × own colour, not alpha < 1.
-- **A mirrored pair of strikes:** use `defclip-mirror` (left / right channels swapped, twist and yaw negated). Give it a two-handed
+- **A mirrored pair of strikes:** left / right channels swapped, twist and yaw negated (the Lisp's `defclip-mirror`, on
+  `lisp-archive`; the Rust data stores the mirrored clip expanded in `clips.json`). Give it a two-handed
   grip so the blade mirrors too (§425).
 - Clip keys commented as aims; FK-solved poses for long reaches (`tools/pose-solve.py`).
 - **Pitfalls:**
@@ -70,7 +74,7 @@ e55304e:skills/duel-character/reference.md`. "G" = generalizable, "P" = project-
   - Scaled actors need every metre-authored size scaled by hand.
 
 ## 6. The CPU for a new fighter (P → G)
-- The generic core CPU (`core-ai.lisp`) plays any kit with a `:core` at once.
+- The generic core CPU (`rs/duel-sim/src/cpu/core_ai.rs`, the port of `core-ai.lisp`) plays any kit with a `core` at once.
   - It rolls once per move start for turn / continue / Kikon.
   - It holds the SP for 40 frames when it wants the Kikon.
   - It shoots from `:core :ns-range` with a gap.

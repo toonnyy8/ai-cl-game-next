@@ -132,10 +132,11 @@ RD = docs/research/lille-retrospective/digest.md. "[G]" in the sources = the lea
   - the owl's claws from FK targets (DL §23.37);
   - the muzzle at az −2…−7°, ≤ 0.1 m aside (V3 §8.3);
   - `tools/pose-solve.py` grid-searches hand twist / flex for a blade az / el.
-- In the repo: `*br-tip-print*` in `tests/duel-rules/core.lisp`. Kenpachi's script is not committed.
+- In the repo: `*br-tip-print*` in the Lisp rules test (`core.lisp`, on `lisp-archive`); the Rust reach helpers are in
+  `rs/duel-look/tests/art.rs`. Kenpachi's script is not committed.
 
 **Review loop**
-- `duel-view` strips 1000000+1000i+k (k 1: 8 frames from the side; k 2: 33° off the front); a 4-frame strip hides the anticipation.
+- `duel-view` strips 1000000+1000i+k (since M6 the page's `?view`, SKILL.md "Plan"; k 1: 8 frames from the side; k 2: 33° off the front); a 4-frame strip hides the anticipation.
 - The weapon alone: 4100+k. Lille: 82100+k (+20 the front view), 82200+f, 82320+m.
 - Contact sheets per key (wind-up, before, hit, follow-through, recovery) from the behind and side cameras, plus before/after strips (DL §23.31).
 - Say "checked by numbers, needs your eyes"; one playtest Artifact version per round.

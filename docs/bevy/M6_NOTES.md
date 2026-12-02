@@ -548,6 +548,39 @@ with it):
 - page-log-check: rows 1-15 PASS. Rows 16-18, the script sweep and the stills `--twice` did not finish inside the box at load
   300+, so they were stopped.
 
+## 8. The docs and skills point at `rs/` (Task 8)
+
+Markdown only; no code, no gate run but the two checks below (the lead's ruling: the machine at load 170-200, Task 9 reruns every gate).
+
+- **AGENTS.md** (English): every standing rule kept, and all 24 quoted user sentences byte-identical (checked by extracting every
+  「…」 before and after). Rewritten: "What this is", the repo map, "Build and run", "Tests and gates", the architecture screen, the docs
+  map, "Skills and tools", "Gotchas". The rules' commands: "Rebuild what the user runs" → `tools/port/build-web.sh duel-app
+  dist/rs-release release` (deploy-pages.sh's dist); G2 `--cvc` → `duel-tools cvc --check docs/bevy/cvc-tag*.txt`, and for a change the
+  user asks for a `docs/bevy/ref/` baseline (`--write` then `--check`) plus PARITY_RETIRED; the looks gate → `stills.py --base`; host
+  tests → `cargo test`; the 0 B probe → `duel-app/tests/alloc.rs` and `draw --check`'s `allocs 0`; the native combo trials → the trial
+  rows of `replay-gate.sh` (`NAMES=…`) and `cargo test -p duel-sim --test <char>`; `Module._debug_cmd` → the page bridge (index.html →
+  `page.rs` `debug_cmd`); a debug range claim → DUEL_GAMEPLAY, `debug_ranges.json`, `debug/ranges.rs`, `repin-data`; graphify → `rs/` +
+  docs. The accepted exceptions stay, as the retired balance gates' history.
+- **README.md** (zh-TW): build and test sections for Rust, the requirements Rust 1.99 / wasm32 target, wasm-bindgen-cli 0.2.130,
+  binaryen's wasm-opt, Node ≥ 22, Chrome, Python 3; the ECL / vendor sections out; the folders as after Task 9; the game's links to the
+  Rust CPU files and to `rs/duel-app/web/manual.html`.
+- **docs/README.md**: rows for M6_NOTES, BACKLOG, PARITY_RETIRED, ref/ and the committed key; the engine section, TUTORIAL,
+  DUEL_LISP_HUD and DUEL_GAMEPLAY's Lisp sections marked lisp-archive.
+- **M6-R9's header line**, verbatim in English (also in TUTORIAL.zh-TW), under the title of `docs/engine/*` (8), DUEL_LISP_HUD and
+  TUTORIAL, and under DUEL_GAMEPLAY's eight Lisp headings (Build, Files, Time model, Entities, Characters as data, Test scripts, Pacing
+  gate, Host tests).
+- **Skills** (all but `lisp-wasm-game`, which leaves in Task 9): each SKILL.md names only Rust commands and modules (a Lisp name only
+  marked "the Lisp's …, on `lisp-archive`"); each reference.md got a header saying its evidence is the Lisp build's, with the Rust
+  map, and its runnable lines (gate tables, the shipped build, the retire / remove procedure) rewritten. Two facts the skills now state
+  because the extractor left: the class table and the SP prices the Lisp computed at load are data (`kits.json` `cls` and `sp`), so a
+  new or retuned segment needs them written by hand, then `repin-data`; the knobs' history goes in the design § and the DEVLOG (the JSON
+  has no docstrings).
+- **Checks.** `tools/port/script-sweep.py --selftest-flags`: `115 rows, 115 scripts scanned, 115 key entries; 0 differences`, before
+  the edits, after the docs/ edits and at the end (the scan reads docs/**/*.md; AGENTS.md, README.md and skills/ are outside it). The
+  M6-R8 grep (the paths that leave main, outside lines naming `lisp-archive`; md links relative to docs/ and rs/ crates' `tests/`
+  excluded): 0 hits in AGENTS.md, README.md, docs/README.md and the eight SKILL.md; reference.md hits, each under its header: sim-balance-gates 27,
+  procedural-ink-style 13, game-dev-workflow 7, duel-character-rework 3, duel-move-modules 1.
+
 ## 11. The user's DIVERGENCES §1 rulings (Task 11, M6-R15)
 
 The user, 2026-12-02, on M5_NOTES §11.6's questions: 「照建議」 (every recommended option; DEVLOG §883). Three rows are fixed behind

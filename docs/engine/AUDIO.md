@@ -1,5 +1,7 @@
 # RAVEN EDGE — Audio
 
+Lisp implementation record: the code is on the branch `lisp-archive`; the game is `rs/` (docs/bevy/BEVY_PORT.md).
+
 Zero assets: every sound is synthesized in Lisp at startup (engine toolkit `engine/lisp/audio.lisp`, mixer `engine/c/audio.c`, the game's sounds `game/lisp/sounds.lisp`),
 copied into malloc'd C memory, and played by a small C mixer on an SDL3 audio
 stream. Demo: `./build.sh audio-demo game/lisp/package.lisp game/lisp/sounds.lisp tests/audio-demo.lisp`,
