@@ -56,7 +56,7 @@ pub static RANGES: &[Range] = &[
     r(2110, 2113, |m, s, c| sc::start_gate(m, s, c - 2110)),
     r(2114, 2117, |m, s, c| {
         sc::start_gate(m, s, c - 2114);
-        m.log_on = true; // (*gate-log* t: the gate's pace lines, a log the port does not write: gate.rs)
+        (m.log_on, m.gate_log) = (true, true); // (*gate-log* t: HASH-LOG's pace lines, gate.rs `pace_line`)
     }),
     // (setf (svref *no-draw* k) (not …)): skip drawing part k (0 the HUD, 1 the fighters, 2 the stage, 3 the hazards and CINE-DRAW, whose
     // DURING forms write sim state: so the flag is the match's, read by the draw and `flow::frame_headless`)

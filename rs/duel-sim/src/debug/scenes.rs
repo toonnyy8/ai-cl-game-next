@@ -76,7 +76,7 @@ pub fn start_gate(m: &mut Match, s: &mut Search, p: i64) {
     }
     let ch = |c: &String| Character::from_name(c).expect("a roster character");
     let ok: Vec<[Character; 2]> = pairs.iter().map(|pr| [ch(&pr[0]), ch(&pr[1])]).collect();
-    (m.turbo, m.skip_cines, m.log_on) = (true, false, false); // (*gate-log* nil: its pace lines are not written, gate.rs)
+    (m.turbo, m.skip_cines, m.log_on, m.gate_log) = (true, false, false, false);
     m.gate_results.clear();
     m.gate = ok.iter().flat_map(|&pr| (m.gate_seed0 + 1..=m.gate_seed0 + m.gate_seeds).map(move |sd| (sd, pr))).collect();
     crate::gate::gate_update(m, s);

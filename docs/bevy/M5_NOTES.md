@@ -482,7 +482,7 @@ Sim rows (`RANGES`), "existing" = moved unchanged from M3b-M4b's arms, "new" = p
 | 2100, 2101, 2102, 2105, 2106, 2107 | debug.lisp toggles / dump | existing |
 | 2108 | debug.lisp, an empty body | new: a no-op (checked by `unclaimed_is_silent`) |
 | 2109 | flow.lisp TOGGLE-CAM | new: `screens::toggle_cam` (the CAMERA setting and its line): all sim, no camera half |
-| 2110-2113, 2114-2117, 2125-2139, 2140-2149, 2150-2199 | gate.lisp START-GATE (2114+ also `*combat-log*` / `*gate-log*` t) | new: `scenes::start_gate` |
+| 2110-2113, 2114-2117, 2125-2139, 2140-2149, 2150-2199 | gate.lisp START-GATE (2114+ also `*combat-log*` / `*gate-log*` t) | new: `scenes::start_gate` (HASH-LOG's `*gate-log*` pace line since the final review: `gate::pace_line`, §11.7) |
 | 2200-2299, 2209, 10000-19999, 35000-35999 | FORCE-CINE / the 2209 scene / CINE-AT | existing |
 | 2300-2399 | FORCE-SPECIAL | existing k 5 6 8 9 10 11; new k 7 13 14 65; every other k a no-op (CASE without a clause) |
 | 2320 / 2321 | PROBE-MASH (+ PROBE-UPDATE each step) / FORCE-BURST | new |
@@ -1679,7 +1679,7 @@ behaviour after the switch-over. The recommendation is first.
    the practice-rollout trace shows it in the frozen game). A CPU rollout in which P1 awakens sets the latch, so the live P1 never gets
    his DRIVE level until the row is chosen again.
    (a) **fix: the latch follows the live P1 only** (recommended: a player-visible wrong result of a menu option); (b) keep.
-2. **PRACTICE can stop the game** (DUMMY-STARTS' NIL entry): the GUARD ALL / GUARD HIT dummy at the end of a string that touched P1, with
+2. **PRACTICE can stop the game** (DUMMY-STARTS' NIL entry): the GUARD ALL dummy (GUARD AFTER HIT never reaches it) at the end of a string that touched P1, with
    P1's hit coming, errors and the page shows the fatal overlay (`game-frame: Too few arguments …`).
    (a) **fix: the dummy just does not cancel there and play goes on** (recommended: a crash, no trace changes); (b) keep.
 3. **A NORMAL CPU's MCTS scores the opponent's reply from the wrong row** (MC-SEARCH's UCB macro captures `a`).

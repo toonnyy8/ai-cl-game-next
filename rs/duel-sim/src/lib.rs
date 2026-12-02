@@ -45,7 +45,7 @@ pub mod vpad;
 #[macro_export]
 macro_rules! clog {
     ($m:expr, $($arg:tt)*) => {
-        if $m.log_on {
+        if $m.log_on && !$m.clog_mute {
             // (formatted first: the arguments may read the match `$m` is the `&mut` of)
             let line = format!($($arg)*);
             $crate::log::clog($m, format_args!("{line}"));

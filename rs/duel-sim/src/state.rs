@@ -56,7 +56,13 @@ pub struct Match {
     pub cine_placed: [f32; 7],
     /// `*combat-log*`.
     pub log_on: bool,
-    /// The combat log lines (CLOG) since the caller last drained it.
+    /// The page without `?log`: CLOG writes nothing (the combat log's lines allocate on every hit; DIVERGENCES §2). Every LOG-MSG line
+    /// in `log` still prints, as on the frozen page. Off everywhere else (the tools, the keys).
+    pub clog_mute: bool,
+    /// `*gate-log*` (debug 2114-2117): HASH-LOG's `pace t=…` line every 60 battle ticks (`gate::pace_line`).
+    pub gate_log: bool,
+    /// The LOG-MSG lines a sim writer makes (the debug commands' and the kits' probes) and the combat log (CLOG), in the order written,
+    /// since the caller last drained it.
     pub log: Vec<String>,
     pub skip_cines: bool,
     /// `*cine-hold*`: a cinematic started now stops at its `:hold` frame (the still commands set it; DEBUG-COMMAND clears it for any
@@ -282,7 +288,7 @@ macro_rules! match_clone {
 
 match_clone!(
     ents, transform, motion, fighter, gauges, pilot, hazard, ics, hss, yss, p1, p2, rng, time, match_tick, flow, timer, winner, slow_acc, cine,
-    cine_placed, log_on, log, skip_cines, cine_hold, turbo, no_draw, cine_placed_e, cine_serial, frame_n, ft, paused, mode, picks, match_seed, cmds, gate,
+    cine_placed, log_on, clog_mute, gate_log, log, skip_cines, cine_hold, turbo, no_draw, cine_placed_e, cine_serial, frame_n, ft, paused, mode, picks, match_seed, cmds, gate,
     gate_results, gate_busy, gate_seed0, gate_seeds, knobs, data, kits, mirror_rim, perfect_hw, pending, kikons, soul_breaks, hz_keep, hz_dead, iccs,
     pacing_log, blow_aways, pacing, brains_detached, halt, probe, god, window_override, rulings, hs_trace, konpaku_start, masher_seats, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
     view_behind, settings, fq_end, looks, scr, binds, thumb, practice, mc_recs,
@@ -328,6 +334,8 @@ impl Match {
             cine: None,
             cine_placed: [0.0; 7],
             log_on: false,
+            clog_mute: false,
+            gate_log: false,
             log: Vec::new(),
             skip_cines: false,
             cine_hold: false,
