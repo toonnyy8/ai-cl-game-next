@@ -4,32 +4,38 @@
 
 ### 3.1 A missing key fails loudly (M6-R7, Review Focus 1)
 
+M6-R7 as ruled in fix round 1 (the lead, 2026-12-02): a key that is missing by accident fails loudly with how to get it (an unset
+`ORACLE` with no build/oracle, or `ORACLE` naming a directory without `traces/`). `ORACLE=none` is an explicit opt-out the person
+typed: every test that reads the key skips under it, each printing `skipped: ORACLE=none (the answer key's tests skip)`, so
+`ORACLE=none cargo test --workspace --release` is green on a fresh clone. The earlier "never skipped" rulings were about a key
+missing by accident, which still panics.
+
 - **One implementation.** `duel_sim::oracle_dir() -> Option<PathBuf>` is a plain `#[doc(hidden)] pub fn` (the lead's Pre-1). It is
   `oracle_dir_from(ORACLE)`, a pure function of the variable's value, so it can be tested without `set_var`, which is unsafe in
   edition 2024 and racy across parallel tests.
   - `ORACLE=none` returns None, and the caller skips with `skipped: ORACLE=none`.
   - Otherwise the directory is `ORACLE`, or this checkout's `build/oracle` when the variable is unset or empty. It must hold
     `traces/`, or the call panics with `no answer key at DIR (no traces/ there). Get the key as docs/bevy/M6_NOTES.md §1 says (its
-    backup tar, or tools/port/oracle/gen.py on the branch lisp-archive) and point ORACLE at it ...; ORACLE=none skips the key's
-    tests`.
+    backup tar, or tools/port/oracle/gen.py on the branch lisp-archive) and point ORACLE at it ...; ORACLE=none skips every test
+    that reads the key`.
   - `duel_tools::oracle::dir()` (`rs/duel-tools/src/oracle.rs`, compiled under `cfg(test)`: only tests read the key) calls it.
 - **The silent skips: 18 sites, not the plan's 20.** Counted by grep at e8c6f168: replay.rs `oracle_trace` 13 call sites, hashline.rs
   `trace_head` 2, yamamoto.rs `scene_lines` 2, cvc.rs 1.
   - replay.rs, hashline.rs and yamamoto.rs go through the helper. None now means only `ORACLE=none`. A key that lacks the one
     trace or scene log a test reads panics with the path; before, it skipped that scene (yamamoto.rs's `.ok()?` and `continue`).
   - yamamoto.rs read only `ORACLE`, with no build/oracle default; it takes the helper's default now.
-  - replay.rs's three loud sites (`look_queue_no_alloc`, `scene_sink_no_alloc`, `scene_draw_no_alloc`: M5's 0-allocation checks,
-    which panicked without the key) stay loud: under `ORACLE=none` they panic with `ORACLE=none: this 0-allocation check is never
-    skipped`.
+  - replay.rs's three sites that panicked without the key (`look_queue_no_alloc`, `scene_sink_no_alloc`, `scene_draw_no_alloc`:
+    M5's 0-allocation checks) now skip under `ORACLE=none` like the rest (fix round 1); a key missing by accident still panics.
   - cvc.rs's `cvc_equals_the_tag` reads the committed docs/bevy/cvc-tag.txt by `include_str!` (byte-equal to the key's copy) and
     never skips.
 - **The loud readers.** fk, mesh, heat, scene and audio (duel-look), look.rs (duel-sim), and draw and draw_hisagi_stills (duel-tools)
   failed without the key before. Their lookup now goes through the same helper, so a missing key gives the same help text and not
   a cryptic `none/fk/...: No such file`.
   - fk, mesh and heat had no build/oracle default before (`ORACLE` must be set); they take it now.
-  - They still never skip. Under `ORACLE=none` they fail with `ORACLE=none: this key is never skipped` (the M3b-M5 rulings that
-    made them loud).
-- **Evidence** (`-p duel-sim -p duel-tools`, logs build/gates/rf1-*.log):
+  - Fix round 1: each of their 35 key-reading tests starts with `let Some(_) = duel_sim::oracle_dir() else { return };`, so under
+    `ORACLE=none` it skips with the same notice; their path helpers keep an `expect` that the guard makes unreachable. With the 3
+    replay sites, 38 tests that failed under `none` now skip.
+- **Evidence before fix round 1** (`-p duel-sim -p duel-tools`, logs build/gates/rf1-*.log; §3.6 has fix round 1's):
   - `ORACLE=none`: the 18 sites skip. The failures are exactly the loud readers: look.rs 2, draw.rs 21 and draw_hisagi_stills.rs 3
     (each saying `ORACLE=none: this key is never skipped`), plus replay's three 0-allocation checks (`ORACLE=none: this
     0-allocation check is never skipped`; build/gates/rf1-none-tools.log, rerun after that edit). So `ORACLE=none cargo test` is not
@@ -45,9 +51,16 @@
 - **`duel-tools cvc [--seed N] [--pairs P] [--rulings all|none] --write FILE`** writes the lines `--check` compares, under one `#`
   line that names the seed, the pairs, the rulings and `git describe --dirty`. `--check` and `--write` exclude each other.
   - The compare is now `cvc::check(file, pairs, got) -> Result<usize, String>`, the same code `--check` prints from.
-  - `--rulings all` plays with `Rulings::ALL` (the page's play) instead of none (the key's default). Without it, a change behind
-    `Match.rulings` could never show in a Rust baseline.
-  - Test: `cvc_write_then_check_passes` (seed 7, pair ii: the written file passes its own check, and a moved line fails).
+  - `--rulings all` plays with `Rulings::ALL` (the shipped page's play); the default `none` keeps the frozen Lisp's behaviour, so
+    every key check against cvc-tag*.txt is unchanged. Without it, a change behind `Match.rulings` could never show in a Rust
+    baseline (it closes a finding of Task 11's review). **A docs/bevy/ref baseline of the shipped game is written with
+    `--write --rulings all` and checked with `--check --rulings all`.** The header records the flag; `--check` refuses a file
+    written with the other one (fix round 1).
+  - Test: `cvc_write_then_check_passes` (seed 7, pair ii, once with the rulings off and once with `--rulings all`: the written file
+    passes its own check, the other flag is refused, and a moved line fails).
+  - The other duel-tools subcommands that build a Match, `replay` and `draw`, have no rulings choice: both replay the answer key's
+    traces and scenes, a parity check, never a post-port baseline (M6-R3 names `cvc --write`, `stills.py --base` and `repin-data`).
+    `stills.py --base` runs the page with `?stills`, without `lisp`, so the rulings are on.
 - **`duel-tools repin-data [DIR]`** (default rs/duel-data/data) rewrites `manifest.json` from the data: the counts and the float
   checksum, keeping `skipped_tuning` (the extractor's count). The checksum leaves manifest.json out (`Data::files` is `FILES`), so
   this is not circular. check-data's printing became `check(&Data) -> bool`.
@@ -97,7 +110,7 @@
 - **run.mjs:** the default `--max-heap` is 116.6 (the Rust page's gate, M4b-R2), and its header comment says so. To keep the frozen
   page's own gate at 110, page-log-check.sh's frozen runs and stills.py's `lisp` runs now pass `--max-heap 110` explicitly. Before,
   they relied on the old default.
-- **page-smoke.sh:** the default dist is `dist/rs-m6` (Task 2 builds it). Until Task 2 merges, the gates pass the dist explicitly
+- **page-smoke.sh** and (fix round 1) **page-log-check.sh:** the default dist is `dist/rs-m6` (Task 2 builds it). Until Task 2 merges, the gates pass the dist explicitly
   (Pre-4).
 - **deploy-pages.sh:** the guard (line 7) and the copy (line 20) take `dist/rs-release`, built by
   `tools/port/build-web.sh duel-app dist/rs-release release`; the header says so.
@@ -125,3 +138,23 @@ the native gates, 80-117 during page-log-check and 93-342 during the sweep. Logs
 | stills `--twice` (`--out build/gates/stills`, both sides fresh) | 137 stills in 16 scenarios, all `rust twice: bytes identical`; none under 0.98, minimum SSIM 0.9976 (cvc-hk w0-0, as at M5's close) | t3-stills.log |
 | `stills.py --selftest` | OK, 2 stills `base: bytes identical` | stills-selftest.log |
 | `ORACLE=none` / an empty `ORACLE` | as in §3.1 | rf1-none.log, rf1-none-tools.log, rf1-none-look.log, rf1-empty.log |
+
+### 3.6 Fix round 1 (the lead's rulings on the concerns, 2026-12-02)
+
+- **`ORACLE=none` skips every key-reading test** (M6-R7's wording in §3.1). That is 35 guards in the loud readers plus replay's 3
+  0-allocation sites. A key missing by accident still panics with the help text (`oracle_dir_empty_panics_with_help`).
+  - `ORACLE=none cargo test --workspace --release`: **545 passed, 0 failed, 3 ignored**. 55 of the passes return early with
+    `skipped: ORACLE=none`: 38 loud readers and 17 tests of the 18 silent sites. The cvc site no longer needs the key. The 56th
+    notice is `oracle_dir_none_skips`'s own. Counted with `--nocapture --test-threads=1` (build/gates/f1-test-none-nocap.log; a
+    plain run captures the notices).
+  - With the key: 545 / 0 / 3 unchanged (f1-test.log).
+- **`cvc --rulings all|none`:** the default is `none`, so the key gates are unchanged: 88 / 193 / 224 equal to cvc-tag*.txt.
+  - A docs/bevy/ref baseline of the shipped game is written with `--write --rulings all` and checked with `--check --rulings all`.
+    The header records the flag, and `--check` refuses a file written with the other one.
+  - Round trip on Hisagi's five pairs: `--write --rulings all` gives 193 lines; `--check --rulings all` passes; `--check` without
+    the flag is refused, exit 1 (f1-cvc.log).
+  - Those 193 lines equal cvc-tag-h.txt's: the one ruling (`hs_clear_shikai`) moves no line of these five matches.
+  - The unit test covers both flags.
+- **page-log-check.sh's default dist is dist/rs-m6.** Checked with `bash -n`, and its row 1 run once on dist/rs-t3 passed
+  (f1-plc-row1.log).
+- **Clippy:** 0 / 0 / 0 (f1-clippy.log).

@@ -75,7 +75,7 @@ pub fn oracle_dir_from(var: Option<&str>) -> Option<std::path::PathBuf> {
     assert!(
         d.join("traces").is_dir(),
         "no answer key at {} (no traces/ there). Get the key as docs/bevy/M6_NOTES.md §1 says (its backup tar, or tools/port/oracle/gen.py \
-         on the branch lisp-archive) and point ORACLE at it (default: this checkout's build/oracle); ORACLE=none skips the key's tests",
+         on the branch lisp-archive) and point ORACLE at it (default: this checkout's build/oracle); ORACLE=none skips every test that reads the key",
         d.display()
     );
     Some(d)

@@ -5,7 +5,10 @@
 //! `--check FILE`: those lines against FILE's lines of the same pairs (its `#` lines skipped); exit 1 on any difference.
 //! `--write FILE`: those lines into FILE under a `#` header (the seed, the pairs, the commit): a Rust-vs-Rust reference that `--check`
 //! compares (M6-R3, docs/bevy/ref/README.md; the old G2 `--cvc` regeneration). Never the answer key's docs/bevy/cvc-tag*.txt.
-//! `--rulings all`: the matches with every user ruling on (`Rulings::ALL`, the page's play) instead of none (the key's, the default).
+//! `--rulings all|none`: the matches with every user ruling on (`Rulings::ALL`, the shipped page's play) or none (the default: the
+//! frozen Lisp's behaviour, so every key check against cvc-tag*.txt is unchanged). A docs/bevy/ref baseline of the shipped game is
+//! written with `--write --rulings all` and checked with `--check --rulings all`; the header records the flag and `--check` refuses a
+//! file written with the other one.
 //! Hisagi's pairs `kh,hk,hi,ih,hh` (M4a-R6, build/oracle/cvc-tag-h.txt) are debug 2102 then 2000 + their own seed (START-CVC draws the
 //! pair from it: KH 12, HK 41, HI 18, IH 2, HH 4); `--seed` is the G2 three's only.
 //! Yamamoto's pairs `yk,ky,yi,iy,yh,hy,yy` (M4b-R4, build/oracle/cvc-tag-y.txt) likewise: 2000 + YK 28, KY 47, YI 1, IY 25, YH 16, HY 3,
@@ -144,7 +147,7 @@ pub fn cvc_cmd(args: &[String]) -> ExitCode {
         got.iter().for_each(|l| println!("{l}"));
         return ExitCode::SUCCESS;
     };
-    match check(&file, &pairs, &got) {
+    match check(&file, &pairs, rulings, &got) {
         Ok(n) => {
             let sd = if pairs.iter().any(|p| ["ii", "ik", "kk"].contains(p)) { format!("seed {seed} ") } else { String::new() }; // (the other pairs: their own seeds)
             println!("cvc OK {sd}{}: {n} lines equal to {file}", pairs.join(","));
@@ -169,9 +172,14 @@ fn write(file: &str, pairs: &[&str], seed: i64, rulings: Rulings, got: &[String]
     std::fs::write(file, head + &got.iter().map(|l| format!("{l}\n")).collect::<String>())
 }
 
-/// GOT against FILE's lines of the same PAIRS (its `#` lines skipped): Ok(lines equal), or Err(": FILE: why" / " DIFFERS ...").
-fn check(file: &str, pairs: &[&str], got: &[String]) -> Result<usize, String> {
+/// GOT, played with RULINGS, against FILE's lines of the same PAIRS (its `#` lines skipped): Ok(lines equal), or Err(": FILE: why" /
+/// " DIFFERS ..."). A file whose header says `--rulings all` (a `--write --rulings all` baseline) needs RULINGS all, any other none.
+fn check(file: &str, pairs: &[&str], rulings: Rulings, got: &[String]) -> Result<usize, String> {
     let t = std::fs::read_to_string(file).map_err(|e| format!(": {file}: {e}"))?;
+    let all = t.lines().take_while(|l| l.starts_with('#')).any(|l| l.contains("--rulings all"));
+    if all != (rulings == Rulings::ALL) {
+        return Err(format!(": {file} was written with --rulings {}: check it with the same flag", if all { "all" } else { "none" }));
+    }
     let want: Vec<&str> = t.lines().filter(|l| !l.starts_with('#') && pairs.iter().any(|p| l.starts_with(&format!("{p} ")))).collect();
     match (0..want.len().max(got.len())).find(|&i| want.get(i).copied() != got.get(i).map(String::as_str)) {
         None => Ok(got.len()),
@@ -202,19 +210,23 @@ mod tests {
         assert_eq!(got, want);
     }
 
-    /// A reference `cvc --write` makes passes its own `--check` (M6-R3, Review Focus 4): seed 7, pair ii.
+    /// A reference `cvc --write` makes passes its own `--check` (M6-R3, Review Focus 4): seed 7, pair ii, with the rulings off (the
+    /// default) and with every ruling on (`--rulings all`, a shipped-game baseline); a file is refused under the other flag.
     #[test]
     fn cvc_write_then_check_passes() {
         let data: &'static duel_data::Data = Box::leak(Box::new(duel_data::Data::embedded()));
-        let got = super::run_pair(data, "ii", 7, super::Rulings::default()).unwrap();
-        let f = std::env::temp_dir().join(format!("cvc-write-{}.txt", std::process::id()));
-        let f = f.to_str().unwrap();
-        super::write(f, &["ii"], 7, super::Rulings::default(), &got).unwrap();
-        assert!(std::fs::read_to_string(f).unwrap().starts_with("# "), "a header line");
-        assert_eq!(super::check(f, &["ii"], &got), Ok(got.len()));
-        let mut moved = got.clone();
-        moved[0].push('x');
-        assert!(super::check(f, &["ii"], &moved).is_err(), "a moved line fails the check");
-        std::fs::remove_file(f).unwrap();
+        for (r, other) in [(super::Rulings::default(), super::Rulings::ALL), (super::Rulings::ALL, super::Rulings::default())] {
+            let got = super::run_pair(data, "ii", 7, r).unwrap();
+            let f = std::env::temp_dir().join(format!("cvc-write-{}-{}.txt", std::process::id(), r == super::Rulings::ALL));
+            let f = f.to_str().unwrap();
+            super::write(f, &["ii"], 7, r, &got).unwrap();
+            assert!(std::fs::read_to_string(f).unwrap().starts_with("# "), "a header line");
+            assert_eq!(super::check(f, &["ii"], r, &got), Ok(got.len()));
+            assert!(super::check(f, &["ii"], other, &got).is_err(), "the other --rulings is refused");
+            let mut moved = got.clone();
+            moved[0].push('x');
+            assert!(super::check(f, &["ii"], r, &moved).is_err(), "a moved line fails the check");
+            std::fs::remove_file(f).unwrap();
+        }
     }
 }

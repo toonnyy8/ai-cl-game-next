@@ -3,7 +3,7 @@
 //! each chosen keyed frame the strip's paint records, drawn alone at the plate's lane, are a contiguous run of the frame's `hb`, within
 //! the key's tolerance. The frame's heat, the drain's floor and the UI clock are not in the key: they are searched (each candidate a
 //! whole strip), and the heats the scene sets are asserted. Then the strip draws with 0 heap allocations. One test in its own binary:
-//! the counting allocator sees no other test's thread. Fails without the key (duel_sim::oracle_dir: `ORACLE`, else build/oracle); never skips.
+//! the counting allocator sees no other test's thread. Fails without the key (duel_sim::oracle_dir: `ORACLE`, else build/oracle); skips only under `ORACLE=none` (M6-R7).
 use duel_data::Data;
 use duel_look::hud::layout::Lay;
 use duel_look::hud::model::{side_o, F_DISPLAY, F_KANJI, F_MONO};
@@ -76,7 +76,8 @@ fn contains(hb: &[f32], run: &[f32]) -> bool {
 
 #[test]
 fn heat_strip_matches_key() {
-    let oracle = duel_sim::oracle_dir().expect("ORACLE=none: the draw key is never skipped");
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
+    let oracle = duel_sim::oracle_dir().expect("ORACLE=none: the test returned before this");
     let frames = key_hb(&std::path::Path::new(&oracle).join("draw/hud-ya.bin"));
     let d: &'static Data = Box::leak(Box::new(Data::embedded()));
     let mut h = Hud::new(d);
