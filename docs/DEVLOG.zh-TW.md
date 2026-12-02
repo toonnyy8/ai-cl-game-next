@@ -11045,3 +11045,38 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
   - **山本卍解的效能**：SwiftShader 上卍解每格 55-72 ms，始解 41-63 ms。這是他的特效成本，請在手機上看會不會卡；M5 會做效能分析。
   - **爆炎中直接覺醒**：沒有任何答案卷覆蓋這條路線。審查讀程式碼沒看出問題，但外觀只能靠試玩確認。可以試試在爆炎、場上還有火環或火牆時覺醒，再取消那個招式。
 - 下一步 M5：PRACTICE、連打（masher）、刪掉 `unported!` 巨集、效能分析（含山本卍解、wasm32 比原生慢 2-4%）。
+
+## 882. Bevy 搬遷 M5 完成：對等清掃（2026-12-02）
+
+使用者：「繼續」（M5 計畫開工）；「完成後就自行開始 M6 的計畫撰寫與開工」（M6 的開工許可：M5 收尾後直接寫 M6 計畫並開工，不用再等；部署 gh-pages 仍然等使用者開口）
+
+- 內容：紀錄在 `docs/bevy/M5_NOTES.md`（§11 是收尾），`BEVY_PORT.md` §7 標成 M5 完成，M6 那列記下上面這句開工許可。
+  - **PRACTICE** 在 Rust 頁面上完整可玩：木樁、選項、暫停選單各列、RESET POSITION、K.O. 後重置。選項照 Lisp 放在快照外（M5-R3）。
+  - **連打 CPU**（masher，81030-81033）。
+  - **每個登記過的除錯範圍**都照 Lisp 的行為跑：登記表改成資料，75 列模擬 + 15 列外觀 = 抽出的 90 列。唯一例外是 consing 探針（DIVERGENCES §2）。
+  - **凍結頁面的 111 支穩定腳本 log** 收進答案卷，Rust 頁面逐支比對（script-sweep）。
+  - **render-scale 階梯**接在 r_timing 自己的訊號上（M5-R7）。
+  - **先量效能**：遊戲本身的程式碼不到 SwiftShader 一格的 1 %（M5-R8）。
+  - **`unported!` 暫時架構全拿掉**：每個 Lisp 錯誤都變成停機，畫面跟凍結頁面一樣顯示「THE GAME STOPPED … reload to try again.」。
+- 做法：11 個任務、4 條線平行，每個任務一個 worktree。每個任務由 Sonnet / Opus 審，最後由 Fable 審整條分支，有 2 個重要問題（下面），修完才合併。
+- 驗證（裁決關閉，最終版本 2ae84b43）：
+  - 83 列無腦重播、99 列 CPU 重播，原生、wasm32、快照三種都逐 bit 相同。
+  - cvc 88 + 193 + 224 行相同。
+  - 139 個繪圖場景有 135 個 `--exact`，另外 4 個在容許誤差內（battle-2001、battle-2025、cine-ic-kessa-getsuga、t5-hitboxes）。聲音逐 bit 相同，每格 0 次記憶體配置。
+  - page-log-check 1-18 列、page-smoke 18/18（heap 門檻 116.6 MB）。
+  - 137 張劇照渲染兩次逐 byte 相同，最低 SSIM 0.9976。
+  - 541 個測試，clippy 0 警告（原生、wasm32、加 feature 三種）。
+  - PORTED.md：2,223 項 Lisp 檢查，2,078 項已搬，其餘 145 項各有理由。
+- 速度（原生，兩邊 CPU 都開）：Lisp 的 5.80-9.17 倍（門檻 3 倍；最低是 HK）。Task 10 把 gate 的 pacing 計數搬進來，讓 K / I / H 的組合慢了 3-6 %（Lisp 的數字也含同樣工作，倍率照算），山本的組合不變。wasm32 比原生慢 2-4 % 仍然沒找到原因，帶到 M6。
+- 最終審查的兩個重要問題（都已修，各有一個先紅後綠的測試）：
+  - **I1**：預設頁面（沒有 `?log`）每格清空 log，把 `duel match knobs:`、`duel gate: no pairing`、2107 的 hash 行和各角色的除錯行一起丟了。凍結頁面會印這些。現在只有戰鬥 log 和 600 tick 的 hash 留在 `?log` 後面。
+  - **I2**：除錯 2114-2117 的 `pace t=…` 行沒搬。現在搬了，一場劍八對劍八的 294 行跟凍結原生版完全相同。
+- 試玩頁 v8（同一個網址 https://claude.ai/artifact/RT8BFQwuKQ5ZMGH6SJbF2n ，Artifact 版本 9 是修完 I1 / I2 後重新上傳的）：index.gzip.wasm 10,828,929 B，sha256 9506469d…。上傳後讀回 index.js / index.gzip.wasm / sw.js 比對 hash，都相同。這版也修了切走視窗後鍵盤失焦的問題（canvas blur 時若文件仍有焦點就把焦點拿回來）。
+- 還開著的項目（帶到 M6）：
+  - **山本手機腳本提早結束**：script-sweep 平行跑時，三支山本手機腳本的 hash 行停在中途；單獨跑都通過。M6 切換前要先解決（run.mjs 加停滯檢查），列為 M6 切換的進入條件。
+  - 美術與 VFX 檢視器還沒搬（M5-R6），duel/ 離開 main 之前要由 Rust 頁面的檢視模式取代。
+  - 各任務延後的小問題，清單在 M5_NOTES §11.3。
+- 交給使用者決定的事（不擋 M6）：
+  - DIVERGENCES §1 的 14 列 Lisp bug / 怪癖，已裁決 2 列，其餘 12 列各附推薦選項（M5_NOTES §11.6）。
+  - 手機檢查 9 項（Android + Chrome，M5_NOTES §11.6），M6 切換前要做。
+- 下一步 M6：切換。工具、gate、skill、AGENTS.md、README 改指向 rs/；Lisp 版移到 lisp-archive 分支；duel/ 和 engine/ 離開 main。計畫寫在 `docs/bevy/plans/2026-12-02-m6-switch-over.md`。
