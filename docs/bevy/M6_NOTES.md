@@ -75,3 +75,32 @@ line, except the HSS row and the stun row, which were ruled before and are left 
   - duel-app `tests/game.rs` `ruled_kikon_draws_as_the_key_at_a_steady_rate`. It runs the five Kikons (84094, 84095, 84096, 84097,
     84006) on two pages, one with the rulings off and one with `ALL`, at dt 1/60 and 1/120. On every frame it compares both actors and
     every buffer `draw_frame` fills, bit for bit. It passed on the first run: there is no visible change.
+
+### 11.4 Gates
+
+Run on 8f23a8b2's tree with the rulings off; four lanes were building, so the load was 60-340. Logs are in `build/gates/` (not
+committed).
+
+| gate | result |
+|---|---|
+| tests | 545 passed / 0 failed / 3 ignored (M5's 541 plus the four new) |
+| clippy | 0 native / 0 wasm32 / 0 features |
+| replay-gate | 83 / 83 / 83, and `--live` 99 / 99 / 99 |
+| cvc | 88 / 193 / 224 |
+| draw | 139: 135 `--exact`, and the usual four within the tolerance; 0 allocations |
+| page-log-check | rows 1-18 PASS |
+| page-smoke | rows 2-18 PASS |
+| script-sweep | subset: 9 of 9 PASS |
+
+Notes on the rows above:
+
+- **page-log-check.** Row 18 timed out on *both* pages inside the pool, at load ~300 (virtual 51.6 of 55.1 s, empty diff). It passed
+  when rerun alone, at load 142.
+- **page-smoke.** The default rows run `Rulings::ALL`, and none of them moved. Row 1 (8 s of wall clock) fails at load 138 even alone:
+  no `perf:` line appears within 8 s, and the startup heap is 112.8 MB against the 116.6 MB gate. The script's header gives the
+  limit as a load of about 27.
+- **script-sweep.** The full sweep was stopped after 20 minutes. Three sweeps were running at once at load ~340, and it would have
+  taken hours. It runs with `?lisp`, so the rulings are off; that path is shown bit for bit by replay, cvc, draw and plc. The subset
+  was the nine stable PRACTICE and Kenpachi scripts.
+- **Not run:** stills `--twice`. stills.py runs `?stills&lisp`, so the rulings are off there, and the draw path did not change
+  (`cine_draw` was only split).
