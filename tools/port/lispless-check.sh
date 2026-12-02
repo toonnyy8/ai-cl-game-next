@@ -41,8 +41,8 @@ step clippy-features bash -c 'cd rs && cargo clippy --workspace --all-targets --
 step build-web tools/port/build-web.sh duel-app "$dist" release
 [ $e = 0 ] || { echo "FAIL page-smoke, page-log-check: not run (no page)"; echo "lispless-check: $((fails + 2)) step(s) failed"; exit 1; }
 step page-smoke tools/port/page-smoke.sh "$dist"
-grep -E '^(PASS|FAIL) ' "$logs/page-smoke.log" | cut -c1-6 | sort | uniq -c | sed 's/^/  page-smoke rows:/'
+echo "  page-smoke: $(grep -c '^PASS ' "$logs/page-smoke.log") rows PASS, $(grep -c '^FAIL ' "$logs/page-smoke.log") FAIL"
 step page-log-check tools/port/page-log-check.sh "$dist"
-grep -E '^(PASS|FAIL) ' "$logs/page-log-check.log" | cut -c1-6 | sort | uniq -c | sed 's/^/  page-log-check rows:/'
+echo "  page-log-check: $(grep -c '^PASS ' "$logs/page-log-check.log") rows PASS, $(grep -c '^FAIL ' "$logs/page-log-check.log") FAIL"
 [ $fails = 0 ] && echo "lispless-check: the Lisp-less tree passes ($dist)" || echo "lispless-check: $fails step(s) failed"
 exit $((fails > 0))
