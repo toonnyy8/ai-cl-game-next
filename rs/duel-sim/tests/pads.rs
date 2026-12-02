@@ -1,18 +1,15 @@
 //! M3b Task 8, ruling M3b-R3: the page reads pads through `navigator.getGamepads()` and maps them as the frozen page's SDL3 does, so a
 //! pad binding saved as an SDL gamepad button (20000 + 100 side + i + 50) means the same button on both pages. `pad_map_is_sdls` pins
-//! the map against vendor/'s SDL3: the gamepad mapping its emscripten build carries (the `default,*,...` string, read out of
-//! vendor/sdl3-webgpu/lib/libSDL3.a) and the button / axis enums of its SDL_gamepad.h.
+//! the map against the frozen page's SDL3 (vendor/sdl3-webgpu): the gamepad mapping its emscripten build carries (the `default,*,...`
+//! string of lib/libSDL3.a) and the button / axis enums of its SDL_gamepad.h, both copied into tests/fixtures/sdl-gamepad.txt (M6-R4).
 use duel_sim::pads::{button, sdl_of_w3c, Pads, W3cPad, PF_NBTN};
 
-fn vendor(p: &str) -> Vec<u8> {
-    let f = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vendor/sdl3-webgpu/").to_string() + p;
-    std::fs::read(&f).unwrap_or_else(|e| panic!("{f}: {e}"))
-}
+/// vendor/sdl3-webgpu's SDL_gamepad.h enum constants and libSDL3.a's emscripten mapping (the fixture's header: how it was read).
+const SDL: &str = include_str!("fixtures/sdl-gamepad.txt");
 
 /// The enum constants of NAME (`SDL_GamepadButton` / `SDL_GamepadAxis`) in vendor's SDL_gamepad.h, in order from 0.
 fn header_enum(prefix: &str) -> Vec<String> {
-    let h = String::from_utf8(vendor("include/SDL3/SDL_gamepad.h")).unwrap();
-    h.lines()
+    SDL.lines()
         .map(str::trim)
         .filter_map(|l| l.strip_prefix(prefix))
         .map(|l| l.split([',', ' ', '=']).next().unwrap().to_string())
@@ -23,10 +20,7 @@ fn header_enum(prefix: &str) -> Vec<String> {
 /// vendor's SDL emscripten build's gamepad mapping (SDL_gamepad_db.h's `#ifdef SDL_JOYSTICK_EMSCRIPTEN` entry): element name -> the
 /// joystick element it reads (`b6`, `h0.4`, `a4`).
 fn vendor_mapping() -> Vec<(String, String)> {
-    let lib = vendor("lib/libSDL3.a");
-    let at = lib.windows(10).position(|w| w == b"default,*,").expect("libSDL3.a carries the emscripten default mapping");
-    let end = at + lib[at..].iter().position(|&b| b == 0).unwrap();
-    let s = std::str::from_utf8(&lib[at..end]).unwrap();
+    let s = SDL.lines().find(|l| l.starts_with("default,*,")).expect("libSDL3.a carries the emscripten default mapping");
     s.split(',').skip(2).filter(|e| !e.is_empty()).map(|e| e.split_once(':').map(|(a, b)| (a.into(), b.into())).unwrap()).collect()
 }
 

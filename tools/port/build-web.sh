@@ -2,9 +2,9 @@
 # Bevy port: a crate of rs/ as a page (index.html + index.js + index.wasm, the Artifact publish flow's files, + index.gzip.wasm).
 #   tools/port/build-web.sh <crate> <out_dir> [release|web-dev]     e.g. tools/port/build-web.sh duel-app dist/rs-blank
 # release (default): the measured page's settings, then wasm-opt -Oz; web-dev: rs/Cargo.toml's fast profile, no wasm-opt.
-# The page shell is rs/<crate>/web/index.html; for duel-app, duel/web's page files ship beside it (head.html spliced into its
-# <!--@HEAD@--> line, sw.js filled), as build.sh ships them for the frozen page. Needs wasm-bindgen-cli at rs/Cargo.lock's wasm-bindgen version (~/.cargo/bin)
-# and binaryen's wasm-opt for release (emsdk's, or WASM_OPT). (From rs/spikes/m0a/build-web.sh.)
+# The page shell is rs/<crate>/web/index.html; for duel-app, the page files beside it in rs/duel-app/web/ ship with it (head.html
+# spliced into its <!--@HEAD@--> line, sw.js filled), as build.sh shipped duel/web's for the frozen page (copied here: M6-R4). Needs wasm-bindgen-cli at rs/Cargo.lock's wasm-bindgen version (~/.cargo/bin)
+# and binaryen's wasm-opt for release (emsdk's, or WASM_OPT). (From M0a's spike, docs/bevy/M0A_SPEED.md.)
 set -euo pipefail
 crate=${1:?crate}; out_arg=${2:?out_dir}; profile=${3:-release}
 case $profile in release | web-dev) ;; *) echo "profile must be release or web-dev" >&2; exit 2 ;; esac
@@ -20,7 +20,7 @@ if [ "$profile" = release ]; then
   "$WASM_OPT" -Oz --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals \
     --enable-reference-types --enable-multivalue "$out/index.wasm" -o "$out/index.wasm"
 fi
-web=""; [ "$crate" = duel-app ] && web=$root/duel/web   # SOUL DUEL's page files (frozen, shipped unchanged: M3B_NOTES §8)
+web=""; [ "$crate" = duel-app ] && web=$root/rs/duel-app/web   # SOUL DUEL's page files (the frozen page's, shipped unchanged: M3B_NOTES §8)
 headf=/dev/null; [ -n "$web" ] && headf=$web/head.html
 sed -e "/<!--@HEAD@-->/{r $headf" -e "d}" "$root/rs/$crate/web/index.html" > "$out/index.html"   # (build.sh's splice of head.html)
 gzip -9 -c -n "$out/index.wasm" > "$out/index.gzip.wasm"   # gzip bytes under a served name: what the Artifact page loads (binary files stop at 15 MB, .gz is not served)
@@ -29,7 +29,7 @@ if [ -n "$web" ]; then
   # version (a hash of the build and the page files), after the gzip so index.gzip.wasm is cached too. One difference (the lead's
   # ruling, M3B_NOTES §8): index.wasm is left out of the list, since index.gzip.wasm ships beside it and the page loads that; the Artifact
   # cannot carry the 39 MB index.wasm, and one missing file makes cache.addAll reject (the app would never install)
-  for f in "$web"/*; do [ "$(basename "$f")" = head.html ] || cp "$f" "$out/"; done
+  for f in "$web"/*; do case $(basename "$f") in head.html | index.html) ;; *) cp "$f" "$out/" ;; esac; done
   sed -i "s|@FILES@|[$(cd "$out" && printf "'./'"; for f in *; do [ -f "$f" ] && [ "$f" != sw.js ] && [ "$f" != index.wasm ] && printf ",'%s'" "$f"; done)]|" "$out/sw.js"
   sed -i "s/@VERSION@/$(cat "$out"/index.html "$out"/index.js "$out"/index.wasm "$web"/* | sha1sum | cut -c1-12)/" "$out/sw.js"
 fi

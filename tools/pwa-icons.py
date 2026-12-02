@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""pwa-icons.py — draw SOUL DUEL NEXT's app icons into duel/web/ (PIL only, already used by the tests):
+"""pwa-icons.py — draw SOUL DUEL NEXT's app icons into rs/duel-app/web/ (PIL only, already used by the tests):
 icon-192.png, icon-512.png, icon-maskable-512.png (the mark inside the 80 % safe circle) and apple-touch-icon.png
 (180 px, opaque). The mark (the user, 2026-10-29: 「以代理死神證作為 icon」, then a photo of the badge): the Substitute Shinigami
 Badge as it looks: a pentagon point down, a black rim round a white face, a black angular skull with round eyes and a toothed jaw
@@ -67,5 +67,5 @@ def icon(size, scale=1.0):
 
 for name, size, scale in (("icon-192", 192, 1.0), ("icon-512", 512, 1.0), ("icon-maskable-512", 512, 0.78),
                           ("apple-touch-icon", 180, 0.9)):
-    icon(size, scale).convert("RGB").save(f"duel/web/{name}.png", optimize=True)
-    print(f"duel/web/{name}.png")
+    icon(size, scale).convert("RGB").save(f"rs/duel-app/web/{name}.png", optimize=True)
+    print(f"rs/duel-app/web/{name}.png")

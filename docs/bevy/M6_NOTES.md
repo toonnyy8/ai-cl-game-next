@@ -32,3 +32,77 @@ ORACLE=<that worktree>/build/oracle cargo test ...
 cd /media/8tsp/projects/ai-cl-game-next-bevy/build && sha256sum -c <(echo "22956a70ccfd4d4de2fb47c1da7a296aa07a2a4f0aa573141a8b75c950ab6b10  /media/8tsp/projects/ai-cl-game-next-oracle/oracle-2026-12-02.tar") && tar -xf /media/8tsp/projects/ai-cl-game-next-oracle/oracle-2026-12-02.tar   # recreates build/oracle
 ```
 Only the frozen page: `cp -a /media/8tsp/projects/ai-cl-game-next-oracle/frozen-dist build/oracle/`. A restore test (frozen-dist and INDEX.json extracted from the tar to scratch) matched the originals.
+
+## 2. `rs/` stands alone (Task 2)
+
+`rs/` builds, tests and ships the page with nothing of `duel/`, `engine/`, `vendor/` or the Lisp tests in the tree (M6-R4). What it read
+from there is copied; the originals leave only in Task 9.
+
+### 2.1 What moved (copies)
+
+- **The page files**: `duel/web/{head.html,pwa.js,sw.js,manual.html,manifest.webmanifest,icon-192.png,icon-512.png,icon-maskable-512.png,apple-touch-icon.png}`
+  → `rs/duel-app/web/`, beside its `index.html` (byte-identical copies). `tools/port/build-web.sh` reads only that folder; its copy loop
+  now skips `index.html` too (the shell, spliced into the out dir's own). After Task 9 the manual lives at `rs/duel-app/web/manual.html`.
+- **The OFL licences** of the baked HUD atlas: `duel/FONT-LICENSE-*.txt` (5) → `rs/duel-data/data/hud-font/` (outside duel-data's
+  `include_bytes!`: shipped with the source, not in the wasm).
+- **`tools/pwa-icons.py`** writes `rs/duel-app/web/*.png`.
+- **build-web's `wasm-opt` fallback stays**: it is emsdk's (`/media/8tsp/projects/emsdk/upstream/bin/wasm-opt`), not `vendor/`'s, and no
+  `wasm-opt` is on `PATH` here; `WASM_OPT=` overrides it.
+
+### 2.2 The fixtures (the Lisp-side test inputs)
+
+Each is generated from the frozen file (tag `lisp-freeze` 395fd0b6; `git diff lisp-freeze HEAD -- duel tests/duel-rules vendor/sdl3-webgpu`
+is empty) by the one-off command quoted in its header, and read by `include_str!`:
+
+| fixture | frozen source | read by |
+|---|---|---|
+| `rs/duel-sim/tests/fixtures/ichigo-clog-tags.txt` | `duel/lisp/cpu-ki-ichigo.lisp` lines 415, 804, 814, 823, 829, 871, 883; `cpu-ki-ichigo-r2b2a1.lisp` line 64 (8 CLOG strings) | `ichigo_ki.rs` `ichigo_c_tags_have_a_site` |
+| `rs/duel-sim/tests/fixtures/ken-clog-tags.txt` | `duel/lisp/cpu-ki-ken.lisp` (26 sites), `cpu-kh-ken.lisp` lines 38, 102 (28 CLOG strings) | `ken_ki.rs` `ken_c_tags_have_a_site` |
+| `rs/duel-sim/tests/fixtures/sdl-gamepad.txt` | `vendor/sdl3-webgpu/include/SDL3/SDL_gamepad.h` lines 155-232 (the enum constants) and `lib/libSDL3.a`'s `default,*,` emscripten mapping | `tests/pads.rs` `pad_map_is_sdls` |
+| `rs/duel-look/tests/fixtures/clips-5.txt` | `tests/duel-rules/core.lisp` line 670, `*CLIPS-5*` (249 clips, sorted) | `tests/art.rs` `core_lisp_clip_reads` |
+| `rs/duel-look/tests/fixtures/lhud-chars.txt` | `duel/lisp/lhud-*.lisp` (17 files): each tag form's characters (LC-STRIP / LC-FORMS), one line per tag | `tests/lhud.rs` `lhud_charset_checks` |
+
+Proof of equality: the CLOG and gamepad tests keep their own count / value assertions (8 and 28 strings, the 17 W3C buttons' map); the
+clips list and the per-tag character sets were also produced by the old Rust readers (`clips_5`, `lisp_strip` + `lisp_forms`, compiled
+apart with rustc over the frozen files) and compared byte for byte with the fixtures: equal. The charset test's first check is now
+"the fixture holds the five tags in order" (it was "at least two lhud-*.lisp files"); its 5 checks stay 5.
+
+### 2.3 The M0a spike
+
+`rs/spikes/m0a` left the workspace and the tree (its record is M0A_SPEED.md): it `include_bytes!`'d the git-ignored
+`build/port/capture/frames.bin`, so `cargo build --workspace` and wasm32 clippy failed without it. Its 3 unit tests (capture.rs's parser)
+left with it: the workspace count is 541 - 3 = 538. `Cargo.lock` lost the `m0a` package.
+
+### 2.4 `tools/port/lispless-check.sh DIST_NAME` (Task 9's entry gate)
+
+A temp worktree of HEAD (committed work only) under `$TMPDIR` (`mktemp -t lispless.*`), M6-R8's list deleted from it (each entry checked present before and gone after, `tests/` left with `scripts/` only; else exit 2), then the workspace
+tests (`--release`, with `ORACLE`), clippy native / wasm32 / features, `build-web.sh duel-app dist/DIST_NAME release` (into the calling
+tree's `dist/`), `page-smoke.sh` and `page-log-check.sh`; the worktree is removed on exit (its two links unlinked first). The temp tree's
+`build/oracle` links to the key (`$ORACLE`, else the calling tree's `build/oracle`) and its `rs/target` to the calling tree's
+`rs/target` (shared read-write, `TARGET=` for another: the registry crates are built once, the workspace's own crates are keyed by
+their path, so the two trees' builds do not evict each other; run it and the normal tree's gates one after the other, as both write
+`target/release/duel-tools` and the wasm). Logs: `build/lispless-DIST_NAME/`. Exit 0 = the Lisp-less tree passes.
+
+- **On e8c6f168 (before this task)** it failed as expected: duel-sim's lib tests did not compile (`ichigo_ki.rs:1396`, `ken_ki.rs:1428`:
+  `couldn't read duel-sim/src/cpu/../../../../duel/lisp/cpu-ki-*.lisp`; cargo stops at that crate, so `art.rs`'s read of
+  `tests/duel-rules/core.lisp` was never reached), so tests and native / features clippy failed; wasm32 clippy failed on m0a's
+  `frames.bin`; build-web built the wasm and then failed copying `duel/web/*`; the page rows were not run.
+- **On this task's commit (02e43436)** it passes, exit 0: tests 538 passed / 0 failed / 3 ignored (no "skipped" line), clippy native /
+  wasm32 / features 0, build-web, page-smoke 18/18, page-log-check rows 1-18 (under a load average of 60-190 from four lanes).
+
+### 2.5 Review Focus 2: the installed PWA after the move, and the gates
+
+- `dist/rs-m6` (built by lispless-check from the Lisp-less tree) has the same 12 file names as M5's release dist
+  (`ai-cl-game-next-bevy-t11/dist/rs-m5-release`). sw.js's precache list is unchanged, `['./', apple-touch-icon.png, icon-192.png,
+  icon-512.png, icon-maskable-512.png, index.gzip.wasm, index.html, index.js, manifest.webmanifest, manual.html, pwa.js]`: every file
+  in the dist but sw.js itself and index.wasm (left out on purpose, M3B_NOTES §8: the page loads index.gzip.wasm), nothing listed that
+  is not there. `VERSION` differs: `soulduel-2a49f8d31718` (M5) → `soulduel-aec1ee08b98b`, so an installed app refetches.
+- Ten of the twelve files are byte-identical to M5's, **index.wasm, index.gzip.wasm and index.js among them** (this task's Rust edits
+  are all test code). index.html differs only by its comment line (where head.html comes from), and `VERSION` changes for that and
+  because build-web's hash now also reads the shell index.html (it sits in the page folder): not a code change.
+- The normal tree's `dist/rs-m6-tree` equals `dist/rs-m6` file for file (the two trees build the same page).
+- Gates on the normal tree (logs `build/gates/t2-*.log`): tests 538 / 0 / 3; clippy 0 / 0 / 0; replay-gate 83 (plain, `--snap`,
+  `--wasm`) and 99 (`--live`, `--live --snap`, `--wasm --live`); cvc 88 / 193 / 224; draw 139 (135 `--exact`, battle-2001, battle-2025,
+  cine-ic-kessa-getsuga, t5-hitboxes within the tolerance), 0 allocations; check-deps 0 / 0 / 0; page-smoke 17/18 on `dist/rs-m6-tree` (row 1, the wall clock, failed at load averages 60 and, alone, 236-241: the lead's load rule; it passed in lispless-check's run on the byte-identical `dist/rs-m6`); page-log-check rows
+  1-18; stills `--twice` (from `dist/rs-m6`): 137 stills in 16 scenarios byte-identical twice, minimum SSIM 0.9976 (cvc-hk w0-0, as
+  M5); script-sweep **not completed**: at load averages 270-350 its first (longest) script, duel-yama-s1, had not finished after 95 minutes, and the run was stopped (it would also need the Yamamoto phone scripts' alone-reruns). Not a pass. What stands for it: the page's index.wasm, index.gzip.wasm, index.js, pwa.js, manual.html, manifest and icons are byte-identical to M5's release dist, which passed the sweep, and page-log-check rows 6-18 (the same scripts' mechanism against the frozen page) passed on both dists. The lead's merge-time gate run reruns it.

@@ -1421,21 +1421,16 @@ mod tests {
         m
     }
 
-    /// Every CLOG of cpu-ki-ken.lisp / cpu-kh-ken.lisp has exactly one Rust log site with the same text (`~a` `~d` `~,1f` -> `{}`),
+    /// Every CLOG of cpu-ki-ken.lisp / cpu-kh-ken.lisp (their format strings: tests/fixtures/ken-clog-tags.txt, M6-R4) has exactly one
+    /// Rust log site with the same text (`~a` `~d` `~,1f` -> `{}`),
     /// and each `C` tag of the plan's census that comes from these files is one of them.
     #[test]
     fn ken_c_tags_have_a_site() {
-        let lisp = [include_str!("../../../../duel/lisp/cpu-ki-ken.lisp"), include_str!("../../../../duel/lisp/cpu-kh-ken.lisp")];
+        let lisp = include_str!("../../tests/fixtures/ken-clog-tags.txt");
         let rust = include_str!("ken_ki.rs");
         let rust = &rust[..rust.find("#[cfg(test)]").unwrap()];
-        let mut fmts = vec![];
-        for src in lisp {
-            for (i, _) in src.match_indices("(clog \"") {
-                let t = &src[i + 7..];
-                let t = &t[..t.find('"').unwrap()];
-                fmts.push(t.replace("~,1f", "{}").replace("~a", "{}").replace("~d", "{}"));
-            }
-        }
+        let fmts: Vec<String> =
+            lisp.lines().filter(|l| !l.starts_with('#')).map(|t| t.replace("~,1f", "{}").replace("~a", "{}").replace("~d", "{}")).collect();
         assert_eq!(fmts.len(), 28);
         for f in &fmts {
             assert_eq!(rust.matches(&format!("\"{f}\"")).count(), 1, "{f}");
