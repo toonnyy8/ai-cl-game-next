@@ -2,9 +2,11 @@
 
 （2026-10-29 起改名，之前叫 SOUL DUEL；程式碼和文件裡的 SOUL DUEL 指的是同一款遊戲。）
 
-1 對 1 的 3D 競技場格鬥遊戲，玩法參考《BLEACH: Rebirth of Souls》，角色取自《千年血戰篇》（TYBW）。整款遊戲用 Common Lisp 寫成，先由 ECL 編成 C，再由 Emscripten 編成 WebAssembly，在瀏覽器裡執行；畫面透過 SDL3 的 SDL_GPU（WebGPU 後端）繪製。所有模型、動作、特效、字形、音效和配樂都是程式產生的，整個專案沒有任何美術或音訊素材檔。
+1 對 1 的 3D 競技場格鬥遊戲，玩法參考《BLEACH: Rebirth of Souls》，角色取自《千年血戰篇》（TYBW）。整款遊戲用 Rust 寫成（`rs/`，遊戲引擎是 Bevy），編成 WebAssembly 在瀏覽器裡執行，畫面透過 Bevy 自己的算圖走 WebGPU。所有模型、動作、特效、字形、音效和配樂都是程式依 `rs/duel-data/data/` 的資料產生的，整個專案沒有任何美術或音訊素材檔。
 
-**線上試玩：<https://toonnyy8.github.io/ai-cl-game-next/>**（電腦用 Chrome／Edge；手機直拿可以單手玩，也能「加到主畫面」當 App 離線開）。完整的遊戲說明在遊戲內的 MANUAL，原始檔是 [duel/web/manual.html](duel/web/manual.html)。
+遊戲原本用 Common Lisp 寫成（ECL 編成 C、Emscripten 編成 WebAssembly、SDL3 的 SDL_GPU 繪圖），2026-11-26 起逐行移植到 Rust + Bevy，玩起來和凍結的 Lisp 版逐位元一致（[docs/bevy/BEVY_PORT.md](docs/bevy/BEVY_PORT.md)）；Lisp 版的程式碼、引擎和工具都保存在分支 `lisp-archive`。
+
+**線上試玩：<https://toonnyy8.github.io/ai-cl-game-next/>**（電腦用 Chrome／Edge；手機直拿可以單手玩，也能「加到主畫面」當 App 離線開）。完整的遊戲說明在遊戲內的 MANUAL，原始檔是 [rs/duel-app/web/manual.html](rs/duel-app/web/manual.html)。
 
 ![劍八開卍解的演出：全身染紅的鬼神型態](docs/duel/readme/ken-bankai.png)
 
@@ -62,77 +64,62 @@
 
 ## 會學習的電腦
 
-核心系統角色的電腦由 [duel/lisp/core-ai.lisp](duel/lisp/core-ai.lisp)（模糊規則）加上遊戲中的 MCTS（[duel/lisp/mcts-lite.lisp](duel/lisp/mcts-lite.lisp)、[duel/lisp/cpu-mcts.lisp](duel/lisp/cpu-mcts.lisp)）組成，風格是用 dream-rsi 在原生模擬裡搜尋出來的（[docs/guides/DREAM_RSI.zh-TW.md](docs/guides/DREAM_RSI.zh-TW.md)）。HARD 的一護對劍八會在 VS CPU 裡依每場結果小幅修正自己的打法選擇表（SETTINGS 的 LEARNING CPU，RESET LEARNING 可以清掉，存在瀏覽器裡）；它不讀你的按鍵，有反應延遲。細節在 [docs/duel/DUEL_AI_MCTS.md](docs/duel/DUEL_AI_MCTS.md) 與 [docs/duel/DUEL_AI_STRATEGY.md](docs/duel/DUEL_AI_STRATEGY.md)。
+核心系統角色的電腦由 [rs/duel-sim/src/cpu/core_ai.rs](rs/duel-sim/src/cpu/core_ai.rs)（模糊規則）加上遊戲中的 MCTS（[rs/duel-sim/src/cpu/mcts_lite.rs](rs/duel-sim/src/cpu/mcts_lite.rs)、[rs/duel-sim/src/cpu/mcts.rs](rs/duel-sim/src/cpu/mcts.rs)）組成，風格是用 dream-rsi 在原生模擬裡搜尋出來的（[docs/guides/DREAM_RSI.zh-TW.md](docs/guides/DREAM_RSI.zh-TW.md)）。HARD 的一護對劍八會在 VS CPU 裡依每場結果小幅修正自己的打法選擇表（SETTINGS 的 LEARNING CPU，RESET LEARNING 可以清掉，存在瀏覽器裡）；它不讀你的按鍵，有反應延遲。細節在 [docs/duel/DUEL_AI_MCTS.md](docs/duel/DUEL_AI_MCTS.md) 與 [docs/duel/DUEL_AI_STRATEGY.md](docs/duel/DUEL_AI_STRATEGY.md)。
 
 ## 建置與執行
 
 需要的工具鏈見下方「需求」。
 
 ```sh
-./build.sh duel                              # 建出 dist/duel/
-python3 -m http.server -d dist/duel 8000     # 用 Chrome 開 http://localhost:8000/
+tools/port/build-web.sh duel-app dist/rs-release release   # 建出 dist/rs-release/
+python3 -m http.server -d dist/rs-release 8000             # 用 Chrome 開 http://localhost:8000/
 ```
 
-`dist/duel/` 是可以直接放到任何靜態伺服器的完整網站：`index.html`、`index.js`、`index.wasm`（約 13 MB，含 HUD 的文字圖集）、說明書、PWA 的 manifest、service worker 和圖示。直接用 `file://` 開不行，瀏覽器不讓頁面這樣載入 wasm。第一次點擊或按鍵之後才會有聲音（瀏覽器的自動播放限制）。`tools/deploy-pages.sh` 把它發佈到 `gh-pages` 分支，也就是上面的線上版。
+`dist/rs-release/` 是可以直接放到任何靜態伺服器的完整網站：`index.html`、`index.js`、`index.gzip.wasm`（約 11 MB，頁面載入的是這份壓縮版；解壓後的 `index.wasm` 約 41 MB，含 HUD 的文字圖集）、說明書、PWA 的 manifest、service worker 和圖示。直接用 `file://` 開不行，瀏覽器不讓頁面這樣載入 wasm。第一次點擊或按鍵之後才會有聲音（瀏覽器的自動播放限制）。`tools/deploy-pages.sh` 把它發佈到 `gh-pages` 分支，也就是上面的線上版。
 
-Lisp 編譯錯誤會印在終端機，完整記錄在 `build/duel/lisp.log`；錯誤行號指向串接後的 `build/duel/game-all.lisp`，每個原始檔開頭都有 `;;;; ---- duel/lisp/xxx.lisp` 這類標記方便對照。
+`build-web.sh` 的第三個參數是 `release`（預設，最佳化後再跑 `wasm-opt -Oz`）或 `web-dev`（快速、不最佳化，改完程式後幾秒就能重建）。網址參數 `?view` 會開美術檢視器（動作逐格、轉台、鏡頭），`?lisp` 關掉使用者對移植版 Lisp 錯誤的修正、照凍結版的行為玩。
 
-其他建置目標：
+## 測試
+
+模擬是決定性的：固定 60 Hz 步長、所有輸入（鍵盤、觸控、手把、電腦）都走虛擬手把、亂數只在模擬步驟裡取。同一份 Rust 原始碼也編成原生程式，和瀏覽器裡的 wasm 逐位元一致，所以可以用固定種子的電腦對戰和輸入軌跡把關。
 
 ```sh
-./build.sh NAME a.lisp b.c        # 引擎加上指定檔案，建一個測試目標 dist/NAME/
-GAME_OPT=-O1 ./build.sh duel      # 改 Lisp 產生的 C 的最佳化等級（預設 -O2）
-EMCC_EXTRA="..." ./build.sh duel  # 額外的 emcc 連結參數
+cd rs
+cargo test --workspace --release                    # 主機測試；比對標準答案的測試讀 ORACLE（預設 build/oracle），ORACLE=none 會跳過它們並註明
+cargo clippy --workspace --all-targets --release -- -D warnings
+cargo build --release -p duel-tools
+cd ..
+rs/target/release/duel-tools cvc --check docs/bevy/cvc-tag.txt   # 固定種子的電腦對戰紀錄與參考檔逐行相同
+tools/port/replay-gate.sh                           # 凍結版錄下的輸入軌跡逐位元重播
+tools/port/page-smoke.sh dist/rs-release            # 無頭 Chrome 的頁面冒煙測試，啟動記憶體超過 116.6 MB 也算失敗
+python3 tools/port/stills.py --base dist/rs-base --rust dist/rs-release   # 改動前後的畫面定格逐位元組相同
 ```
 
-## 測試與平衡
+標準答案（`build/oracle`）是凍結的 Lisp 版錄下的軌跡、畫面與頁面紀錄，不進 git；取得方式見 [docs/bevy/M6_NOTES.md](docs/bevy/M6_NOTES.md) §1。移植後使用者要求的改動用 Rust 對 Rust 的基準把關（[docs/bevy/ref/README.md](docs/bevy/ref/README.md)）。
 
-模擬是決定性的：固定 60 Hz 步長、所有輸入（鍵盤、觸控、電腦）都走虛擬手把、亂數只在模擬步驟裡取。同一份原始碼也編成原生程式跑大量電腦對戰，結果和瀏覽器逐位元一致，所以平衡可以用統計來把關。
-
-```sh
-E=/media/8tsp/projects/ecl-24.5.10/ecl-emscripten-host/bin/ecl
-$E --norc --load tests/duel-rules-test.lisp        # 規則與招式表（主機上跑，幾秒，檢查分在 tests/duel-rules/*.lisp）
-$E --norc --load tests/duel-control-test.lisp      # 操作與指令表（另有 learn-test、input-test、touch-test、cine-test）
-tools/pkgcheck.sh duel                             # 未定義、未 export、覆蓋引擎的函式
-node tools/run.mjs dist/duel --fixed-dt 16.666667 --secs 8 --shot s.png   # 無頭 Chrome 冒煙測試，啟動記憶體超過 110 MB 也算失敗
-python3 tools/simgate.py --summary                 # 原生模擬：每組配對的 K.O. 率與比賽時間中位數
-python3 tools/assistgate.py                        # 亂按玩家在各種輔助設定下的勝率
-python3 tools/aieval.py --char 2                   # 單一角色電腦 AI 的強度與風格分數
-python3 tests/style-gates.py cvc dist/duel         # 固定種子的電腦對戰紀錄與參考檔逐行相同
-python3 tests/style-gates.py looks BASE dist/duel  # 重構用：115 張畫面定格和改版前逐像素相同
-```
-
-`tools/run.mjs` 不需要安裝任何套件：它起一個小 HTTP 伺服器，用 DevTools 協定開無頭 Chrome（WebGPU 走 SwiftShader），把 console 輸出轉到終端機，照腳本在指定時間送出按鍵、觸控、`eval` 並拍截圖；頁面丟出 JS 例外時結束碼是 1。瀏覽器腳本由 `python3 tests/scripts/duel.py` 產生，腳本透過 `Module._debug_cmd(n)` 跳到指定情境。每一關的通過標準、除錯指令和效能數字在 [docs/duel/DUEL_GAMEPLAY.md](docs/duel/DUEL_GAMEPLAY.md)，怎麼把關見 skill `sim-balance-gates`。
+`tools/run.mjs` 不需要安裝任何套件：它起一個小 HTTP 伺服器，用 DevTools 協定開無頭 Chrome（WebGPU 走 SwiftShader），把 console 輸出轉到終端機，照腳本在指定時間送出按鍵、觸控、`eval` 並拍截圖；頁面丟出 JS 例外時結束碼是 1。瀏覽器腳本由 `python3 tests/scripts/duel.py` 產生，腳本透過 `Module._debug_cmd(n)` 跳到指定情境。除錯指令在 [docs/duel/DUEL_GAMEPLAY.md](docs/duel/DUEL_GAMEPLAY.md)，每一關的指令與通過標準在 [AGENTS.md](AGENTS.md)「Tests and gates」，怎麼把關見 skill `sim-balance-gates`。
 
 ## 資料夾
 
 ```
-duel/        SOUL DUEL（DUEL 套件）
-  lisp/        規則與調校（rules、tuning、kit、control、learn）、系統（fighter、combat、hazards、ai、assist、camera、
-               hud、flow、endless、rogue……）、每個角色一組同前綴的檔案（ken*、ichigo*、hisagi*：招式、AI、動作、繪圖、過場、特效；
-               已封存的山本、露琪亞、千手丸、Lille 的檔案在分支 `retired-kits`）、共用的畫風（body、brush、vfx、stage、cinema、glyphs、sounds）
-  web/         HTML 外殼、說明書 manual.html、PWA（manifest、service worker、圖示）
-  MANIFEST     原始檔的編譯順序，第一行 `# title: SOUL DUEL`
-engine/      可重複使用的引擎（ENGINE 套件），不知道任何一款遊戲的存在
-  lisp/        數學、命中判定、虛擬手把、觸控、平台、算圖、模型產生、UI、音訊、動畫、剛體角色、時間與固定步長、
-               特效、過場導演、ECS、app（RUN-GAME）
-  c/           engine.h（Lisp 呼叫的所有 C 函式）、main.c（啟動 ECL、GC、主迴圈）、platform.c、render.c、audio.c、rng.c
-  shaders/     WGSL 著色器
-  web/         共用的 HTML 外殼：向瀏覽器要 WebGPU 裝置、載入進度、錯誤畫面
-tools/       建置、無頭測試、原生模擬與各種把關工具、部署、vendor 腳本
-tests/       主機測試、瀏覽器腳本產生器、截圖與畫風檢查
-skills/      九個 Claude skill（遊戲開發流程、平衡把關、畫風、角色設計與重做、招式模組、電腦 AI、動作風格），另有子模組 sakurai-skill（第三方，clone 後執行 git submodule update --init）
-docs/        文件，依主題分資料夾
-vendor/      wasm 版 ECL、帶 WebGPU 後端的 SDL3、Dawn 的 emdawnwebgpu
+rs/              遊戲本體：一個 Cargo workspace，一個 crate 一件事
+  duel-sim/        決定性的遊戲模擬（不依賴 Bevy）：規則、角色與招式、戰鬥、核心三角、電腦 AI（模糊規則、MCTS、策略、線上學習）、
+                   練習模式、除錯指令登錄表；每個角色一個模組（ken、ichigo、hisagi、yama）
+  duel-data/       原本在 Lisp 裡的資料，以 JSON 存放：角色、招式、動作、身體、調校數值、表格、字形、HUD 的文字圖集與字型授權
+  duel-look/       畫面與聲音的純資料計算（不依賴 Bevy）：骨架與動作、模型、角色繪圖、特效、過場、HUD 與選單、音效合成、觸控板、美術檢視器
+  duel-app/        Bevy 程式：算圖、輸入、遊戲迴圈、頁面橋接；web/ 是 HTML 外殼、說明書 manual.html、PWA（manifest、service worker、圖示）
+  duel-tools/      原生命令列工具：重播軌跡、電腦對戰比對、繪圖比對、資料檢查
+tools/           無頭 Chrome（run.mjs）、port/（建置網頁與各種把關工具）、部署
+tests/scripts/   瀏覽器腳本與它們的產生器
+skills/          八個 Claude skill（遊戲開發流程、平衡把關、畫風、角色設計與重做、招式模組、電腦 AI、動作風格），另有子模組 sakurai-skill（第三方，clone 後執行 git submodule update --init）
+docs/            文件，依主題分資料夾（bevy/ 是移植與把關的紀錄）
 ```
 
-已停止開發的 Babylon.js + TypeScript 移植版不在 `main`，程式碼和紀錄都放在 `babylon` 分支。
-
-每個建置目標是一個有 `MANIFEST` 的目錄：一行一個原始檔，依序編譯；`.lisp` 檔（引擎在前）串成一個編譯單元交給 ECL，`.c` 檔在連結時交給 emcc。為什麼這樣做，見教材第 1 步。
+已停止開發的 Babylon.js + TypeScript 移植版不在 `main`，程式碼和紀錄都放在 `babylon` 分支。Lisp 版（`duel/`、`engine/`、ECL 工具鏈與它的測試）在分支 `lisp-archive`。
 
 ## 文件與學習路徑
 
-- **[docs/guides/TUTORIAL.zh-TW.md](docs/guides/TUTORIAL.zh-TW.md)**：從建置開始，依序看幀迴圈與 GC、ECS、純函式規則、事件、算圖，再用 SOUL DUEL 學虛擬手把、角色即資料、同時結算的命中、過場導演和決定性重播，最後有練習題。
+- **[docs/guides/TUTORIAL.zh-TW.md](docs/guides/TUTORIAL.zh-TW.md)**（Lisp 版的學習路徑，程式在分支 `lisp-archive`；Rust 版的架構見 [docs/bevy/BEVY_PORT.md](docs/bevy/BEVY_PORT.md) §4）：從建置開始，依序看幀迴圈與 GC、ECS、純函式規則、事件、算圖，再用 SOUL DUEL 學虛擬手把、角色即資料、同時結算的命中、過場導演和決定性重播，最後有練習題。
 - [docs/README.md](docs/README.md)：全部文件的索引，一行一份。
 - [docs/DEVLOG.zh-TW.md](docs/DEVLOG.zh-TW.md)：開發紀錄，每個設計決定的來由。
 - [docs/guides/PLAYBOOK.zh-TW.md](docs/guides/PLAYBOOK.zh-TW.md)、[docs/guides/CHARACTER_DESIGN.zh-TW.md](docs/guides/CHARACTER_DESIGN.zh-TW.md) 與 `skills/`：可重複使用的開發經驗。
@@ -143,73 +130,23 @@ vendor/      wasm 版 ECL、帶 WebGPU 後端的 SDL3、Dawn 的 emdawnwebgpu
 
 **瀏覽器**：支援 WebGPU 的瀏覽器，例如 Chrome／Edge 113 以上（Windows、macOS、ChromeOS、Android；Linux 視顯示卡和驅動而定，可試 `google-chrome --enable-unsafe-webgpu --enable-features=Vulkan`）、Safari 26 以上、Windows 上的 Firefox 141 以上。不支援時頁面會顯示「WEBGPU UNAVAILABLE」。
 
-**建置工具鏈**：以下是這台機器上實際使用的版本。路徑寫死在 `build.sh`、`tools/build.lisp` 與 `tools/pkgcheck.sh`，可以用環境變數覆寫；`tools/setup-cloud-env.sh` 能在全新的雲端容器裡把整套工具鏈重建在這些路徑（約 15 分鐘）。
+**建置工具鏈**：以下是這台機器上實際使用的版本。
 
 | 元件 | 版本／位置 | 用途 |
 |---|---|---|
-| ECL host 版 | ECL 24.5.10，32 位元 i386 版，裝在 `/media/8tsp/projects/ecl-24.5.10/ecl-emscripten-host`（`ECL_HOST` 可覆寫） | 在主機上把 Lisp 編成 C，C 編譯器指定為 `emcc`；也用來跑主機測試 |
-| ECL wasm32 交叉編譯版 | 同一份原始碼樹，`build/` 目錄是 `--host=wasm32-unknown-emscripten` 的建置結果 | 提供 `libecl`、Boehm GC、GMP 的 wasm 版本 |
-| Emscripten | emsdk 4.0.12，位於 `/media/8tsp/projects/emsdk`（`EMSDK_DIR` 可覆寫） | 編譯、連結成 wasm |
-| SDL3 | SDL PR #16020（實驗性的 SDL_GPU WebGPU 後端，尚未合併）固定在某個 commit，加上本地修正 `vendor/sdl3-webgpu.patch`，建好的靜態庫在 `vendor/sdl3-webgpu/` | 視窗、SDL_GPU 算圖、輸入、音訊 |
-| emdawnwebgpu | Dawn `v20260917.220300` 的套件，放在 `vendor/emdawn/`（emsdk 4.0.12 內建的版本太舊，列舉值和 SDL 的 `webgpu.h` 對不上） | WebGPU 的 C API 實作 |
-| Node.js | ≥ 22（本機 v22.18.0） | 執行 `tools/run.mjs`（用到內建的 `WebSocket`） |
+| Rust | rustc 1.99（edition 2024），加上 `wasm32-unknown-unknown` target（`rustup target add wasm32-unknown-unknown`） | 編譯遊戲；Bevy 0.20.1 等依賴的版本鎖在 `rs/Cargo.lock` |
+| wasm-bindgen-cli | 和 `rs/Cargo.lock` 裡的 wasm-bindgen 同版本（目前 0.2.130），裝在 `~/.cargo/bin`（`cargo install wasm-bindgen-cli --version 0.2.130`） | 產生頁面載入 wasm 用的 `index.js` |
+| binaryen 的 `wasm-opt` | `PATH` 上的 `wasm-opt`，沒有時用 emsdk 附的 `/media/8tsp/projects/emsdk/upstream/bin/wasm-opt`（`WASM_OPT` 可覆寫） | release 版的 `-Oz` 縮小 |
+| Node.js | ≥ 22（本機 v22.18.0） | 執行 `tools/run.mjs`（用到內建的 `WebSocket`）與 wasm32 的重播閘門 |
 | Google Chrome | 系統上的 `google-chrome` | 無頭測試 |
-| Python 3 | 任意版本 | 產生測試腳本、原生模擬的把關工具、`python3 -m http.server` |
-
-### vendor/ecl 從哪來
-
-`vendor/ecl/` 放的是 wasm32 版 ECL 的靜態函式庫和標頭檔，已經在專案裡，一般不需要重做。要重新產生的話：
-
-```sh
-ECL_SRC=/media/8tsp/projects/ecl-24.5.10 ./tools/vendor-ecl.sh
-```
-
-這支腳本會把交叉建置產生的 `libeclmin.a`（C 核心）、`liblsp.a`（編譯好的 Lisp 核心）和 `c/all_symbols2.o` 合成一個 `libecl.a`，再複製 `libeclgc.a`、`libeclgmp.a` 以及 `ecl-emscripten/ecl` 的標頭檔。交叉建置目錄裡雖然也有 `libecl.so`，但那是 Emscripten 的 SIDE_MODULE（帶 `dylink.0` 區段），不能拿來靜態連結。
-
-### vendor/sdl3-webgpu 與 vendor/emdawn 從哪來
-
-```sh
-./tools/vendor-sdl3-webgpu.sh
-```
-
-腳本會抓 SDL PR #16020 的固定 commit、套用 `vendor/sdl3-webgpu.patch`、用 emcmake 建出不含 OpenGL／GLES／SDL_Renderer 的靜態 SDL3，再下載對應版本的 emdawnwebgpu。patch 裡每一處修正都標了 `raven-edge patch:` 註解，原因寫在 [docs/DEVLOG.zh-TW.md](docs/DEVLOG.zh-TW.md) 第 11 節。注意：SDL 專案不接受 AI 產生的程式碼貢獻，這些修正只供本專案使用，要回報上游必須由人自行確認並重寫。
-
-### 從頭建置 ECL 交叉編譯工具鏈
-
-步驟照 ECL 原始碼裡 `INSTALL` 的「Cross-compile for the WASM platform」一節，重點如下：
-
-```sh
-cd ecl-24.5.10
-
-# 1. 32 位元的 host ECL（wasm32 是 32 位元，host 的 fixnum 大小必須一致）
-./configure ABI=32 CFLAGS="-m32 -g -O2" LDFLAGS="-m32 -g -O2" \
-            --prefix=`pwd`/ecl-emscripten-host --disable-threads
-make -j16 && make install
-rm -rf build/
-
-# 2. 啟用 emsdk，告訴交叉建置要用哪個 host ECL
-source /path/to/emsdk/emsdk_env.sh
-export ECL_TO_RUN=`pwd`/ecl-emscripten-host/bin/ecl
-
-# 3. 交叉編譯 wasm32 核心
-emconfigure ./configure \
-            --host=wasm32-unknown-emscripten \
-            --build=x86_64-pc-linux-gnu \
-            --with-cross-config=`pwd`/src/util/wasm32-unknown-emscripten.cross_config \
-            --prefix=`pwd`/ecl-emscripten \
-            --with-tcp=no --with-cmp=no
-emmake make && emmake make install
-```
-
-本機那份交叉建置最後的 `CFLAGS` 是 `-DECL_C_COMPATIBLE_VARIADIC_DISPATCH -O0 -fPIC`（見 `build/config.log`）。其中 `-DECL_C_COMPATIBLE_VARIADIC_DISPATCH` 很重要：遊戲這邊編譯時也必須加同一個旗標，`build.sh` 和 `tools/build.lisp` 都已經加了。兩邊不一致的話，`struct ecl_cfun` 的欄位配置會對不上，執行時會在 `call_indirect` 直接 trap。ECL 的 `INSTALL` 說測試過的是 emsdk 3.1.41，我們用 4.0.12 也能建。
+| Python 3 | 任意版本 | 產生測試腳本、把關工具、`python3 -m http.server` |
 
 ## 致謝與限制
 
-建立在這些專案之上：[ECL](https://ecl.common-lisp.dev/)（Embeddable Common Lisp）、[Emscripten](https://emscripten.org/)、[SDL3](https://libsdl.org/) 與其 SDL_GPU WebGPU 後端草稿（PR #16020）、Google Dawn 的 emdawnwebgpu、Boehm GC、GMP。SOUL DUEL 是參考《BLEACH: Rebirth of Souls》的非商業同人練習作品，角色與招式名稱應使用者要求使用，素材全部由程式產生。這個專案由多個 AI agent 分工完成，流程記錄在 DEVLOG 第 9 節與第 14 節。
+建立在這些專案之上：[Rust](https://www.rust-lang.org/)、[Bevy](https://bevyengine.org/)、wasm-bindgen、binaryen。移植前的 Lisp 版（分支 `lisp-archive`）建立在 [ECL](https://ecl.common-lisp.dev/)（Embeddable Common Lisp）、[Emscripten](https://emscripten.org/)、[SDL3](https://libsdl.org/) 與其 SDL_GPU WebGPU 後端草稿（PR #16020）、Google Dawn 的 emdawnwebgpu、Boehm GC、GMP 之上。SOUL DUEL 是參考《BLEACH: Rebirth of Souls》的非商業同人練習作品，角色與招式名稱應使用者要求使用，素材全部由程式產生。這個專案由多個 AI agent 分工完成，流程記錄在 DEVLOG 第 9 節與第 14 節。
 
 已知限制：
 
 - 自動測試的畫面都在 SwiftShader 上拍攝與比對；手感、節奏和實體 GPU 上的畫面要靠真人試玩確認。
-- 依賴尚未合併的 SDL WebGPU 後端分支和本地 patch。
-- `libecl` 是 `-O0` 建的，ECL 執行期函式跑的是沒最佳化的程式碼。
-- 記憶體回收只在幀與幀之間進行，每次是一次完整回收（約 20 毫秒）；每幀配置壓到約 3 KB 後，大約兩分多鐘才發生一次（DEVLOG 第 404–405 節）。
+- 標準答案（凍結的 Lisp 版錄下的軌跡與頁面）只存在本機與備份，不進 git；凍結版的 wasm 無法逐位元組重建（[docs/bevy/M6_NOTES.md](docs/bevy/M6_NOTES.md) §1）。
+- 移植版保留了 Lisp 版的錯誤以維持逐位元一致，使用者裁決要修的放在可開關的 `Match.rulings` 後面（[docs/bevy/DIVERGENCES.md](docs/bevy/DIVERGENCES.md)）。
