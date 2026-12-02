@@ -3,6 +3,9 @@
 //! default), played to its end. Prints GO-RESULTS's RESULTS line and HASH-LOG's 600-tick hash lines, each after its pair's name:
 //! build/oracle/cvc-tag.txt's format (MC-FULL-LOG's and STRAT-LOG's cost lines are not G2's: not printed, never compared).
 //! `--check FILE`: those lines against FILE's lines of the same pairs (its `#` lines skipped); exit 1 on any difference.
+//! `--write FILE`: those lines into FILE under a `#` header (the seed, the pairs, the commit): a Rust-vs-Rust reference that `--check`
+//! compares (M6-R3, docs/bevy/ref/README.md; the old G2 `--cvc` regeneration). Never the answer key's docs/bevy/cvc-tag*.txt.
+//! `--rulings all`: the matches with every user ruling on (`Rulings::ALL`, the page's play) instead of none (the key's, the default).
 //! Hisagi's pairs `kh,hk,hi,ih,hh` (M4a-R6, build/oracle/cvc-tag-h.txt) are debug 2102 then 2000 + their own seed (START-CVC draws the
 //! pair from it: KH 12, HK 41, HI 18, IH 2, HH 4); `--seed` is the G2 three's only.
 //! Yamamoto's pairs `yk,ky,yi,iy,yh,hy,yy` (M4b-R4, build/oracle/cvc-tag-y.txt) likewise: 2000 + YK 28, KY 47, YI 1, IY 25, YH 16, HY 3,
@@ -11,10 +14,10 @@ use duel_sim::components::Flow;
 use duel_sim::cpu::Search;
 use duel_sim::flow::{self, PilotInput};
 use duel_sim::hashline::state_hash_line;
-use duel_sim::state::{Match, Winner};
+use duel_sim::state::{Match, Rulings, Winner};
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: duel-tools cvc [--seed N] [--pairs ii,ik,kk,kh,hk,hi,ih,hh,yk,ky,yi,iy,yh,hy,yy] [--check FILE]";
+const USAGE: &str = "usage: duel-tools cvc [--seed N] [--pairs ii,ik,kk,kh,hk,hi,ih,hh,yk,ky,yi,iy,yh,hy,yy] [--rulings all|none] [--check FILE | --write FILE]";
 /// Every pair, in the printing order: G2's three, Hisagi's five, then Yamamoto's seven (cvc-tag-y.txt's order).
 const PAIRS: [&str; 15] = ["ii", "ik", "kk", "kh", "hk", "hi", "ih", "hh", "yk", "ky", "yi", "iy", "yh", "hy", "yy"];
 
@@ -58,7 +61,7 @@ impl PilotInput for Lines {
 
 /// One pair's match (`ii` / `ik` / `kk` at SEED; Hisagi's five and Yamamoto's seven at their own seeds): its lines, or the Lisp error
 /// that halted it (`Match.halt`).
-pub fn run_pair(data: &'static duel_data::Data, pair: &'static str, seed: i64) -> Result<Vec<String>, String> {
+pub fn run_pair(data: &'static duel_data::Data, pair: &'static str, seed: i64, rulings: Rulings) -> Result<Vec<String>, String> {
     let cmd = match pair {
         "ii" => 3000 + seed,
         "ik" => 4000 + seed,
@@ -78,6 +81,7 @@ pub fn run_pair(data: &'static duel_data::Data, pair: &'static str, seed: i64) -
         _ => return Err(format!("no pair {pair}")),
     };
     let mut m = Match::new(data);
+    m.rulings = rulings;
     flow::go_title(&mut m);
     m.cmds.extend([2102, cmd]);
     let (s, mut l) = (&mut Search::new(), Lines { pair, out: vec![], results: false });
@@ -95,7 +99,7 @@ pub fn run_pair(data: &'static duel_data::Data, pair: &'static str, seed: i64) -
 }
 
 pub fn cvc_cmd(args: &[String]) -> ExitCode {
-    let (mut seed, mut pairs, mut check) = (7, vec!["ii", "ik", "kk"], None);
+    let (mut seed, mut pairs, mut file, mut out, mut rulings) = (7, vec!["ii", "ik", "kk"], None, None, Rulings::default());
     let mut it = args.iter();
     while let Some(k) = it.next() {
         let v = it.next();
@@ -104,7 +108,9 @@ pub fn cvc_cmd(args: &[String]) -> ExitCode {
             ("--pairs", Some(v)) if v.split(',').all(|p| PAIRS.contains(&p)) => {
                 pairs = PAIRS.into_iter().filter(|p| v.split(',').any(|x| x == *p)).collect()
             }
-            ("--check", Some(v)) => check = Some(v.clone()),
+            ("--rulings", Some(v)) if v == "all" || v == "none" => rulings = if v == "all" { Rulings::ALL } else { Rulings::default() },
+            ("--check", Some(v)) if out.is_none() => file = Some(v.clone()),
+            ("--write", Some(v)) if file.is_none() => out = Some(v.clone()),
             _ => {
                 eprintln!("cvc: bad argument {k:?}{}\n{USAGE}", v.map_or(String::new(), |v| format!(" {v:?}")));
                 return ExitCode::from(2);
@@ -114,7 +120,7 @@ pub fn cvc_cmd(args: &[String]) -> ExitCode {
     let data: &'static duel_data::Data = Box::leak(Box::new(duel_data::Data::embedded()));
     let mut got = vec![];
     for p in &pairs {
-        match run_pair(data, p, seed) {
+        match run_pair(data, p, seed, rulings) {
             Ok(l) => got.extend(l),
             Err(e) => {
                 println!("cvc: {e}");
@@ -122,46 +128,93 @@ pub fn cvc_cmd(args: &[String]) -> ExitCode {
             }
         }
     }
-    let Some(file) = check else {
+    if let Some(f) = out {
+        return match write(&f, &pairs, seed, rulings, &got) {
+            Ok(()) => {
+                println!("cvc wrote {} lines of {} to {f}", got.len(), pairs.join(","));
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                println!("cvc: {f}: {e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    let Some(file) = file else {
         got.iter().for_each(|l| println!("{l}"));
         return ExitCode::SUCCESS;
     };
-    let want: Vec<String> = match std::fs::read_to_string(&file) {
-        Ok(t) => t.lines().filter(|l| !l.starts_with('#') && pairs.iter().any(|p| l.starts_with(&format!("{p} ")))).map(String::from).collect(),
-        Err(e) => {
-            println!("cvc: {file}: {e}");
-            return ExitCode::FAILURE;
-        }
-    };
-    match (0..want.len().max(got.len())).find(|&i| want.get(i) != got.get(i)) {
-        None => {
+    match check(&file, &pairs, &got) {
+        Ok(n) => {
             let sd = if pairs.iter().any(|p| ["ii", "ik", "kk"].contains(p)) { format!("seed {seed} ") } else { String::new() }; // (the other pairs: their own seeds)
-            println!("cvc OK {sd}{}: {} lines equal to {file}", pairs.join(","), got.len());
+            println!("cvc OK {sd}{}: {n} lines equal to {file}", pairs.join(","));
             ExitCode::SUCCESS
         }
-        Some(i) => {
-            println!("cvc DIFFERS at line {} of {} (want {}):\n  want {:?}\n  got  {:?}", i + 1, got.len(), want.len(), want.get(i), got.get(i));
+        Err(e) => {
+            println!("cvc{e}");
             ExitCode::FAILURE
         }
     }
 }
 
+/// GOT, the lines of PAIRS, into FILE under one `#` header line (`--check` skips it): the reference `--check` compares.
+fn write(file: &str, pairs: &[&str], seed: i64, rulings: Rulings, got: &[String]) -> std::io::Result<()> {
+    let rev = std::process::Command::new("git").args(["describe", "--always", "--dirty", "--abbrev=8"]).output();
+    let rev = rev.ok().filter(|o| o.status.success()).map_or("?".into(), |o| String::from_utf8_lossy(&o.stdout).trim().to_string());
+    let head = format!(
+        "# duel-tools cvc --seed {seed} --pairs {} --rulings {} --write (at {rev}): RESULTS and 600-tick hash lines, a Rust-vs-Rust reference for --check (M6-R3)\n",
+        pairs.join(","),
+        if rulings == Rulings::ALL { "all" } else { "none" }
+    );
+    std::fs::write(file, head + &got.iter().map(|l| format!("{l}\n")).collect::<String>())
+}
+
+/// GOT against FILE's lines of the same PAIRS (its `#` lines skipped): Ok(lines equal), or Err(": FILE: why" / " DIFFERS ...").
+fn check(file: &str, pairs: &[&str], got: &[String]) -> Result<usize, String> {
+    let t = std::fs::read_to_string(file).map_err(|e| format!(": {file}: {e}"))?;
+    let want: Vec<&str> = t.lines().filter(|l| !l.starts_with('#') && pairs.iter().any(|p| l.starts_with(&format!("{p} ")))).collect();
+    match (0..want.len().max(got.len())).find(|&i| want.get(i).copied() != got.get(i).map(String::as_str)) {
+        None => Ok(got.len()),
+        Some(i) => Err(format!(
+            " DIFFERS at line {} of {} (want {}):\n  want {:?}\n  got  {:?}",
+            i + 1,
+            got.len(),
+            want.len(),
+            want.get(i),
+            got.get(i)
+        )),
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    /// G2's three matches at seed 7 equal build/oracle/cvc-tag.txt line for line (the gate's step 1; skipped without the key).
+    /// G2's three matches at seed 7 equal the committed docs/bevy/cvc-tag.txt line for line (the gate's step 1; the key's copy is
+    /// byte-equal, so this test never needs build/oracle and never skips).
     #[test]
     fn cvc_equals_the_tag() {
-        let dir = std::env::var("ORACLE").unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../build/oracle").into());
-        let Ok(tag) = std::fs::read_to_string(format!("{dir}/cvc-tag.txt")) else {
-            eprintln!("skipped: no {dir}/cvc-tag.txt (set ORACLE)");
-            return;
-        };
+        let tag = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/bevy/cvc-tag.txt"));
         let data: &'static duel_data::Data = Box::leak(Box::new(duel_data::Data::embedded()));
         let mut got = vec![];
         for p in ["ii", "ik", "kk"] {
-            got.extend(super::run_pair(data, p, 7).unwrap());
+            got.extend(super::run_pair(data, p, 7, super::Rulings::default()).unwrap());
         }
         let want: Vec<&str> = tag.lines().filter(|l| !l.starts_with('#')).collect();
         assert_eq!(got, want);
+    }
+
+    /// A reference `cvc --write` makes passes its own `--check` (M6-R3, Review Focus 4): seed 7, pair ii.
+    #[test]
+    fn cvc_write_then_check_passes() {
+        let data: &'static duel_data::Data = Box::leak(Box::new(duel_data::Data::embedded()));
+        let got = super::run_pair(data, "ii", 7, super::Rulings::default()).unwrap();
+        let f = std::env::temp_dir().join(format!("cvc-write-{}.txt", std::process::id()));
+        let f = f.to_str().unwrap();
+        super::write(f, &["ii"], 7, super::Rulings::default(), &got).unwrap();
+        assert!(std::fs::read_to_string(f).unwrap().starts_with("# "), "a header line");
+        assert_eq!(super::check(f, &["ii"], &got), Ok(got.len()));
+        let mut moved = got.clone();
+        moved[0].push('x');
+        assert!(super::check(f, &["ii"], &moved).is_err(), "a moved line fails the check");
+        std::fs::remove_file(f).unwrap();
     }
 }

@@ -11,13 +11,17 @@
 //! B; a trials trace is refused, exit 3), `--resync` (a T / A mismatch noted, the recorded vpads / sim stream / plan written back, the
 //! run goes on; exit 1, the first 20 listed after the outcome), `--inject-side N` (a vs trace's human side injected),
 //! `--inject-plan` (MC-FULL-STEP's plan changes copied from the next record at each step's end, the job sections not compared). Each needs `--live`.
-//! `cvc [--seed N] [--pairs ii,ik,kk] [--check FILE]`: G2's CPU matches, their RESULTS and hash lines (cvc.rs).
+//! `repin-data [DIR]`: rewrite DIR's manifest.json (default rs/duel-data/data) from its data: the counts and the float checksum, so
+//! check-data passes after a hand edit of the JSON (M6-R3; the embedded copy changes on the next build).
+//! `cvc [--seed N] [--pairs ii,ik,kk] [--check FILE | --write FILE]`: G2's CPU matches, their RESULTS and hash lines (cvc.rs).
 //! `draw --check FILE.bin [--arrays …] [--frames A-B] [--skip A-B]… [--exact] [--log] [--data DIR]`: a draw-key scene replayed and its
 //! frames compared (draw.rs).
 mod cvc;
 mod draw;
 mod draw_dev;
 mod frame_time;
+#[cfg(test)]
+mod oracle;
 mod replay;
 #[allow(dead_code)]
 mod trace;
@@ -29,12 +33,25 @@ fn main() -> ExitCode {
     let plain = |a: &[String]| a.iter().all(|x| !x.starts_with("--"));
     match (args.first().map(String::as_str), &args[args.len().min(1)..]) {
         (Some("check-data"), a) if a.len() <= 1 && plain(a) => check_data(a.first()),
+        (Some("repin-data"), a) if a.len() <= 1 && plain(a) => {
+            let dir = a.first().map_or(concat!(env!("CARGO_MANIFEST_DIR"), "/../duel-data/data"), String::as_str);
+            match repin(dir.as_ref()) {
+                Ok(m) => {
+                    print!("repin-data {dir}/manifest.json: {m}");
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("repin-data: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
         (Some("parse-trace"), [t]) if plain(&args[1..]) => parse_trace(t),
         (Some("replay"), a) => replay_cmd(a),
         (Some("cvc"), a) => cvc::cvc_cmd(a),
         (Some("draw"), a) => draw::draw_cmd(a),
         _ => {
-            eprintln!("usage: duel-tools check-data [dir] | parse-trace <trace> | cvc [--seed N] [--pairs ii,ik,kk] [--check FILE]\n{}\n{}", replay::USAGE, draw::USAGE);
+            eprintln!("usage: duel-tools check-data [dir] | repin-data [dir] | parse-trace <trace> | cvc [--seed N] [--pairs ii,ik,kk] [--check FILE | --write FILE]\n{}\n{}", replay::USAGE, draw::USAGE);
             ExitCode::from(2)
         }
     }
@@ -51,17 +68,32 @@ fn check_data(dir: Option<&String>) -> ExitCode {
         },
         None => Data::embedded(),
     };
+    if check(&d) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}
+
+/// Print D's counts and float checksum against its manifest's; true when both equal.
+fn check(d: &Data) -> bool {
     let mut ok = true;
     for (f, n) in d.counts() {
         let want = d.manifest.counts.get(&f).copied();
         ok &= want == Some(n);
         println!("{f:<18} {n:>6}{}", if want == Some(n) { "" } else { "  MISMATCH manifest" });
     }
-    let sum = format!("{:016x}", checksum::floats(&d));
+    let sum = format!("{:016x}", checksum::floats(d));
     ok &= sum == d.manifest.float_checksum;
     println!("float_checksum {sum} manifest {}", d.manifest.float_checksum);
     println!("{}", if ok { "check-data PASS" } else { "check-data FAIL" });
-    if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+    ok
+}
+
+/// DIR's manifest.json rewritten from DIR's data (counts, float checksum; `skipped_tuning` kept: the extractor's count): the new text.
+fn repin(dir: &std::path::Path) -> Result<String, String> {
+    let d = Data::load(dir)?;
+    let m = serde_json::json!({ "counts": d.counts(), "float_checksum": format!("{:016x}", checksum::floats(&d)),
+        "skipped_tuning": d.manifest.skipped_tuning });
+    let text = format!("{m}\n");
+    std::fs::write(dir.join("manifest.json"), &text).map_err(|e| format!("{}: {e}", dir.display()))?;
+    Ok(text)
 }
 
 fn replay_cmd(args: &[String]) -> ExitCode {
@@ -163,5 +195,31 @@ pub mod alloc_count {
     /// This thread's allocations so far.
     pub fn count() -> u64 {
         N.with(Cell::get)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// `repin-data` on a copy of the data: unchanged, it writes today's manifest.json byte for byte; with one float changed, check-data
+    /// fails before it and passes after it; the original data still passes.
+    #[test]
+    fn repin_data_round_trips() {
+        let src = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../duel-data/data"));
+        let tmp = std::env::temp_dir().join(format!("repin-data-{}", std::process::id()));
+        std::fs::create_dir_all(&tmp).unwrap();
+        for f in duel_data::FILES.iter().chain(&["manifest.json"]) {
+            std::fs::copy(src.join(f), tmp.join(f)).unwrap();
+        }
+        let manifest = std::fs::read(src.join("manifest.json")).unwrap();
+        super::repin(&tmp).unwrap();
+        assert_eq!(std::fs::read(tmp.join("manifest.json")).unwrap(), manifest, "an unchanged repin rewrites the manifest byte for byte");
+        let t = std::fs::read_to_string(tmp.join("tuning.json")).unwrap();
+        assert!(t.contains("\"*AI-BURST-LOW*\":0.5,"));
+        std::fs::write(tmp.join("tuning.json"), t.replacen("\"*AI-BURST-LOW*\":0.5,", "\"*AI-BURST-LOW*\":0.55,", 1)).unwrap();
+        assert!(!super::check(&duel_data::Data::load(&tmp).unwrap()), "a changed float fails check-data before the repin");
+        super::repin(&tmp).unwrap();
+        assert!(super::check(&duel_data::Data::load(&tmp).unwrap()), "check-data passes after the repin");
+        assert!(super::check(&duel_data::Data::load(src).unwrap()), "the original data still passes");
+        std::fs::remove_dir_all(&tmp).unwrap();
     }
 }

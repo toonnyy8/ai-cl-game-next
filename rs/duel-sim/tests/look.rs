@@ -13,8 +13,8 @@ fn data() -> &'static duel_data::Data {
 
 /// The S line's commands of answer-key trace NAME (`$ORACLE/traces`); fails without the key.
 fn s_line(name: &str) -> Vec<i64> {
-    let dir = std::env::var("ORACLE").unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../build/oracle").into());
-    let path = format!("{dir}/traces/{name}.trace");
+    let dir = duel_sim::oracle_dir().expect("ORACLE=none: this key is never skipped"); // (M6-R7)
+    let path = format!("{}/traces/{name}.trace", dir.display());
     let f = std::fs::File::open(&path).unwrap_or_else(|e| panic!("{path}: {e} (set ORACLE)"));
     std::io::BufRead::lines(std::io::BufReader::new(f))
         .map(Result::unwrap)

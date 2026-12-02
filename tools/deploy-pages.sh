@@ -1,9 +1,10 @@
 #!/bin/sh
-# deploy-pages.sh — publish dist/duel to the gh-pages branch (GitHub Pages is pointed at it in the repo settings).
-# Run after ./build.sh duel and the gates. The branch holds only the built files (+ .nojekyll), one commit per deploy.
+# deploy-pages.sh — publish the Rust release dist (dist/rs-release) to the gh-pages branch (GitHub Pages is pointed at it in the
+# repo settings; the Lisp page's dist/duel before M6). Run after `tools/port/build-web.sh duel-app dist/rs-release release` and the
+# gates, and only when the user asks. The branch holds only the built files (+ .nojekyll), one commit per deploy.
 set -eu
 cd "$(dirname "$0")/.."
-[ -f dist/duel/index.html ] || { echo "no dist/duel: run ./build.sh duel first" >&2; exit 1; }
+[ -f dist/rs-release/index.html ] || { echo "no dist/rs-release: run tools/port/build-web.sh duel-app dist/rs-release release first" >&2; exit 1; }
 WT=build/gh-pages
 rev=$(git rev-parse --short HEAD)
 git fetch -q origin gh-pages 2>/dev/null || true
@@ -16,7 +17,7 @@ if [ ! -d "$WT" ]; then
 fi
 git -C "$WT" rm -rfq --ignore-unmatch . >/dev/null
 git -C "$WT" clean -fdxq   # (a fresh orphan starts with main's tree staged: drop it all)
-cp -r dist/duel/. "$WT"/
+cp -r dist/rs-release/. "$WT"/
 touch "$WT"/.nojekyll
 git -C "$WT" add -A
 git -C "$WT" commit -q -m "Deploy SOUL DUEL from main $rev" || { echo "nothing changed"; exit 0; }

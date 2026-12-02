@@ -15,15 +15,16 @@
 //   "cancel" likewise; several ids = several fingers) -> Input.dispatchTouchEvent (the page sees touch pointer events).
 // Exit code 1 on JS exceptions, on a request for a file the dist does not have (a 404: a page still naming a removed file), on
 // WebGPU validation errors / failed pipelines (the WGSL smoke test), and when the
-// startup heap (the engine's `startup: heap N MB` line) is over --max-heap MB (default 110, docs/engine/ARCHITECTURE.md
-// "Runtime model": a 359 MB heap from the build's #n= constants went unnoticed until the user felt hitches, 2026-10-26).
+// startup heap (the engine's `startup: heap N MB` line) is over --max-heap MB (default 116.6 since M6, the Rust page's gate: M4b-R2,
+// 112.6 + 4; the frozen Lisp page's 110 before, docs/engine/ARCHITECTURE.md "Runtime model": a 359 MB heap from the build's #n= constants
+// went unnoticed until the user felt hitches, 2026-10-26; the tools that still run the frozen page pass --max-heap 110).
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 import { spawn } from 'node:child_process';
 
 const a = process.argv.slice(2), dir = path.resolve(a[0] || 'dist/game');
 const opt = (k, d) => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : d; };
 const secs = +opt('--secs', 8), shot = opt('--shot'), script = opt('--script');
-const fixed = opt('--fixed-dt') ? +opt('--fixed-dt') : 0, wallMax = +opt('--timeout', 900), maxHeap = +opt('--max-heap', 110);
+const fixed = opt('--fixed-dt') ? +opt('--fixed-dt') : 0, wallMax = +opt('--timeout', 900), maxHeap = +opt('--max-heap', 116.6);
 const [W, H] = opt('--size', '1280x720').split('x').map(Number);
 const mobile = a.includes('--mobile'), dpr = +opt('--dpr', mobile ? 3 : 1);
 const metrics = (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: dpr, mobile });

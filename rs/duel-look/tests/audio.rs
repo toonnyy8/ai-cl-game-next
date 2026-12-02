@@ -11,7 +11,8 @@ use duel_sim::keys::Keys;
 use duel_sim::state::Match;
 
 fn oracle() -> String {
-    std::env::var("ORACLE").unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../build/oracle").into())
+    // (duel_sim::oracle_dir: `ORACLE`, else build/oracle; no key there panics with how to get it, M6-R7)
+    duel_sim::oracle_dir().expect("ORACLE=none: this key is never skipped").to_str().unwrap().to_string()
 }
 
 fn f32s(path: &str) -> Vec<f32> {

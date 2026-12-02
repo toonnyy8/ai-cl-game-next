@@ -1,21 +1,27 @@
 #!/usr/bin/env python3
-"""tools/port/stills.py — Lisp | Rust stills sheets (docs/bevy/M3A_NOTES.md §9; the M3a plan's Task 9).
+"""tools/port/stills.py — Lisp | Rust stills sheets (docs/bevy/M3A_NOTES.md §9; the M3a plan's Task 9), and Rust BASE | Rust NEW
+(M6-R3, docs/bevy/ref/README.md).
 
-  python3 tools/port/stills.py [SCENE...] [--rust DIST] [--lisp DIST] [--out DIR] [--reuse-lisp] [--twice] [--jobs N]
+  python3 tools/port/stills.py [SCENE...] [--rust DIST] [--lisp DIST | --base DIST] [--out DIR] [--reuse-lisp] [--twice] [--jobs N]
+  python3 tools/port/stills.py --selftest [--rust DIST]   (the copy below equals tests/style-gates.py's while it exists; --base of
+                                                          a 2-still scene against the same dist is byte-identical)
 
-SCENE: a scenario of the looks gate (tests/style-gates.py looks_scenarios(), read, never edited); default the sixteen of M5 (the twelve of M4a, then cvc-yk and cine-yama, then practice / practice-phone):
+SCENE: a scenario of the looks gate (looks_scenarios(), a copy of tests/style-gates.py's since M6, M6-R5); default the sixteen of M5 (the twelve of M4a, then cvc-yk and cine-yama, then practice / practice-phone):
 menus, cvc-ii (alias 2006), cvc-ik (alias 2005), cvc-kh, cvc-hk, cine-ken, cine-ko, cine-ichigo, fx-a, mobile, cine-hisagi and
 sheet-hisagi (M4a-R10, defined here), cvc-yk (Yamamoto's fight) and cine-yama (M4b-R10, defined here: his eight cinematics), practice
 and practice-phone (M5 Task 10, defined here: PRACTICE's fight, its pause panel and the phone's ∞ tab). Each is rendered from the frozen dist (--lisp, default
-$ORACLE/frozen-dist, ORACLE defaulting to build/oracle) and the Rust dist (--rust, default dist/rs-m3a) under `run.mjs --fixed-dt
+$ORACLE/frozen-dist, ORACLE defaulting to build/oracle) and the Rust dist (--rust, default dist/rs-m6) under `run.mjs --fixed-dt
 16.666667` at the looks gate's size (640x360; mobile 390x844 with its own `--mobile --dpr 1`), from the same script, key and touch
 steps kept on both sides (since M3b Task 10: both pages have the keyboard and the deck; M3a's table was made without the keys). The
 Rust page runs with `?stills&lisp` (RUN_QUERY; `lisp` turns the user's rulings off, as for every key check): the title boot with the frozen page's title frames (run.mjs's alignment; the default page
 runs no catch-up since Task 9b's fix round 1, M3B_NOTES §9b). Output in build/port/stills/: lisp/ and rust/ (the
 stills and logs), one sheet per still (<scene>-<still>.png: Lisp | Rust | diff x4, the SSIM on top) and stills.tsv (scene, still,
-SSIM, max channel diff, pixels that differ, note). --reuse-lisp keeps the frozen side's stills from an earlier run; --twice renders the
+SSIM, max channel diff, pixels that differ, note). --reuse-lisp keeps the reference side's stills from an earlier run; --twice renders the
 Rust side a second time into rust2/ and checks every still byte for byte (the page's determinism). --out: another output directory
-(default build/port/stills; --reuse-lisp then reads the frozen stills from it).
+(default build/port/stills; --reuse-lisp then reads the reference stills from it).
+--base DIST (M6-R3, the old looks gate for a change the user asks for after the port): the reference side is the Rust dist BASE
+(rust-base/, built before the change) instead of the frozen dist, both pages run `?stills` (the shipped page, the user's rulings on),
+the sheets read Base | New, and every still must be byte-identical to BASE's (note `base: bytes identical`, else `base: DIFFER`, exit 1).
 
 SSIM: Wang et al. 2004 on the luma (BT.601), an 11 x 11 Gaussian window (sigma 1.5), K1 0.01, K2 0.03, L 255, the mean over the
 image (numpy only: skimage is not installed and no pip dependency is added).
@@ -32,20 +38,146 @@ DEFAULT = ["menus", "cvc-ii", "cvc-ik", "cvc-kh", "cvc-hk", "cine-ken", "cine-ko
 SKIPPED = []
 M4 = {}          # (M4a marked the stills that showed Yamamoto; M4b ported him, nothing is left to mark)
 START = 4.0          # the looks gate's LOOKS_START
+QUERY = "?stills&lisp"   # the Rust page's RUN_QUERY (--base: "?stills")
+LABEL = "Lisp | Rust"
 
+
+
+EXTRA = {}           # (scenarios beyond the table: --selftest's)
+
+
+# ---- a copy of the looks gate's scenarios (M6-R5: tests/ keeps only tests/scripts/ after the switch): tests/style-gates.py
+# lines 45 (cmd) and 112-217 (LOOKS_* and looks_scenarios), at e8c6f168, unchanged; --selftest checks it equal while that file exists
+def cmd(t, c): return {"at": t, "eval": f"Module._debug_cmd({c})"}
+
+
+LOOKS_START = 4.0          # virtual s of the first event: the title stands from ~2 s on (raven's G1 uses 4.0 too)
+# 2000+seed is a CPU-vs-CPU match whose two fighters are drawn from the seed (xorshift32 over the playable roster
+# Y K R I S B H): seed 1 = Yamamoto-Senjumaru, 3 Hisagi-Yamamoto, 7 Ichigo-Rukia, 25 Lille-Kenpachi (every fighter in a
+# match; the "duel match" log line is checked against this table). Re-pinned 2026-10-17 over the seven playable fighters
+# (Hisagi added, DUEL_HISAGI B2a); before: ((1 YS) (72 RI) (33 KS) (44 BK)) over six (2026-10-13; the old Lille removed),
+# and ((1 YS) (56 RI) (32 KL) (39 BK)) over seven (2026-10-10, DUEL_LILLE_V2 §14)
+# Re-pinned 2026-11-10 over the three that play since the core system (K I H; the draw is no longer over seven): 1 KH, 3 HK, 7 II, 10 IK.
+# Re-pinned 2026-11-20 over the four playable fighters (Yamamoto back, 2026-11-19; the draw is over Y K I H in roster order): 12 KH, 41 HK, 6 II,
+# 5 IK, plus 28 YK (Yamamoto in a pin); the 2026-11-10 seeds drew YI / HY / KK / IK once Yamamoto joined the draw.
+LOOKS_SEEDS = ((12, "KH"), (41, "HK"), (6, "II"), (5, "IK"), (28, "YK"))
+LOOKS_WINDOWS = ((2, (0.1,)), (8, (0.1, 0.4)), (16, (0.1,)), (30, (0.1,)))   # (turbo frames of 120 steps, the live shots after)
+# the cinematics at their key frames: (still name, debug command base, frames); 10000 + 1000 k + f is debug.lisp's CINE-AT
+# (35000 + f: Kenpachi's Bankai), 75300 + k Ichigo's awakening at frame 2k. Re-pinned 2026-11-13 (REFACTOR_2026-11 R7) to the
+# cinematics that exist: Yamamoto's, Rukia's, Senjumaru's and Lille's left with their kits (their commands were no-ops that
+# stilled the title or an idle fight; cine-senju and cine-barro rendered one image under two names)
+LOOKS_CINES = {
+    "cine-ken": [("ken-nozarashi", 11000, (26, 96)), ("ken-bankai", 35000, (30, 80, 120))],   # (ken-kikon's two went with it, 2026-11-05)
+    "cine-ko": [("soul-break", 16000, (30, 90)), ("ko", 18000, (12, 60))],
+    "cine-ichigo": [("ichigo-awaken", 75300, (10, 30, 55))],
+}
+LOOKS_FRAMES = {75300: 2}      # cinematic frames per unit of the command's last digits
+
+
+def looks_scenarios():
+    """name -> (steps, secs, extra run.mjs args); a step's 'shot' is the still's name (looks() maps it to its file)."""
+    sc = {}
+    def key(s, t, k): s += [{"at": round(t, 3), "key": k, "down": True}, {"at": round(t + 0.08, 3), "key": k, "down": False}]
+    def shot(s, t, name): s.append({"at": round(t, 3), "shot": name})
+    def ev(s, t, c): s.append(cmd(round(t, 3), c))
+    def tap(s, t, x, y): s.extend([{"at": round(t, 3), "touch": "start", "x": x, "y": y}, {"at": round(t + 0.05, 3), "touch": "end", "x": x, "y": y}])
+    def done(s): return max(e["at"] for e in s) + 0.3
+
+    # menus: title, MODE, SETTINGS, CONTROLS, then the select screen with each of the four fighters that play (P1's cycle wraps
+    # every 4 since Yamamoto's return, 2026-11-19; it wrapped every 3 before: seven presses showed select-0 / 3 / 6 as the same image)
+    s, t = [], LOOKS_START
+    shot(s, t, "title"); key(s, t + 0.3, "Enter"); shot(s, t + 0.9, "mode")
+    t += 1.2
+    for i in range(4): key(s, t + 0.13 * i, "ArrowDown")              # SETTINGS (MODE row 4 since ENDLESS / DANGAI were hidden; 6 = MANUAL, which leaves the page and hangs the run)
+    key(s, t + 0.9, "Enter"); shot(s, t + 1.5, "settings"); key(s, t + 1.7, "Escape")
+    key(s, t + 2.1, "ArrowDown"); key(s, t + 2.4, "Enter"); shot(s, t + 3.0, "controls"); key(s, t + 3.2, "Escape")
+    key(s, t + 3.6, "ArrowUp"); key(s, t + 3.8, "ArrowUp"); key(s, t + 4.0, "Enter")          # CPU VS CPU
+    t += 4.5
+    for i in range(4):                                                # (four since Yamamoto's return, 2026-11-19: select-3 is new)
+        shot(s, t, f"select-{i}"); key(s, t + 0.1, "ArrowRight"); t += 0.6
+    sc["menus"] = (s, done(s), ())
+
+    # CPU vs CPU: the intro, the first frame of the fight (Enter skips the intro), then jumps in turbo (2102: 120 steps a
+    # frame, so exactly 120 n ticks in n frames, nothing drawn) each followed by live frames: the effects, hits and
+    # cinematics that are on screen at that tick
+    for seed, pair in LOOKS_SEEDS:
+        s, t = [], LOOKS_START
+        ev(s, t, 2000 + seed); shot(s, t + 1.5, "intro"); key(s, t + 1.6, "Enter"); shot(s, t + 2.3, "start")
+        t += 2.4
+        for w, (n, shots) in enumerate(LOOKS_WINDOWS):
+            ev(s, t, 2102); t += n / 60.0 + 0.004; ev(s, t, 2102)
+            for j, d in enumerate(shots): shot(s, t + d, f"w{w}-{j}")
+            t += max(shots) + 0.05
+            if w == 1 and seed == LOOKS_SEEDS[0][0]: key(s, t, "Escape"); shot(s, t + 0.5, "pause"); key(s, t + 0.7, "Escape"); t += 1.0
+        sc[f"cvc-{pair.lower()}"] = (s, done(s), ())
+
+    # the cinematics at their key frames (later frames of the same cinematic continue it); one script per fighter's set
+    for name, lst in LOOKS_CINES.items():
+        s, t = [], LOOKS_START
+        for cname, base, frames in lst:
+            last = 0
+            for f in frames:
+                ev(s, t, base + f)
+                cf = f * LOOKS_FRAMES.get(base, 1)                       # the cinematic frame
+                t += (1.0 if last == 0 else 0.35) + (cf - last) / 60.0
+                shot(s, t, f"{cname}-{cf:03d}"); t += 0.1; last = cf
+        if name == "cine-ko": ev(s, t, 2209); shot(s, t + 3.5, "results")                 # the K.O., then RESULTS
+        sc[name] = (s, done(s), ())
+
+    # looks that are not on screen at a chosen tick (re-pinned 2026-11-13, REFACTOR_2026-11 R7: the retired kits' effects and
+    # the old HUD forms 2430+k are gone): the Lisp HUD's review states on a running Ichigo-Kenpachi battle (2505, then 2440+k:
+    # DUEL_LISP_HUD §13), Kenpachi's sword smears and moves (2309 BUTTAGIRU, 2305 SPLIT THE METEOR, 2306 a guard break, 2308
+    # his SIG, 2310 his SP2 flurry) and KESSA's meter with three clones (74007): (command, seconds to the still, still name)
+    lst = [(2505, 1.2, "hud-battle"), (2440, 0.6, "hud-0"), (2443, 0.6, "hud-3"), (2444, 0.6, "hud-4"), (2447, 0.6, "hud-7"),
+           (2309, 0.4, "smear-a"), (None, 0.55, "smear-b"), (2305, 0.9, "meteor"), (2306, 0.67, "guard-break"),
+           (2308, 0.7, "sig"), (2310, 0.7, "sp2"), (74007, 0.8, "ichigo-clones")]
+    s, t = [], LOOKS_START
+    for c, d, still in lst:
+        if c is None: shot(s, t0 + d, still); continue                 # a second still of the same command
+        ev(s, t, c); shot(s, t + d, still); t0 = t; t += d + 0.3
+    sc["fx-a"] = (s, done(s), ())
+
+    # (the ENDLESS scenario, its 4 stills, left with the frozen modes on 2026-11-13: REFACTOR_2026-11 R4)
+
+    # the portrait touch layout (390 x 844, one-handed: the taps of tests/scripts/duel-mobile.py)
+    s, t = [], LOOKS_START
+    tap(s, t, 195, 500); shot(s, t + 0.6, "mode"); tap(s, t + 1.0, 195, 451); shot(s, t + 1.6, "select")
+    for i in range(3): tap(s, t + 2.0 + i, 195, 600)
+    shot(s, t + 4.9, "intro"); tap(s, t + 5.5, 195, 400); ev(s, t + 6.0, 2105); shot(s, t + 7.0, "neutral")
+    ev(s, t + 7.5, 2393); shot(s, t + 8.0, "close")
+    tap(s, t + 8.5, 358, 200); shot(s, t + 9.2, "paused"); tap(s, t + 10.0, 195, 392)
+    ev(s, t + 11.0, 11060); shot(s, t + 12.0, "cine")
+    ev(s, t + 12.4, 2100); ev(s, t + 12.5, 2100)                                        # release the held cinematic
+    for i, k in enumerate((0, 3, 4, 6)): ev(s, t + 13.0 + 1.2 * i, 2440 + k); shot(s, t + 13.7 + 1.2 * i, f"hud-{k}")     # the portrait HUD (k 7 needs P1 Ichigo: force-form :kessa on Kenpachi stops the game)
+    # KESSA's three clones (74007) and the one-hand thumb ring's :deck hooks (a finger held on the pad, no end until the still: the
+    # stick only draws while touched) (refactor round 3, 2026-10-21: the N2 float-path batch's stills; Senjumaru's two went with her)
+    ev(s, t + 18.0, 74007); shot(s, t + 18.8, "ichigo-clones")
+    s.append({"at": round(t + 19.0, 3), "touch": "start", "x": 146, "y": 697}); shot(s, t + 19.5, "deck-ichigo")
+    s.append({"at": round(t + 19.6, 3), "touch": "end", "x": 146, "y": 697})
+    ev(s, t + 20.5, 2209); shot(s, t + 27.0, "results")
+    sc["mobile"] = (s, done(s), ("--mobile", "--dpr", "1"))
+    return sc
 
 
 def scenarios():
-    spec = importlib.util.spec_from_file_location("style_gates", os.path.join(ROOT, "tests/style-gates.py"))
+    sc = looks_scenarios()
+    sc.update(hisagi_scenarios())
+    sc.update(yama_scenarios())
+    sc.update(practice_scenarios())
+    sc.update(EXTRA)
+    return sc
+
+
+def style_gates_scenarios():
+    """tests/style-gates.py's looks_scenarios() (the copy's source), or None once that file is gone."""
+    p = os.path.join(ROOT, "tests/style-gates.py")
+    if not os.path.exists(p): return None
+    spec = importlib.util.spec_from_file_location("style_gates", p)
     m = importlib.util.module_from_spec(spec)
     cwd = os.getcwd(); os.chdir(ROOT)           # (it makes build/style/ relative to the cwd at import)
     try: spec.loader.exec_module(m)
     finally: os.chdir(cwd)
-    sc = m.looks_scenarios()
-    sc.update(hisagi_scenarios())
-    sc.update(yama_scenarios())
-    sc.update(practice_scenarios())
-    return sc
+    return m.looks_scenarios()
 
 
 def hisagi_scenarios():
@@ -103,10 +235,11 @@ def render(dist, name, steps, secs, extra, tag):
     log = os.path.join(d, f"{name}.log")
     args = ["node", os.path.join(ROOT, "tools/run.mjs"), dist, "--secs", str(secs), "--script", sp,
             "--size", "390x844" if "--mobile" in extra else "640x360", "--fixed-dt", "16.666667", "--timeout", "3000", *extra]
-    if tag.startswith("rust"): args += ["--max-heap", "116.6"]       # M4b's gate (page-smoke's): the Rust page's startup heap is ~113 MB
+    args += ["--max-heap", "116.6" if tag.startswith("rust") else "110"]   # M4b's gate (page-smoke's): the Rust page's startup heap is ~113 MB; the frozen page's 110
     # `?stills`: the title boot the looks gate's scripts expect (their debug command starts the fight), with the catch-up of title frames;
     # `lisp`: the user's rulings off (DIVERGENCES §1, `Rulings`), so the sheet compares the frozen behaviour as every key check does
-    env = dict(os.environ, RUN_QUERY="?stills&lisp") if tag.startswith("rust") else None
+    # (--base: `?stills` alone, the shipped page with the user's rulings on, on both sides)
+    env = dict(os.environ, RUN_QUERY=QUERY) if tag.startswith("rust") else None
     return subprocess.Popen(args, stdout=open(log, "w"), stderr=subprocess.STDOUT, env=env), log
 
 
@@ -140,32 +273,53 @@ def sheet(name, still, lp, rp):
     img = Image.new("RGB", (3 * w + 20, h + 28), (20, 20, 25))
     for i, im in enumerate((Image.open(lp).convert("RGB"), Image.open(rp).convert("RGB"), Image.fromarray(diff).convert("RGB"))):
         img.paste(im, (i * (w + 10), 28))
-    ImageDraw.Draw(img).text((6, 8), f"{name} {still}   Lisp | Rust | diff x4   SSIM {s:.4f}   max {int(d.max())}   {int((d > 0).sum())} px differ", fill=(230, 230, 230))
+    ImageDraw.Draw(img).text((6, 8), f"{name} {still}   {LABEL} | diff x4   SSIM {s:.4f}   max {int(d.max())}   {int((d > 0).sum())} px differ", fill=(230, 230, 230))
     img.save(os.path.join(OUT, f"{name}-{still}.png"))
     return s, int(d.max()), int((d > 0).sum())
 
 
-def main():
-    global OUT
-    a = sys.argv[1:]
+def selftest(a):
+    """--base of a 2-still scene against the same Rust dist gives byte-identical stills (M6-R3, Review Focus 4):
+    python3 tools/port/stills.py --selftest [--rust DIST] (a few minutes: two short renders)."""
+    sg = style_gates_scenarios()
+    assert sg is None or sg == looks_scenarios(), "the looks_scenarios() copy differs from tests/style-gates.py's"
+    print("stills selftest: looks_scenarios() " + ("equal to tests/style-gates.py's" if sg else "(tests/style-gates.py gone: not compared)"))
+    rust = a[a.index("--rust") + 1] if "--rust" in a else os.path.join(ROOT, "dist/rs-m6")
+    cmd = {"at": START + 0.2, "eval": "Module._debug_cmd(2005)"}
+    EXTRA["selftest"] = ([{"at": START, "shot": "title"}, cmd, {"at": START + 1.5, "shot": "fight"}], START + 1.8, ())
+    out = os.path.join(ROOT, "build/stills-selftest")
+    rc = main(["selftest", "--base", rust, "--rust", rust, "--out", out])
+    tsv = open(os.path.join(out, "stills.tsv")).read().splitlines()[1:]
+    assert rc == 0 and len(tsv) == 2 and all(r.endswith("base: bytes identical") for r in tsv), (rc, tsv)
+    print("stills selftest: OK (--base of a dist against itself: 2 stills byte-identical)")
+    return 0
+
+
+def main(a):
+    global OUT, QUERY, LABEL
     opt = lambda k, dflt: a[a.index(k) + 1] if k in a else dflt
     OUT = os.path.abspath(opt("--out", OUT))
-    rust = os.path.abspath(opt("--rust", os.path.join(ROOT, "dist/rs-m3a")))
+    rust = os.path.abspath(opt("--rust", os.path.join(ROOT, "dist/rs-m6")))
     lisp = os.path.abspath(opt("--lisp", os.path.join(os.environ.get("ORACLE", os.path.join(ROOT, "build/oracle")), "frozen-dist")))
+    base = opt("--base", None) and os.path.abspath(opt("--base", None))
     jobs = int(opt("--jobs", "3"))
-    skip = {i + 1 for i, x in enumerate(a) if x in ("--rust", "--lisp", "--jobs", "--out")}
+    skip = {i + 1 for i, x in enumerate(a) if x in ("--rust", "--lisp", "--jobs", "--out", "--base")}
     names = [ALIAS.get(x, x) for i, x in enumerate(a) if not x.startswith("--") and i not in skip] or DEFAULT
-    # the frozen browser build only (as tools/port/oracle/gen.py checks it: index.wasm sha256 e35032a7...)
-    wasm = hashlib.sha256(open(os.path.join(lisp, "index.wasm"), "rb").read()).hexdigest()
-    if not wasm.startswith("e35032a7"):
-        sys.exit(f"stills: {lisp}/index.wasm is {wasm[:8]}, not the frozen build e35032a7")
+    if base:   # Rust BASE against Rust NEW (M6-R3): the reference side is BASE, rendered as the Rust page is
+        QUERY, LABEL, ref, ref_tag = "?stills", "Base | New", base, "rust-base"
+    else:
+        ref, ref_tag = lisp, "lisp"
+        # the frozen browser build only (as tools/port/oracle/gen.py checks it: index.wasm sha256 e35032a7...)
+        wasm = hashlib.sha256(open(os.path.join(lisp, "index.wasm"), "rb").read()).hexdigest()
+        if not wasm.startswith("e35032a7"):
+            sys.exit(f"stills: {lisp}/index.wasm is {wasm[:8]}, not the frozen build e35032a7")
     sc = scenarios()
     for n in names:
         if n not in sc: sys.exit(f"stills: no scenario {n} (have: {', '.join(sorted(sc))})")
     todo = []
     for n in names:
         steps, secs, extra = sc[n]
-        if "--reuse-lisp" not in a: todo.append((lisp, n, steps, secs, extra, "lisp"))
+        if "--reuse-lisp" not in a: todo.append((ref, n, steps, secs, extra, ref_tag))
         todo.append((rust, n, steps, secs, extra, "rust"))
         if "--twice" in a: todo.append((rust, n, steps, secs, extra, "rust2"))
     t0, running, bad = time.time(), [], []
@@ -184,28 +338,29 @@ def main():
     for n in names:
         for e in sc[n][0]:
             if "shot" not in e: continue
-            lp, rp = (os.path.join(OUT, t, f"{n}-{e['shot']}.png") for t in ("lisp", "rust"))
+            lp, rp = (os.path.join(OUT, t, f"{n}-{e['shot']}.png") for t in (ref_tag, "rust"))
             if not (os.path.exists(lp) and os.path.exists(rp)):
                 rows.append((n, e["shot"], "missing", "", "")); continue
             s, mx, px = sheet(n, e["shot"], lp, rp)
             if s is None:
                 rows.append((n, e["shot"], "size mismatch", "", "")); continue
             same = ""
+            if base: same = "base: " + ("bytes identical" if open(lp, "rb").read() == open(rp, "rb").read() else "DIFFER")
             if "--twice" in a:
                 r2 = os.path.join(OUT, "rust2", f"{n}-{e['shot']}.png")
-                same = "rust twice: " + ("bytes identical" if os.path.exists(r2) and open(rp, "rb").read() == open(r2, "rb").read() else "DIFFER")
+                same = (same + "; " if same else "") + "rust twice: " + ("bytes identical" if os.path.exists(r2) and open(rp, "rb").read() == open(r2, "rb").read() else "DIFFER")
             rows.append((n, e["shot"], f"{s:.4f}", mx, px, same))
-            if s < 0.98: print(f"UNDER 0.98: {n} {e['shot']} SSIM {s:.4f}")
+            if s < 0.98 and not base: print(f"UNDER 0.98: {n} {e['shot']} SSIM {s:.4f}")
     with open(os.path.join(OUT, "stills.tsv"), "w") as f:
         f.write("scene\tstill\tssim\tmax\tpx_differ\tnote\n")
-        for r in rows: f.write("\t".join(map(str, r[:5])) + "\t" + M4.get(r[:2], "") + "\n")
+        for r in rows: f.write("\t".join(map(str, r[:5])) + "\t" + (M4.get(r[:2], "") or (r[5] if len(r) > 5 else "")) + "\n")
     for r in rows: print("  ".join(map(str, r + (M4.get(r[:2], ""),))))
     skipped = [x for x in SKIPPED if x not in names]
     if skipped: print(f"skipped (M4, M3b-R1): {', '.join(skipped)}")
     print(f"{len(rows)} stills in {len(names)} scenarios")
     print(f"sheets: {OUT}/<scene>-<still>.png, table {OUT}/stills.tsv")
-    sys.exit(1 if bad or any(r[2] in ("missing", "size mismatch") for r in rows) or any("DIFFER" in str(r[-1]) for r in rows) else 0)
+    return 1 if bad or any(r[2] in ("missing", "size mismatch") for r in rows) or any("DIFFER" in str(r[-1]) for r in rows) else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(selftest(sys.argv[1:]) if "--selftest" in sys.argv else main(sys.argv[1:]))

@@ -1,6 +1,6 @@
 //! The meshes against the draw key ($ORACLE/draw, tools/port/oracle/stubs-draw.c's header): every Kenpachi / Ichigo / Hisagi / stage mesh a
 //! keyed scene draws equals, float for float (the key's tolerance), what the frozen build passed to r_mesh_new; duel-data's mesh
-//! registry (tables.json mesh_ids) equals the key's meshes.json. The tests fail when ORACLE is unset; they never skip.
+//! registry (tables.json mesh_ids) equals the key's meshes.json. The tests fail without the key (duel_sim::oracle_dir); they never skip.
 use duel_data::Data;
 use duel_look::mesh::Meshes;
 use std::collections::BTreeMap;
@@ -8,8 +8,7 @@ use std::io::Read;
 use std::path::PathBuf;
 
 fn draw_dir() -> PathBuf {
-    let oracle = std::env::var("ORACLE").expect("ORACLE: the answer key's directory (build/oracle) must be set: the mesh key is never skipped");
-    PathBuf::from(oracle).join("draw")
+    duel_sim::oracle_dir().expect("ORACLE=none: the mesh key is never skipped").join("draw")
 }
 
 /// The key's meshes.json: id -> (name, verts).

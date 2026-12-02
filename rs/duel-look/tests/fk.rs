@@ -54,7 +54,7 @@ fn err(a: f32, b: f32) -> f32 {
 
 #[test]
 fn fk_matches_key() {
-    let oracle = std::env::var("ORACLE").expect("ORACLE: the answer key's directory (build/oracle) must be set: the FK key is never skipped");
+    let oracle = duel_sim::oracle_dir().expect("ORACLE=none: the FK key is never skipped");
     let dir = std::path::Path::new(&oracle).join("fk");
     let d = Data::embedded();
     let mut files: Vec<_> = std::fs::read_dir(&dir)

@@ -502,14 +502,11 @@ pub(crate) mod tests {
     }
 
     /// The first `H` and `B` lines and the `# B fields:` names of an answer-key trace (read line by line: traces are large).
-    /// None (the test skips, with a note) when the answer key is absent: `ORACLE`, else this checkout's git-ignored build/oracle.
+    /// None (the test skips) only for `ORACLE=none` (crate::oracle_dir: `ORACLE`, else this checkout's git-ignored build/oracle; a
+    /// missing key or trace panics).
     fn trace_head(name: &str) -> Option<(String, String, Vec<String>)> {
-        let dir = std::env::var("ORACLE").unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../build/oracle").into());
-        let path = format!("{dir}/traces/{name}.trace");
-        let Ok(f) = std::fs::File::open(&path) else {
-            eprintln!("skipped: no answer key at {path} (set ORACLE)");
-            return None;
-        };
+        let path = crate::oracle_dir()?.join(format!("traces/{name}.trace"));
+        let f = std::fs::File::open(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         let (mut h, mut b, mut names) = (None, None, None);
         for l in std::io::BufReader::new(f).lines() {
             let l = l.unwrap();

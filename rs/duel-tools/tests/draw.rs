@@ -4,7 +4,8 @@
 use std::process::Command;
 
 fn oracle() -> String {
-    std::env::var("ORACLE").unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../build/oracle").into())
+    // (duel_sim::oracle_dir: `ORACLE`, else build/oracle; no key there panics with how to get it, M6-R7)
+    duel_sim::oracle_dir().expect("ORACLE=none: this key is never skipped").to_str().unwrap().to_string()
 }
 
 /// The arrays every scene here compares (R11's `cosrng_draw_order`: `rng`; `ui`, the canvas words, since Task 8; `hb` / `hk`, the

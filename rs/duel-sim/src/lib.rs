@@ -55,6 +55,32 @@ macro_rules! clog {
 
 pub const VERSION: &str = "0.0.0";
 
+/// The answer key's directory for the tests that read it (M6-R7): `oracle_dir_from(ORACLE)`. The one implementation: duel-sim's
+/// own and integration tests use it, duel-tools' through `oracle::dir`, duel-look's tests directly (a plain pub fn: a `#[cfg(test)]`
+/// lib item is invisible to integration tests).
+#[doc(hidden)]
+pub fn oracle_dir() -> Option<std::path::PathBuf> {
+    oracle_dir_from(std::env::var("ORACLE").ok().as_deref())
+}
+
+/// VAR, `ORACLE`'s value: "none" gives None (the key's tests skip, saying so); else the directory VAR names (unset or empty: this
+/// checkout's git-ignored build/oracle), which must hold the key's traces/, or a panic that says how to get the key.
+#[doc(hidden)]
+pub fn oracle_dir_from(var: Option<&str>) -> Option<std::path::PathBuf> {
+    if var == Some("none") {
+        eprintln!("skipped: ORACLE=none (the answer key's tests skip)");
+        return None;
+    }
+    let d = std::path::PathBuf::from(var.filter(|v| !v.is_empty()).unwrap_or(concat!(env!("CARGO_MANIFEST_DIR"), "/../../build/oracle")));
+    assert!(
+        d.join("traces").is_dir(),
+        "no answer key at {} (no traces/ there). Get the key as docs/bevy/M6_NOTES.md §1 says (its backup tar, or tools/port/oracle/gen.py \
+         on the branch lisp-archive) and point ORACLE at it (default: this checkout's build/oracle); ORACLE=none skips the key's tests",
+        d.display()
+    );
+    Some(d)
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
