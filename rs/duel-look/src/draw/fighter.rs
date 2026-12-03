@@ -400,6 +400,11 @@ pub fn hit_flash_ink(n: u32) -> bool {
     (n.max(1) - 1) / 2 % 2 == 1
 }
 
+/// HF3: this drawing of a flash with T seconds left, N drawings in, is an ink one; under REDUCED motion the flash stays plain white.
+pub fn hit_flash_inked(t: f32, n: u32, reduced: bool) -> bool {
+    !reduced && t > 0.0 && hit_flash_ink(n)
+}
+
 /// SILHOUETTE-BLACK's near black (cinema.lisp; `Model::tint_rgb`), HF3's ink drawings too.
 pub const SIL_INK: [f32; 3] = [0.06, 0.06, 0.075];
 
@@ -800,7 +805,7 @@ pub(crate) fn model_and_joints<'a, 'd>(models: &'a mut [crate::scene::Model<'d>]
 /// port: draw.lisp DRAW-FIGHTER — pose and queue fighter E: body, weapon (or the planted one), the hooks, the blade's trail, the
 /// auras. RDT = this frame's effect seconds.
 pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f32, out: &mut FrameOut) {
-    let Scene { data, models, cos, fx, draw, fl, sounds, hums, cine, inputs, cine_time_scale: cine_ts, .. } = sc;
+    let Scene { data, models, cos, fx, draw, fl, sounds, hums, cine, inputs, cine_time_scale: cine_ts, page, .. } = sc;
     let data: &Data = data;
     let Some(f) = m.fighter.get(e) else { return };
     let kit = duel_sim::fighter::kit_of(m, e);
@@ -899,7 +904,7 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
         let face = face_of(m, kn, e, f, kit, &models[mi], mv);
         let face = face_accent(&mut c, m, &mut models[mi], &ji, face);
         let md = &models[mi];
-        let ink = md.hit_flash > 0.0 && hit_flash_ink(md.hit_flash_n); // (HF3: an ink drawing of the hit flash)
+        let ink = hit_flash_inked(md.hit_flash, md.hit_flash_n, page.reduced_motion); // (HF3: an ink drawing of the hit flash)
         let rim = if md.sup > 0.0 {
             Some(kn.super_rim)
         } else {
@@ -982,6 +987,7 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
             && f.sf >= (mv.s - 4) as i64
             && f.sf < (mv.s + mv.a + 3) as i64
         {
+            crate::fx::vfx::brush_settle(&c, &mut md.brush, &md.trail); // (HF9: from the samples before this drawing's vibrated pose)
             trail_push(&mut md.trail, base, tip);
         } else {
             trail_decay(&mut md.trail);
@@ -989,7 +995,7 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
         vfx_smear(&mut c, &md.trail, &mut md.blade_smear, kit.smear.unwrap_or(1));
     }
     let md = &mut models[mi];
-    crate::fx::vfx::vfx_brush(&mut c, &mut md.brush, &md.trail, m.time.hitstop > 0, rdt);
+    crate::fx::vfx::vfx_brush(&mut c, &mut md.brush, m.time.hitstop > 0, rdt);
     let a = AuraIn {
         e,
         side: f.side as usize,
@@ -1031,5 +1037,12 @@ mod hitfeel_tests {
     fn hit_flash_alternates_two_white_two_ink() {
         let ink: Vec<bool> = (0..=6).map(hit_flash_ink).collect();
         assert_eq!(ink, [false, false, false, true, true, false, false]);
+    }
+
+    #[test]
+    fn reduced_motion_keeps_the_hit_flash_white() {
+        assert!(hit_flash_inked(0.1, 3, false), "the 3rd drawing is ink");
+        assert!(!hit_flash_inked(0.1, 3, true), "plain white under reduced motion");
+        assert!(!hit_flash_inked(0.0, 3, false), "no flash, no ink");
     }
 }

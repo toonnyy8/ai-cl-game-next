@@ -466,12 +466,11 @@ pub fn brush_step(t: f32, fade: f32, held: bool, rdt: f32) -> (f32, f32) {
     (t, 0.98 * f_min(1.0, t / f_max(fade, 1e-3)))
 }
 
-/// HF9: settle a pending brush from TR (this frame's trail, the blade's pose at the hit pushed), then draw and age it: an opaque
-/// charcoal-ink crescent (the charcoal style's grain and broken edge, perforating as it fades; the old end erodes first) and a
-/// white line inside it; toon shapes, not additive glow (sakurai effects 016, 177). No CosRng: the seed is the fx clock's drawing.
-pub fn vfx_brush(c: &mut Ctx, b: &mut Brush, tr: &Trail, held: bool, rdt: f32) {
-    let kn = c.fx.knobs;
+/// HF9: settle a pending brush B from TR, the trail before this drawing's sample is pushed (the draw calls it only on a drawing that
+/// pushes one, so HF1's vibration of this pose never enters it): captured, or none.
+pub fn brush_settle(c: &Ctx, b: &mut Brush, tr: &Trail) {
     if b[11] < 0.0 {
+        let kn = &c.fx.knobs;
         *b = match brush_capture(tr, kn.brush_samples, kn.brush_width, [b[0], b[1], b[2]]) {
             Some(mut nb) => {
                 (nb[10], nb[11]) = (1300.0 + drawing_no(c.clock, 12.0), kn.brush_fade);
@@ -480,11 +479,27 @@ pub fn vfx_brush(c: &mut Ctx, b: &mut Brush, tr: &Trail, held: bool, rdt: f32) {
             None => [0.0; 12],
         };
     }
+}
+
+/// HF9: B still pending after its drawing (the trail took no sample: the weapon hidden, the swing's window passed) is dropped, never
+/// captured from a stale trail later (pure).
+pub fn brush_unpend(b: &mut Brush) {
+    if b[11] < 0.0 {
+        *b = [0.0; 12];
+    }
+}
+
+/// HF9: draw and age the brush: an opaque charcoal-ink crescent (the charcoal style's grain and broken edge, perforating as it fades;
+/// the old end erodes first) and a white line inside it; toon shapes, not additive glow (sakurai effects 016, 177). A brush still
+/// pending (`brush_settle` did not run this drawing) is dropped. No CosRng: the seed is the fx clock's drawing.
+pub fn vfx_brush(c: &mut Ctx, b: &mut Brush, held: bool, rdt: f32) {
+    brush_unpend(b);
     if b[11] <= 0.0 {
         return;
     }
+    let fade = c.fx.knobs.brush_fade;
     let k;
-    (b[11], k) = brush_step(b[11], kn.brush_fade, held, rdt);
+    (b[11], k) = brush_step(b[11], fade, held, rdt);
     if k <= 0.0 {
         return;
     }
@@ -497,7 +512,7 @@ impl crate::scene::Scene<'_> {
     /// HF9: on a heavy, counter or Breaker hit (LOOK), the attacker's brush pends at the hit (x y z) for its next draw.
     pub(crate) fn hf_brush(&mut self, att: duel_sim::ecs::Entity, look: &str, x: f32, y: f32, z: f32) {
         if matches!(look, "heavy" | "counter" | "breaker")
-            && let Some(md) = self.models.iter_mut().find(|md| md.e == att)
+            && let Some(md) = self.md(att)
         {
             md.brush = [x, y, z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0];
         }
@@ -535,6 +550,16 @@ mod brush_tests {
         assert!((seg_dist([0.0, 2.0, 0.0], [-1.0, 0.0, 0.0], [1.0, 0.0, 0.0]) - 2.0).abs() < 1e-6);
         assert!((seg_dist([3.0, 0.0, 0.0], [-1.0, 0.0, 0.0], [1.0, 0.0, 0.0]) - 2.0).abs() < 1e-6);
         assert!(brush_capture(&trail(4), 6, 1.6, [f_cos(0.9), 1.0, f_sin(0.9)]).is_some(), "4 samples: all of them");
+    }
+
+    #[test]
+    fn an_unsettled_pending_brush_is_dropped() {
+        let mut b = [1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0];
+        brush_unpend(&mut b);
+        assert_eq!(b, [0.0; 12], "pending, the trail took no sample this drawing");
+        let mut live = [0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.5, 1.2, 0.0, 0.3, 1300.0, 0.12];
+        brush_unpend(&mut live);
+        assert_eq!(live[11], 0.12, "a captured brush lives on");
     }
 
     #[test]

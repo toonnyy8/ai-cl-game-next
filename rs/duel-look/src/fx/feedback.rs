@@ -47,7 +47,7 @@ impl<'d> Scene<'d> {
         }
     }
     /// E's model, when it has one (a fighter's: every event's subject).
-    fn md(&mut self, e: Entity) -> Option<&mut crate::scene::Model<'d>> {
+    pub(crate) fn md(&mut self, e: Entity) -> Option<&mut crate::scene::Model<'d>> {
         self.models.iter_mut().find(|md| md.e == e)
     }
     /// port: draw.lisp SMEAR of E along its facing (the sim's yaw at the step).
@@ -64,10 +64,15 @@ impl<'d> Scene<'d> {
             start_ghost(md, p, yaw);
         }
     }
-    /// HF1 (docs/duel/DUEL_HITFEEL.md §3): both drawn models shake through the HS-frame hitstop: DEF along the hit (DX DZ) by the
-    /// LOOK's amplitude (a cut, a heavy, a breaker or counter, a guard), a third of it upward when airborne; ATT by `*HF-VIB-ATT*` of it.
+    /// HF1 (docs/duel/DUEL_HITFEEL.md §3): both drawn models shake through the hitstop (the event's HS frames, or the global freeze
+    /// when a hook made it longer): DEF along the hit (DX DZ) by the LOOK's amplitude (a cut, a heavy, a breaker or counter, a guard),
+    /// a third of it upward when airborne; ATT by `*HF-VIB-ATT*` of it. None under reduced motion, nor in the step a cinematic starts
+    /// (its placing holds).
     #[allow(clippy::too_many_arguments)]
     fn vib_hit(&mut self, m: &Match, att: Entity, def: Entity, dx: f32, dz: f32, hs: i64, look: &str) {
+        if self.page.reduced_motion || m.cine.is_some() {
+            return;
+        }
         let kn = &self.fl.kn;
         let amp = match look {
             "counter" | "breaker" => kn.vib_big,
@@ -75,7 +80,7 @@ impl<'d> Scene<'d> {
             "guard" => kn.vib_block,
             _ => kn.vib_heavy,
         };
-        let (ka, secs) = (kn.vib_att, hs as f32 / 60.0);
+        let (ka, secs) = (kn.vib_att, hs.max(m.time.hitstop) as f32 / 60.0);
         let up = if m.motion.get(def).is_some_and(|mo| !mo.grounded) { amp / 3.0 } else { 0.0 };
         let off = [amp * dx, up, amp * dz];
         if let Some(md) = self.md(def) {
@@ -109,7 +114,10 @@ impl<'d> Scene<'d> {
                 smear(md, dx, dz);
             }
         }
-        self.hf_brush(att, look, x, y, z);
+        let staged = m.cine.is_some(); // (the hit that starts a cinematic: its placing holds, HF1 / HF8 / HF9 skip it)
+        if !staged {
+            self.hf_brush(att, look, x, y, z);
+        }
         self.hit_sound(m, def, x, y, z, kind, counter); // (DUEL_HITFEEL HF5 + HF6: audio/hit.rs)
         if let Some(md) = self.md(def) {
             hit_flash(md, duel_sim::cl::max_f32(0.06, hs as f32 / 60.0));
@@ -122,7 +130,9 @@ impl<'d> Scene<'d> {
             stage_mark(&mut self.em(), true, x, z, 0.9);
             stage_debris(&mut self.em(), x, z, 3, 1.0);
         }
-        super::splat::on_hit(&mut self.em(), x, y, z, dx, dz, look, dmg);
+        if !staged {
+            super::splat::on_hit(&mut self.em(), x, y, z, dx, dz, look, dmg);
+        }
         if counter {
             impact_frame(&mut self.draw, "manga", 2.0);
             self.announce("COUNTER", None, [0.82, 0.06, 0.11, 1.0], 0.6, true, None);
