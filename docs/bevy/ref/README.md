@@ -35,7 +35,10 @@ off. A new reference is a new file in this folder, never an edit of the key.
      The embedded copy changes only on the next build, so `check-data` with no DIR passes after a rebuild.
 4. **Parity rows.** Run the key's gates (common.md's list) with the rulings off as always. A row that the requested change moves is
    retired with one line in `docs/bevy/PARITY_RETIRED.md` (row, date, change, DEVLOG §). From then on the gate commands name it
-   among the rows they skip.
+   among the rows they skip: a draw scene goes into `RETIRED` in `rs/duel-tools/src/draw.rs` (it is still replayed whole and must
+   report `allocs 0` / `draw_frame allocs 0`; its vpad reads and fixed inputs are still compared; it prints `draw RETIRED`), a still
+   into `RETIRED` in `tools/port/stills.py` (key mode: rendered, kept in `--twice`'s byte check, its SSIM not judged), and a test's
+   assertion is narrowed to what still holds, with a comment citing the DEVLOG §. First retired rows: DUEL_HITFEEL batch 1 (§886).
 
 ## Files
 

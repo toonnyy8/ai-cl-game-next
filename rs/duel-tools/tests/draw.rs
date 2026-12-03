@@ -12,7 +12,13 @@ fn oracle() -> String {
 /// battle HUD, since M3b Task 3).
 const ARRAYS: &str = "fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng";
 
-/// Runs `draw --check` on SCENE (bit for bit but one scene: below); asserts `draw OK` and 0 allocations a frame after frame 0.
+/// `draw OK SCENE`, or `draw RETIRED SCENE` for a scene whose comparison a requested change retired (duel-tools draw.rs RETIRED,
+/// docs/bevy/PARITY_RETIRED.md): replayed whole, its vpad reads and inputs compared, its allocations counted, its arrays not.
+fn ok(out: &str, scene: &str) -> bool {
+    out.starts_with(&format!("draw OK {scene} ")) || out.starts_with(&format!("draw RETIRED {scene} "))
+}
+
+/// Runs `draw --check` on SCENE (bit for bit but one scene: below); asserts `draw OK` (or RETIRED) and 0 allocations a frame after frame 0.
 fn check(scene: &str) {
     let file = format!("{}/draw/{scene}.bin", oracle());
     assert!(std::path::Path::new(&file).exists(), "{file}: missing (set ORACLE)");
@@ -23,7 +29,7 @@ fn check(scene: &str) {
     let o = Command::new(env!("CARGO_BIN_EXE_duel-tools")).args(["draw", "--check", &file, "--arrays", ARRAYS]).args(exact).output().unwrap();
     let out = String::from_utf8_lossy(&o.stdout);
     println!("{out}");
-    assert!(o.status.success() && out.starts_with(&format!("draw OK {scene} ")), "{scene}: {out}{}", String::from_utf8_lossy(&o.stderr));
+    assert!(o.status.success() && ok(&out, scene), "{scene}: {out}{}", String::from_utf8_lossy(&o.stderr));
     assert!(out.contains("; allocs 0 in ") && out.contains("draw_frame allocs 0 in "), "{scene}: allocations in steady state: {out}");
 }
 
@@ -199,7 +205,7 @@ fn check_with(scene: &str, extra: &[&str]) -> String {
     let o = Command::new(env!("CARGO_BIN_EXE_duel-tools")).args(["draw", "--check", &file, "--exact"]).args(extra).output().unwrap();
     let out = String::from_utf8_lossy(&o.stdout).to_string();
     println!("{out}");
-    assert!(o.status.success() && out.starts_with(&format!("draw OK {scene} ")), "{scene} {extra:?}: {out}{}", String::from_utf8_lossy(&o.stderr));
+    assert!(o.status.success() && ok(&out, scene), "{scene} {extra:?}: {out}{}", String::from_utf8_lossy(&o.stderr));
     assert!(out.contains("; allocs 0 in ") && out.contains("draw_frame allocs 0 in "), "{scene}: allocations in steady state: {out}");
     out
 }

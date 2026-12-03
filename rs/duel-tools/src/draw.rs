@@ -24,6 +24,9 @@
 //! `--skip A-B` (repeatable): the keyed frames A..=B are replayed but not compared (arrays, sound): a window not ported yet.
 //! `--log`: after the result, every LOG-MSG line the frames made (`Scene.msgs`: `duel -> …`, the probes' lines; a command frame's
 //! `duel probe …` / `duel hisagi …` lines from the match log; a kit probe's `Scene.lines`), one `log F: LINE` each.
+//! A scene in RETIRED (a change the user asked for after the port moved it on purpose: docs/bevy/PARITY_RETIRED.md) is replayed whole
+//! and its human vpad reads and fixed-input readings still compared, but not its arrays, cosmetic RNG or sound: it prints `draw RETIRED
+//! <scene> (DEVLOG §N): …` and fails (exit 1) only on a vpad / inputs mismatch, a halt or an allocation (either count above 0).
 //! With `DRAW_DUMP` set in the environment, the first mismatch also prints its whole record / vertex, ours and the key's (stderr); when
 //! its value ends in `.bin`, our whole mismatching array is also written there (f32 LE).
 use duel_data::Data;
@@ -38,6 +41,32 @@ use std::collections::BTreeMap;
 use std::process::ExitCode;
 
 pub const USAGE: &str = "duel-tools draw --check FILE.bin [--arrays fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng] [--frames A-B] [--skip A-B]... [--exact] [--log] [--data DIR]";
+/// The scenes whose comparison a requested change retired, by the change's DEVLOG § (docs/bevy/PARITY_RETIRED.md lists each one).
+const RETIRED: &[(&str, &[&str])] = &[(
+    // DUEL_HITFEEL batch 1 (hit feel + ink effects, presentation only): impact frames negative -> ink (`p`), hitstop vibration and
+    // shake (the camera, every world array), ink splats / stains / brush (`fxa`, `fxb`, `dq`), layered hit sounds, combo pitch, ducking
+    "DEVLOG §886",
+    &[
+        "battle-2001", "battle-2003", "battle-2004", "battle-2005", "battle-2006", "battle-2011", "battle-2012", "battle-2016",
+        "battle-2018", "battle-2025", "battle-2028", "battle-2041", "battle-2047", "cine-84006", "cine-84007", "cine-84008",
+        "cine-84094", "cine-84094-portrait", "cine-84095", "cine-84096", "cine-84097", "cine-hs-awaken", "cine-hs-kagi-gari",
+        "cine-hs-kare", "cine-hs-kare-portrait", "cine-hs-kari", "cine-hs-kosa", "cine-hs-koshu", "cine-hs-kubikake",
+        "cine-hs-kusari-ame", "cine-hs-raiden", "cine-ic-chain-kikon", "cine-ic-haste-kikon", "cine-ic-heavy-kikon",
+        "cine-ic-kessa-getsuga", "cine-ic-kessa-kikon", "cine-ic-kessa", "cine-ic-kikon", "cine-ic-rush-kikon", "cine-intro",
+        "cine-ken-bankai", "cine-ken-nozarashi", "cine-soul-break", "cine-ya-awaken", "cine-ya-blaze-shiranui", "cine-ya-ennetsu",
+        "cine-ya-higashi", "cine-ya-minami", "cine-ya-nadegiri", "cine-ya-nishi", "cine-ya-shiranui", "cine-ya-tenchi", "controls",
+        "focus", "footprints-ya", "hint-on", "hold-ya-87650", "hold-ya-87930", "insets", "pad", "page-nozarashi", "page-turbo-ik",
+        "portrait-2005", "portrait-2028", "portrait-2041", "practice-hud", "reduced", "results-0", "segs-ya-bankai",
+        "segs-ya-bk-as", "segs-ya-blaze", "segs-ya-shikai", "select-2404", "settings-saved", "sound", "t5-hitboxes", "topdown-ya",
+        "touch-fight-dpr", "touch-fight-h", "touch-fight", "touch-menus-h", "touch-menus",
+    ],
+)];
+
+/// The DEVLOG § that retired SCENE's comparison, if one did.
+fn retired(scene: &str) -> Option<&'static str> {
+    RETIRED.iter().find(|(_, s)| s.contains(&scene)).map(|r| r.0)
+}
+
 const ARRAYS: [&str; 9] = ["fu", "p", "dq", "fxa", "fxb", "ui", "ft", "hb", "hk"];
 
 /// One keyed frame of the key: its number, `*tick*`, the RNG state and the nine arrays.
@@ -336,9 +365,11 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     if (w, h) != (inputs.width, inputs.height) {
         return Err(format!("{name}: the key's viewport {w}x{h} is not INDEX's {}x{}", inputs.width, inputs.height));
     }
-    let skipped = |f: u32| o.skip.iter().any(|&(a, b)| a <= f && f <= b);
-    let key: Vec<&KeyFrame> = key.iter().filter(|k| o.frames.is_none_or(|(a, b)| a <= k.frame && k.frame <= b) && !skipped(k.frame)).collect();
-    let last = key.last().map_or(0, |k| k.frame);
+    let why = retired(&name);
+    let skipped = |f: u32| why.is_some() || o.skip.iter().any(|&(a, b)| a <= f && f <= b);
+    let key: Vec<&KeyFrame> = key.iter().filter(|k| o.frames.is_none_or(|(a, b)| a <= k.frame && k.frame <= b)).collect();
+    let last = key.last().map_or(0, |k| k.frame); // (skipped frames are replayed: the run reaches the key's last frame)
+    let key: Vec<&KeyFrame> = key.into_iter().filter(|k| !skipped(k.frame)).collect();
     let want = |a: &str| o.arrays.iter().any(|x| x == a);
 
     let mut m = Match::new(data);
@@ -483,7 +514,11 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     if let Some(sn) = snd.as_ref().filter(|sn| o.frames.is_none() && sn.ki < sn.key.frames.len()) {
         cmp.fail(format!("{name} sound: {} of {} .au frames reached (the run ended at frame {last})", sn.ki, sn.key.frames.len()));
     }
-    let au = snd.map_or(String::new(), |sn| format!("; sound: {} .au frames, {} plays equal (calls and PCM bit for bit)", sn.ki, sn.plays));
+    let au = match (snd, why) {
+        (None, _) => String::new(),
+        (Some(sn), Some(_)) => format!("; sound: {} .au frames replayed, not compared", sn.ki),
+        (Some(sn), None) => format!("; sound: {} .au frames, {} plays equal (calls and PCM bit for bit)", sn.ki, sn.plays),
+    };
     if o.frames.is_none() && cmp.first.is_none() {
         // the whole run: every vpad read of the key made, and the image's start / end readings of the fixed inputs (a sorted set) ours
         if let Some(k) = vkey.as_ref().filter(|k| k.i != k.recs.len()) {
@@ -499,13 +534,23 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     let vp = vkey.map_or(String::new(), |k| format!("; vpad: {} reads equal (byte for byte)", k.i));
     let au = format!("{au}{vp}");
     let tail = format!("largest error: {}; {} floats{au}; allocs {allocs} in {counted} frames after frame 0 ({per:.2} per frame; commandless frames), draw_frame allocs {draw_allocs} in {last} frames from frame 1", worst.join(", "), cmp.floats);
-    let code = match cmp.first {
-        Some(e) => {
+    let code = match (cmp.first, why) {
+        (None, Some(w)) if allocs > 0 || draw_allocs > 0 => {
+            println!("draw RETIRED {name} ({w}): allocations in steady state");
+            println!("{tail}");
+            1
+        }
+        (None, Some(w)) => {
+            println!("draw RETIRED {name} ({w}): {last} frames replayed, arrays, rng and sound not compared");
+            println!("{tail}");
+            0
+        }
+        (Some(e), _) => {
             println!("draw MISMATCH {e}");
             println!("{tail}");
             1
         }
-        None => {
+        (None, None) => {
             println!("draw OK {name} {compared} [{}]", o.arrays.join(","));
             println!("{tail}");
             0
