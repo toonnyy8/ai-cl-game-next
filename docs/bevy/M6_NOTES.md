@@ -867,6 +867,27 @@ fd1ac6e20cd7ce95f71fde3643e7c030a4a986e2e9396da97b3298d50b395b97  manifest.webma
 d8095865f8efa7eb5adc3a9116c9dee52d244c05dd065a29023ea960330d8167  sw.js
 ```
 
+### 10.1 The final review (after the merge)
+
+A whole-branch review (Fable, `e8c6f168..d9ba9dc3`, the ~772 deletions left out) ran after the push; it should have run before the
+merge (the lead's miss). Critical 0, Important 3, Minor 9. The five Review Focus items hold. Fixed on main:
+
+- **I1** `tools/port/script-sweep.py` read the key through `ORACLE_OUT`, not `ORACLE` as every other gate: with `ORACLE=<key>` and no
+  build/oracle, `--selftest-flags` printed `0 key entries; 0 differences` and passed, and the sweep died with a traceback. Now it reads
+  `ORACLE` (else build/oracle); a missing key exits 1 with how to get it; `ORACLE=none` checks the table against the scripts only and
+  says so. Checked: with the key 115 / 115 / 115, 0 differences; without it exit 1; `none` exit 0; `--selftest` OK.
+- **I2** `duel-tools cvc --write` defaulted to the rulings off, so an unflagged baseline gated the frozen Lisp's match, not the page's
+  (KK, KH and YK differ between the two). Now `--write` plays `Rulings::ALL` unless `--rulings none`, and `--check` without `--rulings`
+  follows the file's header (the key's `cvc-tag*.txt` have none: rulings off, unchanged). Test `unflagged_write_is_the_page_and_check_
+  follows_the_header` (`pick_rulings`); `cvc --check docs/bevy/cvc-tag.txt` 88 lines OK unflagged; an unflagged `--write` / `--check`
+  round trip on KK OK, `--rulings none --check` of it refused. ref/README, AGENTS and sim-balance-gates say so. (The §3 text above is
+  Task 3's record of the old default.)
+- **I3** `tests/scripts/duel-view.py` opened `duel/lisp/*-art.lisp` at import, so it could not run on main. It left for `lisp-archive`;
+  the `duel-view-*.json` it wrote stay, frozen, for `?view`.
+- **M7** the frozen page's two backups were on one disk; a third copy is on the remote: `lisp-archive:frozen-page/` (39b3f756, the 11
+  files and `SHA256SUMS`, checked).
+- The other eight Minors are lines in `docs/bevy/BACKLOG.md` ("From M6's final review").
+
 **After M6.** Changes the user asks for are gated by Rust baselines (BEVY_PORT §7.2). Deploying (`tools/deploy-pages.sh`, from
 `dist/rs-release`) waits for the user's word. **Deployed 2026-12-03** on the user's 「部署」 (DEVLOG §885): gh-pages dd414c89 from main
 d9ba9dc3, the release dist above (its sha256 checked against this list before the deploy). The site serves the Rust page from now on;

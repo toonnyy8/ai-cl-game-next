@@ -102,7 +102,9 @@ pub fn run_pair(data: &'static duel_data::Data, pair: &'static str, seed: i64, r
 }
 
 pub fn cvc_cmd(args: &[String]) -> ExitCode {
-    let (mut seed, mut pairs, mut file, mut out, mut rulings) = (7, vec!["ii", "ik", "kk"], None, None, Rulings::default());
+    // RULINGS unset: --write plays as the page (all: a baseline gates what the player gets), --check as FILE's header says (the key's
+    // cvc-tag files have none: none), a bare print as the key (none).
+    let (mut seed, mut pairs, mut file, mut out, mut rulings) = (7, vec!["ii", "ik", "kk"], None, None, None::<Rulings>);
     let mut it = args.iter();
     while let Some(k) = it.next() {
         let v = it.next();
@@ -111,7 +113,7 @@ pub fn cvc_cmd(args: &[String]) -> ExitCode {
             ("--pairs", Some(v)) if v.split(',').all(|p| PAIRS.contains(&p)) => {
                 pairs = PAIRS.into_iter().filter(|p| v.split(',').any(|x| x == *p)).collect()
             }
-            ("--rulings", Some(v)) if v == "all" || v == "none" => rulings = if v == "all" { Rulings::ALL } else { Rulings::default() },
+            ("--rulings", Some(v)) if v == "all" || v == "none" => rulings = Some(if v == "all" { Rulings::ALL } else { Rulings::default() }),
             ("--check", Some(v)) if out.is_none() => file = Some(v.clone()),
             ("--write", Some(v)) if file.is_none() => out = Some(v.clone()),
             _ => {
@@ -120,6 +122,8 @@ pub fn cvc_cmd(args: &[String]) -> ExitCode {
             }
         }
     }
+    let text = file.as_ref().and_then(|f| std::fs::read_to_string(f).ok()); // (an unreadable FILE fails in check)
+    let rulings = pick_rulings(rulings, out.is_some(), text.as_deref());
     let data: &'static duel_data::Data = Box::leak(Box::new(duel_data::Data::embedded()));
     let mut got = vec![];
     for p in &pairs {
@@ -172,11 +176,27 @@ fn write(file: &str, pairs: &[&str], seed: i64, rulings: Rulings, got: &[String]
     std::fs::write(file, head + &got.iter().map(|l| format!("{l}\n")).collect::<String>())
 }
 
+/// The rulings a run plays: GIVEN (`--rulings`), else a `--write` (WRITE) plays as the page (`Rulings::ALL`: a baseline gates what the
+/// player gets), a `--check` as its file's header says (CHECK_TEXT; the key's cvc-tag files have no such header: none), a print none.
+fn pick_rulings(given: Option<Rulings>, write: bool, check_text: Option<&str>) -> Rulings {
+    match given {
+        Some(r) => r,
+        None if write => Rulings::ALL,
+        None if check_text.is_some_and(header_all) => Rulings::ALL,
+        None => Rulings::default(),
+    }
+}
+
+/// FILE's text T: its `#` header says `--rulings all` (a baseline written as the page plays).
+fn header_all(t: &str) -> bool {
+    t.lines().take_while(|l| l.starts_with('#')).any(|l| l.contains("--rulings all"))
+}
+
 /// GOT, played with RULINGS, against FILE's lines of the same PAIRS (its `#` lines skipped): Ok(lines equal), or Err(": FILE: why" /
 /// " DIFFERS ..."). A file whose header says `--rulings all` (a `--write --rulings all` baseline) needs RULINGS all, any other none.
 fn check(file: &str, pairs: &[&str], rulings: Rulings, got: &[String]) -> Result<usize, String> {
     let t = std::fs::read_to_string(file).map_err(|e| format!(": {file}: {e}"))?;
-    let all = t.lines().take_while(|l| l.starts_with('#')).any(|l| l.contains("--rulings all"));
+    let all = header_all(&t);
     if all != (rulings == Rulings::ALL) {
         return Err(format!(": {file} was written with --rulings {}: check it with the same flag", if all { "all" } else { "none" }));
     }
@@ -208,6 +228,20 @@ mod tests {
         }
         let want: Vec<&str> = tag.lines().filter(|l| !l.starts_with('#')).collect();
         assert_eq!(got, want);
+    }
+
+    /// Unflagged runs (Final review I2): `--write` makes a page-play baseline, `--check` follows the file's header, so a baseline written
+    /// without flags passes its own check without flags; the key's header-less cvc-tag files and a bare print stay rulings off.
+    #[test]
+    fn unflagged_write_is_the_page_and_check_follows_the_header() {
+        use super::{pick_rulings, Rulings};
+        assert_eq!(pick_rulings(None, true, None), Rulings::ALL);
+        assert_eq!(pick_rulings(None, false, Some("# duel-tools cvc --seed 7 --pairs ii --rulings all --write (at x)\nii 1\n")), Rulings::ALL);
+        assert_eq!(pick_rulings(None, false, Some("# duel-tools cvc --seed 7 --pairs ii --rulings none --write (at x)\nii 1\n")), Rulings::default());
+        let tag = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/bevy/cvc-tag.txt"));
+        assert_eq!(pick_rulings(None, false, Some(tag)), Rulings::default(), "the key's tag file checks with the rulings off");
+        assert_eq!(pick_rulings(None, false, None), Rulings::default());
+        assert_eq!(pick_rulings(Some(Rulings::default()), true, None), Rulings::default(), "--rulings none wins");
     }
 
     /// A reference `cvc --write` makes passes its own `--check` (M6-R3, Review Focus 4): seed 7, pair ii, with the rulings off (the

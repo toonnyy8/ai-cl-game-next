@@ -103,7 +103,7 @@ rs/            the game: one Cargo workspace, one crate per job (docs/bevy/BEVY_
   duel-tools/    native CLIs: replay, cvc, draw, check-data, repin-data, parse-trace
 tools/         run.mjs (headless Chrome), port/ (the page build and the gates, below), deploy-pages.sh, pwa-icons.py, pose-solve.py,
                toon_check.py
-tests/scripts/ the browser scripts (duel-*.json) and their generators (duel.py, duel-view.py, duel-mobile.py, duel-touch.py)
+tests/scripts/ the browser scripts (duel-*.json) and their generators (duel.py, duel-mobile.py, duel-touch.py; the art viewer's duel-view-*.json are frozen: their generator read the Lisp art files and is on lisp-archive)
 skills/        eight Claude skills, read by Claude Code through .claude/skills/<name> -> ../../skills/<name> (below), plus the submodule
                sakurai-skill (a third-party skill, linked as .claude/skills/sakurai)
 docs/          README.md (index), DEVLOG.zh-TW.md, bevy/ (the port and its gates: BEVY_PORT.md, M*_NOTES.md, DIVERGENCES.md, ref/,
@@ -159,9 +159,9 @@ The gate tools' default DIST is `dist/rs-release` (page-smoke, page-log-check, s
 
 **A change the user asks for after the port** (M6-R3, `docs/bevy/ref/README.md`): the key still proves nothing else drifted, and
 Rust-vs-Rust baselines gate the change itself:
-- CPU matches (the old G2 regeneration): on the parent commit `$T cvc [--seed N] [--pairs P] [--rulings all] --write
-  docs/bevy/ref/cvc-<topic>.txt`, after the change the same flags with `--check`. `--rulings all` plays as the page does (take it when
-  the change sits behind a ruling). A change meant to move them rewrites the file with `--write` and commits it with its DEVLOG §.
+- CPU matches (the old G2 regeneration): on the parent commit `$T cvc [--seed N] [--pairs P] --write
+  docs/bevy/ref/cvc-<topic>.txt`, after the change the same flags with `--check`. `--write` plays as the page does (every user ruling
+  on; `--rulings none` for the key's play), and `--check` follows the file's header. A change meant to move them rewrites the file with `--write` and commits it with its DEVLOG §.
 - Looks (the old looks gate, for a change that must not move a pixel): build the parent commit's page as BASE, then
   `python3 tools/port/stills.py --base dist/rs-base --rust dist/rs-new --jobs 3`: every still `base: bytes identical`.
 - A parity row (replay, cvc, draw, page-log, stills) that the requested change moves is retired with one line in
@@ -272,7 +272,7 @@ build's, on `lisp-archive`; pointed at `rs/` in M6):
 | `tools/port/check-deps.sh` | the crates' dependency rules (no Bevy in duel-sim / duel-data / duel-look) |
 | `tools/toon_check.py` | pixel checks of the ink style rules |
 | `tools/pwa-icons.py`, `tools/pose-solve.py` | offline generators (the app icons into `rs/duel-app/web/`, arm pose solving) |
-| `tests/scripts/duel.py` (+ `duel-view.py`, `duel-mobile.py`, `duel-touch.py`) | generates the browser scripts (`duel-*.json`) |
+| `tests/scripts/duel.py` (+ `duel-mobile.py`, `duel-touch.py`) | generates the browser scripts (`duel-*.json`; the `duel-view-*.json` the `?view` page runs are frozen, their generator `duel-view.py` is on `lisp-archive`) |
 | `tools/deploy-pages.sh` | publish `dist/rs-release` to `gh-pages` (only on request) |
 
 The Lisp build's tools (the native sim and its gates, the CPU score and search tools, the extractor and the key's generator, the

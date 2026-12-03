@@ -38,7 +38,10 @@ lisp-archive since M6's switch); a script without a row is a FAIL, `no flags row
 import concurrent.futures as cf, glob, json, os, re, subprocess, sys, tempfile, time
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-PAGES = os.path.join(ROOT, os.environ.get('ORACLE_OUT', 'build/oracle'), 'pages')
+# The key as every gate finds it (M6-R7): ORACLE, else this checkout's build/oracle; ORACLE=none skips the key's half of --selftest-flags.
+ORACLE = os.environ.get('ORACLE') or os.path.join(ROOT, 'build', 'oracle')
+PAGES = os.path.join(ROOT, ORACLE, 'pages')
+NO_KEY = f'script-sweep: no answer key at {PAGES}/INDEX.json: get it as docs/bevy/M6_NOTES.md §1 says and point ORACLE at it'
 TICK = re.compile(r'^\[ *\d+\] |^duel trace t ')
 HASH = re.compile(r'^duel hash t=')
 MSG = re.compile(r'^duel |^debug cmd ')
@@ -86,7 +89,13 @@ def selftest_flags():
     tab, names, diff = table(), scripts(), []
     diff += [f'- {n}: a table row, no script' for n in sorted(set(tab) - set(names))]
     diff += [f'+ {n}: a script, no table row' for n in names if n not in tab]
-    idx = {e['name']: e for e in json.load(open(os.path.join(PAGES, 'INDEX.json')))['scripts']} if os.path.exists(os.path.join(PAGES, 'INDEX.json')) else {}
+    if ORACLE == 'none':
+        print('script-sweep selftest-flags: ORACLE=none, the key\'s run.mjs args not checked', file=sys.stderr)
+        idx = {}
+    elif not os.path.exists(os.path.join(PAGES, 'INDEX.json')):
+        sys.exit(NO_KEY)
+    else:
+        idx = {e['name']: e for e in json.load(open(os.path.join(PAGES, 'INDEX.json')))['scripts']}
     diff += [f'! {n}: run.mjs args, table {row_args(tab[n])} key {e["run_mjs_args"]}' for n, e in idx.items() if n in tab and row_args(tab[n]) != e['run_mjs_args']]
     print(''.join(d + '\n' for d in diff), end='')
     print(f'script-sweep selftest-flags: {len(tab)} rows, {len(names)} scripts, {len(idx)} key entries; {len(diff)} differences')
@@ -292,6 +301,8 @@ def main():
                 i += 1
         else:
             sys.exit(f'script-sweep: unknown argument {a[i]}')
+    if not os.path.exists(os.path.join(PAGES, 'INDEX.json')):
+        sys.exit(NO_KEY)
     index = json.load(open(os.path.join(PAGES, 'INDEX.json')))
     entries = {e['name']: e for e in index['scripts']}
     names = only or [e['name'] for e in index['scripts']]

@@ -117,3 +117,14 @@ Done in Task 7 and so not listed: the masher's tables, the fifth pad, the final 
 ## Docs
 
 - AGENTS.md's repo map does not list M5_NOTES or the M5 plan (Task 8 rewrites it). (M5 final review M7)
+
+## From M6's final review (2026-12-03, Minors; the full text in the review's M1-M9)
+
+- `ORACLE=none`'s `skipped:` line is eprintln, captured by cargo on a passing test: visible only with `--nocapture`; print it once per run (a build-time note or a test that fails loudly under `--include-ignored`). (M6 final review M1; duel-sim lib.rs:71)
+- index.html writes a bare `8 * REC` pad records beside `pads::W3C_NPAD`: export the count through the bridge so a lowered constant cannot write past the static. (M6 final review M2)
+- The stall guard has no regression row: add a page-smoke row `?stills&stall=600` expecting run.mjs exit 3; consider keeping `?stall` out of the release page. (M6 final review M3)
+- `tests/scripts/duel-view-yama-*.json` index a viewer build with Yamamoto's clips (only on lisp-archive): under `?view` their numbers wrap into the 196 clips; drop them or append his clips after 195 (Task 5's ruling). (M6 final review M4)
+- A script written after the port gets a flags row but no frozen log, so the sweep never runs it: say so in AGENTS / the sweep's output, or give such scripts a Rust baseline log. (M6 final review M5)
+- `docs/bevy/oracle-index.json` pins the key but nothing on main reads it: a `duel-tools` key check against it (a wrong or partial build/oracle with traces/ passes `oracle_dir`). (M6 final review M6)
+- `duel_look::view::strike_sar` indexes `clip.marks["a"]`: a hand-edited clip with an `s` and no `a` mark panics the viewer; `?`-chain it. (M6 final review M8)
+- Stale words: head.html / sw.js comments name build.sh (now tools/port/build-web.sh; these files are byte copies of the frozen ones, so an edit changes sw.js's VERSION), and the review's other M9 lines. (M6 final review M9)

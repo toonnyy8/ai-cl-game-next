@@ -11,15 +11,16 @@ off. A new reference is a new file in this folder, never an edit of the key.
    `cd rs && cargo build --release -p duel-tools`, then `tools/port/build-web.sh duel-app dist/rs-base release`.
    For a change of rules, frame data, moves' params, the shared sim or the CPU, write the CPU-match reference (the old G2 `--cvc`
    regeneration):
-   `rs/target/release/duel-tools cvc [--seed N] [--pairs P] [--rulings all] --write docs/bevy/ref/cvc-<topic>.txt`.
+   `rs/target/release/duel-tools cvc [--seed N] [--pairs P] --write docs/bevy/ref/cvc-<topic>.txt`.
    Without `--pairs` it plays G2's three matches, II IK KK at seed 7. `--pairs` takes any of
-   `ii,ik,kk,kh,hk,hi,ih,hh,yk,ky,yi,iy,yh,hy,yy`. `--rulings all` plays with every user ruling on (`Rulings::ALL`, as the page
-   plays); the default `none` is the key's behaviour. Take `all` when the change sits behind a ruling. The file starts with one `#`
-   line naming the seed, the pairs, the rulings and the commit.
+   `ii,ik,kk,kh,hk,hi,ih,hh,yk,ky,yi,iy,yh,hy,yy`. `--write` plays with every user ruling on (`Rulings::ALL`, as the page plays),
+   so the baseline gates what the player gets (KK, KH and YK differ from the key's play); `--rulings none` writes the key's
+   behaviour instead. The file starts with one `#` line naming the seed, the pairs, the rulings and the commit, and `--check`
+   without `--rulings` follows that line (the key's `cvc-tag*.txt` have no such line: they check with the rulings off).
 2. **Change**, then rebuild: `cargo build --release -p duel-tools` and
    `tools/port/build-web.sh duel-app dist/rs-new release`.
 3. **Check.**
-   - The CPU matches: `rs/target/release/duel-tools cvc <the same --seed / --pairs / --rulings> --check docs/bevy/ref/cvc-<topic>.txt`
+   - The CPU matches: `rs/target/release/duel-tools cvc <the same --seed / --pairs> --check docs/bevy/ref/cvc-<topic>.txt`
      prints `cvc OK` and exits 0. When the change is meant to move them, regenerate the file with `--write` (step 1's command on the
      new tree) and commit it with the change, in the same pass as its DEVLOG §.
    - The look (the old looks gate, for a change that must not move a pixel):
