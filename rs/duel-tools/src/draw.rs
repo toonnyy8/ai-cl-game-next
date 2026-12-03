@@ -1,11 +1,11 @@
-//! `duel-tools draw --check FILE.bin [--arrays LIST] [--frames A-B] [--exact] [--data DIR]`: replays a draw-key scene
+//! `duel-tools draw --check FILE.bin [--arrays LIST] [--frames A-B] [--skip A-B]... [--exact] [--log] [--unretire] [--data DIR]`: replays a draw-key scene
 //! (docs/bevy/M3A_NOTES.md §1, §5) with the key's inputs and compares each keyed frame's `FrameOut` with the key.
 //!
 //! The scene's commands, viewport and fixed inputs come from FILE's INDEX.json (same directory, entry named by FILE's stem). Each
 //! frame is the game loop's three calls: `flow::frame` (dt `raw_dt` of the next pump), `duel_look::draw_frame`, `flow::frame_end`.
 //! Key frame F is pump F + 1. dt: `raw_dt` of the pump, or for a scene whose INDEX entry says `"dt": "page"` the frozen page's clock
 //! (`flow::PageClock::after_startup` at vt = (F + 2) x 16.666667 ms, as stubs-draw.c DRAW_DT=page feeds the native image). `--arrays`: the arrays compared (default every one:
-//! `fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng`). Nothing is masked: every float of a compared array is compared (Task 7 removed the last
+//! `fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng,sound`; `rng` the cosmetic RNG's state, `sound` the `.au` below). Nothing is masked: every float of a compared array is compared (Task 7 removed the last
 //! test-only mask). The commands are INDEX `all_cmds` (a script's too), the fixed inputs the scene's own `inputs_read` (each entry: the
 //! fixed ones must agree, and the run's own start and end readings must be INDEX's); the devices (keys, fingers, focus losses, page
 //! values, viewport changes, the pad: draw_dev.rs) as the stub's pump applies them. A scene that needs a driver no task has built (a
@@ -21,12 +21,15 @@
 //! When the key has `<scene>.au`, the scene's sound is replayed too (M3B_NOTES §6: the bank, the Player draining each frame's
 //! `Scene.sounds`, the mixer run by the audio rule) and every keyed `.au` frame is compared, calls and PCM bit for bit; without
 //! `--frames`, a run that stops before the `.au`'s last keyed frame fails.
-//! `--skip A-B` (repeatable): the keyed frames A..=B are replayed but not compared (arrays, sound): a window not ported yet.
+//! `--skip A-B` (repeatable): the keyed frames A..=B are replayed but not compared (arrays, sound): a window not ported yet. The run
+//! still reaches the key's last keyed frame (of `--frames`' range), so a window over a scene's last frames replays that tail too.
 //! `--log`: after the result, every LOG-MSG line the frames made (`Scene.msgs`: `duel -> …`, the probes' lines; a command frame's
 //! `duel probe …` / `duel hisagi …` lines from the match log; a kit probe's `Scene.lines`), one `log F: LINE` each.
-//! A scene in RETIRED (a change the user asked for after the port moved it on purpose: docs/bevy/PARITY_RETIRED.md) is replayed whole
-//! and its human vpad reads and fixed-input readings still compared, but not its arrays, cosmetic RNG or sound: it prints `draw RETIRED
-//! <scene> (DEVLOG §N): …` and fails (exit 1) only on a vpad / inputs mismatch, a halt or an allocation (either count above 0).
+//! A scene in RETIRED (a change the user asked for after the port moved some of its arrays on purpose: docs/bevy/PARITY_RETIRED.md) is
+//! replayed whole with every other array, its human vpad reads and fixed-input readings compared as before, only the arrays RETIRED
+//! names for it (`rng` and `sound` among them) left out: it prints `draw RETIRED <scene> (DEVLOG §N: <given up> not compared) <frames>
+//! [<compared>]` and fails (exit 1) on a mismatch in what is compared, a halt or an allocation (either count above 0). `--unretire`
+//! ignores RETIRED (what `--arrays` names is compared): run a scene one array at a time with it to measure what a change moved.
 //! With `DRAW_DUMP` set in the environment, the first mismatch also prints its whole record / vertex, ours and the key's (stderr); when
 //! its value ends in `.bin`, our whole mismatching array is also written there (f32 LE).
 use duel_data::Data;
@@ -40,31 +43,56 @@ use duel_sim::state::Match;
 use std::collections::BTreeMap;
 use std::process::ExitCode;
 
-pub const USAGE: &str = "duel-tools draw --check FILE.bin [--arrays fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng] [--frames A-B] [--skip A-B]... [--exact] [--log] [--data DIR]";
-/// The scenes whose comparison a requested change retired, by the change's DEVLOG § (docs/bevy/PARITY_RETIRED.md lists each one).
-const RETIRED: &[(&str, &[&str])] = &[(
-    // DUEL_HITFEEL batch 1 (hit feel + ink effects, presentation only): impact frames negative -> ink (`p`), hitstop vibration and
-    // shake (the camera, every world array), ink splats / stains / brush (`fxa`, `fxb`, `dq`), layered hit sounds, combo pitch, ducking
-    "DEVLOG §886",
-    &[
-        "battle-2001", "battle-2003", "battle-2004", "battle-2005", "battle-2006", "battle-2011", "battle-2012", "battle-2016",
-        "battle-2018", "battle-2025", "battle-2028", "battle-2041", "battle-2047", "cine-84006", "cine-84007", "cine-84008",
-        "cine-84094", "cine-84094-portrait", "cine-84095", "cine-84096", "cine-84097", "cine-hs-awaken", "cine-hs-kagi-gari",
-        "cine-hs-kare", "cine-hs-kare-portrait", "cine-hs-kari", "cine-hs-kosa", "cine-hs-koshu", "cine-hs-kubikake",
-        "cine-hs-kusari-ame", "cine-hs-raiden", "cine-ic-chain-kikon", "cine-ic-haste-kikon", "cine-ic-heavy-kikon",
-        "cine-ic-kessa-getsuga", "cine-ic-kessa-kikon", "cine-ic-kessa", "cine-ic-kikon", "cine-ic-rush-kikon", "cine-intro",
-        "cine-ken-bankai", "cine-ken-nozarashi", "cine-soul-break", "cine-ya-awaken", "cine-ya-blaze-shiranui", "cine-ya-ennetsu",
-        "cine-ya-higashi", "cine-ya-minami", "cine-ya-nadegiri", "cine-ya-nishi", "cine-ya-shiranui", "cine-ya-tenchi", "controls",
-        "focus", "footprints-ya", "hint-on", "hold-ya-87650", "hold-ya-87930", "insets", "pad", "page-nozarashi", "page-turbo-ik",
-        "portrait-2005", "portrait-2028", "portrait-2041", "practice-hud", "reduced", "results-0", "segs-ya-bankai",
-        "segs-ya-bk-as", "segs-ya-blaze", "segs-ya-shikai", "select-2404", "settings-saved", "sound", "t5-hitboxes", "topdown-ya",
-        "touch-fight-dpr", "touch-fight-h", "touch-fight", "touch-menus-h", "touch-menus",
-    ],
-)];
+pub const USAGE: &str = "duel-tools draw --check FILE.bin [--arrays fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng,sound] [--frames A-B] [--skip A-B]... [--exact] [--log] [--unretire] [--data DIR]";
+/// The arrays (and `rng`, `sound`) a requested change moved on purpose, per scene, by the change's DEVLOG § (docs/bevy/PARITY_RETIRED.md
+/// lists each one): (DEVLOG §, the arrays given up, the scenes). Every other array of such a scene is still compared as before.
+const RETIRED: &[(&str, &[&str], &[&str])] = &[
+    // DUEL_HITFEEL batch 1 (hit feel + ink effects, presentation only), 82 scenes: each array measured alone with `--unretire` over the
+    // whole scene (--exact, then the tolerance); an array listed moved, every other one still matches as before (hb and hk in all 82,
+    // ui in 66, fxb in 65, dq in 46, fu / fxa / ft / rng in 45, p in 15, sound in 11; cine-ic-kessa-getsuga's fxa within the tolerance, as before the batch)
+    ("DEVLOG §886", &["fu", "p", "dq", "fxa", "fxb", "ui", "ft", "rng", "sound"], &[
+        "battle-2001", "battle-2003", "battle-2005", "battle-2006", "battle-2011", "battle-2012", "battle-2016",
+        "battle-2018", "battle-2025", "battle-2028", "battle-2041", "battle-2047",
+    ]),
+    ("DEVLOG §886", &["fu", "p", "dq", "fxa", "ui", "ft", "rng", "sound"], &[
+        "battle-2004", "page-turbo-ik",
+    ]),
+    ("DEVLOG §886", &["fu", "p", "dq", "fxa", "fxb", "ft", "rng", "sound"], &[
+        "portrait-2028",
+    ]),
+    ("DEVLOG §886", &["fu", "p", "fxa", "fxb", "ui", "ft", "rng", "sound"], &[
+        "t5-hitboxes",
+    ]),
+    ("DEVLOG §886", &["fu", "p", "dq", "fxa", "ft", "rng", "sound"], &[
+        "focus", "insets", "pad", "portrait-2005", "portrait-2041", "sound",
+    ]),
+    ("DEVLOG §886", &["fu", "dq", "fxa", "ui", "ft", "rng", "sound"], &[
+        "cine-ya-tenchi",
+    ]),
+    ("DEVLOG §886", &["fu", "dq", "fxa", "fxb", "ft", "rng", "sound"], &[
+        "footprints-ya", "segs-ya-blaze", "segs-ya-shikai",
+    ]),
+    ("DEVLOG §886", &["fu", "dq", "fxa", "ft", "rng", "sound"], &[
+        "controls", "hint-on", "practice-hud", "segs-ya-bankai", "segs-ya-bk-as", "select-2404", "settings-saved",
+        "topdown-ya", "touch-fight-dpr", "touch-fight-h", "touch-fight",
+    ]),
+    ("DEVLOG §886", &["p", "sound"], &[
+        "cine-84006", "cine-84007", "cine-84008", "cine-84094", "cine-84094-portrait", "cine-84095", "cine-84096",
+        "cine-84097", "cine-hs-kagi-gari", "cine-hs-kare", "cine-hs-kare-portrait", "cine-hs-kari", "cine-hs-kosa",
+        "cine-hs-koshu", "cine-hs-kubikake", "cine-hs-kusari-ame", "cine-hs-raiden", "cine-ic-chain-kikon",
+        "cine-ic-heavy-kikon", "cine-ic-kessa-getsuga", "cine-ic-kessa-kikon", "cine-ic-kikon", "cine-ic-rush-kikon",
+        "cine-soul-break", "cine-ya-blaze-shiranui", "cine-ya-ennetsu", "cine-ya-higashi", "cine-ya-minami",
+        "cine-ya-nadegiri", "cine-ya-nishi", "cine-ya-shiranui", "hold-ya-87650", "hold-ya-87930", "reduced",
+    ]),
+    ("DEVLOG §886", &["p"], &[
+        "cine-hs-awaken", "cine-ic-haste-kikon", "cine-ic-kessa", "cine-intro", "cine-ken-bankai", "cine-ken-nozarashi",
+        "cine-ya-awaken", "page-nozarashi", "results-0", "touch-menus-h", "touch-menus",
+    ]),
+];
 
-/// The DEVLOG § that retired SCENE's comparison, if one did.
-fn retired(scene: &str) -> Option<&'static str> {
-    RETIRED.iter().find(|(_, s)| s.contains(&scene)).map(|r| r.0)
+/// The DEVLOG § that retired arrays of SCENE's comparison, and those arrays, if one did.
+fn retired(scene: &str) -> Option<(&'static str, &'static [&'static str])> {
+    RETIRED.iter().find(|r| r.2.contains(&scene)).map(|r| (r.0, r.1))
 }
 
 const ARRAYS: [&str; 9] = ["fu", "p", "dq", "fxa", "fxb", "ui", "ft", "hb", "hk"];
@@ -122,10 +150,12 @@ struct Opts {
     log: bool,
     /// `--skip A-B` (repeatable): keyed frames A..=B replayed but not compared (arrays and sound), a window another task owns.
     skip: Vec<(u32, u32)>,
+    /// `--unretire`: compare a RETIRED scene's given-up arrays too (to measure what a change moved).
+    unretire: bool,
 }
 
 fn parse_args(a: &[String]) -> Result<Opts, String> {
-    let mut o = Opts { file: String::new(), arrays: "fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng".split(',').map(String::from).collect(), frames: None, data: None, exact: false, log: false, skip: Vec::new() };
+    let mut o = Opts { file: String::new(), arrays: "fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng,sound".split(',').map(String::from).collect(), frames: None, data: None, exact: false, log: false, skip: Vec::new(), unretire: false };
     let mut it = a.iter();
     let list = |v: Option<&String>| -> Result<Vec<String>, String> { Ok(v.ok_or("a flag without its value")?.split(',').filter(|s| !s.is_empty()).map(String::from).collect()) };
     while let Some(x) = it.next() {
@@ -135,6 +165,7 @@ fn parse_args(a: &[String]) -> Result<Opts, String> {
             "--data" => o.data = Some(it.next().ok_or("--data without DIR")?.clone()),
             "--exact" => o.exact = true,
             "--log" => o.log = true,
+            "--unretire" => o.unretire = true,
             "--skip" => {
                 let v = it.next().ok_or("--skip without A-B")?;
                 let (a, b) = v.split_once('-').ok_or("--skip A-B")?;
@@ -152,8 +183,8 @@ fn parse_args(a: &[String]) -> Result<Opts, String> {
         return Err("--check FILE is required".into());
     }
     for x in &o.arrays {
-        if !(ARRAYS.contains(&x.as_str()) || x == "rng") {
-            return Err(format!("--arrays: {x} (one of fu p dq fxa fxb ui ft hb hk rng)"));
+        if !(ARRAYS.contains(&x.as_str()) || x == "rng" || x == "sound") {
+            return Err(format!("--arrays: {x} (one of fu p dq fxa fxb ui ft hb hk rng sound)"));
         }
     }
     Ok(o)
@@ -365,12 +396,13 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     if (w, h) != (inputs.width, inputs.height) {
         return Err(format!("{name}: the key's viewport {w}x{h} is not INDEX's {}x{}", inputs.width, inputs.height));
     }
-    let why = retired(&name);
-    let skipped = |f: u32| why.is_some() || o.skip.iter().any(|&(a, b)| a <= f && f <= b);
+    let why = retired(&name).filter(|_| !o.unretire);
+    let gone = |a: &str| why.is_some_and(|w| w.1.contains(&a));
+    let skipped = |f: u32| o.skip.iter().any(|&(a, b)| a <= f && f <= b);
     let key: Vec<&KeyFrame> = key.iter().filter(|k| o.frames.is_none_or(|(a, b)| a <= k.frame && k.frame <= b)).collect();
     let last = key.last().map_or(0, |k| k.frame); // (skipped frames are replayed: the run reaches the key's last frame)
     let key: Vec<&KeyFrame> = key.into_iter().filter(|k| !skipped(k.frame)).collect();
-    let want = |a: &str| o.arrays.iter().any(|x| x == a);
+    let want = |a: &str| o.arrays.iter().any(|x| x == a) && !gone(a);
 
     let mut m = Match::new(data);
     let mut s = Search::new();
@@ -446,7 +478,7 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
         clk.lap(1);
         tw.record(f, &clk, &out);
         if let Some(sn) = snd.as_mut() {
-            sn.frame(&name, f, &sc, rdt, &mut cmp, skipped(f));
+            sn.frame(&name, f, &sc, rdt, &mut cmp, skipped(f) || !want("sound"));
         }
         if let Some(e) = vkey.as_mut().and_then(|k| k.first.take()) {
             cmp.fail(format!("{name} {e}"));
@@ -514,10 +546,10 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     if let Some(sn) = snd.as_ref().filter(|sn| o.frames.is_none() && sn.ki < sn.key.frames.len()) {
         cmp.fail(format!("{name} sound: {} of {} .au frames reached (the run ended at frame {last})", sn.ki, sn.key.frames.len()));
     }
-    let au = match (snd, why) {
-        (None, _) => String::new(),
-        (Some(sn), Some(_)) => format!("; sound: {} .au frames replayed, not compared", sn.ki),
-        (Some(sn), None) => format!("; sound: {} .au frames, {} plays equal (calls and PCM bit for bit)", sn.ki, sn.plays),
+    let au = match snd {
+        None => String::new(),
+        Some(sn) if !want("sound") => format!("; sound: {} .au frames replayed, not compared", sn.ki),
+        Some(sn) => format!("; sound: {} .au frames, {} plays equal (calls and PCM bit for bit)", sn.ki, sn.plays),
     };
     if o.frames.is_none() && cmp.first.is_none() {
         // the whole run: every vpad read of the key made, and the image's start / end readings of the fixed inputs (a sorted set) ours
@@ -535,13 +567,14 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     let au = format!("{au}{vp}");
     let tail = format!("largest error: {}; {} floats{au}; allocs {allocs} in {counted} frames after frame 0 ({per:.2} per frame; commandless frames), draw_frame allocs {draw_allocs} in {last} frames from frame 1", worst.join(", "), cmp.floats);
     let code = match (cmp.first, why) {
-        (None, Some(w)) if allocs > 0 || draw_allocs > 0 => {
+        (None, Some((w, _))) if allocs > 0 || draw_allocs > 0 => {
             println!("draw RETIRED {name} ({w}): allocations in steady state");
             println!("{tail}");
             1
         }
-        (None, Some(w)) => {
-            println!("draw RETIRED {name} ({w}): {last} frames replayed, arrays, rng and sound not compared");
+        (None, Some((w, g))) => {
+            let kept: Vec<&str> = o.arrays.iter().map(String::as_str).filter(|a| want(a)).collect();
+            println!("draw RETIRED {name} ({w}: {} not compared) {compared} [{}]", g.join(","), kept.join(","));
             println!("{tail}");
             0
         }

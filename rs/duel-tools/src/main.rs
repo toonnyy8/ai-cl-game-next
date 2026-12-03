@@ -14,7 +14,7 @@
 //! `repin-data [DIR]`: rewrite DIR's manifest.json (default rs/duel-data/data) from its data: the counts and the float checksum, so
 //! check-data passes after a hand edit of the JSON (M6-R3; the embedded copy changes on the next build).
 //! `cvc [--seed N] [--pairs ii,ik,kk] [--check FILE | --write FILE]`: G2's CPU matches, their RESULTS and hash lines (cvc.rs).
-//! `draw --check FILE.bin [--arrays …] [--frames A-B] [--skip A-B]… [--exact] [--log] [--data DIR]`: a draw-key scene replayed and its
+//! `draw --check FILE.bin [--arrays …] [--frames A-B] [--skip A-B]… [--exact] [--log] [--unretire] [--data DIR]`: a draw-key scene replayed and its
 //! frames compared (draw.rs).
 mod cvc;
 mod draw;
