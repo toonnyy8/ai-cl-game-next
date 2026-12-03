@@ -177,12 +177,12 @@ fn inputs(w: u32, h: u32) -> SceneInputs {
     SceneInputs { width: w, height: h, density: 1.0, msaa: 1, render_scale: 1.0, pixel_lights: 8, coarse: false, scene_scale_cap: 1.0, safe_top: 0.0, safe_bottom: 0.0 }
 }
 
-/// The game makes the key's calls (the menus' sounds, the music's switches, every positional sound of a CPU fight's first 30 s with
-/// its gain, pan and jitter, the voices it steals) and the key's PCM, on every keyed frame.
+/// The game makes the key's calls (the menus' sounds, the music's switches) and the key's PCM, on every keyed frame. (The `sound`
+/// scene, a CPU fight's first 30 s, is retired: DUEL_HITFEEL batch 1's layered hit sounds, combo pitch and ducking moved its calls and
+/// PCM; DEVLOG §886, docs/bevy/PARITY_RETIRED.md.)
 #[test]
 fn play_calls_match_key() {
     let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
-    game_matches_key("sound", inputs(640, 360));
     game_matches_key("menus", inputs(1280, 720));
 }
 

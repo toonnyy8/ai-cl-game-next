@@ -36,6 +36,18 @@ ALIAS = {"2005": "cvc-ik", "2006": "cvc-ii"}
 DEFAULT = ["menus", "cvc-ii", "cvc-ik", "cvc-kh", "cvc-hk", "cine-ken", "cine-ko", "cine-ichigo", "fx-a", "mobile",
            "cine-hisagi", "sheet-hisagi", "cvc-yk", "cine-yama", "practice", "practice-phone"]
 SKIPPED = []
+# (scene, still) -> the DEVLOG § of the requested change that moved it (docs/bevy/PARITY_RETIRED.md): in key mode such a still is
+# rendered and kept in --twice's byte check, its SSIM against the frozen page reported but not judged (note `retired (DEVLOG §N)`)
+RETIRED = {
+    # DUEL_HITFEEL batch 1 (hit feel + ink effects, presentation only): every still under SSIM 0.98 against the frozen page after it
+    **{("cvc-ii", s): "DEVLOG §886" for s in ("w0-0", "w1-0", "w1-1", "w2-0", "w3-0")},
+    **{("cvc-ik", s): "DEVLOG §886" for s in ("w0-0", "w1-0", "w1-1", "w2-0", "w3-0")},
+    **{("cvc-kh", s): "DEVLOG §886" for s in ("w0-0", "w1-0", "w2-0", "w3-0")},
+    **{("cvc-hk", s): "DEVLOG §886" for s in ("w0-0", "w1-0", "w2-0", "w3-0")},
+    **{("cine-ken", s): "DEVLOG §886" for s in ("ken-nozarashi-026",)},
+    **{("fx-a", s): "DEVLOG §886" for s in ("smear-a", "smear-b", "guard-break")},
+    **{("cvc-yk", s): "DEVLOG §886" for s in ("w0-0", "w1-0", "w1-1", "w2-0", "w3-0")},
+}
 M4 = {}          # (M4a marked the stills that showed Yamamoto; M4b ported him, nothing is left to mark)
 START = 4.0          # the looks gate's LOOKS_START
 QUERY = "?stills&lisp"   # the Rust page's RUN_QUERY (--base: "?stills")
@@ -349,8 +361,10 @@ def main(a):
             if "--twice" in a:
                 r2 = os.path.join(OUT, "rust2", f"{n}-{e['shot']}.png")
                 same = (same + "; " if same else "") + "rust twice: " + ("bytes identical" if os.path.exists(r2) and open(rp, "rb").read() == open(r2, "rb").read() else "DIFFER")
+            why = None if base else RETIRED.get((n, e["shot"]))
+            if why: same = (same + "; " if same else "") + f"retired ({why})"
             rows.append((n, e["shot"], f"{s:.4f}", mx, px, same))
-            if s < 0.98 and not base: print(f"UNDER 0.98: {n} {e['shot']} SSIM {s:.4f}")
+            if s < 0.98 and not base and not why: print(f"UNDER 0.98: {n} {e['shot']} SSIM {s:.4f}")
     with open(os.path.join(OUT, "stills.tsv"), "w") as f:
         f.write("scene\tstill\tssim\tmax\tpx_differ\tnote\n")
         for r in rows: f.write("\t".join(map(str, r[:5])) + "\t" + (M4.get(r[:2], "") or (r[5] if len(r) > 5 else "")) + "\n")
