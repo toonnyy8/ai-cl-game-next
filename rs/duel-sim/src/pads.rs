@@ -16,6 +16,9 @@ pub const PF_NBTN: usize = 18;
 /// The W3C buttons / axes a `W3cPad` carries (Chrome's standard pad: 17 and 4; emscripten keeps 64 of each).
 pub const W3C_NB: usize = 24;
 pub const W3C_NA: usize = 10;
+/// The `navigator.getGamepads()` indices the page copies (index.html's tick, `bridge::PADS_IN`). ponytail: 8; SDL's emscripten
+/// joystick opens a pad at any index while a slot is free, so a pad past index 7 is the one not read (DIVERGENCES §2's pads row).
+pub const W3C_NPAD: usize = 8;
 
 /// port: platform.lisp PAD-BUTTON — the platform.c button index of a pad button NAME (`*bind-pads*`' and the menus' names); 255 for
 /// none.
@@ -159,7 +162,7 @@ fn stick(x: i16, y: i16, z: f32) -> (f32, f32) {
 
 /// platform.c's pad state: per slot its buttons now and at the last pump, its axes (lx ly rx ry lt rt, dead-zoned) and whether a pad
 /// is open there; the page's W3C index of each slot's pad (pf_pad_added: a new pad takes the lowest free slot and keeps it until it is
-/// unplugged).
+/// unplugged), and which W3C indices held a pad at the last pump (SDL's GAMEPAD_ADDED is sent once, when a pad appears).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Pads {
     pub on: [bool; PF_NPAD],
@@ -167,6 +170,7 @@ pub struct Pads {
     prev: [[bool; PF_NBTN]; PF_NPAD],
     pub axes: [[f32; 6]; PF_NPAD],
     slot: [Option<u8>; PF_NPAD],
+    seen: [bool; W3C_NPAD],
 }
 
 impl Pads {
@@ -193,16 +197,19 @@ impl Pads {
     }
 
     /// The page's pump: the browser's pads W (`navigator.getGamepads()` by index; None where it holds none or a disconnected one) into
-    /// the slots (pf_pad_added / GAMEPAD_REMOVED; pads that appear in one pump take slots in their W3C order), then every slot
-    /// updated.
-    pub fn pump(&mut self, w: &[Option<W3cPad>; PF_NPAD]) {
+    /// the slots (GAMEPAD_REMOVED frees a slot; pf_pad_added runs once, on the pump a pad appears in: the lowest free slot, or never
+    /// opened when none is free; pads that appear in one pump take slots in their W3C order), then every slot updated.
+    pub fn pump(&mut self, w: &[Option<W3cPad>; W3C_NPAD]) {
         for s in self.slot.iter_mut() {
             if s.is_some_and(|i| w[i as usize].is_none()) {
                 *s = None;
             }
         }
-        for (i, _) in w.iter().enumerate().filter(|(_, p)| p.is_some()) {
-            if !self.slot.contains(&Some(i as u8))
+        for (i, p) in w.iter().enumerate() {
+            let added = p.is_some() && !self.seen[i]; // (GAMEPAD_ADDED)
+            self.seen[i] = p.is_some();
+            if added
+                && !self.slot.contains(&Some(i as u8))
                 && let Some(s) = self.slot.iter_mut().find(|s| s.is_none())
             {
                 *s = Some(i as u8);

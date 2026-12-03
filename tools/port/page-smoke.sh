@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Bevy port M0 Task 3 (+ M3a Task 9: a drawn fight): the duel-app page's contract (docs/bevy/BEVY_PORT.md §3 "Browser") under
 # tools/run.mjs.
-#   tools/port/build-web.sh duel-app dist/rs-m3a [release|web-dev]; tools/port/page-smoke.sh [DIST]   (DIST: dist/rs-m3a)
+#   tools/port/build-web.sh duel-app dist/rs-release [release|web-dev]; tools/port/page-smoke.sh [DIST]   (DIST: dist/rs-release, what deploy-pages.sh publishes)
 #   ROWS="6 8" tools/port/page-smoke.sh DIST: only those rows (row 1, the wall clock, fails at a load average above about 27: rerun it
 #   alone before calling it a failure). Rows 6-9 (M3b Task 9b): the wasm magic, the ready watchdog, unfocused pacing, ?stills' early
 #   commands. Row 14 (M4a Task 10): a canvas scrolled out of view is no focus loss (M4a-R11); row 15: a page hidden and shown again
@@ -9,10 +9,10 @@
 # run.mjs exits 0 on a lost device, a Bevy rendering error and the page's own `engine fatal:` (docs/bevy/M0_NOTES.md §1), so
 # every row but ?nogpu and the hook's also fails on any of them in its log. Exit 0 = every row passed; logs and stills stay in the tmp dir.
 set -uo pipefail
-root=$(cd "$(dirname "$0")/../.." && pwd); dist=$(realpath -m "${1:-$root/dist/rs-m3a}")
+root=$(cd "$(dirname "$0")/../.." && pwd); dist=$(realpath -m "${1:-$root/dist/rs-release}")
 mkdir -p /tmp/claude-1000; tmp=$(mktemp -d /tmp/claude-1000/page-smoke.XXXXXX); fails=0
 row() { if [ "$2" = 0 ]; then echo "PASS $1"; else echo "FAIL $1 (logs: $tmp)"; fails=$((fails + 1)); fi; }
-# the startup heap's gate (run.mjs --max-heap; its default 110 is the frozen page's): 116.6 MB (M4b-R2: 112.6 + 4, Yamamoto's meshes,
+# the startup heap's gate (run.mjs --max-heap, its default since M6; 110 before, the frozen page's): 116.6 MB (M4b-R2: 112.6 + 4, Yamamoto's meshes,
 # M4B_NOTES §5.5; 113.3 before: M4a-R2, 109.3 + 4, Hisagi's 85 meshes, M4A_NOTES §6.4); never above 128.0
 heap=116.6
 run() { local n=$1; shift; timeout 600 node "$root/tools/run.mjs" "$dist" --max-heap "$heap" "$@" > "$tmp/$n.log" 2>&1; }   # bounded wait
@@ -237,8 +237,8 @@ fi
 
 if want 16; then
 # 16. M5 Task 7: five pads (a stubbed `navigator.getGamepads` returning W3C indices 0-4, all connected and standard); the page copies
-# indices 0-3 (index.html's tick: platform.c's PF_NPAD 4 slots, all taken, so SDL never opens a fifth: the frozen page logs `gamepad 0`
-# .. `gamepad 3` and no `gamepad 4`). On the title, pad 4's A at 3.0 s is no press (no `duel ->` line before 4.0 s); pad 0's A at 4.0 s
+# indices 0-7 since M6 Task 7, and index 4 appears with platform.c's PF_NPAD 4 slots all taken, so it is never opened (pf_pad_added runs
+# once per GAMEPAD_ADDED: the frozen page logs `gamepad 0` .. `gamepad 3` and no `gamepad 4`; duel-sim `fifth_pad_after_unplug`). On the title, pad 4's A at 3.0 s is no press (no `duel ->` line before 4.0 s); pad 0's A at 4.0 s
 # opens MODE in the browser frame that first read it (no frame of lag: index.html's tick runs before winit's callback in each refresh,
 # so the frame reads this refresh's copy, as SDL samples the pads inside the frame). Times are run.mjs's virtual clock (one value per
 # refresh): the stub logs when it first returns a press, a console wrapper when `duel ->` arrives

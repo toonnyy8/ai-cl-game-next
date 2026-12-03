@@ -1,18 +1,15 @@
 //! M3b Task 8, ruling M3b-R3: the page reads pads through `navigator.getGamepads()` and maps them as the frozen page's SDL3 does, so a
 //! pad binding saved as an SDL gamepad button (20000 + 100 side + i + 50) means the same button on both pages. `pad_map_is_sdls` pins
-//! the map against vendor/'s SDL3: the gamepad mapping its emscripten build carries (the `default,*,...` string, read out of
-//! vendor/sdl3-webgpu/lib/libSDL3.a) and the button / axis enums of its SDL_gamepad.h.
-use duel_sim::pads::{button, sdl_of_w3c, Pads, W3cPad, PF_NBTN};
+//! the map against the frozen page's SDL3 (vendor/sdl3-webgpu): the gamepad mapping its emscripten build carries (the `default,*,...`
+//! string of lib/libSDL3.a) and the button / axis enums of its SDL_gamepad.h, both copied into tests/fixtures/sdl-gamepad.txt (M6-R4).
+use duel_sim::pads::{button, sdl_of_w3c, Pads, W3cPad, PF_NBTN, W3C_NPAD};
 
-fn vendor(p: &str) -> Vec<u8> {
-    let f = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vendor/sdl3-webgpu/").to_string() + p;
-    std::fs::read(&f).unwrap_or_else(|e| panic!("{f}: {e}"))
-}
+/// vendor/sdl3-webgpu's SDL_gamepad.h enum constants and libSDL3.a's emscripten mapping (the fixture's header: how it was read).
+const SDL: &str = include_str!("fixtures/sdl-gamepad.txt");
 
 /// The enum constants of NAME (`SDL_GamepadButton` / `SDL_GamepadAxis`) in vendor's SDL_gamepad.h, in order from 0.
 fn header_enum(prefix: &str) -> Vec<String> {
-    let h = String::from_utf8(vendor("include/SDL3/SDL_gamepad.h")).unwrap();
-    h.lines()
+    SDL.lines()
         .map(str::trim)
         .filter_map(|l| l.strip_prefix(prefix))
         .map(|l| l.split([',', ' ', '=']).next().unwrap().to_string())
@@ -23,10 +20,7 @@ fn header_enum(prefix: &str) -> Vec<String> {
 /// vendor's SDL emscripten build's gamepad mapping (SDL_gamepad_db.h's `#ifdef SDL_JOYSTICK_EMSCRIPTEN` entry): element name -> the
 /// joystick element it reads (`b6`, `h0.4`, `a4`).
 fn vendor_mapping() -> Vec<(String, String)> {
-    let lib = vendor("lib/libSDL3.a");
-    let at = lib.windows(10).position(|w| w == b"default,*,").expect("libSDL3.a carries the emscripten default mapping");
-    let end = at + lib[at..].iter().position(|&b| b == 0).unwrap();
-    let s = std::str::from_utf8(&lib[at..end]).unwrap();
+    let s = SDL.lines().find(|l| l.starts_with("default,*,")).expect("libSDL3.a carries the emscripten default mapping");
     s.split(',').skip(2).filter(|e| !e.is_empty()).map(|e| e.split_once(':').map(|(a, b)| (a.into(), b.into())).unwrap()).collect()
 }
 
@@ -118,11 +112,31 @@ fn pad_axes_hat_and_slots() {
     assert!(p.down(11, 1) && !p.pressed(11, 1), "held: no second press");
     // the page's slots: W3C pads 2 then 0 connect; 2 takes slot 0, 0 slot 1; 2 unplugged frees slot 0, which 3 then takes
     let mut q = Pads::default();
-    let pads = |on: &[usize]| std::array::from_fn::<_, 4, _>(|i| on.contains(&i).then(W3cPad::standard));
+    let pads = |on: &[usize]| std::array::from_fn::<_, W3C_NPAD, _>(|i| on.contains(&i).then(W3cPad::standard));
     q.pump(&pads(&[2]));
     q.pump(&pads(&[0, 2]));
     assert_eq!(q.slots(), [Some(2), Some(0), None, None]);
     q.pump(&pads(&[0]));
     q.pump(&pads(&[0, 3]));
     assert_eq!(q.slots(), [Some(3), Some(0), None, None]);
+}
+
+/// M6 Task 7, the fifth pad (DIVERGENCES §2's pads row): platform.c's pf_pad_added runs once per SDL GAMEPAD_ADDED, on the pump the pad
+/// appears in, and gives it the lowest free slot; with none free the pad is never opened, not even once a slot frees later. So a pad at
+/// W3C index 4 that appears after a lower one is unplugged takes the freed slot, and a fifth pad present beside four never plays.
+#[test]
+fn fifth_pad_after_unplug() {
+    let pads = |on: &[usize]| std::array::from_fn::<_, W3C_NPAD, _>(|i| on.contains(&i).then(W3cPad::standard));
+    let mut q = Pads::default();
+    q.pump(&pads(&[0, 1, 2, 3]));
+    q.pump(&pads(&[0, 2, 3]));
+    q.pump(&pads(&[0, 2, 3, 4]));
+    assert_eq!(q.slots(), [Some(0), Some(4), Some(2), Some(3)], "index 4 after an unplug: the freed slot");
+    assert!(q.connected(1));
+    let mut r = Pads::default();
+    r.pump(&pads(&[0, 1, 2, 3, 4]));
+    assert_eq!(r.slots(), [Some(0), Some(1), Some(2), Some(3)]);
+    r.pump(&pads(&[0, 2, 3, 4]));
+    assert_eq!(r.slots(), [Some(0), None, Some(2), Some(3)], "the fifth's GAMEPAD_ADDED found no slot: never opened");
+    assert!(!r.connected(1));
 }

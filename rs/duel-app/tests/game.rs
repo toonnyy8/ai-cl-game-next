@@ -77,6 +77,44 @@ fn cine_draw_per_rendered_frame() {
     }
 }
 
+/// The user's ruling of 2026-12-02 (「照建議」, M5_NOTES §11.6 q4; `Rulings::cine_during_per_step`): at a steady frame rate (every
+/// cinematic frame drawn) the ruled page draws what the key's draws, frame for frame: Kenpachi's five Kikons whose DURING forms move the
+/// actors (84094 S-1, 84095 S-2, 84096 狂嵐, 84097 斬壞, 84006 鈴), a page with the rulings off and one with `Rulings::ALL`, at dt 1/60 and
+/// 1/120: both fighters' places and facings and every buffer `draw_frame` fills, bit for bit, on every frame. (Where frames are dropped
+/// or a frame runs two steps, the key's match follows the frames drawn and the ruled one does not: duel-sim tests/ken.rs
+/// `kikon_during_per_step_when_ruled`.)
+#[test]
+fn ruled_kikon_draws_as_the_key_at_a_steady_rate() {
+    let bits = |o: &FrameOut| {
+        let mut v: Vec<u32> = Vec::new();
+        for s in [&o.fu[..], &o.p[..], &o.fxa, &o.fxb, &o.ui, &o.ft, &o.hb, &o.hk] {
+            v.push(s.len() as u32);
+            v.extend(s.iter().map(|x| x.to_bits()));
+        }
+        v.push(o.dq.len() as u32);
+        v.extend(o.dq.iter().flatten().map(|x| x.to_bits()));
+        v
+    };
+    for rdt in [1.0f32 / 60.0, 1.0 / 120.0] {
+        for cmd in [84094, 84095, 84096, 84097, 84006] {
+            let (mut key, mut ruled) = (Game::new(data(), inputs()), Game::new(data(), inputs()));
+            ruled.m.rulings = duel_sim::state::Rulings::ALL;
+            let (mut ok, mut or) = (FrameOut::default(), FrameOut::default());
+            let mut in_cine = 0;
+            for g in [&mut key, &mut ruled] {
+                g.queue_cmd(cmd);
+            }
+            for f in 1..=(7.0 / rdt) as i64 {
+                assert!(key.frame(&mut ok, rdt) && ruled.frame(&mut or, rdt));
+                assert_eq!(actors(&key.m), actors(&ruled.m), "{cmd} dt {rdt}: frame {f}: the actors");
+                assert!(bits(&ok) == bits(&or), "{cmd} dt {rdt}: frame {f}: the drawn frame");
+                in_cine += key.m.cine.is_some() as i64;
+            }
+            assert!(in_cine > 60, "{cmd} dt {rdt}: the Kikon played ({in_cine} frames)");
+        }
+    }
+}
+
 /// Review Focus 5 (M5-R4 a, M5 Task 9): a Lisp error stops the page as the frozen RUN-FRAME's HANDLER-CASE and SHOW-FATAL do. 2809 on the
 /// title (PRACTICE-DUMMY! on the title's P2, which has no brain: `(setf (brain-off nil) …)`) halts the frame that runs it: the frame
 /// returns false, draws nothing (no `draw_frame`, no `frame_end`: OUT stays as the frame before left it), its lines and sounds are the
@@ -187,7 +225,7 @@ fn rollout_reads_the_held_keys() {
     let mut f = 0;
     while s.mc_stats[1] == 0 && f < 8000 {
         f += 1;
-        assert!(flow::frame(&mut m, &mut s, &mut kb, &mut NoLook, flow::raw_dt(f)), "stopped: {:?}", m.halt);
+        assert!(flow::frame(&mut m, &mut s, &mut kb, &mut NoLook, flow::raw_dt(f)), "stopped: {:?}", m.fatal);
         flow::frame_end(&mut m, &mut s);
     }
     println!("first rollout by frame {f} (match tick {}): {} rollouts, {} P1 reads inside them, {} with W on the vpad", m.match_tick, s.mc_stats[1], kb.reads, kb.held_seen);

@@ -46,7 +46,8 @@ the move grammar the clips fill: `duel-move-modules`.
 - **Openers carry a tell** (S ≥ 14, the anticipation held: the cleaver overhead, the blade cocked behind); links keep their speed.
   Author the clip at the move's S.
 - **A theme can ride a look on every swing** of a string (the Getsuga wrap after a charge, §422–§423): a draw hook, not new clips.
-- **Mirrored pairs**: `defclip-mirror` swaps the left / right channels; a two-handed grip keeps the blade mirrored too (KESSA's X).
+- **Mirrored pairs**: swap the left / right channels (the Lisp's `defclip-mirror`; the Rust data stores the mirrored clip expanded in
+  `rs/duel-data/data/clips.json`); a two-handed grip keeps the blade mirrored too (KESSA's X).
 
 ## Plan (show the user before any clip)
 - An **inventory** of the form's clips (Clip | S/A/R | Motion | current use | proposed use; spares can be revived).
@@ -87,9 +88,15 @@ charge ≤ ~1 m a frame against its 5.2 peak (§28.23–§28.26). The orb or eff
   alone.
 - Squash and stretch through a `:pose` hook, about the feet, **never along the facing axis** (reach stays honest).
 - **Measure before rendering**: a host script printing the weapon tip per frame for every form that plays the clip
-  (Lille: `*br-tip-print*` in the rules test); FK ±0.15 m; solve hit poses (`tools/pose-solve.py`), don't guess wrists.
-- Review 8-frame strips from the side and the front (a 4-frame strip hides the anticipation; `tests/duel-view.lisp`:
-  1000000 + 1000 i + k, i the clip's index by name, for any clip; in-match scenes need the character's own debug range), before/after sheets from
+  (Lille: `*br-tip-print*` in the Lisp rules test, on `lisp-archive`; in Rust the reach helpers of `rs/duel-look/tests/art.rs`);
+  FK ±0.15 m; solve hit poses (`tools/pose-solve.py`), don't guess wrists.
+- Review 8-frame strips from the side and the front (a 4-frame strip hides the anticipation): the page's art viewer `?view`
+  (`RUN_QUERY=?view node tools/run.mjs DIST --fixed-dt 16.666667 --script tests/scripts/duel-view-strips.json`; M6_NOTES §5).
+  Commands: `1000000 + 1000 i + k` the strip of clip i (clips sorted by name: the shared `sh-`, Kenpachi's `ke-`, Ichigo's `ic-`;
+  k 0 four frames, k 1 eight from the side, k 2 eight from 33° off the front), `900000 + i` clip i looping live, `3000 + d` the
+  turntable, `4000` the stage off / on, `6000 + i` / `6100 + i` the cameras on actor i, `2000 + k` scenes 0 / 1 / 3 / 4. Hisagi's and
+  Yamamoto's clips are not in it (Hisagi's strip stills are in the game's own range, 83940+); in-match scenes need the character's own
+  debug range. Then before/after sheets from
   two cameras; say "checked by numbers, needs your eyes"; then the playtest Artifact.
 
 ## Red flags

@@ -404,10 +404,10 @@ impl<I: Iterator<Item = Result<Item, String>>> Replayer<I> {
         None
     }
 
-    /// A Lisp error halted the run (`Match.halt`: a debug command, a gate, a step or a CPU rollout): no keyed run halts, so the
+    /// A Lisp error halted the run (`Match.fatal`: a debug command, a gate, a step or a CPU rollout): no keyed run halts, so the
     /// replay diverges at the step due.
     fn check_halt(&mut self, m: &Match) {
-        if let Some(h) = m.halt {
+        if let Some(h) = m.fatal {
             let s = format!("tick {} (step {}, item {}): halt game-frame: {h}", m.match_tick, self.steps + 1, self.items);
             self.out.get_or_insert(Outcome::Diverged(s));
         }
@@ -607,7 +607,7 @@ impl<I: Iterator<Item = Result<Item, String>>> PilotInput for Replayer<I> {
             let mut slot = self.snap_slot.take();
             snap_rollout(m, s, self, &mut slot);
             self.snap_slot = slot;
-            if m.halt.is_some() {
+            if m.fatal.is_some() {
                 return self.check_halt(m); // (the rollout's Lisp error, kept on the restored match: the sim stops too)
             }
         }
@@ -789,7 +789,7 @@ fn drive<I: Iterator<Item = Result<Item, String>>>(m: &mut Match, s: &mut Search
 /// the first), its sim stream reseeded as snaptest does, 40 lean steps played on it on the vpads as they are, then restored from SLOT
 /// by `clone_from` into the played-on match. So both directions of the game's restore path run on used storage, and a field
 /// `clone_from` misses either way leaves the live match off the trace (M2 final review minor 4: the old copy-and-discard could not see
-/// a restore hole). A Lisp error in the rollout (`Match.halt`) is kept on the restored match, as the frozen error would reach
+/// a restore hole). A Lisp error in the rollout (`Match.fatal`) is kept on the restored match, as the frozen error would reach
 /// RUN-FRAME (the run halts there). The search S is the live one: inside a rollout nothing writes it (`*in-rollout*`'s guards). INPUT:
 /// the live readers, whose in-rollout calls run (a vs trace's human: his held keys, PILOT-SYSTEM's read of a brainless seat).
 fn snap_rollout(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput, slot: &mut Option<Match>) {
@@ -802,9 +802,9 @@ fn snap_rollout(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput, slot:
     };
     m.rng.set_state((m.rng.state() ^ 0x5BD1_E995) | 1);
     duel_sim::cpu::mcts::sim_rollout(m, s, &mut flow::InRollout(input), 40);
-    let halt = m.halt;
+    let halt = m.fatal;
     m.clone_from(snap);
-    m.halt = m.halt.or(halt);
+    m.fatal = m.fatal.or(halt);
 }
 
 /// `--bench`'s input: the trace's T lines, read before the clock starts, injected as the replay does (RP-INJECT, RP-DETACH); no
@@ -897,7 +897,7 @@ pub fn bench(path: &str, data: &'static duel_data::Data, runs: usize, live: bool
         let t0 = std::time::Instant::now();
         while bench_frame(&mut m, &mut s, &mut inp) {}
         b.secs.push(t0.elapsed().as_secs_f64());
-        if let Some(h) = m.halt {
+        if let Some(h) = m.fatal {
             return Err(format!("--bench: halt game-frame: {h}"));
         }
         b.same &= inp.steps == inp.ts.len() && state_hash_line(&m) == h;
@@ -950,17 +950,12 @@ mod tests {
     const CVC_GATE: [&str; 17] = ["cvc-kk-s1", "cvc-kk-s2", "cvc-kk-s3", "cvc-ki-s1", "cvc-ki-s2", "cvc-ki-s3", "cvc-ik-s1", "cvc-ik-s2",
         "cvc-ik-s3", "cvc-ii-s1", "cvc-ii-s2", "cvc-ii-s3", "cvctag-ii", "cvctag-ik", "cvctag-kk", "cvc-ki-s1-hard", "cvc-ki-s1-easy"];
 
-    /// An answer-key trace's path: `ORACLE`, else this checkout's git-ignored build/oracle; None (the test skips, with a note) when
-    /// it is absent.
+    /// An answer-key trace's path (crate::oracle::dir: `ORACLE`, else build/oracle); None (the test skips) only for `ORACLE=none`; a
+    /// key without the trace panics.
     fn oracle_trace(name: &str) -> Option<String> {
-        let dir = std::env::var("ORACLE").unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../build/oracle").into());
-        let p = format!("{dir}/traces/{name}.trace");
-        if std::path::Path::new(&p).exists() {
-            Some(p)
-        } else {
-            eprintln!("skipped: no answer key at {p} (set ORACLE)");
-            None
-        }
+        let p = crate::oracle::dir()?.join(format!("traces/{name}.trace"));
+        assert!(p.exists(), "{}: missing from the answer key", p.display());
+        Some(p.to_str().unwrap().to_string())
     }
 
     #[test]
@@ -1086,7 +1081,7 @@ mod tests {
                     break;
                 }
             }
-            assert_eq!(m.halt, None, "{name}");
+            assert_eq!(m.fatal, None, "{name}");
             eprintln!("yamamoto_bench_allocs {name}: {allocs} allocations in {steps} battle steps");
             assert!(!m.log_on && steps >= 10_000, "{name}: log {} steps {steps}", m.log_on);
             assert_eq!(allocs, 0, "{name}: allocations in {steps} battle steps");
@@ -1112,7 +1107,7 @@ mod tests {
                     break;
                 }
             }
-            assert_eq!(m.halt, None, "{name}");
+            assert_eq!(m.fatal, None, "{name}");
             eprintln!("hisagi_bench_allocs {name}: {allocs} allocations in {steps} battle steps");
             assert!(!m.log_on && steps >= 10_000, "{name}: log {} steps {steps}", m.log_on);
             assert_eq!(allocs, 0, "{name}: allocations in {steps} battle steps");
@@ -1208,11 +1203,11 @@ mod tests {
                 if before && flow::battle_p(&m) {
                     (allocs, steps) = (allocs + crate::alloc_count::count() - a0, steps + (m.match_tick - t0).max(0));
                 }
-                if m.halt.is_some() || m.gate.is_empty() && !m.gate_busy && m.gate_results.is_empty() && !flow::battle_p(&m) {
+                if m.fatal.is_some() || m.gate.is_empty() && !m.gate_busy && m.gate_results.is_empty() && !flow::battle_p(&m) {
                     break;
                 }
             }
-            assert_eq!(m.halt, None);
+            assert_eq!(m.fatal, None);
             eprintln!("live_allocs {name}: {allocs} allocations in {steps} battle steps; {} decisions, {} rollouts", s.mc_stats[0], s.mc_stats[1]);
             assert!(steps > 10_000, "{name} {steps}");
             assert_eq!(allocs, 0, "{name}: allocations in {steps} battle steps");
@@ -1236,7 +1231,7 @@ mod tests {
         }
         let data: &'static duel_data::Data = Box::leak(Box::new(duel_data::Data::embedded()));
         for name in CVC_GATE {
-            let Some(path) = oracle_trace(name) else { panic!("no answer key (set ORACLE)") };
+            let Some(path) = oracle_trace(name) else { return };
             let s_line = std::io::BufRead::lines(std::io::BufReader::new(std::fs::File::open(&path).unwrap()))
                 .map(Result::unwrap)
                 .find_map(|l| l.strip_prefix("S cmds ").map(String::from))
@@ -1255,11 +1250,11 @@ mod tests {
                 if before && flow::battle_p(&m) {
                     (allocs, steps) = (allocs + crate::alloc_count::count() - a0, steps + (m.match_tick - t0).max(0));
                 }
-                if m.halt.is_some() || m.gate.is_empty() && !m.gate_busy && m.gate_results.is_empty() && !flow::battle_p(&m) {
+                if m.fatal.is_some() || m.gate.is_empty() && !m.gate_busy && m.gate_results.is_empty() && !flow::battle_p(&m) {
                     break;
                 }
             }
-            assert_eq!(m.halt, None);
+            assert_eq!(m.fatal, None);
             eprintln!("look_queue_no_alloc {name}: {allocs} allocations in {steps} battle steps; {} calls, {} events", t.0[0], t.0[1]);
             assert!(steps > 10_000 && t.0[0] > steps as u64 && t.0[1] > 0, "{name} {steps} {:?}", t.0);
             assert_eq!(allocs, 0, "{name}: allocations in {steps} battle steps");
@@ -1274,7 +1269,7 @@ mod tests {
         let data: &'static duel_data::Data = Box::leak(Box::new(duel_data::Data::embedded()));
         let inputs = duel_look::SceneInputs { width: 640, height: 360, density: 1.0, msaa: 1, render_scale: 1.0, pixel_lights: 8, coarse: false, scene_scale_cap: 1.0, safe_top: 0.0, safe_bottom: 0.0 };
         for name in CVC_GATE {
-            let Some(path) = oracle_trace(name) else { panic!("no answer key (set ORACLE)") };
+            let Some(path) = oracle_trace(name) else { return };
             let s_line = std::io::BufRead::lines(std::io::BufReader::new(std::fs::File::open(&path).unwrap()))
                 .map(Result::unwrap)
                 .find_map(|l| l.strip_prefix("S cmds ").map(String::from))
@@ -1294,11 +1289,11 @@ mod tests {
                 if before && flow::battle_p(&m) {
                     (allocs, steps) = (allocs + crate::alloc_count::count() - a0, steps + (m.match_tick - t0).max(0));
                 }
-                if m.halt.is_some() || m.gate.is_empty() && !m.gate_busy && m.gate_results.is_empty() && !flow::battle_p(&m) {
+                if m.fatal.is_some() || m.gate.is_empty() && !m.gate_busy && m.gate_results.is_empty() && !flow::battle_p(&m) {
                     break;
                 }
             }
-            assert_eq!(m.halt, None);
+            assert_eq!(m.fatal, None);
             eprintln!("scene_sink_no_alloc {name}: {allocs} allocations in {steps} battle steps; {sounds} sounds");
             assert!(steps > 10_000 && sounds > 0, "{name} {steps} {sounds}");
             assert_eq!(allocs, 0, "{name}: allocations in {steps} battle steps");
@@ -1316,7 +1311,7 @@ mod tests {
         let inputs = duel_look::SceneInputs { width: 640, height: 360, density: 1.0, msaa: 1, render_scale: 1.0, pixel_lights: 8, coarse: false, scene_scale_cap: 1.0, safe_top: 0.0, safe_bottom: 0.0 };
         let mut out = duel_look::FrameOut::default();
         for name in CVC_GATE {
-            let Some(path) = oracle_trace(name) else { panic!("no answer key (set ORACLE)") };
+            let Some(path) = oracle_trace(name) else { return };
             let s_line = std::io::BufRead::lines(std::io::BufReader::new(std::fs::File::open(&path).unwrap()))
                 .map(Result::unwrap)
                 .find_map(|l| l.strip_prefix("S cmds ").map(String::from))
@@ -1349,11 +1344,11 @@ mod tests {
                 if before && flow::battle_p(&m) {
                     (allocs, frames) = (allocs + crate::alloc_count::count() - a0, frames + 1);
                 }
-                if m.halt.is_some() || m.gate.is_empty() && !m.gate_busy && m.gate_results.is_empty() && !flow::battle_p(&m) {
+                if m.fatal.is_some() || m.gate.is_empty() && !m.gate_busy && m.gate_results.is_empty() && !flow::battle_p(&m) {
                     break;
                 }
             }
-            assert_eq!(m.halt, None);
+            assert_eq!(m.fatal, None);
             eprintln!("scene_draw_no_alloc {name}: {allocs} allocations in {frames} battle frames ({dallocs} in draw_frame); {fx} fx floats; dropped {}", out.fx_dropped);
             // (the menus' camera after the match: M3b; a cinematic's shots are ported since Task 8)
             assert!(frames > 10_000 && fx > 0, "{name} {frames} {fx}");
@@ -1463,7 +1458,7 @@ mod tests {
         }
     }
 
-    /// A Lisp error (`Match.halt`: a debug handler's, a step's, a CPU rollout's) fails the run as a divergence naming it, once (the
+    /// A Lisp error (`Match.fatal`: a debug handler's, a step's, a CPU rollout's) fails the run as a divergence naming it, once (the
     /// first outcome stays).
     #[test]
     fn halt_fails_the_run() {
@@ -1472,11 +1467,11 @@ mod tests {
         let mut rp = bare_replayer(true);
         rp.check_halt(&m);
         assert!(rp.out.is_none());
-        m.halt = Some(duel_sim::practice::NIL_START);
+        m.fatal = Some(duel_sim::practice::NIL_START);
         rp.check_halt(&m);
         let want = "tick 0 (step 1, item 0): halt game-frame: Too few arguments supplied to a inlined lambda form.";
         assert!(matches!(&rp.out, Some(Outcome::Diverged(x)) if x == want), "{:?}", rp.out.as_ref().map(|_| ()));
-        m.halt = Some("other");
+        m.fatal = Some("other");
         rp.check_halt(&m);
         assert!(matches!(&rp.out, Some(Outcome::Diverged(x)) if x == want));
     }
@@ -1602,7 +1597,7 @@ mod tests {
                 flow::frame_headless(&mut m, s, &mut t1, &mut duel_sim::look::NoLook);
             }
             m = *t1.0.unwrap_or_else(|| panic!("{name}: no first battle step"));
-            assert_eq!((m.match_tick, m.halt), (1, None), "{name}");
+            assert_eq!((m.match_tick, m.fatal), (1, None), "{name}");
             let got = duel_sim::cpu::a_line(&m, s);
             let (w, g): (Vec<&str>, Vec<&str>) = (want.split(' ').collect(), got.strip_prefix("A ").unwrap().split(' ').collect());
             for (p, e) in [("p1", m.p1), ("p2", m.p2)] {

@@ -1,5 +1,7 @@
 # Refactor 2026-10: simplify, abstract, promote to the engine
 
+Lisp implementation record: the code is on the branch `lisp-archive`; the game is `rs/` (docs/bevy/BEVY_PORT.md).
+
 Status: done on branch `claude/loving-euler-qhsjxo` and merged into `main` by fast-forward (the user, 2026-10-09: 「合併回 main」; DEVLOG §154). Nothing in it changes the sim or a pixel: every batch
 passed the bit-identity gates below. DEVLOG §153 is the decision log entry.
 

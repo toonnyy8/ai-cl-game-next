@@ -1,5 +1,9 @@
 # Reworking an existing fighter: evidence
 
+Lisp implementation record (since M6), its code on the branch `lisp-archive`: code names and commands below (`.lisp` files,
+`defmove-copy`, `pkgcheck`, `simgate`, `--cvc`, `style-gates.py`) are the Lisp build's. Their Rust equivalents: AGENTS.md "Tests and gates"
+(`cargo test`, `duel-tools cvc --check`, `tools/port/stills.py --base`) and SKILL.md; §9's procedure is written for `rs/` below.
+
 Evidence:
 - **The old Lille's post-playtest rounds:** `docs/duel/DUEL_LILLE.md` §22–§23 (decisions 16–56), DEVLOG §92–§135,
   `docs/research/lille-retrospective/digest.md`. These were on the old fight system.
@@ -81,18 +85,21 @@ The old system's ASSIST-specific cases are at `git show e55304e:skills/duel-char
 - The default 4-frame strip (0, S, S+A, end) hides the anticipation; review 8 frames from the side and from the front.
 
 ## 9. Retire, remove, rename a character (the old Lille, DEVLOG §208 / §216, DUEL_LILLE_V3 §26) (G)
-- **Retire** (out of play, code kept): `*retired*` / `playable-roster` (kit.lisp), simgate's `RETIRED`; the select screen and
+- **Retire** (out of play, code kept): since M6 the `retired` list of `rs/duel-data/data/kits.json` (then `duel-tools repin-data`;
+  the Lisp's `*retired*` / `playable-roster` and simgate's `RETIRED`, on `lisp-archive`); the select screen and
   CPU-vs-CPU picks skip him. The core system retired four this way (Yamamoto, Rukia, Senjumaru, Lille; DUEL_CORE §1).
-- **Remove** (code gone): keep his **roster index reserved** (append the keyword to `*roster*` before the next defkit):
+- **Remove** (code gone): keep his **roster index reserved** (his slot stays in `kits.json`'s `roster` and the `Character` enum):
   saved learning tables, endless records and gate pairings are keyed by index. Keep the survivor's internal names (kit,
   prefix, debug range); rename only player-facing text (`:name`, brush names, the manual).
 - **Move what the survivor still uses** first: shared cinematics, structs, knobs (here 4 cines, the hazard look struct,
-  the misuji knobs). `pkgcheck` finds undefined functions, not data symbols (cine names in plists): grep them.
-- Sweep every list that names him: MANIFEST, host-test load lists and per-form lists, browser scripts
-  (`tests/scripts/`), `tools/aieval.py`, `tests/style-gates.py` (looks seeds / frames), debug habits, docs (AGENTS roster
-  line, debug ranges freed in DUEL_GAMEPLAY, the docs map).
-- **Prove it sim-neutral**: his old opponents' pairings identical at 20 seeds, G2 identical, the looks gate on a fresh BASE
-  (a `--keep-base` render from an earlier session is stale): 96 / 104 identical + 8 only the name's text. A roster change
+  the misuji knobs). The compiler finds a missing function, not a data name (a cinematic named in `kits.json`): grep them.
+- Sweep every list that names him: `kits.json` / `moves.json` / `clips.json`, his modules in each crate and their hook
+  registration (`kit::reg_of`, `LookHooks`), the host tests, browser scripts (`tests/scripts/` and their rows in
+  `tools/port/script-flags.json`), `duel-tools cvc`'s `PAIRS`, `tools/port/stills.py`'s scenarios, debug ranges
+  (`debug_ranges.json`, `debug/ranges.rs`), docs (AGENTS roster line, debug ranges freed in DUEL_GAMEPLAY, the docs map). A parity row
+  of the key that names him is retired in `docs/bevy/PARITY_RETIRED.md`.
+- **Prove it sim-neutral**: his old opponents' CPU-match lines identical (`duel-tools cvc --check`), the looks gate
+  (`stills.py --base`) on a fresh BASE. The Lisp-era record: 96 / 104 identical + 8 only the name's text. A roster change
   moves the looks gate's CPU-vs-CPU draws: re-pin its seeds in the same pass (they had failed silently for a day).
 - Host checks drop with his sections (8451 → 6976); record the new count where it is quoted.
 

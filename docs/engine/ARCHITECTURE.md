@@ -1,5 +1,7 @@
 # Engine and SOUL DUEL — Architecture
 
+Lisp implementation record: the code is on the branch `lisp-archive`; the game is `rs/` (docs/bevy/BEVY_PORT.md).
+
 A 3D arena fighter (SOUL DUEL) written in Common Lisp, compiled by ECL to C, then by
 Emscripten to WebAssembly. SDL3 provides window, input, timing, audio and rendering: **SDL_GPU on
 its WebGPU backend** (WGSL shaders). There is no OpenGL/WebGL code path.

@@ -13,8 +13,8 @@ fn data() -> &'static duel_data::Data {
 
 /// The S line's commands of answer-key trace NAME (`$ORACLE/traces`); fails without the key.
 fn s_line(name: &str) -> Vec<i64> {
-    let dir = std::env::var("ORACLE").unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../build/oracle").into());
-    let path = format!("{dir}/traces/{name}.trace");
+    let dir = duel_sim::oracle_dir().expect("ORACLE=none: the test returned before this"); // (M6-R7)
+    let path = format!("{}/traces/{name}.trace", dir.display());
     let f = std::fs::File::open(&path).unwrap_or_else(|e| panic!("{path}: {e} (set ORACLE)"));
     std::io::BufRead::lines(std::io::BufReader::new(f))
         .map(Result::unwrap)
@@ -55,12 +55,13 @@ impl LookSink for Rec {
 /// `LOOK_DUMP=a-b` prints the steps of battle ticks a..b (to re-derive the expectations).
 #[test]
 fn queue_order_matches_sites() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     let mut m = Match::new(data());
     flow::go_title(&mut m);
     m.cmds.extend(s_line("cvc-ki-s1"));
     let (s, mut rec) = (&mut Search::new(), Rec::default());
     for _ in 0..200_000 {
-        assert!(flow::frame_headless(&mut m, s, &mut NoInput, &mut rec), "{:?}", m.halt);
+        assert!(flow::frame_headless(&mut m, s, &mut NoInput, &mut rec), "{:?}", m.fatal);
         m.log_on = true;
         if m.flow == Flow::Results {
             break;
@@ -114,6 +115,7 @@ fn queue_order_matches_sites() {
 /// the live match do: 40 steps of cvc-ki-s1's battle on a copy, once as the live match, once in a rollout.
 #[test]
 fn rollout_pushes_nothing() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     struct Count(usize);
     impl CineLook for Count {}
     impl LookSink for Count {

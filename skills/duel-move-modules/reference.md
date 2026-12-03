@@ -6,6 +6,15 @@ the user's note `docs/duel/DUEL_CORE_DOC.zh-TW.md`, `docs/DEVLOG.zh-TW.md` §410
 (`apply-hit`). "G" = generalizable, "P" = project-specific. The old grammar (Lille's stance strings, SP2, the O ender): `git show
 e55304e:skills/duel-move-modules/reference.md`.
 
+**Since M6 (Lisp implementation record):** the Lisp names below are the frozen build's, on the branch `lisp-archive`; the Rust port
+keeps the same encoding as data and functions. `core.lisp` → `rs/duel-sim/src/core.rs`, `core-sim.lisp` → `core_sim.rs`,
+`core-ai.lisp` → `cpu/core_ai.rs`, `kit.lisp` → `kit.rs` (`core_segments`, `kit_core_move`, `kit_class`), `ichigo.lisp` → `ichigo/`,
+`combat.lisp` `apply-hit` → `combat::apply_hit`. The `:core` plist is a form's `core` in `rs/duel-data/data/kits.json` (keys `ns`,
+`as`, `sa`, `as-by-press`, `as-writes`, `stances`, `kikon-cines`, `ns-range`, `mult`, `sp-cost-mult`, …), a move's `:params` its
+`params` in `moves.json`. Two things the Lisp computed at load are data now: the class table (`build-core-classes` → each form's
+`cls` map in `kits.json`) and the SP prices (`kit-sp-cost` → its `sp` map): a new or re-classed segment needs both written by hand,
+then `duel-tools repin-data`. Host tests: `rs/duel-sim/tests/triangle.rs`, `core.rs`, `sp.rs`.
+
 ## 1. The encoding (P)
 - **The kit's `:core` plist** (`defkit`):
   - `:ns (n1 n2 n3)`, `:as (a1 a2 a3)`: the first segment of each.

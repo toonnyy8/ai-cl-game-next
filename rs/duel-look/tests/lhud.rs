@@ -130,71 +130,6 @@ fn repo(rel: &str) -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(rel)
 }
 
-/// LC-STRIP's Lisp half: comments blanked (a `;` to the line's end outside a string).
-fn lisp_strip(t: &str) -> String {
-    let (mut o, mut in_str, mut esc, mut cmt) = (String::with_capacity(t.len()), false, false, false);
-    for ch in t.chars() {
-        if cmt {
-            if ch == '\n' {
-                cmt = false;
-                o.push(ch);
-            }
-            continue;
-        }
-        if in_str {
-            o.push(ch);
-            if esc {
-                esc = false;
-            } else if ch == '\\' {
-                esc = true;
-            } else if ch == '"' {
-                in_str = false;
-            }
-            continue;
-        }
-        match ch {
-            ';' => cmt = true,
-            '"' => {
-                in_str = true;
-                o.push(ch);
-            }
-            _ => o.push(ch),
-        }
-    }
-    o
-}
-
-/// LC-FORMS: the (tag "string") forms of the stripped TEXT.
-fn lisp_forms(text: &str) -> Vec<(&'static str, String)> {
-    let mut out = Vec::new();
-    for tag in ["lhud-shape", "bigkj", "kj", "zh", "big"] {
-        let pat = format!("({tag}");
-        let mut i = 0;
-        while let Some(p) = text[i..].find(&pat) {
-            let j = i + p + pat.len();
-            i = j;
-            let rest = &text[j..];
-            if !rest.starts_with([' ', '\n', '\t']) {
-                continue;
-            }
-            let k = rest.trim_start_matches([' ', '\n', '\t']);
-            if let Some(body) = k.strip_prefix('"') {
-                let mut s = String::new();
-                let mut it = body.chars();
-                while let Some(c) = it.next() {
-                    match c {
-                        '\\' => s.extend(it.next()),
-                        '"' => break,
-                        _ => s.push(c),
-                    }
-                }
-                out.push((tag, s));
-            }
-        }
-    }
-    out
-}
-
 /// The non-ASCII characters of the string literals of the Rust source TEXT (`//` comments and doc comments left out).
 fn rust_literal_chars(text: &str, acc: &mut Vec<char>) {
     for line in text.lines() {
@@ -234,13 +169,11 @@ fn lhud_charset_checks() {
     let tab: std::collections::HashSet<u64> = (0..n).map(|k| (u16w(g0 + 9 * k + 1) as u64) * 65536 + u16w(g0 + 9 * k) as u64).collect();
     c.t(u16w(0) == 0x4453 && u16w(1) == 1 && n > 0 && b.len() == 32 + 8 * u16w(8) as usize + 18 * n);
     let has = |ft: u64, ch: char| tab.contains(&(ft * 65536 + ch as u64));
-    // the frozen Lisp HUD's tag forms (duel/lisp/lhud-*.lisp: what the bake read)
-    let mut files: Vec<_> = std::fs::read_dir(repo("duel/lisp")).unwrap().filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| {
-        p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("lhud-") && n.ends_with(".lisp"))
-    }).collect();
-    files.sort();
-    c.t(files.len() >= 2);
-    let forms: Vec<_> = files.iter().flat_map(|f| lisp_forms(&lisp_strip(&std::fs::read_to_string(f).unwrap()))).collect();
+    // the frozen Lisp HUD's tag forms (duel/lisp/lhud-*.lisp: what the bake read), each tag's characters (LC-STRIP / LC-FORMS, read
+    // off the frozen files into tests/fixtures/lhud-chars.txt: M6-R4)
+    let forms: Vec<(&str, &str)> =
+        include_str!("fixtures/lhud-chars.txt").lines().filter(|l| !l.starts_with('#')).map(|l| l.split_once('\t').unwrap()).collect();
+    c.t(forms.iter().map(|f| f.0).eq(["lhud-shape", "bigkj", "kj", "zh", "big"]));
     let shapes: Vec<char> = forms.iter().filter(|(t, _)| *t == "lhud-shape").flat_map(|(_, s)| s.chars()).collect();
     // the port's string literals (rs/duel-look/src/hud/*.rs): what it can put on screen beside the data
     let mut lit = Vec::new();

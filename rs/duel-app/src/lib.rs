@@ -4,5 +4,6 @@ pub mod game;
 pub mod input;
 pub mod page;
 pub mod render;
+pub mod view;
 
 pub use render::camera::camera_bundle;

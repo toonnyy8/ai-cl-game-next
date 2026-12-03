@@ -240,7 +240,7 @@ fn bankai_restore_cine_and_not() {
     while m.cine.is_some() {
         duel_sim::cine::cine_step(&mut m, &mut duel_sim::look::NoLook);
     }
-    assert!([a, b].iter().all(|&e| m.fighter.get(e).unwrap().state == State::Idle) && m.halt.is_none());
+    assert!([a, b].iter().all(|&e| m.fighter.get(e).unwrap().state == State::Idle) && m.fatal.is_none());
 
     let (mut m, a, _) = pair_in(data(), Form::Nozarashi);
     let g = m.gauges.get_mut(a).unwrap();
@@ -443,7 +443,7 @@ fn apply_hit_armored_and_blocked_as_ecl() {
     m.fighter.get_mut(b).unwrap().cls = None; // (classless: two NS segments would cancel)
     m.log.clear();
     duel_sim::combat::hit_system(&mut m);
-    assert_eq!(m.halt, None);
+    assert_eq!(m.fatal, None);
     assert_eq!(tail(&m), ["P1 KE-Z-N1A -> P2 ARMORED 65", "P2 KE-Z-N2A -> P1 HIT 85", "P2 dealt 43: crumple stun 40"]);
     assert_eq!((m.gauges.get(b).unwrap().reishi.int(), m.fighter.get(b).unwrap().armor_left, m.time.hitstop), (Some(1267), 0, 10));
 
@@ -452,7 +452,7 @@ fn apply_hit_armored_and_blocked_as_ecl() {
     (f.state, f.guard_t) = (State::Guard, 99);
     m.log.clear();
     duel_sim::combat::hit_system(&mut m);
-    assert_eq!(m.halt, None);
+    assert_eq!(m.fatal, None);
     assert_eq!(tail(&m), ["P1 KE-Z-J1 -> P2 BLOCKED 35"]);
     let (fb, gb) = (m.fighter.get(b).unwrap(), m.gauges.get(b).unwrap());
     assert_eq!((fb.state, fb.stun, gb.gg, m.time.hitstop), (State::GuardHit, 10, 92.0, 3));
@@ -540,4 +540,56 @@ fn kikon_cines_move_the_actors() {
     run_to(&mut m, 140);
     assert_eq!(p(&m, v), [1.1, 0.0, 0.0]);
     assert!(KenCine::from_lisp("KEN-S-KIKON2-CINE").is_some_and(|c| c.frames() == 290 && c.lisp() == "KEN-S-KIKON2-CINE"));
+}
+
+/// The user's ruling of 2026-12-02 (「照建議」, M5_NOTES §11.6 q4; `Rulings::cine_during_per_step`, the page's): a played Kikon's DURING
+/// forms (the victim looking round in 鈴 (84006, KEN-Z-KIKON1: his leftover yaw), blown away in 狂嵐 (84096)) reach the match once per
+/// sim step, so the same inputs give the same H lines at any frame rate. A hand loop of the page's frame (flow::frame, CINE-DRAW
+/// unless turbo, frame_end) at dt 1/120 (every cinematic frame drawn) and 1/30 (two steps a frame: every second one drawn), the H
+/// line of every step at its end. Off (the key's): the rates differ. On: they are equal, and equal to the key's at 1/120, where every
+/// cinematic frame is drawn anyway: the draw then wrote what the step now writes.
+#[test]
+fn kikon_during_per_step_when_ruled() {
+    use duel_sim::cpu::Search;
+    use duel_sim::look::NoLook;
+    use duel_sim::{cine, flow};
+    struct Lines(Vec<String>);
+    impl duel_sim::screens::ScreenInput for Lines {}
+    impl duel_sim::flow::PilotInput for Lines {
+        fn read(&mut self, _m: &mut Match, _side: usize) {}
+        fn step_end(&mut self, m: &mut Match, _s: &mut Search) {
+            self.0.push(duel_sim::hashline::state_hash_line(m));
+        }
+        fn rollout_read(&mut self, _m: &mut Match, _side: usize) {}
+    }
+    let run = |cmd: i64, ruled: bool, rdt: f32| {
+        let mut m = Match::new(data());
+        if ruled {
+            m.rulings = duel_sim::state::Rulings::ALL;
+        }
+        let (mut s, mut inp) = (Search::new(), Lines(Vec::new()));
+        flow::go_title(&mut m);
+        m.cmds.push_back(cmd);
+        let mut in_cine = 0;
+        while inp.0.len() < 900 {
+            assert!(flow::frame(&mut m, &mut s, &mut inp, &mut NoLook, rdt), "{:?}", m.fatal);
+            if !m.turbo {
+                cine::cine_draw(&mut m, &mut NoLook);
+            }
+            flow::frame_end(&mut m, &mut s);
+            in_cine += m.cine.is_some() as i64;
+        }
+        assert!(in_cine > 30, "{cmd}: the Kikon played");
+        inp.0.truncate(900);
+        inp.0
+    };
+    // the first step whose H line differs (None: all equal)
+    let diff = |a: &[String], b: &[String]| a.iter().zip(b).position(|(x, y)| x != y).map(|i| (i, a[i].clone(), b[i].clone()));
+    for cmd in [84006, 84096] {
+        let (off120, off30) = (run(cmd, false, 1.0 / 120.0), run(cmd, false, 1.0 / 30.0));
+        assert!(diff(&off120, &off30).is_some(), "{cmd}: off (the key's), the frame rate changes the match");
+        let (on120, on30) = (run(cmd, true, 1.0 / 120.0), run(cmd, true, 1.0 / 30.0));
+        assert_eq!(diff(&on120, &on30), None, "{cmd}: ruled, the same match at 120 and 30 Hz");
+        assert_eq!(diff(&on120, &off120), None, "{cmd}: ruled at 120 Hz, the key's (every cinematic frame drawn)");
+    }
 }

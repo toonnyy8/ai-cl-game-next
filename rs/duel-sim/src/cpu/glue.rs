@@ -414,8 +414,8 @@ pub fn strat_full_step(m: &mut Match, s: &mut Search, dev: &mut crate::flow::InR
         let slot = s.snapshot(m);
         (s.strat_jobs[0].snap, s.strat_jobs[0].rng) = (Some(slot), m.rng.state());
     }
-    let (i, k, v) = strat_roll(s, dev, &mut m.halt);
-    if m.halt.is_some() {
+    let (i, k, v) = strat_roll(s, dev, &mut m.fatal);
+    if m.fatal.is_some() {
         return; // (the rollout's Lisp error unwinds STRAT-FULL-STEP too)
     }
     s.strat_stats[1] += 1;

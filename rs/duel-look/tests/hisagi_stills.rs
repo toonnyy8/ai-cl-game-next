@@ -1,6 +1,6 @@
 //! Hisagi's still commands the draw key does not reach (M4a Task 9): the strips' views 1 and 2 and their let-go, the 餘電 scenes, every
 //! model sheet shot and match scene, 83901 on a Hisagi P1 (its ~200 measuring rows drawing for real) and the portrait weapon close-ups,
-//! each run through the frame and the draw: no panic, no Lisp error (`Match.halt`), no allocation surprise is checked here (the keyed scenes do).
+//! each run through the frame and the draw: no panic, no Lisp error (`Match.fatal`), no allocation surprise is checked here (the keyed scenes do).
 use duel_look::cine::Card;
 use duel_look::{draw_frame, FrameOut, Scene, SceneInputs};
 use duel_sim::math::deg;
@@ -37,7 +37,7 @@ fn run(sc: &mut Scene, cmds: &[i64], frames: usize, chk: &mut dyn FnMut(i64, &Sc
     for &c in cmds {
         m.cmds.push_back(c);
         for i in 0..frames {
-            assert!(flow::frame(&mut m, &mut s, &mut NoInput, sc, 1.0 / 60.0), "{c}: {:?}", m.halt);
+            assert!(flow::frame(&mut m, &mut s, &mut NoInput, sc, 1.0 / 60.0), "{c}: {:?}", m.fatal);
             if i == 0 {
                 chk(c, sc, &m);
             }

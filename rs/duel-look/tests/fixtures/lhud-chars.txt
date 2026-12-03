@@ -1,0 +1,49 @@
+# The characters of the frozen Lisp HUD's tag forms ((lhud-shape|bigkj|kj|zh|big "string") in duel/lisp/lhud-*.lisp, comments
+# stripped: tests/duel-rules/lhud-charset.lisp's LC-STRIP / LC-FORMS, what tools/sdf-bake.py baked the atlas from), one line per tag:
+# the tag, a tab, its characters once each in first-seen order, spaces left out. duel-look/tests/lhud.rs's lhud_charset_checks
+# reads them (M6-R4). Frozen source: duel/lisp/lhud-battle.lisp duel/lisp/lhud-charset.lisp duel/lisp/lhud-clock.lisp duel/lisp/lhud-data.lisp duel/lisp/lhud-deck.lisp duel/lisp/lhud-fx.lisp duel/lisp/lhud-geom.lisp duel/lisp/lhud-menu-data.lisp duel/lisp/lhud-menu-front.lisp duel/lisp/lhud-menu-geom.lisp duel/lisp/lhud-menu.lisp duel/lisp/lhud-menu-select.lisp duel/lisp/lhud-menu-set.lisp duel/lisp/lhud-model.lisp duel/lisp/lhud-overlay.lisp duel/lisp/lhud-plate.lisp duel/lisp/lhud-shapes.lisp (tag lisp-freeze
+# 395fd0b6, branch lisp-archive). Generated (M6 Task 2) at the lisp-archive root with python3 -I on these lines:
+#   import glob
+#   TAGS = ['lhud-shape', 'bigkj', 'kj', 'zh', 'big']
+#   seen = {t: [] for t in TAGS}
+#   for f in sorted(glob.glob('duel/lisp/lhud-*.lisp')):
+#       o, ins, esc, cmt = [], False, False, False
+#       for ch in open(f, encoding='utf-8').read():
+#           if cmt:
+#               if ch == '\n':
+#                   cmt = False
+#                   o.append(ch)
+#           elif ins:
+#               o.append(ch)
+#               esc, ins = (False, ins) if esc else (ch == '\\', ch != '"')
+#           elif ch == ';':
+#               cmt = True
+#           else:
+#               ins = ch == '"'
+#               o.append(ch)
+#       text = ''.join(o)
+#       for tag in TAGS:
+#           i = 0
+#           while (p := text.find('(' + tag, i)) >= 0:
+#               i = p + len(tag) + 1
+#               rest = text[i:]
+#               if rest[:1] not in (' ', '\n', '\t') or not rest:
+#                   continue
+#               k = rest.lstrip(' \n\t')
+#               if k.startswith('"'):
+#                   it = iter(k[1:])
+#                   for c in it:
+#                       if c == '\\':
+#                           c = next(it, '')
+#                       elif c == '"':
+#                           break
+#                       if c not in seen[tag]:
+#                           seen[tag].append(c)
+#   for t in TAGS:
+#       assert t == 'lhud-shape' or not {'\n', '\t'} & set(seen[t]), t
+#       print(t + '\t' + ''.join(c for c in seen[t] if c not in ' \n\t'))
+lhud-shape	⇧␣▶◀✚↺
+bigkj	魂剣月風止斬決着時間切れ勝対戦稽古闘観設定操作指南山本元柳斎重國更木八朽ルキア黒崎一護修多羅千手丸リジェ・バロ檜佐兵炎
+kj	鏡鍵鐮觸覺鬥綴雷電月牙天衝更木黒崎檜佐拖肩構山本朽修多羅リジェ元柳斎重國剣八ルキア一護千手丸・バロ兵呑腕解風死分身毀止爆技斬旋墜狂壞亂鎖影投刈散聚鎌絞縛火城撫東西南北後薙連短上交蓄放纏首掛れ雨縄十字双乱落峰打ち盾引残像討ぶったる俺にねえもんは飲み干せ噛切りごと殴飛ばし真二つ不知郭炎松明旭光日刃焦熱地獄衣大葬陣灰尽の太刀戦稽闘観設操書再選題魂道勝対古決定作指神着時間
+zh	ROUND·決闘0123456789在出招中，手指停ms就算按下；立時放開才。鏡鍵鐮觸覺鬥：最密的字px說明文繼續重來棄換角色回到標題假人反擊PACTIE練習一二三不知火SH城郭炎上JK撫斬G東Y西Z南拖肩L構旋墜狂嵐壞V月亂鎖漆黒影千投刈縛雷B散聚鎌M絞—風死分身×~d近れ頭起點血量表醒靈子魂魄毀→爆氣W對戰電腦選位和種難度依你針與距離暫單裡可以讓、無限節奏技住機雙兩個同台用盤把或支觀看打察相剋哪會被抵銷能吃掉方設定模式慣滑動敏學型（置）oh提示音操作新綁是勢書完整遊戲這視窗返連結越強壓黃所有態都樣搶走瞬步飛高傷害刀猛攻各主卍解後成黑牙大之落蓄力十衝鏈著全垂遠抽捆勝負焰老將流環圍堵見-歸製收尾控直拿自切拇區側也那短te預困每場束記存裝現美閃避!樂效總靜聲清除從始移加if功欄再接改刻生並左右項邊顆沒防禦深列鈕即隻責法半=圓F◀▶止請轉向者引きけ長段–
+big	ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.:-–—·×/!?'+→∞,%()

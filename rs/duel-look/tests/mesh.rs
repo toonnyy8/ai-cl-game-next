@@ -1,6 +1,6 @@
 //! The meshes against the draw key ($ORACLE/draw, tools/port/oracle/stubs-draw.c's header): every Kenpachi / Ichigo / Hisagi / stage mesh a
 //! keyed scene draws equals, float for float (the key's tolerance), what the frozen build passed to r_mesh_new; duel-data's mesh
-//! registry (tables.json mesh_ids) equals the key's meshes.json. The tests fail when ORACLE is unset; they never skip.
+//! registry (tables.json mesh_ids) equals the key's meshes.json. The tests fail without the key (duel_sim::oracle_dir); they skip only under `ORACLE=none` (M6-R7).
 use duel_data::Data;
 use duel_look::mesh::Meshes;
 use std::collections::BTreeMap;
@@ -8,8 +8,7 @@ use std::io::Read;
 use std::path::PathBuf;
 
 fn draw_dir() -> PathBuf {
-    let oracle = std::env::var("ORACLE").expect("ORACLE: the answer key's directory (build/oracle) must be set: the mesh key is never skipped");
-    PathBuf::from(oracle).join("draw")
+    duel_sim::oracle_dir().expect("ORACLE=none: the test returned before this").join("draw")
 }
 
 /// The key's meshes.json: id -> (name, verts).
@@ -100,6 +99,7 @@ fn in_scope(name: &str) -> bool {
 
 #[test]
 fn mesh_table_matches_key() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     let d = Data::embedded();
     let table: BTreeMap<u32, (String, u32)> = d.mesh_ids().into_iter().map(|(id, p, v)| (id, (p, v))).collect();
     let key = key_names();
@@ -109,6 +109,7 @@ fn mesh_table_matches_key() {
 
 #[test]
 fn meshes_match_key() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     let d = Data::embedded();
     let names = key_names();
     let key = key_meshes(&names);

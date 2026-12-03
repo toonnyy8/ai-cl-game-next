@@ -63,7 +63,7 @@ mod tests {
         let mut s = duel_sim::cpu::Search::new();
         duel_sim::flow::go_title(&mut m);
         duel_sim::debug::debug_command(&mut m, &mut s, 83000);
-        assert_eq!(m.halt, None);
+        assert_eq!(m.fatal, None);
         let e = m.p1;
         assert_eq!(hud_tag(&m, e), "KAZESHINI IN");
         for (st, kin, want) in [

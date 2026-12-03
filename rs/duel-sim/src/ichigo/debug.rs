@@ -97,7 +97,7 @@ pub fn ichigo_debug(m: &mut Match, s: &mut Search, c: i64) {
 /// table's rows the Lisp's DESTRUCTURING-BIND of NIL errors: the halt.
 fn ichigo_test(m: &mut Match, s: &mut Search, k: usize) {
     let Some((f1, c2, f2, d, act, n)) = ichigo_test_row(m, k) else {
-        return crate::debug::scenes::halt(m, "ichigo-test: no *ichigo-tests* row");
+        return crate::debug::scenes::fatal(m, "ichigo-test: no *ichigo-tests* row");
     };
     ensure_battle(m, s, Ichigo, c2, false);
     let (p1, p2) = (m.p1, m.p2);
@@ -121,8 +121,10 @@ fn ichigo_test(m: &mut Match, s: &mut Search, k: usize) {
         };
         force_cmd(m, p2, cmd);
         if cmd == "breaker" {
-            let b = m.fighter.get_mut(p2).and_then(|f| f.brain.as_mut()).expect("P2's brain");
-            (b.press, b.press_mod, b.press_left) = (Some(Sym(":BREAKER")), false, 60);
+            // ((setf (brain-press b) …) on VS PLAYER's NIL brain: the Lisp's error after FORCE-CMD, `p2_brain`)
+            if let Some(b) = crate::debug::scenes::p2_brain(m) {
+                (b.press, b.press_mod, b.press_left) = (Some(Sym(":BREAKER")), false, 60);
+            }
         }
     }
 }
@@ -160,7 +162,7 @@ fn ichigo_ns3_clones(m: &mut Match) {
 /// the rest of the gate is seeds + 2 .. + 60 of that pairing alone (a pairing START-GATE halted on: nothing more).
 fn ichigo_ab_gate(m: &mut Match, s: &mut Search, k: i64) {
     crate::debug::scenes::start_gate(m, s, 10 + k);
-    if m.halt.is_some() {
+    if m.fatal.is_some() {
         return;
     }
     let pr = &m.data.tuning["*PAIRS*"][k as usize];
@@ -300,7 +302,7 @@ mod tests {
         assert_eq!(r, (Form::Kessa, Kenpachi, Form::Base, 8.0, None, 3));
         for _ in 0..2 {
             debug_command(&mut m, &mut s, 74007);
-            assert_eq!(m.halt, None);
+            assert_eq!(m.fatal, None);
             let (p1, p2) = (m.p1, m.p2);
             assert_eq!((m.fighter.get(p1).unwrap().form, m.fighter.get(p2).unwrap().character), (Form::Kessa, Some(Kenpachi)));
             assert_eq!(crate::fighter::pos_of(&m, p2)[0] - crate::fighter::pos_of(&m, p1)[0], r.3); // (the row's distance)
@@ -322,7 +324,7 @@ mod tests {
         {
             let (mut m, mut s) = title();
             debug_command(&mut m, &mut s, c);
-            assert_eq!((m.halt, m.halt), (None, None), "{c}");
+            assert_eq!((m.fatal, m.fatal), (None, None), "{c}");
             let f = m.fighter.get(m.p2).unwrap();
             let mv = f.mv.map(|id| crate::fighter::mv(&m, id).name.as_str());
             assert_eq!((mv, f.button), (Some(name), button), "{c}");
@@ -333,7 +335,7 @@ mod tests {
         }
         let (mut m, mut s) = title();
         debug_command(&mut m, &mut s, 74011);
-        assert!(m.halt.is_some());
+        assert!(m.fatal.is_some());
     }
 
     /// The knob commands: the kit factors on this match's kit rows, the parry window override on `:ic-k-parry` only, the clone knobs.
@@ -376,7 +378,7 @@ mod tests {
             let cine = m.cine.as_ref().expect("the preview runs");
             assert_eq!((cine.name, cine.hold, m.fighter.get(m.p1).unwrap().form, d(&m)), (CineName::Ichigo(name), None, Form::Kessa, 9.0));
         }
-        assert_eq!(m.halt, None);
+        assert_eq!(m.fatal, None);
     }
 
     /// PARRY-WATCH's rim fades over the parry's `:window`, 74500+k's write included (ichigo.lisp 906-909 reads the window for both the

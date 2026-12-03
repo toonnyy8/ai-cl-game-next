@@ -3,6 +3,19 @@
 Source repo: this repo (/media/8tsp/projects/ai-cl-game-next) (CL → ECL → wasm; `duel/` = SOUL DUEL, 3D fighter; since the core system
 (2026-10-27) three playable characters, six CPU pairings; the older numbers below say which era they are from). Paths below are repo-relative. "G" = generalizable, "S" = SOUL DUEL-specific.
 
+**Lisp implementation record (since M6):** the evidence below cites the Lisp build (its `duel/`, `engine/`, `tests/*.lisp`,
+`tools/simgate*`, `style-gates.py`), whose code and tools are on the branch `lisp-archive` (`git show lisp-archive:<path>`). The game
+is now `rs/` (docs/bevy/BEVY_PORT.md), and the lessons carry over. In the Rust build:
+- host rules tests → `cd rs && cargo test --workspace --release`: ports of the Lisp checks, one assert per `(check …)` (`rs/duel-sim/tests/`,
+  `rs/duel-look/tests/`; `rs/duel-sim/tests/PORTED.md` lists them);
+- G2 → `duel-tools cvc --check docs/bevy/cvc-tag.txt` (and `-h` / `-y`), and for a change the user asks for, a `docs/bevy/ref/`
+  baseline (`cvc --write`, then `--check`; docs/bevy/ref/README.md);
+- the native sim → `duel-tools` (`replay`, `cvc`; the key's traces through `tools/port/replay-gate.sh`); the seed / pacing gate,
+  the awaken A/B and `aieval` have no Rust port (they run only on the user's request anyway);
+- the RNG streams → `duel-sim` `rng.rs` (the sim's) and `duel-look` `rng.rs` (cosmetic); the hash line → `duel-sim` `hashline.rs`;
+  the knobs → `rs/duel-data/data/tuning.json` typed into `duel-sim` `knobs.rs`;
+- the shipped target → `tools/port/build-web.sh duel-app dist/rs-release release`.
+
 ---------------------------------------------------------------------------------------------------------------------
 ## 1. Determinism: why a seed replays the same match
 
@@ -58,6 +71,18 @@ Source repo: this repo (/media/8tsp/projects/ai-cl-game-next) (CL → ECL → wa
 
 ---------------------------------------------------------------------------------------------------------------------
 ## 2. The gate stack
+
+Today's (Rust; numbers and commands in AGENTS.md "Tests and gates"):
+
+| Layer | Tool | Runtime | When |
+|---|---|---|---|
+| Host tests | `cd rs && cargo test --workspace --release` | native, no page | every change |
+| CPU matches (G2's successor) | `duel-tools cvc --check docs/bevy/cvc-tag*.txt`; `--write` / `--check` against `docs/bevy/ref/` for a requested change | native, ~seconds | every sim / CPU change |
+| Replay (the key) | `tools/port/replay-gate.sh` (`--live`, `--snap`, `--wasm`) | native or wasm32 under node | every sim change |
+| Touch recogniser | `cargo test -p duel-look --test touch` + `run.mjs --mobile --size 390x844` scripts | host / browser | phone input changes (`duel-tools` has no touch) |
+| Smoke / stills | `tools/port/page-smoke.sh`, `tools/port/stills.py` (`--base` for a requested change) | browser | render / build changes |
+
+The Lisp build's (on `lisp-archive`), the evidence below:
 
 | Layer | Tool | Runtime | Speed | When |
 |---|---|---|---|---|
@@ -269,7 +294,8 @@ and `docs/guides/DREAM_RSI.zh-TW.md`.
 - The user owns pacing/balance targets: under-floor results, skipped gates and failing A/Bs are reported with numbers
   and their acceptance quoted with date; stale tables are marked stale.
 - Instrumentation draws no random numbers; zero-probability features don't roll; side systems use their own RNG.
-- Always rebuild the shipped target (`./build.sh duel`) after fixes validated on the native runner.
+- Always rebuild the shipped target (since M6 `tools/port/build-web.sh duel-app dist/rs-release release`) after fixes validated
+  on the native runner.
 
 ### S — SOUL DUEL specifics worth knowing (not to copy blindly)
 - Pairing index k = gate.lisp `*pairs*` order (0 YY 1 YK 2 KK 3 RY 4 RK 5 RR 6 IY 7 IK 8 IR 9 II 10 SY 11 SK 12 SR

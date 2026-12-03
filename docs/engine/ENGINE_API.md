@@ -1,5 +1,7 @@
 # Engine API
 
+Lisp implementation record: the code is on the branch `lisp-archive`; the game is `rs/` (docs/bevy/BEVY_PORT.md).
+
 Everything lives in package `ENGINE` (the export list in `engine/lisp/package.lisp` is the public
 API, grouped by file); a game is its own package with `(:use :cl :engine)`. Sources: `engine/lisp/*.lisp`
 (C: `engine/c/`, shaders: `engine/shaders/`). Rendering is SDL_GPU (WebGPU backend, WGSL); see

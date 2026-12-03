@@ -1,5 +1,7 @@
 # 學習路徑：從 HELLO 讀到 RAVEN EDGE 與 SOUL DUEL
 
+Lisp implementation record: the code is on the branch `lisp-archive`; the game is `rs/` (docs/bevy/BEVY_PORT.md).
+
 這份教材的對象是會一點程式、也許碰過一點 Lisp、想知道「網頁上的 3D 遊戲引擎和遊戲是怎麼做出來的」的人。它不從零教 Common Lisp，而是帶你照順序讀這個專案的真實程式碼。每一步都標了檔案和行號，建議把檔案開在旁邊對著看。
 
 路線是這樣：先把最小的範例 `examples/hello` 建起來、跑起來、從頭讀到尾（第 0～2 步），再往下看引擎的四根柱子：幀迴圈與 GC、ECS、純函式規則、事件（第 3～6 步），接著是算圖（第 7 步），再用同樣的眼光讀完整的遊戲 RAVEN EDGE（第 8 步），最後看第二款、類型完全不同的遊戲 SOUL DUEL 教了哪些 RAVEN 沒教的事（第 9 步）。第 10 步是練習題。

@@ -160,7 +160,7 @@ fn hook_tables_cover_the_data() {
 /// Review Focus 3: a hook point a kit does not have runs the generic rule, exactly as KIT-HOOK's NIL does, and never reads as "not
 /// ported". For each of `Hooks::KEYS` its site runs twice on a Kenpachi / Ichigo pair: every table empty (`Hooks::NONE`), and every
 /// table holding only that key, as a hook that answers the generic rule (`Hooks::generic`: KIT-HOOK's NIL branch written as a
-/// function). The two runs give the same value and the same H and B lines, with `m.halt` None in both. A third run with only that
+/// function). The two runs give the same value and the same H and B lines, with `m.fatal` None in both. A third run with only that
 /// key's probe (`probe`: a hook that counts its calls, then answers the generic rule) proves the scenario reaches the hook (else the
 /// first two would match vacuously). A key with
 /// two sites runs both: :min-reach COLLECT-MELEE's and the CPU's MV-MIN-REACH (KE-Z-J1's window given a 1.5 m dead zone, the opponent
@@ -324,7 +324,7 @@ fn absent_hook_is_the_generic_rule() {
             "threat" | "hash" => String::new(),
             k => panic!("no generic-rule check for the hook key {k}"),
         };
-        (format!("{v} | {} | {}", duel_sim::hashline::state_hash_line(&m), duel_sim::hashline::bits_line(&m)), m.halt)
+        (format!("{v} | {} | {}", duel_sim::hashline::state_hash_line(&m), duel_sim::hashline::bits_line(&m)), m.fatal)
     }
     for &key in Hooks::KEYS {
         let (none, generic) = (site(key, Hooks::NONE), site(key, Hooks::generic(key)));

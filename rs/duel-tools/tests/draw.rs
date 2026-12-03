@@ -1,10 +1,11 @@
 //! The picture against the draw key (docs/bevy/M3A_NOTES.md §5-§8): `duel-tools draw --check` on the quiet, slowmo, forms, portrait
 //! cinematic and battle scenes, every array (`hb` / `hk`, the battle HUD, since M3b Task 3), the cosmetic RNG's state on every keyed
-//! frame. Each fails when the key is missing (`$ORACLE`, else `build/oracle`); none skips.
+//! frame. Each fails when the key is missing (`$ORACLE`, else `build/oracle`); each skips only under `ORACLE=none` (M6-R7).
 use std::process::Command;
 
 fn oracle() -> String {
-    std::env::var("ORACLE").unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../build/oracle").into())
+    // (duel_sim::oracle_dir: `ORACLE`, else build/oracle; no key there panics with how to get it, M6-R7)
+    duel_sim::oracle_dir().expect("ORACLE=none: the test returned before this").to_str().unwrap().to_string()
 }
 
 /// The arrays every scene here compares (R11's `cosrng_draw_order`: `rng`; `ui`, the canvas words, since Task 8; `hb` / `hk`, the
@@ -35,6 +36,7 @@ const QUIET: [&str; 12] = [
 /// kits' :pose / :draw hooks, KESSA's aura and wisps in 2395, the mirror P2's tint and rim in 2502 / 2503).
 #[test]
 fn quiet_full_matches() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     for s in QUIET {
         check(s);
     }
@@ -44,6 +46,7 @@ fn quiet_full_matches() {
 /// frame 0-239: the fighters' clips one sim frame's share back, the camera on the drawn places.
 #[test]
 fn slowmo_frames_match() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     check("slowmo-2513");
 }
 
@@ -52,6 +55,7 @@ fn slowmo_frames_match() {
 /// Bankai forms (84001, 84004, 84005), Ichigo's Shikai and KESSA (2394, 2395).
 #[test]
 fn forms_draw_matches() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     for s in ["forms-ken-p2", "forms-ken-p1", "forms-ichigo"] {
         check(s);
     }
@@ -61,6 +65,7 @@ fn forms_draw_matches() {
 /// portrait dolly, the words' portrait lanes.
 #[test]
 fn portrait_scene_matches() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     check("portrait-2501");
     check("portrait-2005");
 }
@@ -77,6 +82,7 @@ const CINES: [&str; 20] = [
 /// Every cinematic scene.
 #[test]
 fn cines_match() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     for s in CINES {
         check(s);
     }
@@ -89,6 +95,7 @@ fn cines_match() {
 /// framing, the letterbox).
 #[test]
 fn hisagi_cines_match() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     for s in [
         "cine-hs-awaken", "cine-hs-kare", "cine-hs-kosa", "cine-hs-koshu", "cine-hs-kubikake", "cine-hs-raiden", "cine-hs-kari",
         "cine-hs-kagi-gari", "cine-hs-kusari-ame", "cine-hs-kare-portrait",
@@ -102,6 +109,7 @@ fn hisagi_cines_match() {
 /// times, the cosmetic stream, particles and lights they leave): every keyed frame, every array bit for bit, sound, 0 allocations.
 #[test]
 fn yamamoto_cines_match() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     for s in [
         "cine-ya-awaken", "cine-ya-tenchi", "cine-ya-higashi", "cine-ya-nishi", "cine-ya-minami", "cine-ya-shiranui", "cine-ya-blaze-shiranui",
         "cine-ya-ennetsu", "cine-ya-nadegiri", "hold-ya-87650", "hold-ya-87930", "probe-ya",
@@ -113,6 +121,7 @@ fn yamamoto_cines_match() {
 /// Review Focus 4: a cinematic at 390x844 (84094, the Shikai's pointer-1 Kikon): %PORTRAIT-DOLLY, the close-up rule, %KEEP-SUBJECT.
 #[test]
 fn cine_portrait_matches() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     check("cine-84094-portrait");
 }
 
@@ -122,6 +131,7 @@ fn cine_portrait_matches() {
 /// feedback, stamps, line cuts, hazard looks, words and world overlays: every look at once.
 #[test]
 fn battles_match() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     check("battle-2005");
     check("battle-2006");
 }
@@ -131,6 +141,7 @@ fn battles_match() {
 /// bit, 0 allocations. (battle-2001 / -2025, YI / IY, hold Ichigo's KESSA C within the tolerance, as cine-ic-kessa-getsuga: not here.)
 #[test]
 fn yamamoto_battles_match() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     for s in ["battle-2028", "battle-2047", "battle-2003", "battle-2011", "battle-2016"] {
         check(s);
     }
@@ -142,6 +153,7 @@ fn yamamoto_battles_match() {
 /// menus in hb since M3b Task 5), bit for bit.
 #[test]
 fn page_dt_scenes_match() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     for s in ["page-nozarashi", "page-ko", "page-turbo-ik"] {
         check(s);
     }
@@ -154,6 +166,7 @@ fn page_dt_scenes_match() {
 /// M3b-R1's mask gone).
 #[test]
 fn shell_keys_scenes_match() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     for s in ["menus", "pause", "results-0", "results-1", "results-2", "focus", "sound"] {
         check(s);
     }
@@ -165,6 +178,7 @@ fn shell_keys_scenes_match() {
 /// consing line's bytes are ECL's boxing (312 / 808 B) and the port's 0 (DIVERGENCES §2).
 #[test]
 fn portrait_probe_lines_match_key() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     let out = check_with("insets", &["--log"]);
     let ours: Vec<&str> = out.lines().filter_map(|l| l.split_once(": ").map(|x| x.1).filter(|_| l.starts_with("log "))).collect();
     let probe = |l: &&str| l.starts_with("duel frame") || l.starts_with("portrait consing");
@@ -208,6 +222,7 @@ fn all_vpad_equal(scene: &str, out: &str) {
 /// (insets and touch-menus: `phone_values_scenes_match`.)
 #[test]
 fn touch_vpad_matches_key() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     for scene in ["touch-hold", "rotate", "reduced", "touch-fight", "touch-fight-dpr"] {
         let out = check_with(scene, &[]);
         all_vpad_equal(scene, &out);
@@ -220,6 +235,7 @@ fn touch_vpad_matches_key() {
 /// Step or SP).
 #[test]
 fn touch_released_across_pause_and_cine() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     let out = check_with("touch-hold", &[]);
     all_vpad_equal("touch-hold", &out);
     let w = |r: &[u8; 24], i: usize| u32::from_le_bytes(r[4 * i..4 * i + 4].try_into().unwrap());
@@ -241,6 +257,7 @@ fn touch_released_across_pause_and_cine() {
 /// laid out for landscape) and back at 700 (the deck laid out again), Esc resumes: every array and vpad read equal to the key.
 #[test]
 fn rotate_mid_match_relayouts() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     let out = check_with("rotate", &[]);
     all_vpad_equal("rotate", &out);
 }
@@ -251,6 +268,7 @@ fn rotate_mid_match_relayouts() {
 /// the K.O. into RESULTS). Every array, every frame, every vpad read (M3b Task 9).
 #[test]
 fn phone_values_scenes_match() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     check_with("reduced", &[]);
     for scene in ["insets", "touch-menus"] {
         let out = check_with(scene, &[]);
@@ -262,6 +280,7 @@ fn phone_values_scenes_match() {
 /// scripts' own taps on his card (touch-menus-h, touch-fight-h): every array, every frame, every vpad read, his SELECT body unmasked.
 #[test]
 fn hisagi_select_scenes_match() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     for scene in ["select-2404", "touch-menus-h", "touch-fight-h"] {
         let out = check_with(scene, &[]);
         all_vpad_equal(scene, &out);
@@ -274,6 +293,7 @@ fn hisagi_select_scenes_match() {
 /// read, nothing masked (before: select-ya refused at frame 60, `:back` against the key's `:confirm`; `menus` masked 552 records).
 #[test]
 fn yamamoto_select_scenes_match() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     for scene in ["select-ya", "menus"] {
         let out = check_with(scene, &[]);
         all_vpad_equal(scene, &out);
@@ -286,6 +306,7 @@ fn yamamoto_select_scenes_match() {
 /// LM-INPUT-STEP's pad input, the fight by X / A / Y / LT + X and the d-pad, Start's pause). No scene is refused since this task.
 #[test]
 fn saved_and_pad_scenes_match() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     for scene in ["controls", "settings-saved", "pad"] {
         let out = check_with(scene, &[]);
         all_vpad_equal(scene, &out);
@@ -297,6 +318,7 @@ fn saved_and_pad_scenes_match() {
 /// draws it from frame 345 on: with the brush text left out the ui array differs there).
 #[test]
 fn hint_scene_matches() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     let out = check_with("hint-on", &[]);
     all_vpad_equal("hint-on", &out);
 }

@@ -15,6 +15,11 @@ fn data() -> &'static Data {
     D.get_or_init(Data::embedded)
 }
 
+fn knobs() -> &'static duel_sim::knobs::Knobs {
+    static K: std::sync::OnceLock<duel_sim::knobs::Knobs> = std::sync::OnceLock::new();
+    K.get_or_init(|| duel_sim::knobs::Knobs::from(data()).expect("knobs"))
+}
+
 fn kw(s: &'static str) -> Sym {
     Sym(s)
 }
@@ -24,7 +29,7 @@ fn kw(s: &'static str) -> Sym {
 /// Lines 5-14: the rates are the pre-registered ones and sum to 1; a press is the command it names; the stick is (strafe toward).
 #[test]
 fn masher_lisp_tables() {
-    let d = data();
+    let d = knobs();
     let b: Vec<_> = masher::buttons(d).collect();
     let s: Vec<_> = masher::sticks(d).collect();
     // 5
@@ -53,7 +58,7 @@ fn masher_lisp_tables() {
 /// over an even grid of U2 (uniform, independent), inside 2-12 / 0-10.
 #[test]
 fn masher_lisp_pick_distribution() {
-    let d = data();
+    let d = knobs();
     let n = 10000;
     let (mut bs, mut ss): (HashMap<Option<&str>, i32>, HashMap<&str, i32>) = Default::default(); // (by name: Sym is not Hash)
     for i in 0..n {
@@ -78,7 +83,7 @@ fn masher_lisp_pick_distribution() {
 /// Lines 33-38: the ends of [0,1); 0.5 is past J's 0.50 (SP); no decision between events.
 #[test]
 fn masher_lisp_pick_ends() {
-    let d = data();
+    let d = knobs();
     let p = |b: Option<&'static str>, f, g, s| Some(Pick { button: b.map(kw), frames: f, gap: g, stick: kw(s) });
     assert_eq!(masher::pick(d, 0.0, 0.0, 0.0, true), p(Some(":J"), 2, 0, ":TOWARD"));
     assert_eq!(masher::pick(d, 0.9999999, 0.9999999, 0.9999999, true), p(None, 12, 10, ":NEUTRAL"));
@@ -90,7 +95,7 @@ fn masher_lisp_pick_ends() {
 /// hold + 1 (the release) + gap steps; ~1540 events (mean 13 steps); every hold 2-12. The Lisp test's own LCG.
 #[test]
 fn masher_lisp_event_clock() {
-    let d = data();
+    let d = knobs();
     let (mut seed, mut draws, mut events, mut left, mut ok, mut since, mut len) = (12345i64, 0, 0, 0, true, 0, 0);
     let mut holds = Vec::new();
     for _ in 0..20000 {
@@ -183,7 +188,7 @@ fn masher_plays() {
         let b = m.fighter.get(p2).unwrap().brain.as_ref().unwrap();
         mashed += (b.press_left > 0 && b.act == Some(Sym(":MASH"))) as i32;
     }
-    assert_eq!(m.halt, None);
+    assert_eq!(m.fatal, None);
     assert!(mashed > 100, "{mashed}");
     m.fighter.get_mut(p2).unwrap().brain.as_mut().unwrap().off = true;
     masher::step(&mut m, &mut NoInput, p2); // (MASHER-STEP itself: a sim step may skip the brains, in hitstop)
@@ -254,7 +259,7 @@ fn masher_step_allocates_nothing() {
         }
         let a = alloc::count() - a0;
         eprintln!("masher_step_allocates_nothing {c} {dif:?} {p1:?} vs {p2:?}: {a} allocations in {steps} steps ({} rollouts), P1 awakened {awakened}", s.mc_stats[1]);
-        assert_eq!(m.halt, None);
+        assert_eq!(m.fatal, None);
         assert!(steps > 1000, "{steps}");
         assert_eq!(a, 0, "{c}");
     }

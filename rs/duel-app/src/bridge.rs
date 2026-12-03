@@ -11,7 +11,7 @@
 //! - The page's visibility (ruling M4a-R11): `page_hidden`, and the hide latched by index.html's listener (`page_went_hidden`).
 use duel_look::audio::Mixer;
 use duel_look::touch::Phase;
-use duel_sim::pads::{Pads, W3cPad, PF_NPAD, W3C_NA, W3C_NB};
+use duel_sim::pads::{Pads, W3cPad, W3C_NA, W3C_NB, W3C_NPAD};
 use std::sync::{LazyLock, Mutex};
 
 /// The page's buffer: SDL3's emscripten device, `SDL_GetDefaultSampleFramesFromFreq(48000) * 2` frames (measured on the frozen
@@ -148,22 +148,22 @@ pub fn take_went_hidden() -> bool {
 /// x W3C_NA (index.html's tick writes them; f64: the axes are JS numbers, as emscripten's EmscriptenGamepadEvent keeps them).
 pub const PAD_REC: usize = 4 + 2 * W3C_NB + W3C_NA;
 
-static PADS_IN: Mutex<[f64; PF_NPAD * PAD_REC]> = Mutex::new([0.0; PF_NPAD * PAD_REC]);
+static PADS_IN: Mutex<[f64; W3C_NPAD * PAD_REC]> = Mutex::new([0.0; W3C_NPAD * PAD_REC]);
 
-/// index.html's tick: where it copies `navigator.getGamepads()` (`PF_NPAD` records of `PAD_REC` f64; the view is made again each tick
+/// index.html's tick: where it copies `navigator.getGamepads()` (`W3C_NPAD` records of `PAD_REC` f64; the view is made again each tick
 /// over `audio_memory`, as the memory may have grown). Natively the tests write it through `with_pads_in`.
 ///
 /// Soundness of the raw pointer (no `unsafe` on the Rust side, which only reads `PADS_IN` through its lock): it points into a `static`
 /// array, so it stays valid for the whole run at a fixed address (memory growth moves no linear-memory address; only the JS view over
 /// `audio_memory().buffer` is made again). The one writer through it is index.html's rAF tick, between Rust calls on the page's single
-/// thread, never while Rust holds the lock (no Rust code runs during the tick); it writes `PF_NPAD * PAD_REC` f64s, the array's length.
+/// thread, never while Rust holds the lock (no Rust code runs during the tick); it writes `W3C_NPAD * PAD_REC` f64s, the array's length.
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn pads_buffer() -> *mut f64 {
     PADS_IN.lock().unwrap().as_mut_ptr()
 }
 
 /// F on the raw pads buffer (the native tests' getGamepads).
-pub fn with_pads_in<R>(f: impl FnOnce(&mut [f64; PF_NPAD * PAD_REC]) -> R) -> R {
+pub fn with_pads_in<R>(f: impl FnOnce(&mut [f64; W3C_NPAD * PAD_REC]) -> R) -> R {
     f(&mut PADS_IN.lock().unwrap())
 }
 
@@ -171,7 +171,7 @@ pub fn with_pads_in<R>(f: impl FnOnce(&mut [f64; PF_NPAD * PAD_REC]) -> R) -> R 
 /// (`Pads::pump`: the slots, PAD-PRESSED against the last frame run).
 pub fn read_pads(pads: &mut Pads) {
     let buf = PADS_IN.lock().unwrap();
-    let w: [Option<W3cPad>; PF_NPAD] = std::array::from_fn(|i| {
+    let w: [Option<W3cPad>; W3C_NPAD] = std::array::from_fn(|i| {
         let r = &buf[i * PAD_REC..(i + 1) * PAD_REC];
         (r[0] != 0.0).then(|| {
             let (nb, na) = ((r[2] as usize).min(W3C_NB), (r[3] as usize).min(W3C_NA));
@@ -263,6 +263,42 @@ pub fn take_touch_stamp(id: u64, ph: Phase) -> Option<f64> {
 /// `drive`, after the update's `TouchInput` messages: the stamps left (events winit never delivered) go (pf_pump's `pf_ntev = 0`).
 pub fn clear_touch_stamps() {
     STAMPS.lock().unwrap().clear();
+}
+
+/// `?stall=N`, test-only (ruling M6-R12, M6_NOTES §4): the browser frame after which the page's updates stop; 0 = off (no query).
+static STALL_AT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// main.rs, once before the app runs: `?stall=N` from the page URL's query Q (absent or not a number: off).
+pub fn set_stall(q: &str) {
+    let n = q.trim_start_matches('?').split('&').find_map(|kv| kv.strip_prefix("stall=")?.parse().ok()).unwrap_or(0);
+    STALL_AT.store(n, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The forced stall that proves run.mjs's stall guard (M6-R12): past browser frame `?stall=N` Bevy's own updates stop, as in M5's
+/// phone early end (M5_NOTES §10.10 item 3: the `perf:` lines stopped with the ticks while index.html's rAF loop moved run.mjs's clock).
+/// The update mode becomes Reactive with no wake-up, so bevy_winit requests no more redraws and no event wakes it: no game frame, no
+/// render, `frames_done` stops while `raf_frames` climbs. Without `?stall` it reads one atomic per update and changes nothing.
+pub fn stall(mut s: bevy::prelude::ResMut<bevy::winit::WinitSettings>) {
+    use bevy::winit::UpdateMode;
+    let n = STALL_AT.load(std::sync::atomic::Ordering::Relaxed);
+    if n == 0 || crate::page::raf_frames() <= n || matches!(s.focused_mode, UpdateMode::Reactive { .. }) {
+        return;
+    }
+    let off = UpdateMode::Reactive { wait: std::time::Duration::MAX, react_to_device_events: false, react_to_user_events: false, react_to_window_events: false };
+    (s.focused_mode, s.unfocused_mode) = (off, off);
+    crate::page::say(&format!("page: stall at browser frame {} (?stall={n})", crate::page::raf_frames()));
+}
+
+/// The window events M5's phone early end left as leads (M5_NOTES §10.10 item 3, M6_NOTES §4): winit's `Occluded` (the page's
+/// visibility and the canvas's IntersectionObserver) and Bevy's lifecycle (a Suspended app requests no redraw), each printed with the
+/// page time it arrived at. Rare events (none in a plain run); nothing else reads them here.
+pub fn page_events(mut occ: bevy::prelude::MessageReader<bevy::window::WindowOccluded>, mut life: bevy::prelude::MessageReader<bevy::window::AppLifecycle>) {
+    for o in occ.read() {
+        crate::page::say(&format!("page: occluded {} at {:.0} ms", o.occluded, crate::page::now_ms()));
+    }
+    for l in life.read() {
+        crate::page::say(&format!("page: lifecycle {l:?} at {:.0} ms", crate::page::now_ms()));
+    }
 }
 
 #[cfg(test)]

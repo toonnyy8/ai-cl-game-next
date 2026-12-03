@@ -128,12 +128,12 @@ pub const PAGE_FRAME_MS: f64 = 16.666667;
 /// headless tools, the page's clock in the game); last, LOOK's frame pass (`LookSink::frame`: the immediate calls queued outside a step,
 /// a command's or a frame's that ran no step, applied before the draw; the EMITs wait for the next step). The rest of GAME-FRAME is
 /// the caller's: the draw (DRAW-SCENE, whose CINE-DRAW runs a script's DURING forms, `cine::cine_draw`), then `frame_end`
-/// (`frame_headless` runs all three in that order). False once a Lisp error halted the game (`m.halt`, M5-R4 a: RUN-FRAME's
+/// (`frame_headless` runs all three in that order). False once a Lisp error halted the game (`m.fatal`, M5-R4 a: RUN-FRAME's
 /// HANDLER-CASE and SHOW-FATAL): in a debug handler (the frame ends there), GATE-UPDATE (before the steps), or inside a step (the step
 /// unwinds at its point, `sim_step`; no later step runs, the frame pass below still applies what the Lisp did at once before the error).
 /// A frame called again does nothing and returns false: the caller skips the draw and shows the fatal overlay.
 pub fn frame(m: &mut Match, s: &mut Search, input: &mut dyn FrameInput, look: &mut dyn LookSink, rdt: f32) -> bool {
-    if m.halt.is_some() {
+    if m.fatal.is_some() {
         return false;
     }
     m.frame_n += 1;
@@ -142,7 +142,7 @@ pub fn frame(m: &mut Match, s: &mut Search, input: &mut dyn FrameInput, look: &m
     m.pacing.with(|p| p.lines.clear());
     while let Some(c) = m.cmds.pop_front() {
         crate::debug::debug_command(m, s, c);
-        if m.halt.is_some() {
+        if m.fatal.is_some() {
             // (a debug handler's Lisp error: SHOW-FATAL, the frame and the game end there. The sink drops last frame's sounds and
             // lines and applies what the commands did at once, DEBUG-COMMAND's `debug cmd N` among them; at dt 0 its screen effects
             // stand, as GAME-FRAME's SCREEN-FX-UPDATE never runs)
@@ -156,9 +156,11 @@ pub fn frame(m: &mut Match, s: &mut Search, input: &mut dyn FrameInput, look: &m
     input.poll(m);
     flow_update(m, s, &*input, look, rdt);
     crate::gate::gate_update(m, s);
-    if m.halt.is_some() {
+    if m.fatal.is_some() {
         // (GATE-UPDATE's error, before ADVANCE-SIM: no step runs; main.lisp GAME-FRAME. As the other halts, the immediate calls already
-        // queued apply: what the Lisp did at once before the error)
+        // queued apply: what the Lisp did at once before the error. On the page's sink `look.frame` may also run the drawer's frame pass
+        // (SLOW-DRAW, the fx clock), which the Lisp's aborted GAME-FRAME never reached: harmless, the fatal overlay covers that frame
+        // and no frame follows)
         look.frame(m);
         return false;
     }
@@ -174,7 +176,7 @@ pub fn frame(m: &mut Match, s: &mut Search, input: &mut dyn FrameInput, look: &m
     }
     // look: slow-draw (it puts back what it moves), the fx clock, the camera (frame time: the drawer's; not queued)
     look.frame(m); // (the immediate calls queued outside a step, before the draw)
-    m.halt.is_none()
+    m.fatal.is_none()
 }
 
 /// GAME-FRAME's end, after the draw: FQ-MATCH-END's Search half for a GO-RESULTS outside `sim_step` (e.g. M3's cinematic skip in
@@ -187,7 +189,7 @@ pub fn frame_end(m: &mut Match, s: &mut Search) {
 /// the next pump, then DRAW-SCENE's CINE-DRAW unless turbo (a played cinematic's DURING
 /// forms move the actors: DIVERGENCES §1), then `frame_end`. No drawer: LOOK sees the looks only.
 pub fn frame_headless(m: &mut Match, s: &mut Search, input: &mut dyn FrameInput, look: &mut dyn LookSink) -> bool {
-    if m.halt.is_some() {
+    if m.fatal.is_some() {
         return false;
     }
     let rdt = raw_dt(m.frame_n + 1);
@@ -222,7 +224,7 @@ pub fn flow_update(m: &mut Match, s: &mut Search, input: &dyn crate::screens::Sc
 pub fn advance_sim(m: &mut Match, s: &mut Search, rdt: f32, input: &mut dyn PilotInput, look: &mut dyn LookSink) {
     if m.turbo {
         for _ in 0..120 {
-            if sim_running_p(m) && m.halt.is_none() {
+            if sim_running_p(m) && m.fatal.is_none() {
                 sim_step(m, s, input, look);
             }
         }
@@ -230,8 +232,8 @@ pub fn advance_sim(m: &mut Match, s: &mut Search, rdt: f32, input: &mut dyn Pilo
     }
     m.time.step_acc += rdt;
     let mut n = 0;
-    // (`m.halt`: a step's Lisp error ends the frame's steps, RUN-FRAME's HANDLER-CASE)
-    while m.time.step_acc >= STEP && n < 6 && sim_running_p(m) && m.halt.is_none() {
+    // (`m.fatal`: a step's Lisp error ends the frame's steps, RUN-FRAME's HANDLER-CASE)
+    while m.time.step_acc >= STEP && n < 6 && sim_running_p(m) && m.fatal.is_none() {
         m.time.step_acc -= STEP;
         n += 1;
         sim_step(m, s, input, look);
@@ -254,7 +256,7 @@ impl PilotInput for NoInput {
 /// port: SIM-STEP: the lean step, then FEEDBACK-SYSTEM (LOOK drains this step's looks), HASH-LOG's `*step-hook*` and MC-FULL-STEP.
 pub fn sim_step(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput, look: &mut dyn LookSink) {
     sim_core(m, s, input, look);
-    if m.halt.is_some() {
+    if m.fatal.is_some() {
         return; // (a Lisp error inside the step: FEEDBACK-SYSTEM, HASH-LOG and MC-FULL-STEP never ran; its EMITs stay undrawn)
     }
     crate::cpu::fq::fq_match_end_apply(m, s); // (FQ-MATCH-END's Search half: GO-RESULTS ran in this step)
@@ -280,6 +282,13 @@ pub fn sim_step_lean(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput) 
 fn sim_core(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput, look: &mut dyn crate::look::CineLook) {
     m.match_tick += 1;
     if m.cine.is_some() {
+        // The user's ruling (2026-12-02 「照建議」, M5_NOTES §11.6 q4; `Rulings::cine_during_per_step`, off for the answer key): the
+        // DURING forms' sim writes at the cinematic frame now, which the last draw (CINE-DRAW, once per rendered frame) wrote if it ran:
+        // absolute places / yaws of the frame, so a draw's write is rewritten here with the same values before anything reads it, and
+        // the step's state no longer depends on how many frames were drawn.
+        if m.rulings.cine_during_per_step {
+            cine::cine_during(m);
+        }
         pilot_read(m, input);
         cine::cine_step(m, look);
     } else if !m.time.step() {
@@ -291,7 +300,7 @@ fn sim_core(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput, look: &mu
             slow_snapshot(m);
             pilot_system(m, input);
             sim_systems(m, s, input);
-            if m.halt.is_some() {
+            if m.fatal.is_some() {
                 return; // (the step's Lisp error unwinds SIM-STEP-LEAN: GOD-UPDATE / PROBE-UPDATE never ran)
             }
         } else {
@@ -342,7 +351,7 @@ pub fn sim_systems(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput) {
     }
     if m.cine.is_none() {
         match_system(m);
-        if m.halt.is_some() {
+        if m.fatal.is_some() {
             return; // (PRACTICE-STEP's Lisp error, DUMMY-CANCEL-PRESS on a NIL start: CORE-XCH-STEP never ran)
         }
     }
@@ -593,9 +602,9 @@ mod tests {
         }
         assert_eq!((m.match_tick, m.flow, m.cine.is_none()), (0, Flow::Battle, true));
         assert!([m.p1, m.p2].iter().all(|&e| m.fighter.get(e).unwrap().state == State::Idle));
-        assert_eq!(m.halt, None);
+        assert_eq!(m.fatal, None);
         sim_step(&mut m, s, &mut Null, &mut crate::look::NoLook);
-        assert_eq!((m.match_tick, m.halt, m.pacing_log), (1, None, true));
+        assert_eq!((m.match_tick, m.fatal, m.pacing_log), (1, None, true));
         assert!(m.ics.has(m.p2) && !m.ics.has(m.p1));
     }
 }

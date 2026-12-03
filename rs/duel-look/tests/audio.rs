@@ -11,7 +11,8 @@ use duel_sim::keys::Keys;
 use duel_sim::state::Match;
 
 fn oracle() -> String {
-    std::env::var("ORACLE").unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../build/oracle").into())
+    // (duel_sim::oracle_dir: `ORACLE`, else build/oracle; no key there panics with how to get it, M6-R7)
+    duel_sim::oracle_dir().expect("ORACLE=none: the test returned before this").to_str().unwrap().to_string()
 }
 
 fn f32s(path: &str) -> Vec<f32> {
@@ -51,6 +52,7 @@ fn first_diff(a: &[f32], b: &[f32]) -> Option<usize> {
 /// a later one fails only because the stream drifted).
 #[test]
 fn bank_matches_key() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     let (mut bank, mut r) = (Bank::default(), AuRng::default());
     let mut bad = Vec::new();
     while let Some((i, got)) = bank.step(&mut r) {
@@ -70,6 +72,7 @@ fn bank_matches_key() {
 /// game-driven test's.)
 #[test]
 fn mixer_matches_key() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     let key = au("sound");
     let (mut mx, _) = loaded(false);
     let lens: Vec<(i32, i32)> = (0..SOUNDS.len()).map(|i| (i as i32, f32s(&format!("{}/sound/{}.f32", oracle(), SOUNDS[i].0)).len() as i32)).collect();
@@ -174,6 +177,7 @@ fn inputs(w: u32, h: u32) -> SceneInputs {
 /// its gain, pan and jitter, the voices it steals) and the key's PCM, on every keyed frame.
 #[test]
 fn play_calls_match_key() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     game_matches_key("sound", inputs(640, 360));
     game_matches_key("menus", inputs(1280, 720));
 }

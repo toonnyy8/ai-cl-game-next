@@ -6,6 +6,8 @@ TUTORIAL.zh-TW.md step 9. RAVEN EDGE's equivalent of this file is `GAMEPLAY.md`.
 
 ## Build, run, play
 
+Lisp implementation record: the code is on the branch `lisp-archive`; the game is `rs/` (docs/bevy/BEVY_PORT.md).
+
 ```sh
 ./build.sh duel                                # duel/MANIFEST -> dist/duel/ (wasm ~5.9 MB)
 python3 -m http.server -d dist/duel 8000       # open http://localhost:8000/ in a WebGPU browser
@@ -96,6 +98,8 @@ Battle cinematics stay unskippable in PRACTICE too.
 
 ## Files
 
+Lisp implementation record: the code is on the branch `lisp-archive`; the game is `rs/` (docs/bevy/BEVY_PORT.md).
+
 `duel/MANIFEST` order: `package`, `tuning`, `rules`, `control` (plain CL, host-tested), `sounds`,
 `components`, `body`, `kit`, `cinema`, `stage`, `vfx`, `vfx-stamps`, `yama-vfx`, `yama-art`, `ken-art`, `rukia-art`, `ichigo-art`, `ichigo-look`, `senjumaru-art`,
 `yama`, `ken`, `rukia`, `ichigo` (the characters: data, hooks, cinematics; Ichigo's and Senjumaru's mechanics live in their
@@ -116,6 +120,8 @@ Engine modules the duel was the first user of (moved into the engine by the harv
 
 ## Time model (`main.lisp`)
 
+Lisp implementation record: the code is on the branch `lisp-archive`; the game is `rs/` (docs/bevy/BEVY_PORT.md).
+
 * `game-frame`: flow (menus, pause) → the frame's fixed steps (`advance-sim`: the engine's
   `run-fixed-steps`, at most 6 per frame, only while a match runs) → camera → draw → HUD.
 * `sim-step`, one 1/60 s step:
@@ -134,6 +140,8 @@ Engine modules the duel was the first user of (moved into the engine by the harv
 
 ## Entities (`components.lisp`)
 
+Lisp implementation record: the code is on the branch `lisp-archive`; the game is `rs/` (docs/bevy/BEVY_PORT.md).
+
 A fighter = `transform motion model blade fighter gauges pilot` (+ `brain` when the CPU plays);
 a hazard = `hazard` (fire wave, Shiranui, Ennetsu pillars, South's grab, ground-line looks); a South
 hand (a skeleton's arm clawing out, a look) = `hazard transform model`. "Human or CPU" is only "has a `brain`": the brain writes the same
@@ -145,6 +153,8 @@ pressed this step, applied at the end of `fighter-system`), `fighter-invuln` (fr
 `gauges-reishi konpaku fs awaken meter form-left` and the results stats.
 
 ## Characters as data (`kit.lisp`)
+
+Lisp implementation record: the code is on the branch `lisp-archive`; the game is `rs/` (docs/bevy/BEVY_PORT.md).
 
 `(defmove :name :kind … :startup :active :recovery :dmg :adv-block :reach :arc … :on-frame ((f
 hook)) :params (…))` and `(defkit :character :form :inherit … :commands (…) :grid (…) :strings (…) :core (…))`
@@ -292,6 +302,8 @@ apart (`place`).
 
 ## Test scripts (`tests/scripts/duel.py`)
 
+Lisp implementation record: the code is on the branch `lisp-archive`; the game is `rs/` (docs/bevy/BEVY_PORT.md).
+
 `python3 tests/scripts/duel.py` writes `tests/scripts/duel-*.json`; run each with
 `node tools/run.mjs dist/duel --secs N --script tests/scripts/duel-X.json` (headless Chrome,
 SwiftShader WebGPU). Every script waits 9 s for startup.
@@ -431,6 +443,8 @@ tests/style-gates.py cvc dist/duel` compares them).
 The harvest was checked this way after each step.
 
 ## Pacing gate
+
+Lisp implementation record: the code is on the branch `lisp-archive`; the game is `rs/` (docs/bevy/BEVY_PORT.md).
 
 `duel-gate.json` (20 seeds × pairing, NORMAL, turbo). **The match time leaves the cinematics out** since 2026-10-08 (the
 user: 「毀魂技演出不計入對戰時長」, every cinematic: Kikons, awakenings, revivals, the intro; `MATCH-PLAY-TICKS`, the frames the
@@ -678,6 +692,8 @@ YY 1.9, YK 0.5, KK 0.2 (mostly Yamamoto's Signature / Shiranui once back in his 
 | frame rate | ~70 fps on this machine's SwiftShader | — |
 
 ## Host tests (no build, no browser)
+
+Lisp implementation record: the code is on the branch `lisp-archive`; the game is `rs/` (docs/bevy/BEVY_PORT.md).
 
 ```sh
 E=/media/8tsp/projects/ecl-24.5.10/ecl-emscripten-host/bin/ecl
