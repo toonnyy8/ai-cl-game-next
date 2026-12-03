@@ -696,6 +696,8 @@ mod tests {
         assert_eq!((l.v, l.dur), ([0.0, 0.02, 0.0], 0.08), "light: vertical only");
         let b = kick_of(&kn, 30, true, -1.0, 0.0, right, 1.0);
         assert!((b.v[0] - 0.2).abs() < 1e-6 && (b.v[1] - 0.06).abs() < 1e-6 && b.dur == 0.3, "a breaker is the top tier: {b:?}");
+        let big = kick_of(&kn, 150, false, 1.0, 0.0, right, 1.0);
+        assert!((big.v[0] + 0.2).abs() < 1e-6 && (big.v[1] - 0.06).abs() < 1e-6 && big.dur == 0.3, "150 damage is the top tier: {big:?}");
         let along = kick_of(&kn, 90, false, 0.0, -1.0, right, 1.0);
         assert!(along.v[0].abs() < 1e-6 && (along.v[1] - 0.09).abs() < 1e-6, "a hit along the view kicks up: {along:?}");
         assert_eq!((kick_dist_k(3.0, 6.0), kick_dist_k(12.0, 6.0), kick_dist_k(15.0, 6.0)), (0.7, 1.6, 1.6));
