@@ -11102,3 +11102,35 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
 - 之前已裁決的兩條不變：檜佐木卍解後清掉始解狀態（§880），隱藏暈眩不擊飛（§173）。
 - 做法：M6 的 Task 11（浮動任務，自己一個 worktree）實作這 3 條修正。每條都有測試：裁決關閉時等於答案卷，打開時是你裁決的行為。DIVERGENCES §1 每一列都寫上你的這句話。結果和 gate 數字記在 M6 收尾的 DEVLOG。
 - 說明書不用改：PRACTICE 的覺醒選項本來就是照說明書寫的方式運作，只是現在真的會作用在 P1 身上。
+
+## 884. Rust + Bevy 移植 M6 完成：切換，Lisp 版離開 main（2026-12-03）
+
+使用者：「手機端沒問題」（回覆 playtest v9 的 9 項手機檢查；這是切換的進場條件，M6-R11）。M6 的開工授權是 2026-12-02 的「完成後就自行開始 M6 的計畫撰寫與開工」（§882），三條 DIVERGENCES 修正是「照建議」（§883）。
+
+- **切換**：`duel/`、`engine/`、`vendor/`、`build.sh`、Lisp 的測試（`tests/` 只留 `tests/scripts/`）和 Lisp 工具（simgate、pkgcheck、extract、oracle 產生器、strategy／teach／mc 研究工具等）共 772 個路徑離開 `main`，全部保存在分支 `lisp-archive`。`lisp-wasm-game` skill 一起移走。`.gitignore` 改寫成 Rust 版的樹；gate 工具的預設 dist 改成 `dist/rs-release`（deploy-pages.sh 發佈的那個）。
+- **切換前保住的東西**：
+  - 凍結版頁面和答案卷各有兩份備份，切換前再驗一次雜湊：frozen-dist 11/11、oracle tar 的 sha256 都對。
+  - 從凍結的 Lisp 重新產生答案卷：115 條 trace 和 3 個標記檔全部原樣重建。帶 A 行的那 15 條拿掉 A 行之後逐位元相同，這就是答案卷存的形式。
+  - `lispless-check`：先在一份暫存副本裡刪掉那 771 個檔案再跑全套 gate，exit 0。
+- **M6 其他做完的事**：
+  - 缺答案卷時大聲失敗，`ORACLE=none` 是明確的跳過。
+  - Rust 對 Rust 的基準（`docs/bevy/ref/`、PARITY_RETIRED）：以後你要求的改動照 Lisp 時代的方式把關，`cvc --write`／`--check` 取代 G2 `--cvc`，`stills.py --base` 取代 looks gate，手改資料後跑 `repin-data`（BEVY_PORT §7.2）。
+  - 腳本旗標改成一張表。
+  - 停格防護：run.mjs 發現畫面停止更新時 exit 3，script-sweep 另外計為 STALL。M5 那個「山本手機腳本在滿載時提早結束」之後兩次完整掃描都沒再出現，你的手機檢查也過了。
+  - `?view` 美術檢視器：196 個動作，編號和凍結版檢視器相同。
+  - 6 小時的效能時段：M5 Task 10 的成本出在 PACE 的查表，gate.rs 改用指紋和快取槽，II 拿回 6.2 % 裡的約 2 點；KK／HK 剩下的 2–3 % 和 wasm32 的 2–4 %，在這台滿載的機器上量不出來，留著。所有配對仍在 3 倍門檻以上（最低 HK 5.80 倍）。
+  - 整理批次（亂按機的表進 Knobs、第五個手把、halt 改名 fatal 等），其餘小項進 BACKLOG.md。
+  - AGENTS.md、README、skills 全部改指向 `rs/`。
+  - 三條 DIVERGENCES 修正放在 `Match.rulings` 後面（M6_NOTES §11）。
+- **更正 §883 第 3 條**：§883 說玩家看得到的只有過場後被打方的朝向，實際上連朝向也沒變。修正後鬼哭過場的寫入改成每個模擬步做一次，被打方照舊保持過場最後的朝向直到下一回合，和 Lisp 一樣；差別只是這個朝向現在在任何螢幕更新率下都一樣。畫面上完全沒有變化：五個鬼哭在 60／120 Hz 下，修正開與關逐位元比對過所有繪圖緩衝區。
+- **切換後那棵樹的 gate**：
+  - 測試 555 過／0 失敗／3 ignored，`ORACLE=none` 一樣；
+  - clippy 0／0／0；
+  - replay 83 列與 99 列，六種模式全過；
+  - cvc 88／193／224 行和答案卷相同；
+  - draw 139 個場景：135 個逐位元相同，4 個在容許誤差內（和 M5 同樣四個、同樣大小），0 配置；
+  - page-smoke、page-log-check 都 18/18；
+  - script-sweep 111 PASS／0 FAIL／0 STALL；
+  - stills 137 張連跑兩次逐位元相同。
+- **文件**：M6_NOTES §9（切換）、§10（收尾：數字、carry 清單、release dist 的 sha256）；BEVY_PORT §7 的 M6 列結案，新增 §7.2「移植之後」；DIVERGENCES 的提早結束那列改成「已防護」；README 的角色表補上山本（四名角色）。
+- 部署 gh-pages 還是等你說。
