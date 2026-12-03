@@ -824,6 +824,7 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
     let weapon = if planted.is_some() || flashing || wname.is_empty() { None } else { Some(wname) };
     let (mut x, mut z) = (p[0], p[2]);
     let mut y = p[1] + 0.0 + if dsc == 1.0 { body_lift } else { dsc * body_lift };
+    let still = [x, y, z]; // (the auras stay on the sim's place: their particle counts, and so the cosmetic stream, never see HF1)
     if let Some(o) = vib_step(&mut models[mi].vib, rdt) {
         // HF1: the drawn model only (the hurt volumes, the camera's pair and the sim stay put)
         (x, y, z) = (x + o[0], y + o[1], z + o[2]);
@@ -990,7 +991,7 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
     let a = AuraIn {
         e,
         side: f.side as usize,
-        p: [x, y, z],
+        p: still,
         hh: b.hurt_h,
         alpha: models[mi].alpha,
         aura_off: cine.aura_off == Some(e),

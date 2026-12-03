@@ -426,7 +426,8 @@ impl<'d> Scene<'d> {
                 self.draw.cam.punch_t = 0.0;
                 for md in self.models.iter_mut() {
                     // (PLACE's two fighters: every live model; a cleared slot's model is never drawn)
-                    (md.flash, md.sup) = (0.0, 0.0);
+                    (md.flash, md.sup, md.hit_flash) = (0.0, 0.0, 0.0);
+                    md.vib = crate::draw::fighter::Vib::default(); // (HF1 / HF3 end with the placing too)
                 }
             }
             LookEvent::Music { track, fade } => push_sound(&mut self.sounds, SoundReq::Music { key: track, fade }),
