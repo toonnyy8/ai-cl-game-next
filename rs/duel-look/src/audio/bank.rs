@@ -11,7 +11,7 @@ use Svf::{Bp, Hp, Lp};
 type Synth = fn(&mut AuRng) -> Vec<f32>;
 
 /// `*au-defs*` in definition order: (key, peak, loop, body).
-pub const SOUNDS: [(&str, f32, bool, Synth); 51] = [
+pub const SOUNDS: [(&str, f32, bool, Synth); 53] = [
     ("whoosh-light", 0.6, false, whoosh_light),
     ("whoosh-heavy", 0.8, false, whoosh_heavy),
     ("whoosh-cleaver", 0.9, false, whoosh_cleaver),
@@ -63,7 +63,13 @@ pub const SOUNDS: [(&str, f32, bool, Synth); 51] = [
     ("clone", 0.6, false, clone),
     ("parry-ting", 0.9, false, parry_ting),
     ("parry-open", 0.4, false, parry_open),
+    // DUEL_HITFEEL HF5 (2026-12-03): the body layer under a hit's blade sound. Appended: the key's 51 slots keep their places.
+    ("thud-l", 0.9, false, thud_l),
+    ("thud-h", 0.95, false, thud_h),
 ];
+
+/// The frozen bank's slot count (the shell key's load table and sound files: slots past it are DUEL_HITFEEL's, unkeyed).
+pub const KEY_SLOTS: usize = 51;
 
 /// `*au-index*`: a sound key's slot.
 pub fn slot(key: &str) -> Option<usize> {
@@ -612,5 +618,26 @@ fn parry_open(r: &mut AuRng) -> Vec<f32> {
         ping(&mut b, 0.06 * i as f32, f, 0.18, 0.2, 0.02, 1.0);
     }
     reverb1(&mut b, 0.25);
+    b
+}
+
+// ---------------------------------------------------------------- DUEL_HITFEEL HF5: the body layer
+// Their own noise seed, never the shared stream: drawing from it would shift PLAY-SFX's jitter (it continues the stream after the
+// bank) and so every later sound of every scene.
+const THUD_SEED: u32 = 0x7448_5501;
+
+/// `thud-l`: a sine dropping 120 -> 60 Hz over 70 ms, peak at the start, decay 20 ms (a light hitstop is 4 f = 67 ms).
+fn thud_l(_: &mut AuRng) -> Vec<f32> {
+    let mut b = buf(0.15);
+    thump(&mut b, 0.0, 120.0, 60.0, 0.07, 0.02, 1.0);
+    b
+}
+/// `thud-h`: 100 -> 45 Hz over 110 ms, decay 40 ms, plus a short low-passed noise burst (heavy, breaker, counter: the main energy ends
+/// inside the 8 f = 133 ms hitstop).
+fn thud_h(_: &mut AuRng) -> Vec<f32> {
+    let mut r = AuRng(THUD_SEED);
+    let mut b = buf(0.25);
+    thump(&mut b, 0.0, 100.0, 45.0, 0.11, 0.04, 1.0);
+    mix(&mut b, &fzd(&mut r, 0.03, Lp, 1500.0, 0.008), 0.0, 0.5);
     b
 }

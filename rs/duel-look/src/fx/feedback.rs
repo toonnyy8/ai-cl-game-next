@@ -87,15 +87,7 @@ impl<'d> Scene<'d> {
                 smear(md, dx, dz);
             }
         }
-        let key = match kind {
-            "breaker" => "punch",
-            "fire" => "explode",
-            "bind" => "bones",
-            "ice" => "freeze",
-            "quick" => "cut",
-            _ => "cut-heavy",
-        };
-        self.sfx_at(key, x, y, z, if kind == "quick" { 0.8 } else { 1.0 }, 1.0);
+        self.hit_sound(m, def, x, y, z, kind, counter); // (DUEL_HITFEEL HF5 + HF6: audio/hit.rs)
         if let Some(md) = self.md(def) {
             md.flash = duel_sim::cl::max_f32(0.06, hs as f32 / 60.0);
         }
