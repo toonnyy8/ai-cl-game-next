@@ -467,7 +467,7 @@ impl<'d> Scene<'d> {
                 self.clip(m, v, "sh-crumple", 2.0, 1.0, 0.0);
                 self.clip(m, a, Self::stance(m, a), 6.0, 1.0, 0.0);
                 self.hold_both(a, v, 6.0);
-                self.impact("negative", 2.0);
+                self.impact("ink", 2.0);
                 self.sfx("kikon-slash", 1.0, 1.0);
             }
             6 => {
@@ -520,7 +520,7 @@ impl<'d> Scene<'d> {
             }
             120 => {
                 self.clip(m, v, or_stance(&kit(v).intro, v), 0.0, 1.0, 0.0);
-                self.impact("negative", 2.0);
+                self.impact("ink", 2.0);
                 let (kanji, reading) = brush_name(data, &kit(v).character);
                 let mut b = self.bcap(kanji);
                 (b.reading, b.sub, b.side, b.web) = (Some(reading), kit(v).intro_callout.as_deref(), 0, true);
@@ -576,7 +576,7 @@ impl<'d> Scene<'d> {
             let mut b = self.bcap("時間切れ");
             (b.reading, b.side, b.web) = (Some("TIME"), 0, true);
             self.caption(b);
-            self.impact("negative", 2.0);
+            self.impact("ink", 2.0);
             self.sfx("ko", 1.0, 1.0);
         }
     }

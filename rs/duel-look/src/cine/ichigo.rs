@@ -124,7 +124,7 @@ impl<'d> Scene<'d> {
         self.clip(m, a, clip, 2.0, 1.0, time);
         self.clip(m, v, "sh-kikon-victim", 4.0, 1.0, 0.0);
         self.hold_both(a, v, 12.0);
-        self.impact("negative", 2.0);
+        self.impact("ink", 2.0);
         self.sfx(sfx, pitch, 1.0);
     }
 
@@ -194,7 +194,7 @@ impl<'d> Scene<'d> {
                 self.clip(m, a, "ic-getsuga", 0.0, 1.0, 0.2);
                 self.sfx("getsuga", 1.0, 1.0);
             }
-            132 => self.impact("negative", 2.0),
+            132 => self.impact("ink", 2.0),
             138 => {
                 self.card(Some(Card::White), None);
                 self.shot_on(m, a, 200.0, 5.2, 0.5, 2.6, 0.0, 0.8);
@@ -311,7 +311,7 @@ impl<'d> Scene<'d> {
                 self.clip(m, a, "ic-k-cut", 2.0, 1.0, 0.15);
                 self.clip(m, v, "sh-kikon-victim", 4.0, 1.0, 0.0);
                 self.hold_both(a, v, 12.0);
-                self.impact("negative", 2.0);
+                self.impact("ink", 2.0);
                 self.silence(12.0);
             }
             12 => {
@@ -393,7 +393,7 @@ impl<'d> Scene<'d> {
                 self.sfx("whoosh-heavy", 0.7, 1.0);
             }
             112 => {
-                self.impact("negative", 2.0);
+                self.impact("ink", 2.0);
                 self.sfx("ground-crack", 1.0, 1.0);
                 self.sfx("explode", 0.5, 1.0);
                 self.shake(0.45, 0.6);
@@ -476,7 +476,7 @@ impl<'d> Scene<'d> {
                 self.sfx("whoosh-heavy", 1.0, 1.0);
             }
             116 => {
-                self.impact("negative", 2.0);
+                self.impact("ink", 2.0);
                 self.sfx("cut-heavy", 1.0, 1.0);
                 self.sfx("explode", 0.6, 1.0);
                 self.shake(0.35, 0.5);
@@ -526,7 +526,7 @@ impl<'d> Scene<'d> {
                 self.sfx("chain-snap", 1.0, 1.0);
                 self.shake(0.15, 0.3);
                 self.clip(m, v, "sh-stagger", 2.0, 1.0, 0.0);
-                self.impact("negative", 1.0);
+                self.impact("ink", 1.0);
             }
             72 => {
                 self.shot_on(m, v, 35.0, 3.8, 0.9, 1.1, 0.0, 0.0);
@@ -545,7 +545,7 @@ impl<'d> Scene<'d> {
                 self.clip(m, v, "sh-launch", 0.0, 1.0, 0.0);
                 self.shot_on(m, a, 60.0, 5.2, 1.2, 1.2, 1.2, 0.0);
                 self.lens(44.0, 0.0);
-                self.impact("negative", 2.0);
+                self.impact("ink", 2.0);
                 self.sfx("cut-heavy", 1.0, 1.0);
                 self.sfx("chain-snap", 1.0, 1.0);
                 self.shake(0.3, 0.4);
@@ -591,7 +591,7 @@ impl<'d> Scene<'d> {
                 self.clip(m, a, "ic-awaken", 3.0, 1.0, 0.0);
                 self.clip(m, v, Self::stance(m, v), 6.0, 1.0, 0.0);
                 self.hold_both(a, v, 12.0);
-                self.impact("negative", 2.0);
+                self.impact("ink", 2.0);
                 self.silence(12.0);
             }
             12 => {

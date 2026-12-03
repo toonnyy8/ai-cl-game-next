@@ -1214,12 +1214,12 @@ impl<'d> Scene<'d> {
         }
     }
 
-    /// A Kikon's frame 0 after the staging: A's clip, the victim's Kikon pose, both held, the negative.
+    /// A Kikon's frame 0 after the staging: A's clip, the victim's Kikon pose, both held, the ink frame (HF4: the negative is the finisher's).
     fn ya_open(&mut self, m: &Match, a: Entity, v: Entity, clip: &'d str, time: f32, speed: f32, hold: f32) {
         self.clip(m, a, clip, 2.0, speed, time);
         self.clip(m, v, "sh-kikon-victim", 4.0, 1.0, 0.0);
         self.hold_both(a, v, hold);
-        self.impact("negative", 2.0);
+        self.impact("ink", 2.0);
     }
 
     /// The Konpaku's beat: the negative, the shatter on V, the ink splash at his feet, its sound and SHAKE.
@@ -1268,7 +1268,7 @@ impl<'d> Scene<'d> {
                 self.clip(m, a, "ya-tenchi", 2.0, 18.0 / 68.0, 0.0);
                 self.clip(m, v, "sh-kikon-victim", 4.0, 1.0, 0.0);
                 self.hold_both(a, v, 12.0);
-                self.impact("negative", 2.0);
+                self.impact("ink", 2.0);
                 self.cine_grade(Some("spot"));
             }
             12 => {
@@ -1288,6 +1288,7 @@ impl<'d> Scene<'d> {
             }
             72 => self.impact("manga", 12.0),
             86 => {
+                self.impact("negative", 2.0); // (HF4: the finishing strike's negative, after the opener's became ink)
                 let q = pos_of(m, v);
                 let (x, y, z) = (q[0], q[1] + 1.0, q[2]);
                 let n = Self::kikon_n(m, a);
@@ -1317,7 +1318,7 @@ impl<'d> Scene<'d> {
                 self.clip(m, v, Self::stance(m, v), 6.0, 1.0, 0.0);
                 self.set_weapon(a, "ryujin-jakka");
                 self.hold_both(a, v, 12.0);
-                self.impact("negative", 2.0);
+                self.impact("ink", 2.0);
                 self.sfx("awaken-rise", 1.0, 1.0);
             }
             12 => {
@@ -1334,7 +1335,7 @@ impl<'d> Scene<'d> {
             44 => self.cine_grade(Some("spot")),
             60 => {
                 self.set_weapon(a, "zanka");
-                self.impact("negative", 2.0);
+                self.impact("ink", 2.0);
                 self.card(Some(Card::White), Some(a));
                 self.silhouette_black(a);
                 self.ya_caption(Cap { kanji: "卍解", kanji2: Some("残火の太刀"), mark: None, reading: "BANKAI", sub: "ZANKA NO TACHI", ink: true });
@@ -1528,7 +1529,7 @@ impl<'d> Scene<'d> {
             80 | 141 | 190 => self.clip(m, v, "sh-kikon-victim", 10.0, 1.0, 0.0),
             213 => self.ya_nishi_fall(m, v, 2),
             216 => {
-                self.impact("negative", 2.0);
+                self.impact("ink", 2.0);
                 self.sfx("cut-heavy", 1.2, 1.0);
                 self.cine_slow(1.0);
                 self.clip(m, a, "ya-st-nishi", 0.0, 1.0, 0.0);
@@ -1849,7 +1850,7 @@ impl<'d> Scene<'d> {
                 self.clip(m, v, "sh-kikon-victim", 4.0, 1.0, 0.0);
                 self.ya_face(a, Face::Neutral, 2.6);
                 self.hold_both(a, v, 12.0);
-                self.impact("negative", 2.0);
+                self.impact("ink", 2.0);
             }
             12 => {
                 self.shot_on(m, a, 35.0, self.pt(3.0, 2.2), 1.35, 1.3, 0.0, 0.25);
@@ -1865,7 +1866,7 @@ impl<'d> Scene<'d> {
             }
             40 => {
                 self.cine_slow(1.0);
-                self.impact("negative", 2.0);
+                self.impact("ink", 2.0);
                 self.sfx("hs-tip", 1.8, 0.5);
                 self.ya_victim_attack(m, v, 4, true);
             }
