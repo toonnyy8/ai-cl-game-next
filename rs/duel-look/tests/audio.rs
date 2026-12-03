@@ -1,6 +1,7 @@
 //! Sound against the shell key (docs/bevy/M3B_NOTES.md §6), bit for bit: the bank's 51 sounds against `$ORACLE/sound/<key>.f32`; the
 //! `sound` scene's call stream replayed into the Mixer by the audio rule against its mixed PCM; the game's frames (`sound`, `menus`)
 //! making the `.au` call streams and PCM; and Review Focus 3, a suspended AudioContext piling nothing up.
+use duel_look::audio::bank::KEY_SLOTS;
 use duel_look::audio::key::{read_au, rule_frames, same_calls, Au};
 use duel_look::audio::{AuRng, Bank, Call, Mixer, Player, AU_NV, SOUNDS};
 use duel_look::scene::SoundReq;
@@ -56,6 +57,9 @@ fn bank_matches_key() {
     let (mut bank, mut r) = (Bank::default(), AuRng::default());
     let mut bad = Vec::new();
     while let Some((i, got)) = bank.step(&mut r) {
+        if i >= KEY_SLOTS {
+            continue; // (DUEL_HITFEEL's thuds: not in the key)
+        }
         let key = SOUNDS[i].0;
         let want = f32s(&format!("{}/sound/{key}.f32", oracle()));
         if let Some(j) = first_diff(&got, &want) {
@@ -75,7 +79,7 @@ fn mixer_matches_key() {
     let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     let key = au("sound");
     let (mut mx, _) = loaded(false);
-    let lens: Vec<(i32, i32)> = (0..SOUNDS.len()).map(|i| (i as i32, f32s(&format!("{}/sound/{}.f32", oracle(), SOUNDS[i].0)).len() as i32)).collect();
+    let lens: Vec<(i32, i32)> = (0..KEY_SLOTS).map(|i| (i as i32, f32s(&format!("{}/sound/{}.f32", oracle(), SOUNDS[i].0)).len() as i32)).collect();
     assert_eq!(key.loads, lens, "the load table is the bank's slots in order");
     let mut out = vec![0.0f32; 2 * 800];
     for (k, fr) in key.frames.iter().enumerate() {
@@ -200,7 +204,7 @@ fn suspended_run(pull: bool) -> Result<usize, String> {
     for f in 0..600 {
         if f % 4 == 0 {
             let p = [(f % 5) as f32 - 2.0, 1.0, 0.0];
-            let id = pl.play_sfx_at(&mut mx, sfx[(f / 4) % sfx.len()], p, [0.0, 6.0, 0.0], 1.0, 1.0);
+            let id = pl.play_sfx_at(&mut mx, sfx[(f / 4) % sfx.len()], p, [0.0, 6.0, 0.0], 1.0, 1.0, true);
             let v = mx.voices().find(|v| v.id == id).ok_or(format!("frame {f}: no voice for a play"))?;
             plays.push((id, clock, v.step, v.n));
         }

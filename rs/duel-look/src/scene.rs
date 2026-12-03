@@ -40,8 +40,9 @@ pub struct SceneInputs {
 /// (`LookSink::frame_begin`) clears them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum SoundReq {
-    /// A positional sound KEY at P, heard from EAR (SFX-AT's `*camera*` when it was asked for: `audio::play::ear`).
-    At { key: &'static str, p: [f32; 3], ear: crate::audio::play::Ear, gain: f32, pitch: f32 },
+    /// A positional sound KEY at P, heard from EAR (SFX-AT's `*camera*` when it was asked for: `audio::play::ear`); JITTER: PLAY-SFX's
+    /// pitch jitter (false only for a combo hit's laddered blade sound, DUEL_HITFEEL HF6).
+    At { key: &'static str, p: [f32; 3], ear: crate::audio::play::Ear, gain: f32, pitch: f32, jitter: bool },
     /// PLAY-SFX: KEY unplaced.
     Play { key: &'static str, gain: f32, pitch: f32 },
     /// The side's Breaker hum starts (`:breaker-hum`) / stops (0.1 s).

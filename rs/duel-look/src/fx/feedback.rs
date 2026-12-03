@@ -33,7 +33,7 @@ impl<'d> Scene<'d> {
     /// port: audio.lisp SFX-AT — KEY at (X Y Z), heard from the camera as it stands now (the last drawing's).
     pub(crate) fn sfx_at(&mut self, key: &'static str, x: f32, y: f32, z: f32, gain: f32, pitch: f32) {
         let ear = crate::audio::play::ear(self.draw.camera.pos, self.draw.camera.forward);
-        push_sound(&mut self.sounds, SoundReq::At { key, p: [x, y, z], ear, gain, pitch });
+        push_sound(&mut self.sounds, SoundReq::At { key, p: [x, y, z], ear, gain, pitch, jitter: true });
     }
     fn play(&mut self, key: &'static str, gain: f32) {
         push_sound(&mut self.sounds, SoundReq::Play { key, gain, pitch: 1.0 });
@@ -87,15 +87,7 @@ impl<'d> Scene<'d> {
                 smear(md, dx, dz);
             }
         }
-        let key = match kind {
-            "breaker" => "punch",
-            "fire" => "explode",
-            "bind" => "bones",
-            "ice" => "freeze",
-            "quick" => "cut",
-            _ => "cut-heavy",
-        };
-        self.sfx_at(key, x, y, z, if kind == "quick" { 0.8 } else { 1.0 }, 1.0);
+        self.hit_sound(m, def, x, y, z, kind, counter); // (DUEL_HITFEEL HF5 + HF6: audio/hit.rs)
         if let Some(md) = self.md(def) {
             md.flash = duel_sim::cl::max_f32(0.06, hs as f32 / 60.0);
         }

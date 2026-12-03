@@ -62,9 +62,14 @@ impl Player {
 
     /// port: PLAY-SFX — KEY once: the voice id, or -1 (an unknown key / no bank, and then no call and no draw).
     pub fn play_sfx(&mut self, mx: &mut Mixer, key: &str, gain: f32, pitch: f32, pan: f32) -> i32 {
+        self.sfx(mx, key, gain, pitch, pan, true)
+    }
+    /// PLAY-SFX with its pitch jitter (±5%, a draw from the stream) only when JITTER: a combo hit on the ladder plays its pitch exact
+    /// and draws nothing (DUEL_HITFEEL HF6 round 2: the ladder is the variation).
+    fn sfx(&mut self, mx: &mut Mixer, key: &str, gain: f32, pitch: f32, pan: f32, jitter: bool) -> i32 {
         match slot(key).filter(|_| self.ok) {
             Some(i) => {
-                let p = pitch * (1.0 + 0.05 * self.rng.rnd());
+                let p = if jitter { pitch * (1.0 + 0.05 * self.rng.rnd()) } else { pitch };
                 mx.play(i as i32, gain, pan, p, false, 0)
             }
             None => -1,
@@ -72,11 +77,13 @@ impl Player {
     }
 
     /// port: PLAY-SFX-AT — KEY at (X _ Z) heard from EAR: gain falls off as 1/(1+d/8), pan follows the listener's right vector.
-    pub fn play_sfx_at(&mut self, mx: &mut Mixer, key: &str, p: [f32; 3], e: Ear, gain: f32, pitch: f32) -> i32 {
+    /// JITTER: PLAY-SFX's pitch jitter (false: a laddered combo hit's exact pitch).
+    #[allow(clippy::too_many_arguments)]
+    pub fn play_sfx_at(&mut self, mx: &mut Mixer, key: &str, p: [f32; 3], e: Ear, gain: f32, pitch: f32, jitter: bool) -> i32 {
         let (dx, dz) = (p[0] - e[0], p[2] - e[1]);
         let d = hypot(dx, dz);
         let pan = if d < 0.01 { 0.0 } else { 0.8 * ((dx * f_cos(e[2]) - dz * f_sin(e[2])) / d) };
-        self.play_sfx(mx, key, gain / (1.0 + d / 8.0), pitch, pan)
+        self.sfx(mx, key, gain / (1.0 + d / 8.0), pitch, pan, jitter)
     }
 
     /// port: START-LOOP — KEY looped on the sfx bus: its id for STOP-LOOP.
@@ -128,8 +135,8 @@ impl Player {
     pub fn drain(&mut self, mx: &mut Mixer, sounds: &[SoundReq]) {
         for r in sounds {
             match *r {
-                SoundReq::At { key, p, ear, gain, pitch } => {
-                    self.play_sfx_at(mx, key, p, ear, gain, pitch);
+                SoundReq::At { key, p, ear, gain, pitch, jitter } => {
+                    self.play_sfx_at(mx, key, p, ear, gain, pitch, jitter);
                 }
                 SoundReq::Play { key, gain, pitch } => {
                     self.play_sfx(mx, key, gain, pitch, 0.0);
