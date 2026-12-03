@@ -772,6 +772,105 @@ Markdown only; no code, no gate run but the two checks below (the lead's ruling:
   excluded): 0 hits in AGENTS.md, README.md, docs/README.md and the eight SKILL.md; reference.md hits, each under its header: sim-balance-gates 27,
   procedural-ink-style 13, game-dev-workflow 7, duel-character-rework 3, duel-move-modules 1.
 
+## 9. The switch (Task 9)
+
+**Entry condition** (M6-R11): the user's phone check on playtest v9 (dist/rs-m6, 6e6d613f's release build; the same Artifact URL;
+read-back hashes gzip.wasm 4571c945, index.js 1f6e49fd, sw.js d8095865). The user, 2026-12-03: 「手機端沒問題」.
+
+**The other entry items, all met before the commit:**
+- Task 4's full sweep: 111 PASS, 0 FAIL, 0 STALL (§4.5).
+- The backups rechecked in `ai-cl-game-next-oracle/`: frozen-dist 11 of 11 files OK, `oracle-2026-12-02.tar` sha256 OK.
+- `tools/port/lispless-check.sh rs-m6` exit 0 on 6e6d613f: 771 tracked files deleted in a scratch copy; tests 555 / 0 / 3, clippy 0,
+  build-web, page-smoke and page-log-check 18 / 18.
+- The regeneration proof, finished on `lisp-archive` (Task 1 left one trace and the tag files to a quiet machine): `gen.py sim
+  trial-sp-kits-hisagi` gives a 3.2 GB trace with A lines; with gen.py's `strip_a` (drop the `A ` lines and the `# A fields:` line,
+  M4a-R5's key form, as for the other 14 A-line traces) it is byte-identical to the key's 1.04 GB file (sha1 8a07dd33c8cc). The 15 cvc
+  traces and `cvc-tag.txt` / `-h` / `-y` regenerate equal. So **all 115 traces and the 3 tag files regenerate from the frozen Lisp**.
+
+**The commit** (736f8820, merged as 95d24612):
+- Removed (772 paths; all on `lisp-archive`): `build.sh`, `compile_flags.txt`, `vendor/`, `duel/`, `engine/`, the `lisp-wasm-game`
+  skill and its `.claude/skills/` link; under `tools/`: build.lisp, pkgcheck.{sh,lisp}, unit-forms.lisp, sp-cost-table.lisp,
+  simgate{,.py}, simlib.py, aieval.py, matchup-eval.py, combo-trial.py, setup-cloud-env.sh, glyph-bake.py, sdf-bake.py, strategy-*,
+  teach-*, mc-*, vendor-*.sh; under `tools/port/`: oracle/, extract/, capture/, cl-vectors.lisp, sim-bench.lisp, musl-hash.c,
+  m0a-perf.py, lispless-check.sh (its "present before" check cannot pass after the delete; Task 8's ruling); every `tests/` file outside
+  `tests/scripts/`.
+- `.gitignore` rewritten for the Rust tree (build/, dist/, rs/target/, `*.profraw`, tests/shots/, `tests/scripts/pt-*`, .refs/,
+  `.claude/*` but its skills).
+- `script-sweep.py` loses the doc scan (`_DOC`, `script_flags`, `table_row`, `DOC_SOURCES` and the rest): gen.py imported it until the
+  switch, so it left in the same commit (the lead's ruling). `--selftest-flags` now checks the flag table against the scripts and the
+  key's INDEX.json: 115 rows, 115 scripts, 115 key entries, 0 differences.
+- The gate tools' default dist is `dist/rs-release`, what deploy-pages.sh publishes (page-smoke, page-log-check, stills.py; Task 8's
+  ruling); AGENTS.md says so, and its sweep and run.mjs rows name the stall guard.
+- The leftover grep for the removed paths: 50 hits, every one in docs/ (Lisp-era records, or a comment naming the frozen source).
+  None needed a change.
+
+**Gates on the switched tree** (`dist/rs-release` built from it; the load 70-100 when the run ended):
+
+| gate | result |
+|---|---|
+| `cargo test --workspace --release` | 555 passed, 0 failed, 3 ignored |
+| the same with `ORACLE=none` | 555 / 0 / 3, exit 0 (the key's readers return early; the `skipped: ORACLE=none` line is on stderr, which cargo shows with `--nocapture`) |
+| clippy native / wasm32 / features | 0 / 0 / 0 |
+| replay-gate plain / `--snap` / `--wasm` | 83 / 83 / 83 |
+| `--live` / `--live --snap` / `--wasm --live` | 99 / 99 / 99 |
+| cvc | 88 / 193 / 224 lines equal to the key |
+| draw, 139 scenes | 135 `--exact`; battle-2001, battle-2025, cine-ic-kessa-getsuga, t5-hitboxes within the tolerance (the same four and errors as M5's); 0 allocations. The commit message's "135 rows, 0 errors" counted only the exact rows |
+| page-smoke | 18 / 18 |
+| page-log-check | rows 1-18 PASS |
+| script-sweep | 111 PASS, 0 FAIL, **0 STALL**, 4 SKIP of 115 |
+| `stills.py --twice` | 137 stills in 16 scenarios, byte-identical twice |
+
+## 10. The close (Task 10)
+
+**M6 is done** (2026-12-03). `main` holds the Rust game alone; the Lisp, its engine, its tools and the key's generator live on the
+branch `lisp-archive` (and the frozen page and the key in two backups, §1).
+
+**The numbers at the close** (the switched tree, §9): 555 tests (541 at M5's close), clippy 0 / 0 / 0, replay 83 brainless and 99 live rows in six modes, cvc 88 / 193 / 224, draw 139 scenes (135 exact, 4
+within the tolerance) with 0 allocations, page-smoke 18 / 18, page-log-check rows 1-18, the script sweep 111 PASS / 0 FAIL / 0 STALL,
+137 stills byte-identical twice. Native sim 5.8-9.2x the Lisp with both CPUs on (§6.1; the 3x gate holds on all nine rows).
+
+**M5's carries and M6's plan, checked off:**
+
+| item | where | state |
+|---|---|---|
+| the Lisp and the key preserved, regenerable | §1, §9 | done: `lisp-archive`, two backups, all 115 traces and 3 tag files regenerated |
+| `rs/` stands alone | §2 | done: `lispless-check` exit 0 before the switch |
+| a loud key, `ORACLE=none`, Rust-vs-Rust baselines, the flag table | §3 | done (BEVY_PORT §7.2, `docs/bevy/ref/README.md`) |
+| the Yamamoto phone scripts' early end | §4, DIVERGENCES §2 | guarded (run.mjs exit 3, the sweep's STALL); not seen in two full sweeps; cause not found |
+| the art and VFX viewers (M5-R6) | §5 | the art viewer `?view` (196 clips, the strips, the live loop, the turntable, the cameras, scenes 0 / 1 / 3 / 4); the VFX viewer (`dist/duelvfx`) and the art viewer's sounds, faces, grip strips, proportions log and weapons stay on `lisp-archive` (M6-R10) |
+| wasm32's 2-4 %, Task 10's pacing cost | §6 | gate.rs's fingerprint and slots (II +1.6-2.4 points); KK / HK's 2-3 % and wasm32's 2-4 % left (a quiet rerun, BACKLOG) |
+| the masher's tables into `Knobs`, the fifth pad, the final review's minors | §7 | done; the rest one line each in `docs/bevy/BACKLOG.md` |
+| the docs and skills at `rs/` | §8 | done |
+| the user's DIVERGENCES §1 rulings | §11 | q1, q2, q4 fixed behind `Match.rulings`; the other nine kept |
+| the phone check | §9 | the user, 2026-12-03: 「手機端沒問題」 |
+| the switch | §9 | done |
+
+**Corrected forecast.** M5_NOTES §11.6 q4 and DEVLOG §883 said the victim's facing after a Kikon would be the one visible change of the
+ruling. It is not: nothing visible changes (§11.3; DEVLOG §884 corrects it).
+
+**The release dist** (`tools/port/build-web.sh duel-app dist/rs-release release` on the merged `bevy-m6`, 95d24612). Every file is
+byte-identical to playtest v9's (dist/rs-m6, 6e6d613f), so the page the user checked on the phone is the one that ships; the
+Artifact was not republished. sha256:
+
+```
+01977fb64663b2a5b3fef847aa997d4669af9370d8113f7f10f6c1adfec53951  apple-touch-icon.png
+350d602b8bcb3424b2ff512531323e87ddf64f6322cc8164631a5f087aec3c03  icon-192.png
+a8e1c62508da2f00a381b26543de679f2f93b6dd699b481a57b5958972630e20  icon-512.png
+f27a8839077d0126a924b67c77dc3b19c366f7910bc32e074a239872707e6c50  icon-maskable-512.png
+4571c945c047cbf1fc1008c3411b7dfc7fe45d734d8311b298e0f4f4c382b252  index.gzip.wasm
+1f77cb911633e66d7d8b1bc37fdfb0573cd88473d18f2d716f0c51070af33b4f  index.html
+1f6e49fde76f3cd20e35249eaa45d0c715b37858848fa67ec30ee5d835125b3d  index.js
+7f41486700fc7a149cc3fc08730328cae7246fc67b1f36c8852da5010aa66685  index.wasm
+fd1ac6e20cd7ce95f71fde3643e7c030a4a986e2e9396da97b3298d50b395b97  manifest.webmanifest
+504139a7f6f06adda3c9d98b66ae8194ab65bf3e06852739a7deb876ea3c4ade  manual.html
+45bd19341866be4d8a5b0bf9ab29e7130b72d0d5fe5b67c99117e5cf66baa7ce  pwa.js
+d8095865f8efa7eb5adc3a9116c9dee52d244c05dd065a29023ea960330d8167  sw.js
+```
+
+**After M6.** Changes the user asks for are gated by Rust baselines (BEVY_PORT §7.2). Deploying (`tools/deploy-pages.sh`, from
+`dist/rs-release`) waits for the user's word. The old Lisp page's lanes (`retired-kits`, `frozen-modes`, the `yama-*` branches)
+stay as they are.
+
 ## 11. The user's DIVERGENCES §1 rulings (Task 11, M6-R15)
 
 The user, 2026-12-02, on M5_NOTES §11.6's questions: 「照建議」 (every recommended option; DEVLOG §883). Three rows are fixed behind

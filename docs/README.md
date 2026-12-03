@@ -87,7 +87,7 @@ Babylon.js + TypeScript 移植版 2026-10-06 起不再開發；它的程式碼�
 
 ## Bevy 移植版（`bevy/`）
 
-Rust + Bevy 移植（2026-11-26 起；M5 一致性掃尾的自動閘門 2026-12-02 全過；M6 切換進行中：Lisp 版移到分支 `lisp-archive`，`rs/` 成為遊戲本體）：Lisp 版在 `lisp-freeze`（395fd0b6）凍結作為標準答案（`build/oracle`，不進 git；取得方式見 M6_NOTES §1）。
+Rust + Bevy 移植（2026-11-26 起；M5 一致性掃尾的自動閘門 2026-12-02 全過；M6 切換 2026-12-03 完成：Lisp 版已移到分支 `lisp-archive`，`rs/` 是遊戲本體；之後的改動用 Rust 對 Rust 基準把關，見 BEVY_PORT §7.2）：Lisp 版在 `lisp-freeze`（395fd0b6）凍結作為標準答案（`build/oracle`，不進 git；取得方式見 M6_NOTES §1）。
 
 | 文件 | 內容 |
 |---|---|
@@ -102,7 +102,7 @@ Rust + Bevy 移植（2026-11-26 起；M5 一致性掃尾的自動閘門 2026-12-
 | [M4A_NOTES.md](bevy/M4A_NOTES.md) | M4a 筆記（英文）：檜佐木移植（答案鍵與基準堆積、掛鉤表、始解與卍解、CPU 與 HARD 搜尋、外觀掛鉤表與身體、HISAGI-DRAW、九段過場、靜態指令、選角與頁面、靜態圖表、§12 收尾：數據、覆蓋率、待辦核對、全部閘門、發佈檔案清單）、交給 M4b／M5 的待辦 |
 | [M4B_NOTES.md](bevy/M4B_NOTES.md) | M4b 筆記（英文）：山本移植（答案鍵與 39 條新軌跡、YSS／始解／熱量／爆炎、卍解與過場步事件、CPU、外觀與身體、YAMA-DRAW 與火焰、八段過場、選角與頁面、靜態圖表、`unported!` 鷹架拆除、§11 收尾：數據、覆蓋率、待辦核對、全部閘門、發佈檔案清單）、交給 M5 的待辦 |
 | [M5_NOTES.md](bevy/M5_NOTES.md) | M5 筆記（英文）：一致性掃尾（PRACTICE 與木樁、亂按機、除錯指令登錄表改為資料、凍結版頁面腳本日誌當答案鍵、渲染縮放階梯、先量測的效能、`unported!` 鷹架全拆、Lisp 錯誤改為停機、111 支腳本掃描、§11 收尾：數據、覆蓋率、待辦核對、全部閘門、發佈檔案清單、給使用者的問題）、交給 M6 的待辦 |
-| [M6_NOTES.md](bevy/M6_NOTES.md) | M6 筆記（英文）：切換。標準答案的備份與重新產生（§1）、`rs/` 自給自足（網頁檔、字型授權、測試 fixture、`lispless-check.sh`）、切換後的閘門（缺答案鍵時大聲失敗、`ORACLE=none`、Rust 對 Rust 基準 `cvc --write`／`repin-data`／`stills.py --base`、腳本旗標表）、`?view` 美術檢視器、效能、使用者的 DIVERGENCES 裁決 |
+| [M6_NOTES.md](bevy/M6_NOTES.md) | M6 筆記（英文）：切換。標準答案的備份與重新產生（§1）、`rs/` 自給自足（網頁檔、字型授權、測試 fixture、`lispless-check.sh`）、切換後的閘門（缺答案鍵時大聲失敗、`ORACLE=none`、Rust 對 Rust 基準 `cvc --write`／`repin-data`／`stills.py --base`、腳本旗標表）、`?view` 美術檢視器、效能、使用者的 DIVERGENCES 裁決、切換本身（§9）與收尾（§10） |
 | [BACKLOG.md](bevy/BACKLOG.md) | 移植留下的整理小項待辦清單（M6-R14），每項附出處（英文） |
 | [PARITY_RETIRED.md](bevy/PARITY_RETIRED.md) | 使用者要求的改動讓哪些一致性比對列退休：列、日期、改動、DEVLOG §（M6-R3，英文） |
 | [ref/](bevy/ref/README.md) | 移植後改動用的 Rust 對 Rust 基準：先建 base、改、再用 `duel-tools cvc --check`、`stills.py --base`、`repin-data` 檢查的流程，與存放的參考檔（英文） |
