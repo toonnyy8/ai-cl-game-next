@@ -121,6 +121,7 @@ impl<'d> Scene<'d> {
             stage_mark(&mut self.em(), true, x, z, 0.9);
             stage_debris(&mut self.em(), x, z, 3, 1.0);
         }
+        super::splat::on_hit(&mut self.em(), x, y, z, dx, dz, look, dmg);
         if counter {
             impact_frame(&mut self.draw, "manga", 2.0);
             self.announce("COUNTER", None, [0.82, 0.06, 0.11, 1.0], 0.6, true, None);

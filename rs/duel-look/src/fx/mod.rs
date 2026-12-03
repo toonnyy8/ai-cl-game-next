@@ -7,6 +7,7 @@ pub mod feedback;
 pub mod hazard;
 pub mod screen;
 pub mod shapes;
+pub mod splat;
 pub mod stamps;
 pub mod vfx;
 
@@ -89,6 +90,8 @@ pub struct Knobs {
     pub glass: [i64; 5],
     /// draw.lisp `*oni-k-attack*`.
     pub oni_k_attack: f32,
+    /// HF8 / HF10's splats and stains (DUEL_HITFEEL §4).
+    pub splat: splat::SplatKnobs,
 }
 
 impl Knobs {
@@ -103,6 +106,7 @@ impl Knobs {
             fire_density: f("*FIRE-DENSITY*"),
             glass: ["reiatsu", "nozarashi", "nomihose", "oni", "oni-ink"].map(glass_of),
             oni_k_attack: f("*ONI-K-ATTACK*"),
+            splat: splat::SplatKnobs::new(d),
         }
     }
 }

@@ -56,6 +56,7 @@ pub fn stage_draw(c: &mut Ctx, ids: &StageMeshes, st: &mut StageState, rdt: f32)
     }
     crack::draw_cracks(c);
     crack::draw_marks(c);
+    crate::fx::splat::draw_stains(c);
     crack::chips(c, &ids.rocks, rdt);
 }
 

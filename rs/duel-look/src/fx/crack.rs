@@ -26,6 +26,8 @@ pub struct StageFx {
     nmarks: usize,
     chips: [f32; CHIP_N * CHIP_STRIDE],
     chip_i: usize,
+    /// HF10's ink stains (`splat.rs`), cleared with the marks.
+    pub stains: super::splat::Stains,
 }
 
 impl Default for StageFx {
@@ -34,7 +36,7 @@ impl Default for StageFx {
         for i in 0..CHIP_N {
             chips[i * CHIP_STRIDE + 8] = -1.0;
         }
-        StageFx { cracks: [0.0; CRACK_MAX * CRACK_STRIDE], ncracks: 0, marks: [0.0; MARK_N * MARK_STRIDE], nmarks: 0, chips, chip_i: 0 }
+        StageFx { cracks: [0.0; CRACK_MAX * CRACK_STRIDE], ncracks: 0, marks: [0.0; MARK_N * MARK_STRIDE], nmarks: 0, chips, chip_i: 0, stains: Default::default() }
     }
 }
 
@@ -47,6 +49,7 @@ impl StageFx {
     /// port: stage.lisp STAGE-CLEAR-MARKS (the :reset event).
     pub fn clear_marks(&mut self) {
         self.nmarks = 0;
+        self.stains.clear();
         for i in 0..CHIP_N {
             self.chips[i * CHIP_STRIDE + 8] = -1.0;
         }
