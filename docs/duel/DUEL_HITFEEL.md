@@ -77,7 +77,8 @@ resets when the combo ends (the combo count the HUD shows).
   (about 600 Hz) for 0.2 s, then recovers over 0.15 s.
 - Before each Kikon cinematic's finishing strike, the music ducks to 0.3 for the 0.25 s before it (a beat of silence before the
   impact), unless the cinematic already silences the music there.
-- Knobs: `*HF-DUCK-GAIN*`, `*HF-DUCK-LP-HZ*`, `*HF-DUCK-HOLD*`, `*HF-DUCK-REL*`, `*HF-PREDUCK-GAIN*`, `*HF-PREDUCK-SECS*`.
+- Knobs: `*HF-DUCK-GAIN*`, `*HF-DUCK-LP-HZ*`, `*HF-DUCK-HOLD*`, `*HF-DUCK-REL*`, `*HF-PREDUCK-GAIN*`, `*HF-PREDUCK-SECS*`, and
+  `*HF-DUCK-DMG*` 60 (added in the fix pass).
 
 ## 4. C: ink effects
 
@@ -152,10 +153,11 @@ Rulings the lanes and the lead made, to be confirmed or vetoed on the playtest:
   - Fire gets `thud-l`; ice and counters get `thud-h`.
   - From the 2nd hit of a combo on, the blade layer plays without the ±5 % pitch jitter, so the rise is heard (the lead's ruling).
   - Both thuds carry a short knock (thud-l 280 → 200 Hz over 20 ms; thud-h 240 → 180 Hz over 25 ms) so they read on a phone speaker.
-    The share of energy in 150-400 Hz went from 0.06 / 0.02 to 0.18 / 0.15.
+    The share of energy in 150-400 Hz went from 0.06 / 0.02 to 0.18 / 0.1499.
   - The thuds' energy inside the hitstop is 99.9 %.
 - **HF7.**
-  - The pre-duck keys off each cinematic's Konpaku-shatter frame (`audio/duck.rs` `finish_frame`). That is within 8 frames of
+  - The pre-duck keys off each cinematic's Konpaku-shatter frame (`cine/finish.rs`, moved there from `audio/duck.rs` in the fix
+    pass; HF4's negatives keep their own frames, 2 / 2 / 8 frames earlier in three Hisagi cinematics). That is within 8 frames of
     HF4's finisher frame (Hisagi's Kosa, Kari and Kagi-gari differ by 2, 2 and 8).
   - None of the 30 cinematics already silences the music over the window, so all of them pre-duck.
   - The pre-duck has no low-pass.
