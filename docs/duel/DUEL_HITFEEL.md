@@ -1,0 +1,122 @@
+# DUEL_HITFEEL: hit feel and ink effects (2026-12-03)
+
+Status: batch 1 (A + C) in progress.
+
+## 1. The request and the decisions
+
+The user (2026-12-03): 「請閱讀以下幾篇貼文與影片、圖像，並重新思考要如何改進遊戲的動畫設計、打擊感、風格特效」, with three X posts
+and the sakurai skill. Research and today's state: `docs/research/hit-feel/notes.md`.
+
+The proposal offered four directions: A hit feel, B damage poses, C ink effects, D a per-character animation review. The user's
+answers (AskUserQuestion, 2026-12-03):
+
+| Question | Answer | Consequence |
+|---|---|---|
+| Which batch first? | 「A + C together」 | Batch 1 = HF1-HF10 below. B and D wait. |
+| Switch or retire the frozen-look checks? | 「現在的對照應該要改用 rust 版本了」 | No switch. The new looks replace the old ones in the page. The looks gate is Rust vs Rust (`stills.py --base`, docs/bevy/ref/README.md). The key's look rows that the batch moves are retired in docs/bevy/PARITY_RETIRED.md. |
+| May hitstop length change? | 「Keep it (Recommended)」 | `*HITSTOP-LIGHT*` 4, `-HEAVY*` 8, `-BREAKER*` 10, `-BLOCK*` 3, `*BURST-HITSTOP*` 8 stay. Nothing in `duel-sim` changes. |
+
+## 2. Rules for the whole batch
+
+- **Presentation only.** No file under `rs/duel-sim/` changes, and no knob the sim reads. The look reads `Match` and never writes
+  it. So the batch runs no match test (AGENTS.md: 「沒改戰鬥系統所以不用跑對戰測試」). A `cvc --check` of the key stays green as a
+  tripwire.
+- **Hurt volumes never move.** Every offset is applied to the drawn model only (sakurai specs 047).
+- **Cosmetic randomness** comes from `duel-look` `rng.rs` (the cosmetic stream) only.
+- **0 heap allocations per frame.** Fixed pools, the counting-allocator tests (`cargo test -p duel-app --test alloc`, draw's
+  `allocs 0`), and the phone's startup heap (`run.mjs --max-heap`).
+- **Colour.** Ink, paper white and the existing counter red (0.82, 0.06, 0.11), plus each kit's existing spot hue. No new hue
+  (STYLE_STORM_DESIGN: ≤ 3 hues per effect, 1 spot hue in practice).
+- **Starting values.** The numbers below are first values, to be tuned on the user's playtest. Each is a new `tuning.json` key
+  typed into `duel-look`'s knobs, not the sim's `Knobs`.
+
+## 3. A: hit feel
+
+**HF1. Hitstop vibration.** A hit starts a vibration on both fighters' drawn models for the length of the hitstop (`hs` frames from
+the `Hit` event).
+- The victim shakes along the hit direction (`hit_dir`): horizontally on the ground, plus a vertical third when airborne.
+- The attacker shakes at 0.25 × the victim's amplitude.
+- The sign flips every drawn frame, and the amplitude decays linearly to 0 by the end of the hitstop.
+- Victim amplitude: cut / quick 0.035 m, heavy 0.06 m, breaker / counter 0.08 m.
+- A blocked hit shakes the guard 0.025 m.
+- Knobs: `*HF-VIB-CUT*`, `*HF-VIB-HEAVY*`, `*HF-VIB-BIG*`, `*HF-VIB-BLOCK*`, `*HF-VIB-ATT*`.
+
+**HF2. A shake with a direction.** A hit's camera shake becomes a kick along the screen-horizontal component of the hit direction,
+then a damped oscillation.
+- Frequency 14 Hz; envelope (1 − t/dur)², strong first.
+- Tiers:
+  - under 60 damage: vertical only, 0.02 m, 0.08 s;
+  - 60 or more: along the hit, 0.09 m, 0.18 s;
+  - 150 or more, or a breaker: along the hit 0.20 m, plus 0.3 × vertical, 0.3 s.
+- Amplitude × camera distance / 6 m, clamped to 0.7-1.6.
+- Other callers of `shake` (cinematics, bursts, Bankai) keep today's behaviour.
+- Knobs: `*HF-SHAKE-HZ*`, `*HF-SHAKE-REF-DIST*`, and the three tiers' amplitude and length.
+
+**HF3. A flash that alternates light and dark.** The victim's hit flash (`Model.flash`, today white for max(0.06 s, hs/60)) keeps
+its length but alternates: 2 drawn frames paper white, 2 frames an ink silhouette, and so on. It reads on bright and dark stages
+alike (sakurai effects 221).
+
+**HF4. The negative frame saved for the biggest moments.** The `negative` impact preset fires only:
+- (a) on each Kikon cinematic's finishing strike;
+- (b) on the hit that ends the round (KO), for 2 frames.
+
+Every other caller that uses `negative` today switches to the `ink` preset with the same length. Today's callers include the clash,
+the burst, the awakening and Kenpachi's Bankai bursts (`fx/feedback.rs`, `cine/`): list them all in the implementation report.
+
+**HF5. Layered hit sounds.** Each hit plays a body layer under today's blade sound (`cut`, `cut-heavy`, `punch`, …).
+- `thud-l` (light): a sine dropping 120 → 60 Hz over 70 ms. `thud-h` (heavy, breaker, counter): 100 → 45 Hz over 110 ms, plus a
+  short noise burst.
+- Peak at the start; the main energy ends inside the hitstop (heavy 8 f = 133 ms).
+- Synthesized in `audio/bank.rs`, appended after the existing slots.
+
+**HF6. A pitch ladder on combos.** The blade layer's pitch is × 2^(n/12) for the n-th consecutive hit of one combo, n capped at 7. It
+resets when the combo ends (the combo count the HUD shows).
+
+**HF7. The music gives way.**
+- When a hit of 60 damage or more lands on a human-controlled fighter, the music ducks to 0.5 gain through a one-pole low-pass
+  (about 600 Hz) for 0.2 s, then recovers over 0.15 s.
+- Before each Kikon cinematic's finishing strike, the music ducks to 0.3 for the 0.25 s before it (a beat of silence before the
+  impact), unless the cinematic already silences the music there.
+- Knobs: `*HF-DUCK-GAIN*`, `*HF-DUCK-LP-HZ*`, `*HF-DUCK-HOLD*`, `*HF-DUCK-REL*`, `*HF-PREDUCK-GAIN*`, `*HF-PREDUCK-SECS*`.
+
+## 4. C: ink effects
+
+**HF8. Ink spatter along the cut.** Every hit that is not blocked flings brush splats along the hit direction, besides today's stamp.
+- 3 splats for a light hit, 6 for a heavy one, 9 for a breaker or counter.
+- 50° cone, 3-7 m/s, life 0.25-0.4 s.
+- Ink black with a thin paper-white rim. On a counter, a third of the splats are counter red.
+- A splat that lands leaves a small floor stain (HF10's pool).
+- Knobs: `*HF-SPLAT-N*` (three counts), `*HF-SPLAT-CONE*`, `*HF-SPLAT-SPEED*`, `*HF-SPLAT-LIFE*`.
+
+**HF9. A solid brush on heavy swings.** On a heavy, breaker or counter hit, the attacker's weapon trail draws its last 6 samples as
+an opaque ink ribbon:
+- 1.6 × the trail's width, a dry-brush broken edge, a white inner line;
+- held still through the hitstop, then fading over 0.12 s.
+
+It is drawn as filled shapes, not additive glow (sakurai effects 016, 177).
+
+**HF10. Ink stains that stay.**
+- Every hit of 60 damage or more leaves a floor ink stain, radius 0.35-0.9 m scaled by damage (today only 150 or more, through
+  `stage_mark`).
+- HF8's landed splats leave 0.1-0.2 m stains.
+- One pool of 32 stains a round; the oldest fades when it is full. Cleared at the round's start.
+
+## 5. Gates for batch 1
+
+- Fast checks: `cargo test --workspace --release` (ORACLE set), the three clippy runs, `build-web.sh`, `page-smoke.sh`.
+- 0 allocations: `cargo test -p duel-app --test alloc`; `duel-tools draw --check` still reports `allocs 0` on every scene, even
+  those whose arrays are retired.
+- The look: `stills.py --base dist/rs-base --rust dist/rs-new` on the parent commit's page. The diffs must sit only where hits,
+  stains, shakes and flashes are. Sheets go to the user.
+- A scripted scene per item (`tools/run.mjs --script`), driving both sides: a light, a heavy, a counter, a blocked hit, a combo of 4
+  or more, a KO, and a Kikon finisher. Its log shows the sim hash lines byte-identical to the parent commit's.
+- The tripwire: `duel-tools cvc --check docs/bevy/cvc-tag.txt` 88 lines equal (nothing in duel-sim changed).
+- The parity rows the batch moves (draw scenes' arrays and sound, stills against `frozen-dist`) are retired with one line each in
+  `docs/bevy/PARITY_RETIRED.md`, citing DEVLOG §886.
+
+## 6. Later batches
+
+- B: damage poses by height × side × strength, an extreme first frame, about 4 f of blend (sakurai motion 140).
+- D: a per-character animation review (the anticipation's first frame, the hit pose a little past contact, follow-through), with
+  strips for the user.
+- Per-character accent colours (墨染无双's few heavy colours), from stills the user rules on.
