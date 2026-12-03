@@ -26,6 +26,8 @@ struct Voice {
     gr: f32,
     amp: f32,
     rel: f32,
+    /// HF7: a music voice's one-pole low-pass state (NaN: start from the next sample).
+    lp: f32,
 }
 
 /// A playing voice, read-only (`Mixer::voices`): its id, play position and step (samples), its sound's length, looped, fading out.
@@ -60,6 +62,9 @@ pub struct Mixer {
     serial: u32,
     /// `au_frames`: frames mixed so far (the page's `perf:` line).
     pub frames: u32,
+    /// HF7: the music's duck (`duck.rs`; idle by default, and then the mix is the port's bit for bit). Not a recorded call: the key's
+    /// streams never had it.
+    pub duck: super::duck::Duck,
     /// The calls made, when recording (the key comparison's; None on the page: nothing is kept).
     pub calls: Option<Vec<Call>>,
 }
@@ -74,6 +79,7 @@ impl Default for Mixer {
             peak: 0.0,
             serial: 0,
             frames: 0,
+            duck: Default::default(),
             calls: None,
         }
     }
@@ -98,6 +104,7 @@ impl Mixer {
     pub fn mix(&mut self, out: &mut [f32], frames: usize) {
         let out = &mut out[..2 * frames];
         out.fill(0.0);
+        let duck = self.duck;
         for v in self.v.iter_mut() {
             let Some(s) = v.slot else { continue };
             let d = &self.snd[s];
@@ -105,7 +112,8 @@ impl Mixer {
             let mut live = true;
             let gl = v.gl * self.vol[1 + v.bus];
             let gr = v.gr * self.vol[1 + v.bus];
-            for o in out.as_chunks_mut::<2>().0 {
+            let ducked = v.bus == 1 && duck.active();
+            for (i, o) in out.as_chunks_mut::<2>().0.iter_mut().enumerate() {
                 if pos >= n as f64 {
                     if !v.looped {
                         live = false;
@@ -129,6 +137,14 @@ impl Mixer {
                     }
                     x *= v.amp;
                 }
+                if ducked {
+                    let (g, wet) = duck.at(duck.t.saturating_add(i as u32));
+                    if v.lp.is_nan() {
+                        v.lp = x;
+                    }
+                    v.lp += duck.a * (x - v.lp);
+                    x = (x + wet * (v.lp - x)) * g;
+                }
                 o[0] += x * gl;
                 o[1] += x * gr;
                 pos += step;
@@ -137,6 +153,9 @@ impl Mixer {
             if !live {
                 v.slot = None;
             }
+        }
+        if duck.active() {
+            self.duck.t = duck.t.saturating_add(frames as u32);
         }
         // master gain + peak limiter: instant attack to 0.9, ~100 ms release
         for o in out.as_chunks_mut::<2>().0 {
@@ -206,6 +225,7 @@ impl Mixer {
             gr: gain * if pan < 0.0 { 1.0 + pan } else { 1.0 },
             amp: 1.0,
             rel: 0.0,
+            lp: f32::NAN,
         };
         v.id
     }
@@ -232,6 +252,16 @@ impl Mixer {
         if self.alive(id) {
             let v = &mut self.v[(id & 31) as usize];
             (v.g, v.gl, v.gr) = (g, g, g);
+        }
+    }
+
+    /// HF7: duck the music (`duck.rs`), unless the running duck holds it lower now; the music voices' filters start afresh.
+    pub fn duck(&mut self, d: super::duck::Duck) {
+        if d.gain <= self.duck.gain_now() {
+            self.duck = d;
+            for v in self.v.iter_mut() {
+                v.lp = f32::NAN;
+            }
         }
     }
 

@@ -172,6 +172,7 @@ impl Player {
                     self.music_key = None;
                 }
                 SoundReq::Volume(v) => self.set_master_volume(mx, v),
+                SoundReq::Duck { gain, lp_hz, hold, rel } => mx.duck(super::duck::Duck::new(gain, lp_hz, hold, rel)),
             }
         }
     }

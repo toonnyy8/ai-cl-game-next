@@ -165,6 +165,7 @@ impl<'d> Scene<'d> {
             }
             Event::Hit { att, def, x, y, z, hs, counter, dmg, kind } => {
                 self.show_hit(m, att, def, x, y, z, hs, counter, dmg, kind);
+                self.duck_hit(m, def, dmg);
                 if let Some(h) = self.fl.looks.of(m, att).hit_fx {
                     h(self, m, att, def, x, y, z, hs, counter, dmg, kind);
                 }
