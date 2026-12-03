@@ -11134,3 +11134,11 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
   - stills 137 張連跑兩次逐位元相同。
 - **文件**：M6_NOTES §9（切換）、§10（收尾：數字、carry 清單、release dist 的 sha256）；BEVY_PORT §7 的 M6 列結案，新增 §7.2「移植之後」；DIVERGENCES 的提早結束那列改成「已防護」；README 的角色表補上山本（四名角色）。
 - 部署 gh-pages 還是等你說。
+
+## 885. 線上版換成 Rust 版（2026-12-03）
+
+使用者：「部署」
+
+- `tools/deploy-pages.sh` 把 `dist/rs-release` 推到 gh-pages（dd414c89，來自 main d9ba9dc3）。這份 dist 和你手機測過的 playtest v9 逐位元相同；部署前先對過 M6_NOTES §10 的 sha256 清單。
+- <https://toonnyy8.github.io/ai-cl-game-next/> 從現在起是 Rust + Bevy 版。上一次 Lisp 版的部署是 gh-pages 2489ca7e（main 28bc2780），要回頭看 Lisp 版就從那裡或 `lisp-archive` 找。
+- 已經「加到主畫面」的手機：sw.js 的 VERSION 換了，下次連線時會自己換成新版。

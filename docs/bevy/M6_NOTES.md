@@ -868,7 +868,9 @@ d8095865f8efa7eb5adc3a9116c9dee52d244c05dd065a29023ea960330d8167  sw.js
 ```
 
 **After M6.** Changes the user asks for are gated by Rust baselines (BEVY_PORT §7.2). Deploying (`tools/deploy-pages.sh`, from
-`dist/rs-release`) waits for the user's word. The old Lisp page's lanes (`retired-kits`, `frozen-modes`, the `yama-*` branches)
+`dist/rs-release`) waits for the user's word. **Deployed 2026-12-03** on the user's 「部署」 (DEVLOG §885): gh-pages dd414c89 from main
+d9ba9dc3, the release dist above (its sha256 checked against this list before the deploy). The site serves the Rust page from now on;
+the Lisp page's last deploy was gh-pages 2489ca7e (from main 28bc2780). The old Lisp page's lanes (`retired-kits`, `frozen-modes`, the `yama-*` branches)
 stay as they are.
 
 ## 11. The user's DIVERGENCES §1 rulings (Task 11, M6-R15)
