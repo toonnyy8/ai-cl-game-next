@@ -7,7 +7,7 @@ use super::screen::{focus_lines, impact_frame, shake};
 use super::shapes::{PAL_BLOOD, PAL_DUST, PAL_HIT};
 use super::stamps::*;
 use super::{Em, P_T_SHARD};
-use crate::draw::fighter::{face_beat, hold_pose, smear, start_ghost};
+use crate::draw::fighter::{face_beat, hit_flash, hold_pose, smear, start_ghost, vibrate};
 use crate::scene::{push_sound, Face, Scene, SoundReq};
 use duel_sim::components::Burst;
 use duel_sim::ecs::Entity;
@@ -64,6 +64,28 @@ impl<'d> Scene<'d> {
             start_ghost(md, p, yaw);
         }
     }
+    /// HF1 (docs/duel/DUEL_HITFEEL.md §3): both drawn models shake through the HS-frame hitstop: DEF along the hit (DX DZ) by the
+    /// LOOK's amplitude (a cut, a heavy, a breaker or counter, a guard), a third of it upward when airborne; ATT by `*HF-VIB-ATT*` of it.
+    #[allow(clippy::too_many_arguments)]
+    fn vib_hit(&mut self, m: &Match, att: Entity, def: Entity, dx: f32, dz: f32, hs: i64, look: &str) {
+        let kn = &self.fl.kn;
+        let amp = match look {
+            "counter" | "breaker" => kn.vib_big,
+            "cut" => kn.vib_cut,
+            "guard" => kn.vib_block,
+            _ => kn.vib_heavy,
+        };
+        let (ka, secs) = (kn.vib_att, hs as f32 / 60.0);
+        let up = if m.motion.get(def).is_some_and(|mo| !mo.grounded) { amp / 3.0 } else { 0.0 };
+        let off = [amp * dx, up, amp * dz];
+        if let Some(md) = self.md(def) {
+            vibrate(md, off, secs);
+        }
+        if let Some(md) = self.md(att) {
+            vibrate(md, off.map(|o| ka * o), secs);
+        }
+    }
+
     /// port: feedback.lisp SHOW-HIT.
     #[allow(clippy::too_many_arguments)]
     fn show_hit(&mut self, m: &Match, att: Entity, def: Entity, x: f32, y: f32, z: f32, hs: i64, counter: bool, dmg: i64, kind: &str) {
@@ -89,8 +111,9 @@ impl<'d> Scene<'d> {
         }
         self.hit_sound(m, def, x, y, z, kind, counter); // (DUEL_HITFEEL HF5 + HF6: audio/hit.rs)
         if let Some(md) = self.md(def) {
-            md.flash = duel_sim::cl::max_f32(0.06, hs as f32 / 60.0);
+            hit_flash(md, duel_sim::cl::max_f32(0.06, hs as f32 / 60.0));
         }
+        self.vib_hit(m, att, def, dx, dz, hs, look);
         let d = &mut self.draw;
         if dmg >= 150 {
             shake(d, 0.22, 0.3);
@@ -173,6 +196,7 @@ impl<'d> Scene<'d> {
             Event::Blocked { att, def, x, y, z } => {
                 let (dx, dz) = hit_dir(m, att, def);
                 vfx_hit(&mut self.em(), x, y, z, "guard", dx, dz);
+                self.vib_hit(m, att, def, dx, dz, m.knobs.hitstop_block, "guard");
                 if duel_sim::fighter::passive_p(m, att, "pierce") {
                     vfx_hit(&mut self.em(), x + 0.7 * dx, y, z + 0.7 * dz, "cut", dx, dz);
                 }

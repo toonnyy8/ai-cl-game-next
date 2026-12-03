@@ -127,6 +127,11 @@ pub struct Model<'d> {
     /// MAKE-BLADE: the sword trail's samples (BLADE-POINTS) and the comet smear held for the drawing (BLADE-SMEAR).
     pub trail: Trail,
     pub blade_smear: [f32; 12],
+    /// HF1's hitstop vibration and HF3's alternating hit flash (real seconds left, the drawings since it started):
+    /// docs/duel/DUEL_HITFEEL.md §3, `draw::fighter::{vibrate, hit_flash}`.
+    pub vib: crate::draw::fighter::Vib,
+    pub hit_flash: f32,
+    pub hit_flash_n: u32,
 }
 
 /// An expression (draw.lisp FACE-OF; `*face-hides*`' rows).
@@ -141,7 +146,7 @@ impl<'d> Model<'d> {
     /// MODEL-TINT as an RGB: SILHOUETTE-BLACK's near black, else MIRROR (`*mirror-tint*`) on a mirror match's P2, else none.
     pub fn tint_rgb(&self, mirror: [f32; 3]) -> Option<[f32; 3]> {
         if self.sil {
-            Some([0.06, 0.06, 0.075])
+            Some(crate::draw::fighter::SIL_INK)
         } else {
             self.tint.then_some(mirror)
         }
@@ -177,6 +182,9 @@ impl<'d> Model<'d> {
             looks: [0.0; 2],
             trail: [0.0; 6 * crate::fx::vfx::TRAIL_N + 1],
             blade_smear: [0.0; 12],
+            vib: crate::draw::fighter::Vib::default(),
+            hit_flash: 0.0,
+            hit_flash_n: 0,
         }
     }
 }
@@ -424,7 +432,8 @@ impl<'d> Scene<'d> {
                 self.draw.cam.punch_t = 0.0;
                 for md in self.models.iter_mut() {
                     // (PLACE's two fighters: every live model; a cleared slot's model is never drawn)
-                    (md.flash, md.sup) = (0.0, 0.0);
+                    (md.flash, md.sup, md.hit_flash) = (0.0, 0.0, 0.0);
+                    md.vib = crate::draw::fighter::Vib::default(); // (HF1 / HF3 end with the placing too)
                 }
             }
             LookEvent::Music { track, fade } => push_sound(&mut self.sounds, SoundReq::Music { key: track, fade }),
