@@ -87,6 +87,7 @@ impl<'d> Scene<'d> {
                 smear(md, dx, dz);
             }
         }
+        self.hf_brush(att, look, x, y, z);
         let key = match kind {
             "breaker" => "punch",
             "fire" => "explode",

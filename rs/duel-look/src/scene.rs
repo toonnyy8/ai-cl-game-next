@@ -124,6 +124,8 @@ pub struct Model<'d> {
     /// MAKE-BLADE: the sword trail's samples (BLADE-POINTS) and the comet smear held for the drawing (BLADE-SMEAR).
     pub trail: Trail,
     pub blade_smear: [f32; 12],
+    /// HF9: the solid brush of the last heavy hit (`fx::vfx::Brush`).
+    pub brush: crate::fx::vfx::Brush,
 }
 
 /// An expression (draw.lisp FACE-OF; `*face-hides*`' rows).
@@ -174,6 +176,7 @@ impl<'d> Model<'d> {
             looks: [0.0; 2],
             trail: [0.0; 6 * crate::fx::vfx::TRAIL_N + 1],
             blade_smear: [0.0; 12],
+            brush: [0.0; 12],
         }
     }
 }

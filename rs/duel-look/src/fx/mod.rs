@@ -89,6 +89,11 @@ pub struct Knobs {
     pub glass: [i64; 5],
     /// draw.lisp `*oni-k-attack*`.
     pub oni_k_attack: f32,
+    /// HF9 (DUEL_HITFEEL): `*HF-BRUSH-SAMPLES*` the trail samples the brush keeps, `*HF-BRUSH-WIDTH*` x the smear's half-width,
+    /// `*HF-BRUSH-FADE*` its seconds after the hitstop.
+    pub brush_samples: usize,
+    pub brush_width: f32,
+    pub brush_fade: f32,
 }
 
 impl Knobs {
@@ -103,6 +108,9 @@ impl Knobs {
             fire_density: f("*FIRE-DENSITY*"),
             glass: ["reiatsu", "nozarashi", "nomihose", "oni", "oni-ink"].map(glass_of),
             oni_k_attack: f("*ONI-K-ATTACK*"),
+            brush_samples: f("*HF-BRUSH-SAMPLES*") as usize,
+            brush_width: f("*HF-BRUSH-WIDTH*"),
+            brush_fade: f("*HF-BRUSH-FADE*"),
         }
     }
 }
