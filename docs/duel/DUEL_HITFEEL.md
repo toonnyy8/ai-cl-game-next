@@ -168,7 +168,9 @@ Rulings the lanes and the lead made, to be confirmed or vetoed on the playtest:
   - When the pool is full, the oldest 6 stains erode as new ones arrive.
 - **HF9.**
   - The ribbon is the existing crescent smear through the oldest, middle and newest of the samples, at 1.6 × the smear's half-width.
-  - The samples are copied on the first draw after the hit, so HF1's vibration doesn't enter them.
+  - The samples are copied on the first draw after the hit, after that draw's pose is pushed, so the brush includes the contact
+    pose; that newest sample carries the attacker's HF1 offset (≤ 0.25 × the amplitude, about 2 cm). Capturing before the push
+    (the review's M8) cost the contact pose and could lose the brush, so the lead kept the capture after the push.
   - The dry-brush edge comes from the toon shader's charcoal style.
   - The brush shows only when a held blade passes within 1.2 m of the hit, which keeps it off waves and thrown weapons.
   - Hisagi's chain lash and Ichigo's charged-blade trails get no brush.
