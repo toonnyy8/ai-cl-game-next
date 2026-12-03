@@ -173,6 +173,20 @@ Rulings the lanes and the lead made, to be confirmed or vetoed on the playtest:
   - The brush shows only when a held blade passes within 1.2 m of the hit, which keeps it off waves and thrown weapons.
   - Hisagi's chain lash and Ichigo's charged-blade trails get no brush.
 
+- **Small departures the final review found** (2026-12-03), kept as they are:
+  - a Breaker always leaves a stain, whatever its damage;
+  - the stain's radius reaches 0.9 m at 300 damage;
+  - `fire` and `ice` vibrate as heavy hits;
+  - the 6-splat tier includes fire.
+- **The final review's fix pass** (the lead's rulings), on the branches hff-tools, hff-model, hff-audio and hff-stain:
+  - A hit in the same step that starts a cinematic gets no HF1 / HF8 / HF9: the placing's clear holds, and nothing appears at the
+    old hit point.
+  - The vibration lasts as long as the hitstop that actually runs.
+  - Under the page's reduced-motion setting there is no vibration, and the flash stays plain white.
+  - The duck gets a 5 ms attack, and a retrigger keeps the filter.
+  - Stains fade in and fade out instead of popping.
+  - The retire table names arrays per scene, so the HUD arrays stay compared.
+
 Known limits, to check on the playtest:
 - Counters (the 9-splat tier and the red splats) are rare in play. They come only from a hit on a Breaker's startup or a stance
   entry, and no debug scene makes one, so they are proven by host tests only.
