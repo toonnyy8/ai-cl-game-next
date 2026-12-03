@@ -2,7 +2,7 @@
 //! Rust page. The page boots the viewer instead of the game: no match, no HUD, no sound; `Module._debug_cmd(n)` drives it with the
 //! ported commands (`duel_look::view`'s header), so the motion-style skill's strips and the `tests/scripts/duel-view-*.json` scripts
 //! run unchanged:
-//!   RUN_QUERY=?view node tools/run.mjs dist/rs-m6 --fixed-dt 16.666667 --secs 280 --script tests/scripts/duel-view-strips.json
+//!   RUN_QUERY=?view node tools/run.mjs dist/rs-release --fixed-dt 16.666667 --secs 280 --script tests/scripts/duel-view-strips.json
 //! (shots land at the script's relative paths: run it from a scratch directory). It prints VIEW-START's clip list (`clip I NAME ...`,
 //! the strip index) and each strip's `view: strip ...` line, as the frozen viewer does.
 use crate::page::{mark_started, now_ms, raf_frames, say, take_debug, PagePlugin};

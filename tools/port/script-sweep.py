@@ -4,8 +4,8 @@ docs/bevy/M5_NOTES.md §1).
 
   python3 tools/port/script-sweep.py RUST_DIST [--only NAME ...] [--jobs N] [--logs DIR]
   python3 tools/port/script-sweep.py --selftest       (COMPARE's tick rule on made-up consoles)
-  python3 tools/port/script-sweep.py --selftest-flags (the flags table against a fresh scan, SCRIPT_FLAGS, and the key's recorded
-                                                     run.mjs args: a diff, exit 1 on any; M6-R6)
+  python3 tools/port/script-sweep.py --selftest-flags (the flags table against the scripts and the key's recorded run.mjs args: a
+                                                     diff, exit 1 on any; M6-R6)
                                                      (--logs DIR: compare the Rust consoles a run left in DIR, <script>.log, without running)
 
 Runs every tests/scripts/duel-*.json that has a key in build/oracle/pages/<name>.log (written by tools/port/oracle/gen.py pages from
@@ -31,10 +31,9 @@ PASS alone makes it STALL, anything else FAIL. The first run's log is kept (<scr
 Every run is bounded (timeout); logs stay in build/script-sweep/run.* (printed).
 
 The flags (M6-R6): since M6 a run reads only tools/port/script-flags.json, {"<script>.json": {secs, fixed_dt (null: the wall clock),
-size, mobile, dpr (null: run.mjs's default)}}, written once from SCRIPT_FLAGS's scan of the docs' and generators' comments (so a docs
-rewrite changes no run) and proved equal to it by --selftest-flags; a script without a row is a FAIL, `no flags row`. A new script
-gets its row by hand.
-The shared parts (SCRIPTS, SCRIPT_FLAGS, RUN, STREAMS, CUT) are what gen.py pages uses for the frozen side (gen.py keeps the scan).
+size, mobile, dpr (null: run.mjs's default)}}, written once from a scan of the docs' and the Lisp generators' comments (so a docs
+rewrite changes no run; the scan and gen.py pages, which shared this file's SCRIPTS / RUN / STREAMS / CUT for the frozen side, are on
+lisp-archive since M6's switch); a script without a row is a FAIL, `no flags row`. A new script gets its row by hand.
 """
 import concurrent.futures as cf, glob, json, os, re, subprocess, sys, tempfile, time
 
@@ -48,109 +47,23 @@ FIRST_CMD = re.compile(r'^debug (cmd )?\d+$')   # (a page's first debug command:
 WALL = re.compile(r'^duel mcfull ')   # (LOG-MSG lines that carry wall-clock milliseconds: MC-FULL's cost line; never compared)
 STALL_RC = 3   # (run.mjs's stall guard's exit code, M6-R12)
 STOPPED, STOP = re.compile(r'^engine fatal: game-frame: ', re.M), -100   # (run's code for a Rust page a Lisp error halted: its fatal line)
-PHONE = {'duel-mobile', 'duel-mobile-insets', 'duel-touch', 'duel-touch-left'}   # (the touch scripts: --mobile --size 390x844 too)
-DOC_SOURCES = ('tests/scripts/*.py', 'tests/*.py', 'tools/*.py', 'docs/**/*.md')
 FLAGS = os.path.join(ROOT, 'tools/port/script-flags.json')
 
 
 def scripts():
-    """Every browser script of the game page: tests/scripts/duel-*.json but the art and VFX viewers' (duel-view*, dist/duelview:
-    M5-R6) and any whose documented run names another dist."""
+    """Every browser script of the game page: tests/scripts/duel-*.json but the art and VFX viewers' (duel-view*, M5-R6). (Until M6's
+    switch a script whose documented run named another dist was left out too; none was.)"""
     out = []
     for p in sorted(glob.glob(os.path.join(ROOT, 'tests/scripts/duel-*.json'))):
         n = os.path.basename(p)[:-5]
-        if n.startswith('duel-view') or (_doc_lines().get(n) and all(d != 'dist/duel' for _, d, _ in _doc_lines()[n])):
+        if n.startswith('duel-view'):
             continue
         out.append(n)
     return out
 
 
-_DOC = None
-def _doc_lines():
-    """{script: [(source file, dist, flags text)]}: every `run.mjs DIST ... --script tests/scripts/NAME.json ...` line in the generators'
-    comments and the docs."""
-    global _DOC
-    if _DOC is None:
-        _DOC = {}
-        for pat in DOC_SOURCES:
-            for p in sorted(glob.glob(os.path.join(ROOT, pat), recursive=True)):
-                t = open(p, errors='replace').read()
-                for m in re.finditer(r'run\.mjs\s+(\S+)([^\n]*?)--script\s+tests/scripts/(duel-[a-z0-9-]+)\.json([^\n]*)', t):
-                    _DOC.setdefault(m[3], []).append((os.path.relpath(p, ROOT), m[1], f'{m[2]} {m[4]}'))
-    return _DOC
-
-
-def _block_secs(name):
-    """The `--secs N` a generator's comment gives the script's block (tests/scripts/duel.py: the text between the previous write( and
-    this script's write("NAME")), else None."""
-    short = name[len('duel-'):]
-    for p in glob.glob(os.path.join(ROOT, 'tests/scripts/*.py')):
-        t = open(p, errors='replace').read()
-        i = t.find(f'write("{short}"')
-        if i < 0:
-            continue
-        j = t.rfind('write(', 0, i)
-        m = re.findall(r'--secs\s+(\d+(?:\.\d+)?)', t[j if j >= 0 else max(0, i - 4000):i])
-        if m:
-            return m[-1], os.path.relpath(p, ROOT) + ' (its block)'
-    return None
-
-
-def script_flags(name):
-    """The run.mjs flags SCRIPT NAME runs with: {secs, fixed_dt (None = wall clock), size, mobile, source}. A documented run line
-    (DOC_SOURCES) for the script, or for its desktop twin (a -phone script), gives --secs, --fixed-dt (a documented line without it:
-    the wall clock, as written; the cvc scripts follow duel-cvc-ik's line), --size and --mobile; then a generator block's --secs; else
-    the script's last step + 3 s at --fixed-dt 16.666667. The phone scripts and the touch scripts run --mobile --size 390x844 --dpr 1,
-    the others at their documented --size, else 640x360: page-log-check.sh's sizes (rows 7-8 and the rest). The page's size and DPR
-    move no sim state and no log line these streams keep; at run.mjs's defaults (1280x720, a phone at DPR 3) SwiftShader under the
-    shared machine's load ran a 330 s script at about 45x and a phone one at about 90x real time, past any bound."""
-    steps = json.load(open(os.path.join(ROOT, 'tests/scripts', name + '.json')))
-    last = max((s['at'] for s in steps), default=0)
-    doc, twin = _doc_lines(), name[:-len('-phone')] if name.endswith('-phone') else None
-    line = (doc.get(name) or (doc.get(twin) if twin else None) or (doc.get('duel-cvc-ik') if name.startswith('duel-cvc-') else None))
-    fl = {'secs': None, 'fixed_dt': '16.666667', 'size': None, 'mobile': name.endswith('-phone') or name in PHONE, 'source': 'default'}
-    if line:
-        src, _dist, text = line[0]
-        text = re.sub(r'\[[^\]]*\]|\([^)]*\)', '', text)   # (an option a line names in brackets or parentheses, `[--size 390x844 --mobile]`,
-        # `(+ -phone, --mobile --size 390x844)`: the twin's flags, not this script's)
-        m = re.search(r'--secs\s+(\d+(?:\.\d+)?)', text)
-        fl['secs'] = m and m[1]
-        fl['fixed_dt'] = (re.search(r'--fixed-dt\s+(\S+)', text) or [None, None])[1]
-        m = re.search(r'--size\s+(\d+x\d+)', text)
-        fl['size'] = m and m[1]
-        fl['mobile'] = fl['mobile'] or '--mobile' in text
-        fl['source'] = f'run line in {src}' + ('' if doc.get(name) else f' (for {twin or "duel-cvc-ik"})')
-    if not fl['secs']:
-        b = _block_secs(name)
-        if b:
-            fl['secs'], s = b
-            fl['source'] += f'; --secs from {s}'
-    if not fl['secs']:
-        fl['secs'] = f'{last + 3:g}'
-        fl['source'] += '; --secs = the last step + 3'
-    if not fl['size']:
-        fl['size'] = '390x844' if fl['mobile'] else '640x360'
-    return fl
-
-
-def flag_args(fl):
-    return (['--secs', fl['secs']] + (['--fixed-dt', fl['fixed_dt']] if fl['fixed_dt'] else []) + (['--size', fl['size']] if fl['size'] else [])
-            + (['--mobile', '--dpr', '1'] if fl['mobile'] else []))
-
-
-def _num(s):
-    """A flag's text as a JSON number: an int when it has no '.', else a float (repr gives the text back: 16.666667, never %g's 16.6667)."""
-    return None if s is None else int(s) if re.fullmatch(r'\d+', s) else float(s)
-
-
-def table_row(fl):
-    """SCRIPT_FLAGS's dict -> the table's row (M6-R6)."""
-    return {'secs': _num(fl['secs']), 'fixed_dt': _num(fl['fixed_dt']), 'size': fl['size'], 'mobile': fl['mobile'],
-            'dpr': 1 if fl['mobile'] else None}
-
-
 def row_args(r):
-    """A table row -> its run.mjs flags (flag_args's order)."""
+    """A table row -> its run.mjs flags."""
     s = lambda v: str(v) if isinstance(v, int) else repr(v)
     return (['--secs', s(r['secs'])] + (['--fixed-dt', s(r['fixed_dt'])] if r['fixed_dt'] is not None else []) + ['--size', r['size']]
             + (['--mobile'] if r['mobile'] else []) + (['--dpr', s(r['dpr'])] if r['dpr'] is not None else []))
@@ -166,23 +79,17 @@ def table():
 
 
 def selftest_flags():
-    """The table against a fresh scan of every game script (SCRIPTS) and against the key's recorded run.mjs args (INDEX.json): prints
-    each difference, exit 1 on any (python3 tools/port/script-sweep.py --selftest-flags)."""
+    """The table against the game scripts (SCRIPTS) and against the key's recorded run.mjs args (INDEX.json): prints each difference,
+    exit 1 on any (python3 tools/port/script-sweep.py --selftest-flags). (Before M6's switch it also checked each row against a fresh
+    scan of the docs' and the Lisp generators' run lines, the scan the table was written from; that scan left with the Lisp: it lives
+    on lisp-archive.)"""
     tab, names, diff = table(), scripts(), []
     diff += [f'- {n}: a table row, no script' for n in sorted(set(tab) - set(names))]
     diff += [f'+ {n}: a script, no table row' for n in names if n not in tab]
-    for n in names:
-        if n not in tab:
-            continue
-        fl = script_flags(n)
-        if tab[n] != table_row(fl):
-            diff.append(f'! {n}: table {json.dumps(tab[n])} scan {json.dumps(table_row(fl))}')
-        if row_args(tab[n]) != flag_args(fl):
-            diff.append(f'! {n}: run.mjs args, table {row_args(tab[n])} scan {flag_args(fl)}')
     idx = {e['name']: e for e in json.load(open(os.path.join(PAGES, 'INDEX.json')))['scripts']} if os.path.exists(os.path.join(PAGES, 'INDEX.json')) else {}
     diff += [f'! {n}: run.mjs args, table {row_args(tab[n])} key {e["run_mjs_args"]}' for n, e in idx.items() if n in tab and row_args(tab[n]) != e['run_mjs_args']]
     print(''.join(d + '\n' for d in diff), end='')
-    print(f'script-sweep selftest-flags: {len(tab)} rows, {len(names)} scripts scanned, {len(idx)} key entries; {len(diff)} differences')
+    print(f'script-sweep selftest-flags: {len(tab)} rows, {len(names)} scripts, {len(idx)} key entries; {len(diff)} differences')
     sys.exit(1 if diff else 0)
 
 

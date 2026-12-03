@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Bevy port M3a Task 10 (+ Task 11's row 3; rows up to 18 since M5 Task 6): the Rust page's console against the frozen page's (docs/bevy/M3A_NOTES.md §10, §11).
-#   tools/port/page-log-check.sh [RUST_DIST] [FROZEN_DIST] [SECS] [KEY_SECS]   (dist/rs-m6, build/oracle/frozen-dist, 60, 36)
+#   tools/port/page-log-check.sh [RUST_DIST] [FROZEN_DIST] [SECS] [KEY_SECS]   (dist/rs-release, build/oracle/frozen-dist, 60, 36)
 # (every row at --fixed-dt 16.666667 but row 4's 8.333333: run's DT)
 # 1. Both pages under `run.mjs --fixed-dt 16.666667 --size 640x360`, Module._debug_cmd(2005) at virtual 1.0 s, SECS virtual seconds:
 #    the combat log (`[tick] ...`) and HASH-LOG's state hash lines (`duel hash t=...`) are the same, line for line, up to the last tick
@@ -45,7 +45,7 @@
 # Both runs are bounded (timeout); logs stay in the tmp dir. Exit 0 = every row passes.
 set -uo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
-rust=$(realpath -m "${1:-$root/dist/rs-m6}"); frozen=$(realpath -m "${2:-$root/build/oracle/frozen-dist}"); secs=${3:-60}; ksecs=${4:-36}
+rust=$(realpath -m "${1:-$root/dist/rs-release}"); frozen=$(realpath -m "${2:-$root/build/oracle/frozen-dist}"); secs=${3:-60}; ksecs=${4:-36}
 sha=$(sha256sum "$frozen/index.wasm" 2>/dev/null | cut -c1-8)
 [ "$sha" = e35032a7 ] || { echo "page-log-check: $frozen/index.wasm is ${sha:-missing}, not the frozen build e35032a7" >&2; exit 2; }
 mkdir -p /tmp/claude-1000; tmp=$(mktemp -d /tmp/claude-1000/page-log.XXXXXX); fails=0

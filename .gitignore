@@ -1,26 +1,16 @@
-# build outputs (./build.sh recreates them)
+# build outputs (tools/port/build-web.sh and cargo recreate them)
 /build/
 /dist/
 /.vscode/
-# regenerable test screenshots (their scripts under tests/scripts/ recreate them)
-/tests/shots/pt-*
-/tests/shots/ec-*
-/tests/shots/duel-view-*
-/tests/shots/duel-vfx-*
+rs/target/
+# coverage builds (-C instrument-coverage) write profiles where their build scripts run
+*.profraw
+# browser-run screenshots (tools/run.mjs --shot; the Lisp-era stills are on lisp-archive) and scratch scripts
+/tests/shots/
 /tests/scripts/pt-*
-# restyle review stills (docs/research/style-history/style-shots.py, docs/research/style-history/style-2-shots.py regenerate them); keep the sheets
-/tests/shots/style-*
-!/tests/shots/style-1a-proportions-*.png
-!/tests/shots/style-2-gallery.png
 
 # user-supplied reference images (third-party art: never commit)
 /.refs/
 *.pyc
 /.claude/*
 !/.claude/skills/
-# batch sheets and WebGL-era stills: kept on disk, no longer tracked (R8, D6)
-/tests/shots/batch-*
-/tests/shots/webgl-*
-rs/target/
-# coverage builds (-C instrument-coverage) write profiles where their build scripts run
-*.profraw

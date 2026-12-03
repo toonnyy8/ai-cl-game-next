@@ -10,7 +10,7 @@ SCENE: a scenario of the looks gate (looks_scenarios(), a copy of tests/style-ga
 menus, cvc-ii (alias 2006), cvc-ik (alias 2005), cvc-kh, cvc-hk, cine-ken, cine-ko, cine-ichigo, fx-a, mobile, cine-hisagi and
 sheet-hisagi (M4a-R10, defined here), cvc-yk (Yamamoto's fight) and cine-yama (M4b-R10, defined here: his eight cinematics), practice
 and practice-phone (M5 Task 10, defined here: PRACTICE's fight, its pause panel and the phone's ∞ tab). Each is rendered from the frozen dist (--lisp, default
-$ORACLE/frozen-dist, ORACLE defaulting to build/oracle) and the Rust dist (--rust, default dist/rs-m6) under `run.mjs --fixed-dt
+$ORACLE/frozen-dist, ORACLE defaulting to build/oracle) and the Rust dist (--rust, default dist/rs-release) under `run.mjs --fixed-dt
 16.666667` at the looks gate's size (640x360; mobile 390x844 with its own `--mobile --dpr 1`), from the same script, key and touch
 steps kept on both sides (since M3b Task 10: both pages have the keyboard and the deck; M3a's table was made without the keys). The
 Rust page runs with `?stills&lisp` (RUN_QUERY; `lisp` turns the user's rulings off, as for every key check): the title boot with the frozen page's title frames (run.mjs's alignment; the default page
@@ -284,7 +284,7 @@ def selftest(a):
     sg = style_gates_scenarios()
     assert sg is None or sg == looks_scenarios(), "the looks_scenarios() copy differs from tests/style-gates.py's"
     print("stills selftest: looks_scenarios() " + ("equal to tests/style-gates.py's" if sg else "(tests/style-gates.py gone: not compared)"))
-    rust = a[a.index("--rust") + 1] if "--rust" in a else os.path.join(ROOT, "dist/rs-m6")
+    rust = a[a.index("--rust") + 1] if "--rust" in a else os.path.join(ROOT, "dist/rs-release")
     cmd = {"at": START + 0.2, "eval": "Module._debug_cmd(2005)"}
     EXTRA["selftest"] = ([{"at": START, "shot": "title"}, cmd, {"at": START + 1.5, "shot": "fight"}], START + 1.8, ())
     out = os.path.join(ROOT, "build/stills-selftest")
@@ -299,7 +299,7 @@ def main(a):
     global OUT, QUERY, LABEL
     opt = lambda k, dflt: a[a.index(k) + 1] if k in a else dflt
     OUT = os.path.abspath(opt("--out", OUT))
-    rust = os.path.abspath(opt("--rust", os.path.join(ROOT, "dist/rs-m6")))
+    rust = os.path.abspath(opt("--rust", os.path.join(ROOT, "dist/rs-release")))
     lisp = os.path.abspath(opt("--lisp", os.path.join(os.environ.get("ORACLE", os.path.join(ROOT, "build/oracle")), "frozen-dist")))
     base = opt("--base", None) and os.path.abspath(opt("--base", None))
     jobs = int(opt("--jobs", "3"))

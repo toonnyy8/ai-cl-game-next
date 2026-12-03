@@ -151,11 +151,11 @@ each row's run and today's numbers.
 | Draw (the key) | `for f in $ORACLE/draw/*.bin; do $T draw --check "$f" --exact; done` | 135 of 139 exact; battle-2001, battle-2025, cine-ic-kessa-getsuga, t5-hitboxes within the tolerance (without `--exact`); `allocs 0` in all |
 | Page smoke | `tools/port/page-smoke.sh DIST` (`ROWS="6 8"` for some rows) | 18/18; row 1 (the wall clock) fails at a load above about 27: rerun it alone first |
 | Page logs (the key) | `tools/port/page-log-check.sh DIST` (against `build/oracle/frozen-dist`) | rows 1-18 |
-| Script sweep (the key) | `python3 tools/port/script-sweep.py DIST --jobs 8`; flags from `tools/port/script-flags.json` (a new script needs a row; `--selftest-flags` proves the table) | every stable script PASS |
+| Script sweep (the key) | `python3 tools/port/script-sweep.py DIST --jobs 8`; flags from `tools/port/script-flags.json` (a new script needs a row; `--selftest-flags` proves the table; a run the stall guard ends is rerun once alone: `STALL`, counted apart from FAIL, M6_NOTES §4) | every stable script PASS, 0 FAIL; quote the STALL count |
 | Stills (the key) | `python3 tools/port/stills.py --rust DIST --twice --jobs 4` | 137 stills byte-identical over two renders, none under SSIM 0.98 against the frozen page |
 | Shipping build | `tools/port/build-web.sh duel-app dist/rs-release release` last | |
 
-The gate tools' default DIST is `dist/rs-m6`; pass the dist you built.
+The gate tools' default DIST is `dist/rs-release` (page-smoke, page-log-check, stills.py: what deploy-pages.sh publishes); pass another dist to test it.
 
 **A change the user asks for after the port** (M6-R3, `docs/bevy/ref/README.md`): the key still proves nothing else drifted, and
 Rust-vs-Rust baselines gate the change itself:
@@ -263,14 +263,13 @@ build's, on `lisp-archive`; pointed at `rs/` in M6):
 | Tool | Purpose |
 |---|---|
 | `tools/port/build-web.sh` | the page build (a crate of `rs/` → wasm32 → wasm-bindgen → wasm-opt; the page files of `rs/duel-app/web/`) |
-| `tools/run.mjs` | headless Chrome driver: `--script`, `--shot`, `--fixed-dt`, `--mobile`, `RUN_QUERY`; exit code on errors (a 404 included); it exits 0 on a lost device, a Bevy rendering error and the page's `engine fatal:` (read the log) |
+| `tools/run.mjs` | headless Chrome driver: `--script`, `--shot`, `--fixed-dt`, `--mobile`, `RUN_QUERY`; exit code on errors (a 404 included); it exits 0 on a lost device, a Bevy rendering error and the page's `engine fatal:` (read the log); the stall guard (M6-R12): a `--fixed-dt` run on the Rust page whose finished frames trail its rAFs by more than 120 at the end exits 3 with `stall: …` (exit 1 still wins) |
 | `rs/target/release/duel-tools` | `replay` (a key trace, `--live`, `--snap`, `--bench`), `cvc` (`--check` / `--write`, `--pairs`, `--seed`, `--rulings`), `draw --check` (a draw-key scene), `check-data` / `repin-data`, `parse-trace` |
 | `tools/port/replay-gate.sh`, `replay-wasm.mjs` | every key trace through `duel-tools replay`, natively or as wasm32-wasip1 under node |
 | `tools/port/page-smoke.sh`, `page-log-check.sh` | the page's contract rows; the page's console against the frozen page's |
 | `tools/port/script-sweep.py`, `script-flags.json` | every stable browser script on the page against the key's page logs; the committed flags table |
 | `tools/port/stills.py` | stills sheets: frozen | Rust (the key), or `--base` Rust BASE | NEW (the looks gate after the port); `--twice` |
 | `tools/port/check-deps.sh` | the crates' dependency rules (no Bevy in duel-sim / duel-data / duel-look) |
-| `tools/port/lispless-check.sh` | M6's entry gate: a temp worktree with the Lisp deleted builds, tests and serves the page (M6_NOTES §2.4) |
 | `tools/toon_check.py` | pixel checks of the ink style rules |
 | `tools/pwa-icons.py`, `tools/pose-solve.py` | offline generators (the app icons into `rs/duel-app/web/`, arm pose solving) |
 | `tests/scripts/duel.py` (+ `duel-view.py`, `duel-mobile.py`, `duel-touch.py`) | generates the browser scripts (`duel-*.json`) |
