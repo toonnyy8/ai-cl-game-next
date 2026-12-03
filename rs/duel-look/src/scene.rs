@@ -59,6 +59,8 @@ pub enum SoundReq {
     /// onehand.lisp APPLY-SETTINGS' SET-MASTER-VOLUME (SET-SETTING runs it on every row: the value is `audio::play::settings_volume`
     /// when the row was set).
     Volume(f32),
+    /// HF7: duck the music to GAIN through a one-pole low-pass at LP_HZ (0: no filter) for HOLD s, back over REL s (`audio::duck`).
+    Duck { gain: f32, lp_hz: f32, hold: f32, rel: f32 },
 }
 
 /// `Scene.sounds`' bound: a frame's requests past it are dropped (a frame makes a few dozen at most).
@@ -230,6 +232,8 @@ pub struct Scene<'d> {
     pub pre_out: Option<Box<crate::draw::FrameOut>>,
     /// debug.lisp's look switches (debug 2103 / 2104 / 2509 / 2518: `draw::debug`).
     pub dbg: crate::draw::debug::Dbg,
+    /// HF7's knobs (`audio::duck`).
+    pub duck_kn: crate::audio::duck::DuckKnobs,
 }
 
 impl<'d> Scene<'d> {
@@ -261,6 +265,7 @@ impl<'d> Scene<'d> {
             lines: Vec::new(),
             pre_out: None,
             dbg: crate::draw::debug::Dbg::default(),
+            duck_kn: crate::audio::duck::DuckKnobs::new(data),
         }
     }
 

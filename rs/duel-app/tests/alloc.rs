@@ -59,7 +59,8 @@ fn page_cpu_half_allocates_nothing() {
 
 /// M3b Task 6: the sound path. A CPU fight's frames (debug 2005, the title's music then the fight's) with the bank loaded: each frame's
 /// requests played (`Game::play_sounds`: PLAY-SFX's jitter, the positional gain and pan, the steals, the music's switch) and the
-/// page's audio callback (`bridge::audio_fill`, 2048 frames, au_cb's 256-frame chunks) on the page's mixer, allocate nothing.
+/// page's audio callback (`bridge::audio_fill`, 2048 frames, au_cb's 256-frame chunks) on the page's mixer, allocate nothing; HF7's
+/// music duck every 10 s included.
 #[test]
 fn sound_path_allocates_nothing() {
     use duel_app::bridge::{audio_fill, with_mixer, AUDIO_FRAMES};
@@ -73,6 +74,10 @@ fn sound_path_allocates_nothing() {
     for f in 1..=3600 {
         assert!(g.frame(&mut out, duel_sim::flow::raw_dt(f)), "stopped: {:?}", g.stopped);
         let a0 = count();
+        if f % 600 == 0 {
+            // HF7: a hit duck through the player, mixed through the low-pass (the request is pushed in the reserved vector)
+            g.sc.sounds.push(duel_look::SoundReq::Duck { gain: 0.5, lp_hz: 600.0, hold: 0.2, rel: 0.15 });
+        }
         with_mixer(|mx| g.play_sounds(mx));
         owed += 800;
         while owed >= AUDIO_FRAMES {

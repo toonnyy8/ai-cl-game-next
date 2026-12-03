@@ -768,6 +768,7 @@ impl CineLook for Scene<'_> {
     fn forms(&mut self, m: &mut Match, name: CineName, cf: i64, a: Entity, v: Entity, _step: bool) {
         self.apply_calls(m);
         self.cine_at(m, name, cf, a, v);
+        self.pre_duck(name, cf);
     }
 }
 
