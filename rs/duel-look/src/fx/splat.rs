@@ -8,9 +8,11 @@ use super::shapes::{f_clamp, ground_seg, hash01, toon_a, toon_a_fan, PAL_BLOOD, 
 use super::{vtx, Ctx, Em, Mode, P_T_SHARD};
 use duel_sim::math::{f_cos, f_max, f_sin, f_sqrt};
 
-/// The stain pool's size (one round's) and stride: x z r born pal ux uz.
+/// The stain pool's size (one round's) and stride: x z r born pal ux uz alpha.
 pub const STAIN_N: usize = 32;
-const STAIN_STRIDE: usize = 7;
+const STAIN_STRIDE: usize = 8; // + the eased alpha
+const A_IN: f32 = 1.0 / 0.15; // alpha per second: fade in over 0.15 s
+const A_OUT: f32 = 1.0 / 0.4; // fade down over 0.4 s
 /// How many of the oldest stains erode once the pool is full.
 const FADE_RANKS: usize = 6;
 /// ponytail: the splats' gravity (m/s²) and the cone axis' dip below the horizon (rad, 20°) are constants, not knobs: they make a
@@ -62,11 +64,13 @@ impl SplatKnobs {
 pub struct Stains {
     s: [f32; STAIN_N * STAIN_STRIDE],
     n: usize,
+    /// The fx clock of the last `ease` (negative: none yet this round).
+    last: f32,
 }
 
 impl Default for Stains {
     fn default() -> Self {
-        Stains { s: [0.0; STAIN_N * STAIN_STRIDE], n: 0 }
+        Stains { s: [0.0; STAIN_N * STAIN_STRIDE], n: 0, last: -1.0 }
     }
 }
 
@@ -74,6 +78,7 @@ impl Stains {
     /// A new round: no stains.
     pub fn clear(&mut self) {
         self.n = 0;
+        self.last = -1.0;
     }
     /// The stains alive.
     pub fn live(&self) -> usize {
@@ -85,17 +90,33 @@ impl Stains {
     pub fn add(&mut self, x: f32, z: f32, r: f32, born: f32, pal: f32, ux: f32, uz: f32) {
         if x * x + z * z < PLAZA_R * PLAZA_R {
             let o = (self.n % STAIN_N) * STAIN_STRIDE;
-            self.s[o..o + STAIN_STRIDE].copy_from_slice(&[x, z, r, born, pal, ux, uz]);
+            self.s[o..o + STAIN_STRIDE].copy_from_slice(&[x, z, r, born, pal, ux, uz, 0.0]);
             self.n += 1;
         }
     }
-    /// Slot I's presence factor: 1, or once the pool is full, the oldest `FADE_RANKS` eroding by their age rank (0 the oldest).
+    /// Slot I's alpha target: 1, or once the pool is full, the oldest `FADE_RANKS` eroding by their age rank (0 the oldest: gone).
     pub fn fade(&self, i: usize) -> f32 {
         if self.n < STAIN_N {
             return 1.0;
         }
         let rank = (i + STAIN_N - self.n % STAIN_N) % STAIN_N;
-        if rank < FADE_RANKS { (rank + 1) as f32 / (FADE_RANKS + 1) as f32 } else { 1.0 }
+        if rank < FADE_RANKS { rank as f32 / FADE_RANKS as f32 } else { 1.0 }
+    }
+}
+
+impl Stains {
+    /// Ease every live stain's alpha toward its `fade` target on the fx clock TM (up in 0.15 s, down in 0.4 s); one not born yet
+    /// stays 0. Call once a frame, before drawing.
+    pub fn ease(&mut self, tm: f32) {
+        let dt = if self.last < 0.0 { 0.0 } else { (tm - self.last).clamp(0.0, 0.1) };
+        self.last = tm;
+        for i in 0..self.live() {
+            let (t, a) = (self.fade(i), self.s[i * STAIN_STRIDE + 7]);
+            if tm < self.s[i * STAIN_STRIDE + 3] {
+                continue;
+            }
+            self.s[i * STAIN_STRIDE + 7] = if a < t { (a + A_IN * dt).min(t) } else { (a - A_OUT * dt).max(t) };
+        }
     }
 }
 
@@ -159,19 +180,20 @@ pub fn on_hit(c: &mut Em, x: f32, y: f32, z: f32, dx: f32, dz: f32, look: &str, 
 }
 
 /// The stains, under the stage's marks (y 0.006-0.014): a solid ink blob (a fan: its white edge is the rim) drawn out along the
-/// stain's direction, and tapering ink rays from under it, longest along the direction. A stain fades in over 0.12 s from its
+/// stain's direction, and tapering ink rays from under it, longest along the direction. A stain's alpha eases (`Stains::ease`) from 0 at its
 /// birth; one not born yet (a splat still flying) is not drawn.
 #[allow(clippy::approx_constant)] // 6.2831855 as the other toon shapes write it
 pub fn draw_stains(c: &mut Ctx) {
     let tm = c.clock;
+    c.fx.stage.stains.ease(tm);
     for i in 0..c.fx.stage.stains.live() {
         let o = i * STAIN_STRIDE;
         let v: [f32; STAIN_STRIDE] = c.fx.stage.stains.s[o..o + STAIN_STRIDE].try_into().unwrap();
-        let (x, z, r, born, pal, ux, uz) = (v[0], v[1], v[2], v[3], v[4], v[5], v[6]);
-        if tm < born {
+        let (x, z, r, born, pal, ux, uz, alpha) = (v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
+        if tm < born || alpha <= 0.001 {
             continue;
         }
-        let k = f_clamp((tm - born) / 0.12, 0.35, 0.98) * c.fx.stage.stains.fade(i);
+        let k = 0.98 * alpha;
         let (sd, y) = (3.7 * x + 1.3 * z + 0.37, 0.006 + 0.0011 * (i % 8) as f32);
         ground_blob(c, x, y, z, 0.62 * r, ux, uz, sd, toon_a_fan(pal, k));
         let rays = if r < 0.3 { 3 } else { 6 };
@@ -303,15 +325,43 @@ mod tests {
         assert_eq!(s.live(), 31);
         assert!((0..31).all(|i| s.fade(i) == 1.0), "not full: nothing fades");
         s.add(5.0, 0.0, 0.2, 0.0, PAL_INK, 1.0, 0.0);
-        assert_eq!((s.live(), s.fade(0), s.fade(31)), (32, 1.0 / 7.0, 1.0)); // full: slot 0 the oldest
+        assert_eq!((s.live(), s.fade(0), s.fade(31)), (32, 0.0, 1.0)); // full: slot 0 the oldest
         for _ in 0..5 {
             s.add(6.0, 0.0, 0.2, 0.0, PAL_INK, 1.0, 0.0);
         }
         assert_eq!(s.live(), 32);
-        assert_eq!((s.fade(5), s.fade(10), s.fade(4)), (1.0 / 7.0, 6.0 / 7.0, 1.0)); // slots 0-4 overwritten: 5 is the oldest
+        assert_eq!((s.fade(5), s.fade(10), s.fade(4)), (0.0, 5.0 / 6.0, 1.0)); // slots 0-4 overwritten: 5 is the oldest
         s.add(20.0, 0.0, 0.5, 0.0, PAL_INK, 1.0, 0.0); // outside the plaza
         assert_eq!(s.n, 37);
         s.clear();
         assert_eq!(s.live(), 0);
+    }
+
+    #[test]
+    fn a_new_stain_fades_in_and_the_33rd_does_not_pop() {
+        let mut s = Stains::default();
+        s.add(1.0, 0.0, 0.2, 0.0, PAL_INK, 1.0, 0.0);
+        s.ease(0.0);
+        assert_eq!(s.s[7], 0.0);
+        s.ease(0.05);
+        assert!(s.s[7] > 0.0 && s.s[7] < 1.0, "rising: {}", s.s[7]);
+        let mut t = 0.05;
+        for i in 1..31 {
+            s.add(i as f32 * 0.1, 1.0, 0.2, 0.0, PAL_INK, 1.0, 0.0);
+        }
+        while t < 1.0 {
+            t += 1.0 / 60.0;
+            s.ease(t);
+        }
+        assert!((0..31).all(|i| s.s[i * STAIN_STRIDE + 7] == 1.0));
+        s.add(2.0, 2.0, 0.2, 0.0, PAL_INK, 1.0, 0.0); // the 32nd: the pool is full, the oldest six start to erode
+        let before: Vec<f32> = (0..31).map(|i| s.s[i * STAIN_STRIDE + 7]).collect();
+        t += 1.0 / 60.0;
+        s.ease(t);
+        for (k, b) in before.iter().enumerate() {
+            let a = s.s[k * STAIN_STRIDE + 7];
+            assert!((b - a).abs() <= A_OUT / 60.0 + 1e-5, "slot {k} popped {b} -> {a}");
+        }
+        assert!(s.s[31 * STAIN_STRIDE + 7] <= A_IN / 60.0 + 1e-5, "the new stain starts from 0");
     }
 }
