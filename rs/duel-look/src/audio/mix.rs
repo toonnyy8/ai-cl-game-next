@@ -255,12 +255,16 @@ impl Mixer {
         }
     }
 
-    /// HF7: duck the music (`duck.rs`), unless the running duck holds it lower now; the music voices' filters start afresh.
+    /// HF7: duck the music (`duck.rs`), unless the running duck holds it lower now. The new duck ramps from where the music is; the
+    /// music voices' filters carry on when the running duck filters, else start afresh.
     pub fn duck(&mut self, d: super::duck::Duck) {
         if d.gain <= self.duck.gain_now() {
-            self.duck = d;
-            for v in self.v.iter_mut() {
-                v.lp = f32::NAN;
+            let keep;
+            (self.duck, keep) = self.duck.handover(d);
+            if !keep {
+                for v in self.v.iter_mut() {
+                    v.lp = f32::NAN;
+                }
             }
         }
     }

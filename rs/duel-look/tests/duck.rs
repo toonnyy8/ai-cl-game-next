@@ -1,5 +1,5 @@
 //! HF7 (DUEL_HITFEEL §3): the music's pre-duck before each Kikon cinematic's finishing strike. The strike frame is the first frame
-//! whose look forms play `konpaku-shatter` (every finisher's Konpaku shatter); `duel_look::audio::duck::finish_frame` keeps those
+//! whose look forms play `konpaku-shatter` (every finisher's Konpaku shatter); `duel_look::cine::finish::finish_frame` keeps those
 //! frames as a table (the looks run frame by frame, so the 0.25 s before cannot be seen coming); this test plays every kit cinematic
 //! and checks the table against what the scripts do.
 use duel_look::SoundReq;
@@ -89,8 +89,8 @@ fn finish_frames_match_the_scripts() {
         // every Kikon cinematic has its strike (the awakenings and the form changes have none)
         let form = matches!(c, CineName::Ken(K::Nozarashi | K::Bankai) | CineName::Ichigo(I::Kessa) | CineName::Hisagi(H::Awaken) | CineName::Yama(Y::Bankai));
         assert_eq!(strike.is_none(), form, "{c:?}: strike {strike:?}");
-        let ok = duel_look::audio::duck::finish_frame(c) == want && ducks == want.map(|f| vec![f - pre]).unwrap_or_default();
-        report += &format!("{c:?}: strike {strike:?}, want {want:?}, table {:?}, ducks {ducks:?}{}\n", duel_look::audio::duck::finish_frame(c), if ok { "" } else { "  <- WRONG" });
+        let ok = duel_look::cine::finish::finish_frame(c) == want && ducks == want.map(|f| vec![f - pre]).unwrap_or_default();
+        report += &format!("{c:?}: strike {strike:?}, want {want:?}, table {:?}, ducks {ducks:?}{}\n", duel_look::cine::finish::finish_frame(c), if ok { "" } else { "  <- WRONG" });
         bad |= !ok;
     }
     eprintln!("{report}");
@@ -175,6 +175,7 @@ fn hit_scene(mode: Mode, frames: usize, script: &[(usize, usize, i64)]) -> (Vec<
 /// human and never for a CPU victim or a lighter hit; CPU against CPU (no human) never ducks.
 #[test]
 fn hit_duck_fires_for_a_human_victim_only() {
+    assert_eq!(duel_look::audio::duck::DuckKnobs::new(data()).dmg, 60.0, "*HF-DUCK-DMG*: the 60 the script's 60 / 59 hits straddle");
     let script = [(1300, 0, 80), (1400, 1, 80), (1500, 0, 40), (1600, 0, 60), (1700, 1, 150), (1800, 0, 59)];
     let (log, [h, c, ok]) = hit_scene(Mode::VsCpu, 1900, &script);
     eprintln!("VS CPU (P1 human, idle):\n{}", log.join("\n"));

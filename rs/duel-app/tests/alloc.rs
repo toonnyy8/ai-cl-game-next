@@ -67,7 +67,7 @@ fn sound_path_allocates_nothing() {
     let data: &'static Data = Box::leak(Box::new(Data::embedded()));
     let inputs = SceneInputs { width: 640, height: 360, density: 1.0, msaa: 4, render_scale: 1.0, pixel_lights: 8, coarse: false, scene_scale_cap: 1.0, safe_top: 0.0, safe_bottom: 0.0 };
     let mut g = Game::new(data, inputs);
-    while !with_mixer(|mx| g.audio_step(mx)) {} // (startup: the 51 sounds, one a step)
+    while !with_mixer(|mx| g.audio_step(mx)) {} // (startup: the 53 sounds, one a step)
     let mut out = FrameOut::default();
     g.queue_cmd(2005);
     let (mut n, mut frames, mut owed) = (0u64, 0u64, 0usize);

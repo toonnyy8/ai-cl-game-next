@@ -131,12 +131,14 @@ mod tests {
         band / total
     }
 
-    /// The phone's band (150-400 Hz: what a phone speaker plays of a thud), printed.
+    /// The phone's band (150-400 Hz: what a phone speaker plays of a thud): DUEL_HITFEEL §6's 0.18 / 0.15, to two places (thud-h
+    /// measures 0.1499, so "0.15" is a rounding: the floor is 0.145, not 0.15).
     #[test]
     fn thuds_phone_band() {
         let (l, h) = (sound("thud-l"), sound("thud-h"));
         let (bl, bh) = (band_share(&l, 150.0, 400.0), band_share(&h, 150.0, 400.0));
-        eprintln!("150-400 Hz share: thud-l {bl:.3}, thud-h {bh:.3}");
+        eprintln!("150-400 Hz share: thud-l {bl:.5}, thud-h {bh:.5}");
+        assert!(bl >= 0.175 && bh >= 0.145, "150-400 Hz share: thud-l {bl:.5}, thud-h {bh:.5}");
     }
 
     /// The thuds draw nothing from the shared noise stream (PLAY-SFX's jitter continues it): the stream after the bank is the

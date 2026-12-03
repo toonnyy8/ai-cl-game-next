@@ -1,6 +1,7 @@
-//! Sound against the shell key (docs/bevy/M3B_NOTES.md §6), bit for bit: the bank's 51 sounds against `$ORACLE/sound/<key>.f32`; the
-//! `sound` scene's call stream replayed into the Mixer by the audio rule against its mixed PCM; the game's frames (`sound`, `menus`)
-//! making the `.au` call streams and PCM; and Review Focus 3, a suspended AudioContext piling nothing up.
+//! Sound against the shell key (docs/bevy/M3B_NOTES.md §6), bit for bit: the bank's first 51 sounds (KEY_SLOTS of 53; the
+//! thuds are not in the key) against `$ORACLE/sound/<key>.f32`; the `sound` scene's call stream replayed into the Mixer by the audio
+//! rule against its mixed PCM; the game's frames (`sound`, `menus`) making the `.au` call streams and PCM; and Review Focus 3, a
+//! suspended AudioContext piling nothing up.
 use duel_look::audio::bank::KEY_SLOTS;
 use duel_look::audio::key::{read_au, rule_frames, same_calls, Au};
 use duel_look::audio::{AuRng, Bank, Call, Mixer, Player, AU_NV, SOUNDS};
@@ -67,7 +68,7 @@ fn bank_matches_key() {
         }
     }
     assert!(bank.done());
-    assert!(bad.is_empty(), "{} of 51 sounds differ:\n{}", bad.len(), bad.join("\n"));
+    assert!(bad.is_empty(), "{} of {KEY_SLOTS} keyed sounds differ:\n{}", bad.len(), bad.join("\n"));
 }
 
 /// `sound`'s `.au` (every frame of 0-2100 keyed: the whole call stream) replayed into the Mixer: each call as recorded (a play must
