@@ -1076,7 +1076,7 @@ impl<'d> Scene<'d> {
         if freeze {
             self.freeze(hold);
         }
-        self.impact("negative", 2.0);
+        self.impact("ink", 2.0);
     }
 
     /// Hisagi's scripts' step-mode look forms at frame CF (his place and facing kept after them for the next frame's ghosts).
@@ -1110,7 +1110,7 @@ impl<'d> Scene<'d> {
                 self.face(a, Face::Neutral, 0.55);
                 self.hold(v, 12.0);
                 self.freeze(12.0);
-                self.impact("negative", 2.0);
+                self.impact("ink", 2.0);
                 self.silence(20.0);
                 self.shot_on(m, a, 16.0, 1.25, 1.62, 1.6, 0.0, 0.0);
                 self.lens(36.0, 0.0);
@@ -1130,7 +1130,7 @@ impl<'d> Scene<'d> {
             }
             42 => self.sfx("chain-rattle", 0.8, 1.0),
             50 => {
-                self.impact("negative", 2.0);
+                self.impact("ink", 2.0);
                 self.shot_on(m, a, 62.0, 9.5, 1.3, 2.2, 0.0, -1.4);
                 self.lens(50.0, 0.0);
                 self.shake(0.35, 0.5);
@@ -1167,7 +1167,7 @@ impl<'d> Scene<'d> {
             }
             135 => {
                 self.clip(m, a, "hs-k-stance", 10.0, 1.0, 0.0);
-                self.impact("negative", 1.0);
+                self.impact("ink", 1.0);
                 let (p, q) = (pos_of(m, a), pos_of(m, v));
                 let d = hypot(q[0] - p[0], q[2] - p[2]);
                 self.shot_on(m, a, 30.0, 7.0 + 0.6 * d, 1.4, 2.0, 0.5 * d, -(1.0 + 0.3 * d));
@@ -1233,7 +1233,7 @@ impl<'d> Scene<'d> {
             }
             98 => {
                 self.clip(m, v, "sh-down", 3.0, 1.0, 0.0);
-                self.impact("negative", 2.0);
+                self.impact("ink", 2.0);
                 self.shake(0.35, 0.4);
                 self.sfx("ground-crack", 1.0, 1.0);
                 self.sfx("land", 1.0, 1.0);
@@ -1313,7 +1313,7 @@ impl<'d> Scene<'d> {
                 self.sfx("ground-crack", 1.0, 1.0);
                 self.sfx("explode", 0.6, 0.5);
                 self.shake(0.35, 0.4);
-                self.impact("negative", 1.0);
+                self.impact("ink", 1.0);
                 let (x, z) = lane_at(m, a, v, 3.0);
                 vfx_shockwave(&mut self.em(), x, z, 2.2, PAL_DUST);
                 self.impact_splash(x, 0.0, z, 8.0, 0.07);
@@ -1415,7 +1415,7 @@ impl<'d> Scene<'d> {
                 self.lens(46.0, 0.0);
             }
             128 => {
-                self.impact("negative", 1.0);
+                self.impact("ink", 1.0);
                 self.sfx("chain-snap", 0.7, 1.0);
                 self.shake(0.25, 0.6);
                 self.focus(20.0, Some(actor_point(m, v, 1.45)));
@@ -1506,7 +1506,7 @@ impl<'d> Scene<'d> {
             100 => {
                 self.clip(m, a, "hs-s-kubikake", 0.0, 0.0, 18.0 / 60.0);
                 self.clip(m, v, "sh-down", 0.0, 1.0, 0.0);
-                self.impact("negative", 1.0);
+                self.impact("ink", 1.0);
                 self.sfx("chain-snap", 0.6, 1.0);
                 if self.portrait_p() {
                     self.shot_on(m, a, 75.0, 6.8, 1.8, 0.6, 0.9, 0.0);
@@ -1527,7 +1527,7 @@ impl<'d> Scene<'d> {
                 self.clip(m, a, "hs-s-raiden", 2.0, 0.0, 23.0 / 60.0);
                 self.clip(m, v, "sh-kikon-victim", 4.0, 1.0, 0.0);
                 self.hold(v, 6.0);
-                self.impact("negative", 2.0);
+                self.impact("ink", 2.0);
                 self.sfx("chain-rattle", 1.0, 1.0);
                 self.lens(46.0, 0.0);
             }
@@ -1559,7 +1559,7 @@ impl<'d> Scene<'d> {
                 self.sfx("sizzle", 0.9, 1.0);
                 self.shake(0.2, 0.5);
                 self.face(v, Face::Hurt, 3.0);
-                self.impact("negative", 1.0);
+                self.impact("ink", 1.0);
             }
             80 => self.sfx("sizzle", 1.1, 1.0),
             90 => {
@@ -1567,7 +1567,7 @@ impl<'d> Scene<'d> {
                 self.lens(46.0, 0.0);
                 self.card(Some(Card::White), Some(v));
                 self.silhouette_black(v);
-                self.impact("negative", 2.0);
+                self.impact("ink", 2.0);
                 self.sfx("sizzle", 1.6, 1.0);
             }
             93 | 114 => {
@@ -1784,7 +1784,7 @@ impl<'d> Scene<'d> {
                 self.clip(m, a, "hs-cine-shake", 3.0, 1.0, 0.0);
                 self.face(a, Face::Hurt, 1.2);
                 self.face(v, Face::Hurt, 1.2);
-                self.impact("negative", 1.0);
+                self.impact("ink", 1.0);
                 self.sfx("chain-snap", 0.6, 1.0);
                 self.shake(0.2, 0.4);
                 self.focus(10.0, Some(actor_point(m, a, 1.5)));
@@ -1816,7 +1816,7 @@ impl<'d> Scene<'d> {
             25 => self.lens(54.0, 0.0),
             30 => self.sfx("chain-snap", 0.5, 1.0),
             34 => {
-                self.impact("negative", 1.0);
+                self.impact("ink", 1.0);
                 self.shake(0.2, 0.4);
                 self.sfx("explode", 0.5, 0.5);
                 self.sfx("chain-rattle", 0.6, 1.0);

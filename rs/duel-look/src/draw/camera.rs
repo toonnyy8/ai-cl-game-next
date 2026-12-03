@@ -173,6 +173,12 @@ pub struct CamKnobs {
     /// fx.lisp `*shake-hz*` (START-GAME sets 12) and `*shake-mult*`.
     pub shake_hz: f32,
     pub shake_mult: f32,
+    /// HF2 (DUEL_HITFEEL): a hit's kick: `*HF-SHAKE-HZ*`, `*HF-SHAKE-REF-DIST*` (the camera distance of ×1) and the tiers
+    /// [horizontal amp, vertical amp, seconds]: under 60 damage (`-LIGHT-`), 60 or more (`-HEAVY-`), 150 or more or a breaker
+    /// (`-BIG-`, its vertical `-BIG-UP*` × its amp).
+    pub kick_hz: f32,
+    pub kick_ref_dist: f32,
+    pub kick_tiers: [[f32; 3]; 3],
     /// The portrait camera's: `*pt-back*` `*pt-up*` `*pt-shoulder*` `*pt-close*` `*pt-side*` `*pt-lead*` `*pt-head*`
     /// `*pt-frame-bottom*` `*pt-band-fov*` `*pt-fov-min*` `*pt-fov-max*`, and onehand.lisp `*pt-center-lift*` (CSS px).
     pub pt_back: f32,
@@ -208,6 +214,13 @@ impl CamKnobs {
             behind_rate: k("*BEHIND-RATE*"),
             shake_hz: k("*SHAKE-HZ*"),
             shake_mult: k("*SHAKE-MULT*"),
+            kick_hz: k("*HF-SHAKE-HZ*"),
+            kick_ref_dist: k("*HF-SHAKE-REF-DIST*"),
+            kick_tiers: [
+                [0.0, k("*HF-SHAKE-LIGHT-AMP*"), k("*HF-SHAKE-LIGHT-SECS*")],
+                [k("*HF-SHAKE-HEAVY-AMP*"), 0.0, k("*HF-SHAKE-HEAVY-SECS*")],
+                [k("*HF-SHAKE-BIG-AMP*"), k("*HF-SHAKE-BIG-AMP*") * k("*HF-SHAKE-BIG-UP*"), k("*HF-SHAKE-BIG-SECS*")],
+            ],
             pt_back: k("*PT-BACK*"),
             pt_up: k("*PT-UP*"),
             pt_shoulder: k("*PT-SHOULDER*"),
@@ -239,6 +252,8 @@ pub struct CamState {
     pub pt_lens: bool,
     /// `*shake*`: amp dur left noise-t ox oy oz.
     pub shake: [f32; 8],
+    /// HF2: the running hit kick (added to the shake).
+    pub kick: Kick,
     /// `*pcam*`: [0] the portrait orbit's lead over `*behind-yaw*`, [2] the smoothed vertical FOV ([1], DECK-UPDATE's lens lift, is
     /// `Band::lift`).
     pub pcam: [f32; 3],
@@ -246,7 +261,7 @@ pub struct CamState {
 
 impl Default for CamState {
     fn default() -> Self {
-        CamState { eye: [0.0, 3.0, 12.0], at: [0.0, 1.0, 0.0], ang: 0.0, dist: 7.0, cut: true, punch_t: 0.0, anchor: [0.0; 3], pt_lens: false, shake: [0.0; 8], pcam: [0.0; 3] }
+        CamState { eye: [0.0, 3.0, 12.0], at: [0.0, 1.0, 0.0], ang: 0.0, dist: 7.0, cut: true, punch_t: 0.0, anchor: [0.0; 3], pt_lens: false, shake: [0.0; 8], kick: Kick::default(), pcam: [0.0; 3] }
     }
 }
 
@@ -493,7 +508,52 @@ pub fn shake_update(st: &mut CamState, cam: &mut Camera, kn: &CamKnobs, cos: &mu
         }
     }
     let a = if s[1] > 0.0 { s[0] * (s[2] / s[1]) } else { 0.0 };
-    cam.shake = [a * s[4], a * s[5], a * s[6]];
+    let o = kick_offset(&st.kick, kn.kick_hz);
+    let dk = kick_dist_k(duel_sim::math::hypot3(cam.pos[0] - cam.target[0], cam.pos[1] - cam.target[1], cam.pos[2] - cam.target[2]), kn.kick_ref_dist);
+    cam.shake = [a * s[4] + dk * o[0], a * s[5] + dk * o[1], a * s[6] + dk * o[2]];
+    st.kick.t += dt;
+}
+
+/// HF2 (DUEL_HITFEEL): a hit's camera kick: V the world offset at full strength, DUR its seconds, T its age.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Kick {
+    pub v: [f32; 3],
+    pub dur: f32,
+    pub t: f32,
+}
+
+/// The kick's envelope at its age: (1 - t/dur)^2, strong first; 0 once it ran out.
+pub fn kick_env(k: &Kick) -> f32 {
+    if k.t >= k.dur {
+        return 0.0;
+    }
+    let u = 1.0 - k.t / k.dur;
+    u * u
+}
+
+/// The kick's offset at its age: V x envelope x cos(2 pi HZ t) (a damped oscillation that starts at its peak).
+pub fn kick_offset(k: &Kick, hz: f32) -> [f32; 3] {
+    let a = kick_env(k) * f_cos(2.0 * std::f32::consts::PI * hz * k.t);
+    k.v.map(|x| x * a)
+}
+
+/// The amplitude's camera-distance factor: DIST / REF clamped to 0.7-1.6 (a far camera shakes more).
+pub fn kick_dist_k(dist: f32, ref_dist: f32) -> f32 {
+    f_min(1.6, f_max(0.7, dist / f_max(0.01, ref_dist)))
+}
+
+/// A hit's kick: the tier by DMG (BREAKER the top one), along the screen-horizontal part of the hit direction (DX DZ) on the
+/// camera's RIGHT axis, MULT `*shake-mult*`. The camera moves against the hit, so the world jolts along it. The part of the
+/// horizontal amplitude the projection loses (a hit along the view: the behind and portrait cameras) goes up, so no heavy hit
+/// loses its kick.
+pub fn kick_of(kn: &CamKnobs, dmg: i64, breaker: bool, dx: f32, dz: f32, right: [f32; 3], mult: f32) -> Kick {
+    let [h, up, dur] = kn.kick_tiers[if dmg >= 150 || breaker { 2 } else if dmg >= 60 { 1 } else { 0 }];
+    let l = f_hypot(right[0], right[2]);
+    let (rx, rz) = if l > 1e-4 { (right[0] / l, right[2] / l) } else { (0.0, 0.0) };
+    let s = dx * rx + dz * rz;
+    let side = -h * s * mult;
+    let up = f_max(up, h * (1.0 - s.abs())) * mult;
+    Kick { v: [rx * side, up, rz * side], dur, t: 0.0 }
 }
 
 /// MENU-CAMERA's subject: the title's orbit (ELAPSED-TIME), RESULTS' winner, SELECT's fighter being picked (with the focused card's
@@ -608,5 +668,38 @@ mod tests {
     }
     fn hypot3(a: f32, b: f32, c: f32) -> f32 {
         duel_sim::math::hypot3(a, b, c)
+    }
+
+    /// HF2: a heavy hit's kick is strong first and inside its envelope on every frame; the tiers; the hit's side on screen; the
+    /// distance clamp; a hit along the view keeps its strength (vertical). `--nocapture` prints the heavy kick per 60 Hz frame.
+    #[test]
+    fn hit_kick_is_directional_and_strong_first() {
+        let kn = CamKnobs::new(&duel_data::Data::embedded());
+        let right = [1.0, 0.0, 0.0];
+        let k = kick_of(&kn, 90, false, 1.0, 0.0, right, 1.0);
+        assert_eq!((k.v[1], k.dur), (0.0, 0.18), "heavy: along the hit only, 0.18 s");
+        assert!((k.v[0] + 0.09).abs() < 1e-6, "the camera moves against the hit: {:?}", k.v);
+        let mut k2 = k;
+        let mut peak = 0.0f32;
+        for f in 0..12 {
+            let o = kick_offset(&k2, kn.kick_hz);
+            println!("heavy kick f{f:2} t {:.4} x {:+.4} m (envelope {:.4})", k2.t, o[0], 0.09 * kick_env(&k2));
+            assert!(o[0].abs() <= 0.09 * kick_env(&k2) + 1e-6, "f{f}: inside the envelope");
+            if f == 0 {
+                peak = o[0].abs();
+            }
+            assert!(o[0].abs() <= peak + 1e-6, "f{f}: frame 0 is the peak");
+            k2.t += 1.0 / 60.0;
+        }
+        assert_eq!(kick_offset(&k2, kn.kick_hz), [0.0; 3], "over after 0.18 s");
+        let l = kick_of(&kn, 30, false, 1.0, 0.0, right, 1.0);
+        assert_eq!((l.v, l.dur), ([0.0, 0.02, 0.0], 0.08), "light: vertical only");
+        let b = kick_of(&kn, 30, true, -1.0, 0.0, right, 1.0);
+        assert!((b.v[0] - 0.2).abs() < 1e-6 && (b.v[1] - 0.06).abs() < 1e-6 && b.dur == 0.3, "a breaker is the top tier: {b:?}");
+        let big = kick_of(&kn, 150, false, 1.0, 0.0, right, 1.0);
+        assert!((big.v[0] + 0.2).abs() < 1e-6 && (big.v[1] - 0.06).abs() < 1e-6 && big.dur == 0.3, "150 damage is the top tier: {big:?}");
+        let along = kick_of(&kn, 90, false, 0.0, -1.0, right, 1.0);
+        assert!(along.v[0].abs() < 1e-6 && (along.v[1] - 0.09).abs() < 1e-6, "a hit along the view kicks up: {along:?}");
+        assert_eq!((kick_dist_k(3.0, 6.0), kick_dist_k(12.0, 6.0), kick_dist_k(15.0, 6.0)), (0.7, 1.6, 1.6));
     }
 }

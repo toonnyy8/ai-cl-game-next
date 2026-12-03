@@ -3,7 +3,7 @@
 //! ken-art.lisp's Bankai bursts, and the model looks the fighters' draw shows (SMEAR, HOLD-POSE, MODEL-SUPER / -FLASH, START-GHOST,
 //! FACE-BEAT: draw/fighter.rs). The big words (ANNOUNCE) are the canvas' (`canvas.rs` draws them); the HUD's cues are M3b's.
 use super::crack::{stage_debris, stage_mark};
-use super::screen::{focus_lines, impact_frame, shake};
+use super::screen::{focus_lines, hit_kick, impact_frame, shake};
 use super::shapes::{PAL_BLOOD, PAL_DUST, PAL_HIT};
 use super::stamps::*;
 use super::{Em, P_T_SHARD};
@@ -114,14 +114,7 @@ impl<'d> Scene<'d> {
             hit_flash(md, duel_sim::cl::max_f32(0.06, hs as f32 / 60.0));
         }
         self.vib_hit(m, att, def, dx, dz, hs, look);
-        let d = &mut self.draw;
-        if dmg >= 150 {
-            shake(d, 0.22, 0.3);
-        } else if dmg >= 60 {
-            shake(d, 0.09, 0.18);
-        } else {
-            shake(d, 0.03, 0.1);
-        }
+        hit_kick(&mut self.draw, dmg, kind == "breaker", dx, dz);
         if kind == "fire" {
             stage_mark(&mut self.em(), false, x, z, 0.8);
         } else if dmg >= 150 || kind == "breaker" {
@@ -218,7 +211,7 @@ impl<'d> Scene<'d> {
                 self.sfx_at("clang", x, y, z, 1.0, 1.0);
                 self.sfx_at("sizzle", x, y, z, 1.0, 1.0);
                 shake(&mut self.draw, 0.12, 0.2);
-                impact_frame(&mut self.draw, "negative", 1.0);
+                impact_frame(&mut self.draw, "ink", 1.0);
                 self.announce("PARRY", None, [1.0, 0.55, 0.2, 1.0], 0.7, true, None);
             }
             Event::Refused { e, cmd } => {
@@ -243,7 +236,7 @@ impl<'d> Scene<'d> {
                 self.sfx_at("guard-break", x, y, z, 1.0, 1.2);
                 self.sfx_at("clang", x, y, z, 1.0, 0.8);
                 shake(&mut self.draw, 0.15, 0.25);
-                impact_frame(&mut self.draw, "negative", 1.0);
+                impact_frame(&mut self.draw, "ink", 1.0);
                 self.announce("GUARD CRUSH", None, [0.78, 0.83, 0.89, 1.0], 1.0, false, None);
             }
             Event::GuardBack { e } => {
@@ -273,7 +266,7 @@ impl<'d> Scene<'d> {
                 shake(&mut self.draw, 0.25, 0.3);
                 stage_mark(&mut self.em(), true, x, z, 1.2);
                 stage_debris(&mut self.em(), x, z, 4, 1.0);
-                impact_frame(&mut self.draw, "negative", 2.0);
+                impact_frame(&mut self.draw, "ink", 2.0);
                 self.focus(20.0, Some([x, y, z]));
                 self.announce("CLASH", None, [1.0; 4], 0.9, false, None);
             }
@@ -346,12 +339,14 @@ impl<'d> Scene<'d> {
                 self.play("konpaku-shatter", 1.0);
             }
             Event::Kikon { att, .. } => {
+                self.ko_negative(m);
                 self.play("bell", 1.0);
                 if let Some(md) = self.md(att) {
                     md.sup = 0.15;
                 }
             }
-            Event::SoulBreak { .. } | Event::Bankai { .. } => {}
+            Event::SoulBreak { .. } => self.ko_negative(m),
+            Event::Bankai { .. } => {}
             Event::Hellfire { e } => {
                 // port: feedback.lisp FEEDBACK-SYSTEM :hellfire — a FIRE shockwave (VFX-SHOCKWAVE's :rgb (1 0.5 0.15)), the shake, a scorch
                 let p = pos_of(m, e);
@@ -395,6 +390,14 @@ impl<'d> Scene<'d> {
         }
     }
 
+    /// HF4 (DUEL_HITFEEL): the hit that ends the match (its Kikon or Soul Break's cinematic goes on to MATCH-OVER) gets the
+    /// negative frame, 2 frames, over the cinematic's frame-0 forms (they ran in the sink's first pass).
+    fn ko_negative(&mut self, m: &Match) {
+        if matches!(m.cine.as_ref().and_then(|c| c.after), Some(duel_sim::cine::After::MatchOver(_))) {
+            impact_frame(&mut self.draw, "negative", 2.0);
+        }
+    }
+
     /// FEEDBACK-SYSTEM's :ken-bk-burst arm (Kenpachi's special AS, DUEL_KEN_V3 §30).
     fn ken_bk_burst(&mut self, m: &Match, e: Entity, kind: &'static str) {
         let (p, yaw) = (pos_of(m, e), yaw_of(m, e));
@@ -410,7 +413,7 @@ impl<'d> Scene<'d> {
                 shake(&mut self.draw, 0.45, 0.6);
             }
             "chigiri-draw" => {
-                impact_frame(&mut self.draw, "negative", 1.0);
+                impact_frame(&mut self.draw, "ink", 1.0);
                 self.sfx_on(m, "rift-open", e, 1.0, 1.0);
             }
             "chigiri-still" => {

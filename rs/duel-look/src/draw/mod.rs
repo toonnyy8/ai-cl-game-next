@@ -269,9 +269,9 @@ fn draw_scene(sc: &mut Scene, m: &mut Match, rdt: f32, cdt: f32, out: &mut Frame
     fx::stamps::stamps_draw(&mut c, rdt);
     // (*impact-next*: only the retired NOME ladder's :rung queues one)
     if c.fx.stamps.burst_flag > 0.0 {
-        // a Burst ring fired: its beat (a negative frame, the white back-rim)
+        // a Burst ring fired: its beat (an ink frame, HF4; the white back-rim)
         c.fx.stamps.burst_flag = 0.0;
-        fx::screen::impact_frame(d, "negative", 1.0);
+        fx::screen::impact_frame(d, "ink", 1.0);
         fx::screen::back_rim(d, 3.0);
     }
     let mut c = Ctx { out: &mut *out, cam: &d.camera, cos: &mut sc.cos, fx: &mut sc.fx, clock: d.post.fx_clock };

@@ -477,6 +477,7 @@ impl<'d> Scene<'d> {
         self.fx.clear();
         self.draw.cam.shake = [0.0; 8];
         self.draw.camera.shake = [0.0; 3];
+        self.draw.cam.kick = crate::draw::camera::Kick::default();
     }
 }
 
