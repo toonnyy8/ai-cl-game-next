@@ -21,9 +21,14 @@ fn inputs() -> SceneInputs {
 
 /// A battle 10 frames in (both models built), Ichigo against Kenpachi.
 fn battle() -> (Scene<'static>, Match) {
+    battle_in(Mode::VsCpu)
+}
+
+/// The same in MODE (`Mode::VsPlayer` with no input: both sides stand still).
+fn battle_in(mode: Mode) -> (Scene<'static>, Match) {
     let (mut sc, mut m, mut s, mut out) = (Scene::new(data(), inputs()), Match::new(data()), Search::new(), duel_look::FrameOut::default());
     flow::go_title(&mut m);
-    (m.picks, m.mode, m.match_seed, m.skip_cines) = ([Character::Ichigo, Character::Kenpachi], Mode::VsCpu, 1, true);
+    (m.picks, m.mode, m.match_seed, m.skip_cines) = ([Character::Ichigo, Character::Kenpachi], mode, 1, true);
     flow::start_match(&mut m, &mut s);
     for _ in 0..10 {
         assert!(flow::frame(&mut m, &mut s, &mut NoInput, &mut sc, 1.0 / 60.0), "{:?}", m.fatal);
@@ -132,4 +137,50 @@ fn reduced_motion_turns_the_vibration_off() {
     assert_eq!(md(&sc, m.p2).vib, Default::default());
     assert_eq!(md(&sc, m.p1).vib, Default::default());
     assert!(md(&sc, m.p2).hit_flash > 0.0, "the flash stays (plain white: `draw::fighter::hit_flash_inked`)");
+}
+
+/// The distance from P to the segment A B.
+fn seg_dist(p: [f32; 3], a: [f32; 3], b: [f32; 3]) -> f32 {
+    let (ab, ap) = ([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [p[0] - a[0], p[1] - a[1], p[2] - a[2]]);
+    let l2 = ab.iter().map(|v| v * v).sum::<f32>();
+    let u = if l2 > 1e-8 { ((ap[0] * ab[0] + ap[1] * ab[1] + ap[2] * ab[2]) / l2).clamp(0.0, 1.0) } else { 0.0 };
+    (0..3).map(|k| (ap[k] - u * ab[k]).powi(2)).sum::<f32>().sqrt()
+}
+
+#[test]
+fn a_heavy_swing_landing_on_its_first_active_frame_captures_a_brush() {
+    // Ichigo's AS1 (an SP: the heavy look; window from frame 21) on Kenpachi standing 1.5 m in front, nobody pressing anything
+    let (mut sc, mut m) = battle_in(Mode::VsPlayer);
+    let (a, b) = (m.p1, m.p2);
+    m.transform.get_mut(a).unwrap().pos = [0.0, 0.0, 0.0];
+    m.transform.get_mut(b).unwrap().pos = [1.5, 0.0, 0.0];
+    duel_sim::cine::face_each_other(&mut m, a, b, None);
+    let kit = duel_sim::kit::find_kit(m.data, "ichigo", "base");
+    let id = duel_sim::fighter::id_of(&m, duel_sim::kit::kit_move(m.data, kit, "ic-as1").unwrap());
+    let s0 = m.data.moves.iter().find(|mv| mv.id == "ichigo/base/ic-as1").unwrap().s as i64;
+    duel_sim::fighter::start_move(&mut m, a, id, None);
+    let (mut s, mut out) = (Search::new(), duel_look::FrameOut::default());
+    for _ in 0..60 {
+        assert!(flow::frame(&mut m, &mut s, &mut NoInput, &mut sc, 1.0 / 60.0), "{:?}", m.fatal);
+        let pend = md(&sc, a).brush;
+        if pend[11] == -1.0 {
+            assert_eq!(m.fighter.get(a).unwrap().sf, s0, "the hit lands on the first active frame");
+            duel_look::draw_frame(&mut sc, &mut m, 1.0 / 60.0, &mut out);
+            let (mo, hit) = (md(&sc, a), [pend[0], pend[1], pend[2]]);
+            assert!(mo.brush[11] > 0.0, "captured: {:?}", mo.brush);
+            let n = mo.trail[6 * duel_look::fx::vfx::TRAIL_N] as usize;
+            let near = (0..n).filter(|&i| {
+                let t = &mo.trail[6 * i..6 * i + 6];
+                seg_dist(hit, [t[0], t[1], t[2]], [t[3], t[4], t[5]]) <= 1.2
+            });
+            assert!(near.count() >= 3, "at least 3 samples within 1.2 m of the hit ({n} in the trail)");
+            let t = &mo.trail[6 * (n - 1)..6 * n]; // (the newest: this drawing's, the contact pose)
+            let tip07: Vec<f32> = (0..3).map(|k| t[k] + 0.7 * (t[k + 3] - t[k])).collect();
+            assert_eq!(mo.brush[3..6], tip07[..], "the brush ends on the contact pose's sample");
+            return;
+        }
+        duel_look::draw_frame(&mut sc, &mut m, 1.0 / 60.0, &mut out);
+        flow::frame_end(&mut m, &mut s);
+    }
+    panic!("the swing never landed");
 }

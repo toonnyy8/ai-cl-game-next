@@ -466,8 +466,9 @@ pub fn brush_step(t: f32, fade: f32, held: bool, rdt: f32) -> (f32, f32) {
     (t, 0.98 * f_min(1.0, t / f_max(fade, 1e-3)))
 }
 
-/// HF9: settle a pending brush B from TR, the trail before this drawing's sample is pushed (the draw calls it only on a drawing that
-/// pushes one, so HF1's vibration of this pose never enters it): captured, or none.
+/// HF9: settle a pending brush B from TR, the trail with this drawing's sample (the contact pose) pushed: captured, or none. The draw
+/// calls it only on a drawing that pushes a sample (a stale trail never settles it); the newest sample carries the attacker's HF1
+/// offset (at most `*HF-VIB-ATT*` x the amplitude, about 2 cm), the lead's ruling: a brush that shows over a 2 cm exactness.
 pub fn brush_settle(c: &Ctx, b: &mut Brush, tr: &Trail) {
     if b[11] < 0.0 {
         let kn = &c.fx.knobs;

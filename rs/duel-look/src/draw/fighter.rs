@@ -987,8 +987,8 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
             && f.sf >= (mv.s - 4) as i64
             && f.sf < (mv.s + mv.a + 3) as i64
         {
-            crate::fx::vfx::brush_settle(&c, &mut md.brush, &md.trail); // (HF9: from the samples before this drawing's vibrated pose)
             trail_push(&mut md.trail, base, tip);
+            crate::fx::vfx::brush_settle(&c, &mut md.brush, &md.trail); // (HF9: the contact pose included, with ATT's ~2 cm vibration)
         } else {
             trail_decay(&mut md.trail);
         }
