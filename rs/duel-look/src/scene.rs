@@ -132,6 +132,8 @@ pub struct Model<'d> {
     pub vib: crate::draw::fighter::Vib,
     pub hit_flash: f32,
     pub hit_flash_n: u32,
+    /// HF9: the solid brush of the last heavy hit (`fx::vfx::Brush`).
+    pub brush: crate::fx::vfx::Brush,
 }
 
 /// An expression (draw.lisp FACE-OF; `*face-hides*`' rows).
@@ -185,6 +187,7 @@ impl<'d> Model<'d> {
             vib: crate::draw::fighter::Vib::default(),
             hit_flash: 0.0,
             hit_flash_n: 0,
+            brush: [0.0; 12],
         }
     }
 }

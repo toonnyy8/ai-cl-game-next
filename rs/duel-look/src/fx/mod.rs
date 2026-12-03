@@ -92,6 +92,11 @@ pub struct Knobs {
     pub oni_k_attack: f32,
     /// HF8 / HF10's splats and stains (DUEL_HITFEEL §4).
     pub splat: splat::SplatKnobs,
+    /// HF9 (DUEL_HITFEEL): `*HF-BRUSH-SAMPLES*` the trail samples the brush keeps, `*HF-BRUSH-WIDTH*` x the smear's half-width,
+    /// `*HF-BRUSH-FADE*` its seconds after the hitstop.
+    pub brush_samples: usize,
+    pub brush_width: f32,
+    pub brush_fade: f32,
 }
 
 impl Knobs {
@@ -107,6 +112,9 @@ impl Knobs {
             glass: ["reiatsu", "nozarashi", "nomihose", "oni", "oni-ink"].map(glass_of),
             oni_k_attack: f("*ONI-K-ATTACK*"),
             splat: splat::SplatKnobs::new(d),
+            brush_samples: f("*HF-BRUSH-SAMPLES*") as usize,
+            brush_width: f("*HF-BRUSH-WIDTH*"),
+            brush_fade: f("*HF-BRUSH-FADE*"),
         }
     }
 }

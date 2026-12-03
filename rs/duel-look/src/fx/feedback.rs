@@ -109,6 +109,7 @@ impl<'d> Scene<'d> {
                 smear(md, dx, dz);
             }
         }
+        self.hf_brush(att, look, x, y, z);
         self.hit_sound(m, def, x, y, z, kind, counter); // (DUEL_HITFEEL HF5 + HF6: audio/hit.rs)
         if let Some(md) = self.md(def) {
             hit_flash(md, duel_sim::cl::max_f32(0.06, hs as f32 / 60.0));

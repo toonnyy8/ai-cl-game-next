@@ -988,6 +988,8 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
         }
         vfx_smear(&mut c, &md.trail, &mut md.blade_smear, kit.smear.unwrap_or(1));
     }
+    let md = &mut models[mi];
+    crate::fx::vfx::vfx_brush(&mut c, &mut md.brush, &md.trail, m.time.hitstop > 0, rdt);
     let a = AuraIn {
         e,
         side: f.side as usize,
