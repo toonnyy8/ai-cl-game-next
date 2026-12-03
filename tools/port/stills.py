@@ -22,6 +22,9 @@ Rust side a second time into rust2/ and checks every still byte for byte (the pa
 --base DIST (M6-R3, the old looks gate for a change the user asks for after the port): the reference side is the Rust dist BASE
 (rust-base/, built before the change) instead of the frozen dist, both pages run `?stills` (the shipped page, the user's rulings on),
 the sheets read Base | New, and every still must be byte-identical to BASE's (note `base: bytes identical`, else `base: DIFFER`, exit 1).
+RETIRED (key mode): a still a requested change moved (docs/bevy/PARITY_RETIRED.md) is not held to SSIM 0.98 against the frozen page but
+to its own SSIM at retirement less FLOOR (0.02): below that it is noted `BELOW FLOOR` (exit 1), so a retired still that breaks (a black
+frame, a missing fighter) still fails.
 
 SSIM: Wang et al. 2004 on the luma (BT.601), an 11 x 11 Gaussian window (sigma 1.5), K1 0.01, K2 0.03, L 255, the mean over the
 image (numpy only: skimage is not installed and no pip dependency is added).
@@ -36,18 +39,20 @@ ALIAS = {"2005": "cvc-ik", "2006": "cvc-ii"}
 DEFAULT = ["menus", "cvc-ii", "cvc-ik", "cvc-kh", "cvc-hk", "cine-ken", "cine-ko", "cine-ichigo", "fx-a", "mobile",
            "cine-hisagi", "sheet-hisagi", "cvc-yk", "cine-yama", "practice", "practice-phone"]
 SKIPPED = []
-# (scene, still) -> the DEVLOG § of the requested change that moved it (docs/bevy/PARITY_RETIRED.md): in key mode such a still is
-# rendered and kept in --twice's byte check, its SSIM against the frozen page reported but not judged (note `retired (DEVLOG §N)`)
+# (scene, still) -> (the DEVLOG § of the requested change that moved it, its SSIM at retirement) (docs/bevy/PARITY_RETIRED.md): in key
+# mode such a still is rendered and kept in --twice's byte check, held to its SSIM at retirement less FLOOR instead of 0.98
 RETIRED = {
-    # DUEL_HITFEEL batch 1 (hit feel + ink effects, presentation only): every still under SSIM 0.98 against the frozen page after it
-    **{("cvc-ii", s): "DEVLOG §886" for s in ("w0-0", "w1-0", "w1-1", "w2-0", "w3-0")},
-    **{("cvc-ik", s): "DEVLOG §886" for s in ("w0-0", "w1-0", "w1-1", "w2-0", "w3-0")},
-    **{("cvc-kh", s): "DEVLOG §886" for s in ("w0-0", "w1-0", "w2-0", "w3-0")},
-    **{("cvc-hk", s): "DEVLOG §886" for s in ("w0-0", "w1-0", "w2-0", "w3-0")},
-    **{("cine-ken", s): "DEVLOG §886" for s in ("ken-nozarashi-026",)},
-    **{("fx-a", s): "DEVLOG §886" for s in ("smear-a", "smear-b", "guard-break")},
-    **{("cvc-yk", s): "DEVLOG §886" for s in ("w0-0", "w1-0", "w1-1", "w2-0", "w3-0")},
+    # DUEL_HITFEEL batch 1 (hit feel + ink effects, presentation only): every still under SSIM 0.98 against the frozen page after it,
+    # (scene, still) -> (DEVLOG §, its SSIM against the frozen page at retirement: key mode on e7cad702's page, 2026-12-03)
+    **{("cvc-ii", s): ("DEVLOG §886", v) for s, v in (("w0-0", 0.7654), ("w1-0", 0.1913), ("w1-1", 0.9461), ("w2-0", 0.7146), ("w3-0", 0.8675))},
+    **{("cvc-ik", s): ("DEVLOG §886", v) for s, v in (("w0-0", 0.3910), ("w1-0", 0.3027), ("w1-1", 0.8568), ("w2-0", 0.1734), ("w3-0", 0.1409))},
+    **{("cvc-kh", s): ("DEVLOG §886", v) for s, v in (("w0-0", 0.8233), ("w1-0", 0.1456), ("w2-0", 0.4721), ("w3-0", 0.3820))},
+    **{("cvc-hk", s): ("DEVLOG §886", v) for s, v in (("w0-0", 0.3225), ("w1-0", 0.3833), ("w2-0", 0.3409), ("w3-0", 0.1795))},
+    **{("cine-ken", s): ("DEVLOG §886", v) for s, v in (("ken-nozarashi-026", 0.6914),)},
+    **{("fx-a", s): ("DEVLOG §886", v) for s, v in (("smear-a", 0.8667), ("smear-b", 0.9120), ("guard-break", 0.9344))},
+    **{("cvc-yk", s): ("DEVLOG §886", v) for s, v in (("w0-0", 0.9614), ("w1-0", 0.3191), ("w1-1", 0.9505), ("w2-0", 0.1648), ("w3-0", 0.3511))},
 }
+FLOOR = 0.02     # a retired still fails below its SSIM at retirement less this (M6 final review M11)
 M4 = {}          # (M4a marked the stills that showed Yamamoto; M4b ported him, nothing is left to mark)
 START = 4.0          # the looks gate's LOOKS_START
 QUERY = "?stills&lisp"   # the Rust page's RUN_QUERY (--base: "?stills")
@@ -361,8 +366,11 @@ def main(a):
             if "--twice" in a:
                 r2 = os.path.join(OUT, "rust2", f"{n}-{e['shot']}.png")
                 same = (same + "; " if same else "") + "rust twice: " + ("bytes identical" if os.path.exists(r2) and open(rp, "rb").read() == open(r2, "rb").read() else "DIFFER")
-            why = None if base else RETIRED.get((n, e["shot"]))
-            if why: same = (same + "; " if same else "") + f"retired ({why})"
+            why, s0 = (None, None) if base else RETIRED.get((n, e["shot"]), (None, None))
+            if why: same = (same + "; " if same else "") + f"retired ({why}, SSIM {s0:.4f} then)"
+            if why and s < s0 - FLOOR:
+                same += f"; BELOW FLOOR {s0 - FLOOR:.4f}"
+                print(f"BELOW FLOOR: {n} {e['shot']} SSIM {s:.4f}, retired at {s0:.4f} ({why})")
             rows.append((n, e["shot"], f"{s:.4f}", mx, px, same))
             if s < 0.98 and not base and not why: print(f"UNDER 0.98: {n} {e['shot']} SSIM {s:.4f}")
     with open(os.path.join(OUT, "stills.tsv"), "w") as f:
@@ -373,7 +381,7 @@ def main(a):
     if skipped: print(f"skipped (M4, M3b-R1): {', '.join(skipped)}")
     print(f"{len(rows)} stills in {len(names)} scenarios")
     print(f"sheets: {OUT}/<scene>-<still>.png, table {OUT}/stills.tsv")
-    return 1 if bad or any(r[2] in ("missing", "size mismatch") for r in rows) or any("DIFFER" in str(r[-1]) for r in rows) else 0
+    return 1 if bad or any(r[2] in ("missing", "size mismatch") for r in rows) or any("DIFFER" in str(r[-1]) or "BELOW FLOOR" in str(r[-1]) for r in rows) else 0
 
 
 if __name__ == "__main__":
