@@ -4,9 +4,8 @@
 // index.wasm since 2026-11-11, docs/duel/DUEL_LISP_HUD.md §16). Everything is served cache-first from ONE version, so index.html,
 // index.js and index.wasm always come from the same build (a network-first index.html could pair a new page with an old
 // index.js / index.wasm until the reload).
-var VERSION = 'soulduel-fcba03e0cfbc';
-var FILES = ['./', 'index.html', 'index.js', 'index.wasm', 'pwa.js', 'manifest.webmanifest', 'manual.html',
-             'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
+var VERSION = 'soulduel-fa73eaeb696f';
+var FILES = ['./','apple-touch-icon.png','icon-192.png','icon-512.png','icon-maskable-512.png','index.gzip.wasm','index.html','index.js','manifest.webmanifest','manual.html','pwa.js'];   // build.sh: './' plus every file in the build's dist directory except sw.js
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION)
     .then(function (c) { return c.addAll(FILES.map(function (f) { return new Request(f, { cache: 'reload' }); })); })
