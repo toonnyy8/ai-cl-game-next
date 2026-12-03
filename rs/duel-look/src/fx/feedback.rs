@@ -33,7 +33,7 @@ impl<'d> Scene<'d> {
     /// port: audio.lisp SFX-AT — KEY at (X Y Z), heard from the camera as it stands now (the last drawing's).
     pub(crate) fn sfx_at(&mut self, key: &'static str, x: f32, y: f32, z: f32, gain: f32, pitch: f32) {
         let ear = crate::audio::play::ear(self.draw.camera.pos, self.draw.camera.forward);
-        push_sound(&mut self.sounds, SoundReq::At { key, p: [x, y, z], ear, gain, pitch });
+        push_sound(&mut self.sounds, SoundReq::At { key, p: [x, y, z], ear, gain, pitch, jitter: true });
     }
     fn play(&mut self, key: &'static str, gain: f32) {
         push_sound(&mut self.sounds, SoundReq::Play { key, gain, pitch: 1.0 });

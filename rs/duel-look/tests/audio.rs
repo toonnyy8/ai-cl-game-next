@@ -204,7 +204,7 @@ fn suspended_run(pull: bool) -> Result<usize, String> {
     for f in 0..600 {
         if f % 4 == 0 {
             let p = [(f % 5) as f32 - 2.0, 1.0, 0.0];
-            let id = pl.play_sfx_at(&mut mx, sfx[(f / 4) % sfx.len()], p, [0.0, 6.0, 0.0], 1.0, 1.0);
+            let id = pl.play_sfx_at(&mut mx, sfx[(f / 4) % sfx.len()], p, [0.0, 6.0, 0.0], 1.0, 1.0, true);
             let v = mx.voices().find(|v| v.id == id).ok_or(format!("frame {f}: no voice for a play"))?;
             plays.push((id, clock, v.step, v.n));
         }

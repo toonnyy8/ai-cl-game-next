@@ -1,7 +1,7 @@
 //! DUEL_HITFEEL HF5 + HF6 (2026-12-03): a hit's sounds. The blade layer is feedback.lisp SHOW-HIT's key (`cut`, `cut-heavy`, `punch`,
 //! ...), now pitched up a semitone a hit along a combo; under it a body layer, `thud-l` or `thud-h` (bank.rs). Pure choices here, the
 //! one Scene call below (`Scene::hit_sound`, from `show_hit`).
-use crate::scene::Scene;
+use crate::scene::{push_sound, Scene, SoundReq};
 use duel_sim::ecs::Entity;
 use duel_sim::state::Match;
 
@@ -16,6 +16,12 @@ pub fn ladder_pitch(hits: i64) -> f32 {
 
 /// 2^(n/12) for n 0..=7, as singles (a table: the same bits on every target, no pow).
 const LADDER: [f32; LADDER_CAP as usize + 1] = [1.0, 1.059_463_1, 1.122_462, 1.189_207_1, 1.259_921, 1.334_839_8, std::f32::consts::SQRT_2, 1.498_307_1];
+
+/// HF6 round 2 (the lead, 2026-12-03): PLAY-SFX's pitch jitter only on a combo's first hit (and a lone hit); from the second hit on
+/// the ladder is the variation and the pitch plays exact.
+pub fn ladder_jitter(hits: i64) -> bool {
+    hits < 2
+}
 
 /// SHOW-HIT's blade sound for KIND, and its gain (unchanged from the port).
 pub fn blade(kind: &str) -> (&'static str, f32) {
@@ -42,7 +48,9 @@ impl Scene<'_> {
     pub(crate) fn hit_sound(&mut self, m: &Match, def: Entity, x: f32, y: f32, z: f32, kind: &str, counter: bool) {
         let hits = m.fighter.get(def).map_or(1, |f| f.combo_hits);
         let (key, gain) = blade(kind);
-        self.sfx_at(key, x, y, z, gain, ladder_pitch(hits));
+        let ear = crate::audio::play::ear(self.draw.camera.pos, self.draw.camera.forward);
+        let r = SoundReq::At { key, p: [x, y, z], ear, gain, pitch: ladder_pitch(hits), jitter: ladder_jitter(hits) };
+        push_sound(&mut self.sounds, r);
         let (key, gain) = thud(kind, counter);
         self.sfx_at(key, x, y, z, gain, 1.0);
     }
@@ -63,6 +71,8 @@ mod tests {
         }
         assert_eq!(ladder_pitch(8), ladder_pitch(20), "capped at 7 semitones");
         assert!(ladder_pitch(8) > ladder_pitch(7));
+        assert!(ladder_jitter(0) && ladder_jitter(1), "a lone or first hit keeps its jitter");
+        assert!((2..20).all(|h| !ladder_jitter(h)), "the ladder's hits play exact");
     }
 
     #[test]
@@ -101,6 +111,32 @@ mod tests {
         assert!(eh > 0.95, "thud-h: {eh} of its energy inside 133 ms");
         let at_peak = |b: &[f32]| b.iter().enumerate().fold((0, 0.0f32), |a, (i, &x)| if x.abs() > a.1 { (i, x.abs()) } else { a }).0;
         assert!(at_peak(&l) < 480 && at_peak(&h) < 480, "peaks in the first 10 ms: {} {}", at_peak(&l), at_peak(&h));
+    }
+
+    /// Share of B's energy between LO and HI Hz (a plain DFT over the bins in the band; Parseval for the whole).
+    fn band_share(b: &[f32], lo: f64, hi: f64) -> f64 {
+        let n = b.len();
+        let total: f64 = b.iter().map(|&x| (x as f64) * (x as f64)).sum();
+        let df = 48000.0 / n as f64;
+        let mut band = 0.0;
+        for k in (lo / df).ceil() as usize..=(hi / df).floor() as usize {
+            let w = std::f64::consts::TAU * k as f64 / n as f64;
+            let (mut re, mut im) = (0.0, 0.0);
+            for (i, &x) in b.iter().enumerate() {
+                re += x as f64 * (w * i as f64).cos();
+                im -= x as f64 * (w * i as f64).sin();
+            }
+            band += 2.0 * (re * re + im * im) / n as f64;
+        }
+        band / total
+    }
+
+    /// The phone's band (150-400 Hz: what a phone speaker plays of a thud), printed.
+    #[test]
+    fn thuds_phone_band() {
+        let (l, h) = (sound("thud-l"), sound("thud-h"));
+        let (bl, bh) = (band_share(&l, 150.0, 400.0), band_share(&h, 150.0, 400.0));
+        eprintln!("150-400 Hz share: thud-l {bl:.3}, thud-h {bh:.3}");
     }
 
     /// The thuds draw nothing from the shared noise stream (PLAY-SFX's jitter continues it): the stream after the bank is the

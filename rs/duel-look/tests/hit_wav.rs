@@ -27,7 +27,9 @@ fn render_with(plays: &[(f32, &str, f32, f32)], secs: f32, jitter: bool) -> Vec<
         for &(t, key, gain, pitch) in plays {
             if (t * RATE as f32) as usize / 256 == done / 256 {
                 if jitter {
-                    pl.play_sfx(&mut mx, key, gain, pitch, 0.0);
+                    // (the page's play: SHOW-HIT's blade on the ladder exact from the 2nd hit, everything else jittered)
+                    let exact = key == "cut" && pitch != 1.0;
+                    pl.play_sfx_at(&mut mx, key, [0.0; 3], [0.0; 3], gain, pitch, !exact);
                 } else {
                     mx.play(slot(key).unwrap() as i32, gain, 0.0, pitch, false, 0);
                 }

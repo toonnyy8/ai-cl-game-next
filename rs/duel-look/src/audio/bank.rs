@@ -626,18 +626,21 @@ fn parry_open(r: &mut AuRng) -> Vec<f32> {
 // bank) and so every later sound of every scene.
 const THUD_SEED: u32 = 0x7448_5501;
 
-/// `thud-l`: a sine dropping 120 -> 60 Hz over 70 ms, peak at the start, decay 20 ms (a light hitstop is 4 f = 67 ms).
+/// `thud-l`: a sine dropping 120 -> 60 Hz over 70 ms, peak at the start, decay 20 ms (a light hitstop is 4 f = 67 ms); over its start a
+/// 280 -> 200 Hz knock of about 20 ms, so a phone speaker plays the body too (round 2, the lead 2026-12-03).
 fn thud_l(_: &mut AuRng) -> Vec<f32> {
     let mut b = buf(0.15);
     thump(&mut b, 0.0, 120.0, 60.0, 0.07, 0.02, 1.0);
+    thump(&mut b, 0.0, 280.0, 200.0, 0.02, 0.007, 0.8);
     b
 }
-/// `thud-h`: 100 -> 45 Hz over 110 ms, decay 40 ms, plus a short low-passed noise burst (heavy, breaker, counter: the main energy ends
-/// inside the 8 f = 133 ms hitstop).
+/// `thud-h`: 100 -> 45 Hz over 110 ms, decay 40 ms, a 240 -> 180 Hz knock at its start, plus a short low-passed noise burst
+/// (heavy, breaker, counter: the main energy ends inside the 8 f = 133 ms hitstop).
 fn thud_h(_: &mut AuRng) -> Vec<f32> {
     let mut r = AuRng(THUD_SEED);
     let mut b = buf(0.25);
     thump(&mut b, 0.0, 100.0, 45.0, 0.11, 0.04, 1.0);
+    thump(&mut b, 0.0, 240.0, 180.0, 0.025, 0.009, 0.8); // (the knock: ~25 ms of 240 -> 180 Hz, for a phone speaker)
     mix(&mut b, &fzd(&mut r, 0.03, Lp, 1500.0, 0.008), 0.0, 0.5);
     b
 }
