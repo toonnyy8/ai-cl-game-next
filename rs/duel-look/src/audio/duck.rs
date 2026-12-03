@@ -1,11 +1,11 @@
 //! HF7 (DUEL_HITFEEL §3): the music gives way. A hit of 60 or more on a human-controlled fighter ducks the music through a one-pole
 //! low-pass; the 0.25 s before each Kikon cinematic's finishing strike ducks it further, without the filter. The envelope is a pure
 //! function of the samples since the trigger (`Duck::at`); the mixer (`mix.rs`) applies it to the music voices only. The looks ask
-//! for it with `SoundReq::Duck` (`Scene::duck_hit`, `Scene::pre_duck`), carrying the knobs, so the mixer reads no data.
+//! for it with `SoundReq::Duck` (`Scene::duck_hit` here, `Scene::pre_duck` in `cine/finish.rs`), carrying the knobs, so the mixer
+//! reads no data.
 use super::mix::AU_RATE;
 use crate::scene::{push_sound, Scene, SoundReq};
 use duel_data::tuning::knob;
-use duel_sim::cine::CineName;
 use duel_sim::cl::{expf, round_f32};
 use duel_sim::ecs::Entity;
 use duel_sim::state::Match;
@@ -13,6 +13,8 @@ use duel_sim::state::Match;
 /// The duck knobs (tuning.json `*HF-DUCK-…*`, `*HF-PREDUCK-…*`; seconds, Hz, gains).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DuckKnobs {
+    /// The least damage that ducks (a hit on a human).
+    pub dmg: f32,
     pub gain: f32,
     pub lp_hz: f32,
     pub hold: f32,
@@ -25,6 +27,7 @@ impl DuckKnobs {
     pub fn new(d: &duel_data::Data) -> DuckKnobs {
         let k = |n: &str| knob::<f32>(&d.tuning, n).unwrap_or_else(|e| panic!("{e}"));
         DuckKnobs {
+            dmg: k("*HF-DUCK-DMG*"),
             gain: k("*HF-DUCK-GAIN*"),
             lp_hz: k("*HF-DUCK-LP-HZ*"),
             hold: k("*HF-DUCK-HOLD*"),
@@ -49,12 +52,18 @@ fn frames(s: f32) -> u32 {
     round_f32(s.max(0.0) * AU_RATE as f32) as u32
 }
 
-/// A running duck: the music's gain at the bottom, the low-pass coefficient (0: none), hold and release (frames), and the frames
-/// since it started. The default is idle.
+/// The attack: 5 ms (frames), a linear ramp from the music's gain and wet share at the trigger to the duck's, inside the hold.
+pub const ATTACK: u32 = AU_RATE / 200;
+
+/// A running duck: the music's gain at the bottom, the low-pass coefficient (0: none) and its full wet share (1 filtered, 0 not),
+/// the (gain, wet share) it ramps from over the attack, hold and release (frames), and the frames since it started. The default is
+/// idle.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Duck {
     pub gain: f32,
     pub a: f32,
+    pub wet: f32,
+    pub from: (f32, f32),
     pub hold: u32,
     pub rel: u32,
     pub t: u32,
@@ -62,7 +71,8 @@ pub struct Duck {
 
 impl Duck {
     pub fn new(gain: f32, lp_hz: f32, hold: f32, rel: f32) -> Duck {
-        Duck { gain, a: one_pole_a(lp_hz), hold: frames(hold), rel: frames(rel), t: 0 }
+        let a = one_pole_a(lp_hz);
+        Duck { gain, a, wet: if a > 0.0 { 1.0 } else { 0.0 }, from: (1.0, 0.0), hold: frames(hold), rel: frames(rel), t: 0 }
     }
     /// Still shaping the music at its own clock.
     pub fn active(&self) -> bool {
@@ -78,70 +88,47 @@ impl Duck {
             0.0
         }
     }
-    /// (gain, the low-pass's wet share) at frame T: the gain falls to `gain` and the filtered signal replaces the dry one as deep.
-    pub fn at(&self, t: u32) -> (f32, f32) {
+    /// (gain, wet share) at frame T without the attack: the gain falls to `gain` and the filtered signal replaces the dry one as deep.
+    fn level(&self, t: u32) -> (f32, f32) {
         let d = self.depth(t);
-        (1.0 - d * (1.0 - self.gain), if self.a > 0.0 { d } else { 0.0 })
+        (1.0 - d * (1.0 - self.gain), d * self.wet)
     }
-    /// The music's gain now (1 when idle).
+    /// (gain, the low-pass's wet share) at frame T: the level, reached from `from` over the attack.
+    pub fn at(&self, t: u32) -> (f32, f32) {
+        let to = self.level(t);
+        if t >= ATTACK {
+            return to;
+        }
+        let k = t as f32 / ATTACK as f32;
+        (self.from.0 + (to.0 - self.from.0) * k, self.from.1 + (to.1 - self.from.1) * k)
+    }
+    /// The music's (gain, wet share) now ((1, 0) when idle).
+    pub fn now(&self) -> (f32, f32) {
+        if self.active() { self.at(self.t) } else { (1.0, 0.0) }
+    }
+    /// The gain this duck holds the music at now, the attack aside (1 when idle): what a new duck must reach to take over.
     pub fn gain_now(&self) -> f32 {
-        if self.active() { self.at(self.t).0 } else { 1.0 }
+        if self.active() { self.level(self.t).0 } else { 1.0 }
     }
-}
-
-/// Each Kikon cinematic's finishing strike: the first frame whose look forms play `konpaku-shatter` (the Konpaku shattering), for
-/// the cinematics whose silence beat does not already cover the pre-duck's window. `tests/duck.rs` plays every cinematic and checks
-/// this table against the scripts.
-pub fn finish_frame(c: CineName) -> Option<i64> {
-    use duel_sim::hisagi::cine::HsCine as H;
-    use duel_sim::ichigo::cine::IcCine as I;
-    use duel_sim::ken::cine::KenCine as K;
-    use duel_sim::yama::cine::YaCine as Y;
-    Some(match c {
-        CineName::SoulBreak => 40,
-        CineName::Ken(K::KrKikon) => 100,
-        CineName::Ken(K::ZhKikon) => 96,
-        CineName::Ken(K::ZKikon1) => 144,
-        CineName::Ken(K::ZKikon2) => 156,
-        CineName::Ken(K::ZKikon3) => 122,
-        CineName::Ken(K::SKikon1) => 112,
-        CineName::Ken(K::SKikon2) => 228,
-        CineName::Ichigo(I::Kikon) => 160,
-        CineName::Ichigo(I::KessaKikon | I::HeavyKikon | I::RushKikon | I::ChainKikon) => 124,
-        CineName::Ichigo(I::KessaGetsuga) => 140,
-        CineName::Ichigo(I::Haste) => 110,
-        CineName::Hisagi(H::Kare) => 142,
-        CineName::Hisagi(H::Kosa) => 106,
-        CineName::Hisagi(H::Koshu) => 150,
-        CineName::Hisagi(H::Kubikake) => 81,
-        CineName::Hisagi(H::Raiden) => 100,
-        CineName::Hisagi(H::Kari) => 90,
-        CineName::Hisagi(H::KagiGari) => 104,
-        CineName::Hisagi(H::KusariAme) => 110,
-        CineName::Yama(Y::Shiranui) => 122,
-        CineName::Yama(Y::Ennetsu) => 132,
-        CineName::Yama(Y::Nadegiri | Y::Tenchi) => 86,
-        CineName::Yama(Y::Higashi) => 104,
-        CineName::Yama(Y::Nishi) => 226,
-        CineName::Yama(Y::Minami) => 260,
-        _ => return None,
-    })
+    /// D taking over from this duck: D ramps from where the music is now, and a filter fading out keeps running until its wet share
+    /// is gone. Whether the voices' filter states carry on (this duck filters) or start afresh.
+    pub fn handover(&self, mut d: Duck) -> (Duck, bool) {
+        let filtering = self.active() && self.a > 0.0;
+        d.from = self.now();
+        if d.a == 0.0 && filtering {
+            d.a = self.a;
+        }
+        (d, filtering)
+    }
 }
 
 impl Scene<'_> {
-    /// HF7 (a): a hit of 60 or more on DEF, a human-controlled fighter: the music ducks through the low-pass.
+    /// HF7 (a): a hit of `*HF-DUCK-DMG*` (60) or more on DEF, a human-controlled fighter: the music ducks through the low-pass.
     pub(crate) fn duck_hit(&mut self, m: &Match, def: Entity, dmg: i64) {
         let human = m.fighter.get(def).is_some_and(|f| duel_sim::keys::human(m, f.side as usize));
-        if dmg >= 60 && human {
-            let k = self.duck_kn;
-            push_sound(&mut self.sounds, SoundReq::Duck { gain: k.gain, lp_hz: k.lp_hz, hold: k.hold, rel: k.rel });
-        }
-    }
-    /// HF7 (b): the music ducks for the pre-duck's window before cinematic C's finishing strike (no filter), at frame CF.
-    pub(crate) fn pre_duck(&mut self, c: CineName, cf: i64) {
         let k = self.duck_kn;
-        if finish_frame(c).is_some_and(|f| cf == f - k.pre_frames()) {
-            push_sound(&mut self.sounds, SoundReq::Duck { gain: k.pre_gain, lp_hz: 0.0, hold: k.pre_secs, rel: k.rel });
+        if dmg as f32 >= k.dmg && human {
+            push_sound(&mut self.sounds, SoundReq::Duck { gain: k.gain, lp_hz: k.lp_hz, hold: k.hold, rel: k.rel });
         }
     }
 }
@@ -155,7 +142,8 @@ mod tests {
         // 0.5 for 0.2 s, back over 0.15 s
         let d = Duck::new(0.5, 600.0, 0.2, 0.15);
         assert_eq!((d.hold, d.rel), (9600, 7200));
-        assert_eq!(d.at(0), (0.5, 1.0));
+        assert_eq!(d.at(0), (1.0, 0.0), "the attack starts from the dry music");
+        assert_eq!(d.at(ATTACK), (0.5, 1.0));
         assert_eq!(d.at(9599), (0.5, 1.0));
         assert_eq!(d.at(9600 + 3600), (0.75, 0.5));
         assert_eq!(d.at(9600 + 7200), (1.0, 0.0));
@@ -168,7 +156,7 @@ mod tests {
         assert!(!Duck::default().active(), "idle by default");
         assert_eq!(Duck::default().gain_now(), 1.0);
         // no filter: the wet share stays 0
-        assert_eq!(Duck::new(0.3, 0.0, 0.25, 0.15).at(0), (0.3, 0.0));
+        assert_eq!(Duck::new(0.3, 0.0, 0.25, 0.15).at(ATTACK), (0.3, 0.0));
     }
 
     /// The mixer: a duck shapes the music bus and leaves the sfx bus bit for bit; idle, the music is the port's bit for bit too.
@@ -205,6 +193,55 @@ mod tests {
         assert_eq!(mx.duck.gain, 0.3);
         mx.duck(Duck::new(0.2, 0.0, 0.25, 0.15));
         assert_eq!(mx.duck.gain, 0.2);
+    }
+
+    /// M4: the attack ramps the gain (and the wet share) linearly over 5 ms, no step bigger than one 240th of the fall.
+    #[test]
+    fn attack_ramps_over_5_ms() {
+        assert_eq!(ATTACK, 240);
+        for (d, wet) in [(Duck::new(0.5, 600.0, 0.2, 0.15), 1.0), (Duck::new(0.3, 0.0, 0.25, 0.15), 0.0)] {
+            assert_eq!(d.at(0), (1.0, 0.0));
+            assert_eq!(d.at(ATTACK), (d.gain, wet));
+            let (g, w) = d.at(ATTACK / 2);
+            assert!((g - (1.0 + d.gain) / 2.0).abs() < 1e-6 && (w - wet / 2.0).abs() < 1e-6, "{g} {w}");
+            for t in 1..=ATTACK {
+                let (p, q) = (d.at(t - 1), d.at(t));
+                assert!(q.0 <= p.0 && p.0 - q.0 <= (1.0 - d.gain) / 240.0 + 1e-6, "gain step at {t}: {p:?} -> {q:?}");
+                assert!(q.1 >= p.1 && q.1 - p.1 <= 1.0 / 240.0 + 1e-6, "wet step at {t}");
+            }
+        }
+        // a deeper duck taking over a running one starts from where the music is
+        let run = Duck { t: 1000, ..Duck::new(0.5, 600.0, 0.2, 0.15) };
+        let (d, keep) = run.handover(Duck::new(0.3, 0.0, 0.25, 0.15));
+        assert!(keep && d.from == (0.5, 1.0) && d.a == run.a, "{d:?}");
+        assert_eq!(d.at(0), (0.5, 1.0));
+        assert_eq!(d.at(ATTACK), (0.3, 0.0));
+        assert!(!Duck::default().handover(run).1, "from idle the filters start afresh");
+    }
+
+    /// M4: a second hit duck inside the first one's hold changes nothing up to the first one's hold end (same gain, same filter
+    /// state): no jump from the filtered music to the dry one.
+    #[test]
+    fn retrigger_keeps_the_filter() {
+        use crate::audio::mix::Mixer;
+        let tone: Vec<f32> = (0..4800).map(|i| (i as f32 * 0.37).sin() * 0.5).collect();
+        let run = |again: bool| {
+            let mut mx = Mixer::default();
+            mx.set_volume(0, 0.5);
+            mx.load(0, tone.clone());
+            mx.play(0, 1.0, 0.0, 1.0, true, 1);
+            mx.duck(Duck::new(0.5, 600.0, 0.2, 0.15));
+            let mut out = vec![0.0f32; 2 * 9600];
+            mx.fill(&mut out[..2 * 2560], 2560);
+            if again {
+                mx.duck(Duck::new(0.5, 600.0, 0.2, 0.15));
+            }
+            mx.fill(&mut out[2 * 2560..], 9600 - 2560);
+            out
+        };
+        let (a, b) = (run(false), run(true));
+        let worst = a[2 * 2560..].iter().zip(&b[2 * 2560..]).map(|(x, y)| (x - y).abs()).fold(0.0f32, f32::max);
+        assert!(worst < 1e-6, "the retrigger moved the music by {worst}");
     }
 
     #[test]
