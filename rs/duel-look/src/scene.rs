@@ -40,8 +40,9 @@ pub struct SceneInputs {
 /// (`LookSink::frame_begin`) clears them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum SoundReq {
-    /// A positional sound KEY at P, heard from EAR (SFX-AT's `*camera*` when it was asked for: `audio::play::ear`).
-    At { key: &'static str, p: [f32; 3], ear: crate::audio::play::Ear, gain: f32, pitch: f32 },
+    /// A positional sound KEY at P, heard from EAR (SFX-AT's `*camera*` when it was asked for: `audio::play::ear`); JITTER: PLAY-SFX's
+    /// pitch jitter (false only for a combo hit's laddered blade sound, DUEL_HITFEEL HF6).
+    At { key: &'static str, p: [f32; 3], ear: crate::audio::play::Ear, gain: f32, pitch: f32, jitter: bool },
     /// PLAY-SFX: KEY unplaced.
     Play { key: &'static str, gain: f32, pitch: f32 },
     /// The side's Breaker hum starts (`:breaker-hum`) / stops (0.1 s).
@@ -59,6 +60,8 @@ pub enum SoundReq {
     /// onehand.lisp APPLY-SETTINGS' SET-MASTER-VOLUME (SET-SETTING runs it on every row: the value is `audio::play::settings_volume`
     /// when the row was set).
     Volume(f32),
+    /// HF7: duck the music to GAIN through a one-pole low-pass at LP_HZ (0: no filter) for HOLD s, back over REL s (`audio::duck`).
+    Duck { gain: f32, lp_hz: f32, hold: f32, rel: f32 },
 }
 
 /// `Scene.sounds`' bound: a frame's requests past it are dropped (a frame makes a few dozen at most).
@@ -124,6 +127,13 @@ pub struct Model<'d> {
     /// MAKE-BLADE: the sword trail's samples (BLADE-POINTS) and the comet smear held for the drawing (BLADE-SMEAR).
     pub trail: Trail,
     pub blade_smear: [f32; 12],
+    /// HF1's hitstop vibration and HF3's alternating hit flash (real seconds left, the drawings since it started):
+    /// docs/duel/DUEL_HITFEEL.md §3, `draw::fighter::{vibrate, hit_flash}`.
+    pub vib: crate::draw::fighter::Vib,
+    pub hit_flash: f32,
+    pub hit_flash_n: u32,
+    /// HF9: the solid brush of the last heavy hit (`fx::vfx::Brush`).
+    pub brush: crate::fx::vfx::Brush,
 }
 
 /// An expression (draw.lisp FACE-OF; `*face-hides*`' rows).
@@ -138,7 +148,7 @@ impl<'d> Model<'d> {
     /// MODEL-TINT as an RGB: SILHOUETTE-BLACK's near black, else MIRROR (`*mirror-tint*`) on a mirror match's P2, else none.
     pub fn tint_rgb(&self, mirror: [f32; 3]) -> Option<[f32; 3]> {
         if self.sil {
-            Some([0.06, 0.06, 0.075])
+            Some(crate::draw::fighter::SIL_INK)
         } else {
             self.tint.then_some(mirror)
         }
@@ -174,6 +184,10 @@ impl<'d> Model<'d> {
             looks: [0.0; 2],
             trail: [0.0; 6 * crate::fx::vfx::TRAIL_N + 1],
             blade_smear: [0.0; 12],
+            vib: crate::draw::fighter::Vib::default(),
+            hit_flash: 0.0,
+            hit_flash_n: 0,
+            brush: [0.0; 12],
         }
     }
 }
@@ -230,6 +244,8 @@ pub struct Scene<'d> {
     pub pre_out: Option<Box<crate::draw::FrameOut>>,
     /// debug.lisp's look switches (debug 2103 / 2104 / 2509 / 2518: `draw::debug`).
     pub dbg: crate::draw::debug::Dbg,
+    /// HF7's knobs (`audio::duck`).
+    pub duck_kn: crate::audio::duck::DuckKnobs,
 }
 
 impl<'d> Scene<'d> {
@@ -261,6 +277,7 @@ impl<'d> Scene<'d> {
             lines: Vec::new(),
             pre_out: None,
             dbg: crate::draw::debug::Dbg::default(),
+            duck_kn: crate::audio::duck::DuckKnobs::new(data),
         }
     }
 
@@ -418,7 +435,9 @@ impl<'d> Scene<'d> {
                 self.draw.cam.punch_t = 0.0;
                 for md in self.models.iter_mut() {
                     // (PLACE's two fighters: every live model; a cleared slot's model is never drawn)
-                    (md.flash, md.sup) = (0.0, 0.0);
+                    (md.flash, md.sup, md.hit_flash) = (0.0, 0.0, 0.0);
+                    md.vib = crate::draw::fighter::Vib::default(); // (HF1 / HF3 end with the placing too)
+                    md.brush = [0.0; 12]; // (and HF9's brush)
                 }
             }
             LookEvent::Music { track, fade } => push_sound(&mut self.sounds, SoundReq::Music { key: track, fade }),
@@ -462,6 +481,7 @@ impl<'d> Scene<'d> {
         self.fx.clear();
         self.draw.cam.shake = [0.0; 8];
         self.draw.camera.shake = [0.0; 3];
+        self.draw.cam.kick = crate::draw::camera::Kick::default();
     }
 }
 

@@ -3,11 +3,11 @@
 //! ken-art.lisp's Bankai bursts, and the model looks the fighters' draw shows (SMEAR, HOLD-POSE, MODEL-SUPER / -FLASH, START-GHOST,
 //! FACE-BEAT: draw/fighter.rs). The big words (ANNOUNCE) are the canvas' (`canvas.rs` draws them); the HUD's cues are M3b's.
 use super::crack::{stage_debris, stage_mark};
-use super::screen::{focus_lines, impact_frame, shake};
+use super::screen::{focus_lines, hit_kick, impact_frame, shake};
 use super::shapes::{PAL_BLOOD, PAL_DUST, PAL_HIT};
 use super::stamps::*;
 use super::{Em, P_T_SHARD};
-use crate::draw::fighter::{face_beat, hold_pose, smear, start_ghost};
+use crate::draw::fighter::{face_beat, hit_flash, hold_pose, smear, start_ghost, vibrate};
 use crate::scene::{push_sound, Face, Scene, SoundReq};
 use duel_sim::components::Burst;
 use duel_sim::ecs::Entity;
@@ -33,7 +33,7 @@ impl<'d> Scene<'d> {
     /// port: audio.lisp SFX-AT — KEY at (X Y Z), heard from the camera as it stands now (the last drawing's).
     pub(crate) fn sfx_at(&mut self, key: &'static str, x: f32, y: f32, z: f32, gain: f32, pitch: f32) {
         let ear = crate::audio::play::ear(self.draw.camera.pos, self.draw.camera.forward);
-        push_sound(&mut self.sounds, SoundReq::At { key, p: [x, y, z], ear, gain, pitch });
+        push_sound(&mut self.sounds, SoundReq::At { key, p: [x, y, z], ear, gain, pitch, jitter: true });
     }
     fn play(&mut self, key: &'static str, gain: f32) {
         push_sound(&mut self.sounds, SoundReq::Play { key, gain, pitch: 1.0 });
@@ -47,7 +47,7 @@ impl<'d> Scene<'d> {
         }
     }
     /// E's model, when it has one (a fighter's: every event's subject).
-    fn md(&mut self, e: Entity) -> Option<&mut crate::scene::Model<'d>> {
+    pub(crate) fn md(&mut self, e: Entity) -> Option<&mut crate::scene::Model<'d>> {
         self.models.iter_mut().find(|md| md.e == e)
     }
     /// port: draw.lisp SMEAR of E along its facing (the sim's yaw at the step).
@@ -64,6 +64,33 @@ impl<'d> Scene<'d> {
             start_ghost(md, p, yaw);
         }
     }
+    /// HF1 (docs/duel/DUEL_HITFEEL.md §3): both drawn models shake through the hitstop (the event's HS frames, or the global freeze
+    /// when a hook made it longer): DEF along the hit (DX DZ) by the LOOK's amplitude (a cut, a heavy, a breaker or counter, a guard),
+    /// a third of it upward when airborne; ATT by `*HF-VIB-ATT*` of it. None under reduced motion, nor in the step a cinematic starts
+    /// (its placing holds).
+    #[allow(clippy::too_many_arguments)]
+    fn vib_hit(&mut self, m: &Match, att: Entity, def: Entity, dx: f32, dz: f32, hs: i64, look: &str) {
+        if self.page.reduced_motion || m.cine.is_some() {
+            return;
+        }
+        let kn = &self.fl.kn;
+        let amp = match look {
+            "counter" | "breaker" => kn.vib_big,
+            "cut" => kn.vib_cut,
+            "guard" => kn.vib_block,
+            _ => kn.vib_heavy,
+        };
+        let (ka, secs) = (kn.vib_att, hs.max(m.time.hitstop) as f32 / 60.0);
+        let up = if m.motion.get(def).is_some_and(|mo| !mo.grounded) { amp / 3.0 } else { 0.0 };
+        let off = [amp * dx, up, amp * dz];
+        if let Some(md) = self.md(def) {
+            vibrate(md, off, secs);
+        }
+        if let Some(md) = self.md(att) {
+            vibrate(md, off.map(|o| ka * o), secs);
+        }
+    }
+
     /// port: feedback.lisp SHOW-HIT.
     #[allow(clippy::too_many_arguments)]
     fn show_hit(&mut self, m: &Match, att: Entity, def: Entity, x: f32, y: f32, z: f32, hs: i64, counter: bool, dmg: i64, kind: &str) {
@@ -87,31 +114,24 @@ impl<'d> Scene<'d> {
                 smear(md, dx, dz);
             }
         }
-        let key = match kind {
-            "breaker" => "punch",
-            "fire" => "explode",
-            "bind" => "bones",
-            "ice" => "freeze",
-            "quick" => "cut",
-            _ => "cut-heavy",
-        };
-        self.sfx_at(key, x, y, z, if kind == "quick" { 0.8 } else { 1.0 }, 1.0);
+        let staged = m.cine.is_some(); // (the hit that starts a cinematic: its placing holds, HF1 / HF8 / HF9 skip it)
+        if !staged {
+            self.hf_brush(att, look, x, y, z);
+        }
+        self.hit_sound(m, def, x, y, z, kind, counter); // (DUEL_HITFEEL HF5 + HF6: audio/hit.rs)
         if let Some(md) = self.md(def) {
-            md.flash = duel_sim::cl::max_f32(0.06, hs as f32 / 60.0);
+            hit_flash(md, duel_sim::cl::max_f32(0.06, hs as f32 / 60.0));
         }
-        let d = &mut self.draw;
-        if dmg >= 150 {
-            shake(d, 0.22, 0.3);
-        } else if dmg >= 60 {
-            shake(d, 0.09, 0.18);
-        } else {
-            shake(d, 0.03, 0.1);
-        }
+        self.vib_hit(m, att, def, dx, dz, hs, look);
+        hit_kick(&mut self.draw, dmg, kind == "breaker", dx, dz);
         if kind == "fire" {
             stage_mark(&mut self.em(), false, x, z, 0.8);
         } else if dmg >= 150 || kind == "breaker" {
             stage_mark(&mut self.em(), true, x, z, 0.9);
             stage_debris(&mut self.em(), x, z, 3, 1.0);
+        }
+        if !staged {
+            super::splat::on_hit(&mut self.em(), x, y, z, dx, dz, look, dmg);
         }
         if counter {
             impact_frame(&mut self.draw, "manga", 2.0);
@@ -173,6 +193,7 @@ impl<'d> Scene<'d> {
             }
             Event::Hit { att, def, x, y, z, hs, counter, dmg, kind } => {
                 self.show_hit(m, att, def, x, y, z, hs, counter, dmg, kind);
+                self.duck_hit(m, def, dmg);
                 if let Some(h) = self.fl.looks.of(m, att).hit_fx {
                     h(self, m, att, def, x, y, z, hs, counter, dmg, kind);
                 }
@@ -180,6 +201,7 @@ impl<'d> Scene<'d> {
             Event::Blocked { att, def, x, y, z } => {
                 let (dx, dz) = hit_dir(m, att, def);
                 vfx_hit(&mut self.em(), x, y, z, "guard", dx, dz);
+                self.vib_hit(m, att, def, dx, dz, m.knobs.hitstop_block, "guard");
                 if duel_sim::fighter::passive_p(m, att, "pierce") {
                     vfx_hit(&mut self.em(), x + 0.7 * dx, y, z + 0.7 * dz, "cut", dx, dz);
                 }
@@ -201,7 +223,7 @@ impl<'d> Scene<'d> {
                 self.sfx_at("clang", x, y, z, 1.0, 1.0);
                 self.sfx_at("sizzle", x, y, z, 1.0, 1.0);
                 shake(&mut self.draw, 0.12, 0.2);
-                impact_frame(&mut self.draw, "negative", 1.0);
+                impact_frame(&mut self.draw, "ink", 1.0);
                 self.announce("PARRY", None, [1.0, 0.55, 0.2, 1.0], 0.7, true, None);
             }
             Event::Refused { e, cmd } => {
@@ -226,7 +248,7 @@ impl<'d> Scene<'d> {
                 self.sfx_at("guard-break", x, y, z, 1.0, 1.2);
                 self.sfx_at("clang", x, y, z, 1.0, 0.8);
                 shake(&mut self.draw, 0.15, 0.25);
-                impact_frame(&mut self.draw, "negative", 1.0);
+                impact_frame(&mut self.draw, "ink", 1.0);
                 self.announce("GUARD CRUSH", None, [0.78, 0.83, 0.89, 1.0], 1.0, false, None);
             }
             Event::GuardBack { e } => {
@@ -256,7 +278,7 @@ impl<'d> Scene<'d> {
                 shake(&mut self.draw, 0.25, 0.3);
                 stage_mark(&mut self.em(), true, x, z, 1.2);
                 stage_debris(&mut self.em(), x, z, 4, 1.0);
-                impact_frame(&mut self.draw, "negative", 2.0);
+                impact_frame(&mut self.draw, "ink", 2.0);
                 self.focus(20.0, Some([x, y, z]));
                 self.announce("CLASH", None, [1.0; 4], 0.9, false, None);
             }
@@ -329,12 +351,14 @@ impl<'d> Scene<'d> {
                 self.play("konpaku-shatter", 1.0);
             }
             Event::Kikon { att, .. } => {
+                self.ko_negative(m);
                 self.play("bell", 1.0);
                 if let Some(md) = self.md(att) {
                     md.sup = 0.15;
                 }
             }
-            Event::SoulBreak { .. } | Event::Bankai { .. } => {}
+            Event::SoulBreak { .. } => self.ko_negative(m),
+            Event::Bankai { .. } => {}
             Event::Hellfire { e } => {
                 // port: feedback.lisp FEEDBACK-SYSTEM :hellfire — a FIRE shockwave (VFX-SHOCKWAVE's :rgb (1 0.5 0.15)), the shake, a scorch
                 let p = pos_of(m, e);
@@ -378,6 +402,14 @@ impl<'d> Scene<'d> {
         }
     }
 
+    /// HF4 (DUEL_HITFEEL): the hit that ends the match (its Kikon or Soul Break's cinematic goes on to MATCH-OVER) gets the
+    /// negative frame, 2 frames, over the cinematic's frame-0 forms (they ran in the sink's first pass).
+    fn ko_negative(&mut self, m: &Match) {
+        if matches!(m.cine.as_ref().and_then(|c| c.after), Some(duel_sim::cine::After::MatchOver(_))) {
+            impact_frame(&mut self.draw, "negative", 2.0);
+        }
+    }
+
     /// FEEDBACK-SYSTEM's :ken-bk-burst arm (Kenpachi's special AS, DUEL_KEN_V3 §30).
     fn ken_bk_burst(&mut self, m: &Match, e: Entity, kind: &'static str) {
         let (p, yaw) = (pos_of(m, e), yaw_of(m, e));
@@ -393,7 +425,7 @@ impl<'d> Scene<'d> {
                 shake(&mut self.draw, 0.45, 0.6);
             }
             "chigiri-draw" => {
-                impact_frame(&mut self.draw, "negative", 1.0);
+                impact_frame(&mut self.draw, "ink", 1.0);
                 self.sfx_on(m, "rift-open", e, 1.0, 1.0);
             }
             "chigiri-still" => {

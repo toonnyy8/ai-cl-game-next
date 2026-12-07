@@ -88,9 +88,11 @@ fn bits(c: &Call) -> [u32; 8] {
     }
 }
 
-/// The calls equal bit for bit.
+/// The calls equal bit for bit. The loads of slots past the key's bank (`bank::KEY_SLOTS`: DUEL_HITFEEL's thuds) are not the key's to
+/// compare and are left out on both sides; every other call counts.
 pub fn same_calls(a: &[Call], b: &[Call]) -> bool {
-    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| bits(x) == bits(y))
+    let keyed = |c: &&Call| !matches!(**c, Call::Load { slot, .. } if slot as usize >= super::bank::KEY_SLOTS);
+    a.iter().filter(keyed).map(bits).eq(b.iter().filter(keyed).map(bits))
 }
 
 /// The audio rule's frame count for a frame of RAW_DT seconds: `lround((double)raw_dt * 48000)`.

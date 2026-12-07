@@ -10,9 +10,15 @@ fn oracle() -> String {
 
 /// The arrays every scene here compares (R11's `cosrng_draw_order`: `rng`; `ui`, the canvas words, since Task 8; `hb` / `hk`, the
 /// battle HUD, since M3b Task 3).
-const ARRAYS: &str = "fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng";
+const ARRAYS: &str = "fu,p,dq,fxa,fxb,ui,ft,hb,hk,rng,sound";
 
-/// Runs `draw --check` on SCENE (bit for bit but one scene: below); asserts `draw OK` and 0 allocations a frame after frame 0.
+/// `draw OK SCENE`, or `draw RETIRED SCENE` for a scene whose comparison a requested change retired (duel-tools draw.rs RETIRED,
+/// docs/bevy/PARITY_RETIRED.md): replayed whole, its vpad reads and inputs compared, its allocations counted, its arrays not.
+fn ok(out: &str, scene: &str) -> bool {
+    out.starts_with(&format!("draw OK {scene} ")) || out.starts_with(&format!("draw RETIRED {scene} "))
+}
+
+/// Runs `draw --check` on SCENE (bit for bit but one scene: below); asserts `draw OK` (or RETIRED) and 0 allocations a frame after frame 0.
 fn check(scene: &str) {
     let file = format!("{}/draw/{scene}.bin", oracle());
     assert!(std::path::Path::new(&file).exists(), "{file}: missing (set ORACLE)");
@@ -23,7 +29,7 @@ fn check(scene: &str) {
     let o = Command::new(env!("CARGO_BIN_EXE_duel-tools")).args(["draw", "--check", &file, "--arrays", ARRAYS]).args(exact).output().unwrap();
     let out = String::from_utf8_lossy(&o.stdout);
     println!("{out}");
-    assert!(o.status.success() && out.starts_with(&format!("draw OK {scene} ")), "{scene}: {out}{}", String::from_utf8_lossy(&o.stderr));
+    assert!(o.status.success() && ok(&out, scene), "{scene}: {out}{}", String::from_utf8_lossy(&o.stderr));
     assert!(out.contains("; allocs 0 in ") && out.contains("draw_frame allocs 0 in "), "{scene}: allocations in steady state: {out}");
 }
 
@@ -138,7 +144,7 @@ fn battles_match() {
 
 /// M4b Task 7: Yamamoto's battles whole (YK, KY, HY, YY, YH: his Shikai, 爆炎's heat, the awakening, his Kikon cinematics, the Bankai's
 /// looks, Hisagi's awakening on him in 2016 whose frame-0 shot reads the places of START-CINE: `LookEvent::CineAt`), every array bit for
-/// bit, 0 allocations. (battle-2001 / -2025, YI / IY, hold Ichigo's KESSA C within the tolerance, as cine-ic-kessa-getsuga: not here.)
+/// bit, 0 allocations. (battle-2001 / -2025, YI / IY, held Ichigo's KESSA C within the tolerance until §886 retired that array: not here.)
 #[test]
 fn yamamoto_battles_match() {
     let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
@@ -199,7 +205,7 @@ fn check_with(scene: &str, extra: &[&str]) -> String {
     let o = Command::new(env!("CARGO_BIN_EXE_duel-tools")).args(["draw", "--check", &file, "--exact"]).args(extra).output().unwrap();
     let out = String::from_utf8_lossy(&o.stdout).to_string();
     println!("{out}");
-    assert!(o.status.success() && out.starts_with(&format!("draw OK {scene} ")), "{scene} {extra:?}: {out}{}", String::from_utf8_lossy(&o.stderr));
+    assert!(o.status.success() && ok(&out, scene), "{scene} {extra:?}: {out}{}", String::from_utf8_lossy(&o.stderr));
     assert!(out.contains("; allocs 0 in ") && out.contains("draw_frame allocs 0 in "), "{scene}: allocations in steady state: {out}");
     out
 }
@@ -321,4 +327,18 @@ fn hint_scene_matches() {
     let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     let out = check_with("hint-on", &[]);
     all_vpad_equal("hint-on", &out);
+}
+
+/// M6 final review I1: a RETIRED scene gives up only the arrays its change moved (draw.rs RETIRED, measured one array at a time):
+/// battle-2005 still compares the battle HUD (hb, hk) bit for bit, and a cinematic's impact frame (`p`) really moved (`--unretire`).
+#[test]
+fn retired_scenes_compare_what_still_matches() {
+    let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
+    let out = check_with("battle-2005", &[]);
+    assert!(out.starts_with("draw RETIRED battle-2005 (DEVLOG §886: fu,p,dq,fxa,fxb,ui,ft,rng,sound not compared) "), "{out}");
+    assert!(out.contains(" [hb,hk]\n") && out.contains("largest error: hb 0.00e0 ("), "battle-2005: hb / hk not compared: {out}"); // (hk: empty there)
+    let file = format!("{}/draw/cine-84006.bin", oracle());
+    let o = Command::new(env!("CARGO_BIN_EXE_duel-tools")).args(["draw", "--check", &file, "--exact", "--unretire", "--arrays", "p"]).output().unwrap();
+    let un = String::from_utf8_lossy(&o.stdout);
+    assert!(!o.status.success() && un.starts_with("draw MISMATCH cine-84006 "), "cine-84006 --unretire p: {un}");
 }

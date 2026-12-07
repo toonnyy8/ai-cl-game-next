@@ -102,6 +102,18 @@ pub fn shake(d: &mut DrawState, amp: f32, dur: f32) {
     shake_on(&mut d.cam.shake, d.knobs.shake_mult, amp, dur);
 }
 
+/// HF2 (DUEL_HITFEEL): a hit's camera kick (draw/camera.rs `kick_of`), on the camera as last drawn; like SHAKE, it replaces the
+/// running kick only when at least as strong as what is left of it.
+pub fn hit_kick(d: &mut DrawState, dmg: i64, breaker: bool, dx: f32, dz: f32) {
+    use crate::draw::camera::{kick_env, kick_of};
+    let k = kick_of(&d.knobs, dmg, breaker, dx, dz, d.camera.right, d.knobs.shake_mult);
+    let norm = |v: [f32; 3]| duel_sim::math::f_sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    let cur = &d.cam.kick;
+    if norm(k.v) >= norm(cur.v) * kick_env(cur) {
+        d.cam.kick = k;
+    }
+}
+
 /// SHAKE on the state S (`*shake*`) with `*shake-mult*` MULT (a caller holding the camera borrowed: DRAW-FIGHTER's hooks).
 pub fn shake_on(s: &mut [f32; 8], mult: f32, amp: f32, dur: f32) {
     let amp = amp * mult;

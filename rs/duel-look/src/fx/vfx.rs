@@ -411,3 +411,163 @@ pub fn vfx_smear(c: &mut Ctx, tr: &Trail, sm: &mut [f32; 12], look: i32) {
         }
     }
 }
+
+// ---------------------------------------------------------------- HF9: the solid brush on a heavy swing (DUEL_HITFEEL)
+
+/// HF9's brush, held on the attacker's model: the crescent's ends P0 P1 and control BC, its half-width, the charcoal seed, the
+/// seconds left ([11]: 0 none; it waits at the full value while the hitstop runs). [11] < 0: a hit is pending, at [0..3], until the
+/// draw captures the trail with the blade's pose at the hit.
+pub type Brush = [f32; 12];
+
+/// HF9: a kept blade sample farther than this (m) from the hit point did not make the hit (a wave, a projectile, a lash).
+const BRUSH_NEAR: f32 = 1.2;
+
+/// The distance from P to the segment A B.
+fn seg_dist(p: [f32; 3], a: [f32; 3], b: [f32; 3]) -> f32 {
+    let (ab, ap) = ([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [p[0] - a[0], p[1] - a[1], p[2] - a[2]]);
+    let l2 = ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2];
+    let u = if l2 > 1e-8 { f_max(0.0, f_min(1.0, (ap[0] * ab[0] + ap[1] * ab[1] + ap[2] * ab[2]) / l2)) } else { 0.0 };
+    f_hypot3(ap[0] - u * ab[0], ap[1] - u * ab[1], ap[2] - u * ab[2])
+}
+
+/// HF9: the brush through the 0.7 points of TR's last N samples (pure), like `vfx_smear`'s crescent at WMUL x its half-width; none
+/// with fewer than 3 samples or with every kept blade (base to tip) more than `BRUSH_NEAR` from the hit at HIT (no held swing made
+/// it). [10] the seed, [11] the seconds: set by the caller.
+pub fn brush_capture(tr: &Trail, n: usize, wmul: f32, hit: [f32; 3]) -> Option<Brush> {
+    let have = duel_sim::cl::floor_f32(tr[6 * TRAIL_N]) as usize;
+    if have < 3 {
+        return None;
+    }
+    let (i0, i1) = (have - n.clamp(3, TRAIL_N).min(have), have - 1);
+    let blade = |i: usize| ([tr[6 * i], tr[6 * i + 1], tr[6 * i + 2]], [tr[6 * i + 3], tr[6 * i + 4], tr[6 * i + 5]]);
+    if (i0..=i1).all(|i| {
+        let (a, b) = blade(i);
+        seg_dist(hit, a, b) > BRUSH_NEAR
+    }) {
+        return None;
+    }
+    let im = (i0 + i1) / 2;
+    let (o0, om, o1) = (6 * i0, 6 * im, 6 * i1);
+    let len = f_hypot3(tr[o1 + 3] - tr[o1], tr[o1 + 4] - tr[o1 + 1], tr[o1 + 5] - tr[o1 + 2]);
+    let mut b = [0.0; 12];
+    for k in 0..3 {
+        let at = |o: usize| tr[o + k] + 0.7 * (tr[o + k + 3] - tr[o + k]);
+        let (p0, pm, p1) = (at(o0), at(om), at(o1));
+        (b[k], b[k + 3], b[k + 6]) = (p0, p1, 2.0 * pm - 0.5 * (p0 + p1));
+    }
+    b[9] = wmul * 0.33 * len;
+    Some(b)
+}
+
+/// HF9: the brush's seconds left after a frame of RDT and its presence (pure): held at full while the hitstop runs (HELD), then
+/// falling to 0 over FADE.
+pub fn brush_step(t: f32, fade: f32, held: bool, rdt: f32) -> (f32, f32) {
+    let t = if held { t } else { f_max(0.0, t - rdt) };
+    (t, 0.98 * f_min(1.0, t / f_max(fade, 1e-3)))
+}
+
+/// HF9: settle a pending brush B from TR, the trail with this drawing's sample (the contact pose) pushed: captured, or none. The draw
+/// calls it only on a drawing that pushes a sample (a stale trail never settles it); the newest sample carries the attacker's HF1
+/// offset (at most `*HF-VIB-ATT*` x the amplitude, about 2 cm), the lead's ruling: a brush that shows over a 2 cm exactness.
+pub fn brush_settle(c: &Ctx, b: &mut Brush, tr: &Trail) {
+    if b[11] < 0.0 {
+        let kn = &c.fx.knobs;
+        *b = match brush_capture(tr, kn.brush_samples, kn.brush_width, [b[0], b[1], b[2]]) {
+            Some(mut nb) => {
+                (nb[10], nb[11]) = (1300.0 + drawing_no(c.clock, 12.0), kn.brush_fade);
+                nb
+            }
+            None => [0.0; 12],
+        };
+    }
+}
+
+/// HF9: B still pending after its drawing (the trail took no sample: the weapon hidden, the swing's window passed) is dropped, never
+/// captured from a stale trail later (pure).
+pub fn brush_unpend(b: &mut Brush) {
+    if b[11] < 0.0 {
+        *b = [0.0; 12];
+    }
+}
+
+/// HF9: draw and age the brush: an opaque charcoal-ink crescent (the charcoal style's grain and broken edge, perforating as it fades;
+/// the old end erodes first) and a white line inside it; toon shapes, not additive glow (sakurai effects 016, 177). A brush still
+/// pending (`brush_settle` did not run this drawing) is dropped. No CosRng: the seed is the fx clock's drawing.
+pub fn vfx_brush(c: &mut Ctx, b: &mut Brush, held: bool, rdt: f32) {
+    brush_unpend(b);
+    if b[11] <= 0.0 {
+        return;
+    }
+    let fade = c.fx.knobs.brush_fade;
+    let k;
+    (b[11], k) = brush_step(b[11], fade, held, rdt);
+    if k <= 0.0 {
+        return;
+    }
+    let (p0, p1, bc) = ([b[0], b[1], b[2]], [b[3], b[4], b[5]], [b[6], b[7], b[8]]);
+    fx_crescent(c, p0, p1, bc, b[9], true, 0.14, b[10], PAL_INK, k, 0.2);
+    fx_crescent(c, p0, p1, bc, 0.12 * b[9], true, 0.05, b[10] + 1.0, PAL_HIT, k, 0.24);
+}
+
+impl crate::scene::Scene<'_> {
+    /// HF9: on a heavy, counter or Breaker hit (LOOK), the attacker's brush pends at the hit (x y z) for its next draw.
+    pub(crate) fn hf_brush(&mut self, att: duel_sim::ecs::Entity, look: &str, x: f32, y: f32, z: f32) {
+        if matches!(look, "heavy" | "counter" | "breaker")
+            && let Some(md) = self.md(att)
+        {
+            md.brush = [x, y, z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0];
+        }
+    }
+}
+
+#[cfg(test)]
+mod brush_tests {
+    use super::*;
+
+    fn trail(n: usize) -> Trail {
+        let mut tr = [0.0; 6 * TRAIL_N + 1];
+        for i in 0..n {
+            let a = 0.3 * i as f32;
+            trail_push(&mut tr, [0.0, 1.0, 0.0], [f_cos(a), 1.0, f_sin(a)]);
+        }
+        tr
+    }
+
+    #[test]
+    fn capture_keeps_the_last_samples_and_scales_the_width() {
+        let tr = trail(9);
+        let b = brush_capture(&tr, 6, 1.6, [f_cos(2.4), 1.0, f_sin(2.4)]).expect("a held swing");
+        // p0 = the 0.7 point of sample 3 (the 6th from the newest), p1 = sample 8's
+        assert!((b[0] - 0.7 * f_cos(0.9)).abs() < 1e-5 && (b[3] - 0.7 * f_cos(2.4)).abs() < 1e-5);
+        assert!((b[9] - 1.6 * 0.33).abs() < 1e-5, "1.6 x the smear's half-width (0.33 x the 1 m blade)");
+        assert_eq!((b[10], b[11]), (0.0, 0.0));
+    }
+
+    #[test]
+    fn capture_needs_a_swing_near_the_hit() {
+        assert!(brush_capture(&trail(2), 6, 1.6, [1.0, 1.0, 0.0]).is_none(), "fewer than 3 samples");
+        assert!(brush_capture(&trail(9), 6, 1.6, [3.0, 1.0, 0.0]).is_none(), "every kept blade 2 m off the hit");
+        assert!(brush_capture(&trail(9), 6, 1.6, [1.4, 1.0, 0.0]).is_some(), "1.1 m off the oldest kept blade");
+        assert!((seg_dist([0.0, 2.0, 0.0], [-1.0, 0.0, 0.0], [1.0, 0.0, 0.0]) - 2.0).abs() < 1e-6);
+        assert!((seg_dist([3.0, 0.0, 0.0], [-1.0, 0.0, 0.0], [1.0, 0.0, 0.0]) - 2.0).abs() < 1e-6);
+        assert!(brush_capture(&trail(4), 6, 1.6, [f_cos(0.9), 1.0, f_sin(0.9)]).is_some(), "4 samples: all of them");
+    }
+
+    #[test]
+    fn an_unsettled_pending_brush_is_dropped() {
+        let mut b = [1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0];
+        brush_unpend(&mut b);
+        assert_eq!(b, [0.0; 12], "pending, the trail took no sample this drawing");
+        let mut live = [0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.5, 1.2, 0.0, 0.3, 1300.0, 0.12];
+        brush_unpend(&mut live);
+        assert_eq!(live[11], 0.12, "a captured brush lives on");
+    }
+
+    #[test]
+    fn step_holds_through_the_hitstop_then_fades() {
+        assert_eq!(brush_step(0.12, 0.12, true, 0.016), (0.12, 0.98));
+        let (t, k) = brush_step(0.12, 0.12, false, 0.06);
+        assert!((t - 0.06).abs() < 1e-6 && (k - 0.49).abs() < 1e-5);
+        assert_eq!(brush_step(0.01, 0.12, false, 0.05), (0.0, 0.0));
+    }
+}

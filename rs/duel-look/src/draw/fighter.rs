@@ -81,11 +81,19 @@ pub struct Knobs<'d> {
     pub ji: Ji,
     /// The kits' own look knobs (`kits::KitKnobs`).
     pub kits: KitKnobs<'d>,
+    /// HF1 (docs/duel/DUEL_HITFEEL.md §3): the hitstop vibration's victim amplitudes (m) for a cut / quick hit, a heavy one, a
+    /// breaker or counter, a blocked one (`*HF-VIB-CUT*` `-HEAVY*` `-BIG*` `-BLOCK*`), and the attacker's share (`*HF-VIB-ATT*`).
+    pub vib_cut: f32,
+    pub vib_heavy: f32,
+    pub vib_big: f32,
+    pub vib_block: f32,
+    pub vib_att: f32,
 }
 
 impl<'d> Knobs<'d> {
     fn new(d: &'d Data) -> Knobs<'d> {
         let t = |k: &str| d.tuning.get(k).unwrap_or_else(|| panic!("tuning {k}"));
+        let f = |k: &str| t(k).as_f64().unwrap_or_else(|| panic!("tuning {k}: a number")) as f32;
         let fh = t("*FACE-HIDES*").as_array().expect("*FACE-HIDES*");
         let row = |face: &str| -> [&'d str; 2] {
             let r = fh.iter().map(|r| r.as_array().unwrap()).find(|r| r[0].as_str() == Some(face)).expect("*FACE-HIDES* row");
@@ -110,6 +118,11 @@ impl<'d> Knobs<'d> {
             key_ease: d.rig.key_ease as u8,
             ji: Ji::new(d),
             kits: KitKnobs::new(d),
+            vib_cut: f("*HF-VIB-CUT*"),
+            vib_heavy: f("*HF-VIB-HEAVY*"),
+            vib_big: f("*HF-VIB-BIG*"),
+            vib_block: f("*HF-VIB-BLOCK*"),
+            vib_att: f("*HF-VIB-ATT*"),
         }
     }
 }
@@ -345,6 +358,55 @@ pub fn start_ghost(md: &mut Model, p: [f32; 3], yaw: f32) {
 pub fn hold_pose(md: &mut Model, frames: f32) {
     md.hold = max_f32(md.hold, frames / 60.0);
 }
+
+/// HF1's state on a model (docs/duel/DUEL_HITFEEL.md §3): the full offset (m, world), the effect seconds left of DUR, the sign of
+/// the next drawing.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Vib {
+    pub off: [f32; 3],
+    pub t: f32,
+    pub dur: f32,
+    pub sign: f32,
+}
+
+/// HF1: shake MD's drawn model by OFF for SECS (a hit's hitstop); a new hit replaces the running one.
+pub fn vibrate(md: &mut Model, off: [f32; 3], secs: f32) {
+    if secs > 0.0 {
+        md.vib = Vib { off, t: secs, dur: secs, sign: 1.0 };
+    }
+}
+
+/// HF1: this drawing's offset (None when still), then the clock run down by RDT and the sign flipped (a frozen frame, RDT 0, keeps
+/// both): OFF x the time left / DUR, so it decays linearly to 0 at the hitstop's end.
+pub fn vib_step(v: &mut Vib, rdt: f32) -> Option<[f32; 3]> {
+    if v.t <= 0.0 {
+        return None;
+    }
+    let k = v.sign * (v.t / v.dur);
+    if rdt > 0.0 {
+        let left = v.t - rdt;
+        (v.t, v.sign) = (if left > 1e-5 { left } else { 0.0 }, -v.sign); // (a float residue is no drawing)
+    }
+    Some(v.off.map(|o| k * o))
+}
+
+/// HF3 (docs/duel/DUEL_HITFEEL.md §3): the hit flash for SECS (today's length), alternating 2 drawings paper white, 2 ink, ...
+pub fn hit_flash(md: &mut Model, secs: f32) {
+    (md.hit_flash, md.hit_flash_n) = (secs, 0);
+}
+
+/// HF3: the ink half of the alternation, for the N-th drawing of the flash (1 and 2 white, 3 and 4 ink, ...; 0: frozen before the first).
+pub fn hit_flash_ink(n: u32) -> bool {
+    (n.max(1) - 1) / 2 % 2 == 1
+}
+
+/// HF3: this drawing of a flash with T seconds left, N drawings in, is an ink one; under REDUCED motion the flash stays plain white.
+pub fn hit_flash_inked(t: f32, n: u32, reduced: bool) -> bool {
+    !reduced && t > 0.0 && hit_flash_ink(n)
+}
+
+/// SILHOUETTE-BLACK's near black (cinema.lisp; `Model::tint_rgb`), HF3's ink drawings too.
+pub const SIL_INK: [f32; 3] = [0.06, 0.06, 0.075];
 
 /// port: draw.lisp SMEAR — one smear drawing along the ground direction (DX DZ).
 pub fn smear(md: &mut Model, dx: f32, dz: f32) {
@@ -743,7 +805,7 @@ pub(crate) fn model_and_joints<'a, 'd>(models: &'a mut [crate::scene::Model<'d>]
 /// port: draw.lisp DRAW-FIGHTER — pose and queue fighter E: body, weapon (or the planted one), the hooks, the blade's trail, the
 /// auras. RDT = this frame's effect seconds.
 pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f32, out: &mut FrameOut) {
-    let Scene { data, models, cos, fx, draw, fl, sounds, hums, cine, inputs, cine_time_scale: cine_ts, .. } = sc;
+    let Scene { data, models, cos, fx, draw, fl, sounds, hums, cine, inputs, cine_time_scale: cine_ts, page, .. } = sc;
     let data: &Data = data;
     let Some(f) = m.fighter.get(e) else { return };
     let kit = duel_sim::fighter::kit_of(m, e);
@@ -765,13 +827,22 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
     let body_lift = if kit.lift != 0.0 && kit.body == body_name { kit.lift } else { 0.0 };
     let wname = models[mi].weapon;
     let weapon = if planted.is_some() || flashing || wname.is_empty() { None } else { Some(wname) };
-    let (x, z) = (p[0], p[2]);
-    let y = p[1] + 0.0 + if dsc == 1.0 { body_lift } else { dsc * body_lift };
+    let (mut x, mut z) = (p[0], p[2]);
+    let mut y = p[1] + 0.0 + if dsc == 1.0 { body_lift } else { dsc * body_lift };
+    let still = [x, y, z]; // (the auras stay on the sim's place: their particle counts, and so the cosmetic stream, never see HF1)
+    if let Some(o) = vib_step(&mut models[mi].vib, rdt) {
+        // HF1: the drawn model only (the hurt volumes, the camera's pair and the sim stay put)
+        (x, y, z) = (x + o[0], y + o[1], z + o[2]);
+    }
     let FighterLooks { ids, props, kn, toon_y, kits, looks } = fl;
     let ji = kn.ji;
     {
         let md = &mut models[mi];
         md.flash = max_f32(0.0, md.flash - rdt);
+        md.hit_flash = max_f32(0.0, md.hit_flash - rdt);
+        if md.hit_flash > 0.0 && rdt > 0.0 {
+            md.hit_flash_n += 1;
+        }
         md.sup = max_f32(0.0, md.sup - rdt);
         let pose = if md.hold > 0.0 { md.anim.pose } else { *md.anim.eval(kn.key_ease) };
         let pose = if md.beat > 0.0 { beat_pose(&pose, md.beat, &ji) } else { pose };
@@ -833,6 +904,7 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
         let face = face_of(m, kn, e, f, kit, &models[mi], mv);
         let face = face_accent(&mut c, m, &mut models[mi], &ji, face);
         let md = &models[mi];
+        let ink = hit_flash_inked(md.hit_flash, md.hit_flash_n, page.reduced_motion); // (HF3: an ink drawing of the hit flash)
         let rim = if md.sup > 0.0 {
             Some(kn.super_rim)
         } else {
@@ -853,10 +925,12 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
             ids: &ids.bodies[body_name],
             weapon: weapon.and_then(|w| ids.weapons.get(w)).map(Vec::as_slice),
             hide: Hide { tags: md.hide, extra: md.hide_x, face: kn.face_hides[fi] },
-            tint: vt.or(md.tint_rgb(kn.mirror_tint)),
+            tint: if ink { Some(SIL_INK) } else { vt.or(md.tint_rgb(kn.mirror_tint)) },
             rim,
-            flash: {
-                let hf = if md.flash > 0.0 { 0.45 } else { 0.0 };
+            flash: if ink {
+                0.0
+            } else {
+                let hf = if md.flash > 0.0 || md.hit_flash > 0.0 { 0.45 } else { 0.0 };
                 vf.filter(|&v| v > hf).unwrap_or(hf)
             },
             alpha,
@@ -914,15 +988,18 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
             && f.sf < (mv.s + mv.a + 3) as i64
         {
             trail_push(&mut md.trail, base, tip);
+            crate::fx::vfx::brush_settle(&c, &mut md.brush, &md.trail); // (HF9: the contact pose included, with ATT's ~2 cm vibration)
         } else {
             trail_decay(&mut md.trail);
         }
         vfx_smear(&mut c, &md.trail, &mut md.blade_smear, kit.smear.unwrap_or(1));
     }
+    let md = &mut models[mi];
+    crate::fx::vfx::vfx_brush(&mut c, &mut md.brush, m.time.hitstop > 0, rdt);
     let a = AuraIn {
         e,
         side: f.side as usize,
-        p: [x, y, z],
+        p: still,
         hh: b.hurt_h,
         alpha: models[mi].alpha,
         aura_off: cine.aura_off == Some(e),
@@ -938,5 +1015,34 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
             hums[i] = false;
             push_sound(sounds, SoundReq::HumStop { side: i });
         }
+    }
+}
+
+#[cfg(test)]
+mod hitfeel_tests {
+    use super::*;
+
+    #[test]
+    fn vibration_flips_each_drawing_and_decays_to_rest() {
+        let mut v = Vib { off: [0.06, 0.0, 0.0], t: 4.0 / 60.0, dur: 4.0 / 60.0, sign: 1.0 };
+        let xs: Vec<f32> = (0..5).map(|_| vib_step(&mut v, 1.0 / 60.0).map_or(0.0, |o| o[0])).collect();
+        assert!(xs[0] > 0.059 && xs[1] < 0.0 && xs[2] > 0.0 && xs[3] < 0.0, "{xs:?}");
+        assert!(xs[0].abs() > xs[1].abs() && xs[1].abs() > xs[2].abs() && xs[2].abs() > xs[3].abs(), "{xs:?}");
+        assert_eq!(xs[4], 0.0);
+        let mut f = Vib { off: [0.06, 0.0, 0.0], t: 0.1, dur: 0.1, sign: 1.0 };
+        assert_eq!(vib_step(&mut f, 0.0), vib_step(&mut f, 0.0), "a frozen frame holds");
+    }
+
+    #[test]
+    fn hit_flash_alternates_two_white_two_ink() {
+        let ink: Vec<bool> = (0..=6).map(hit_flash_ink).collect();
+        assert_eq!(ink, [false, false, false, true, true, false, false]);
+    }
+
+    #[test]
+    fn reduced_motion_keeps_the_hit_flash_white() {
+        assert!(hit_flash_inked(0.1, 3, false), "the 3rd drawing is ink");
+        assert!(!hit_flash_inked(0.1, 3, true), "plain white under reduced motion");
+        assert!(!hit_flash_inked(0.0, 3, false), "no flash, no ink");
     }
 }

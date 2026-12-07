@@ -1,6 +1,6 @@
 # DUEL_HITFEEL: hit feel and ink effects (2026-12-03)
 
-Status: batch 1 (A + C) in progress.
+Status: batch 1 (A + C) built 2026-12-03 in six parallel lanes (§6), merged to main 2026-12-07 (DEVLOG §887); tuning waits on the user's playtest.
 
 ## 1. The request and the decisions
 
@@ -77,7 +77,8 @@ resets when the combo ends (the combo count the HUD shows).
   (about 600 Hz) for 0.2 s, then recovers over 0.15 s.
 - Before each Kikon cinematic's finishing strike, the music ducks to 0.3 for the 0.25 s before it (a beat of silence before the
   impact), unless the cinematic already silences the music there.
-- Knobs: `*HF-DUCK-GAIN*`, `*HF-DUCK-LP-HZ*`, `*HF-DUCK-HOLD*`, `*HF-DUCK-REL*`, `*HF-PREDUCK-GAIN*`, `*HF-PREDUCK-SECS*`.
+- Knobs: `*HF-DUCK-GAIN*`, `*HF-DUCK-LP-HZ*`, `*HF-DUCK-HOLD*`, `*HF-DUCK-REL*`, `*HF-PREDUCK-GAIN*`, `*HF-PREDUCK-SECS*`, and
+  `*HF-DUCK-DMG*` 60 (added in the fix pass).
 
 ## 4. C: ink effects
 
@@ -114,7 +115,91 @@ It is drawn as filled shapes, not additive glow (sakurai effects 016, 177).
 - The parity rows the batch moves (draw scenes' arrays and sound, stills against `frozen-dist`) are retired with one line each in
   `docs/bevy/PARITY_RETIRED.md`, citing DEVLOG §886.
 
-## 6. Later batches
+## 6. Batch 1 as built (2026-12-03)
+
+The user (2026-12-03): 「請盡量將任務拆成可平行處理的工作以加快進度」. So the batch ran in six lanes, one worktree and agent each,
+merged on `hf-batch1`:
+
+| Lane | Items | Where |
+|---|---|---|
+| hf-visual | HF1, HF3 | `draw/fighter.rs` (`Vib`, `vibrate`, `hit_flash`), `fx/feedback.rs` `vib_hit` |
+| hf-cam | HF2, HF4 | `fx/screen.rs` `hit_kick`, `draw/camera.rs`, the `negative` → `ink` callers in `fx/feedback.rs` and `cine/` |
+| hf-splat | HF8, HF10 | `fx/splat.rs`, the stain pool in `StageFx` (cleared with the marks), `draw/stage.rs` |
+| hf-brush | HF9 | `fx/vfx.rs` `Brush`, `Model.brush`, `fx/feedback.rs` `hf_brush` |
+| hf-audio | HF5, HF6 | `audio/hit.rs`, bank slots 51 `thud-l` and 52 `thud-h` |
+| hf-duck | HF7 | `audio/duck.rs`, the mixer's music path, `fx/feedback.rs` `duck_hit`, `cine/mod.rs` |
+
+Rulings the lanes and the lead made, to be confirmed or vetoed on the playtest:
+
+- **HF1.**
+  - The auras stay at the sim's place, so the cosmetic random stream never sees the vibration.
+  - A placing (CINE-PLACE) clears the vibration and the flash.
+- **HF2.**
+  - The camera moves against the hit, so the world jolts along it.
+  - On the phone and behind cameras, the hit runs along the view. The horizontal amplitude it loses there goes into vertical instead.
+  - A breaker gets the top tier; the old code ignored breakers.
+  - The tier knobs are scalars, because the knob reader has no array type.
+- **HF4.**
+  - A Kikon's finishing beat is the beat where the victim's Konpaku shatters.
+  - Kenpachi's KR and ZH Kikons end on their own red frame. They keep it and get no negative.
+  - Two finishers had no negative, so one was added: Ken S2 at cf 228 (its old 3-frame negative at 168 became ink) and Yama Tenchi
+    at cf 86.
+  - Soul Break counts as a Kikon cinematic.
+  - The KO negative fires on the Kikon or Soul Break whose cinematic leads to MATCH-OVER, because a Kikon connect sends no Hit
+    event.
+  - Totals: 52 callers became ink, 23 kept their negative, 3 negatives were added.
+- **HF5 / HF6.**
+  - The first hit of a combo plays at its normal pitch. Hit k plays at 2^((k − 1)/12), capped at +7 semitones.
+  - Fire gets `thud-l`; ice and counters get `thud-h`.
+  - From the 2nd hit of a combo on, the blade layer plays without the ±5 % pitch jitter, so the rise is heard (the lead's ruling).
+  - Both thuds carry a short knock (thud-l 280 → 200 Hz over 20 ms; thud-h 240 → 180 Hz over 25 ms) so they read on a phone speaker.
+    The share of energy in 150-400 Hz went from 0.06 / 0.02 to 0.18 / 0.1499.
+  - The thuds' energy inside the hitstop is 99.9 %.
+- **HF7.**
+  - The pre-duck keys off each cinematic's Konpaku-shatter frame (`cine/finish.rs`, moved there from `audio/duck.rs` in the fix
+    pass; HF4's negatives keep their own frames, 2 / 2 / 8 frames earlier in three Hisagi cinematics). That is within 8 frames of
+    HF4's finisher frame (Hisagi's Kosa, Kari and Kagi-gari differ by 2, 2 and 8).
+  - None of the 30 cinematics already silences the music over the window, so all of them pre-duck.
+  - The pre-duck has no low-pass.
+- **HF8 / HF10.**
+  - Gravity is 18 m/s², and the cone tilts 20° down, so most splats land inside their 0.25-0.4 s life.
+  - Splats are 0.2-0.32 m.
+  - Fire keeps its scorch and gets no ink stain.
+  - The old crack mark and debris for hits of 150 or more stay beside the new stain.
+  - Red splats and stains have no white rim, because the red palette has no edge.
+  - When the pool is full, the oldest 6 stains erode as new ones arrive.
+- **HF9.**
+  - The ribbon is the existing crescent smear through the oldest, middle and newest of the samples, at 1.6 × the smear's half-width.
+  - The samples are copied on the first draw after the hit, after that draw's pose is pushed, so the brush includes the contact
+    pose; that newest sample carries the attacker's HF1 offset (≤ 0.25 × the amplitude, about 2 cm). Capturing before the push
+    (the review's M8) cost the contact pose and could lose the brush, so the lead kept the capture after the push.
+  - The dry-brush edge comes from the toon shader's charcoal style.
+  - The brush shows only when a held blade passes within 1.2 m of the hit, which keeps it off waves and thrown weapons.
+  - Hisagi's chain lash and Ichigo's charged-blade trails get no brush.
+
+- **Small departures the final review found** (2026-12-03), kept as they are:
+  - a Breaker always leaves a stain, whatever its damage;
+  - the stain's radius reaches 0.9 m at 300 damage;
+  - `fire` and `ice` vibrate as heavy hits;
+  - the 6-splat tier includes fire.
+- **The final review's fix pass** (the lead's rulings), on the branches hff-tools, hff-model, hff-audio and hff-stain:
+  - A hit in the same step that starts a cinematic gets no HF1 / HF8 / HF9: the placing's clear holds, and nothing appears at the
+    old hit point.
+  - The vibration lasts as long as the hitstop that actually runs.
+  - Under the page's reduced-motion setting there is no vibration, and the flash stays plain white.
+  - The duck gets a 5 ms attack, and a retrigger keeps the filter.
+  - Stains fade in and fade out instead of popping.
+  - The retire table names arrays per scene, so the HUD arrays stay compared.
+
+Known limits, to check on the playtest:
+- Counters (the 9-splat tier and the red splats) are rare in play. They come only from a hit on a Breaker's startup or a stance
+  entry, and no debug scene makes one, so they are proven by host tests only.
+- From the default camera, flying splats are small and mostly fly behind the victim.
+- Kenpachi's sealed SP brush can be a short blob near the floor (`*HF-BRUSH-SAMPLES*` 4 is the knob to try).
+- The opaque brush covers the yellow reiatsu smear where they overlap.
+- The thuds on a real phone speaker.
+
+## 7. Later batches
 
 - B: damage poses by height × side × strength, an extreme first frame, about 4 f of blend (sakurai motion 140).
 - D: a per-character animation review (the anticipation's first frame, the hit pose a little past contact, follow-through), with

@@ -238,14 +238,14 @@ impl<'d> Scene<'d> {
                 self.set_weapon(a, "ken-katana");
                 self.shot_on(m, a, 10.0, 1.9, 1.9, 1.85, 0.0, 0.0);
                 self.hold_both(a, v, 10.0);
-                self.impact("negative", 2.0);
+                self.impact("ink", 2.0);
                 self.sfx("awaken-rise", 1.0, 1.0);
             }
             26 => {
                 let p = pos_of(m, a);
                 vfx_awaken_burst(&mut self.em(), p[0], 1.0, p[2], false);
                 vfx_shockwave(&mut self.em(), p[0], p[2], 7.0, PAL_REIATSU); // (:rgb (1.0 0.9 0.3): REIATSU)
-                self.impact("negative", 2.0);
+                self.impact("ink", 2.0);
                 self.sfx("awaken-boom", 1.0, 1.0);
                 self.shake(0.2, 0.3);
             }
@@ -264,7 +264,7 @@ impl<'d> Scene<'d> {
             }
             78 => {
                 self.set_weapon(a, "nozarashi");
-                self.impact("negative", 2.0);
+                self.impact("ink", 2.0);
                 self.card(Some(Card::White), Some(a));
                 self.shot_on(m, a, 20.0, 4.4, 0.8, 1.3, 0.0, 0.9);
                 self.lens(42.0, 0.0);
@@ -296,7 +296,7 @@ impl<'d> Scene<'d> {
                 self.lens(50.0, -6.0);
                 self.hold(v, 12.0);
                 self.freeze(12.0);
-                self.impact("negative", 2.0);
+                self.impact("ink", 2.0);
                 self.silence(12.0);
                 self.impact_splash_at(m, a, 0.4, 10.0, 0.05);
             }
@@ -322,7 +322,7 @@ impl<'d> Scene<'d> {
                 vfx_shockwave(&mut self.em(), p[0], p[2], 4.0, PAL_INK);
                 self.shot_on(m, a, 25.0, 5.2, 1.0, 1.6, 0.0, 0.0);
                 self.lens(55.0, 0.0);
-                self.impact("negative", 1.0);
+                self.impact("ink", 1.0);
                 self.sfx("awaken-boom", 1.0, 1.0);
                 self.sfx("laugh", 0.7, 1.0);
                 self.shake(0.25, 0.35);
@@ -362,7 +362,7 @@ impl<'d> Scene<'d> {
                 self.clip(m, a, "ke-kr-chigiri", 2.0, 0.05, 0.0);
                 self.clip(m, v, "sh-kikon-victim", 4.0, 1.0, 0.0);
                 self.hold_both(a, v, 12.0);
-                self.impact("negative", 1.0);
+                self.impact("ink", 1.0);
                 self.sfx("whoosh-cleaver", 1.0, 1.0);
             }
             12 => {
@@ -384,7 +384,7 @@ impl<'d> Scene<'d> {
             }
             40 => {
                 self.clip(m, a, "ke-kr-chigiri", 0.0, 1.0, 11.0 / 60.0);
-                self.impact("negative", 1.0);
+                self.impact("ink", 1.0);
                 self.ui_flash(1.0, 1.0, 1.0, 0.8, 6.0);
                 self.slash(m, v, "heavy");
                 self.clip(m, v, "sh-stagger", 1.0, 1.0, 0.0);
@@ -398,7 +398,7 @@ impl<'d> Scene<'d> {
             52 => self.clip(m, a, "ke-kr-chigiri", 0.0, 12.0 / 38.0, 22.0 / 60.0),
             90 => {
                 self.cine_grade(None);
-                self.impact("negative", 1.0);
+                self.impact("ink", 1.0);
                 self.card(Some(Card::Black), Some(a));
                 self.back_rim(10.0, BLOOD_RIM);
                 self.shot_on(m, a, -40.0, 1.8, 0.6, 1.25, 0.4, 0.0);
@@ -473,7 +473,7 @@ impl<'d> Scene<'d> {
                 self.clip(m, a, "ke-zh-tategoto", 2.0, 0.05, 0.0);
                 self.clip(m, v, "sh-kikon-victim", 4.0, 1.0, 0.0);
                 self.hold_both(a, v, 12.0);
-                self.impact("negative", 1.0);
+                self.impact("ink", 1.0);
                 self.sfx("whoosh-cleaver", 1.0, 1.0);
             }
             12 => {
@@ -512,7 +512,7 @@ impl<'d> Scene<'d> {
             50 => self.clip(m, a, "ke-zh-tategoto", 0.0, 1.0, 14.0 / 60.0),
             52 => self.sfx("whoosh-heavy", 0.7, 1.0),
             56 => {
-                self.impact("negative", 2.0);
+                self.impact("ink", 2.0);
                 self.ui_flash(1.0, 1.0, 1.0, 0.7, 12.0);
                 self.hold_both(a, v, 6.0);
                 self.focus(20.0, None);
@@ -567,7 +567,7 @@ impl<'d> Scene<'d> {
         self.clip(m, a, stance, 2.0, 1.0, 0.0);
         self.clip(m, v, "sh-kikon-victim", 4.0, 1.0, 0.0);
         self.hold_both(a, v, 12.0);
-        self.impact("negative", 2.0);
+        self.impact("ink", 2.0);
         self.sfx("whoosh-cleaver", 1.0, 1.0);
     }
 
@@ -589,7 +589,7 @@ impl<'d> Scene<'d> {
                 self.clip(m, a, "ke-z-st-1", 2.0, 1.0, 0.0);
                 self.clip(m, v, "sh-kikon-victim", 4.0, 1.0, 0.0);
                 self.hold_both(a, v, 12.0);
-                self.impact("negative", 2.0);
+                self.impact("ink", 2.0);
                 self.sfx("whoosh-cleaver", 1.0, 1.0);
             }
             12 => {
@@ -706,7 +706,7 @@ impl<'d> Scene<'d> {
                 crate::fx::stamps::vfx_hit(&mut self.em(), p[0], p[1] + 1.35, p[2], "heavy", 0.0, -1.0);
                 self.flash(a, 0.1);
                 ke_z_blood(&mut self.em(), pos_of(m, a), yaw_of(m, a), 12);
-                self.impact("negative", 2.0);
+                self.impact("ink", 2.0);
                 self.sfx("cut-heavy", 1.0, 1.0);
                 self.shake(0.2, 0.25);
             }
@@ -863,7 +863,7 @@ impl<'d> Scene<'d> {
             82 => {
                 self.slash(m, v, "heavy");
                 self.clip(m, v, "sh-stagger", 2.0, 1.0, 0.0);
-                self.impact("negative", 2.0);
+                self.impact("ink", 2.0);
                 self.shake(0.2, 0.3);
             }
             90 => {
@@ -923,7 +923,7 @@ impl<'d> Scene<'d> {
             77 => {
                 self.slash(m, v, "heavy");
                 self.clip(m, v, "sh-launch", 2.0, 1.0, 0.0);
-                self.impact("negative", 2.0);
+                self.impact("ink", 2.0);
                 self.sfx("cut-heavy", 1.0, 1.0);
                 self.shake(0.25, 0.3);
             }
@@ -945,7 +945,7 @@ impl<'d> Scene<'d> {
             }
             168 => {
                 self.slash(m, v, "heavy");
-                self.impact("negative", 3.0);
+                self.impact("ink", 3.0);
                 self.focus(24.0, None);
                 self.cine_slow(0.0);
                 self.sfx("kikon-slash", 1.0, 1.0);
@@ -961,6 +961,7 @@ impl<'d> Scene<'d> {
                 self.clip(m, a, "ke-s-meteor", 4.0, 0.5, 24.0 / 60.0);
             }
             228 => {
+                self.impact("negative", 2.0); // (HF4: the finishing strike's negative, moved here from the cut at 168)
                 self.clip(m, v, "sh-down", 2.0, 1.0, 0.0);
                 self.clip(m, a, "ke-s-meteor", 2.0, 1.0, 38.0 / 60.0);
                 let (q, l) = (pos_of(m, v), kk(m));
