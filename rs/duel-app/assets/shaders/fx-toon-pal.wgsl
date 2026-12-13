@@ -22,3 +22,30 @@ var<private> PAL: array<vec4f, 64> = array<vec4f, 64>(
   vec4f(1.0000, 0.9647, 0.8627, 0.0), vec4f(0.8471, 0.7529, 0.5020, 0.0), vec4f(0.7216, 0.6039, 0.3529, 0.0), vec4f(0.5490, 0.4549, 0.2510, 1.0),   // 14 GOLD (the duel's muted gold #B89A5A)
   vec4f(0.9804, 0.8588, 0.6471, 2.0), vec4f(0.9451, 0.5137, 0.2863, 0.0), vec4f(0.5569, 0.2784, 0.2157, 0.0), vec4f(0.1647, 0.0627, 0.0314, 0.0)    // 15 FLAME (the duel's orange flame: Yamamoto's Bankai West, manga colour: core #FADBA5, body #F18349, shade #8E4737; no edge)
 );
+// The INK-WASH palettes (pk +256, docs/style/STYLE_INKWASH.md §3), indexed by the same p 0..15. One entry spans the density ladder
+// 焦 -> 淡 (T4): core = the paper-white core (w = its size in d/k, 0 none), body = the dry 淡 value (w = the pooled rim T1, px at
+// 720 lines), shade = the wet 焦/濃 value (w = granulation T6), edge = the rim's colour (w = the fibrous bleed T2, in d units).
+// The entries an ink shape may use: 2 REIATSU stroke (Kenpachi's spot yellow, ink rim, paper core), 3 INK wash (no core: stains,
+// splats, shards), 5 INK with a paper core (stamps, strokes), 10 BLOOD wash, 11 = 5 (the charcoal smear); every other p reads 3.
+const IK_CORE = vec4f(0.9333, 0.9333, 0.9176, 0.0); const IK_BODY = vec4f(0.3020, 0.3098, 0.3490, 1.6);
+const IK_SHADE = vec4f(0.0471, 0.0471, 0.0667, 0.5); const IK_EDGE = vec4f(0.0196, 0.0196, 0.0275, 0.10);
+const IC_CORE = vec4f(0.9333, 0.9333, 0.9176, 0.42); const IC_BODY = vec4f(0.2392, 0.2471, 0.2863, 2.0);
+const IC_SHADE = vec4f(0.0588, 0.0588, 0.0784, 0.45); const IC_EDGE = vec4f(0.0157, 0.0157, 0.0196, 0.12);
+var<private> IPAL: array<vec4f, 64> = array<vec4f, 64>(
+  IK_CORE, IK_BODY, IK_SHADE, IK_EDGE,   // 0
+  IK_CORE, IK_BODY, IK_SHADE, IK_EDGE,   // 1
+  vec4f(0.9725, 0.9608, 0.9020, 0.38), vec4f(1.0000, 0.8471, 0.2275, 2.2), vec4f(0.7843, 0.5412, 0.0392, 0.35), vec4f(0.0275, 0.0275, 0.0392, 0.08),   // 2 REIATSU stroke
+  IK_CORE, IK_BODY, IK_SHADE, IK_EDGE,   // 3 INK wash
+  IK_CORE, IK_BODY, IK_SHADE, IK_EDGE,   // 4
+  IC_CORE, IC_BODY, IC_SHADE, IC_EDGE,   // 5 INK with a paper core
+  IK_CORE, IK_BODY, IK_SHADE, IK_EDGE,   // 6
+  IK_CORE, IK_BODY, IK_SHADE, IK_EDGE,   // 7
+  IK_CORE, IK_BODY, IK_SHADE, IK_EDGE,   // 8
+  IK_CORE, IK_BODY, IK_SHADE, IK_EDGE,   // 9
+  vec4f(1.0000, 0.9098, 0.9098, 0.0), vec4f(0.8588, 0.3608, 0.3804, 1.6), vec4f(0.7804, 0.0510, 0.1020, 0.4), vec4f(0.3608, 0.0000, 0.0392, 0.10),   // 10 BLOOD wash
+  IC_CORE, IC_BODY, IC_SHADE, IC_EDGE,   // 11 = 5
+  IK_CORE, IK_BODY, IK_SHADE, IK_EDGE,   // 12
+  IK_CORE, IK_BODY, IK_SHADE, IK_EDGE,   // 13
+  IK_CORE, IK_BODY, IK_SHADE, IK_EDGE,   // 14
+  IK_CORE, IK_BODY, IK_SHADE, IK_EDGE    // 15
+);

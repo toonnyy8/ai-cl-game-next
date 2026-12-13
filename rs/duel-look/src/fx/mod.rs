@@ -97,6 +97,12 @@ pub struct Knobs {
     pub brush_samples: usize,
     pub brush_width: f32,
     pub brush_fade: f32,
+    /// STYLE_INKWASH (CPU side; the shader's material numbers live in fx-toon-pal.wgsl's IPAL): `*INK-BACKING*` the damp-paper
+    /// backing behind a hit stamp (radius x the stamp's, alpha, push toward the eye), `*INK-STAIN-BLEED*` a stain's bleed (the
+    /// presence it lands at, the seconds of its sqrt(t) spread), `*INK-STAIN-DRY*` the seconds it takes to dry (the load 1 -> 0).
+    pub ink_backing: [f32; 3],
+    pub ink_bleed: [f32; 2],
+    pub ink_dry: f32,
 }
 
 impl Knobs {
@@ -115,8 +121,17 @@ impl Knobs {
             brush_samples: f("*HF-BRUSH-SAMPLES*") as usize,
             brush_width: f("*HF-BRUSH-WIDTH*"),
             brush_fade: f("*HF-BRUSH-FADE*"),
+            ink_backing: arr::<3>(d, "*INK-BACKING*"),
+            ink_bleed: arr::<2>(d, "*INK-STAIN-BLEED*"),
+            ink_dry: f("*INK-STAIN-DRY*"),
         }
     }
+}
+
+/// A tuning.json array of N floats.
+fn arr<const N: usize>(d: &duel_data::Data, k: &str) -> [f32; N] {
+    let a = d.tuning[k].as_array().unwrap_or_else(|| panic!("tuning {k}"));
+    std::array::from_fn(|i| a[i].as_f64().unwrap_or_else(|| panic!("tuning {k}")) as f32)
 }
 
 impl<'d> FxState<'d> {

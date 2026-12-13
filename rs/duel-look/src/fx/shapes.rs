@@ -23,6 +23,15 @@ pub const PAL_JADE: f32 = 13.0;
 pub const PAL_GOLD: f32 = 14.0;
 pub const PAL_FLAME: f32 = 15.0;
 pub const TOON_FLAME: f32 = 128.0;
+/// The ink-wash flag (docs/style/STYLE_INKWASH.md §3): + a palette selects fx-toon-pal.wgsl's IPAL entry and fs_fx_toon's ink
+/// shading (T1 rim, T2 fibrous edge, T4 density, T5 dry brush on strokes, T6 granulation); never flame class, never glass.
+pub const INK: f32 = 256.0;
+/// IPAL's entries: an ink wash with no core (stains, splats, shards), ink with a paper-white core (stamps, strokes), the blood
+/// wash, Kenpachi's REIATSU stroke (his spot yellow inside an ink rim).
+pub const INK_WASH: f32 = INK + PAL_INK;
+pub const INK_CORE: f32 = INK + PAL_HIT;
+pub const INK_BLOOD: f32 = INK + PAL_BLOOD;
+pub const INK_REIATSU: f32 = INK + PAL_REIATSU;
 
 /// port: engine/lisp/package.lisp F-CLAMP: `(f-min (f-max x lo) hi)`.
 pub fn f_clamp(x: f32, lo: f32, hi: f32) -> f32 {
@@ -354,7 +363,14 @@ pub fn fx_crescent(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], bc: [f32; 3], w: f32
         let (px, py, pz) = (px + pp * (ex / el), py + pp * (ey / el), pz + pp * (ez / el));
         let (sx, sy, sz) = (ty * ez - tz * ey, tz * ex - tx * ez, tx * ey - ty * ex);
         let sl = f_max(1e-6, f_hypot3(sx, sy, sz));
-        let hw = if comet { w * duel_sim::cl::musl_powf(u, 0.4) * duel_sim::cl::musl_powf(f_max(vv, 0.0), 0.15) } else { w * f_sin(3.1415927 * u) };
+        // (an ink comet takes the T9 stroke profile: a heavy blot at the head, a long thinning body, a fine tail)
+        let hw = if comet && pal >= INK {
+            w * duel_sim::cl::musl_powf(u, 0.75) * duel_sim::cl::musl_powf(f_max(vv, 0.0), 0.3) * (1.0 + 0.45 * f_max(0.0, 1.0 - f_abs(u - 0.8) * 5.0))
+        } else if comet {
+            w * duel_sim::cl::musl_powf(u, 0.4) * duel_sim::cl::musl_powf(f_max(vv, 0.0), 0.15)
+        } else {
+            w * f_sin(3.1415927 * u)
+        };
         let hw = (hw * ((el - pp) / el)) / sl;
         let heat = 0.2 + 0.8 * u;
         let m3 = [px - hw * sx, py - hw * sy, pz - hw * sz];

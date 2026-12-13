@@ -26,11 +26,55 @@ fn vnoise(p: vec2f) -> f32 {          // value noise on the integer lattice, smo
   let i = floor(p); let f = p - i; let u = f * f * (3.0 - 2.0 * f);
   return mix(mix(h21(i), h21(i + vec2f(1.0, 0.0)), u.x), mix(h21(i + vec2f(0.0, 1.0)), h21(i + vec2f(1.0, 1.0)), u.x), u.y);
 }
+// The ink-wash shading (pk +256, docs/style/STYLE_INKWASH.md §3; docs/research/inkwash/notes.md §5 T1-T6), opaque under
+// alpha-to-coverage: every pale value is a colour, never a see-through alpha. D0 is the shape's field as fxt_shade made it (its
+// wobble, the along tip erosion) and AA its fwidth (taken there, in uniform control flow). The load (1 wet .. 0 dry) rides the
+// along lane on ribbons and crescents (x the presence: a stroke dries as it fades), the presence on fan shapes, and the free heat
+// lane on discs and blobs (the CPU writes it: a stain dries over seconds). +3 vnoise at most (fibres, granulation, bristles).
+fn fxt_ink(i: FxT, p: u32, k: f32, fan: bool, along: bool, s: vec2f, q: vec2f, d0: f32, aa: f32, n1: f32, n2: f32, n3: f32, grain: f32) -> vec4f {
+  let core = IPAL[4u * p]; let body = IPAL[4u * p + 1u]; let shade = IPAL[4u * p + 2u]; let edge = IPAL[4u * p + 3u];
+  let heat = i.col.x;
+  let load = select(select(heat, k, fan), heat * smoothstep(0.05, 0.9, k), along);
+  // T2: a fibrous bleed edge. The fibres run outward, so the noise is fine along the edge and coarse across it: round shapes take
+  // it on the direction (a circle of radius 8 in noise space, seamless), strokes along their length.
+  let r = length(i.uv);
+  let fq = select(i.uv / max(r, 1e-4) * 8.0 + vec2f(0.9 * r, 0.0), vec2f(heat * 34.0, abs(i.uv.x) * 1.3), along) + q.yx * 0.11;
+  let fib = vnoise(fq);
+  let d = d0 + edge.w * (fib - 0.5) * 2.0;
+  var cover = 1.0 - smoothstep(k - aa, k, d);
+  if (cover <= F.clk.y) { discard; }
+  let t = d / k;                                                       // 0 centre / spine .. 1 on the silhouette
+  // T4: the density ladder 焦 -> 淡 by dryness, the distance in and a low turbulence (n1)
+  let lad = clamp((1.0 - load) * 0.9 + 0.22 * t + 0.45 * n1, 0.0, 1.0);
+  var c = mix(shade.rgb, body.rgb, lad);
+  // two values for the dark stage: a paper-white core (strokes: along the spine; blots: a separate inner shape)
+  let hc = select(t + 0.7 * n2, abs(i.uv.x) / max(k, 0.05) + 0.5 * n2, along);
+  let incore = hc < core.w * (0.55 + 0.45 * load);
+  // T5: dry brush (飛白) on strokes: bristle strands across the stroke open as the load falls; inside a stroke a gap shows the
+  // paper core, at the split tail (load < 0.3) the stroke itself breaks
+  var gap = false;
+  if (along) {
+    let lane = floor(i.uv.x * 4.5 + 9.0);
+    let st = 0.55 * h21(vec2f(lane, floor(abs(i.col.y)) + 7.0)) + 0.45 * vnoise(vec2f(i.uv.x * 9.0, heat * 2.5 + q.x * 0.2));
+    gap = st < (1.0 - load) * 0.95 - 0.08;
+    if (gap && load < 0.3) { discard; }
+  }
+  c = select(c, core.rgb * (0.95 + 0.05 * grain), (incore || gap) && core.w > 0.0);
+  // T6: granulation, pigment settled in the paper's hollows: dark specks on the pale washes
+  let gr = vnoise(q * 9.5 + 17.0);
+  c = select(c, mix(c, shade.rgb, shade.w), gr > 0.68 && lad > 0.35 && !(incore && core.w > 0.0));
+  // T1: the pooled rim, the same ink denser on the boundary, wider as it dries, broken like a brush lift
+  let rw = body.w * 1.8 * F.scr.w * (0.5 + 0.5 * (1.0 - load)) * step(0.12, n3);
+  c = select(c, edge.rgb, d > k - rw * aa);
+  c = mix(c, pow(F.fog.rgb, vec3f(1.0 / 2.2)), 0.6 * i.fog);
+  return vec4f(c, cover);
+}
 fn fxt_shade(i: FxT, fringe: bool) -> vec4f {   // FRINGE: the soft band only (RP_FXT_F)
   let pkn = pk_noflag(i.pk);                                           // (the flame flag only selects: §15.8)
   let glass = floor(pkn / 32.0);
   let pk0 = pkn - 32.0 * glass;
   let fan = pk0 >= 16.0;
+  let ink = i.pk >= 256.0;                                             // the ink-wash flag (fx-toon-io.wgsl PK_INK)
   let pk = select(pk0, pk0 - 16.0, fan);
   let p = min(u32(pk), 15u);
   let k = clamp(fract(pk), 0.01, 0.98);
@@ -46,7 +90,7 @@ fn fxt_shade(i: FxT, fringe: bool) -> vec4f {   // FRINGE: the soft band only (R
   let tick = floor(F.clk.x / select(2.0, 3.0, matter));                // this material's drawing number
   let soft = soft_class(i.pk, i.col.y);
   let flow = soft && F.clk.z >= 0.0;                                   // soft flame: a continuous upward scroll, no reseed
-  let tf = select(select(tick, floor(tick / 3.0), fire), 0.0, flow);
+  let tf = select(select(tick, floor(tick / 3.0), fire), 0.0, flow || ink);   // ink: paper does not boil (no reseed)
   let scroll = select(select(0.0, (tick - 3.0 * tf) * 0.35, fire), F.clk.z * 0.175, flow);
   let q = vec2f(s.x + select(0.0, i.uv.y, along), s.y - scroll) * 2.6     // along: uv.y = a free along-coordinate (walls)
         + vec2f(fract(seed * 0.618034) * 97.0 + fract(tf * 0.618034) * 37.0, fract(seed * 0.381966) * 61.0 + fract(tf * 0.414214) * 23.0);
@@ -55,6 +99,7 @@ fn fxt_shade(i: FxT, fringe: bool) -> vec4f {   // FRINGE: the soft band only (R
   var d = select(select(length(i.uv), abs(i.uv.x), along), heat, fan) + n1 * i.col.z;   // silhouette field (wobbled)
   if (along) { d = max(d, (1.0 - k - heat) * 4.0 + k); }               // the tip erodes first
   let aa = max(fwidth(d), 1e-4);                                       // (uniform control flow)
+  if (ink) { return fxt_ink(i, p, k, fan, along, s, q, d, aa, n1, n2, n3, grain); }
   let feather = soft && F.clk.w > 0.0;
   let kc = select(k, k - min(F.clk.w * F.scr.w * aa, 0.5 * k), feather);   // soft flame: the opaque cut a band inside (<= half)
   var cover = 1.0 - smoothstep(kc - aa, kc, d);

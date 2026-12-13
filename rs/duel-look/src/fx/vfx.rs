@@ -386,9 +386,12 @@ pub fn vfx_smear(c: &mut Ctx, tr: &Trail, sm: &mut [f32; 12], look: i32) {
     }
     if sm[11] > 0.0 {
         let seed = if look == 2 || look == 3 { 1000.0 + dr } else { 5.0 + dr };
+        // (STYLE_INKWASH: the REIATSU smear and the charcoal wash are ink strokes, his yellow or the paper core inside an ink rim,
+        // with the T9 profile and dry brush toward the tail; the fire looks 0, 3, 4, 5 stay fire)
         let pal = match look {
             0 | 4 | 5 => PAL_FIRE,
-            1 => PAL_REIATSU,
+            1 => INK_REIATSU,
+            2 => INK_CORE,
             _ => PAL_BLACK_SMOKE,
         };
         let w = if look == 4 { 0.5 * sm[9] } else { sm[9] };
@@ -505,8 +508,8 @@ pub fn vfx_brush(c: &mut Ctx, b: &mut Brush, held: bool, rdt: f32) {
         return;
     }
     let (p0, p1, bc) = ([b[0], b[1], b[2]], [b[3], b[4], b[5]], [b[6], b[7], b[8]]);
-    fx_crescent(c, p0, p1, bc, b[9], true, 0.14, b[10], PAL_INK, k, 0.2);
-    fx_crescent(c, p0, p1, bc, 0.12 * b[9], true, 0.05, b[10] + 1.0, PAL_HIT, k, 0.24);
+    // (STYLE_INKWASH: one ink stroke, T9 profile, its paper core and dry brush from the shader: the white line it drew is the core)
+    fx_crescent(c, p0, p1, bc, b[9], true, 0.14, b[10], INK_CORE, k, 0.2);
 }
 
 impl crate::scene::Scene<'_> {

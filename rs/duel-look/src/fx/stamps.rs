@@ -6,7 +6,7 @@
 use super::shapes::*;
 use super::vfx::{flash_light, n_of, t_blob};
 use super::{Ctx, Em, P_T_SHARD};
-use duel_sim::math::{f_cos, f_hypot, f_max, f_mod, f_sin};
+use duel_sim::math::{f_cos, f_hypot, f_max, f_min, f_mod, f_sin};
 
 const STAMP_N: usize = 48;
 const STAMP_STRIDE: usize = 12;
@@ -228,9 +228,63 @@ pub fn f_atan2(y: f32, x: f32) -> f32 {
     duel_sim::math::yaw_to(-y, -x)
 }
 
+/// STYLE_INKWASH: the ink-wash :cut and :heavy (the rest of %ST-HIT's kinds are unchanged). Flash: a 焦 star with its paper core;
+/// then the star bleeds out (the envelope's scale) with a fibrous edge and a pooled rim, drying (its presence) through the out
+/// phase; ink splinters fly; the heavy's slash is an ink stroke with a paper core. The seed is held (no reshuffle each drawing: a
+/// bleeding edge must not jump). Behind it all, from the flash, the damp-paper backing (`backing`).
+fn st_hit_ink(c: &mut Ctx, s: &S) -> bool {
+    let heavy = s.kind == 2.0;
+    let a = hit_age(c, s.age);
+    let (es, k, _, ph) = envelope(a, 1.0, 2.0, if heavy { 3.0 } else { 2.0 }, if heavy { 8.0 } else { 6.0 }, 0.0);
+    let (rt, up) = (c.cam.right, c.cam.upv);
+    let r1max = s.sc * 1.1 * if heavy { 0.9 } else { 0.55 };
+    if ph < 5 {
+        backing(c, [s.x, s.y, s.z], r1max, k, s.seed);
+    }
+    if ph == 1 {
+        star_at(c, [s.x, s.y, s.z], 0.0, s.sc * if heavy { 0.12 } else { 0.08 }, s.sc * if heavy { 0.34 } else { 0.24 }, 7, s.sdx, s.sdy, 0.05, s.seed, INK_CORE, 0.98, 0.35);
+    } else if ph < 5 {
+        let r1 = s.sc * es * if heavy { 0.9 } else { 0.55 };
+        star_at(c, [s.x, s.y, s.z], 0.0, 0.22 * r1, r1, if heavy { 8 } else { 6 }, s.sdx, s.sdy, 0.06, s.seed, INK_CORE, k, 0.35);
+        shards_out(c, if heavy { 6 } else { 4 }, [s.x, s.y, s.z], s.sdx, s.sdy, a, 5.0, s.sc * 0.3, s.sc * 0.045, INK_WASH, k, s.seed, 0.7, 0.3);
+        if heavy && a < 0.25 {
+            let (l, px, py, x, y, z) = (s.sc * 0.65, -s.sdy, s.sdx, s.x, s.y, s.z);
+            let pa = [x + l * (px * rt[0] + py * up[0]), y + l * (px * rt[1] + py * up[1]), z + l * (px * rt[2] + py * up[2])];
+            let pb = [x - l * (px * rt[0] + py * up[0]), y - l * (px * rt[1] + py * up[1]), z - l * (px * rt[2] + py * up[2])];
+            let pc = [
+                x + 0.5 * l * (s.sdx * rt[0] + s.sdy * up[0]),
+                y + 0.5 * l * (s.sdx * rt[1] + s.sdy * up[1]),
+                z + 0.5 * l * (s.sdx * rt[2] + s.sdy * up[2]),
+            ];
+            fx_crescent(c, pa, pb, pc, s.sc * 0.09, false, 0.08, s.seed, INK_CORE, 0.98, 0.5);
+        }
+    }
+    ph == 5
+}
+
+/// STYLE_INKWASH: the damp-paper backing, a pale wash of radius `*INK-BACKING*`[0] x R behind an ink stamp at P (presence K). A
+/// soft sprite in the alpha batch (fx.frag's wash: alpha 2 + a), truly blended, pushed toward the eye less than the stamp so the
+/// stamp's depth hides it where they overlap; its axes turned by SEED so no two show the same grain.
+pub(crate) fn backing(c: &mut Ctx, p: [f32; 3], r: f32, k: f32, seed: f32) {
+    let [rm, al, push] = c.fx.knobs.ink_backing;
+    let (x, y, z, sc) = toward_eye(c.cam, p[0], p[1], p[2], push);
+    let r = rm * r * sc;
+    let ang = 6.2831855 * hash01(4.4, seed);
+    let (ca, sa, rt, up) = (f_cos(ang), f_sin(ang), c.cam.right, c.cam.upv);
+    let ax = [0, 1, 2].map(|i| r * (ca * rt[i] + sa * up[i]));
+    let ay = [0, 1, 2].map(|i| r * (ca * up[i] - sa * rt[i]));
+    let a = 2.0 + al * f_min(1.0, k / 0.98);
+    if let Some(v) = c.verts(super::Mode::Alpha, 6) {
+        super::bb_verts(v, x, y, z, ax[0], ax[1], ax[2], ay[0], ay[1], ay[2], 0.93, 0.93, 0.91, a);
+    }
+}
+
 /// port: duel/lisp/vfx-stamps.lisp %ST-HIT (:cut :heavy :fire :counter :reiatsu).
 fn st_hit(c: &mut Ctx, s: &S) -> bool {
     let heavy = s.kind == 2.0;
+    if s.kind == 1.0 || heavy {
+        return st_hit_ink(c, s);
+    }
     let pal = match s.kind {
         3.0 => PAL_FIRE,
         4.0 => PAL_BLOOD,
