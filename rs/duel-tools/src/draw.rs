@@ -79,17 +79,24 @@ const RETIRED: &[(&str, &[&str], &[&str])] = &[
         "topdown-ya", "touch-fight-dpr", "touch-fight-h", "touch-fight",
     ]),
     ("DEVLOG §886", &["p", "sound"], &[
-        "cine-84006", "cine-84007", "cine-84008", "cine-84094", "cine-84094-portrait", "cine-84095", "cine-84096",
-        "cine-84097", "cine-hs-kagi-gari", "cine-hs-kare", "cine-hs-kare-portrait", "cine-hs-kari", "cine-hs-kosa",
-        "cine-hs-koshu", "cine-hs-kubikake", "cine-hs-kusari-ame", "cine-hs-raiden", "cine-ic-chain-kikon",
-        "cine-ic-heavy-kikon", "cine-ic-kessa-getsuga", "cine-ic-kessa-kikon", "cine-ic-kikon", "cine-ic-rush-kikon",
-        "cine-soul-break", "cine-ya-blaze-shiranui", "cine-ya-ennetsu", "cine-ya-higashi", "cine-ya-minami",
-        "cine-ya-nadegiri", "cine-ya-nishi", "cine-ya-shiranui", "hold-ya-87650", "hold-ya-87930", "reduced",
+        "cine-hs-koshu", "cine-hs-kubikake", "cine-hs-kusari-ame", "cine-hs-raiden", "cine-ic-kessa-kikon",
+        "cine-ic-rush-kikon", "cine-soul-break", "cine-ya-blaze-shiranui", "cine-ya-ennetsu", "cine-ya-higashi",
+        "cine-ya-minami", "cine-ya-nadegiri", "cine-ya-nishi", "cine-ya-shiranui", "hold-ya-87650", "hold-ya-87930",
     ]),
     ("DEVLOG §886", &["p"], &[
         "cine-hs-awaken", "cine-ic-haste-kikon", "cine-ic-kessa", "cine-intro", "cine-ken-bankai", "cine-ken-nozarashi",
         "cine-ya-awaken", "page-nozarashi", "results-0", "touch-menus-h", "touch-menus",
     ]),
+    // STYLE_INKWASH prototype (PROVISIONAL, DEVLOG §890: the ink-wash battle effects, presentation only, on the branch ink-spike):
+    // measured one array at a time with `--unretire`; these 18 scenes kept fxa and ft through §886 (cine-ic-kessa-getsuga's fxa
+    // within the tolerance) and move them now (the ink stamps' damp-paper backing in fxa, the ink flag in ft); the 3 Hisagi strips
+    // move ft only
+    ("DEVLOG §886 + §890 (PROVISIONAL)", &["p", "fxa", "ft", "sound"], &[
+        "cine-84006", "cine-84007", "cine-84008", "cine-84094", "cine-84094-portrait", "cine-84095", "cine-84096", "cine-84097",
+        "cine-hs-kagi-gari", "cine-hs-kare", "cine-hs-kare-portrait", "cine-hs-kari", "cine-hs-kosa", "cine-ic-chain-kikon",
+        "cine-ic-heavy-kikon", "cine-ic-kessa-getsuga", "cine-ic-kikon", "reduced",
+    ]),
+    ("DEVLOG §890 (PROVISIONAL)", &["ft"], &["strips-hs-kb", "strips-hs-r2", "strips-hs-s"]),
 ];
 
 /// The DEVLOG § that retired arrays of SCENE's comparison, and those arrays, if one did.

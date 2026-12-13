@@ -24,11 +24,11 @@ fn wash(i: FxV) -> vec4f {
   let r = length(i.uv);
   let fib = vnoise(i.uv / max(r, 1e-4) * 7.0 + vec2f(1.1 * r, 3.0));
   let low = vnoise(i.uv * 2.1 + 11.0);
-  let e = r + 0.14 * (fib - 0.5) + 0.26 * (low - 0.5);
-  let body = 1.0 - smoothstep(0.6, 0.78, e);
-  let rim = smoothstep(0.48, 0.72, e);
+  let e = r + 0.2 * (fib - 0.5) + 0.12 * (low - 0.5);
+  let body = 1.0 - smoothstep(0.64, 0.72, e);
+  let rim = smoothstep(0.52, 0.7, e);
   let gr = vnoise(i.uv * 41.0 + 5.0);
-  return vec4f(i.col.rgb * (1.0 - 0.07 * rim) * (0.97 + 0.03 * gr), (i.col.a - 2.0) * body * (0.82 + 0.18 * gr));
+  return vec4f(i.col.rgb * (1.0 - 0.1 * rim) * (0.95 + 0.05 * gr), (i.col.a - 2.0) * body * (0.93 + 0.07 * gr));
 }
 @fragment fn fs_fx_alpha(i: FxV) -> @location(0) vec4f {
   if (i.col.a >= 2.0) { return wash(i); }

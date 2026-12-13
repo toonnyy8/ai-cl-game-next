@@ -27,9 +27,9 @@ var<private> PAL: array<vec4f, 64> = array<vec4f, 64>(
 // 720 lines), shade = the wet 焦/濃 value (w = granulation T6), edge = the rim's colour (w = the fibrous bleed T2, in d units).
 // The entries an ink shape may use: 2 REIATSU stroke (Kenpachi's spot yellow, ink rim, paper core), 3 INK wash (no core: stains,
 // splats, shards), 5 INK with a paper core (stamps, strokes), 10 BLOOD wash, 11 = 5 (the charcoal smear); every other p reads 3.
-const IK_CORE = vec4f(0.9333, 0.9333, 0.9176, 0.0); const IK_BODY = vec4f(0.3020, 0.3098, 0.3490, 1.6);
+const IK_CORE = vec4f(0.9333, 0.9333, 0.9176, 0.0); const IK_BODY = vec4f(0.4196, 0.4275, 0.4706, 1.6);
 const IK_SHADE = vec4f(0.0471, 0.0471, 0.0667, 0.5); const IK_EDGE = vec4f(0.0196, 0.0196, 0.0275, 0.10);
-const IC_CORE = vec4f(0.9333, 0.9333, 0.9176, 0.42); const IC_BODY = vec4f(0.2392, 0.2471, 0.2863, 2.0);
+const IC_CORE = vec4f(0.9333, 0.9333, 0.9176, 0.24); const IC_BODY = vec4f(0.2392, 0.2471, 0.2863, 2.0);
 const IC_SHADE = vec4f(0.0588, 0.0588, 0.0784, 0.45); const IC_EDGE = vec4f(0.0157, 0.0157, 0.0196, 0.12);
 var<private> IPAL: array<vec4f, 64> = array<vec4f, 64>(
   IK_CORE, IK_BODY, IK_SHADE, IK_EDGE,   // 0
