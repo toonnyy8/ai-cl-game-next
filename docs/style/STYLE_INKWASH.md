@@ -1,6 +1,6 @@
 # STYLE_INKWASH: the battle effects in ink wash (2026-12-14)
 
-Status: decided, in research. References and the design follow (§2 onward).
+Status: references done (docs/research/inkwash/notes.md), design in §3, prototype next.
 
 ## 1. The request and the decisions
 
@@ -14,6 +14,14 @@ The user's answers (AskUserQuestion, 2026-12-14):
 |---|---|---|
 | Which direction? | 「水墨暈染 (推薦)」 | Ink wash: density from dark to pale (焦濃重淡清), edges that bleed, dry-brush broken edges (飛白), paper grain, splats that soak outward; the reference is 墨染无双 (docs/research/hit-feel/notes.md S2). This needs the effect shaders to change (procedural noise and bleeding), not only the shapes. Rejected: calligraphy strokes on hard edges; keeping the manga hard edge and fixing details. |
 | Which scope? | 「全部戰鬥特效 (推薦)」 | All battle effects: hit stamps, ink splats, floor stains, swing trails and the solid brush, impact frames, sword waves and beams, auras. Characters, stage and HUD stay. Cinematic-only effects and title cards are not in scope. Rejected: only the hit-feel effects; effects plus cinematics. |
+
+The second round (AskUserQuestion, 2026-12-14, after the references `.refs/inkwash/sheet.png` and the notes' §7):
+
+| Question | Answer | Consequence |
+|---|---|---|
+| A pooled dark rim on ink bodies? | 「要 (推薦)」 | T1 (the ink denser at the boundary as it dries) on wash bodies. It supersedes STYLE_STORM §3.3's review 2 for ink bodies only: it is the same ink, denser, not an outline of another value. Rejected: no rim. |
+| The colours? | 「墨+紙白+角色自己的色 (推薦)」 | Ink, paper white and the owner's one spot hue (Kenpachi's REIATSU yellow, Yamamoto's fire, as STYLE_STORM §A.2); blood red where there is no owner. Rejected: ink, paper and vermilion only for every effect. |
+| Dark ink on the dark night stage? | 「紙白芯+墨邊，加淺色溼紙 (推薦)」 | Two-value strokes: a paper-white core or dry-brush streaks inside an ink rim (Realm of Ink on grey). Stamps and waves get a pale damp-paper backing drawn behind them. Floor stains need neither. The stage does not change. Rejected: strokes only, without the backing; repainting the stage as paper. |
 
 ## 2. Rules
 
