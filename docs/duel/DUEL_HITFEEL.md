@@ -1,6 +1,6 @@
 # DUEL_HITFEEL: hit feel and ink effects (2026-12-03)
 
-Status: batch 1 (A + C) built 2026-12-03 in six parallel lanes (§6), merged to main 2026-12-07 (DEVLOG §887); tuning waits on the user's playtest.
+Status: batch 1 (A + C) built 2026-12-03 in six parallel lanes (§6), merged to main 2026-12-07 (DEVLOG §887); tuning waits on the user's playtest. Batch 2 (B damage poses, §7) in progress since 2026-12-14 (DEVLOG §888).
 
 ## 1. The request and the decisions
 
@@ -199,9 +199,75 @@ Known limits, to check on the playtest:
 - The opaque brush covers the yellow reiatsu smear where they overlap.
 - The thuds on a real phone speaker.
 
-## 7. Later batches
+## 7. Batch 2: B damage poses (2026-12-14)
 
-- B: damage poses by height × side × strength, an extreme first frame, about 4 f of blend (sakurai motion 140).
+The user (2026-12-14, AskUserQuestion「下一步」): 「開打擊感第二批 B」. The other offers were playing v12 first, deploying, and the
+port's backlog.
+
+**Where it lives (the lead's call).** A damage pose is a look.
+- The sim picks the reaction clip by phase (`fighter/react.rs` `set_reaction`), and the clip reaches the drawing only as
+  `LookEvent::Clip`. The sim never reads a pose.
+- So B is a procedural overlay on the victim's drawn pose, beside the head-back beat (`draw/fighter.rs` `beat_pose`).
+- No new clip, and no file under `rs/duel-sim/` changes. §2's rules hold: the hurt volumes and the cosmetic stream stay as they
+  are, 0 allocations, no match test.
+
+**Inputs.** None of the sim's data says where a hit lands. The `Hit` event's y is the victim's place + 1.1 m in every hit, and
+477 of the 518 hit volumes span 0.2-2.0 m. So the look reads what it drew, since drawn reach equals hit reach (`tests/art.rs`):
+- **Height** (high / mid / low): the attacker's drawn weapon tip at contact (or the striking hand when no weapon is drawn), as a
+  share of the victim's drawn height.
+  - The two cut-offs are knobs, set from a measured spread of every move's tip height at its first active frame, so all three bands
+    are used.
+  - Hazards (waves, fire, thrown weapons) and airborne victims take mid.
+- **Side** (left / right of the victim's facing), in two steps:
+  - from the tip's sideways motion over the last drawn frames: a swing that crosses from the victim's right to his left hits his
+    right;
+  - when the tip has no sideways motion (a thrust), from the tip's sideways offset;
+  - with neither, the right.
+- **Strength** (light / heavy / big), the same tiers as HF1:
+  - `cut` / `quick` / `bind` light;
+  - every other kind heavy;
+  - `breaker`, a counter, or 150 damage and more big.
+
+**The pose.** One table of 9 rows (height × strength, sakurai motion 140). Each row is additive flex / twist / side per joint, plus
+a root drop and lean, written for a hit on the right. A hit on the left mirrors it: twist and side negate, the right and left
+limbs swap.
+- **High.** Head and chest thrown back and away from the hit. The arm on the hit side flung up and back, the other drawn in.
+- **Mid.** Spine and chest folded forward, twisted away from the hit. Both arms drawn in, uneven.
+- **Low.** Knees buckled, the leg on the hit side more. The pelvis dropped, the spine pitched forward, the arms flung out for
+  balance.
+- **Never symmetric.** Every row carries a twist and limbs that differ left from right.
+- **Strength** scales the row: light 0.6, heavy 1.0, big 1.3. Big adds a root lean away from the hit.
+
+**Timing.**
+- **In**: the reaction clip starts with blend 0, so the overlay's weight starts at 1 on the first drawn frame of the hitstop. That
+  frame is the extreme one, held through the freeze.
+- **Hold**: through the hitstop that actually runs (as HF1).
+- **Out**: an ease-out decay to 0 over a time by strength (light 0.12 s, heavy 0.2 s, big 0.3 s), handing the pose back to the
+  reaction clip.
+- A new hit restarts the overlay.
+- A hit that starts a cinematic gets no overlay (as HF1). A placing (CINE-PLACE) clears it.
+
+**Knobs** (`tuning.json`, typed into `duel-look`):
+- `*HF-DMG-HIGH*` and `*HF-DMG-LOW*`, the height cut-offs as shares of the victim's drawn height;
+- `*HF-DMG-AMP-LIGHT*` 0.6, `-HEAVY*` 1.0, `-BIG*` 1.3;
+- `*HF-DMG-OUT-LIGHT*` 0.12, `-HEAVY*` 0.2, `-BIG*` 0.3.
+
+The angles are first values, tuned in play.
+
+**Gates.**
+- The fast checks, `cargo test -p duel-app --test alloc`, and the draw key's `allocs 0`.
+- Host tests of the pure pieces:
+  - the overlay is 0 at weight 0;
+  - a hit on the left is the mirror of one on the right;
+  - every row's two arms differ;
+  - the classifier's bands;
+  - the envelope.
+- The draw and stills rows the overlay moves are retired, or their floors re-measured, with one line each citing DEVLOG §888.
+- `cvc --check docs/bevy/cvc-tag.txt` 88 lines equal (the tripwire).
+- Stills for the user: a 3 × 3 sheet of the rows, plus a hit on each side.
+
+## 8. Later batches
+
 - D: a per-character animation review (the anticipation's first frame, the hit pose a little past contact, follow-through), with
   strips for the user.
 - Per-character accent colours (墨染无双's few heavy colours), from stills the user rules on.
