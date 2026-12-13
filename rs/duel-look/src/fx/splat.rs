@@ -197,11 +197,11 @@ pub fn draw_stains(c: &mut Ctx) {
         // STYLE_INKWASH: the ink lands as a small dark blot and bleeds out to its size along sqrt(t) (T3: the quad is drawn at the
         // final size, the presence grows), then dries over `*INK-STAIN-DRY*` s (the load in the heat lane: the interior lightens
         // toward 淡 and the pooled rim widens)
-        let (age, [k0, tb], dry) = (tm - born, c.fx.knobs.ink_bleed, c.fx.knobs.ink_dry);
+        let (age, [k0, tb], dry, [br, rw, h0, g0, h1, g1]) = (tm - born, c.fx.knobs.ink_bleed, c.fx.knobs.ink_dry, c.fx.knobs.ink_stain);
         let grow = k0 + (1.0 - k0) * f_sqrt(f_min(1.0, age / tb));
         let (k, load) = (0.98 * alpha * grow, 1.0 - f_min(1.0, age / dry));
         let (sd, y) = (3.7 * x + 1.3 * z + 0.37, 0.006 + 0.0011 * (i % 8) as f32);
-        ground_blob(c, x, y, z, 0.8 * r, ux, uz, f_abs(sd), load, toon_a(INK + pal, k)); // (a seed < 0 would read as a stroke)
+        ground_blob(c, x, y, z, br * r, ux, uz, f_abs(sd), load, toon_a(INK + pal, k)); // (a seed < 0 would read as a stroke)
         let rays = if r < 0.3 { 3 } else { 6 };
         let step = 6.2831855 / rays as f32;
         for j in 0..rays {
@@ -211,7 +211,7 @@ pub fn draw_stains(c: &mut Ctx) {
             let l = r * (0.7 + 0.6 * hash01(fj + 9.0, sd)) * (1.0 + 0.8 * f_max(0.0, ca * ux + sa * uz));
             let w = r * (0.16 + 0.08 * hash01(fj + 3.0, sd));
             let (x0, z0) = (x + 0.3 * r * ca, z + 0.3 * r * sa);
-            ground_seg(c, x0, z0, x + l * ca, z + l * sa, y - 0.0005, 0.8 * w, 0.6 + 0.4 * load, 0.45 + 0.4 * load, sd + fj, 0.14, toon_a(INK + pal, k));
+            ground_seg(c, x0, z0, x + l * ca, z + l * sa, y - 0.0005, rw * w, h0 + g0 * load, h1 + g1 * load, sd + fj, 0.14, toon_a(INK + pal, k));
         }
     }
 }

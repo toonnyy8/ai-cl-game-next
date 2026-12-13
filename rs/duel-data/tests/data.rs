@@ -32,7 +32,7 @@ fn embedded_equals_load() {
 fn float_checksum_matches_manifest() {
     let d = data();
     assert_eq!(format!("{:016x}", checksum::floats(&d)), d.manifest.float_checksum);
-    assert_eq!(d.manifest.float_checksum, "5942f521633735a8"); // (2026-12-14: + STYLE_INKWASH prototype's *INK-…* knobs and the ink preset's "wash", was b9b989b00702285b; 2026-12-14: + DUEL_HITFEEL batch 2's *HF-DMG-* knobs, was c0adccee3598972a; 2026-12-03: + *HF-DUCK-DMG*, was 12354ef6a34c2111; + DUEL_HITFEEL's *HF-…* knobs, batch 1; was 3ddcd77c9a34edf5, before that 6640f0fd66ac0848)
+    assert_eq!(d.manifest.float_checksum, "e51a72e7a5668aa6"); // (2026-12-14: + STYLE_INKWASH prototype's *INK-…* knobs and the ink preset's "wash", was b9b989b00702285b; 2026-12-14: + DUEL_HITFEEL batch 2's *HF-DMG-* knobs, was c0adccee3598972a; 2026-12-03: + *HF-DUCK-DMG*, was 12354ef6a34c2111; + DUEL_HITFEEL's *HF-…* knobs, batch 1; was 3ddcd77c9a34edf5, before that 6640f0fd66ac0848)
 }
 
 /// The typed structs read numbers through serde_json (f64, then `as f32`); the checksum parses each token exactly

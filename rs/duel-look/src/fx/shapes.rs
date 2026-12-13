@@ -346,6 +346,7 @@ pub fn fx_shard(c: &mut Ctx, x: f32, y: f32, z: f32, dx: f32, dy: f32, dz: f32, 
 pub fn fx_crescent(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], bc: [f32; 3], w: f32, comet: bool, wob: f32, seed: f32, pal: f32, kk: f32, push: f32) {
     let ([x0, y0, z0], [x1, y1, z1], [bx, by, bz]) = (p0, p1, bc);
     let (seed, pk, e) = (-1.0 - f_abs(seed), toon_a(pal, kk), c.cam.eye);
+    let [ta, tb, tbump, tat, tsharp] = c.fx.knobs.ink_stroke;
     let Some(v) = c.verts(Mode::Toon, 48) else { return };
     let (mut l3, mut r3, mut lh) = ([0.0f32; 3], [0.0f32; 3], 0.0f32);
     for i in 0..9 {
@@ -365,7 +366,7 @@ pub fn fx_crescent(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], bc: [f32; 3], w: f32
         let sl = f_max(1e-6, f_hypot3(sx, sy, sz));
         // (an ink comet takes the T9 stroke profile: a heavy blot at the head, a long thinning body, a fine tail)
         let hw = if comet && pal >= INK {
-            w * duel_sim::cl::musl_powf(u, 0.75) * duel_sim::cl::musl_powf(f_max(vv, 0.0), 0.3) * (1.0 + 0.45 * f_max(0.0, 1.0 - f_abs(u - 0.8) * 5.0))
+            w * duel_sim::cl::musl_powf(u, ta) * duel_sim::cl::musl_powf(f_max(vv, 0.0), tb) * (1.0 + tbump * f_max(0.0, 1.0 - f_abs(u - tat) * tsharp))
         } else if comet {
             w * duel_sim::cl::musl_powf(u, 0.4) * duel_sim::cl::musl_powf(f_max(vv, 0.0), 0.15)
         } else {

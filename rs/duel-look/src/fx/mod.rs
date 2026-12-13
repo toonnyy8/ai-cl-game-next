@@ -103,6 +103,11 @@ pub struct Knobs {
     pub ink_backing: [f32; 3],
     pub ink_bleed: [f32; 2],
     pub ink_dry: f32,
+    /// `*INK-STAIN-SHAPE*`: the blob's radius and the rays' width (x the stain's), the rays' load lane at the base and the tip
+    /// (base + gain x the stain's load). `*INK-STROKE*`: the T9 stroke profile of an ink comet (fx_crescent): w u^a (1-u)^b
+    /// (1 + bump max(0, 1 - |u - at| x sharp)) as [a, b, bump, at, sharp].
+    pub ink_stain: [f32; 6],
+    pub ink_stroke: [f32; 5],
 }
 
 impl Knobs {
@@ -124,6 +129,8 @@ impl Knobs {
             ink_backing: arr::<3>(d, "*INK-BACKING*"),
             ink_bleed: arr::<2>(d, "*INK-STAIN-BLEED*"),
             ink_dry: f("*INK-STAIN-DRY*"),
+            ink_stain: arr::<6>(d, "*INK-STAIN-SHAPE*"),
+            ink_stroke: arr::<5>(d, "*INK-STROKE*"),
         }
     }
 }
