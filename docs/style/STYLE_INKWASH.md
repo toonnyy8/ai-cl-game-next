@@ -33,3 +33,44 @@ The second round (AskUserQuestion, 2026-12-14, after the references `.refs/inkwa
 - **Cosmetic randomness** only from `duel-look` `rng.rs`; the drawn result stays byte-identical across two renders (`stills.py --twice`).
 - **Parity.** The key's rows this moves are retired in `docs/bevy/PARITY_RETIRED.md` (one line each, citing DEVLOG §889); the looks
   gate is Rust vs Rust (`stills.py --base`).
+
+## 3. Design
+
+The techniques (T1-T10) and the mapping per effect family are in `docs/research/inkwash/notes.md` §5-§6; this section fixes the
+choices.
+
+**The shader: one ink-wash style in `fs_fx_toon`**, switched by a new pk flag (+256). The flags in use today are +16 fan, +32·g
+glass and +128 flame, so +256 is free. There is no new pass, and the vertex layout does not change.
+- T1 pooled rim: `dens = 1 + rim·smoothstep(k − w, k, d)`, with `w` in pixels scaled by `F.scr.w`. The rim strength goes in the
+  palette's `body.w`, which no palette uses today.
+- T2 warped, fibrous edge: the fibres run outward, so the noise is high-frequency along the edge and low-frequency across it.
+- T4 density ladder: one palette spans 焦 → 淡. The load rides the heat lane on ribbons and `d/k` on blots.
+- T5 dry brush (飛白) on ribbons: bristle strands across `uv.x`, and gaps open as the load falls toward the tail.
+- T6 granulation: today's `grain`, stronger on pale washes. Its strength goes in `shade.w`.
+- Two values, for the dark stage: a paper-white core or dry streaks inside the ink rim. The owner's spot hue sits on the rim or core
+  as its palette does today.
+- Budget: about 3 more `vnoise` calls, 5 → 8 per fragment.
+
+**The CPU side** (`duel-look` fx):
+- T3 bleed over time: a blot's quad is sized for its final spread, and `k` grows along `k0 + (k1 − k0)·√(t/T)`. The warp animates
+  on the continuous clock (`F.clk.z`), not on twos.
+- T9 stroke anatomy for trails, the HF9 brush and waves: a heavy start blot, then thinning, then a split dry tail.
+- The damp-paper backing behind stamps and waves: a larger pale shape, drawn first with the same flag and a paper palette at a low
+  glass level.
+
+**Impact frames**: the `ink` preset's two-tone threshold gets a noise-warped boundary and paper grain inside `RP_COMP_FX` (T10). That
+is a full-screen pass, but it runs only for the 1-2 frames of an impact.
+
+**Not in the first cut**: T8 multiply for floor stains. It needs a new pipeline and blend arm, and is added only if the alpha stains
+read wrong on the floor. T7 backruns on big stains go to the second phase.
+
+**Order**:
+1. A prototype on hit stamps (cut and heavy), floor stains, swing trails with the HF9 brush, and the `ink` impact frame. Before/after
+   stills against `hf-dmg` go to the user.
+2. After the user's word, parallel lanes by file:
+   - stamps, splats and stains;
+   - trails, the brush and waves (`hazard.rs`);
+   - auras, where fire stays fire;
+   - each kit's `draw/` and `cine/` effects;
+   - puffs, dust and particles;
+   - impact frames.
