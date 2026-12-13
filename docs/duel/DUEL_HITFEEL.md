@@ -270,17 +270,19 @@ The angles are first values, tuned in play.
 host-tested), `Model.dmg`, `fx/feedback.rs` `dmg_hit` (from `show_hit`, after HF8), the overlay in `draw/fighter.rs` beside
 `beat_pose`, the tests `draw::hurt::tests`, `tests/hurt.rs` and four assertions in `tests/hitfeel.rs`. Rulings, to be confirmed or
 vetoed on the playtest:
-- **The striker** is read at the hit, not on the drawing before it: the attacker's clip as his next drawing poses it (the step has
-  already advanced it; his held pose when HOLD-POSE froze him), through `pose_fk` at the sim's place. Its motion since his last
-  drawing gives the side. The candidates are the drawn weapon's tip and both hands, and the one nearest the victim's axis counts.
-  Ichigo's left blade counts by its hand. Feet do not count: Kenpachi's kick reads by his hands or blade.
+- **The striker** is read at the hit, not on the drawing before it. It is the attacker's clip at the hit (the step has already
+  advanced it), through `pose_fk` at the sim's place. This holds even when HOLD-POSE, set by the same hit, shows the attacker on the
+  drawing before. Reading the held pose left 156 of 162 held hits with no swing, so their side fell to the offset rule. The
+  striker's motion since his last drawing gives the side. The candidates are the drawn weapon's tip and both hands, and the one
+  nearest the victim's axis counts. Ichigo's left blade counts by its hand. Feet do not count: Kenpachi's kick reads by his hands or
+  blade.
 - **A hazard** is a striker 1.5 m or more from the victim's axis (HF9's 1.2 m plus a lunge's margin). It takes mid.
 - **The victim's drawn height** is his head joint over his place, and his right is his drawn pelvis' +X.
 - **A thrust** is a striker that moved less than 2 cm sideways over the drawing.
 - **The cut-offs** are `*HF-DMG-HIGH*` 0.85 and `*HF-DMG-LOW*` 0.5. They come from `tests/hurt.rs` `print_tip_spread`: 365 hitting
   moves of the 12 in-roster forms at their first active frame, against the 4 roster victims' stance heights, give 1460 shares (p10
   0.21, p25 0.54, p50 0.73, p75 0.92, p90 1.20). That puts 467 high, 664 mid and 329 low. In CPU play (`print_bands_in_play`, 4
-  pairings × 90 s, seed 3) 281 hits gave 40 high, 222 mid and 19 low; 84 of the mid were hazards.
+  pairings × 90 s, seed 3) 281 hits gave 40 high, 224 mid and 17 low, and 162 left against 119 right; the hazards are mid.
 - **The rows** are written for a hit on the right, in radians per joint (flex, twist, side), at the heavy tier's 1.0:
   - High: head (−0.20, 0.30, 0.25), neck (−0.05, 0, 0.10), chest (−0.20, −0.20, 0.15), spine (−0.10, −0.10, 0.08); the right
     upper arm (−0.55, 0, 0.85) and forearm 0.15; the left upper arm (0.35, 0, −0.15) and forearm 0.70.

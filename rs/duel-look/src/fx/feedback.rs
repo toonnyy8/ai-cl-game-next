@@ -91,8 +91,8 @@ impl<'d> Scene<'d> {
         }
     }
 
-    /// DUEL_HITFEEL §7 (B): start DEF's damage pose. The attacker's striker at the hit (his clip as the next drawing poses it, at the
-    /// sim's place: the step already advanced it) against DEF's last drawing; its motion since ATT's last drawing gives the side. Mid
+    /// DUEL_HITFEEL §7 (B): start DEF's damage pose. The attacker's striker at the hit (his clip at the hit, at the sim's place: the
+    /// step already advanced it) against DEF's last drawing; its motion since ATT's last drawing gives the side. Mid
     /// for a hazard's hit (the striker far off) or an airborne DEF. Held through the hitstop that runs (as HF1).
     #[allow(clippy::too_many_arguments)]
     fn dmg_hit(&mut self, m: &Match, att: Entity, def: Entity, hs: i64, counter: bool, dmg: i64, kind: &str) {
@@ -101,7 +101,7 @@ impl<'d> Scene<'d> {
         let (Some(a), Some(v)) = (self.models.iter().find(|md| md.e == att), self.models.iter().find(|md| md.e == def)) else { return };
         let Some(pr) = self.fl.props.iter().find(|q| q.0 == a.body).map(|q| &q.1) else { return };
         let b = &data.bodies[a.body];
-        let pose = if a.hold > 0.0 { a.anim.pose } else { *a.anim.clone().eval(kn.key_ease) };
+        let pose = *a.anim.clone().eval(kn.key_ease); // (the clip at the hit, even when HOLD-POSE (just set) shows the drawing before)
         let (p, yaw) = (pos_of(m, att), yaw_of(m, att));
         let mut jm = [[0.0; 16]; crate::rig::NJ];
         crate::rig::pose_fk(&pose, pr, p[0], p[1], p[2], yaw, b.scale, b.hunch, &mut jm);

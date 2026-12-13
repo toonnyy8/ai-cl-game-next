@@ -18,7 +18,7 @@ retired test assertion. Array names: `fu` `p` `dq` `fxa` `fxb` `ui` `ft` `hb` `h
 | ↳ fu p dq fxa fxb ui ft rng sound (kept: hb hk), 12: battle-2001, -2003, -2005, -2006, -2011, -2012, -2016, -2018, -2025, -2028, -2041, -2047 | 2026-12-03 | DUEL_HITFEEL batch 1 (hit feel + ink effects, presentation only) | §886 |
 | ↳ fu p dq fxa ui ft rng sound (kept: fxb hb hk), 2: battle-2004, page-turbo-ik | 2026-12-03 | DUEL_HITFEEL batch 1 (hit feel + ink effects, presentation only) | §886 |
 | ↳ fu p dq fxa fxb ft rng sound (kept: ui hb hk), 1: portrait-2028 | 2026-12-03 | DUEL_HITFEEL batch 1 (hit feel + ink effects, presentation only) | §886 |
-| ↳ fu p fxa fxb ui ft rng sound (kept: dq hb hk), 1: t5-hitboxes | 2026-12-03 | DUEL_HITFEEL batch 1 (hit feel + ink effects, presentation only) | §886 |
+| ↳ fu p fxa fxb ui ft rng sound (kept: dq hb hk; dq given up too since §888, below), 1: t5-hitboxes | 2026-12-03 | DUEL_HITFEEL batch 1 (hit feel + ink effects, presentation only) | §886 |
 | ↳ fu p dq fxa ft rng sound (kept: fxb ui hb hk), 6: focus, insets, pad, portrait-2005, portrait-2041, sound | 2026-12-03 | DUEL_HITFEEL batch 1 (hit feel + ink effects, presentation only) | §886 |
 | ↳ fu dq fxa ui ft rng sound (kept: p fxb hb hk), 1: cine-ya-tenchi | 2026-12-03 | DUEL_HITFEEL batch 1 (hit feel + ink effects, presentation only) | §886 |
 | ↳ fu dq fxa fxb ft rng sound (kept: p ui hb hk), 3: footprints-ya, segs-ya-blaze, segs-ya-shikai | 2026-12-03 | DUEL_HITFEEL batch 1 (hit feel + ink effects, presentation only) | §886 |
