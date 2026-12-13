@@ -88,6 +88,8 @@ pub struct Knobs<'d> {
     pub vib_big: f32,
     pub vib_block: f32,
     pub vib_att: f32,
+    /// DUEL_HITFEEL §7 (batch 2, B): the damage pose's knobs (`*HF-DMG-*`).
+    pub dmg: super::hurt::DmgKnobs,
 }
 
 impl<'d> Knobs<'d> {
@@ -123,6 +125,12 @@ impl<'d> Knobs<'d> {
             vib_big: f("*HF-VIB-BIG*"),
             vib_block: f("*HF-VIB-BLOCK*"),
             vib_att: f("*HF-VIB-ATT*"),
+            dmg: super::hurt::DmgKnobs {
+                high: f("*HF-DMG-HIGH*"),
+                low: f("*HF-DMG-LOW*"),
+                amp: [f("*HF-DMG-AMP-LIGHT*"), f("*HF-DMG-AMP-HEAVY*"), f("*HF-DMG-AMP-BIG*")],
+                out: [f("*HF-DMG-OUT-LIGHT*"), f("*HF-DMG-OUT-HEAVY*"), f("*HF-DMG-OUT-BIG*")],
+            },
         }
     }
 }
@@ -847,7 +855,15 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
         let pose = if md.hold > 0.0 { md.anim.pose } else { *md.anim.eval(kn.key_ease) };
         let pose = if md.beat > 0.0 { beat_pose(&pose, md.beat, &ji) } else { pose };
         let pr = &props.iter().find(|q| q.0 == body_name).expect("a ported body's proportions").1;
-        pose_fk(&pose, pr, x, y, z, yaw, if dsc == 1.0 { b.scale } else { dsc * b.scale }, b.hunch, &mut md.joints);
+        let scale = if dsc == 1.0 { b.scale } else { dsc * b.scale };
+        pose_fk(&pose, pr, x, y, z, yaw, scale, b.hunch, &mut md.joints);
+        let w = super::hurt::dmg_step(&mut md.dmg, rdt);
+        if w > 0.0 {
+            // DUEL_HITFEEL §7 (B): the damage pose over the clip's, its lower foot kept where the clip put it
+            let foot = super::hurt::low_foot(&md.joints);
+            pose_fk(&super::hurt::dmg_pose(&pose, &md.dmg, w, &kn.dmg), pr, x, y, z, yaw, scale, b.hunch, &mut md.joints);
+            super::hurt::plant(&mut md.joints, foot);
+        }
     }
     if let Some(h) = lh.pose {
         h(m, e, sides, &mut models[mi], kits, kn, [x, y, z, yaw], draw.post.fx_clock, rdt);

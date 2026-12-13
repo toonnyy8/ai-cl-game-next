@@ -60,7 +60,9 @@ const RETIRED: &[(&str, &[&str], &[&str])] = &[
     ("DEVLOG §886", &["fu", "p", "dq", "fxa", "fxb", "ft", "rng", "sound"], &[
         "portrait-2028",
     ]),
-    ("DEVLOG §886", &["fu", "p", "fxa", "fxb", "ui", "ft", "rng", "sound"], &[
+    // DUEL_HITFEEL batch 2 (B, the damage poses on the victim's drawn pose, presentation only): of the 139 scenes only t5-hitboxes
+    // moved an array batch 1 had kept (dq, the victim's drawn body; measured alone with `--unretire`); hb and hk still match
+    ("DEVLOG §886 + §888", &["fu", "p", "dq", "fxa", "fxb", "ui", "ft", "rng", "sound"], &[
         "t5-hitboxes",
     ]),
     ("DEVLOG §886", &["fu", "p", "dq", "fxa", "ft", "rng", "sound"], &[
