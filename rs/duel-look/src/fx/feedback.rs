@@ -4,7 +4,7 @@
 //! FACE-BEAT: draw/fighter.rs). The big words (ANNOUNCE) are the canvas' (`canvas.rs` draws them); the HUD's cues are M3b's.
 use super::crack::{stage_debris, stage_mark};
 use super::screen::{focus_lines, hit_kick, impact_frame, shake};
-use super::shapes::{PAL_BLOOD, PAL_DUST, PAL_HIT};
+use super::shapes::{INK_BLOOD, INK_CORE, PAL_BLOOD, PAL_DUST, PAL_HIT};
 use super::stamps::*;
 use super::{Em, P_T_SHARD};
 use crate::draw::fighter::{face_beat, hit_flash, hold_pose, smear, start_ghost, vibrate};
@@ -502,7 +502,7 @@ pub fn vfx_ken_bk_burst(c: &mut Em, x: f32, z: f32, chigiri: bool) {
         let vy = c.rr(0.5, 4.0);
         let l = c.rr(0.5, 0.9);
         let s = c.rr(0.12, 0.26);
-        let pal = if i % 3 == 0 { PAL_BLOOD } else { PAL_HIT };
+        let pal = if i % 3 == 0 { INK_BLOOD } else { INK_CORE }; // (STYLE_INKWASH: blood red and ink, each with its rim)
         c.fx.emit_a(P_T_SHARD, x + r * ca, y, z + r * sa, sp * ca, vy, sp * sa, l, s, 7.0, 0.05, 0.0, 0.0, pal);
     }
     vfx_shockwave(c, x, z, if chigiri { 4.5 } else { 3.0 }, if chigiri { PAL_HIT } else { PAL_DUST });
@@ -521,7 +521,7 @@ pub fn vfx_ken_tategoto_cut(c: &mut Em, x: f32, z: f32) {
         let vy = c.rr(0.5, 3.5);
         let l = c.rr(0.5, 0.9);
         let s = c.rr(0.12, 0.24);
-        let pal = if i % 3 == 0 { PAL_BLOOD } else { PAL_HIT };
+        let pal = if i % 3 == 0 { INK_BLOOD } else { INK_CORE }; // (STYLE_INKWASH: blood red and ink, each with its rim)
         c.fx.emit_a(P_T_SHARD, x, y, z, sp * f_cos(a), vy, sp * f_sin(a), l, s, 7.0, 0.05, 0.0, 0.0, pal);
     }
     super::vfx::flash_light(c, x, 1.4, z, 1.0, 0.95, 0.9);

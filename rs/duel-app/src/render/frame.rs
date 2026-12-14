@@ -152,6 +152,9 @@ pub(super) fn duel_frame(view: ViewQuery<&ViewTarget>, gpu: Option<Res<Gpu>>, mi
         let (d1, t1) = if off(TRANSPARENT) { (0, 0) } else { draw_queue(&mut rp, g, &pipes, &mir.dq, true) };
         super::DRAWS.store(d0 + d1, std::sync::atomic::Ordering::Relaxed);
         super::TRIS.store(t0 + t1, std::sync::atomic::Ordering::Relaxed);
+        if !off(FX) {
+            draw_batch(&mut rp, &pipes, RP_FXT_M, &g.fx[2], nft); // the multiplied washes (T8: the floor stains), over the floor
+        }
         if off(FX) {
         } else if !layer {
             draw_batch(&mut rp, &pipes, RP_FXT, &g.fx[2], nft);

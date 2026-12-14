@@ -31,7 +31,9 @@ fn vnoise(p: vec2f) -> f32 {          // value noise on the integer lattice, smo
 // wobble, the along tip erosion) and AA its fwidth (taken there, in uniform control flow). The load (1 wet .. 0 dry) rides the
 // along lane on ribbons and crescents (x the presence: a stroke dries as it fades), the presence on fan shapes, and the free heat
 // lane on discs and blobs (the CPU writes it: a stain dries over seconds). +3 vnoise at most (fibres, granulation, bristles).
-fn fxt_ink(i: FxT, p: u32, k: f32, fan: bool, along: bool, s: vec2f, q: vec2f, d0: f32, aa: f32, n1: f32, n2: f32, n3: f32, grain: f32) -> vec4f {
+// MUL (T8, RP_FXT_M): the edge is not cut at the alpha-to-coverage threshold but kept as a coverage ramp (the caller lerps to white
+// by it), and fog lerps toward white too, never toward the fog colour (a fogged multiply would print a fog-coloured stain).
+fn fxt_ink(i: FxT, p: u32, k: f32, fan: bool, along: bool, s: vec2f, q: vec2f, d0: f32, aa: f32, n1: f32, n2: f32, n3: f32, grain: f32, mul: bool) -> vec4f {
   let core = IPAL[4u * p]; let body = IPAL[4u * p + 1u]; let shade = IPAL[4u * p + 2u]; let edge = IPAL[4u * p + 3u];
   let heat = i.col.x;
   let load = select(select(heat, k, fan), heat * smoothstep(0.05, 0.9, k), along);
@@ -42,7 +44,7 @@ fn fxt_ink(i: FxT, p: u32, k: f32, fan: bool, along: bool, s: vec2f, q: vec2f, d
   let fib = vnoise(fq);
   let d = d0 + edge.w * (fib - 0.5) * 2.0;
   var cover = 1.0 - smoothstep(k - aa, k, d);
-  if (cover <= F.clk.y) { discard; }
+  if (cover <= select(F.clk.y, 0.0, mul)) { discard; }
   let t = d / k;                                                       // 0 centre / spine .. 1 on the silhouette
   // T4: the density ladder 焦 -> 淡 by dryness, the distance in and a low turbulence (n1)
   let lad = clamp((1.0 - load) * 0.9 + 0.22 * t + 0.45 * n1, 0.0, 1.0);
@@ -66,15 +68,26 @@ fn fxt_ink(i: FxT, p: u32, k: f32, fan: bool, along: bool, s: vec2f, q: vec2f, d
   // T1: the pooled rim, the same ink denser on the boundary, wider as it dries, broken like a brush lift
   let rw = body.w * 1.8 * F.scr.w * (0.5 + 0.5 * (1.0 - load)) * step(0.12, n3);
   c = select(c, edge.rgb, d > k - rw * aa);
-  c = mix(c, pow(F.fog.rgb, vec3f(1.0 / 2.2)), 0.6 * i.fog);
+  c = mix(c, select(pow(F.fog.rgb, vec3f(1.0 / 2.2)), vec3f(1.0), mul), 0.6 * i.fog);
   return vec4f(c, cover);
+}
+// DROP: an fx_shard's diamond (uv: tip (0, 1) leading 0.6 of the length, back (0, -1) 0.4, sides (+-1, 0) 0.3) as a teardrop field,
+// 1 on its outline: a round head of radius 0.2 centred 0.15 ahead, then a tail tapering to the back point (notes §6 "Ink splats").
+fn fxt_tear(uv: vec2f) -> f32 {
+  let p = vec2f(0.3 * uv.x, uv.y * select(0.4, 0.6, uv.y > 0.0));
+  let head = length(p - vec2f(0.0, 0.15)) / 0.2;
+  let tail = abs(p.x) / (0.2 * pow(clamp((p.y + 0.4) / 0.55, 0.0, 1.0), 0.8) + 1e-4);
+  return select(tail, head, p.y >= 0.15);
 }
 fn fxt_shade(i: FxT, fringe: bool) -> vec4f {   // FRINGE: the soft band only (RP_FXT_F)
   let pkn = pk_noflag(i.pk);                                           // (the flame flag only selects: §15.8)
   let glass = floor(pkn / 32.0);
   let pk0 = pkn - 32.0 * glass;
   let fan = pk0 >= 16.0;
-  let ink = i.pk >= 256.0;                                             // the ink-wash flag (fx-toon-io.wgsl PK_INK)
+  let hi = pk_hi(i.pk);
+  let ink = i.pk - 1024.0 * f32(hi) >= 256.0;                          // the ink-wash flag (fx-toon-io.wgsl PK_INK)
+  let mul = (hi & 1u) != 0u;
+  let drop = fan && (hi & 2u) != 0u;
   let pk = select(pk0, pk0 - 16.0, fan);
   let p = min(u32(pk), 15u);
   let k = clamp(fract(pk), 0.01, 0.98);
@@ -96,10 +109,10 @@ fn fxt_shade(i: FxT, fringe: bool) -> vec4f {   // FRINGE: the soft band only (R
         + vec2f(fract(seed * 0.618034) * 97.0 + fract(tf * 0.618034) * 37.0, fract(seed * 0.381966) * 61.0 + fract(tf * 0.414214) * 23.0);
   let n1 = vnoise(q) - 0.5; let n2 = vnoise(q * 1.7 + 13.0) - 0.5; let n3 = vnoise(q * 3.1 + 29.0);
   let grain = vnoise(q * 6.0 + 5.0); let holes = vnoise(q * 0.8 + 71.0);
-  var d = select(select(length(i.uv), abs(i.uv.x), along), heat, fan) + n1 * i.col.z;   // silhouette field (wobbled)
+  var d = select(select(select(length(i.uv), abs(i.uv.x), along), heat, fan), fxt_tear(i.uv), drop) + n1 * i.col.z;   // silhouette field (wobbled)
   if (along) { d = max(d, (1.0 - k - heat) * 4.0 + k); }               // the tip erodes first
   let aa = max(fwidth(d), 1e-4);                                       // (uniform control flow)
-  if (ink) { return fxt_ink(i, p, k, fan, along, s, q, d, aa, n1, n2, n3, grain); }
+  if (ink) { return fxt_ink(i, p, k, fan, along, s, q, d, aa, n1, n2, n3, grain, mul); }
   let feather = soft && F.clk.w > 0.0;
   let kc = select(k, k - min(F.clk.w * F.scr.w * aa, 0.5 * k), feather);   // soft flame: the opaque cut a band inside (<= half)
   var cover = 1.0 - smoothstep(kc - aa, kc, d);
@@ -128,6 +141,12 @@ fn fxt_shade(i: FxT, fringe: bool) -> vec4f {   // FRINGE: the soft band only (R
 }
 @fragment fn fs_fx_toon(i: FxT) -> @location(0) vec4f { return fxt_shade(i, false); }
 @fragment fn fs_fx_toon_f(i: FxT) -> @location(0) vec4f { return fxt_shade(i, true); }
+// RP_FXT_M (T8 multiply, blend src x dst, the alpha kept): the ink wash lerped to white by its coverage, so overlapping stains
+// darken like glazes and a pale wash darkens the floor under it without a halo.
+@fragment fn fs_fx_toon_m(i: FxT) -> @location(0) vec4f {
+  let o = fxt_shade(i, false);
+  return vec4f(mix(vec3f(1.0), o.rgb, o.a), 1.0);
+}
 // The flame layer's cut (RP_FXT_L, §15.6): alpha-to-coverage by hand. The coverage picks round(4 a) of the samples and each
 // one stores alpha 1, so the resolved layer is premultiplied (colour x share, share). The glass lane is ignored here (the
 // coverage alone, not x g / 4): every flame shows at exactly *FLAME-ALPHA* (the lead, 2026-11-21: the user asked for 80 %, not

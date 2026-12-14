@@ -11,7 +11,11 @@ struct FxT {
 // the Lisp side sets it only on the borderline tongue auras). PK_NOFLAG strips the flag: every decoder reads the glass from it.
 // The INK-WASH flag +256 (docs/style/STYLE_INKWASH.md §3) sits above the flame flag: PK_INK strips it first, so every decoder
 // below reads the rest exactly as before (an ink shape is never flame class, never glass).
-fn pk_ink(pk: f32) -> f32 { return select(pk, pk - 256.0, pk >= 256.0); }
+// Two bits above it (STYLE_INKWASH §5, the ink-stamp lane), out of reach of a doubled INK (256 + 256) and stripped first: +1024 MUL
+// (T8: a wash multiplied onto the scene, drawn only by RP_FXT_M: the floor stains) and +2048 DROP (an ink drop: an fx_shard's fan
+// field becomes a teardrop, its round head leading). PK_HI = those bits (1 MUL, 2 DROP).
+fn pk_hi(pk: f32) -> u32 { return u32(floor(pk / 1024.0)); }
+fn pk_ink(pk: f32) -> f32 { let q = pk - 1024.0 * floor(pk / 1024.0); return select(q, q - 256.0, q >= 256.0); }
 fn pk_noflag(pk: f32) -> f32 { let q = pk_ink(pk); return select(q, q - 128.0, q >= 128.0); }
 // Soft flame (docs/style/STYLE_STORM_DESIGN.md §15): the flame-class shapes that get the feathered fringe, the continuous
 // flow and the flame layer (§15.6). PK = the vertex's pk lane, SEED = its seed lane (< 0: an along shape). The flame flag

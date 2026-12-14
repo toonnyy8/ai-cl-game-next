@@ -5,6 +5,11 @@
 //! of `STAIN_N` a round (in `StageFx`, cleared with the marks), drawn as flat rimmed ink blobs and rays into the toon batch; once it is full, the
 //! oldest `FADE_RANKS` erode by their age rank before they are overwritten. Cosmetic only: `CosRng`, never the sim stream.
 use super::shapes::{f_clamp, ground_seg, hash01, toon_a, PAL_BLOOD, PAL_INK, INK};
+
+/// The ink-stamp lane's pk bits above INK (fx-toon-io.wgsl PK_HI): MUL, a wash multiplied onto the floor (T8, RP_FXT_M: the stains);
+/// DROP, a flying splat's shard drawn as a teardrop, its round head leading.
+pub const MUL: f32 = 1024.0;
+pub const DROP: f32 = 2048.0;
 use super::{vtx, Ctx, Em, Mode, P_T_SHARD};
 use duel_sim::math::{f_abs, f_cos, f_max, f_min, f_sin, f_sqrt};
 
@@ -37,6 +42,9 @@ pub struct SplatKnobs {
     pub stain_r: [f32; 2],
     /// A landed splat's stain radius range.
     pub splat_r: [f32; 2],
+    /// STYLE_INKWASH §4 (「變大加疊色混合」): `*INK-STAMP-STAIN-R*` x every stain's drawn size (blob and rays), so the bleed and the
+    /// drying read at the battle camera (the pool's radii, `stain_r`, stay the HF10 knobs').
+    pub stain_scale: f32,
 }
 
 impl SplatKnobs {
@@ -56,6 +64,7 @@ impl SplatKnobs {
             stain_dmg: pair("*HF-STAIN-DMG*"),
             stain_r: pair("*HF-STAIN-R*"),
             splat_r: pair("*HF-STAIN-SPLAT-R*"),
+            stain_scale: f("*INK-STAMP-STAIN-R*"),
         }
     }
 }
@@ -165,8 +174,8 @@ pub fn on_hit(c: &mut Em, x: f32, y: f32, z: f32, dx: f32, dz: f32, look: &str, 
         let pal = if red && i % 3 == 0 { PAL_BLOOD } else { PAL_INK };
         let t = land_t(y, v[1], GRAV);
         let lands = t <= life;
-        // (STYLE_INKWASH: the splat in flight is an ink-wash drop, INK + its palette; the stain keeps the bare palette)
-        c.fx.emit_a(P_T_SHARD, x, y, z, v[0], v[1], v[2], if lands { t } else { life }, size, GRAV, wob, 0.0, 0.0, INK + pal);
+        // (STYLE_INKWASH: the splat in flight is an ink-wash teardrop, DROP + INK + its palette; the stain keeps the bare palette)
+        c.fx.emit_a(P_T_SHARD, x, y, z, v[0], v[1], v[2], if lands { t } else { life }, size, GRAV, wob, 0.0, 0.0, DROP + INK + pal);
         if lands {
             let r = c.rr(k.splat_r[0], k.splat_r[1]);
             let l = f_max(1e-4, f_sqrt(v[0] * v[0] + v[2] * v[2]));
@@ -180,9 +189,10 @@ pub fn on_hit(c: &mut Em, x: f32, y: f32, z: f32, dx: f32, dz: f32, look: &str, 
     }
 }
 
-/// The stains, under the stage's marks (y 0.006-0.014): a solid ink blob (a fan: its white edge is the rim) drawn out along the
-/// stain's direction, and tapering ink rays from under it, longest along the direction. A stain's alpha eases (`Stains::ease`) from 0 at its
-/// birth; one not born yet (a splat still flying) is not drawn.
+/// The stains, under the stage's marks (y 0.006-0.014): an ink-wash blob drawn out along the stain's direction, and tapering ink
+/// rays from its edge, longest along the direction, all multiplied onto the floor (MUL, T8: overlaps darken like glazes, a pale wash
+/// darkens the stone without a halo). A stain's alpha eases (`Stains::ease`) from 0 at its birth and is its presence (the shape
+/// erodes as it fades: coverage, so it holds under the multiply); one not born yet (a splat still flying) is not drawn.
 #[allow(clippy::approx_constant)] // 6.2831855 as the other toon shapes write it
 pub fn draw_stains(c: &mut Ctx) {
     let tm = c.clock;
@@ -190,7 +200,7 @@ pub fn draw_stains(c: &mut Ctx) {
     for i in 0..c.fx.stage.stains.live() {
         let o = i * STAIN_STRIDE;
         let v: [f32; STAIN_STRIDE] = c.fx.stage.stains.s[o..o + STAIN_STRIDE].try_into().unwrap();
-        let (x, z, r, born, pal, ux, uz, alpha) = (v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
+        let (x, z, r, born, pal, ux, uz, alpha) = (v[0], v[1], v[2] * c.fx.knobs.splat.stain_scale, v[3], v[4], v[5], v[6], v[7]);
         if tm < born || alpha <= 0.001 {
             continue;
         }
@@ -201,7 +211,7 @@ pub fn draw_stains(c: &mut Ctx) {
         let grow = k0 + (1.0 - k0) * f_sqrt(f_min(1.0, age / tb));
         let (k, load) = (0.98 * alpha * grow, 1.0 - f_min(1.0, age / dry));
         let (sd, y) = (3.7 * x + 1.3 * z + 0.37, 0.006 + 0.0011 * (i % 8) as f32);
-        ground_blob(c, x, y, z, br * r, ux, uz, f_abs(sd), load, toon_a(INK + pal, k)); // (a seed < 0 would read as a stroke)
+        ground_blob(c, x, y, z, br * r, ux, uz, f_abs(sd), load, toon_a(MUL + INK + pal, k)); // (a seed < 0 would read as a stroke)
         let rays = if r < 0.3 { 3 } else { 6 };
         let step = 6.2831855 / rays as f32;
         for j in 0..rays {
@@ -210,8 +220,8 @@ pub fn draw_stains(c: &mut Ctx) {
             let (ca, sa) = (f_cos(a), f_sin(a));
             let l = r * (0.7 + 0.6 * hash01(fj + 9.0, sd)) * (1.0 + 0.8 * f_max(0.0, ca * ux + sa * uz));
             let w = r * (0.16 + 0.08 * hash01(fj + 3.0, sd));
-            let (x0, z0) = (x + 0.3 * r * ca, z + 0.3 * r * sa);
-            ground_seg(c, x0, z0, x + l * ca, z + l * sa, y - 0.0005, rw * w, h0 + g0 * load, h1 + g1 * load, sd + fj, 0.14, toon_a(INK + pal, k));
+            let (x0, z0) = (x + 0.55 * r * ca, z + 0.55 * r * sa);
+            ground_seg(c, x0, z0, x + l * ca, z + l * sa, y - 0.0005, rw * w, h0 + g0 * load, h1 + g1 * load, sd + fj, 0.14, toon_a(MUL + INK + pal, k));
         }
     }
 }
@@ -298,7 +308,7 @@ mod tests {
             (0..super::super::PMAX).filter(|&i| fx.parts[i * super::super::PSTRIDE + 6] > 0.0 && fx.parts[i * super::super::PSTRIDE + 14] == pal).count()
         };
         on_hit(&mut Em { cos: &mut cos, fx: &mut fx, clock: 5.0 }, 0.0, 1.1, 0.0, 1.0, 0.0, "counter", 180);
-        assert_eq!((pal_of(&fx, INK + PAL_BLOOD), pal_of(&fx, INK + PAL_INK)), (3, 6));
+        assert_eq!((pal_of(&fx, DROP + INK + PAL_BLOOD), pal_of(&fx, DROP + INK + PAL_INK)), (3, 6));
         let st = &fx.stage.stains;
         let n = st.live();
         assert!((2..=10).contains(&n), "{n} stains");
@@ -308,7 +318,7 @@ mod tests {
         fx.clear();
         fx.stage.clear_marks();
         on_hit(&mut Em { cos: &mut cos, fx: &mut fx, clock: 6.0 }, 0.0, 1.1, 0.0, 1.0, 0.0, "cut", 32);
-        assert_eq!((pal_of(&fx, INK + PAL_BLOOD), pal_of(&fx, INK + PAL_INK)), (0, 3));
+        assert_eq!((pal_of(&fx, DROP + INK + PAL_BLOOD), pal_of(&fx, DROP + INK + PAL_INK)), (0, 3));
         assert!(fx.stage.stains.live() <= 3);
         fx.stage.clear_marks();
         on_hit(&mut Em { cos: &mut cos, fx: &mut fx, clock: 7.0 }, 0.0, 4.0, 0.0, 1.0, 0.0, "fire", 200);
