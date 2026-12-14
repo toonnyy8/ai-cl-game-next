@@ -405,7 +405,7 @@ pub fn vfx_smear(c: &mut Ctx, tr: &Trail, sm: &mut [f32; 12], look: i32) {
         let w = if look == 4 { 0.5 * sm[9] } else { sm[9] };
         let (p0, p1, bc) = ([sm[0], sm[1], sm[2]], [sm[3], sm[4], sm[5]], [sm[6], sm[7], sm[8]]);
         if ink {
-            trail_wash(c, p0, p1, bc, w, if look == SMEAR_KEN { WASH_REIATSU } else { WASH_INK }, sm[11]);
+            trail_wash(c, p0, p1, bc, w, WASH_INK, sm[11]);
         }
         fx_crescent(c, p0, p1, bc, w, true, 0.06, seed, pal, sm[11], 0.15);
         if matches!(look, 3..=5) {
@@ -426,12 +426,11 @@ pub fn vfx_smear(c: &mut Ctx, tr: &Trail, sm: &mut [f32; 12], look: i32) {
     }
 }
 
-/// The wash band's colours (sRGB): a pale ink wash, and Kenpachi's yellow for his stroke.
+/// The wash band's colour (sRGB): a pale ink wash, behind every ink stroke (his yellow read as a glow, not a wash).
 const WASH_INK: [f32; 3] = [0.24, 0.25, 0.29];
-const WASH_REIATSU: [f32; 3] = [1.0, 0.85, 0.23];
 
 /// STYLE_INKWASH (notes §6, the musou smear): the translucent wash band behind an ink stroke (the crescent P0 P1 BC, half-width W,
-/// presence K): a soft strip in the alpha batch (truly blended, no screen door), `*INK-TRAIL-SMEAR*`[1] x W wide, set `[3]` x W in from
+/// presence K): fx.frag's damp-paper wash in the alpha batch (truly blended, no screen door), `*INK-TRAIL-SMEAR*`[1] x W wide, set `[3]` x W in from
 /// the stroke toward the swing's inside (away from the bulge BC), alpha `[2]` x K^2 so it fades faster than the stroke, rising
 /// from the tail to the head; pushed toward the eye less than the stroke, whose depth hides it where they overlap.
 fn trail_wash(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], bc: [f32; 3], w: f32, rgb: [f32; 3], k: f32) {

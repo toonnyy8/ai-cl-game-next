@@ -388,16 +388,17 @@ pub fn fx_crescent(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], bc: [f32; 3], w: f32
     }
 }
 
-/// STYLE_INKWASH: a soft wash strip along FX-CRESCENT's Bezier (P0 P1 BC) in the alpha batch (fx.frag's soft falloff across it,
-/// truly blended): half-width W x the ink comet's T9 profile (`*INK-STROKE*`), colour RGB, alpha A rising from 0 at the tail to A
-/// at the head, the tangent taken per point (a curved swing keeps its width), pushed PUSH toward the eye.
+/// STYLE_INKWASH: a wash strip along FX-CRESCENT's Bezier (P0 P1 BC) in the alpha batch, truly blended, flagged as fx.frag's
+/// damp-paper wash (alpha 2 + a: a fibrous edge, a denser rim, grain that runs along the strip as dry-brush streaks): half-width W x
+/// the ink comet's T9 profile (`*INK-STROKE*`), colour RGB, alpha A rising from 0 at the tail to A at the head, the tangent taken
+/// per point (a curved swing keeps its width), pushed PUSH toward the eye.
 #[allow(clippy::too_many_arguments)]
 pub fn fx_crescent_wash(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], bc: [f32; 3], w: f32, rgb: [f32; 3], a: f32, push: f32) {
     let e = c.cam.eye;
     let [ta, tb, tbump, tat, tsharp] = c.fx.knobs.ink_stroke;
     let Some(v) = c.verts(Mode::Alpha, 48) else { return };
     let [r, g, b] = rgb;
-    let (mut l3, mut r3, mut la) = ([0.0f32; 3], [0.0f32; 3], 0.0f32);
+    let (mut l3, mut r3, mut la) = ([0.0f32; 3], [0.0f32; 3], 2.0f32);
     for i in 0..9 {
         let u = 0.125 * i as f32;
         let vv = 1.0 - u;
@@ -411,7 +412,7 @@ pub fn fx_crescent_wash(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], bc: [f32; 3], w
         let sl = f_max(1e-6, f_hypot3(sx, sy, sz));
         let hw = w * duel_sim::cl::musl_powf(u, ta) * duel_sim::cl::musl_powf(vv, tb) * (1.0 + tbump * f_max(0.0, 1.0 - f_abs(u - tat) * tsharp));
         let hw = (hw * ((el - pp) / el)) / sl;
-        let al = a * u;
+        let al = 2.0 + a * u;
         let m3 = [px - hw * sx, py - hw * sy, pz - hw * sz];
         let n3 = [px + hw * sx, py + hw * sy, pz + hw * sz];
         if i > 0 {
