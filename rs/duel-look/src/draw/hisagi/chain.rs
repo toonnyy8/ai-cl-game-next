@@ -1,7 +1,8 @@
 //! port: hisagi-draw.lisp's chain looks: %HS-BLACK-KITE, VFX-HS-CHAIN, %HS-CHAIN2, %HS-COIL, %HS-WRIST-COIL / %HS-WOUND, %HS-KB-WRAP,
 //! %HS-SPARKS, %HS-BOLT-SEG / %HS-VOLT (縛雷's lightning along the binding chain), %HS-LO-TRAIL.
 use super::{jp, Knobs};
-use crate::fx::shapes::{drawing_no, f_clamp, fx_shard, fx_star, hash01, PAL_HIT, PAL_INK, PAL_JADE, PAL_STEEL};
+use super::shikai::INK_JADE;
+use crate::fx::shapes::{drawing_no, f_clamp, fx_shard, fx_star, hash01, INK_CORE, PAL_HIT, PAL_INK, PAL_STEEL};
 use crate::fx::stamps::envelope;
 use crate::fx::{f_hypot3, vtx, Ctx, Mode};
 use crate::rig::{Mat4, NJ};
@@ -37,6 +38,13 @@ pub fn kite(c: &mut Ctx, ink: bool, x0: f32, y0: f32, z0: f32, ux: f32, uy: f32,
     for (px, py, pz) in [(tx, ty, tz), (x + w * sx, y + w * sy, z + w * sz), (bx, by, bz), (tx, ty, tz), (bx, by, bz), (x - w * sx, y - w * sy, z - w * sz)] {
         vtx(v, px, py, pz, 0.0, 0.0, 0.035, 0.035, 0.05, 1.0);
     }
+}
+
+/// A trail piece in ink wash (STYLE_INKWASH §6, swing trails; the trails' kites before): the kite's shard as ink with a paper core,
+/// LOAD 1 wet at the head .. 0 dry at the tail, as its presence, so the tail pieces are thinner and paler with a wider pooled rim.
+#[allow(clippy::too_many_arguments)]
+pub fn stroke(c: &mut Ctx, x0: f32, y0: f32, z0: f32, ux: f32, uy: f32, uz: f32, len: f32, w0: f32, push: f32, load: f32, seed: f32) {
+    fx_shard(c, x0, y0, z0, ux, uy, uz, len, 1.43 * w0, 0.03, 700.0 + seed, INK_CORE, 0.3 + 0.65 * f_clamp(load, 0.0, 1.0), push);
 }
 
 /// port: VFX-HS-CHAIN — Kazeshini's chain from A to B sagging SAG m at its middle (SAG < 0: -SAG m of slack, its lowest link 3 cm off
@@ -145,11 +153,11 @@ pub fn sparks(c: &mut Ctx, a: [f32; 3], b: [f32; 3], n: i64) {
         let u = s - duel_sim::cl::floor_f32(s) as f32;
         let jig = 0.05 * g * f_sin(dr + 2.3 * fi);
         let (px, py, pz) = (b[0] + u * dx + jig * nx, b[1] + u * dy + jig * ny, b[2] + u * dz);
-        fx_shard(c, px, py, pz, ux, uy, uz, 0.16 * g, 0.03 * g, 0.1, fi + 860.0 + dr, PAL_JADE, 0.95, 0.14);
+        fx_shard(c, px, py, pz, ux, uy, uz, 0.16 * g, 0.03 * g, 0.1, fi + 860.0 + dr, INK_JADE, 0.95, 0.14);
         fx_shard(c, px, py, pz, nx, ny, 0.0, 0.1 * g, 0.012 * g, 0.08, fi + 880.0 + dr, PAL_HIT, 0.95, 0.18);
     }
     if n > 4 {
-        fx_star(c, a[0], a[1], a[2], 0.08, 0.34, 7, dr, 0.0, 0.0, 0.25, 890.0 + dr, PAL_JADE, 0.9, 0.3);
+        fx_star(c, a[0], a[1], a[2], 0.08, 0.34, 7, dr, 0.0, 0.0, 0.25, 890.0 + dr, INK_JADE, 0.9, 0.3);
     }
 }
 
@@ -174,7 +182,7 @@ pub fn bolt_seg(c: &mut Ctx, p: [f32; 3], q: [f32; 3], k0: i64, k1: i64, seed: i
         let j = 0.09 * w * f_sin(dr + sd + 2.3 * fi);
         let jy = 0.07 * w * f_cos(1.7 * dr + sd + 3.1 * fi);
         let (x, y, z) = (p[0] + s * ux + j * sx, p[1] + s * uy + jy, p[2] + s * uz + j * sz);
-        fx_shard(c, x, y, z, ux, uy, uz, 0.42, 0.05 * w, 0.12, fi + 800.0 + dr + sd, PAL_JADE, kk, 0.12);
+        fx_shard(c, x, y, z, ux, uy, uz, 0.42, 0.05 * w, 0.12, fi + 800.0 + dr + sd, INK_JADE, kk, 0.12);
         fx_shard(c, x, y, z, ux, uy, uz, 0.38, 0.016 * w, 0.08, fi + 840.0 + dr + sd, PAL_HIT, kk, 0.16);
     }
 }
@@ -191,7 +199,7 @@ pub fn volt(c: &mut Ctx, kn: &Knobs, jm: &[Mat4; NJ], v: [f32; 3], mode: i32, sf
             let u = (10 * (sf - 10)).min(100);
             let fu = 0.01 * u as f32;
             bolt_seg(c, a, b, (u - 35).max(0), u, 0, 100, 95);
-            fx_star(c, a[0] + fu * (b[0] - a[0]), a[1] + fu * (b[1] - a[1]), a[2] + fu * (b[2] - a[2]), 0.06, 0.26, 7, dr, 0.0, 0.0, 0.25, 1200.0 + dr, PAL_JADE, 0.95, 0.3);
+            fx_star(c, a[0] + fu * (b[0] - a[0]), a[1] + fu * (b[1] - a[1]), a[2] + fu * (b[2] - a[2]), 0.06, 0.26, 7, dr, 0.0, 0.0, 0.25, 1200.0 + dr, INK_JADE, 0.95, 0.3);
         }
         if (20..36).contains(&sf) {
             let (s, k, _, ph) = envelope((sf - 20) as f32 / 60.0, 1.0, 3.0, 4.0, 8.0, 0.0);
@@ -208,7 +216,7 @@ pub fn volt(c: &mut Ctx, kn: &Knobs, jm: &[Mat4; NJ], v: [f32; 3], mode: i32, sf
                         bolt_seg(c, p, q, 0, 100, 5 * ring + i, 80, kk);
                     }
                 }
-                fx_star(c, b[0], b[1], b[2], 0.1 * s, 0.5 * s, 9, dr, 0.0, 0.0, 0.2, 1210.0 + dr, PAL_JADE, k, 0.3);
+                fx_star(c, b[0], b[1], b[2], 0.1 * s, 0.5 * s, 9, dr, 0.0, 0.0, 0.2, 1210.0 + dr, INK_JADE, k, 0.3);
                 c.light(b[0], b[1], b[2], 0.62, 1.0, 0.86, 3.0, 2.0 * k, 8);
             }
         }
@@ -241,8 +249,8 @@ pub fn volt(c: &mut Ctx, kn: &Knobs, jm: &[Mat4; NJ], v: [f32; 3], mode: i32, sf
 }
 
 /// port: %HS-LO-TRAIL — a swept let-out's trail (KV with both sweeps): its point while out (clip frames F1-F2) over the last 2 frames
-/// before FR, a tapered black ribbon (a quarter frame a piece).
-pub fn lo_trail(c: &mut Ctx, ink: bool, kv: &[f32; 16], pos: [f32; 3], yaw: f32, f: f32) {
+/// before FR, a tapered black ribbon (a quarter frame a piece); an ink stroke since STYLE_INKWASH (`stroke`, both pens).
+pub fn lo_trail(c: &mut Ctx, kv: &[f32; 16], pos: [f32; 3], yaw: f32, f: f32) {
     let (f1, f2, r) = (kv[1], kv[2], kv[4]);
     if !(kv[12] > 0.5 && kv[15] > 0.5 && f > f1 + 0.25 && f < f2 + 2.0) {
         return;
@@ -258,7 +266,8 @@ pub fn lo_trail(c: &mut Ctx, ink: bool, kv: &[f32; 16], pos: [f32; 3], yaw: f32,
             let (dx, dy, dz) = (p[0] - p[3], p[1] - p[4], p[2] - p[5]);
             let l = f_hypot3(dx, dy, dz);
             if l > 0.01 {
-                kite(c, ink, 0.5 * (p[0] + p[3]), 0.5 * (p[1] + p[4]), 0.5 * (p[2] + p[5]), dx / l, dy / l, dz / l, 1.15 * l, 0.07 * (1.0 - k as f32 / 9.0), 0.1);
+                let u = 1.0 - k as f32 / 9.0;
+                stroke(c, 0.5 * (p[0] + p[3]), 0.5 * (p[1] + p[4]), 0.5 * (p[2] + p[5]), dx / l, dy / l, dz / l, 1.15 * l, 0.07 * u, 0.1, u, k as f32);
             }
         }
         (p[0], p[1], p[2]) = (p[3], p[4], p[5]);

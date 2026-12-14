@@ -45,7 +45,7 @@ var<private> IPAL: array<vec4f, 64> = array<vec4f, 64>(
   vec4f(1.0000, 0.9098, 0.9098, 0.0), vec4f(0.8588, 0.3608, 0.3804, 1.6), vec4f(0.7804, 0.0510, 0.1020, 0.4), vec4f(0.3608, 0.0000, 0.0392, 0.10),   // 10 BLOOD wash
   IC_CORE, IC_BODY, IC_SHADE, IC_EDGE,   // 11 = 5
   IK_CORE, IK_BODY, IK_SHADE, IK_EDGE,   // 12
-  IK_CORE, IK_BODY, IK_SHADE, IK_EDGE,   // 13
-  IK_CORE, IK_BODY, IK_SHADE, IK_EDGE,   // 14
+  vec4f(0.9294, 0.9490, 0.9333, 0.36), vec4f(0.6118, 0.7686, 0.6745, 2.0), vec4f(0.2196, 0.3922, 0.3059, 0.4), vec4f(0.0196, 0.0275, 0.0235, 0.09),   // 13 JADE stroke (Hisagi's spot inside an ink rim, green-tinged paper core; lane ink-ih)
+  vec4f(0.9725, 0.9569, 0.9020, 0.36), vec4f(0.8471, 0.7529, 0.5020, 2.0), vec4f(0.5490, 0.4235, 0.1882, 0.4), vec4f(0.0275, 0.0235, 0.0157, 0.09),   // 14 GOLD stroke (his muted gold inside an ink rim, warm paper core; lane ink-ih)
   IK_CORE, IK_BODY, IK_SHADE, IK_EDGE    // 15
 );

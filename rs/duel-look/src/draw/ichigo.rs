@@ -5,7 +5,7 @@
 use super::fighter::{start_ghost, AuraWorld, Knobs as FKnobs, Sides};
 use crate::anim::Anim;
 use crate::fx::crack::{stage_debris, stage_mark};
-use crate::fx::shapes::{drawing_no, f_clamp, fx_crescent, fx_shard, hash01, tongue, PAL_BLACK_SMOKE, PAL_BLOOD, PAL_EMBER, PAL_HIT, PAL_INK, PAL_REIATSU, TOON_FLAME};
+use crate::fx::shapes::{drawing_no, f_clamp, fx_crescent, fx_shard, hash01, tongue, INK_BLOOD, INK_CORE, INK_REIATSU, INK_WASH, PAL_BLOOD, PAL_EMBER, PAL_HIT, TOON_FLAME};
 use crate::fx::vfx::{t_blob, trail_decay, trail_push, vfx_smear, Trail, TRAIL_N};
 use crate::fx::{f_hypot3, Ctx};
 use crate::rig::{joint_index, joint_point, Mat4, NJ};
@@ -164,6 +164,7 @@ pub fn cloak_pose(jm: &mut [Mat4; NJ], ic: &mut IcState, side: usize, clock: f32
 // ---------------------------------------------------------------- the looks
 
 /// port: ichigo-look.lisp VFX-IC-CHAIN — a blood chain from P0 to P1: ink links (shards turned alternately), a BLOOD core, presence K.
+/// (STYLE_INKWASH: the links are ink with a paper core, the core a blood wash)
 pub fn vfx_ic_chain(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], k: f32) {
     let ([x0, y0, z0], [x1, y1, z1]) = (p0, p1);
     let (dx, dy, dz) = (x1 - x0, y1 - y0, z1 - z0);
@@ -174,15 +175,16 @@ pub fn vfx_ic_chain(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], k: f32) {
     for i in 0..n {
         let u = (0.5 + i as f32) / n as f32;
         let (px, py, pz) = (x0 + u * dx, y0 + u * dy, z0 + u * dz);
-        fx_shard(c, px, py, pz, ux, uy, uz, 0.16, if i % 2 == 0 { 0.045 } else { 0.02 }, 0.05, i as f32 + 400.0 + dr, PAL_INK, k, 0.1);
+        fx_shard(c, px, py, pz, ux, uy, uz, 0.16, if i % 2 == 0 { 0.045 } else { 0.02 }, 0.05, i as f32 + 400.0 + dr, INK_CORE, k, 0.1);
         if i % 2 == 0 {
-            fx_shard(c, px, py, pz, ux, uy, uz, 0.08, 0.012, 0.05, i as f32 + 460.0, PAL_BLOOD, k, 0.14);
+            fx_shard(c, px, py, pz, ux, uy, uz, 0.08, 0.012, 0.05, i as f32 + 460.0, INK_BLOOD, k, 0.14);
         }
     }
 }
 
 /// port: ichigo-look.lisp %IC-EDGE — the crescent edge from TIP toward FAR (G the fraction of the way, K its presence), bulging along
-/// the cut direction ST[D..D+2]: an ink lens, a white rim (BLOOD: a BLOOD hairline) on its leading side.
+/// the cut direction ST[D..D+2]: an ink lens, a white rim (BLOOD: a BLOOD hairline) on its leading side. (STYLE_INKWASH: the lens
+/// an ink stroke with a paper core, the blood hairline a blood wash; the white rim stays paper white)
 #[allow(clippy::too_many_arguments)]
 fn ic_edge(c: &mut Ctx, kn: &Knobs, st: &[f32], d: usize, tip: [f32; 3], far: [f32; 3], g: f32, k: f32, blood: bool) {
     let [x0, y0, z0] = tip;
@@ -200,7 +202,7 @@ fn ic_edge(c: &mut Ctx, kn: &Knobs, st: &[f32], d: usize, tip: [f32; 3], far: [f
     let w = f_clamp(kn.edge_w * span, 0.08, 0.2);
     let (mx, my, mz) = (0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.5 * (z0 + z1));
     let dr = drawing_no(c.clock, 12.0);
-    fx_crescent(c, [x0, y0, z0], [x1, y1, z1], [mx + b * px, f_max(0.05, my + b * py), mz + b * pz], w, false, 0.05, 330.0 + dr, PAL_INK, k, 0.1);
+    fx_crescent(c, [x0, y0, z0], [x1, y1, z1], [mx + b * px, f_max(0.05, my + b * py), mz + b * pz], w, false, 0.05, 330.0 + dr, INK_CORE, k, 0.1);
     let a = 0.6 * w;
     fx_crescent(
         c,
@@ -211,7 +213,7 @@ fn ic_edge(c: &mut Ctx, kn: &Knobs, st: &[f32], d: usize, tip: [f32; 3], far: [f
         false,
         0.03,
         340.0 + dr,
-        if blood { PAL_BLOOD } else { PAL_HIT },
+        if blood { INK_BLOOD } else { PAL_HIT },
         k,
         0.16,
     );
@@ -237,15 +239,16 @@ fn ic_hit_look(c: &mut Ctx, shake: &mut (&mut [f32; 8], f32), kn: &Knobs, st: &[
 }
 
 /// port: ichigo-look.lisp %IC-BLACK-FLAME — KESSA's charge: black flame along the slab P0 -> P1, an ink core, tongues licking up; BIG
-/// (the second charge) larger, with a ragged band across (facing FX FZ) into an irregular cross. SEED the drawing.
+/// (the second charge) larger, with a ragged band across (facing FX FZ) into an irregular cross. SEED the drawing. (STYLE_INKWASH:
+/// the black flame a wet ink wash, its core ink with a paper core, the tongues dry-brush ink strokes)
 #[allow(clippy::too_many_arguments)]
 fn black_flame(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], big: bool, seed: f32, fx: f32, fz: f32) {
     let ([x0, y0, z0], [x1, y1, z1]) = (p0, p1);
     let fl = 0.8 + 0.3 * hash01(seed, 4.1);
     let w = fl * if big { 0.22 } else { 0.11 };
     let m = [0.5 * (x0 + x1), 0.05 + 0.5 * (y0 + y1), 0.5 * (z0 + z1)];
-    fx_crescent(c, p0, p1, m, w, false, 0.14, 620.0 + seed, PAL_BLACK_SMOKE, 0.85, 0.1);
-    fx_crescent(c, p0, p1, m, 0.4 * w, false, 0.06, 630.0 + seed, PAL_INK, 0.95, 0.14);
+    fx_crescent(c, p0, p1, m, w, false, 0.14, 620.0 + seed, INK_WASH, 0.85, 0.1);
+    fx_crescent(c, p0, p1, m, 0.4 * w, false, 0.06, 630.0 + seed, INK_CORE, 0.95, 0.14);
     let nt = if big { 5 } else { 3 };
     for i in 0..nt {
         let u = (0.5 + i as f32) / if big { 5.0 } else { 3.0 };
@@ -253,7 +256,7 @@ fn black_flame(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], big: bool, seed: f32, fx
         let h = if big { 0.55 } else { 0.3 } * (0.6 + 0.6 * hash01(seed + i as f32, 7.3));
         let sw = 0.15 * (hash01(seed + i as f32, 9.1) - 0.5);
         fx_crescent(c, [px, py, pz], [px + sw * fz, py + h, pz - sw * fx], [px + 2.0 * sw * fz, py + 0.5 * h, pz - 2.0 * sw * fx], 0.45 * w, true, 0.1,
-                    640.0 + seed + i as f32, PAL_BLACK_SMOKE, 0.8, 0.12);
+                    640.0 + seed + i as f32, INK_WASH, 0.8, 0.12);
     }
     if big {
         let (bx, by, bz) = (x1 - x0, y1 - y0, z1 - z0);
@@ -268,8 +271,8 @@ fn black_flame(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], big: bool, seed: f32, fx
         (cx, cy, cz) = (cx / cl, cy / cl, cz / cl);
         let a = [ox - l * j0 * cx, oy - l * j0 * cy - tw, oz - l * j0 * cz];
         let e = [ox + l * j1 * cx, oy + l * j1 * cy + tw, oz + l * j1 * cz];
-        fx_crescent(c, a, e, [ox, oy + 0.06, oz], 0.9 * w, false, 0.16, 660.0 + seed, PAL_BLACK_SMOKE, 0.85, 0.1);
-        fx_crescent(c, a, e, [ox, oy + 0.06, oz], 0.35 * w, false, 0.06, 670.0 + seed, PAL_INK, 0.95, 0.14);
+        fx_crescent(c, a, e, [ox, oy + 0.06, oz], 0.9 * w, false, 0.16, 660.0 + seed, INK_WASH, 0.85, 0.1);
+        fx_crescent(c, a, e, [ox, oy + 0.06, oz], 0.35 * w, false, 0.06, 670.0 + seed, INK_CORE, 0.95, 0.14);
     }
 }
 
@@ -313,7 +316,7 @@ fn charged_blades(c: &mut Ctx, m: &Match, f: &duel_sim::components::Fighter, md:
             if kessa {
                 black_flame(c, base, tip, ch == 2, dr + side as f32, fwd_x(yaw), fwd_z(yaw));
             } else {
-                fx_crescent(c, base, tip, mid, 0.09 * fl, false, 0.05, 600.0 + dr + b as f32, PAL_REIATSU, 0.9, 0.12);
+                fx_crescent(c, base, tip, mid, 0.09 * fl, false, 0.05, 600.0 + dr + b as f32, INK_REIATSU, 0.9, 0.12);
                 fx_crescent(c, base, tip, mid, 0.03 * fl, false, 0.03, 610.0 + dr + b as f32, PAL_HIT, 0.95, 0.16);
             }
             if swing {
@@ -495,7 +498,7 @@ pub fn aura_kessa(c: &mut Ctx, w: &mut AuraWorld, x: f32, z: f32, k: f32, dt: f3
             let vz = em.rr(-0.2, 0.2);
             let life = em.rr(0.3, 0.5);
             let size = em.rr(0.02, 0.035);
-            t_blob(em, v[0], v[1], v[2], vx, vy, vz, life, size, -0.1, 0.05, PAL_BLOOD);
+            t_blob(em, v[0], v[1], v[2], vx, vy, vz, life, size, -0.1, 0.05, INK_BLOOD);
         }
     }
 }
@@ -564,7 +567,7 @@ fn ic_ghost(c: &mut Ctx, w: &mut HzBodies, m: &Match, hz: &duel_sim::components:
         copy(c, x, z, alpha);
     }
     if rim {
-        crate::fx::shapes::tring(c, x, 0.0, z, 0.55, 0.04, PAL_BLOOD, 1.8 * alpha, 3.0, 24);
+        crate::fx::shapes::tring(c, x, 0.0, z, 0.55, 0.04, INK_BLOOD, 1.8 * alpha, 3.0, 24);
     }
 }
 
