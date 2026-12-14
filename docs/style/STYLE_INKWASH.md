@@ -1,6 +1,6 @@
 # STYLE_INKWASH: the battle effects in ink wash (2026-12-14)
 
-Status: step 2 built, reviewed and fixed; merged to main 2026-12-14 (§6, DEVLOG §893). The trail wash band waits on the user's playtest.
+Status: step 2 merged to main 2026-12-14 (§6, DEVLOG §893). §7 (the hit's mist replaced by slash marks behind the victim) in progress since 2026-12-14 (DEVLOG §894).
 
 ## 1. The request and the decisions
 
@@ -189,3 +189,22 @@ Gates after the fix pass:
 | Key stills | 137 byte-identical, 0 below floor |
 
 Playtest Artifact v16. The deferred minors are in `docs/bevy/BACKLOG.md`.
+
+## 7. Slash marks behind the victim instead of mist (2026-12-14)
+
+The user, after v16 (2026-12-14): 「集中對手後不要有灰白色霧氣，與之相對的請一句攻擊強度從對手背後飛散出斬痕」 (read as: after hitting
+the opponent there should be no grey-white mist; instead, slash marks should fly out from behind the opponent, according to the
+attack's strength).
+
+The lead's reading and the starting values (tuned on the playtest):
+- **The mist goes.** Everything grey-white a hit spawns goes: the damp-paper backing behind the ink star (`*INK-BACKING*`, §4) and
+  the smoke and dust puffs the hit stamps emit. The ground dust from steps, landings and dashes stays, because it is movement and not
+  a hit.
+- **Slash marks.** Thin tapered ink strokes, each a paper core inside an ink rim (T9 profile, T5 dry tail). They burst out of the
+  victim's back along the hit direction, in a cone around it, start at the body, fly outward and dry as they go.
+  - Light hit: 2-3 short marks.
+  - Heavy hit: 4-5 marks.
+  - Breaker or counter: 6-8 long marks that fly farther. On a counter a third of them are blood red.
+  - A blocked hit gets none.
+- **Knobs**: `*INK-SLASH-N*` (the counts per tier), `*INK-SLASH-LEN*`, `*INK-SLASH-SPEED*`, `*INK-SLASH-CONE*`, `*INK-SLASH-LIFE*`.
+- Presentation only. A fixed pool, 0 allocations, cosmetic randomness only.
