@@ -158,6 +158,7 @@ pub(super) fn duel_frame(view: ViewQuery<&ViewTarget>, gpu: Option<Res<Gpu>>, mi
         if off(FX) {
         } else if !layer {
             draw_batch(&mut rp, &pipes, RP_FXT, &g.fx[2], nft);
+            draw_batch(&mut rp, &pipes, RP_FXT_G, &g.fx[2], nft); // ink at a glass level, blended over the opaque toon fx
             if mir.fu159 > 0.0 {
                 draw_batch(&mut rp, &pipes, RP_FXT_F, &g.fx[2], nft); // the soft flame's fringe: FU[159] = feather px
             }
@@ -165,6 +166,7 @@ pub(super) fn duel_frame(view: ViewQuery<&ViewTarget>, gpu: Option<Res<Gpu>>, mi
             draw_batch(&mut rp, &pipes, RP_FXB, &g.fx[1], nfb);
         } else {
             draw_batch(&mut rp, &pipes, RP_FXT_N, &g.fx[2], nft); // every toon fx but the flames
+            draw_batch(&mut rp, &pipes, RP_FXT_G, &g.fx[2], nft); // ink at a glass level, blended
         }
     }
     if layer && !off(FLAME) {

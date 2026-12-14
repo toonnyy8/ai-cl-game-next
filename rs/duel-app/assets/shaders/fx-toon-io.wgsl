@@ -16,6 +16,14 @@ struct FxT {
 // field becomes a teardrop, its round head leading). PK_HI = those bits (1 MUL, 2 DROP).
 fn pk_hi(pk: f32) -> u32 { return u32(floor(pk / 1024.0)); }
 fn pk_ink(pk: f32) -> f32 { let q = pk - 1024.0 * floor(pk / 1024.0); return select(q, q - 256.0, q >= 256.0); }
+// An ink shape at a glass level (pk +32 g, g 1..3; not MUL): drawn only by RP_FXT_G, truly blended at alpha g / 4 (no
+// alpha-to-coverage screen door), so an ink aura's wash stays see-through (*REIATSU-GLASS*).
+fn ink_glass(pk: f32) -> bool {
+  let q = pk - 1024.0 * floor(pk / 1024.0);
+  if (q < 256.0 || pk_hi(pk) == 1u) { return false; }
+  let r = q - 256.0; let n = select(r, r - 128.0, r >= 128.0);
+  return n >= 32.0;
+}
 fn pk_noflag(pk: f32) -> f32 { let q = pk_ink(pk); return select(q, q - 128.0, q >= 128.0); }
 // Soft flame (docs/style/STYLE_STORM_DESIGN.md §15): the flame-class shapes that get the feathered fringe, the continuous
 // flow and the flame layer (§15.6). PK = the vertex's pk lane, SEED = its seed lane (< 0: an along shape). The flame flag

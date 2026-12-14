@@ -34,7 +34,8 @@ pub const RP_COMP_FL: usize = 24;
 pub const RP_BRIGHT_FL: usize = 25;
 pub const RP_FXT_FL: usize = 26;
 pub const RP_FXT_M: usize = 27;
-pub const RP_N: usize = 28;
+pub const RP_FXT_G: usize = 28;
+pub const RP_N: usize = 29;
 
 /// The bind groups a pipeline reads (its layout). `Scene`: the draw records (0), the Frame (1 and 3); `Tex(n, nearest)`: n textures
 /// at group 2 and the post uniform P at group 3; `Ui`: the size uniform S (1) and a font atlas (2): RP_UI's and RP_HUD's.
@@ -70,7 +71,7 @@ const fn d(slot: usize, vs: &'static str, ve: &'static str, fs: &'static str, fe
 use Kind::*;
 /// port: render.lisp RENDER-INIT (slot vs entry fs entry layout target depth blend cull), ui.lisp UI-INIT's RP_UI, paint.lisp
 /// PAINT-INIT's RP_HUD and paint-shapes.lisp PAINT-SHAPES-INIT's RP_COMP_AO.
-pub const DEFS: [Def; 28] = [
+pub const DEFS: [Def; 29] = [
     d(0, "lit.vert", "vs_main", "lit.frag", "fs_main", 0x333, 0, 1, 0, 1, Scene), // RP_LIT
     d(1, "lit.vert", "vs_main", "lit.frag", "fs_main", 0x333, 0, 1, 0, 2, Scene), // RP_LIT_CW (mirrored)
     d(2, "lit.vert", "vs_main", "lit.frag", "fs_main", 0x333, 0, 2, 1, 1, Scene), // RP_LIT_T (alpha < 1)
@@ -99,6 +100,7 @@ pub const DEFS: [Def; 28] = [
     d(25, "fullscreen.vert", "vs_tri", "flame-bright.frag", "fs_bright_fl", 0, 1, 0, 0, 0, Tex(2)), // RP_BRIGHT_FL
     d(26, "fx-toon.vert", "vs_fx_toon_f", "fx-toon.frag", "fs_fx_toon_fl", 0x324, 0, 2, 1, 0, Scene), // RP_FXT_FL
     d(27, "fx-toon.vert", "vs_fx_toon_m", "fx-toon.frag", "fs_fx_toon_m", 0x324, 0, 2, 5, 0, Scene), // RP_FXT_M (T8 multiply: the floor stains)
+    d(28, "fx-toon.vert", "vs_fx_toon_g", "fx-toon.frag", "fs_fx_toon", 0x324, 0, 2, 1, 0, Scene), // RP_FXT_G (ink shapes at a glass level, blended)
 ];
 
 /// The shader files (each a program: includes resolved), embedded at compile time from rs/duel-app/assets/shaders/.
