@@ -8,8 +8,8 @@ use super::frame::FrameOut;
 use super::queue::{draw_mesh, DrawOpts};
 use super::stage::TOON_GROUND;
 use crate::anim::Pose;
-use crate::fx::shapes::{drawing_no, fx_shard, hash01, sage, PAL_BLACK_SMOKE, PAL_HIT};
-use crate::fx::vfx::{trail_decay, trail_push, vfx_aura, vfx_breaker_ring, vfx_smear};
+use crate::fx::shapes::{drawing_no, fx_shard, hash01, sage, INK, PAL_BLACK_SMOKE, PAL_HIT};
+use crate::fx::vfx::{trail_decay, trail_push, vfx_aura, vfx_breaker_ring, vfx_smear, SMEAR_KEN};
 use crate::fx::{Aura, Ctx};
 use crate::kits::{DrawIn, KitKnobs, KitState, LookTable};
 use crate::mesh::{BodyIds, Ids, WeaponPartId};
@@ -580,7 +580,8 @@ fn face_of(m: &Match, kn: &Knobs, e: Entity, f: &Fighter, kit: &Kit, md: &Model,
 }
 
 /// port: vfx.lisp VFX-FACE-ACCENT — over the head of the body posed in JM, MS ms after the face changed: KIND 1 (shout) six ink
-/// strokes bursting out of the head, KIND 2 (hurt) three white drops flung off it.
+/// strokes bursting out of the head (STYLE_INKWASH: ink with a paper core), KIND 2 (hurt) three white drops flung off it (paper
+/// white, left as they are).
 fn vfx_face_accent(c: &mut Ctx, jm: &[Mat4; NJ], ji: &Ji, kind: i32, ms: i64) {
     let age = 0.001 * ms as f32;
     let a = sage(c.clock, age, 2.0);
@@ -599,7 +600,7 @@ fn vfx_face_accent(c: &mut Ctx, jm: &[Mat4; NJ], ji: &Ji, kind: i32, ms: i64) {
                 let l = g * (0.28 + 0.14 * hash01(f + dr, 1.7));
                 let (dx, dy, dz) = (cc * rx + sn * ux, cc * ry + sn * uy, cc * rz + sn * uz);
                 let r = 0.3 + 0.5 * l;
-                fx_shard(c, hx + r * dx, hy + r * dy, hz + r * dz, dx, dy, dz, l, 0.045, 0.05, f + dr, PAL_BLACK_SMOKE, k, 0.3);
+                fx_shard(c, hx + r * dx, hy + r * dy, hz + r * dz, dx, dy, dz, l, 0.045, 0.05, f + dr, INK + PAL_BLACK_SMOKE, k, 0.3);
             }
         }
     } else if ms < 400 {
@@ -1008,7 +1009,10 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
         } else {
             trail_decay(&mut md.trail);
         }
-        vfx_smear(&mut c, &md.trail, &mut md.blade_smear, kit.smear.unwrap_or(1));
+        // (STYLE_INKWASH §4: a kit without a smear of its own swings the ink stroke with a paper core; only Kenpachi keeps his yellow)
+        // ponytail: the character's name picks it; a kits.json "smear" per Kenpachi form would say it in data
+        let look = kit.smear.unwrap_or(if kit.character == "kenpachi" { SMEAR_KEN } else { 1 });
+        vfx_smear(&mut c, &md.trail, &mut md.blade_smear, look);
     }
     let md = &mut models[mi];
     crate::fx::vfx::vfx_brush(&mut c, &mut md.brush, m.time.hitstop > 0, rdt);

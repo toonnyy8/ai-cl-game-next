@@ -361,14 +361,24 @@ pub fn trail_decay(tr: &mut Trail) {
     }
 }
 
+/// The smear look of Kenpachi's REIATSU stroke (STYLE_INKWASH §4: only he keeps a spot colour; look 1 is the ink stroke with a
+/// paper core of every kit without a colour of its own).
+pub const SMEAR_KEN: i32 = 6;
+
 /// port: vfx.lisp VFX-SMEAR — the comet crescent through the blade's 0.7 points of the last drawing's samples (FX-SMEAR-CAPTURE! into
-/// SM: x0 y0 z0 x1 y1 z1 bx by bz, half-width, drawing, presence). LOOK 0 FIRE, 1 REIATSU, 2 the charcoal wash, 3 the wash with an
-/// EMBER hairline (Yamamoto's Bankai), 4 a thin FIRE wash with an orange hairline (his Shikai), 5 that wash full width with tongues (爆炎).
+/// SM: x0 y0 z0 x1 y1 z1 bx by bz, half-width, drawing, presence). LOOK 0 FIRE, 1 the ink stroke with a paper core, 2 the charcoal
+/// wash, 3 the wash with an EMBER hairline (Yamamoto's Bankai), 4 a thin FIRE wash with an orange hairline (his Shikai), 5 that wash
+/// full width with tongues (爆炎), `SMEAR_KEN` Kenpachi's REIATSU stroke.
 pub fn vfx_smear(c: &mut Ctx, tr: &Trail, sm: &mut [f32; 12], look: i32) {
     let n = duel_sim::cl::floor_f32(tr[6 * TRAIL_N]) as usize;
     let dr = drawing_no(c.clock, 12.0);
+    // (STYLE_INKWASH: the ink looks are strokes, the T9 profile with dry brush toward the tail; the fire looks 0, 3, 4, 5 stay fire)
+    let ink = matches!(look, 1 | 2 | SMEAR_KEN);
     if sm[10] != dr {
-        (sm[10], sm[11]) = (dr, 0.0);
+        // (an ink stroke whose trail ran out dries on where it was: its presence, and so its load, falls each drawing, so the dry
+        // brush opens and the tail erodes back toward the head; the fire looks vanish as before)
+        let dry = if ink && n < 3 { f_max(0.0, sm[11] - c.fx.knobs.ink_trail[0]) } else { 0.0 };
+        (sm[10], sm[11]) = (dr, dry);
         if n >= 3 {
             let i0 = n.saturating_sub(5);
             let (im, i1) = ((i0 + n - 1) / 2, n - 1);
@@ -386,18 +396,19 @@ pub fn vfx_smear(c: &mut Ctx, tr: &Trail, sm: &mut [f32; 12], look: i32) {
     }
     if sm[11] > 0.0 {
         let seed = if look == 2 || look == 3 { 1000.0 + dr } else { 5.0 + dr };
-        // (STYLE_INKWASH: the REIATSU smear and the charcoal wash are ink strokes, his yellow or the paper core inside an ink rim,
-        // with the T9 profile and dry brush toward the tail; the fire looks 0, 3, 4, 5 stay fire)
         let pal = match look {
             0 | 4 | 5 => PAL_FIRE,
-            1 => INK_REIATSU,
-            2 => INK_CORE,
+            SMEAR_KEN => INK_REIATSU,
+            1 | 2 => INK_CORE,
             _ => PAL_BLACK_SMOKE,
         };
         let w = if look == 4 { 0.5 * sm[9] } else { sm[9] };
         let (p0, p1, bc) = ([sm[0], sm[1], sm[2]], [sm[3], sm[4], sm[5]], [sm[6], sm[7], sm[8]]);
+        if ink {
+            trail_wash(c, p0, p1, bc, w, if look == SMEAR_KEN { WASH_REIATSU } else { WASH_INK }, sm[11]);
+        }
         fx_crescent(c, p0, p1, bc, w, true, 0.06, seed, pal, sm[11], 0.15);
-        if look >= 3 {
+        if matches!(look, 3..=5) {
             // (the hairline over the wash: ember on the Bankai's ink, orange on the fire)
             fx_crescent(c, p0, p1, bc, 0.018, true, 0.02, 1100.0 + dr, if look == 3 { PAL_EMBER } else { PAL_FLAME }, sm[11], 0.18);
         }
@@ -413,6 +424,27 @@ pub fn vfx_smear(c: &mut Ctx, tr: &Trail, sm: &mut [f32; 12], look: i32) {
             }
         }
     }
+}
+
+/// The wash band's colours (sRGB): a pale ink wash, and Kenpachi's yellow for his stroke.
+const WASH_INK: [f32; 3] = [0.24, 0.25, 0.29];
+const WASH_REIATSU: [f32; 3] = [1.0, 0.85, 0.23];
+
+/// STYLE_INKWASH (notes §6, the musou smear): the translucent wash band behind an ink stroke (the crescent P0 P1 BC, half-width W,
+/// presence K): a soft strip in the alpha batch (truly blended, no screen door), `*INK-TRAIL-SMEAR*`[1] x W wide, set `[3]` x W in from
+/// the stroke toward the swing's inside (away from the bulge BC), alpha `[2]` x K^2 so it fades faster than the stroke, rising
+/// from the tail to the head; pushed toward the eye less than the stroke, whose depth hides it where they overlap.
+fn trail_wash(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], bc: [f32; 3], w: f32, rgb: [f32; 3], k: f32) {
+    let [_, wm, al, off, push] = c.fx.knobs.ink_trail;
+    let a = al * k * k;
+    if a <= 0.0 {
+        return;
+    }
+    // (inward: from the bulge toward the chord's middle; a straight swing has none and the band sits on the stroke)
+    let iw = [0, 1, 2].map(|j| 0.5 * (p0[j] + p1[j]) - bc[j]);
+    let il = f_max(1e-4, f_hypot3(iw[0], iw[1], iw[2]));
+    let o = [0, 1, 2].map(|j| off * w * iw[j] / il * f_min(1.0, il / f_max(w, 1e-3)));
+    fx_crescent_wash(c, [0, 1, 2].map(|j| p0[j] + o[j]), [0, 1, 2].map(|j| p1[j] + o[j]), [0, 1, 2].map(|j| bc[j] + o[j]), wm * w, rgb, a, push);
 }
 
 // ---------------------------------------------------------------- HF9: the solid brush on a heavy swing (DUEL_HITFEEL)
@@ -508,7 +540,9 @@ pub fn vfx_brush(c: &mut Ctx, b: &mut Brush, held: bool, rdt: f32) {
         return;
     }
     let (p0, p1, bc) = ([b[0], b[1], b[2]], [b[3], b[4], b[5]], [b[6], b[7], b[8]]);
-    // (STYLE_INKWASH: one ink stroke, T9 profile, its paper core and dry brush from the shader: the white line it drew is the core)
+    // (STYLE_INKWASH: one ink stroke, T9 profile, its paper core and dry brush from the shader: the white line it drew is the core;
+    // its wash band behind it)
+    trail_wash(c, p0, p1, bc, b[9], WASH_INK, k);
     fx_crescent(c, p0, p1, bc, b[9], true, 0.14, b[10], INK_CORE, k, 0.2);
 }
 
