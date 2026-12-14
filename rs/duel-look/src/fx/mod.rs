@@ -108,6 +108,9 @@ pub struct Knobs {
     /// (1 + bump max(0, 1 - |u - at| x sharp)) as [a, b, bump, at, sharp].
     pub ink_stain: [f32; 6],
     pub ink_stroke: [f32; 5],
+    /// `*INK-TRAIL-SMEAR*` (the swing trails, STYLE_INKWASH §5 ink-trail): the presence a run-out ink smear loses a drawing as it dries,
+    /// then its wash band: width x the stroke's, alpha, set in toward the swing's inside x the stroke's width, push toward the eye.
+    pub ink_trail: [f32; 5],
 }
 
 impl Knobs {
@@ -131,6 +134,7 @@ impl Knobs {
             ink_dry: f("*INK-STAIN-DRY*"),
             ink_stain: arr::<6>(d, "*INK-STAIN-SHAPE*"),
             ink_stroke: arr::<5>(d, "*INK-STROKE*"),
+            ink_trail: arr::<5>(d, "*INK-TRAIL-SMEAR*"),
         }
     }
 }

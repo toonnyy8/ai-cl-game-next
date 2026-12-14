@@ -388,6 +388,45 @@ pub fn fx_crescent(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], bc: [f32; 3], w: f32
     }
 }
 
+/// STYLE_INKWASH: a wash strip along FX-CRESCENT's Bezier (P0 P1 BC) in the alpha batch, truly blended, flagged as fx.frag's
+/// damp-paper wash (alpha 2 + a: a fibrous edge, a denser rim, grain that runs along the strip as dry-brush streaks): half-width W x
+/// the ink comet's T9 profile (`*INK-STROKE*`), colour RGB, alpha A rising from 0 at the tail to A at the head, the tangent taken
+/// per point (a curved swing keeps its width), pushed PUSH toward the eye.
+#[allow(clippy::too_many_arguments)]
+pub fn fx_crescent_wash(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], bc: [f32; 3], w: f32, rgb: [f32; 3], a: f32, push: f32) {
+    let e = c.cam.eye;
+    let [ta, tb, tbump, tat, tsharp] = c.fx.knobs.ink_stroke;
+    let Some(v) = c.verts(Mode::Alpha, 48) else { return };
+    let [r, g, b] = rgb;
+    let (mut l3, mut r3, mut la) = ([0.0f32; 3], [0.0f32; 3], 2.0f32);
+    for i in 0..9 {
+        let u = 0.125 * i as f32;
+        let vv = 1.0 - u;
+        let p = [0, 1, 2].map(|j| vv * vv * p0[j] + 2.0 * u * vv * bc[j] + u * u * p1[j]);
+        let t = [0, 1, 2].map(|j| 2.0 * vv * (bc[j] - p0[j]) + 2.0 * u * (p1[j] - bc[j]));
+        let (ex, ey, ez) = (e[0] - p[0], e[1] - p[1], e[2] - p[2]);
+        let el = f_max(1e-3, f_hypot3(ex, ey, ez));
+        let pp = f_min(push, 0.5 * el);
+        let (px, py, pz) = (p[0] + pp * (ex / el), p[1] + pp * (ey / el), p[2] + pp * (ez / el));
+        let (sx, sy, sz) = (t[1] * ez - t[2] * ey, t[2] * ex - t[0] * ez, t[0] * ey - t[1] * ex);
+        let sl = f_max(1e-6, f_hypot3(sx, sy, sz));
+        let hw = w * duel_sim::cl::musl_powf(u, ta) * duel_sim::cl::musl_powf(vv, tb) * (1.0 + tbump * f_max(0.0, 1.0 - f_abs(u - tat) * tsharp));
+        let hw = (hw * ((el - pp) / el)) / sl;
+        let al = 2.0 + a * u;
+        let m3 = [px - hw * sx, py - hw * sy, pz - hw * sz];
+        let n3 = [px + hw * sx, py + hw * sy, pz + hw * sz];
+        if i > 0 {
+            vtx(v, l3[0], l3[1], l3[2], -1.0, 0.0, r, g, b, la);
+            vtx(v, r3[0], r3[1], r3[2], 1.0, 0.0, r, g, b, la);
+            vtx(v, n3[0], n3[1], n3[2], 1.0, 0.0, r, g, b, al);
+            vtx(v, l3[0], l3[1], l3[2], -1.0, 0.0, r, g, b, la);
+            vtx(v, n3[0], n3[1], n3[2], 1.0, 0.0, r, g, b, al);
+            vtx(v, m3[0], m3[1], m3[2], -1.0, 0.0, r, g, b, al);
+        }
+        (l3, r3, la) = (m3, n3, al);
+    }
+}
+
 /// port: fx-shapes.lisp FX-DISC (%FX-DISC): PUSH < 0 = 0.8 R.
 #[allow(clippy::too_many_arguments)]
 pub fn fx_disc(c: &mut Ctx, x: f32, y: f32, z: f32, r: f32, wob: f32, seed: f32, pal: f32, k: f32, push: f32) {
