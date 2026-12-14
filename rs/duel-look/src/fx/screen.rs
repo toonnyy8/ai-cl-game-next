@@ -25,6 +25,10 @@ impl Presets {
                             "keep-hue-2" => kh2 = Some(f(&kv[1])),
                             "ink" => ink = [0, 1, 2].map(|i| f(&kv[1][i])),
                             "paper" => paper = [0, 1, 2].map(|i| f(&kv[1][i])),
+                            // STYLE_INKWASH: the two-tone's ink-wash amount (a warped boundary, paper grain, a pooled rim).
+                            // ponytail: it rides the keep-sat lane as a negative value, which mode 2 never reads (the post
+                            // block has no free float); composite-fx.frag reads max(-keep-sat, 0) in mode 2 only
+                            "wash" => ks = -f(&kv[1]),
                             k => panic!("*IMPACT-PRESETS* keyword {k}"),
                         }
                     }

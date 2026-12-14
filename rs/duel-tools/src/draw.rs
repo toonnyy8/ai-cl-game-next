@@ -60,7 +60,9 @@ const RETIRED: &[(&str, &[&str], &[&str])] = &[
     ("DEVLOG §886", &["fu", "p", "dq", "fxa", "fxb", "ft", "rng", "sound"], &[
         "portrait-2028",
     ]),
-    ("DEVLOG §886", &["fu", "p", "fxa", "fxb", "ui", "ft", "rng", "sound"], &[
+    // DUEL_HITFEEL batch 2 (B, the damage poses on the victim's drawn pose, presentation only): of the 139 scenes only t5-hitboxes
+    // moved an array batch 1 had kept (dq, the victim's drawn body; measured alone with `--unretire`); hb and hk still match
+    ("DEVLOG §886 + §888", &["fu", "p", "dq", "fxa", "fxb", "ui", "ft", "rng", "sound"], &[
         "t5-hitboxes",
     ]),
     ("DEVLOG §886", &["fu", "p", "dq", "fxa", "ft", "rng", "sound"], &[
@@ -76,17 +78,39 @@ const RETIRED: &[(&str, &[&str], &[&str])] = &[
         "controls", "hint-on", "practice-hud", "segs-ya-bankai", "segs-ya-bk-as", "select-2404", "settings-saved",
         "topdown-ya", "touch-fight-dpr", "touch-fight-h", "touch-fight",
     ]),
-    ("DEVLOG §886", &["p", "sound"], &[
-        "cine-84006", "cine-84007", "cine-84008", "cine-84094", "cine-84094-portrait", "cine-84095", "cine-84096",
-        "cine-84097", "cine-hs-kagi-gari", "cine-hs-kare", "cine-hs-kare-portrait", "cine-hs-kari", "cine-hs-kosa",
-        "cine-hs-koshu", "cine-hs-kubikake", "cine-hs-kusari-ame", "cine-hs-raiden", "cine-ic-chain-kikon",
-        "cine-ic-heavy-kikon", "cine-ic-kessa-getsuga", "cine-ic-kessa-kikon", "cine-ic-kikon", "cine-ic-rush-kikon",
-        "cine-soul-break", "cine-ya-blaze-shiranui", "cine-ya-ennetsu", "cine-ya-higashi", "cine-ya-minami",
-        "cine-ya-nadegiri", "cine-ya-nishi", "cine-ya-shiranui", "hold-ya-87650", "hold-ya-87930", "reduced",
+    // STYLE_INKWASH step 2 (DEVLOG §890 + §892: the ink-wash battle effects, presentation only, the six lanes merged on ink-batch):
+    // every array not already given up measured alone with `--unretire` over the whole scene (--exact, then the tolerance; 1134
+    // runs): 82 scenes move, 99 arrays: ft in all 82 (the toon batch: ink palettes, Kenpachi's aura in nearly every scene he is in,
+    // the Bankai blade's smoke thread), fxa in 20 (the ink stamps' damp-paper backing, the trails); fu p dq fxb ui hb hk rng sound
+    // move in none. 30 of the 82 were retired by §886 / §890 (they move ft, or fxa and ft, now too), 52 newly; 2 scenes stay OK.
+    ("DEVLOG §886 + §892", &["p", "fxa", "ft", "sound"], &[
+        "cine-hs-koshu", "cine-hs-kubikake", "cine-hs-kusari-ame", "cine-hs-raiden", "cine-ic-kessa-kikon", "cine-ic-rush-kikon",
+        "cine-soul-break", "cine-ya-blaze-shiranui", "cine-ya-ennetsu", "cine-ya-higashi", "cine-ya-minami", "cine-ya-nadegiri",
+        "cine-ya-nishi", "cine-ya-shiranui", "hold-ya-87930",
     ]),
-    ("DEVLOG §886", &["p"], &[
+    ("DEVLOG §886 + §892", &["p", "ft", "sound"], &["hold-ya-87650"]),
+    ("DEVLOG §886 + §892", &["p", "ft"], &[
         "cine-hs-awaken", "cine-ic-haste-kikon", "cine-ic-kessa", "cine-intro", "cine-ken-bankai", "cine-ken-nozarashi",
         "cine-ya-awaken", "page-nozarashi", "results-0", "touch-menus-h", "touch-menus",
+    ]),
+    // The ink-wash prototype (§890, on ink-spike) measured these 18 scenes first, kept through §886 for fxa and ft (cine-ic-kessa-
+    // getsuga's fxa within the tolerance); step 2 moves nothing more in them
+    ("DEVLOG §886 + §890 + §892", &["p", "fxa", "ft", "sound"], &[
+        "cine-84006", "cine-84007", "cine-84008", "cine-84094", "cine-84094-portrait", "cine-84095", "cine-84096", "cine-84097",
+        "cine-hs-kagi-gari", "cine-hs-kare", "cine-hs-kare-portrait", "cine-hs-kari", "cine-hs-kosa", "cine-ic-chain-kikon",
+        "cine-ic-heavy-kikon", "cine-ic-kessa-getsuga", "cine-ic-kikon", "reduced",
+    ]),
+    // The 3 Hisagi strips: ft since the prototype, fxa since step 2 (the trails)
+    ("DEVLOG §890 + §892", &["fxa", "ft"], &["strips-hs-kb", "strips-hs-r2", "strips-hs-s"]),
+    // Retired by step 2 only (nothing given up before it)
+    ("DEVLOG §892", &["fxa", "ft"], &["probe-hs", "strips-hs-bk"]),
+    ("DEVLOG §892", &["ft"], &[
+        "cine-ko", "deck-83000", "deck-83010", "deck-87030", "deck-87446", "forms-hisagi", "forms-ichigo", "forms-ken-p1",
+        "forms-ken-p2", "forms-yamamoto", "hud-hs", "hud-ya", "menus", "page-ko", "pause", "portrait-2501", "practice-pause",
+        "practice-pause-phone", "practice-phone", "probe-ya", "quiet-2394", "quiet-2395", "quiet-2396", "quiet-2397", "quiet-2500",
+        "quiet-2501", "quiet-2503", "quiet-83000", "quiet-83001", "quiet-83002", "quiet-83010", "quiet-83012", "quiet-84000",
+        "quiet-84001", "quiet-84004", "quiet-84005", "quiet-87000", "quiet-87446", "quiet-87600", "results-1", "results-2",
+        "rotate", "select-ya", "sheet-83980", "sheet-83986", "slowmo-2513", "t5-cards", "t5-nodraw", "t5-softflame", "touch-hold",
     ]),
 ];
 

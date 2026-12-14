@@ -15,7 +15,9 @@ fn check_with(scene: &str, extra: &[&str]) -> String {
     let o = Command::new(env!("CARGO_BIN_EXE_duel-tools")).args(["draw", "--check", &file, "--exact"]).args(extra).output().unwrap();
     let out = String::from_utf8_lossy(&o.stdout).to_string();
     println!("{out}");
-    assert!(o.status.success() && out.starts_with(&format!("draw OK {scene} ")), "{scene} {extra:?}: {out}{}", String::from_utf8_lossy(&o.stderr));
+    // (or RETIRED: a requested change gave up some of its arrays, the rest still compared: docs/bevy/PARITY_RETIRED.md, §890)
+    let ok = out.starts_with(&format!("draw OK {scene} ")) || out.starts_with(&format!("draw RETIRED {scene} "));
+    assert!(o.status.success() && ok, "{scene} {extra:?}: {out}{}", String::from_utf8_lossy(&o.stderr));
     assert!(out.contains("; allocs 0 in ") && out.contains("draw_frame allocs 0 in "), "{scene}: allocations in steady state: {out}");
     out
 }

@@ -1,12 +1,14 @@
 //! port: duel/lisp/ken-look.lisp KEN-DRAW (Kenpachi's :draw hook, the Shikai and the Bankai; docs/bevy/M3A_NOTES.md §7): the sword
 //! wind on each hit window of the move he is in by the level it shows (streaks, crescents, a dust line, the floor's crack), and the
 //! special ASs' looks (DAISHARIN's tornado, INSEKI-GIRI's meteor tail and impact). The tip tracking is Ichigo's (`ichigo.rs`).
+//! STYLE_INKWASH (2026-12-14): every battle effect here is drawn in ink wash, and the cinematics' callers (`tornado`) take the same ink (the user: 「也改成水墨」).
 use super::fighter::Sides;
 use super::ichigo::{held_tip, ic_far, ic_frame, track};
 use crate::fx::crack::{crack_add, stage_debris, stage_mark};
-use crate::fx::shapes::{drawing_no, f_clamp, fx_crescent, fx_line, PAL_BLOOD, PAL_DUST, PAL_HIT, PAL_INK, PAL_REIATSU};
+use crate::fx::hazard::ink_cut;
+use crate::fx::shapes::{drawing_no, f_clamp, fx_crescent, fx_disc, INK, INK_CORE, INK_REIATSU, PAL_BLOOD, PAL_DUST, PAL_INK, PAL_REIATSU};
 use crate::fx::stamps::vfx_shockwave;
-use crate::fx::{f_hypot3, Ctx, Mode};
+use crate::fx::{f_hypot3, Ctx};
 use crate::scene::Model;
 use duel_data::Data;
 use duel_sim::components::{Form, Phase, State};
@@ -30,7 +32,8 @@ impl Knobs {
 pub type Shake<'a> = (&'a mut [f32; 8], f32);
 
 /// port: ken-look.lisp %KE-STREAKS — L1+: three white streaks over a RIM rim peeling off behind TIP against its cut direction ST[D..],
-/// fanned out from his centre (PX PZ), longer by LV; K presence.
+/// fanned out from his centre (PX PZ), longer by LV; K presence. STYLE_INKWASH: each an ink stroke (`ink_cut`: the white its paper
+/// core, a BLOOD rim a blood wash round it), wet at the blade and dry where it peels off.
 #[allow(clippy::too_many_arguments)]
 fn streaks(c: &mut Ctx, st: &[f32], d: usize, tip: [f32; 3], px: f32, pz: f32, lv: i64, k: f32, rim: f32) {
     let [x, y, z] = tip;
@@ -48,15 +51,16 @@ fn streaks(c: &mut Ctx, st: &[f32], d: usize, tip: [f32; 3], px: f32, pz: f32, l
         let p1 = [x + out * ux, y + (0.1 - 0.1 * fj) * 1.0, z + out * uz];
         let bc = [0.5 * (p0[0] + p1[0]) + 0.12 * ux, 0.5 * (p0[1] + p1[1]), 0.5 * (p0[2] + p1[2]) + 0.12 * uz];
         let w = 0.05 + 0.03 * lv as f32;
-        fx_crescent(c, p0, p1, bc, 1.6 * w, false, 0.04, 420.0 + fj + dr, rim, 0.6 * k * (1.0 - 0.2 * fj), 0.08);
-        fx_crescent(c, p0, p1, bc, w, false, 0.04, 410.0 + fj + dr, PAL_HIT, k * (1.0 - 0.2 * fj), 0.12);
+        ink_cut(c, [p0, p1, bc], 1.6 * w, w, true, 420.0 + fj + dr, rim, k * (1.0 - 0.2 * fj), 0.12);
     }
 }
 
 /// port: ken-look.lisp %KE-CRESCENT — a wind crescent T0 of the way along its flight from TIP's bearing out of (PX PZ) to 1.6 x FAR's
 /// distance, sinking toward 1.0 m, its chord the cut (ST[D..]) across the flight, a white lens W thick with a RIM rim behind it.
+/// STYLE_INKWASH (notes §6 "Sword waves and beams"): it forms from a wet blot over its first `*INK-KEN-WAVE*`[0] frames of LIFE,
+/// travels as a T9 ink stroke (`ink_cut`) over a damp-paper halo, and dries into strands as K falls.
 #[allow(clippy::too_many_arguments)]
-fn crescent(c: &mut Ctx, st: &[f32], d: usize, tip: [f32; 3], far: [f32; 3], px: f32, pz: f32, t0: f32, w: f32, k: f32, seed: f32, rim: f32) {
+fn crescent(c: &mut Ctx, st: &[f32], d: usize, tip: [f32; 3], far: [f32; 3], px: f32, pz: f32, t0: f32, w: f32, k: f32, seed: f32, rim: f32, life: f32) {
     let (fx, fz) = (far[0] - px, far[2] - pz);
     let fl = f_max(0.1, f_sqrt(fx * fx + fz * fz));
     let (ux, uz) = (fx / fl, fz / fl);
@@ -76,17 +80,24 @@ fn crescent(c: &mut Ctx, st: &[f32], d: usize, tip: [f32; 3], far: [f32; 3], px:
     let (h, b) = (1.2f32, 0.4 * 1.2f32);
     let (x0, y0, z0) = (cx - h * ax, f_max(0.1, cy - h * ay), cz - h * az);
     let (x1, y1, z1) = (cx + h * ax, f_max(0.1, cy + h * ay), cz + h * az);
-    fx_crescent(c, [x0 - 0.08 * ux, y0, z0 - 0.08 * uz], [x1 - 0.08 * ux, y1, z1 - 0.08 * uz], [cx + (b - 0.08) * ux, cy, cz + (b - 0.08) * uz], 1.35 * w, false, 0.05,
-                seed, rim, 0.85 * k, 0.08);
-    fx_crescent(c, [x0, y0, z0], [x1, y1, z1], [cx + b * ux, cy, cz + b * uz], w, false, 0.05, seed + 7.0, PAL_HIT, k, 0.14);
+    let [blot, _, halo] = c.fx.ken.ink_wave;
+    let (age, bm) = (t0 * life, [cx + 0.5 * b * ux, cy, cz + 0.5 * b * uz]);
+    let open = f_clamp(age / blot, 0.0, 1.0);
+    if open < 1.0 {
+        fx_disc(c, bm[0], bm[1], bm[2], 1.1 * w * (1.0 - 0.5 * open), 0.1, seed + 13.0, INK_CORE, 0.98 - 0.6 * open, 0.3);
+    }
+    crate::fx::stamps::backing(c, bm, halo * w, k, seed);
+    let wo = 1.35 * w * (0.4 + 0.6 * open);
+    ink_cut(c, [[x0, y0, z0], [x1, y1, z1], [cx + b * ux, cy, cz + b * uz]], wo, w, true, seed, rim, k, 0.3);
 }
 
 /// port: ken-look.lisp %KE-DUST-LINE — L2+: a dust line along the floor from his feet (PX PZ) toward the far point, running out with T0.
+/// STYLE_INKWASH: the dust's ink wash (INK + DUST).
 fn dust_line(c: &mut Ctx, far: [f32; 3], px: f32, pz: f32, t0: f32, k: f32, seed: f32) {
     let (fx, fz) = (far[0] - px, far[2] - pz);
     let s = 0.4 + 1.4 * t0;
     let (x1, z1) = (px + s * fx, pz + s * fz);
-    fx_crescent(c, [px + 0.3 * fx, 0.03, pz + 0.3 * fz], [x1, 0.03, z1], [0.5 * (px + x1), 0.12, 0.5 * (pz + z1)], 0.12, false, 0.1, seed, PAL_DUST, k, 0.05);
+    fx_crescent(c, [px + 0.3 * fx, 0.03, pz + 0.3 * fz], [x1, 0.03, z1], [0.5 * (px + x1), 0.12, 0.5 * (pz + z1)], 0.12, false, 0.1, seed, INK + PAL_DUST, k, 0.05);
 }
 
 /// port: ken-look.lisp %KE-WIND — one hit window's sword wind at move frame SF (window FROM-TO, volume V, his feet P facing YAW, the cut
@@ -105,9 +116,9 @@ fn wind(c: &mut Ctx, shake: &mut Shake, kn: &Knobs, st: &[f32], d: usize, v: &[f
     }
     if lv >= 2 && sf >= from {
         let kc = 0.95 * (1.0 - t0 * t0);
-        crescent(c, st, d, tip, far, px, pz, t0, if lv >= 3 { 0.22 } else { 0.15 }, kc, 430.0 + dr, rim);
+        crescent(c, st, d, tip, far, px, pz, t0, if lv >= 3 { 0.22 } else { 0.15 }, kc, 430.0 + dr, rim, life as f32);
         if lv >= 3 {
-            crescent(c, st, d, tip, far, px, pz, 0.7 * t0, 0.3, 0.8 * kc, 450.0 + dr, rim);
+            crescent(c, st, d, tip, far, px, pz, 0.7 * t0, 0.3, 0.8 * kc, 450.0 + dr, rim, life as f32);
         }
         dust_line(c, far, px, pz, t0, 0.8 * k, 470.0 + dr);
     }
@@ -123,9 +134,12 @@ fn wind(c: &mut Ctx, shake: &mut Shake, kn: &Knobs, st: &[f32], d: usize, v: &[f
 }
 
 /// port: ken-look.lisp %KE-TORNADO — the wind funnel round (PX PZ) at TM frames into it, presence K: four rings of three arcs widening
-/// upward, each turning faster than the one below; a dust ring on the floor.
+/// upward, each turning faster than the one below; a dust ring on the floor. STYLE_INKWASH, DAISHARIN in battle and the cinematics
+/// alike (the user, 2026-12-14: 「也改成水墨」): the arcs brushed ink strokes with their paper cores (T9, dry tails: a spiral of
+/// brush strokes), the floor ring the dust's ink wash.
 #[allow(clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
 pub(crate) fn tornado(c: &mut Ctx, px: f32, pz: f32, tm: f32, k: f32, seed: f32) {
+    let (arc, dust) = (INK_CORE, INK + PAL_DUST);
     for lv in 0..4 {
         let fl = lv as f32;
         let (y, r, spin) = (0.3 + 0.8 * fl, 1.1 + 0.4 * fl, tm * (0.32 + 0.06 * fl));
@@ -133,7 +147,7 @@ pub(crate) fn tornado(c: &mut Ctx, px: f32, pz: f32, tm: f32, k: f32, seed: f32)
             let a0 = spin + 2.0944 * i as f32 + 0.7 * fl;
             let (a1, am, rb) = (a0 + 1.6, a0 + 0.8, 1.22 * r);
             fx_crescent(c, [px + r * f_cos(a0), y + 0.12 * f_sin(a0), pz + r * f_sin(a0)], [px + r * f_cos(a1), y + 0.1, pz + r * f_sin(a1)],
-                        [px + rb * f_cos(am), y + 0.18, pz + rb * f_sin(am)], (0.05 + 0.025 * fl) * k, false, 0.05, seed + 3.0 * fl + i as f32, PAL_HIT,
+                        [px + rb * f_cos(am), y + 0.18, pz + rb * f_sin(am)], (0.05 + 0.025 * fl) * k * 1.6, true, 0.05, seed + 3.0 * fl + i as f32, arc,
                         k * (0.95 - 0.12 * fl), 0.1);
         }
     }
@@ -141,18 +155,18 @@ pub(crate) fn tornado(c: &mut Ctx, px: f32, pz: f32, tm: f32, k: f32, seed: f32)
         let a0 = 0.4 * tm + 1.5708 * i as f32;
         let (a1, am) = (a0 + 1.2, a0 + 0.6);
         fx_crescent(c, [px + 1.6 * f_cos(a0), 0.05, pz + 1.6 * f_sin(a0)], [px + 1.6 * f_cos(a1), 0.05, pz + 1.6 * f_sin(a1)],
-                    [px + 1.9 * f_cos(am), 0.1, pz + 1.9 * f_sin(am)], 0.16 * k, false, 0.1, seed + 20.0 + i as f32, PAL_DUST, 0.8 * k, 0.05);
+                    [px + 1.9 * f_cos(am), 0.1, pz + 1.9 * f_sin(am)], 0.16 * k, false, 0.1, seed + 20.0 + i as f32, dust, 0.8 * k, 0.05);
     }
 }
 
 /// port: ken-look.lisp %KE-METEOR-TAIL — INSEKI-GIRI's falling blade: a yellow-white tail 1.8 m back from TIP against its cut
-/// direction ST[D..], an ink edge under it.
+/// direction ST[D..], an ink edge under it. STYLE_INKWASH: one T9 ink stroke, his REIATSU yellow inside an ink rim (his spot), its
+/// head blot at the blade and a dry split tail.
 fn meteor_tail(c: &mut Ctx, st: &[f32], d: usize, tip: [f32; 3], k: f32) {
     let l = 1.8f32;
     let p0 = [tip[0] - l * st[d], tip[1] - l * st[d + 1], tip[2] - l * st[d + 2]];
-    fx_line(c, p0, tip, 0.02, 0.05, 0.04, 0.06, 0.7 * k, Mode::Alpha, 0.5, 0.7 * k);
-    fx_line(c, p0, tip, 0.01, 1.0, 0.86, 0.45, 0.8 * k, Mode::Add, 0.36, 0.8 * k);
-    fx_line(c, p0, tip, 0.005, 1.0, 0.97, 0.85, k, Mode::Add, 0.14, k);
+    let mid = [0.5 * (p0[0] + tip[0]), 0.5 * (p0[1] + tip[1]), 0.5 * (p0[2] + tip[2])];
+    fx_crescent(c, p0, tip, mid, 0.16, true, 0.08, 480.0 + drawing_no(c.clock, 12.0), INK_REIATSU, 0.98 * k, 0.2);
 }
 
 /// port: ken-look.lisp KE-METEOR-IMPACT — the floor cratered at (X Z), a yellow ring (VFX-SHOCKWAVE :rgb (1 0.9 0.5): REIATSU), rubble,

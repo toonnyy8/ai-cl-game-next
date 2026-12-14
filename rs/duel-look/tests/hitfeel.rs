@@ -1,6 +1,7 @@
 //! DUEL_HITFEEL batch 1's model effects in the sink (the final review's M1, M2, M7, M14): a Hit in the step a cinematic starts adds no
 //! vibration, brush or splat over the placing; PLACE clears the brush; the vibration runs as long as the global hitstop; reduced
-//! motion turns the vibration off. Needs no key.
+//! motion turns the vibration off. Batch 2's damage pose (B) the same: started by a plain hit, none over a placing, cleared by PLACE,
+//! held as long as the running hitstop. Needs no key.
 use duel_look::{Scene, SceneInputs};
 use duel_sim::cine::CineName;
 use duel_sim::components::{Character, Flow};
@@ -67,6 +68,7 @@ fn a_hit_as_a_cinematic_starts_adds_no_vibration_brush_or_splat() {
     assert!(md(&sc, def).vib.t > 0.0 && md(&sc, att).vib.t > 0.0, "the control vibrates");
     assert_eq!(md(&sc, att).brush[11], -1.0, "the control pends the brush");
     assert!(splats(&sc) > 0 && sc.fx.stage.stains.live() > stains, "the control splats and stains");
+    assert!(md(&sc, def).dmg.hold > 0.0 && md(&sc, att).dmg.hold == 0.0, "the control starts the victim's damage pose (B)");
 
     // the Soul Break's own hit: the cinematic starts in the same step, and its placing must hold
     let (mut sc, mut m) = battle();
@@ -82,6 +84,7 @@ fn a_hit_as_a_cinematic_starts_adds_no_vibration_brush_or_splat() {
     assert_eq!(md(&sc, a).brush, [0.0; 12], "no brush at the old hit point");
     assert_eq!(splats(&sc), 0, "no splats at the old hit point");
     assert_eq!(sc.fx.stage.stains.live(), stains, "no stain at the old hit point");
+    assert_eq!(md(&sc, v).dmg, Default::default(), "no damage pose over the placing (B)");
     assert!(md(&sc, v).hit_flash > 0.0, "the hit flash (today's, before the batch) still shows");
 }
 
@@ -107,9 +110,13 @@ fn place_clears_the_brush() {
     let (mut sc, mut m) = battle();
     let a = m.p1;
     sc.models.iter_mut().find(|md| md.e == a).unwrap().brush = [0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.5, 1.2, 0.0, 0.3, 1300.0, 0.12];
+    hit(&mut m, 8);
+    sc.step(&mut m);
+    assert!(md(&sc, m.p2).dmg.hold > 0.0);
     m.look(LookEvent::Place);
     sc.step(&mut m);
     assert_eq!(md(&sc, a).brush, [0.0; 12]);
+    assert_eq!(md(&sc, m.p2).dmg, Default::default(), "and the damage pose (B)");
 }
 
 #[test]
@@ -120,6 +127,8 @@ fn the_vibration_lasts_the_running_hitstop() {
     sc.step(&mut m);
     let v = md(&sc, m.p2).vib;
     assert!((v.dur - 0.2).abs() < 1e-6 && v.t == v.dur, "{v:?}");
+    let d = md(&sc, m.p2).dmg;
+    assert!((d.hold - 0.2).abs() < 1e-6 && d.tier == duel_look::draw::hurt::Tier::Big && d.t == d.out, "B holds as long, 200 damage is big: {d:?}");
     // and the event's own when it is the longer
     let (mut sc, mut m) = battle();
     m.time.hitstop = 3;
@@ -165,6 +174,7 @@ fn a_heavy_swing_landing_on_its_first_active_frame_captures_a_brush() {
         let pend = md(&sc, a).brush;
         if pend[11] == -1.0 {
             assert_eq!(m.fighter.get(a).unwrap().sf, s0, "the hit lands on the first active frame");
+            assert!(md(&sc, b).dmg.hold > 0.0, "the victim's damage pose starts (B)");
             duel_look::draw_frame(&mut sc, &mut m, 1.0 / 60.0, &mut out);
             let (mo, hit) = (md(&sc, a), [pend[0], pend[1], pend[2]]);
             assert!(mo.brush[11] > 0.0, "captured: {:?}", mo.brush);

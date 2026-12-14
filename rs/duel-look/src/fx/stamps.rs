@@ -228,24 +228,52 @@ pub fn f_atan2(y: f32, x: f32) -> f32 {
     duel_sim::math::yaw_to(-y, -x)
 }
 
-/// port: duel/lisp/vfx-stamps.lisp %ST-HIT (:cut :heavy :fire :counter :reiatsu).
-fn st_hit(c: &mut Ctx, s: &S) -> bool {
-    let heavy = s.kind == 2.0;
-    let pal = match s.kind {
-        3.0 => PAL_FIRE,
-        4.0 => PAL_BLOOD,
-        15.0 => PAL_REIATSU,
-        _ => PAL_HIT,
-    };
+/// STYLE_INKWASH: palette P as ink (§5's common rule): fire (FIRE, EMBER, FLAME) stays fire, the white HIT becomes ink with its paper
+/// core, DUST the pale SMOKE wash (a paper core in an ink rim: dust must not read as black blots), every other palette its IPAL
+/// entry (the owner's spot inside ink: REIATSU yellow, BLOOD red, SOUL blue-grey).
+pub(crate) fn ink_pal(p: f32) -> f32 {
+    if p == PAL_FIRE || p == PAL_EMBER || p == PAL_FLAME || p >= INK {
+        p
+    } else if p == PAL_HIT {
+        INK_CORE
+    } else if p == PAL_DUST {
+        INK + PAL_SMOKE
+    } else {
+        INK + p
+    }
+}
+
+/// STYLE_INKWASH: drawing 1 of an ink stamp, in place of %FLASH's white star: a 焦 blot star of radius ~R with its paper core, spikes
+/// thrown along the screen direction (SDX SDY); seed held.
+fn ink_flash(c: &mut Ctx, s: &S, r: f32, sdx: f32, sdy: f32, pal: f32) {
+    star_at(c, [s.x, s.y, s.z], 0.0, 0.45 * r, 1.3 * r, 7, sdx, sdy, 0.05, s.seed, pal, 0.98, 0.45);
+}
+
+/// STYLE_INKWASH: the ink-wash :cut, :heavy, :counter and :reiatsu (%ST-HIT's :fire stays fire). Flash: a 焦 star with its paper
+/// core; then the star bleeds out (the envelope's scale) with a fibrous edge and a pooled rim, drying (its presence) through the out
+/// phase; ink splinters fly; the heavy's slash is an ink stroke with a paper core. The counter keeps its red: a blood-red wash star
+/// inside the ink one and red splinters (blood red on ink); the reiatsu star is Kenpachi's yellow inside an ink rim. The seed is
+/// held (no reshuffle each drawing: a bleeding edge must not jump). Behind it all the damp-paper backing (`backing`).
+fn st_hit_ink(c: &mut Ctx, s: &S) -> bool {
+    let (heavy, counter) = (s.kind == 2.0, s.kind == 4.0);
     let a = hit_age(c, s.age);
     let (es, k, _, ph) = envelope(a, 1.0, 2.0, if heavy { 3.0 } else { 2.0 }, if heavy { 8.0 } else { 6.0 }, 0.0);
     let (rt, up) = (c.cam.right, c.cam.upv);
+    let fr = if heavy { 0.9 } else if counter { 0.75 } else { 0.55 };
+    let main = if s.kind == 15.0 { INK_REIATSU } else { INK_CORE };
+    if ph < 5 {
+        backing(c, [s.x, s.y, s.z], s.sc * es * fr, k, s.seed);
+    }
     if ph == 1 {
-        flash(c, s, s.sc * if heavy { 0.26 } else { 0.18 });
+        star_at(c, [s.x, s.y, s.z], 0.0, s.sc * if heavy { 0.12 } else { 0.08 }, s.sc * if heavy { 0.34 } else if counter { 0.3 } else { 0.24 }, 7, s.sdx, s.sdy, 0.05, s.seed, main, 0.98, 0.35);
     } else if ph < 5 {
-        let r1 = s.sc * es * if heavy { 0.9 } else if s.kind == 4.0 { 0.75 } else { 0.55 };
-        star(c, s, 0.22 * r1, r1, if heavy { 8 } else { 6 }, s.sdx, s.sdy, 0.06, s.seed, pal, k, 0.35);
-        shards_out(c, if heavy { 6 } else { 4 }, [s.x, s.y, s.z], s.sdx, s.sdy, a, 5.0, s.sc * 0.3, s.sc * 0.045, pal, k, s.seed, 0.7, 0.3);
+        let r1 = s.sc * es * fr;
+        star_at(c, [s.x, s.y, s.z], 0.0, 0.22 * r1, r1, if heavy { 8 } else { 6 }, s.sdx, s.sdy, 0.06, s.seed, main, k, 0.35);
+        if counter {
+            star_at(c, [s.x, s.y, s.z], 0.0, 0.16 * r1, 0.6 * r1, 6, s.sdx, s.sdy, 0.06, s.seed + 3.0, INK_BLOOD, k, 0.42);
+        }
+        let sp = if counter { INK_BLOOD } else { INK_WASH };
+        shards_out(c, if heavy { 6 } else { 4 }, [s.x, s.y, s.z], s.sdx, s.sdy, a, 5.0, s.sc * 0.3, s.sc * 0.045, sp, k, s.seed, 0.7, 0.3);
         if heavy && a < 0.25 {
             let (l, px, py, x, y, z) = (s.sc * 0.65, -s.sdy, s.sdx, s.x, s.y, s.z);
             let pa = [x + l * (px * rt[0] + py * up[0]), y + l * (px * rt[1] + py * up[1]), z + l * (px * rt[2] + py * up[2])];
@@ -255,8 +283,43 @@ fn st_hit(c: &mut Ctx, s: &S) -> bool {
                 y + 0.5 * l * (s.sdx * rt[1] + s.sdy * up[1]),
                 z + 0.5 * l * (s.sdx * rt[2] + s.sdy * up[2]),
             ];
-            fx_crescent(c, pa, pb, pc, s.sc * 0.07, false, 0.08, s.seed, PAL_HIT, 0.98, 0.5);
+            fx_crescent(c, pa, pb, pc, s.sc * 0.09, false, 0.08, s.seed, INK_CORE, 0.98, 0.5);
         }
+    }
+    ph == 5
+}
+
+/// STYLE_INKWASH: the damp-paper backing, a near paper-white ground of radius `*INK-BACKING*`[0] x R right behind an ink stamp at P
+/// (presence K; R grows with the stamp's star, the user's 「改成更小更亮的紙白暈」). A soft sprite in the alpha batch (fx.frag's wash:
+/// alpha 2 + a), truly blended, pushed toward the eye less than the stamp so the stamp's depth hides it where they overlap; its axes
+/// turned by SEED so no two show the same grain.
+pub(crate) fn backing(c: &mut Ctx, p: [f32; 3], r: f32, k: f32, seed: f32) {
+    let [rm, al, push] = c.fx.knobs.ink_backing;
+    let (x, y, z, sc) = toward_eye(c.cam, p[0], p[1], p[2], push);
+    let r = rm * r * sc;
+    let ang = 6.2831855 * hash01(4.4, seed);
+    let (ca, sa, rt, up) = (f_cos(ang), f_sin(ang), c.cam.right, c.cam.upv);
+    let ax = [0, 1, 2].map(|i| r * (ca * rt[i] + sa * up[i]));
+    let ay = [0, 1, 2].map(|i| r * (ca * up[i] - sa * rt[i]));
+    let a = 2.0 + al * f_clamp(k / 0.98, 0.0, 1.0);
+    if let Some(v) = c.verts(super::Mode::Alpha, 6) {
+        super::bb_verts(v, x, y, z, ax[0], ax[1], ax[2], ay[0], ay[1], ay[2], 0.96, 0.96, 0.94, a);
+    }
+}
+
+/// port: duel/lisp/vfx-stamps.lisp %ST-HIT (:cut :heavy :fire :counter :reiatsu; all but :fire in ink: `st_hit_ink`).
+fn st_hit(c: &mut Ctx, s: &S) -> bool {
+    if s.kind != 3.0 {
+        return st_hit_ink(c, s);
+    }
+    let a = hit_age(c, s.age);
+    let (es, k, _, ph) = envelope(a, 1.0, 2.0, 2.0, 6.0, 0.0);
+    if ph == 1 {
+        flash(c, s, s.sc * 0.18);
+    } else if ph < 5 {
+        let r1 = s.sc * es * 0.55;
+        star(c, s, 0.22 * r1, r1, 6, s.sdx, s.sdy, 0.06, s.seed, PAL_FIRE, k, 0.35);
+        shards_out(c, 4, [s.x, s.y, s.z], s.sdx, s.sdy, a, 5.0, s.sc * 0.3, s.sc * 0.045, PAL_FIRE, k, s.seed, 0.7, 0.3);
     }
     ph == 5
 }
@@ -268,9 +331,10 @@ fn st_guard(c: &mut Ctx, s: &S) -> bool {
     let (es, k, _, ph) = envelope(a, 0.0, 1.0, 4.0, 5.0, 0.0);
     if ph < 5 {
         let rot = 0.5236 * hash01(2.1, s.seed);
-        fx_star(c, s.x, s.y, s.z, 1.0, s.sc * 0.5 * es, 6, rot, 0.0, 0.0, 0.03, s.seed, PAL_STEEL, k, 0.4);
-        fx_star(c, s.x, s.y, s.z, 1.0, s.sc * 0.26 * es, 6, rot, 0.0, 0.0, 0.03, s.seed + 1.0, PAL_HIT, k, 0.42);
-        shards_out(c, 4, [s.x, s.y, s.z], -s.sdx, -s.sdy, a, 4.0, s.sc * 0.22, s.sc * 0.04, PAL_STEEL, k, s.seed, 1.1, 0.3);
+        // (STYLE_INKWASH: the ward a pale wash hexagon with its paper core and ink rim, an ink hexagon inside, ink splinters back)
+        fx_star(c, s.x, s.y, s.z, 1.0, s.sc * 0.5 * es, 6, rot, 0.0, 0.0, 0.03, s.seed, INK + PAL_SMOKE, k, 0.4);
+        fx_star(c, s.x, s.y, s.z, 1.0, s.sc * 0.26 * es, 6, rot, 0.0, 0.0, 0.03, s.seed + 1.0, INK_CORE, k, 0.42);
+        shards_out(c, 4, [s.x, s.y, s.z], -s.sdx, -s.sdy, a, 4.0, s.sc * 0.22, s.sc * 0.04, INK_WASH, k, s.seed, 1.1, 0.3);
     }
     ph == 5
 }
@@ -280,12 +344,16 @@ fn st_guard_break(c: &mut Ctx, s: &S) -> bool {
     let a = hit_age(c, s.age);
     let (es, k, _, ph) = envelope(a, 1.0, 2.0, 3.0, 10.0, 0.0);
     let p = [s.x, s.y, s.z];
+    // (STYLE_INKWASH: an ink burst on its paper backing, blood-red and ink splinters)
+    if ph < 5 {
+        backing(c, p, s.sc * es * 0.85, k, s.seed);
+    }
     if ph == 1 {
-        flash(c, s, s.sc * 0.3);
+        ink_flash(c, s, s.sc * 0.3, s.sdx, s.sdy, INK_CORE);
     } else if ph < 5 {
-        star(c, s, s.sc * 0.2, s.sc * es * 0.85, 8, s.sdx, s.sdy, 0.06, s.seed, PAL_HIT, k, 0.35);
-        shards_out(c, 12, p, s.sdx, s.sdy, a, 4.5, s.sc * 0.42, s.sc * 0.11, PAL_BLOOD, k, s.seed, 3.1, 0.3);
-        shards_out(c, 12, p, s.sdx, s.sdy, a, 4.5, s.sc * 0.34, s.sc * 0.075, PAL_INK, k, s.seed, 3.1, 0.36);
+        star_at(c, p, 0.0, s.sc * 0.2, s.sc * es * 0.85, 8, s.sdx, s.sdy, 0.06, s.seed, INK_CORE, k, 0.35);
+        shards_out(c, 12, p, s.sdx, s.sdy, a, 4.5, s.sc * 0.42, s.sc * 0.11, INK_BLOOD, k, s.seed, 3.1, 0.3);
+        shards_out(c, 12, p, s.sdx, s.sdy, a, 4.5, s.sc * 0.34, s.sc * 0.075, INK_WASH, k, s.seed, 3.1, 0.36);
     }
     ph == 5
 }
@@ -295,12 +363,14 @@ fn st_guard_break(c: &mut Ctx, s: &S) -> bool {
 fn st_guard_crush(c: &mut Ctx, s: &S) -> bool {
     let a = hit_age(c, s.age);
     let (es, k, _, ph) = envelope(a, 0.0, 1.0, 3.0, 10.0, 0.0);
+    // (STYLE_INKWASH: the ward's pale hexagon, then an ink burst on its paper backing and ink splinters)
     if ph < 5 {
         if a < 0.05 {
-            fx_star(c, s.x, s.y, s.z, 1.0, s.sc * 0.5, 6, 0.5236 * hash01(2.1, s.seed), 0.0, 0.0, 0.03, s.seed, PAL_STEEL, 0.98, 0.4);
+            fx_star(c, s.x, s.y, s.z, 1.0, s.sc * 0.5, 6, 0.5236 * hash01(2.1, s.seed), 0.0, 0.0, 0.03, s.seed, INK + PAL_SMOKE, 0.98, 0.4);
         } else {
-            star(c, s, s.sc * 0.18, s.sc * es * 0.7, 8, s.sdx, s.sdy, 0.06, s.seed, PAL_HIT, k, 0.35);
-            shards_out(c, 12, [s.x, s.y, s.z], s.sdx, s.sdy, a, 4.0, s.sc * 0.3, s.sc * 0.08, PAL_STEEL, k, s.seed, 3.1, 0.3);
+            backing(c, [s.x, s.y, s.z], s.sc * es * 0.7, k, s.seed);
+            star_at(c, [s.x, s.y, s.z], 0.0, s.sc * 0.18, s.sc * es * 0.7, 8, s.sdx, s.sdy, 0.06, s.seed, INK_CORE, k, 0.35);
+            shards_out(c, 12, [s.x, s.y, s.z], s.sdx, s.sdy, a, 4.0, s.sc * 0.3, s.sc * 0.08, INK_WASH, k, s.seed, 3.1, 0.3);
         }
     }
     ph == 5
@@ -310,15 +380,18 @@ fn st_guard_crush(c: &mut Ctx, s: &S) -> bool {
 fn st_clash(c: &mut Ctx, s: &S) -> bool {
     let a = hit_age(c, s.age);
     let (es, k, _, ph) = envelope(a, 1.0, 2.0, 4.0, 10.0, 0.0);
+    // (STYLE_INKWASH: blade on blade stays the brightest burst: a pale wash star with its paper core and ink rim round an ink one,
+    // ink splinters, a dry-brush ink ring on the floor)
     if ph == 1 {
-        flash(c, s, s.sc * 0.34);
+        ink_flash(c, s, s.sc * 0.34, 0.0, 1.0, INK_CORE);
     } else if ph < 5 {
-        star(c, s, s.sc * 0.25, s.sc * es * 1.2, 8, 0.0, 1.0, 0.06, s.seed, PAL_HIT, k, 0.35);
-        shards_out(c, 6, [s.x, s.y, s.z], 1.0, 0.0, a, 6.0, s.sc * 0.35, s.sc * 0.05, PAL_HIT, k, s.seed, 3.1, 0.3);
+        star_at(c, [s.x, s.y, s.z], 0.0, s.sc * 0.25, s.sc * es * 1.2, 8, 0.0, 1.0, 0.06, s.seed, INK + PAL_SMOKE, k, 0.35);
+        star_at(c, [s.x, s.y, s.z], 0.0, s.sc * 0.1, s.sc * es * 0.45, 7, 0.0, 1.0, 0.05, s.seed + 2.0, INK_CORE, k, 0.4);
+        shards_out(c, 6, [s.x, s.y, s.z], 1.0, 0.0, a, 6.0, s.sc * 0.35, s.sc * 0.05, INK_WASH, k, s.seed, 3.1, 0.3);
     }
     if ph < 5 {
         let r = 0.4 + 6.0 * sage(c.clock, s.age, 2.0);
-        tring(c, s.x, 0.0, s.z, r, 0.07, PAL_HIT, 0.98 * k, s.seed, 32);
+        tring(c, s.x, 0.0, s.z, r, 0.07, INK_WASH, 0.98 * k, s.seed, 32);
     }
     ph == 5
 }
@@ -335,14 +408,14 @@ fn st_hoho(c: &mut Ctx, s: &S) -> bool {
                 let (h, sd) = (gy + 0.3 + 0.26 * f, if i % 2 == 0 { 1.0 } else { -1.0 });
                 let l0 = 0.2 + 0.5 * hash01(f, s.seed);
                 let l1 = l0 + 1.2 + 9.0 * a;
-                streak(c, [x + sd * l0 * hx, h, z + sd * l0 * hz], [x + sd * l1 * hx, h, z + sd * l1 * hz], s.sc * 0.035, PAL_HIT, 0.98 - 4.0 * a, s.seed + f);
+                streak(c, [x + sd * l0 * hx, h, z + sd * l0 * hz], [x + sd * l1 * hx, h, z + sd * l1 * hz], s.sc * 0.035, INK_WASH, 0.98 - 4.0 * a, s.seed + f);
             }
         }
         if a >= 0.16 {
             for i in 0..3 {
                 let f = i as f32;
                 let (ang, r) = (2.1 * f + s.seed, 0.3 + 1.2 * (a - 0.16));
-                fx_disc(c, x + r * f_cos(ang), gy + 0.18, z + r * f_sin(ang), s.sc * (0.2 + 0.3 * a), 0.2, s.seed + f, PAL_DUST, k, -1.0);
+                fx_disc(c, x + r * f_cos(ang), gy + 0.18, z + r * f_sin(ang), s.sc * (0.2 + 0.3 * a), 0.2, s.seed + f, ink_pal(PAL_DUST), k, -1.0);
             }
         }
         ph == 5
@@ -356,11 +429,11 @@ fn st_hoho(c: &mut Ctx, s: &S) -> bool {
                 let r1 = 2.2 - 16.0 * a;
                 let r0 = r1 - 0.9;
                 if r0 > 0.05 {
-                    streak(c, [x + r1 * cs * hx, y + 0.9 * r1 * sn, z + r1 * cs * hz], [x + r0 * cs * hx, y + 0.9 * r0 * sn, z + r0 * cs * hz], s.sc * 0.03, PAL_HIT, 0.98, s.seed + f);
+                    streak(c, [x + r1 * cs * hx, y + 0.9 * r1 * sn, z + r1 * cs * hz], [x + r0 * cs * hx, y + 0.9 * r0 * sn, z + r0 * cs * hz], s.sc * 0.03, INK_WASH, 0.98, s.seed + f);
                 }
             }
         } else if ph < 5 {
-            star(c, s, s.sc * 0.08, s.sc * es * 0.4, 6, 0.0, 0.0, 0.05, s.seed, PAL_HIT, k, 0.35);
+            star(c, s, s.sc * 0.08, s.sc * es * 0.4, 6, 0.0, 0.0, 0.05, s.seed, INK_CORE, k, 0.35);
         }
         ph == 5
     }
@@ -378,7 +451,7 @@ fn st_burst(c: &mut Ctx, s: &S) -> bool {
             let r1 = 2.4 - 25.0 * a;
             let r0 = r1 - 1.0;
             if r0 > 0.1 {
-                streak(c, [s.x + r1 * cs, cy + r1 * sn, s.z], [s.x + r0 * cs, cy + r0 * sn, s.z], s.sc * 0.035, PAL_STEEL, 0.98, s.seed + f);
+                streak(c, [s.x + r1 * cs, cy + r1 * sn, s.z], [s.x + r0 * cs, cy + r0 * sn, s.z], s.sc * 0.035, INK_WASH, 0.98, s.seed + f);
             }
         }
     } else if ph < 5 {
@@ -387,9 +460,10 @@ fn st_burst(c: &mut Ctx, s: &S) -> bool {
             c.fx.stamps.burst_flag = 1.0;
         }
         let r = s.sc * (0.5 + 7.0 * (a - 0.066));
-        tring(c, s.x, s.y, s.z, r, 0.16, PAL_HIT, k, s.seed, 32);
-        tring(c, s.x, s.y, s.z, f_max(0.1, r - 0.55), 0.05, PAL_STEEL, k, s.seed + 1.0, 32);
-        shards_out(c, 8, [s.x, cy, s.z], 0.0, 1.0, a, 7.0, s.sc * 0.3, s.sc * 0.05, PAL_STEEL, k, s.seed, 3.1, 0.3);
+        // (STYLE_INKWASH: an ink ring with its paper spine, a thin dry-brush ring inside, ink splinters)
+        tring(c, s.x, s.y, s.z, r, 0.16, INK_CORE, k, s.seed, 32);
+        tring(c, s.x, s.y, s.z, f_max(0.1, r - 0.55), 0.05, INK_WASH, k, s.seed + 1.0, 32);
+        shards_out(c, 8, [s.x, cy, s.z], 0.0, 1.0, a, 7.0, s.sc * 0.3, s.sc * 0.05, INK_WASH, k, s.seed, 3.1, 0.3);
     }
     ph == 5
 }
@@ -398,11 +472,15 @@ fn st_burst(c: &mut Ctx, s: &S) -> bool {
 fn st_konpaku(c: &mut Ctx, s: &S) -> bool {
     let a = hit_age(c, s.age);
     let (es, k, _, ph) = envelope(a, 1.0, 2.0, 3.0, 10.0, 0.0);
+    // (STYLE_INKWASH: the soul's own blue-grey inside ink, on its paper backing)
+    if ph < 5 {
+        backing(c, [s.x, s.y, s.z], s.sc * es * 0.7, k, s.seed);
+    }
     if ph == 1 {
-        flash(c, s, s.sc * 0.22);
+        ink_flash(c, s, s.sc * 0.22, 0.0, 1.0, INK + PAL_SOUL);
     } else if ph < 5 {
-        star(c, s, s.sc * 0.15, s.sc * es * 0.7, 7, 0.0, 1.0, 0.05, s.seed, PAL_SOUL, k, 0.35);
-        tring(c, s.x, s.y - 1.1, s.z, 0.3 + 3.0 * a, 0.05, PAL_SOUL, k, s.seed, 32);
+        star_at(c, [s.x, s.y, s.z], 0.0, s.sc * 0.15, s.sc * es * 0.7, 7, 0.0, 1.0, 0.05, s.seed, INK + PAL_SOUL, k, 0.35);
+        tring(c, s.x, s.y - 1.1, s.z, 0.3 + 3.0 * a, 0.05, INK + PAL_SOUL, k, s.seed, 32);
     }
     ph == 5
 }
@@ -410,7 +488,8 @@ fn st_konpaku(c: &mut Ctx, s: &S) -> bool {
 /// port: duel/lisp/vfx-stamps.lisp %ST-RING (:rush :land :garb :ring).
 fn st_ring(c: &mut Ctx, s: &S) -> bool {
     let (rush, garb, ring, a) = (s.kind == 12.0, s.kind == 18.0, s.kind == 23.0, sage(c.clock, s.age, 2.0));
-    let pal = if rush {
+    // (STYLE_INKWASH: every ring in ink but a fire one, `ink_pal`)
+    let pal = ink_pal(if rush {
         PAL_BLOOD
     } else if garb {
         PAL_BLACK_SMOKE
@@ -418,7 +497,7 @@ fn st_ring(c: &mut Ctx, s: &S) -> bool {
         s.n
     } else {
         PAL_DUST
-    };
+    });
     let (_, k, _, ph) = envelope(a, 0.0, 2.0, 3.0, 14.0, 0.0);
     if ph < 5 {
         let r = s.sc * (0.4 + (if ring { 7.0 } else if rush || garb { 5.0 } else { 2.5 }) * a);
@@ -427,7 +506,7 @@ fn st_ring(c: &mut Ctx, s: &S) -> bool {
             tring(c, s.x, s.y, s.z, s.sc * (0.3 + (if ring { 4.5 } else { 2.5 }) * a), 0.04, pal, k, s.seed + 1.0, 32);
         }
         if garb {
-            tring(c, s.x, s.y, s.z, s.sc * (0.3 + 3.6 * a), 0.04, PAL_BLACK_SMOKE, k, s.seed + 1.0, 32);
+            tring(c, s.x, s.y, s.z, s.sc * (0.3 + 3.6 * a), 0.04, INK + PAL_BLACK_SMOKE, k, s.seed + 1.0, 32);
             tring(c, s.x, s.y + 0.01, s.z, s.sc * (0.25 + 4.2 * a), 0.025, PAL_EMBER, k, s.seed + 2.0, 32);
         }
     }
@@ -452,12 +531,13 @@ fn st_ember(c: &mut Ctx, s: &S) -> bool {
 fn st_tip(c: &mut Ctx, s: &S) -> bool {
     let a = hit_age(c, s.age);
     let (es, k, _, ph) = envelope(a, 1.0, 2.0, 3.0, 9.0, 0.0);
+    // (STYLE_INKWASH: the glint a thin ink cross, the core an ink star with its paper core, ink splinters)
     if ph == 1 {
-        flash(c, s, s.sc * 0.24);
+        ink_flash(c, s, s.sc * 0.24, s.sdx, s.sdy, INK_CORE);
     } else if ph < 5 {
-        fx_star(c, s.x, s.y, s.z, s.sc * 0.05, s.sc * es * 1.1, 4, 0.4 * hash01(0.9, s.seed), 0.0, 0.0, 0.02, s.seed, PAL_STEEL, k, 0.5);
-        star(c, s, s.sc * 0.1, s.sc * es * 0.42, 8, s.sdx, s.sdy, 0.04, s.seed + 1.0, PAL_HIT, k, 0.52);
-        shards_out(c, 6, [s.x, s.y, s.z], s.sdx, s.sdy, a, 5.5, s.sc * 0.32, s.sc * 0.04, PAL_STEEL, k, s.seed, 0.8, 0.3);
+        fx_star(c, s.x, s.y, s.z, s.sc * 0.05, s.sc * es * 1.1, 4, 0.4 * hash01(0.9, s.seed), 0.0, 0.0, 0.02, s.seed, INK_WASH, k, 0.5);
+        star(c, s, s.sc * 0.1, s.sc * es * 0.42, 8, s.sdx, s.sdy, 0.04, s.seed + 1.0, INK_CORE, k, 0.52);
+        shards_out(c, 6, [s.x, s.y, s.z], s.sdx, s.sdy, a, 5.5, s.sc * 0.32, s.sc * 0.04, INK_WASH, k, s.seed, 0.8, 0.3);
     }
     ph == 5
 }
@@ -471,11 +551,9 @@ fn st_gash(c: &mut Ctx, s: &S) -> bool {
     let mid = [0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1]), 0.5 * (p0[2] + p1[2])];
     let bc = [mid[0], 0.06 + mid[1], mid[2]];
     if ph < 5 {
-        fx_crescent(c, p0, p1, bc, 0.13 * es, false, 0.1, s.seed, PAL_INK, k, 0.2);
-        if ph < 4 {
-            fx_crescent(c, p0, p1, bc, 0.03, false, 0.05, s.seed + 1.0, PAL_HIT, 0.98, 0.25);
-        }
-        shards_out(c, 4, mid, 0.0, 1.0, a, 4.0, 0.25, 0.05, PAL_INK, k, s.seed, 1.4, 0.3);
+        // (STYLE_INKWASH: one ink stroke, its paper spine the old white inner line)
+        fx_crescent(c, p0, p1, bc, 0.13 * es, false, 0.1, s.seed, INK_CORE, k, 0.2);
+        shards_out(c, 4, mid, 0.0, 1.0, a, 4.0, 0.25, 0.05, INK_WASH, k, s.seed, 1.4, 0.3);
     }
     ph == 5
 }
@@ -563,7 +641,7 @@ fn st_garb_guard(c: &mut Ctx, s: &S) -> bool {
             let f = j as f32;
             let off = sc * (0.3 * f - 0.15);
             let sd = seed + f + 3.0 * dmod(dr, 3) + 200.0;
-            tongue(c, [x + off, y + 0.1, z], [0.1 * (hash01(f + dr, seed) - 0.5), sc * es * (0.35 + 1.2 * a), 0.0], sc * 0.06, PAL_BLACK_SMOKE, k, sd, dr + f, 0.08, 5, 0.35);
+            tongue(c, [x + off, y + 0.1, z], [0.1 * (hash01(f + dr, seed) - 0.5), sc * es * (0.35 + 1.2 * a), 0.0], sc * 0.06, INK + PAL_BLACK_SMOKE, k, sd, dr + f, 0.08, 5, 0.35);
         }
     }
     ph == 5
@@ -583,7 +661,7 @@ fn st_scorch(c: &mut Ctx, s: &S) -> bool {
         for j in 0..2 {
             let f = j as f32;
             let sd = seed + f + 3.0 * dmod(dr, 3) + 210.0;
-            tongue(c, [x + 0.12 * (f - 0.5), y, z], [0.15 * (hash01(f + dr, seed) - 0.5), 0.3 + 1.4 * a, 0.0], 0.07, PAL_BLACK_SMOKE, k, sd, dr + f, 0.08, 5, 0.35);
+            tongue(c, [x + 0.12 * (f - 0.5), y, z], [0.15 * (hash01(f + dr, seed) - 0.5), 0.3 + 1.4 * a, 0.0], 0.07, INK + PAL_BLACK_SMOKE, k, sd, dr + f, 0.08, 5, 0.35);
         }
     }
     ph == 5
@@ -634,9 +712,9 @@ fn st_gutter(c: &mut Ctx, s: &S) -> bool {
             let an = 1.0472 * f + 0.3 * hash01(f, seed + 1.0);
             let (cs, sn) = (f_cos(an), f_sin(an));
             let hh = es * (0.5 + 1.5 * a) * (0.8 + 0.4 * hash01(f + d3, seed));
-            tongue(c, [x + 0.25 * cs, y + 1.1, z + 0.25 * sn], [0.2 * cs, hh, 0.2 * sn], 0.13, PAL_BLACK_SMOKE, k, 1100.0 + seed + f + 6.0 * dmod(d3, 3), d3 + f, 0.25, 6, 0.35);
+            tongue(c, [x + 0.25 * cs, y + 1.1, z + 0.25 * sn], [0.2 * cs, hh, 0.2 * sn], 0.13, INK + PAL_BLACK_SMOKE, k, 1100.0 + seed + f + 6.0 * dmod(d3, 3), d3 + f, 0.25, 6, 0.35);
         }
-        tring(c, x, y, z, 0.4 + 3.0 * a, 0.09, PAL_ASH, k, seed, 32);
+        tring(c, x, y, z, 0.4 + 3.0 * a, 0.09, INK + PAL_ASH, k, seed, 32);
     }
     ph == 5
 }
@@ -808,7 +886,7 @@ pub fn vfx_konpaku_shatter(c: &mut Em, x: f32, y: f32, z: f32, n: usize) {
         let vz = sp * f_sin(a);
         let l = c.rr(0.6, 1.0);
         let s = c.rr(0.12, 0.22);
-        c.fx.emit_a(P_T_SHARD, x, y, z, vx, vy, vz, l, s, 7.0, 0.05, 0.0, 0.0, PAL_SOUL);
+        c.fx.emit_a(P_T_SHARD, x, y, z, vx, vy, vz, l, s, 7.0, 0.05, 0.0, 0.0, INK + PAL_SOUL); // (STYLE_INKWASH: soul glass as ink)
     }
     flash_light(c, x, y, z, 0.8, 0.9, 1.0);
 }

@@ -134,6 +134,8 @@ pub struct Model<'d> {
     pub hit_flash_n: u32,
     /// HF9: the solid brush of the last heavy hit (`fx::vfx::Brush`).
     pub brush: crate::fx::vfx::Brush,
+    /// DUEL_HITFEEL §7 (B): the damage pose running (`draw::hurt`).
+    pub dmg: crate::draw::hurt::Dmg,
 }
 
 /// An expression (draw.lisp FACE-OF; `*face-hides*`' rows).
@@ -188,6 +190,7 @@ impl<'d> Model<'d> {
             hit_flash: 0.0,
             hit_flash_n: 0,
             brush: [0.0; 12],
+            dmg: crate::draw::hurt::Dmg::default(),
         }
     }
 }
@@ -438,6 +441,7 @@ impl<'d> Scene<'d> {
                     (md.flash, md.sup, md.hit_flash) = (0.0, 0.0, 0.0);
                     md.vib = crate::draw::fighter::Vib::default(); // (HF1 / HF3 end with the placing too)
                     md.brush = [0.0; 12]; // (and HF9's brush)
+                    md.dmg = crate::draw::hurt::Dmg::default(); // (and B's damage pose)
                 }
             }
             LookEvent::Music { track, fade } => push_sound(&mut self.sounds, SoundReq::Music { key: track, fade }),

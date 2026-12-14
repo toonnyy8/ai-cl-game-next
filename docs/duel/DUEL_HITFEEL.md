@@ -1,6 +1,6 @@
 # DUEL_HITFEEL: hit feel and ink effects (2026-12-03)
 
-Status: batch 1 (A + C) built 2026-12-03 in six parallel lanes (§6), merged to main 2026-12-07 (DEVLOG §887); tuning waits on the user's playtest. Batch 2 (B damage poses, §7) in progress since 2026-12-14 (DEVLOG §888).
+Status: batch 1 (A + C) built 2026-12-03 in six parallel lanes (§6), merged to main 2026-12-07 (DEVLOG §887); tuning waits on the user's playtest. Batch 2 (B damage poses, §7, DEVLOG §888) merged to main 2026-12-14 with STYLE_INKWASH (DEVLOG §893); tuning waits on the playtest.
 
 ## 1. The request and the decisions
 
@@ -265,6 +265,49 @@ The angles are first values, tuned in play.
 - The draw and stills rows the overlay moves are retired, or their floors re-measured, with one line each citing DEVLOG §888.
 - `cvc --check docs/bevy/cvc-tag.txt` 88 lines equal (the tripwire).
 - Stills for the user: a 3 × 3 sheet of the rows, plus a hit on each side.
+
+**As built (2026-12-14, branch `hf-dmg`).** `duel-look` `draw/hurt.rs` (the classifier, the 9 rows, the envelope, pure and
+host-tested), `Model.dmg`, `fx/feedback.rs` `dmg_hit` (from `show_hit`, after HF8), the overlay in `draw/fighter.rs` beside
+`beat_pose`, the tests `draw::hurt::tests`, `tests/hurt.rs` and four assertions in `tests/hitfeel.rs`. Rulings, to be confirmed or
+vetoed on the playtest:
+- **The striker** is read at the hit, not on the drawing before it. It is the attacker's clip at the hit (the step has already
+  advanced it), through `pose_fk` at the sim's place. This holds even when HOLD-POSE, set by the same hit, shows the attacker on the
+  drawing before. Reading the held pose left 156 of 162 held hits with no swing, so their side fell to the offset rule. The
+  striker's motion since his last drawing gives the side. The candidates are the drawn weapon's tip and both hands, and the one
+  nearest the victim's axis counts. Ichigo's left blade counts by its hand. Feet do not count: Kenpachi's kick reads by his hands or
+  blade.
+- **A hazard** is a striker 1.5 m or more from the victim's axis (HF9's 1.2 m plus a lunge's margin). It takes mid.
+- **The victim's drawn height** is his head joint over his place, and his right is his drawn pelvis' +X.
+- **A thrust** is a striker that moved less than 2 cm sideways over the drawing.
+- **The cut-offs** are `*HF-DMG-HIGH*` 0.85 and `*HF-DMG-LOW*` 0.5. They come from `tests/hurt.rs` `print_tip_spread`: 365 hitting
+  moves of the 12 in-roster forms at their first active frame, against the 4 roster victims' stance heights, give 1460 shares (p10
+  0.21, p25 0.54, p50 0.73, p75 0.92, p90 1.20). That puts 467 high, 664 mid and 329 low. In CPU play (`print_bands_in_play`, 4
+  pairings × 90 s, seed 3) 281 hits gave 40 high, 224 mid and 17 low, and 162 left against 119 right; the hazards are mid.
+- **The rows** are written for a hit on the right, in radians per joint (flex, twist, side), at the heavy tier's 1.0:
+  - High: head (−0.20, 0.30, 0.25), neck (−0.05, 0, 0.10), chest (−0.20, −0.20, 0.15), spine (−0.10, −0.10, 0.08); the right
+    upper arm (−0.55, 0, 0.85) and forearm 0.15; the left upper arm (0.35, 0, −0.15) and forearm 0.70.
+  - Mid: head (0.20, 0.10, 0.05), neck 0.15, chest (0.30, −0.15, 0.05), spine (0.25, −0.20, 0.06); the right upper arm (0.35, 0,
+    −0.10) and forearm 0.90; the left upper arm (0.20, 0, −0.05) and forearm 0.50; the thighs 0.10 / 0.05 and shins 0.15 / 0.10
+    (right / left).
+  - Low: head (−0.15, 0.10, 0), chest (0.10, −0.05, 0), spine (0.30, −0.10, 0.05); the right upper arm (0.10, 0, 0.70) and forearm
+    0.20; the left upper arm (−0.15, 0, 0.50) and forearm 0.35; the thighs 0.60 / 0.40 and shins 1.05 / 0.75.
+  - The first high row threw the head back about 1 rad in all (head −0.45, neck −0.15, chest −0.25, spine −0.12). On the viewer's
+    sheet that looked like a broken neck, so it was cut to about 0.55 rad. `beat_pose`'s head-back beat (−0.61 on the head) can
+    still add to it.
+  - The signs were read by FK (`draw::hurt::tests::print_channel_signs`): flex + folds the centre chain forward, twist + turns it
+    toward his left, side + leans it to his left and lifts either upper arm outward.
+- **Big's lean** is the pelvis' side 0.12 with the thighs' side countered (−0.12 / +0.12), so the legs stay upright: the root has no
+  roll. The spine's side is 0.10. It is added at the weight alone, not scaled by the amplitude.
+- **The feet.** While the overlay runs, the fighter is posed twice: the clip's pose, then the pose with the row. Then every joint
+  moves up or down so that the lower foot stays where the clip put it (`hurt::plant`). A bent knee drops the pelvis (about 7 cm on a
+  heavy low hit) and never sinks a foot.
+- **The out** is (time left / OUT)², an ease-out back to the clip.
+- **Reduced motion** keeps the damage pose. It is a pose, not a shake.
+- **A blocked hit** gets no damage pose; only `Hit` events start one.
+- **The stills** come from the art viewer (`?view`), which has its own look-only commands (no debug range claimed):
+  - `Module._debug_cmd(8000)`, `8001` and `8002` show Ichigo frozen on SH-FLINCH's first key, the pose a hit snaps to. Each shows
+    one height (high, mid, low) at the three strengths on a hit on his right.
+  - `8003` shows a heavy high hit on his left, no hit, and one on his right.
 
 ## 8. Later batches
 

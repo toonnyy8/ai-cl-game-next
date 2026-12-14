@@ -97,6 +97,23 @@ pub struct Knobs {
     pub brush_samples: usize,
     pub brush_width: f32,
     pub brush_fade: f32,
+    /// STYLE_INKWASH (CPU side; the shader's material numbers live in fx-toon-pal.wgsl's IPAL): `*INK-BACKING*` the damp-paper
+    /// backing behind a hit stamp (radius x the stamp's, alpha, push toward the eye), `*INK-STAIN-BLEED*` a stain's bleed (the
+    /// presence it lands at, the seconds of its sqrt(t) spread), `*INK-STAIN-DRY*` the seconds it takes to dry (the load 1 -> 0).
+    pub ink_backing: [f32; 3],
+    pub ink_bleed: [f32; 2],
+    pub ink_dry: f32,
+    /// `*INK-STAIN-SHAPE*`: the blob's radius and the rays' width (x the stain's), the rays' load lane at the base and the tip
+    /// (base + gain x the stain's load). `*INK-STROKE*`: the T9 stroke profile of an ink comet (fx_crescent): w u^a (1-u)^b
+    /// (1 + bump max(0, 1 - |u - at| x sharp)) as [a, b, bump, at, sharp].
+    pub ink_stain: [f32; 6],
+    pub ink_stroke: [f32; 5],
+    /// `*INK-TRAIL-SMEAR*` (the swing trails, STYLE_INKWASH §5 ink-trail): the presence a run-out ink smear loses a drawing as it dries,
+    /// then its wash band: width x the stroke's, alpha, set in toward the swing's inside x the stroke's width, push toward the eye.
+    pub ink_trail: [f32; 5],
+    /// `*INK-AURA-MARK*`: the stage's scorch and crack marks bleed and dry (crack.rs draw_marks): the presence they land at, the
+    /// seconds of their sqrt(t) spread to full size, the seconds they take to dry, and the load they dry to (the T5 bristles open).
+    pub ink_mark: [f32; 4],
 }
 
 impl Knobs {
@@ -115,8 +132,29 @@ impl Knobs {
             brush_samples: f("*HF-BRUSH-SAMPLES*") as usize,
             brush_width: f("*HF-BRUSH-WIDTH*"),
             brush_fade: f("*HF-BRUSH-FADE*"),
+            ink_backing: arr::<3>(d, "*INK-BACKING*"),
+            ink_bleed: guard(arr::<2>(d, "*INK-STAIN-BLEED*"), &[1]),
+            ink_dry: f("*INK-STAIN-DRY*").max(1e-3), // (a divisor: 0 would make the presence NaN)
+            ink_stain: arr::<6>(d, "*INK-STAIN-SHAPE*"),
+            ink_stroke: arr::<5>(d, "*INK-STROKE*"),
+            ink_trail: arr::<5>(d, "*INK-TRAIL-SMEAR*"),
+            ink_mark: guard(arr::<4>(d, "*INK-AURA-MARK*"), &[1, 2]),
         }
     }
+}
+
+/// A knob array with the lanes at IX (seconds the code divides by) kept at 1e-3 or more: a knob set to 0 would make 0 / 0 a NaN.
+pub(crate) fn guard<const N: usize>(mut a: [f32; N], ix: &[usize]) -> [f32; N] {
+    for &i in ix {
+        a[i] = a[i].max(1e-3);
+    }
+    a
+}
+
+/// A tuning.json array of N floats.
+fn arr<const N: usize>(d: &duel_data::Data, k: &str) -> [f32; N] {
+    let a = d.tuning[k].as_array().unwrap_or_else(|| panic!("tuning {k}"));
+    std::array::from_fn(|i| a[i].as_f64().unwrap_or_else(|| panic!("tuning {k}")) as f32)
 }
 
 impl<'d> FxState<'d> {
@@ -353,8 +391,13 @@ pub fn draw_particles(c: &mut Ctx) {
         let (ty, u, s, x, y, z) = (pp[13], life / pp[7], pp[8], pp[0], pp[1], pp[2]);
         let (r, g, b, ka) = (pp[10], pp[11], pp[12], pp[14]);
         if ty >= P_T_BLOB {
-            let pal = ka;
-            let rate = if matter_pal_p(pal) { 3.0 } else { 2.0 };
+            // STYLE_INKWASH (notes §6 "Puffs and dust"): a matter puff, dust, ash or smoke (palettes 6 7 8 11) draws as an ink-wash
+            // disc (IPAL: T4 density, T1 rim, T2 fibrous edge, T6 granulation), whatever palette its emitter chose; fire and the
+            // energy palettes stay as their caller drew them. The base palette (the ink flag stripped) picks the drawing rate.
+            let base = if ka >= shapes::INK { ka - shapes::INK } else { ka };
+            let matter = matter_pal_p(base);
+            let pal = if matter { shapes::INK + base } else { ka };
+            let rate = if matter { 3.0 } else { 2.0 };
             let age = pp[7] - life;
             let since = f_mod(c.clock, rate / 24.0);
             let lag = f_min(age, since);
@@ -367,13 +410,15 @@ pub fn draw_particles(c: &mut Ctx) {
                 continue;
             }
             if ty == P_T_BLOB {
-                let sz = s * if matter_pal_p(pal) { 1.0 + 0.8 * (1.0 - u) } else { 0.4 + 0.6 * u };
+                let sz = s * if matter { 1.0 + 0.8 * (1.0 - u) } else { 0.4 + 0.6 * u };
                 let (x, y, z, sc) = shapes::toward_eye(c.cam, x, y, z, 0.8 * sz);
                 let sz = sz * sc;
                 let (sx, sy, sz2, vx, vy, vz) = (sz * rx, sz * ry, sz * rz, sz * ux, sz * uy, sz * uz);
                 let a = shapes::toon_a(pal, k);
+                // (an ink blob's heat lane is its load: wet when it is emitted, drying and paling over its life)
+                let heat = if pal >= shapes::INK { u } else { 1.0 };
                 if let Some(v) = c.verts(Mode::Toon, 6) {
-                    bb_verts(v, x, y, z, sx, sy, sz2, vx, vy, vz, 1.0, seed, wob, a);
+                    bb_verts(v, x, y, z, sx, sy, sz2, vx, vy, vz, heat, seed, wob, a);
                 }
             } else {
                 let l = f_hypot3(vx, vy, vz);

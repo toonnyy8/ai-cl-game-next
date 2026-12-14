@@ -1,6 +1,6 @@
 # STYLE_INKWASH: the battle effects in ink wash (2026-12-14)
 
-Status: prototype approved 2026-12-14 (§4); step 2 runs in six parallel lanes (§5).
+Status: step 2 built, reviewed and fixed; merged to main 2026-12-14 (§6, DEVLOG §893). The trail wash band waits on the user's playtest.
 
 ## 1. The request and the decisions
 
@@ -162,3 +162,30 @@ The lead's rulings on the final review (`.superpowers/sdd/inkwash/final-review.m
 
   The other minors go to `docs/bevy/BACKLOG.md`.
 - Kenpachi's yellow smear comes from data (`"smear": 6` in `kits.json`), not from a name check.
+
+The fix pass (ink-batch 7e0cbcb1, 2c4841c5, dfb4d878):
+- **Glass.** Ink auras keep their glass level, so Kenpachi's Bankai oni reads translucent.
+- **Cinematic cuts.** The shared cuts draw ink in cinematics.
+- **Row 11.** IPAL row 11 is dense ink with a paper core. KESSA's black crescent and a few stamp rings gained a thin paper core too,
+  which the lead accepts under 「紙白芯+墨邊」.
+- **Stains.** Each stain is lifted by the number of stains overlapping it, so a pile holds at about 0.6 of the floor instead of going
+  black. The floor is `STAIN_CAP` 0.5, a WGSL constant: a uniform would have moved the draw key's `fu` in all 139 scenes.
+- **Cheap minors.** The wash flag uses a threshold, the glass bit test is consistent, and zero knobs are guarded.
+- **Kenpachi's smear stays on the name check in `draw/fighter.rs`.** `"smear": 6` in `kits.json` breaks
+  `duel-sim/tests/yamamoto.rs` `bankai_looks_data`, which pins "only Yamamoto's forms have a smear". The lead's ruling: a sim test is
+  not worth loosening for a look-only choice.
+
+Gates after the fix pass:
+
+| Gate | Result |
+|---|---|
+| Host tests | 602 / 0 / 8 |
+| Clippy | 0 / 0 / 0 |
+| check-data | PASS |
+| cvc | 88 lines equal |
+| Alloc test | 10 passed |
+| Draw key | 2 OK + 137 RETIRED, nothing new; allocs 0 in all |
+| page-smoke | 18 / 18 |
+| Key stills | 137 byte-identical, 0 below floor |
+
+Playtest Artifact v16. The deferred minors are in `docs/bevy/BACKLOG.md`.

@@ -7,7 +7,10 @@
 //! - `900000+i` clip i looping live on the actors that own it;
 //! - `3000+d` (d < 1000) the turntable at d degrees; `4000` the stage off / on;
 //! - `6000+i` / `6100+i` the camera on actor i: full body / head and chest;
-//! - `2000+k` scenes 0 (base forms), 1 (awakened), 3 (mirror match), 4 (on the stage).
+//! - `2000+k` scenes 0 (base forms), 1 (awakened), 3 (mirror match), 4 (on the stage);
+//! - `8000+k` (the Rust viewer's own, DUEL_HITFEEL §7): the damage poses on Ichigo frozen on SH-FLINCH's first key, k 0-2 one
+//!   height's three strengths (high, mid, low; light, heavy, big) on a hit on his right, k 3 a heavy high hit on his left, none, on his
+//!   right (`dmg_sheet`).
 //!
 //! Left on the branch `lisp-archive` (a log line says so): the sounds (5000+i), the faces (6200+ / 6210+ / 6300+), the grip strips
 //! (7000+k), the weapons alone (4100+), the cracks (4002 / 4003), actors off (4004), the proportions log (4005), the spin (4001),
@@ -171,6 +174,8 @@ struct Actor<'d> {
     frame: i32,
     /// The left fist held on the handle (GRIP-LEFT!: a `*grip-clips*` clip's strip).
     grip: bool,
+    /// A damage pose at its extreme (`dmg_sheet`).
+    dmg: Option<crate::draw::hurt::Dmg>,
 }
 
 /// The most actors a command poses: a shared clip's 8-frame strip, two rows.
@@ -246,7 +251,7 @@ impl<'d> View<'d> {
         anim.play(clip, 0.0, 1.0, 0.0, true);
         // (STRIP sets the grip for a `*grip-clips*` clip, a two-handed clip as the match draws it; a scene's actors never have it)
         let grip = frame >= 0 && self.fl.kn.grip_clips.iter().any(|g| std::ptr::eq(*g, clip));
-        self.actors.push(Actor { owner, tint, x, z, yaw, anim, joints: [[0.0; 16]; NJ], frame, grip });
+        self.actors.push(Actor { owner, tint, x, z, yaw, anim, joints: [[0.0; 16]; NJ], frame, grip, dmg: None });
     }
 
     /// port: duel-view.lisp SCENE — K 0, 1, 3 or 4; false for the scenes left on lisp-archive (nothing changes).
@@ -335,6 +340,27 @@ impl<'d> View<'d> {
         self.label = format!("LIVE {}", name.to_ascii_uppercase());
     }
 
+    /// DUEL_HITFEEL §7: the damage poses' sheet K (the module header), at weight 1, seen from the front (his right on the left).
+    pub fn dmg_sheet(&mut self, k: i64) {
+        use crate::draw::hurt::{Dmg, Height, Side, Tier};
+        let pi = PI as f32;
+        let flinch = &self.data.clips["sh-flinch"];
+        let row = |height, side, tier| Some(Dmg { height, side, tier, hold: 1.0, t: 1.0, out: 1.0 });
+        let h = [Height::High, Height::Mid, Height::Low][k.clamp(0, 2) as usize];
+        let rows = if k == 3 {
+            [row(Height::High, Side::Left, Tier::Heavy), None, row(Height::High, Side::Right, Tier::Heavy)]
+        } else {
+            [Tier::Light, Tier::Heavy, Tier::Big].map(|t| row(h, Side::Right, t))
+        };
+        (self.yaw, self.cam) = (0.0, [0.0, 1.2, 6.0, 0.0, 1.0, 0.0]);
+        self.actors.clear();
+        for (i, d) in rows.into_iter().enumerate() {
+            self.push(IC_SHIKAI, flinch, [1.5 * (i as f32 - 1.0), 0.0, pi], 0, false);
+            self.actors[i].dmg = d;
+        }
+        self.label = if k == 3 { "DAMAGE POSE: HIGH HEAVY  LEFT / NONE / RIGHT".into() } else { format!("DAMAGE POSE: {h:?} RIGHT  LIGHT / HEAVY / BIG").to_uppercase() };
+    }
+
     /// port: duel-view.lisp CLOSE-UP on actor I (mod the actors; none: nothing).
     pub fn close_up(&mut self, i: i64, head: bool) {
         if self.actors.is_empty() {
@@ -358,6 +384,7 @@ impl<'d> View<'d> {
             4000 => self.stage = !self.stage,
             3000..=3999 => self.yaw = deg((c - 3000) as f32),
             2000..=2999 if self.scene(c - 2000) => {}
+            8000..=8003 => self.dmg_sheet(c - 8000),
             _ => return Some(format!("view: command {c} is not in the Rust viewer (the frozen one on the branch lisp-archive has it)")),
         }
         None
@@ -388,6 +415,12 @@ impl<'d> View<'d> {
             let props = fl.props.iter().find(|p| p.0 == a.owner.body).map(|p| &p.1).expect("a body's proportions");
             let pose: &[f32; POSE_N] = a.anim.eval(key_ease);
             pose_fk(pose, props, a.x, 0.0, a.z, a.yaw + self.yaw, b.scale, b.hunch, &mut a.joints);
+            if let Some(dd) = a.dmg {
+                let foot = crate::draw::hurt::low_foot(&a.joints);
+                let p = crate::draw::hurt::dmg_pose(pose, &dd, 1.0, &fl.kn.dmg);
+                pose_fk(&p, props, a.x, 0.0, a.z, a.yaw + self.yaw, b.scale, b.hunch, &mut a.joints);
+                crate::draw::hurt::plant(&mut a.joints, foot);
+            }
             if a.grip {
                 crate::draw::fighter::grip_left(&mut a.joints, 1.0, &fl.kn.ji);
             }

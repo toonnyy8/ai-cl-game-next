@@ -8,8 +8,8 @@ use super::frame::FrameOut;
 use super::queue::{draw_mesh, DrawOpts};
 use super::stage::TOON_GROUND;
 use crate::anim::Pose;
-use crate::fx::shapes::{drawing_no, fx_shard, hash01, sage, PAL_BLACK_SMOKE, PAL_HIT};
-use crate::fx::vfx::{trail_decay, trail_push, vfx_aura, vfx_breaker_ring, vfx_smear};
+use crate::fx::shapes::{drawing_no, fx_shard, hash01, sage, INK, PAL_BLACK_SMOKE, PAL_HIT};
+use crate::fx::vfx::{trail_decay, trail_push, vfx_aura, vfx_breaker_ring, vfx_smear, SMEAR_KEN};
 use crate::fx::{Aura, Ctx};
 use crate::kits::{DrawIn, KitKnobs, KitState, LookTable};
 use crate::mesh::{BodyIds, Ids, WeaponPartId};
@@ -88,6 +88,8 @@ pub struct Knobs<'d> {
     pub vib_big: f32,
     pub vib_block: f32,
     pub vib_att: f32,
+    /// DUEL_HITFEEL §7 (batch 2, B): the damage pose's knobs (`*HF-DMG-*`).
+    pub dmg: super::hurt::DmgKnobs,
 }
 
 impl<'d> Knobs<'d> {
@@ -123,6 +125,12 @@ impl<'d> Knobs<'d> {
             vib_big: f("*HF-VIB-BIG*"),
             vib_block: f("*HF-VIB-BLOCK*"),
             vib_att: f("*HF-VIB-ATT*"),
+            dmg: super::hurt::DmgKnobs {
+                high: f("*HF-DMG-HIGH*"),
+                low: f("*HF-DMG-LOW*"),
+                amp: [f("*HF-DMG-AMP-LIGHT*"), f("*HF-DMG-AMP-HEAVY*"), f("*HF-DMG-AMP-BIG*")],
+                out: [f("*HF-DMG-OUT-LIGHT*"), f("*HF-DMG-OUT-HEAVY*"), f("*HF-DMG-OUT-BIG*")],
+            },
         }
     }
 }
@@ -572,7 +580,8 @@ fn face_of(m: &Match, kn: &Knobs, e: Entity, f: &Fighter, kit: &Kit, md: &Model,
 }
 
 /// port: vfx.lisp VFX-FACE-ACCENT — over the head of the body posed in JM, MS ms after the face changed: KIND 1 (shout) six ink
-/// strokes bursting out of the head, KIND 2 (hurt) three white drops flung off it.
+/// strokes bursting out of the head (STYLE_INKWASH: ink with a paper core), KIND 2 (hurt) three white drops flung off it (paper
+/// white, left as they are).
 fn vfx_face_accent(c: &mut Ctx, jm: &[Mat4; NJ], ji: &Ji, kind: i32, ms: i64) {
     let age = 0.001 * ms as f32;
     let a = sage(c.clock, age, 2.0);
@@ -591,7 +600,7 @@ fn vfx_face_accent(c: &mut Ctx, jm: &[Mat4; NJ], ji: &Ji, kind: i32, ms: i64) {
                 let l = g * (0.28 + 0.14 * hash01(f + dr, 1.7));
                 let (dx, dy, dz) = (cc * rx + sn * ux, cc * ry + sn * uy, cc * rz + sn * uz);
                 let r = 0.3 + 0.5 * l;
-                fx_shard(c, hx + r * dx, hy + r * dy, hz + r * dz, dx, dy, dz, l, 0.045, 0.05, f + dr, PAL_BLACK_SMOKE, k, 0.3);
+                fx_shard(c, hx + r * dx, hy + r * dy, hz + r * dz, dx, dy, dz, l, 0.045, 0.05, f + dr, INK + PAL_BLACK_SMOKE, k, 0.3);
             }
         }
     } else if ms < 400 {
@@ -847,7 +856,15 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
         let pose = if md.hold > 0.0 { md.anim.pose } else { *md.anim.eval(kn.key_ease) };
         let pose = if md.beat > 0.0 { beat_pose(&pose, md.beat, &ji) } else { pose };
         let pr = &props.iter().find(|q| q.0 == body_name).expect("a ported body's proportions").1;
-        pose_fk(&pose, pr, x, y, z, yaw, if dsc == 1.0 { b.scale } else { dsc * b.scale }, b.hunch, &mut md.joints);
+        let scale = if dsc == 1.0 { b.scale } else { dsc * b.scale };
+        pose_fk(&pose, pr, x, y, z, yaw, scale, b.hunch, &mut md.joints);
+        let w = super::hurt::dmg_step(&mut md.dmg, rdt);
+        if w > 0.0 {
+            // DUEL_HITFEEL §7 (B): the damage pose over the clip's, its lower foot kept where the clip put it
+            let foot = super::hurt::low_foot(&md.joints);
+            pose_fk(&super::hurt::dmg_pose(&pose, &md.dmg, w, &kn.dmg), pr, x, y, z, yaw, scale, b.hunch, &mut md.joints);
+            super::hurt::plant(&mut md.joints, foot);
+        }
     }
     if let Some(h) = lh.pose {
         h(m, e, sides, &mut models[mi], kits, kn, [x, y, z, yaw], draw.post.fx_clock, rdt);
@@ -992,7 +1009,11 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
         } else {
             trail_decay(&mut md.trail);
         }
-        vfx_smear(&mut c, &md.trail, &mut md.blade_smear, kit.smear.unwrap_or(1));
+        // (STYLE_INKWASH §4: a kit without a smear of its own swings the ink stroke with a paper core; only Kenpachi keeps his yellow)
+        // ponytail: the character's name picks it; a kits.json "smear" per Kenpachi form would say it in data, but duel-sim's
+        // tests/yamamoto.rs bankai_looks_data pins "only Yamamoto's forms have a smear" (the Lisp's), and duel-sim is not this lane's
+        let look = kit.smear.unwrap_or(if kit.character == "kenpachi" { SMEAR_KEN } else { 1 });
+        vfx_smear(&mut c, &md.trail, &mut md.blade_smear, look);
     }
     let md = &mut models[mi];
     crate::fx::vfx::vfx_brush(&mut c, &mut md.brush, m.time.hitstop > 0, rdt);

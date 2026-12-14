@@ -6,6 +6,7 @@ pub mod debug;
 pub mod fighter;
 pub mod frame;
 pub mod hem;
+pub mod hurt;
 pub mod hisagi;
 pub mod ichigo;
 pub mod ken;

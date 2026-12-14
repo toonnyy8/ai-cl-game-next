@@ -128,3 +128,18 @@ Done in Task 7 and so not listed: the masher's tables, the fifth pad, the final 
 - `docs/bevy/oracle-index.json` pins the key but nothing on main reads it: a `duel-tools` key check against it (a wrong or partial build/oracle with traces/ passes `oracle_dir`). (M6 final review M6)
 - `duel_look::view::strike_sar` indexes `clip.marks["a"]`: a hand-edited clip with an `s` and no `a` mark panics the viewer; `?`-chain it. (M6 final review M8)
 - Stale words: head.html / sw.js comments name build.sh (now tools/port/build-web.sh; these files are byte copies of the frozen ones, so an edit changes sw.js's VERSION), and the review's other M9 lines. (M6 final review M9)
+- STYLE_INKWASH deferred (final review, 2026-12-14):
+  - `ink_two` (composite-fx) ignores the split, `grade_cut` and bloom during an ink impact frame (M2).
+  - Battle effects still drawn manga (M4):
+    - the blood scraps in the heavy and guard-break stamps;
+    - the clone burst's shards;
+    - ZANZO's wisp;
+    - `yama/bankai.rs` blobs near line 370;
+    - the Bankai smear's BLACK_SMOKE wash;
+    - Hisagi's P1 chain kites.
+  - ink-ken's wave halo was tuned against an `*INK-BACKING*` of 1.5; at the merged 0.9 it is 0.6 of the reviewed size, so
+    `*INK-KEN-WAVE*`[2] should be about 2.7 (M5).
+  - Ichigo's charged blades and Shikai Getsuga still use the `INK_REIATSU` yellow. Ask the user whether 「只有劍八保留黃色」 covers
+    them (M6).
+  - Multiplied stains keep 40 % of their strength at full fog; lerp MUL by `fog` (M7).
+  - The crack marks' rays stay near-black in a pile; they could take a paler ink entry.

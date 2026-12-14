@@ -45,11 +45,26 @@ fn brush_aura(c: &mut Ctx, x: f32, y: f32, z: f32, h: f32, k: f32, pal: f32, n: 
     brush_aura_x(c, x, y, z, h, k, pal, n, rad, w, white, false, None);
 }
 
+/// STYLE_INKWASH (notes §6 "Auras"): the ink-wash palette of an aura's PAL (its flame flag stripped: an ink shape is never flame
+/// class; its glass level kept: an ink shape at a glass level draws through RP_FXT_G, blended at g / 4, so *REIATSU-GLASS* still
+/// makes the auras see-through), or None for fire (FIRE, EMBER, FLAME stay fire: STYLE_STORM §15). White energy (HIT: the WHITE
+/// burst, the Nozarashi's inner tongues, the flecks) becomes paper inside an ink rim (the ASH wash), so a WHITE burst still reads white.
+pub fn ink_of(pal: f32) -> Option<f32> {
+    let q = if pal >= TOON_FLAME { pal - TOON_FLAME } else { pal };
+    let p = f_mod(q, 32.0);
+    let g = q - p; // 32 x the glass level
+    let p = if p == PAL_HIT { PAL_ASH } else { p };
+    (p != PAL_FIRE && p != PAL_EMBER && p != PAL_FLAME).then_some(INK + p + g)
+}
+
 /// port: vfx.lisp %BRUSH-AURA — ALL draws the camera-side tongues too (殘日獄衣); SHEAR (sx sz) bends each tongue back by them x its
 /// height at the tip, x u^2 along it (FX-RIBBON :BEND).
 #[allow(clippy::too_many_arguments)]
 fn brush_aura_x(c: &mut Ctx, x: f32, y: f32, z: f32, h: f32, k: f32, pal: f32, n: usize, rad: f32, w: f32, white: bool, all: bool, shear: Option<[f32; 2]>) {
-    let (fp, pk, step) = (flow_ph(c.clock), toon_a(pal, 0.95 * k), 6.2831855 / n as f32);
+    // (ink: every tongue is a wet stroke drying toward its tip (the heat lane: T5 opens its bristles, the T1 rim widens), the
+    // owner's colour inside an ink rim; the shader's paper core takes the white core lines' place)
+    let ink = ink_of(pal);
+    let (fp, pk, step) = (flow_ph(c.clock), toon_a(ink.unwrap_or(pal), 0.95 * k), 6.2831855 / n as f32);
     let e = c.cam.eye;
     let (ex, ez) = (e[0] - x, e[2] - z);
     let el = f_max(0.01, f_hypot(ex, ez));
@@ -65,7 +80,7 @@ fn brush_aura_x(c: &mut Ctx, x: f32, y: f32, z: f32, h: f32, k: f32, pal: f32, n
             let (bx, bz, sd) = (x + rad * cs, z + rad * sn, -1.0 - f);
             let bend = shear.map_or([0.0; 3], |[sx, sz]| [sx * hh, 0.0, sz * hh]);
             toon_ribbon(c, [bx, y, bz], [lean * cs, hh, lean * sn], w, 0.0, &Toon { ph: f + fp, sway: 0.12, bend, ..Toon::new(sd, pk) });
-            if white && front < -0.4 {
+            if white && ink.is_none() && front < -0.4 {
                 let wk = toon_a(wpal, 0.95 * k);
                 toon_ribbon(c, [bx, y + 0.1, bz], [0.7 * lean * cs, 0.6 * hh, 0.7 * lean * sn], 0.035, 0.0, &Toon { wob: 0.1, segs: 3, ..Toon::new(sd, wk) });
             }
@@ -157,6 +172,7 @@ pub fn garb_aura(c: &mut Ctx, x: f32, y: f32, z: f32, h: f32, k: f32, dt: f32, s
 /// White flecks rising (the reiatsu / burst / evolution / Kikon kinds' N-OF loops): `n` blobs of RAD spread, rising VY0..VY1.
 #[allow(clippy::too_many_arguments)]
 fn flecks(c: &mut Em, n: usize, x: f32, y: f32, z: f32, h: f32, rad: f32, hy: [f32; 2], vy: [f32; 2], life: [f32; 2], size: [f32; 2], wob: f32, pal: f32) {
+    let pal = ink_of(pal).unwrap_or(pal); // (ink drops, drying as they rise; fire flecks stay fire)
     for _ in 0..n {
         let px = x + c.rr(-rad, rad);
         let py = y + h * c.rr(hy[0], hy[1]);
@@ -185,7 +201,7 @@ pub fn vfx_aura(c: &mut Ctx, x: f32, y: f32, z: f32, height: f32, kind: &str, dt
             };
             brush_aura(c, x, y, z, 0.95 * h, kc, pal + TOON_FLAME, 8, 0.46, 0.15, true);
             let r = 0.7 + 0.05 * flow01(c.clock, 0.0, 4.1);
-            tring(c, x, y, z, r, 0.05, pal + TOON_FLAME, 0.9 * kc, 0.0, 32);
+            tring(c, x, y, z, r, 0.05, ink_of(pal).unwrap_or(pal + TOON_FLAME), 0.9 * kc, 0.0, 32);
             let n = n_of(&mut c.em(), 8.0, dt);
             flecks(&mut c.em(), n, x, y, z, h, 0.4, [0.1, 0.8], [1.2, 2.2], [0.3, 0.5], [0.02, 0.035], 0.1, pal);
         }
@@ -236,7 +252,7 @@ pub fn vfx_aura(c: &mut Ctx, x: f32, y: f32, z: f32, height: f32, kind: &str, dt
             let (h2, k2) = (0.95 * h, f_clamp(k, 0.3, 1.0));
             brush_aura(c, x, y, z, h2, k2, PAL_BLOOD + TOON_FLAME, 7, 0.5, 0.2, true);
             let r = 0.72 + 0.06 * flow01(c.clock, 0.0, 8.3);
-            tring(c, x, y, z, r, 0.07, PAL_BLOOD + TOON_FLAME, 0.95 * k2, 0.0, 32);
+            tring(c, x, y, z, r, 0.07, INK_BLOOD, 0.95 * k2, 0.0, 32);
             let n = n_of(&mut c.em(), 10.0, dt);
             flecks(&mut c.em(), n, x, y, z, h, 0.4, [0.2, 0.9], [1.0, 2.0], [0.4, 0.7], [0.025, 0.045], 0.2, PAL_BLOOD);
             c.light(x, y + 1.0, z, 1.0, 0.15, 0.2, 4.5, 1.0, 6);
@@ -302,7 +318,7 @@ fn reiatsu_aura(c: &mut Ctx, x: f32, y: f32, z: f32, h: f32, k: f32, awake: bool
         brush_aura(c, x, y, z, 1.05 * h, k, PAL_REIATSU + g, 9, 0.5, 0.19, true);
         brush_aura(c, x, y, z, 0.7 * h, k, PAL_HIT + g, 3, 0.3, 0.06, false);
         let r = 0.8 + 0.06 * flow01(c.clock, 0.0, 8.3);
-        tring(c, x, y, z, r, 0.06, PAL_REIATSU + g, 0.95 * k, 0.0, 32);
+        tring(c, x, y, z, r, 0.06, INK_REIATSU, 0.95 * k, 0.0, 32);
         c.light(x, y + 1.2, z, 1.0, 0.8, 0.25, 5.0, 0.7, 8);
     } else {
         brush_aura(c, x, y, z, 0.8 * h, k, PAL_REIATSU + g, 7, 0.45, 0.16, true);
@@ -314,8 +330,8 @@ pub fn vfx_breaker_ring(c: &mut Ctx, x: f32, z: f32, age: f32) {
     let sa = sage(c.clock, age, 2.0);
     let f = f_mod(sa, 0.4) / 0.4;
     let dr = drawing_no(c.clock, 12.0);
-    tring(c, x, 0.0, z, 0.8, 0.08, PAL_BLOOD, 0.95, ((duel_sim::cl::floor_f32(dr) as i32) % 5) as f32, 24);
-    tring(c, x, 0.0, z, 0.95 + 1.4 * f, 0.05, PAL_INK, 0.95 * (1.0 - f), 3.0, 24);
+    tring(c, x, 0.0, z, 0.8, 0.08, INK_BLOOD, 0.95, ((duel_sim::cl::floor_f32(dr) as i32) % 5) as f32, 24);
+    tring(c, x, 0.0, z, 0.95 + 1.4 * f, 0.05, INK_WASH, 0.95 * (1.0 - f), 3.0, 24);
 }
 
 /// port: hud-screens.lisp AURA-CAP-UPDATE — `*aura-cap*` for the next frame: 0.5 within 2.5 m, 1 from 3.5 m (P / Q the drawn places
@@ -361,14 +377,24 @@ pub fn trail_decay(tr: &mut Trail) {
     }
 }
 
+/// The smear look of Kenpachi's REIATSU stroke (STYLE_INKWASH §4: only he keeps a spot colour; look 1 is the ink stroke with a
+/// paper core of every kit without a colour of its own).
+pub const SMEAR_KEN: i32 = 6;
+
 /// port: vfx.lisp VFX-SMEAR — the comet crescent through the blade's 0.7 points of the last drawing's samples (FX-SMEAR-CAPTURE! into
-/// SM: x0 y0 z0 x1 y1 z1 bx by bz, half-width, drawing, presence). LOOK 0 FIRE, 1 REIATSU, 2 the charcoal wash, 3 the wash with an
-/// EMBER hairline (Yamamoto's Bankai), 4 a thin FIRE wash with an orange hairline (his Shikai), 5 that wash full width with tongues (爆炎).
+/// SM: x0 y0 z0 x1 y1 z1 bx by bz, half-width, drawing, presence). LOOK 0 FIRE, 1 the ink stroke with a paper core, 2 the charcoal
+/// wash, 3 the wash with an EMBER hairline (Yamamoto's Bankai), 4 a thin FIRE wash with an orange hairline (his Shikai), 5 that wash
+/// full width with tongues (爆炎), `SMEAR_KEN` Kenpachi's REIATSU stroke.
 pub fn vfx_smear(c: &mut Ctx, tr: &Trail, sm: &mut [f32; 12], look: i32) {
     let n = duel_sim::cl::floor_f32(tr[6 * TRAIL_N]) as usize;
     let dr = drawing_no(c.clock, 12.0);
+    // (STYLE_INKWASH: the ink looks are strokes, the T9 profile with dry brush toward the tail; the fire looks 0, 3, 4, 5 stay fire)
+    let ink = matches!(look, 1 | 2 | SMEAR_KEN);
     if sm[10] != dr {
-        (sm[10], sm[11]) = (dr, 0.0);
+        // (an ink stroke whose trail ran out dries on where it was: its presence, and so its load, falls each drawing, so the dry
+        // brush opens and the tail erodes back toward the head; the fire looks vanish as before)
+        let dry = if ink && n < 3 { f_max(0.0, sm[11] - c.fx.knobs.ink_trail[0]) } else { 0.0 };
+        (sm[10], sm[11]) = (dr, dry);
         if n >= 3 {
             let i0 = n.saturating_sub(5);
             let (im, i1) = ((i0 + n - 1) / 2, n - 1);
@@ -388,13 +414,17 @@ pub fn vfx_smear(c: &mut Ctx, tr: &Trail, sm: &mut [f32; 12], look: i32) {
         let seed = if look == 2 || look == 3 { 1000.0 + dr } else { 5.0 + dr };
         let pal = match look {
             0 | 4 | 5 => PAL_FIRE,
-            1 => PAL_REIATSU,
+            SMEAR_KEN => INK_REIATSU,
+            1 | 2 => INK_CORE,
             _ => PAL_BLACK_SMOKE,
         };
         let w = if look == 4 { 0.5 * sm[9] } else { sm[9] };
         let (p0, p1, bc) = ([sm[0], sm[1], sm[2]], [sm[3], sm[4], sm[5]], [sm[6], sm[7], sm[8]]);
+        if ink {
+            trail_wash(c, p0, p1, bc, w, WASH_INK, sm[11]);
+        }
         fx_crescent(c, p0, p1, bc, w, true, 0.06, seed, pal, sm[11], 0.15);
-        if look >= 3 {
+        if matches!(look, 3..=5) {
             // (the hairline over the wash: ember on the Bankai's ink, orange on the fire)
             fx_crescent(c, p0, p1, bc, 0.018, true, 0.02, 1100.0 + dr, if look == 3 { PAL_EMBER } else { PAL_FLAME }, sm[11], 0.18);
         }
@@ -410,6 +440,26 @@ pub fn vfx_smear(c: &mut Ctx, tr: &Trail, sm: &mut [f32; 12], look: i32) {
             }
         }
     }
+}
+
+/// The wash band's colour (sRGB): a pale ink wash, behind every ink stroke (his yellow read as a glow, not a wash).
+const WASH_INK: [f32; 3] = [0.24, 0.25, 0.29];
+
+/// STYLE_INKWASH (notes §6, the musou smear): the translucent wash band behind an ink stroke (the crescent P0 P1 BC, half-width W,
+/// presence K): fx.frag's damp-paper wash in the alpha batch (truly blended, no screen door), `*INK-TRAIL-SMEAR*`[1] x W wide, set `[3]` x W in from
+/// the stroke toward the swing's inside (away from the bulge BC), alpha `[2]` x K^2 so it fades faster than the stroke, rising
+/// from the tail to the head; pushed toward the eye less than the stroke, whose depth hides it where they overlap.
+fn trail_wash(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], bc: [f32; 3], w: f32, rgb: [f32; 3], k: f32) {
+    let [_, wm, al, off, push] = c.fx.knobs.ink_trail;
+    let a = al * k * k;
+    if a <= 0.0 {
+        return;
+    }
+    // (inward: from the bulge toward the chord's middle; a straight swing has none and the band sits on the stroke)
+    let iw = [0, 1, 2].map(|j| 0.5 * (p0[j] + p1[j]) - bc[j]);
+    let il = f_max(1e-4, f_hypot3(iw[0], iw[1], iw[2]));
+    let o = [0, 1, 2].map(|j| off * w * iw[j] / il * f_min(1.0, il / f_max(w, 1e-3)));
+    fx_crescent_wash(c, [0, 1, 2].map(|j| p0[j] + o[j]), [0, 1, 2].map(|j| p1[j] + o[j]), [0, 1, 2].map(|j| bc[j] + o[j]), wm * w, rgb, a, push);
 }
 
 // ---------------------------------------------------------------- HF9: the solid brush on a heavy swing (DUEL_HITFEEL)
@@ -505,8 +555,10 @@ pub fn vfx_brush(c: &mut Ctx, b: &mut Brush, held: bool, rdt: f32) {
         return;
     }
     let (p0, p1, bc) = ([b[0], b[1], b[2]], [b[3], b[4], b[5]], [b[6], b[7], b[8]]);
-    fx_crescent(c, p0, p1, bc, b[9], true, 0.14, b[10], PAL_INK, k, 0.2);
-    fx_crescent(c, p0, p1, bc, 0.12 * b[9], true, 0.05, b[10] + 1.0, PAL_HIT, k, 0.24);
+    // (STYLE_INKWASH: one ink stroke, T9 profile, its paper core and dry brush from the shader: the white line it drew is the core;
+    // its wash band behind it)
+    trail_wash(c, p0, p1, bc, b[9], WASH_INK, k);
+    fx_crescent(c, p0, p1, bc, b[9], true, 0.14, b[10], INK_CORE, k, 0.2);
 }
 
 impl crate::scene::Scene<'_> {
@@ -569,5 +621,23 @@ mod brush_tests {
         let (t, k) = brush_step(0.12, 0.12, false, 0.06);
         assert!((t - 0.06).abs() < 1e-6 && (k - 0.49).abs() < 1e-5);
         assert_eq!(brush_step(0.01, 0.12, false, 0.05), (0.0, 0.0));
+    }
+}
+
+#[cfg(test)]
+mod ink_aura_tests {
+    use super::*;
+
+    /// Fire stays fire whatever its flags; every other aura palette turns into its ink version, the flame flag gone and the glass level kept (RP_FXT_G).
+    #[test]
+    fn ink_of_keeps_fire_and_strips_flags() {
+        for p in [PAL_FIRE, PAL_EMBER, PAL_FLAME] {
+            assert_eq!(ink_of(p), None);
+            assert_eq!(ink_of(p + TOON_FLAME + 64.0), None);
+        }
+        assert_eq!(ink_of(PAL_REIATSU + 96.0 + TOON_FLAME), Some(INK_REIATSU + 96.0));
+        assert_eq!(ink_of(PAL_INK + 64.0 + TOON_FLAME), Some(INK_WASH + 64.0));
+        assert_eq!(ink_of(PAL_BLOOD), Some(INK_BLOOD));
+        assert_eq!(ink_of(PAL_HIT + TOON_FLAME), Some(INK + PAL_ASH));
     }
 }

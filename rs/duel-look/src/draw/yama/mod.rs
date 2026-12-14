@@ -18,7 +18,7 @@ pub mod vfx;
 
 use crate::draw::fighter::Sides;
 use crate::draw::hem::{hem_pose, hem_step, HemKnobs};
-use crate::fx::shapes::{away_from_eye, toon_a, toon_ribbon, Toon, PAL_EMBER, PAL_FIRE, PAL_HIT};
+use crate::fx::shapes::{away_from_eye, toon_a, toon_ribbon, Toon, INK, PAL_EMBER, PAL_FIRE, PAL_HIT};
 use crate::fx::Ctx;
 use crate::kits::{DrawIn, Shake};
 use crate::rig::{joint_index, joint_point, Mat4, Proportions, NJ};
@@ -264,7 +264,9 @@ pub(crate) fn ya_tongue4(c: &mut Ctx, p: [f32; 3], a: [f32; 3], w: f32, tier: i6
 pub(crate) fn ya_seg(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], w0: f32, w1: f32, tier: i64, k: f32, seed: f32, ph: f32, pal: f32) {
     let a = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
     let (k, sd) = (ya_k(k), -1.0 - seed.abs());
-    rib(c, p0, a, w0, w1, [0.3, 0.2], sd, 0.25, pal, k, ph, 0.02, 2);
+    // (an ink strand carries its load in the heat lane: fire's low heat would read as a split dry tail end to end)
+    let heat = if pal >= INK { [0.9, 0.6] } else { [0.3, 0.2] };
+    rib(c, p0, a, w0, w1, heat, sd, 0.25, pal, k, ph, 0.02, 2);
     if tier > 0 {
         let cw = if tier == 1 { 0.3 } else { 0.6 };
         let cp = away_from_eye(c.cam, p0, -0.03);

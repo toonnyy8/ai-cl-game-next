@@ -3,7 +3,7 @@
 //! %HS-CURVE!, %HS-CUBIC-CHAIN, %HS-TRAIL, %HS-WAVE-SET!), the K tip's flow and the J tip's glints (HS-TIP-BAND, %HS-GLINT), the neck
 //! bundle (%HS-BUNDLE, %HS-TIE), the chain strikes (%HS-BK-MASK, %HS-BK-STRIKE), a bind's held chain (%HS-GRIP-CHAIN), AS2b's crack
 //! (%HS-CRACK) and the gathered route's trails (%HS-G-LOOK).
-use super::chain::{chain2, kite, vfx_hs_chain, wrist_coil, Pen};
+use super::chain::{chain2, kite, stroke, vfx_hs_chain, wrist_coil, Pen};
 use super::{jp, HsLook, Knobs, Wpn};
 use crate::fx::shapes::{drawing_no, f_clamp, fx_shard, fx_star, hash01, sector_verts, PAL_HIT};
 use crate::fx::{f_hypot3, Ctx, Mode};
@@ -271,7 +271,7 @@ fn cubic_chain(c: &mut Ctx, s: &HsLook, kn: &Knobs, o: usize, j: usize) {
 }
 
 /// port: %HS-TRAIL — a lash's trail: chain J's free end E (rank RANK in KV) back over the last 2 frames, a tapered black ribbon, when it
-/// moves faster than 1.2 m a frame (the bundle's twice as wide).
+/// moves faster than 1.2 m a frame (the bundle's twice as wide); an ink stroke since STYLE_INKWASH (`chain::stroke`).
 #[allow(clippy::too_many_arguments)]
 fn trail(c: &mut Ctx, s: &HsLook, kn: &Knobs, kv: &[f32], rank: i64, j: usize, pos: [f32; 3], yaw: f32, e: &[f32; 7]) {
     let f = s.fr;
@@ -285,7 +285,8 @@ fn trail(c: &mut Ctx, s: &HsLook, kn: &Knobs, kv: &[f32], rank: i64, j: usize, p
         let e2 = lash_tip(c, s, kn, kv, f - 0.25 * k as f32, rank, j, pos, yaw);
         let (dx, dy, dz) = (q[0] - e2[0], q[1] - e2[1], q[2] - e2[2]);
         let l = f_max(1e-3, f_hypot3(dx, dy, dz));
-        kite(c, s.chain_ink, 0.5 * (q[0] + e2[0]), f_max(0.03, 0.5 * (q[1] + e2[1])), 0.5 * (q[2] + e2[2]), dx / l, dy / l, dz / l, 1.15 * l, w0 * (1.0 - k as f32 / 9.0), 0.1);
+        let u = 1.0 - k as f32 / 9.0;
+        stroke(c, 0.5 * (q[0] + e2[0]), f_max(0.03, 0.5 * (q[1] + e2[1])), 0.5 * (q[2] + e2[2]), dx / l, dy / l, dz / l, 1.15 * l, w0 * u, 0.1, u, 10.0 * j as f32 + k as f32);
         q = [e2[0], e2[1], e2[2]];
     }
 }
@@ -640,7 +641,7 @@ pub fn orb_draw(c: &mut Ctx, s: &mut HsLook, kn: &Knobs, wp: &Wpn, jm: &[Mat4; N
 }
 
 /// port: %HS-CRACK — AS2b 地走's crack: from clip frame 34 a black zigzag on the floor runs out along his facing from POS to 4.4 m by
-/// frame 37, held, then fades by frame 62.
+/// frame 37, held, then fades by frame 62 (an ink stroke drying as it fades, STYLE_INKWASH).
 pub fn crack(c: &mut Ctx, s: &HsLook, kn: &Knobs, pos: [f32; 3]) {
     let f = s.fr;
     let yaw = s.a[0];
@@ -658,18 +659,18 @@ pub fn crack(c: &mut Ctx, s: &HsLook, kn: &Knobs, pos: [f32; 3]) {
         if i > 0 && d <= front {
             let (dx, dz) = (x - px, z - pz);
             let l = f_max(1e-3, f_hypot3(dx, 0.0, dz));
-            kite(c, s.chain_ink, 0.5 * (x + px), 0.02, 0.5 * (z + pz), dx / l, 0.0, dz / l, 1.1 * l, w, 0.02);
+            stroke(c, 0.5 * (x + px), 0.02, 0.5 * (z + pz), dx / l, 0.0, dz / l, 1.1 * l, w, 0.02, f_clamp((62.0 - f) / 14.0, 0.0, 1.0), i as f32);
         }
         (px, pz) = (x, z);
     }
 }
 
 /// port: %HS-G-LOOK — the gathered route's trails (CODE 1 直刺's speed lines and blunt head, 2 上撈's groove and rising smear, 3 繞身連枷's
-/// coil round his waist and its curl; KV the clip's bundle row) at the clip frame.
+/// coil round his waist and its curl; KV the clip's bundle row) at the clip frame. Ink strokes since STYLE_INKWASH (`chain::stroke`:
+/// wet at the head, dry along the trail).
 pub fn g_look(c: &mut Ctx, s: &HsLook, kn: &Knobs, pos: [f32; 3], kv: &[f32], code: i64) {
     let f = s.fr;
     let yaw = s.a[0];
-    let ink = s.chain_ink;
     let tip = |c: &Ctx, x: f32| lash_tip(c, s, kn, kv, x, 0, 8, pos, yaw);
     // the end's path from F back over N steps of STEP frames (not before BACK); SP > 0: each step's width x its speed / SP m a frame
     let ribbon = |c: &mut Ctx, back: f32, step: f32, n: i64, w0: f32, floor: bool, sp: f32| {
@@ -685,7 +686,7 @@ pub fn g_look(c: &mut Ctx, s: &HsLook, kn: &Knobs, pos: [f32; 3], kv: &[f32], co
             let w = w0 * (1.0 - k as f32 / n as f32) * if sp > 0.0 { f_min(1.0, l / (step * sp)) } else { 1.0 };
             if l > 0.01 && a[4] > 0.99 && b[4] > 0.99 && (!floor || (a[1] < 0.3 && b[1] < 0.3)) {
                 let y = if floor { 0.02 } else { f_max(0.03, 0.5 * (a[1] + b[1])) };
-                kite(c, ink, 0.5 * (a[0] + b[0]), y, 0.5 * (a[2] + b[2]), dx / l, dy / l, dz / l, 1.15 * l, w, if floor { 0.02 } else { 0.1 });
+                stroke(c, 0.5 * (a[0] + b[0]), y, 0.5 * (a[2] + b[2]), dx / l, dy / l, dz / l, 1.15 * l, w, if floor { 0.02 } else { 0.1 }, 1.0 - k as f32 / n as f32, k as f32);
             }
             a[..3].copy_from_slice(&b[..3]);
             a[4] = b[4];
@@ -705,9 +706,9 @@ pub fn g_look(c: &mut Ctx, s: &HsLook, kn: &Knobs, pos: [f32; 3], kv: &[f32], co
                 let up = [0.1, -0.08, 0.22][k];
                 let len = 1.9 - 0.45 * k as f32;
                 let back = 0.5 + 0.5 * len + 0.25 * k as f32;
-                kite(c, ink, a[0] + -back * fx + off * rx, a[1] + up, a[2] + -back * fz + off * rz, fx, 0.0, fz, len, 0.016 * (1.0 - 0.8 * u), 0.1);
+                stroke(c, a[0] + -back * fx + off * rx, a[1] + up, a[2] + -back * fz + off * rz, fx, 0.0, fz, len, 0.016 * (1.0 - 0.8 * u), 0.1, 1.0 - u, k as f32);
             }
-            kite(c, ink, a[0], a[1], a[2], fx, 0.0, fz, 0.34, 0.075 * (1.0 - 0.5 * u), 0.1);
+            stroke(c, a[0], a[1], a[2], fx, 0.0, fz, 0.34, 0.075 * (1.0 - 0.5 * u), 0.1, 1.0, 5.0);
         }
         2 => {
             if (4.0..17.0).contains(&f) {
@@ -750,11 +751,11 @@ pub fn g_look(c: &mut Ctx, s: &HsLook, kn: &Knobs, pos: [f32; 3], kv: &[f32], co
                     let l = f_max(1e-3, f_hypot3(dx, dy, dz));
                     let ph = 37.699112 * (0.5 * (d0 + d1));
                     let (mx, my, mz) = (0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.5 * (z0 + z1));
-                    kite(c, ink, mx, my, mz, dx / l, dy / l, dz / l, 1.25 * l, 0.06, 0.12);
+                    stroke(c, mx, my, mz, dx / l, dy / l, dz / l, 1.25 * l, 0.06, 0.12, 0.9, i as f32);
                     for k in 0..2 {
                         let q = ph + 3.1415927 * k as f32;
                         let (ro, yo) = (0.045 * f_cos(q), 0.045 * f_sin(q));
-                        kite(c, ink, mx - ro * s0, my + yo, mz - ro * c0, dx / l, dy / l, dz / l, 1.25 * l, 0.03, 0.12);
+                        stroke(c, mx - ro * s0, my + yo, mz - ro * c0, dx / l, dy / l, dz / l, 1.25 * l, 0.03, 0.12, 0.7, i as f32 + 50.0 * (k + 1) as f32);
                     }
                 }
             }

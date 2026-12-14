@@ -4,7 +4,7 @@
 //! FACE-BEAT: draw/fighter.rs). The big words (ANNOUNCE) are the canvas' (`canvas.rs` draws them); the HUD's cues are M3b's.
 use super::crack::{stage_debris, stage_mark};
 use super::screen::{focus_lines, hit_kick, impact_frame, shake};
-use super::shapes::{PAL_BLOOD, PAL_DUST, PAL_HIT};
+use super::shapes::{INK_BLOOD, INK_CORE, PAL_BLOOD, PAL_DUST, PAL_HIT};
 use super::stamps::*;
 use super::{Em, P_T_SHARD};
 use crate::draw::fighter::{face_beat, hit_flash, hold_pose, smear, start_ghost, vibrate};
@@ -91,6 +91,31 @@ impl<'d> Scene<'d> {
         }
     }
 
+    /// DUEL_HITFEEL §7 (B): start DEF's damage pose. The attacker's striker at the hit (his clip at the hit, at the sim's place: the
+    /// step already advanced it) against DEF's last drawing; its motion since ATT's last drawing gives the side. Mid
+    /// for a hazard's hit (the striker far off) or an airborne DEF. Held through the hitstop that runs (as HF1).
+    #[allow(clippy::too_many_arguments)]
+    fn dmg_hit(&mut self, m: &Match, att: Entity, def: Entity, hs: i64, counter: bool, dmg: i64, kind: &str) {
+        use crate::draw::hurt;
+        let (kn, data) = (&self.fl.kn, self.data);
+        let (Some(a), Some(v)) = (self.models.iter().find(|md| md.e == att), self.models.iter().find(|md| md.e == def)) else { return };
+        let Some(pr) = self.fl.props.iter().find(|q| q.0 == a.body).map(|q| &q.1) else { return };
+        let b = &data.bodies[a.body];
+        let pose = *a.anim.clone().eval(kn.key_ease); // (the clip at the hit, even when HOLD-POSE (just set) shows the drawing before)
+        let (p, yaw) = (pos_of(m, att), yaw_of(m, att));
+        let mut jm = [[0.0; 16]; crate::rig::NJ];
+        crate::rig::pose_fk(&pose, pr, p[0], p[1], p[2], yaw, b.scale, b.hunch, &mut jm);
+        let wlen = (!a.weapon.is_empty()).then(|| data.weapons[a.weapon].len);
+        let (i, now, dist) = hurt::striker(&jm, wlen, [v.joints[0][12], v.joints[0][14]]);
+        let prev = hurt::strikers(&a.joints, wlen)[i].unwrap_or(now);
+        let mid = hurt::hazard_p(dist) || m.motion.get(def).is_some_and(|mo| !mo.grounded);
+        let (height, side) = hurt::classify(now, prev, &v.joints, pos_of(m, def)[1], mid, &kn.dmg);
+        let (k, hold) = (kn.dmg, hs.max(m.time.hitstop) as f32 / 60.0);
+        if let Some(md) = self.md(def) {
+            hurt::dmg_start(&mut md.dmg, height, side, hurt::tier(kind, counter, dmg), hold, &k);
+        }
+    }
+
     /// port: feedback.lisp SHOW-HIT.
     #[allow(clippy::too_many_arguments)]
     fn show_hit(&mut self, m: &Match, att: Entity, def: Entity, x: f32, y: f32, z: f32, hs: i64, counter: bool, dmg: i64, kind: &str) {
@@ -132,6 +157,7 @@ impl<'d> Scene<'d> {
         }
         if !staged {
             super::splat::on_hit(&mut self.em(), x, y, z, dx, dz, look, dmg);
+            self.dmg_hit(m, att, def, hs, counter, dmg, kind);
         }
         if counter {
             impact_frame(&mut self.draw, "manga", 2.0);
@@ -476,7 +502,7 @@ pub fn vfx_ken_bk_burst(c: &mut Em, x: f32, z: f32, chigiri: bool) {
         let vy = c.rr(0.5, 4.0);
         let l = c.rr(0.5, 0.9);
         let s = c.rr(0.12, 0.26);
-        let pal = if i % 3 == 0 { PAL_BLOOD } else { PAL_HIT };
+        let pal = if i % 3 == 0 { INK_BLOOD } else { INK_CORE }; // (STYLE_INKWASH: blood red and ink, each with its rim)
         c.fx.emit_a(P_T_SHARD, x + r * ca, y, z + r * sa, sp * ca, vy, sp * sa, l, s, 7.0, 0.05, 0.0, 0.0, pal);
     }
     vfx_shockwave(c, x, z, if chigiri { 4.5 } else { 3.0 }, if chigiri { PAL_HIT } else { PAL_DUST });
@@ -495,7 +521,7 @@ pub fn vfx_ken_tategoto_cut(c: &mut Em, x: f32, z: f32) {
         let vy = c.rr(0.5, 3.5);
         let l = c.rr(0.5, 0.9);
         let s = c.rr(0.12, 0.24);
-        let pal = if i % 3 == 0 { PAL_BLOOD } else { PAL_HIT };
+        let pal = if i % 3 == 0 { INK_BLOOD } else { INK_CORE }; // (STYLE_INKWASH: blood red and ink, each with its rim)
         c.fx.emit_a(P_T_SHARD, x, y, z, sp * f_cos(a), vy, sp * f_sin(a), l, s, 7.0, 0.05, 0.0, 0.0, pal);
     }
     super::vfx::flash_light(c, x, 1.4, z, 1.0, 0.95, 0.9);

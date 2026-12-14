@@ -2,7 +2,11 @@
 //! %HS-KIN, %HS-TSUMUJI-CUTS (the Bankai's forms draw the sickles and the bolt through %HS-DRAW too).
 use super::chain::{chain2, coil, sparks, vfx_hs_chain, wound, Pen};
 use super::{jp, HsLook, Knobs, Wpn};
-use crate::fx::shapes::{drawing_no, f_clamp, fx_crescent, fx_disc, fx_shard, fx_star, hash01, tring, PAL_GOLD, PAL_HIT, PAL_INK, PAL_JADE};
+use crate::fx::shapes::{drawing_no, f_clamp, fx_crescent, fx_disc, fx_shard, fx_star, hash01, tring, INK, INK_CORE, INK_WASH, PAL_GOLD, PAL_HIT, PAL_JADE};
+
+/// STYLE_INKWASH: Hisagi's spots inside ink (fx-toon-pal.wgsl IPAL 13 / 14): jade or gold with an ink rim and a paper core.
+pub(crate) const INK_JADE: f32 = INK + PAL_JADE;
+const INK_GOLD: f32 = INK + PAL_GOLD;
 use crate::fx::stamps::envelope;
 use crate::fx::{f_hypot3, Ctx};
 use crate::rig::{Mat4, NJ};
@@ -235,7 +239,7 @@ pub fn hs_draw(c: &mut Ctx, s: &mut HsLook, kn: &Knobs, wp: &Wpn, jm: &[Mat4; NJ
                 let (ch, sh, ct, st) = (0.55 * f_cos(h), 0.55 * f_sin(h), 0.55 * f_cos(tq), 0.55 * f_sin(tq));
                 let (cm, sm) = (0.7778 * f_cos(mq), 0.7778 * f_sin(mq));
                 let at = |p: f32, q: f32| [v[0] + p * m[4] + q * m[8], v[1] + p * m[5] + q * m[9], v[2] + p * m[6] + q * m[10]];
-                fx_crescent(c, at(ct, st), at(ch, sh), at(cm, sm), 0.06, true, 0.03, 900.0 + dr + j as f32, PAL_INK, 0.85, 0.2);
+                fx_crescent(c, at(ct, st), at(ch, sh), at(cm, sm), 0.06, true, 0.03, 900.0 + dr + j as f32, INK_CORE, 0.85, 0.2);
             }
         }
         if spin >= 2 {
@@ -290,14 +294,15 @@ pub fn hs_draw(c: &mut Ctx, s: &mut HsLook, kn: &Knobs, wp: &Wpn, jm: &[Mat4; NJ
             let s = 0.5 + 0.5 * fi;
             let jig = 0.12 * f_sin(dr + 2.3 * fi);
             let (px, pz) = (pos[0] + s * fx + jig * fz, (pos[2] + s * fz) - jig * fx);
-            fx_shard(c, px, 1.1, pz, fx, 0.0, fz, 0.55, 0.05, 0.12, fi + 800.0 + dr, PAL_JADE, 0.95, 0.12);
+            fx_shard(c, px, 1.1, pz, fx, 0.0, fz, 0.55, 0.05, 0.12, fi + 800.0 + dr, INK_JADE, 0.95, 0.12);
             fx_shard(c, px, 1.1, pz, fx, 0.0, fz, 0.5, 0.016, 0.08, fi + 840.0 + dr, PAL_HIT, 0.95, 0.16);
         }
     }
 }
 
 /// port: %HS-HODEN-BURST — 放電's burst on the victim AGE frames after its hit, at his chest (VJM his joints): a jade star, eight jagged
-/// bolts with white cores, ink flecks, a jade ring and light; sized by the distance factor (`*hs-g*` [0]).
+/// bolts with white cores, ink flecks, a jade ring and light; sized by the distance factor (`*hs-g*` [0]). STYLE_INKWASH: the flash an
+/// ink blot with a paper core, the star, bolts and ring jade inside ink, the flecks an ink wash.
 pub fn hoden_burst(c: &mut Ctx, s: &HsLook, kn: &Knobs, vjm: &[Mat4; NJ], age: i64) {
     let p = jp(vjm, kn.ji.chest, 0.0, 0.0, 0.0);
     let d = s.g[0];
@@ -312,9 +317,9 @@ pub fn hoden_burst(c: &mut Ctx, s: &HsLook, kn: &Knobs, vjm: &[Mat4; NJ], age: i
     let [x0, y0, z0] = p;
     let r = sz * sc;
     if fl > 0.5 {
-        fx_disc(c, x0, y0, z0, 0.5 * r, 0.1, 990.0 + dr, PAL_HIT, 0.98, -1.0);
+        fx_disc(c, x0, y0, z0, 0.5 * r, 0.1, 990.0 + dr, INK_CORE, 0.98, -1.0);
     }
-    fx_star(c, x0, y0, z0, 0.2 * r, 0.8 * r, 9, dr, 0.0, 0.0, 0.2, 950.0 + dr, PAL_JADE, k, 0.3);
+    fx_star(c, x0, y0, z0, 0.2 * r, 0.8 * r, 9, dr, 0.0, 0.0, 0.2, 950.0 + dr, INK_JADE, k, 0.3);
     for i in 0..8 {
         let fi = i as f32;
         let a = 6.2831855 * (0.125 * fi + 0.08 * hash01(fi, dr));
@@ -331,14 +336,14 @@ pub fn hoden_burst(c: &mut Ctx, s: &HsLook, kn: &Knobs, vjm: &[Mat4; NJ], age: i
             let el = f_max(0.01, f_hypot3(ex, ey, ez));
             let (mx, my, mz) = (0.5 * (px + qx), 0.5 * (py + qy), 0.5 * (pz + qz));
             let sd = 960.0 + 3.0 * fi + j as f32 + dr;
-            fx_shard(c, mx, my, mz, ex / el, ey / el, ez / el, 1.15 * el, 0.045, 0.1, sd, PAL_JADE, k, 0.14);
+            fx_shard(c, mx, my, mz, ex / el, ey / el, ez / el, 1.15 * el, 0.045, 0.1, sd, INK_JADE, k, 0.14);
             fx_shard(c, mx, my, mz, ex / el, ey / el, ez / el, el, 0.014, 0.06, sd + 40.0, PAL_HIT, k, 0.18);
             (px, py, pz) = (qx, qy, qz);
         }
-        fx_shard(c, px, py, pz, ux, uy, uz, 0.18 * r, 0.03, 0.2, 1000.0 + fi + dr, PAL_INK, k, 0.12);
+        fx_shard(c, px, py, pz, ux, uy, uz, 0.18 * r, 0.03, 0.2, 1000.0 + fi + dr, INK_WASH, k, 0.12);
     }
     let pp = jp(vjm, kn.ji.pelvis, 0.0, 0.0, 0.0);
-    tring(c, pp[0], 0.0, pp[2], 1.3 * r, 0.05 * sc, PAL_JADE, k, 970.0 + dr, 32);
+    tring(c, pp[0], 0.0, pp[2], 1.3 * r, 0.05 * sc, INK_JADE, k, 970.0 + dr, 32);
     c.light(x0, y0, z0, 0.62, 1.0, 0.86, 4.0 * sc, 3.0 * k, 8);
 }
 
@@ -367,8 +372,8 @@ pub fn zan(c: &mut Ctx, kn: &Knobs, vjm: &[Mat4; NJ], zan: i64) {
             let (vx, vy, vz) = (0.8 * f_cos(a), 0.6 * (2.0 * h2 - 1.0), 0.8 * f_sin(a));
             let ul = f_max(0.01, f_hypot3(vx, vy, vz));
             let (ux, uy, uz) = (vx / ul, vy / ul, vz / ul);
-            fx_shard(c, p[0], p[1], p[2], ux, uy, uz, 0.27, 0.045, 0.12, 1100.0 + fi + dr, PAL_JADE, k, 0.22);
-            fx_shard(c, p[0] + 0.11 * uz, p[1] + 0.07, p[2] - 0.11 * ux, -uz, 0.3, ux, 0.2, 0.035, 0.12, 1110.0 + fi + dr, PAL_JADE, k, 0.22);
+            fx_shard(c, p[0], p[1], p[2], ux, uy, uz, 0.27, 0.045, 0.12, 1100.0 + fi + dr, INK_JADE, k, 0.22);
+            fx_shard(c, p[0] + 0.11 * uz, p[1] + 0.07, p[2] - 0.11 * ux, -uz, 0.3, ux, 0.2, 0.035, 0.12, 1110.0 + fi + dr, INK_JADE, k, 0.22);
             fx_shard(c, p[0], p[1], p[2], ux, uy, uz, 0.22, 0.014, 0.06, 1120.0 + fi + dr, PAL_HIT, k, 0.26);
         }
     }
@@ -394,7 +399,7 @@ pub fn kin(c: &mut Ctx, kn: &Knobs, jm: &[Mat4; NJ], age: i64) {
             let off = if burst { 0.08 + 0.45 * u } else { 0.1 };
             if burst || hash01(fi + 7.0, dr) > 0.35 {
                 fx_shard(c, p[0] + off * ux, p[1] + off * uy, p[2] + off * uz, ux, uy, uz, if burst { 0.18 + 0.3 * (1.0 - u) } else { 0.16 },
-                         if burst { 0.05 } else { 0.03 }, 0.1, 1200.0 + fi + dr, PAL_GOLD, if burst { 0.95 * (1.0 - u * u) } else { 0.75 }, 0.24);
+                         if burst { 0.05 } else { 0.03 }, 0.1, 1200.0 + fi + dr, INK_GOLD, if burst { 0.95 * (1.0 - u * u) } else { 0.75 }, 0.24);
             }
         }
     }
@@ -431,7 +436,7 @@ pub fn tsumuji_cuts(c: &mut Ctx, s: &HsLook, kn: &Knobs, jm: &[Mat4; NJ], pos: [
         let (x1, z1) = (cp[0] - r * f_sin(a1), cp[2] - r * f_cos(a1));
         let (xm, zm) = (cp[0] - rc * f_sin(am), cp[2] - rc * f_cos(am));
         let sd = 1300.0 + 7.0 * i as f32 + dr;
-        fx_crescent(c, [x0, y0, z0], [x1, y1, z1], [xm, ym, zm], 0.11 * es, true, 0.03, sd, PAL_INK, k, 0.25);
+        fx_crescent(c, [x0, y0, z0], [x1, y1, z1], [xm, ym, zm], 0.11 * es, true, 0.03, sd, INK_CORE, k, 0.25);
         fx_crescent(c, [x0, y0, z0], [x1, y1, z1], [xm, ym, zm], 0.04 * es, true, 0.02, sd + 3.0, PAL_HIT, k, 0.3);
         if fl > 0.5 {
             fx_star(c, x1, y1, z1, 0.06, 0.3, 7, dr, 0.0, 0.0, 0.25, sd + 5.0, PAL_HIT, 0.95, 0.3);
