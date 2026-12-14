@@ -1,11 +1,11 @@
 //! port: duel/lisp/stage.lisp 218-356 — the Bankai's cracks (STAGE-CRACK-ADD, ST-DRAW-CRACKS), the round's marks (STAGE-MARK,
 //! ST-DRAW-MARKS), the rubble chips (STAGE-DEBRIS, ST-CHIPS). Marks and cracks draw into the toon batch; a chip is two dq records
 //! (its rubble mesh and its ink hull).
-use super::shapes::{ground_seg, hash01, toon_a, PAL_BLACK_SMOKE, PAL_EMBER};
+use super::shapes::{f_clamp, ground_seg, hash01, toon_a, INK_WASH, PAL_EMBER};
 use super::{Ctx, Em};
 use crate::draw::queue::{draw_mesh, DrawOpts};
 use crate::draw::stage::TOON_GROUND;
-use duel_sim::math::{f_abs, f_cos, f_sin};
+use duel_sim::math::{f_abs, f_cos, f_max, f_sin, f_sqrt};
 
 /// +CRACK-MAX+, +CRACK-SEGS+, +CRACK-STRIDE+, +MARK-N+, +MARK-STRIDE+, +CHIP-N+, +CHIP-STRIDE+.
 const CRACK_MAX: usize = 8;
@@ -89,7 +89,8 @@ pub fn draw_cracks(c: &mut Ctx) {
             let (h0, w, sd) = (1.0 - 0.2 * j, 0.09 * (1.0 - 0.18 * j), 5.0 * fi + k as f32);
             let h1 = h0 - 0.2;
             let q: [f32; 4] = c.fx.stage.cracks[s..s + 4].try_into().unwrap();
-            ground_seg(c, q[0], q[1], q[2], q[3], 0.035, w, h0, h1, sd, 0.25, toon_a(PAL_BLACK_SMOKE, 0.98));
+            // (an ink crack: a dry-brush stroke drying toward each ray's tip; the ember line inside stays fire)
+            ground_seg(c, q[0], q[1], q[2], q[3], 0.035, w, h0, h1, sd, 0.25, toon_a(INK_WASH, 0.98));
             ground_seg(c, q[0], q[1], q[2], q[3], 0.042, 0.3 * w, h0, h1, sd + 50.0, 0.1, toon_a(PAL_EMBER, pk));
         }
     }
@@ -128,7 +129,12 @@ pub fn draw_marks(c: &mut Ctx) {
         let v: [f32; 5] = c.fx.stage.marks[o..o + 5].try_into().unwrap();
         let (x, z, r) = (v[0], v[1], v[2]);
         let (sd, y) = (3.7 * x + 1.3 * z, 0.018 + 0.0015 * (i % 6) as f32);
-        let pk = toon_a(PAL_BLACK_SMOKE, super::shapes::f_clamp((tm - v[4]) / 0.12, 0.35, 0.98));
+        // (STYLE_INKWASH: ink that soaks in, T3: the presence spreads over sqrt(t) from K0 and the load (the heat lane x DRY) falls to
+        // FLOOR as it dries, opening the T5 bristles toward each ray's tip)
+        let [k0, bleed, dry_s, floor] = c.fx.knobs.ink_mark;
+        let age = f_max(0.0, tm - v[4]);
+        let pk = toon_a(INK_WASH, k0 + (0.98 - k0) * f_sqrt(f_clamp(age / bleed, 0.0, 1.0)));
+        let dry = 1.0 - (1.0 - floor) * f_clamp(age / dry_s, 0.0, 1.0);
         if v[3] < 0.5 {
             for j in 0..9 {
                 let fj = j as f32;
@@ -137,8 +143,8 @@ pub fn draw_marks(c: &mut Ctx) {
                 let w = r * (0.16 + 0.1 * hash01(fj + 3.0, sd));
                 let (cx, sx) = (f_cos(a), f_sin(a));
                 let (mx, mz) = (x + 0.5 * l * cx, z + 0.5 * l * sx);
-                ground_seg(c, x, z, mx, mz, y, w, 1.0, 0.7, sd + fj, 0.12, pk);
-                ground_seg(c, mx, mz, x + l * cx, z + l * sx, y, 0.4 * w, 0.7, 0.2, sd + fj + 20.0, 0.12, pk);
+                ground_seg(c, x, z, mx, mz, y, w, dry, 0.7 * dry, sd + fj, 0.12, pk);
+                ground_seg(c, mx, mz, x + l * cx, z + l * sx, y, 0.4 * w, 0.7 * dry, 0.2 * dry, sd + fj + 20.0, 0.12, pk);
             }
         } else {
             for j in 0..5 {
@@ -150,7 +156,7 @@ pub fn draw_marks(c: &mut Ctx) {
                     let fk = k as f32;
                     let a2 = a + 0.9 * (hash01(fj + 5.0 * fk, sd + 1.0) - 0.5);
                     let (nx, nz, h0) = (px + st * f_cos(a2), pz + st * f_sin(a2), 1.0 - 0.3 * fk);
-                    ground_seg(c, px, pz, nx, nz, y, r * 0.05 * (1.0 - 0.3 * fk), h0, h0 - 0.3, sd + fj + 7.0 * fk, 0.12, pk);
+                    ground_seg(c, px, pz, nx, nz, y, r * 0.05 * (1.0 - 0.3 * fk), h0 * dry, (h0 - 0.3) * dry, sd + fj + 7.0 * fk, 0.12, pk);
                     (px, pz) = (nx, nz);
                 }
             }
