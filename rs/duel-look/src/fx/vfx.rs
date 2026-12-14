@@ -45,11 +45,23 @@ fn brush_aura(c: &mut Ctx, x: f32, y: f32, z: f32, h: f32, k: f32, pal: f32, n: 
     brush_aura_x(c, x, y, z, h, k, pal, n, rad, w, white, false, None);
 }
 
+/// STYLE_INKWASH (notes §6 "Auras"): the ink-wash palette of an aura's PAL (its glass level and flame flag stripped: an ink
+/// shape is never either), or None for fire (FIRE, EMBER, FLAME stay fire: STYLE_STORM §15). White energy (HIT: the WHITE burst,
+/// the Nozarashi's inner tongues, the flecks) becomes paper inside an ink rim (the ASH wash), so a WHITE burst still reads white.
+pub fn ink_of(pal: f32) -> Option<f32> {
+    let p = f_mod(if pal >= TOON_FLAME { pal - TOON_FLAME } else { pal }, 32.0);
+    let p = if p == PAL_HIT { PAL_ASH } else { p };
+    (p != PAL_FIRE && p != PAL_EMBER && p != PAL_FLAME).then_some(INK + p)
+}
+
 /// port: vfx.lisp %BRUSH-AURA — ALL draws the camera-side tongues too (殘日獄衣); SHEAR (sx sz) bends each tongue back by them x its
 /// height at the tip, x u^2 along it (FX-RIBBON :BEND).
 #[allow(clippy::too_many_arguments)]
 fn brush_aura_x(c: &mut Ctx, x: f32, y: f32, z: f32, h: f32, k: f32, pal: f32, n: usize, rad: f32, w: f32, white: bool, all: bool, shear: Option<[f32; 2]>) {
-    let (fp, pk, step) = (flow_ph(c.clock), toon_a(pal, 0.95 * k), 6.2831855 / n as f32);
+    // (ink: every tongue is a wet stroke drying toward its tip (the heat lane: T5 opens its bristles, the T1 rim widens), the
+    // owner's colour inside an ink rim; the shader's paper core takes the white core lines' place)
+    let ink = ink_of(pal);
+    let (fp, pk, step) = (flow_ph(c.clock), toon_a(ink.unwrap_or(pal), 0.95 * k), 6.2831855 / n as f32);
     let e = c.cam.eye;
     let (ex, ez) = (e[0] - x, e[2] - z);
     let el = f_max(0.01, f_hypot(ex, ez));
@@ -65,7 +77,7 @@ fn brush_aura_x(c: &mut Ctx, x: f32, y: f32, z: f32, h: f32, k: f32, pal: f32, n
             let (bx, bz, sd) = (x + rad * cs, z + rad * sn, -1.0 - f);
             let bend = shear.map_or([0.0; 3], |[sx, sz]| [sx * hh, 0.0, sz * hh]);
             toon_ribbon(c, [bx, y, bz], [lean * cs, hh, lean * sn], w, 0.0, &Toon { ph: f + fp, sway: 0.12, bend, ..Toon::new(sd, pk) });
-            if white && front < -0.4 {
+            if white && ink.is_none() && front < -0.4 {
                 let wk = toon_a(wpal, 0.95 * k);
                 toon_ribbon(c, [bx, y + 0.1, bz], [0.7 * lean * cs, 0.6 * hh, 0.7 * lean * sn], 0.035, 0.0, &Toon { wob: 0.1, segs: 3, ..Toon::new(sd, wk) });
             }
@@ -157,6 +169,7 @@ pub fn garb_aura(c: &mut Ctx, x: f32, y: f32, z: f32, h: f32, k: f32, dt: f32, s
 /// White flecks rising (the reiatsu / burst / evolution / Kikon kinds' N-OF loops): `n` blobs of RAD spread, rising VY0..VY1.
 #[allow(clippy::too_many_arguments)]
 fn flecks(c: &mut Em, n: usize, x: f32, y: f32, z: f32, h: f32, rad: f32, hy: [f32; 2], vy: [f32; 2], life: [f32; 2], size: [f32; 2], wob: f32, pal: f32) {
+    let pal = ink_of(pal).unwrap_or(pal); // (ink drops, drying as they rise; fire flecks stay fire)
     for _ in 0..n {
         let px = x + c.rr(-rad, rad);
         let py = y + h * c.rr(hy[0], hy[1]);
@@ -185,7 +198,7 @@ pub fn vfx_aura(c: &mut Ctx, x: f32, y: f32, z: f32, height: f32, kind: &str, dt
             };
             brush_aura(c, x, y, z, 0.95 * h, kc, pal + TOON_FLAME, 8, 0.46, 0.15, true);
             let r = 0.7 + 0.05 * flow01(c.clock, 0.0, 4.1);
-            tring(c, x, y, z, r, 0.05, pal + TOON_FLAME, 0.9 * kc, 0.0, 32);
+            tring(c, x, y, z, r, 0.05, ink_of(pal).unwrap_or(pal + TOON_FLAME), 0.9 * kc, 0.0, 32);
             let n = n_of(&mut c.em(), 8.0, dt);
             flecks(&mut c.em(), n, x, y, z, h, 0.4, [0.1, 0.8], [1.2, 2.2], [0.3, 0.5], [0.02, 0.035], 0.1, pal);
         }
@@ -236,7 +249,7 @@ pub fn vfx_aura(c: &mut Ctx, x: f32, y: f32, z: f32, height: f32, kind: &str, dt
             let (h2, k2) = (0.95 * h, f_clamp(k, 0.3, 1.0));
             brush_aura(c, x, y, z, h2, k2, PAL_BLOOD + TOON_FLAME, 7, 0.5, 0.2, true);
             let r = 0.72 + 0.06 * flow01(c.clock, 0.0, 8.3);
-            tring(c, x, y, z, r, 0.07, PAL_BLOOD + TOON_FLAME, 0.95 * k2, 0.0, 32);
+            tring(c, x, y, z, r, 0.07, INK_BLOOD, 0.95 * k2, 0.0, 32);
             let n = n_of(&mut c.em(), 10.0, dt);
             flecks(&mut c.em(), n, x, y, z, h, 0.4, [0.2, 0.9], [1.0, 2.0], [0.4, 0.7], [0.025, 0.045], 0.2, PAL_BLOOD);
             c.light(x, y + 1.0, z, 1.0, 0.15, 0.2, 4.5, 1.0, 6);
@@ -302,7 +315,7 @@ fn reiatsu_aura(c: &mut Ctx, x: f32, y: f32, z: f32, h: f32, k: f32, awake: bool
         brush_aura(c, x, y, z, 1.05 * h, k, PAL_REIATSU + g, 9, 0.5, 0.19, true);
         brush_aura(c, x, y, z, 0.7 * h, k, PAL_HIT + g, 3, 0.3, 0.06, false);
         let r = 0.8 + 0.06 * flow01(c.clock, 0.0, 8.3);
-        tring(c, x, y, z, r, 0.06, PAL_REIATSU + g, 0.95 * k, 0.0, 32);
+        tring(c, x, y, z, r, 0.06, INK_REIATSU, 0.95 * k, 0.0, 32);
         c.light(x, y + 1.2, z, 1.0, 0.8, 0.25, 5.0, 0.7, 8);
     } else {
         brush_aura(c, x, y, z, 0.8 * h, k, PAL_REIATSU + g, 7, 0.45, 0.16, true);
@@ -314,8 +327,8 @@ pub fn vfx_breaker_ring(c: &mut Ctx, x: f32, z: f32, age: f32) {
     let sa = sage(c.clock, age, 2.0);
     let f = f_mod(sa, 0.4) / 0.4;
     let dr = drawing_no(c.clock, 12.0);
-    tring(c, x, 0.0, z, 0.8, 0.08, PAL_BLOOD, 0.95, ((duel_sim::cl::floor_f32(dr) as i32) % 5) as f32, 24);
-    tring(c, x, 0.0, z, 0.95 + 1.4 * f, 0.05, PAL_INK, 0.95 * (1.0 - f), 3.0, 24);
+    tring(c, x, 0.0, z, 0.8, 0.08, INK_BLOOD, 0.95, ((duel_sim::cl::floor_f32(dr) as i32) % 5) as f32, 24);
+    tring(c, x, 0.0, z, 0.95 + 1.4 * f, 0.05, INK_WASH, 0.95 * (1.0 - f), 3.0, 24);
 }
 
 /// port: hud-screens.lisp AURA-CAP-UPDATE — `*aura-cap*` for the next frame: 0.5 within 2.5 m, 1 from 3.5 m (P / Q the drawn places
@@ -605,5 +618,23 @@ mod brush_tests {
         let (t, k) = brush_step(0.12, 0.12, false, 0.06);
         assert!((t - 0.06).abs() < 1e-6 && (k - 0.49).abs() < 1e-5);
         assert_eq!(brush_step(0.01, 0.12, false, 0.05), (0.0, 0.0));
+    }
+}
+
+#[cfg(test)]
+mod ink_aura_tests {
+    use super::*;
+
+    /// Fire stays fire whatever its flags; every other aura palette turns into its ink version with the glass and flame flags gone.
+    #[test]
+    fn ink_of_keeps_fire_and_strips_flags() {
+        for p in [PAL_FIRE, PAL_EMBER, PAL_FLAME] {
+            assert_eq!(ink_of(p), None);
+            assert_eq!(ink_of(p + TOON_FLAME + 64.0), None);
+        }
+        assert_eq!(ink_of(PAL_REIATSU + 96.0 + TOON_FLAME), Some(INK_REIATSU));
+        assert_eq!(ink_of(PAL_INK + 64.0 + TOON_FLAME), Some(INK_WASH));
+        assert_eq!(ink_of(PAL_BLOOD), Some(INK_BLOOD));
+        assert_eq!(ink_of(PAL_HIT + TOON_FLAME), Some(INK + PAL_ASH));
     }
 }

@@ -111,6 +111,9 @@ pub struct Knobs {
     /// `*INK-TRAIL-SMEAR*` (the swing trails, STYLE_INKWASH §5 ink-trail): the presence a run-out ink smear loses a drawing as it dries,
     /// then its wash band: width x the stroke's, alpha, set in toward the swing's inside x the stroke's width, push toward the eye.
     pub ink_trail: [f32; 5],
+    /// `*INK-AURA-MARK*`: the stage's scorch and crack marks bleed and dry (crack.rs draw_marks): the presence they land at, the
+    /// seconds of their sqrt(t) spread to full size, the seconds they take to dry, and the load they dry to (the T5 bristles open).
+    pub ink_mark: [f32; 4],
 }
 
 impl Knobs {
@@ -135,6 +138,7 @@ impl Knobs {
             ink_stain: arr::<6>(d, "*INK-STAIN-SHAPE*"),
             ink_stroke: arr::<5>(d, "*INK-STROKE*"),
             ink_trail: arr::<5>(d, "*INK-TRAIL-SMEAR*"),
+            ink_mark: arr::<4>(d, "*INK-AURA-MARK*"),
         }
     }
 }
@@ -379,8 +383,13 @@ pub fn draw_particles(c: &mut Ctx) {
         let (ty, u, s, x, y, z) = (pp[13], life / pp[7], pp[8], pp[0], pp[1], pp[2]);
         let (r, g, b, ka) = (pp[10], pp[11], pp[12], pp[14]);
         if ty >= P_T_BLOB {
-            let pal = ka;
-            let rate = if matter_pal_p(pal) { 3.0 } else { 2.0 };
+            // STYLE_INKWASH (notes §6 "Puffs and dust"): a matter puff, dust, ash or smoke (palettes 6 7 8 11) draws as an ink-wash
+            // disc (IPAL: T4 density, T1 rim, T2 fibrous edge, T6 granulation), whatever palette its emitter chose; fire and the
+            // energy palettes stay as their caller drew them. The base palette (the ink flag stripped) picks the drawing rate.
+            let base = if ka >= shapes::INK { ka - shapes::INK } else { ka };
+            let matter = matter_pal_p(base);
+            let pal = if matter { shapes::INK + base } else { ka };
+            let rate = if matter { 3.0 } else { 2.0 };
             let age = pp[7] - life;
             let since = f_mod(c.clock, rate / 24.0);
             let lag = f_min(age, since);
@@ -393,13 +402,15 @@ pub fn draw_particles(c: &mut Ctx) {
                 continue;
             }
             if ty == P_T_BLOB {
-                let sz = s * if matter_pal_p(pal) { 1.0 + 0.8 * (1.0 - u) } else { 0.4 + 0.6 * u };
+                let sz = s * if matter { 1.0 + 0.8 * (1.0 - u) } else { 0.4 + 0.6 * u };
                 let (x, y, z, sc) = shapes::toward_eye(c.cam, x, y, z, 0.8 * sz);
                 let sz = sz * sc;
                 let (sx, sy, sz2, vx, vy, vz) = (sz * rx, sz * ry, sz * rz, sz * ux, sz * uy, sz * uz);
                 let a = shapes::toon_a(pal, k);
+                // (an ink blob's heat lane is its load: wet when it is emitted, drying and paling over its life)
+                let heat = if pal >= shapes::INK { u } else { 1.0 };
                 if let Some(v) = c.verts(Mode::Toon, 6) {
-                    bb_verts(v, x, y, z, sx, sy, sz2, vx, vy, vz, 1.0, seed, wob, a);
+                    bb_verts(v, x, y, z, sx, sy, sz2, vx, vy, vz, heat, seed, wob, a);
                 }
             } else {
                 let l = f_hypot3(vx, vy, vz);
