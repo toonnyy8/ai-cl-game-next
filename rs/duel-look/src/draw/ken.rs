@@ -1,12 +1,12 @@
 //! port: duel/lisp/ken-look.lisp KEN-DRAW (Kenpachi's :draw hook, the Shikai and the Bankai; docs/bevy/M3A_NOTES.md §7): the sword
 //! wind on each hit window of the move he is in by the level it shows (streaks, crescents, a dust line, the floor's crack), and the
 //! special ASs' looks (DAISHARIN's tornado, INSEKI-GIRI's meteor tail and impact). The tip tracking is Ichigo's (`ichigo.rs`).
-//! STYLE_INKWASH (2026-12-14): every battle effect here is drawn in ink wash; the cinematics' callers (`tornado`) keep the manga look.
+//! STYLE_INKWASH (2026-12-14): every battle effect here is drawn in ink wash, and the cinematics' callers (`tornado`) take the same ink (the user: 「也改成水墨」).
 use super::fighter::Sides;
 use super::ichigo::{held_tip, ic_far, ic_frame, track};
 use crate::fx::crack::{crack_add, stage_debris, stage_mark};
 use crate::fx::hazard::ink_cut;
-use crate::fx::shapes::{drawing_no, f_clamp, fx_crescent, fx_disc, INK, INK_CORE, INK_REIATSU, PAL_BLOOD, PAL_DUST, PAL_HIT, PAL_INK, PAL_REIATSU};
+use crate::fx::shapes::{drawing_no, f_clamp, fx_crescent, fx_disc, INK, INK_CORE, INK_REIATSU, PAL_BLOOD, PAL_DUST, PAL_INK, PAL_REIATSU};
 use crate::fx::stamps::vfx_shockwave;
 use crate::fx::{f_hypot3, Ctx};
 use crate::scene::Model;
@@ -134,17 +134,12 @@ fn wind(c: &mut Ctx, shake: &mut Shake, kn: &Knobs, st: &[f32], d: usize, v: &[f
 }
 
 /// port: ken-look.lisp %KE-TORNADO — the wind funnel round (PX PZ) at TM frames into it, presence K: four rings of three arcs widening
-/// upward, each turning faster than the one below; a dust ring on the floor. The cinematics' call: their manga look; DAISHARIN in
-/// battle draws `swirl`'s ink.
-pub(crate) fn tornado(c: &mut Ctx, px: f32, pz: f32, tm: f32, k: f32, seed: f32) {
-    swirl(c, px, pz, tm, k, seed, false);
-}
-
-/// %KE-TORNADO, INK the battle's ink wash (STYLE_INKWASH): the arcs brushed ink strokes with their paper cores (T9, dry tails: a
-/// spiral of brush strokes), the floor ring the dust's ink wash.
+/// upward, each turning faster than the one below; a dust ring on the floor. STYLE_INKWASH, DAISHARIN in battle and the cinematics
+/// alike (the user, 2026-12-14: 「也改成水墨」): the arcs brushed ink strokes with their paper cores (T9, dry tails: a spiral of
+/// brush strokes), the floor ring the dust's ink wash.
 #[allow(clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
-fn swirl(c: &mut Ctx, px: f32, pz: f32, tm: f32, k: f32, seed: f32, ink: bool) {
-    let (arc, dust) = if ink { (INK_CORE, INK + PAL_DUST) } else { (PAL_HIT, PAL_DUST) };
+pub(crate) fn tornado(c: &mut Ctx, px: f32, pz: f32, tm: f32, k: f32, seed: f32) {
+    let (arc, dust) = (INK_CORE, INK + PAL_DUST);
     for lv in 0..4 {
         let fl = lv as f32;
         let (y, r, spin) = (0.3 + 0.8 * fl, 1.1 + 0.4 * fl, tm * (0.32 + 0.06 * fl));
@@ -152,7 +147,7 @@ fn swirl(c: &mut Ctx, px: f32, pz: f32, tm: f32, k: f32, seed: f32, ink: bool) {
             let a0 = spin + 2.0944 * i as f32 + 0.7 * fl;
             let (a1, am, rb) = (a0 + 1.6, a0 + 0.8, 1.22 * r);
             fx_crescent(c, [px + r * f_cos(a0), y + 0.12 * f_sin(a0), pz + r * f_sin(a0)], [px + r * f_cos(a1), y + 0.1, pz + r * f_sin(a1)],
-                        [px + rb * f_cos(am), y + 0.18, pz + rb * f_sin(am)], (0.05 + 0.025 * fl) * k * if ink { 1.6 } else { 1.0 }, ink, 0.05, seed + 3.0 * fl + i as f32, arc,
+                        [px + rb * f_cos(am), y + 0.18, pz + rb * f_sin(am)], (0.05 + 0.025 * fl) * k * 1.6, true, 0.05, seed + 3.0 * fl + i as f32, arc,
                         k * (0.95 - 0.12 * fl), 0.1);
         }
     }
@@ -190,7 +185,7 @@ fn special_look(c: &mut Ctx, shake: &mut Shake, st: &[f32], o: usize, mv: &duel_
         "ke-s-sp1" => {
             if (4..=40).contains(&sf) {
                 let k = f_min(1.0, (sf - 3) as f32 / 8.0) * f_min(1.0, (41 - sf) as f32 / 10.0);
-                swirl(c, p[0], p[2], sf as f32, k, 600.0 + drawing_no(c.clock, 12.0), true);
+                tornado(c, p[0], p[2], sf as f32, k, 600.0 + drawing_no(c.clock, 12.0));
             }
         }
         "ke-s-sp2" => {
@@ -278,5 +273,5 @@ pub fn hz_tategoto(c: &mut Ctx, _w: &mut crate::fx::hazard::HzBodies, _m: &duel_
 /// port: ken-art.lisp KEN-TATEGOTO-WAVE (fx/hazard.rs's KEN-TATEGOTO-WAVE-AT at the hazard).
 pub fn hz_tategoto_wave(c: &mut Ctx, _w: &mut crate::fx::hazard::HzBodies, _m: &duel_sim::state::Match, hz: &duel_sim::components::Hazard, _pos: &dyn Fn(Entity) -> [f32; 3], _rdt: f32) {
     let len = c.fx.ken.tategoto_wave_len;
-    crate::fx::hazard::tategoto_wave(c, hz.x, hz.z, hz.yaw, hz.age, len, true);
+    crate::fx::hazard::tategoto_wave_at(c, hz.x, hz.z, hz.yaw, hz.age, len);
 }

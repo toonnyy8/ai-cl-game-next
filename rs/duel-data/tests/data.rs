@@ -171,4 +171,8 @@ fn params_typed_for_every_move() {
     assert!(k.sp_cost_mult.is_some() && !k.sp_free);
     assert_eq!(d.kits.kits["hisagi"]["bankai"].core.range, Some([3.0, 4.5]));
     assert!(d.kits.kits.values().flat_map(|f| f.values()).all(|k| !k.core.as_segs.is_empty() && k.core.mult > 0.0));
+    // (STYLE_INKWASH §4: Kenpachi keeps his yellow swing smear through data, duel-look SMEAR_KEN = 6; the other ink kits default
+    // to the paper-core stroke, Yamamoto's forms keep their own 3 / 4 / 5)
+    assert!(d.kits.kits["kenpachi"].values().all(|k| k.smear == Some(6)));
+    assert!(["hisagi", "ichigo"].iter().all(|c| d.kits.kits[*c].values().all(|k| k.smear.is_none())));
 }

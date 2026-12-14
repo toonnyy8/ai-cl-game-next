@@ -33,7 +33,7 @@ impl KenKnobs {
             tategoto_wave_len: d.tuning["*TATEGOTO-WAVE-LEN*"].as_f64().expect("tuning *TATEGOTO-WAVE-LEN*") as f32,
             ink_wave: {
                 let v = d.tuning["*INK-KEN-WAVE*"].as_array().expect("tuning *INK-KEN-WAVE*");
-                [0, 1, 2].map(|i| v[i].as_f64().expect("tuning *INK-KEN-WAVE*") as f32)
+                super::guard([0, 1, 2].map(|i| v[i].as_f64().expect("tuning *INK-KEN-WAVE*") as f32), &[0, 1])
             },
         }
     }
@@ -75,7 +75,7 @@ pub fn hazard_draw(c: &mut Ctx, m: &Match, at: impl Fn(duel_sim::ecs::Entity) ->
                     let (l, yaw) = (hz.size, hz.yaw);
                     const KINDS: [&str; 6] = ["meteor", "enjo", "kyoku", "south", "kyokko", "crack"];
                     let kind = KINDS.iter().copied().find(|n| kw.is_some_and(|k| k.eq_ignore_ascii_case(n))).unwrap_or("crack");
-                    line_cut(c, x, z, x + l * fwd_x(yaw), z + l * fwd_z(yaw), age, life, kind, rdt, true);
+                    vfx_line_cut(c, x, z, x + l * fwd_x(yaw), z + l * fwd_z(yaw), age, life, kind, rdt);
                 }
             }
         }
@@ -83,16 +83,16 @@ pub fn hazard_draw(c: &mut Ctx, m: &Match, at: impl Fn(duel_sim::ecs::Entity) ->
 }
 
 /// port: vfx.lisp %CRACK — a jagged ground cut of toon strips: a DUST gash of half-width W and a REIATSU core (presences KG / KC).
-/// INK (STYLE_INKWASH): the gash an ink-wash stroke on the floor (wet where it opens, dry and split toward its end: the strips'
-/// heat runs 1 -> 0.2), the core his REIATSU spot inside an ink rim.
+/// STYLE_INKWASH: the gash an ink-wash stroke on the floor (wet where it opens, dry and split toward its end: the strips' heat runs
+/// 1 -> 0.2), the core his REIATSU spot inside an ink rim.
 #[allow(clippy::too_many_arguments)]
-fn crack(c: &mut Ctx, x0: f32, z0: f32, x1: f32, z1: f32, w: f32, kg: f32, kc: f32, seed: f32, ink: bool) {
+fn crack(c: &mut Ctx, x0: f32, z0: f32, x1: f32, z1: f32, w: f32, kg: f32, kc: f32, seed: f32) {
     let (dx, dz) = (x1 - x0, z1 - z0);
     let l = f_hypot(dx, dz);
     let n = (duel_sim::cl::floor_f32(1.5 * l) as i32).max(2);
     let (px, pz) = (-dz / duel_sim::math::f_max(l, 1e-4), dx / duel_sim::math::f_max(l, 1e-4));
     let (mut ox, mut oz, mut oh) = (x0, z0, 1.0f32);
-    let (pg, pc) = if ink { (toon_a(INK + PAL_DUST, kg), toon_a(INK_REIATSU, kc)) } else { (toon_a(PAL_DUST, kg), toon_a(PAL_REIATSU, kc)) };
+    let (pg, pc) = (toon_a(INK + PAL_DUST, kg), toon_a(INK_REIATSU, kc));
     if kg <= 0.02 {
         return;
     }
@@ -111,18 +111,12 @@ fn crack(c: &mut Ctx, x0: f32, z0: f32, x1: f32, z1: f32, w: f32, kg: f32, kc: f
 
 /// port: vfx.lisp VFX-LINE-CUT (:meteor: the split, the heave, the light sheet, rocks and dust; :enjo / :kyoku / :south / :kyokko:
 /// Yamamoto's old lane of fire walls, heat sheet, ring crack and ray (only debug 2328's consing rows draw them: unkeyed); :crack /
-/// anything else: Buttagiru's crack). DT feeds the particles. The cinematics' call: their manga look (cinematics are outside
-/// STYLE_INKWASH); a battle hazard draws `line_cut`'s ink.
-#[allow(clippy::too_many_arguments)]
-pub fn vfx_line_cut(c: &mut Ctx, x0: f32, z0: f32, x1: f32, z1: f32, age: f32, life: f32, kind: &str, dt: f32) {
-    line_cut(c, x0, z0, x1, z1, age, life, kind, dt, false);
-}
-
-/// VFX-LINE-CUT, INK the battle's ink wash (STYLE_INKWASH): :meteor's split, heave and light sheet and :crack's gash as ink
-/// strokes (`crack`); the dust and shards stay the particles' (their lane's); Yamamoto's old lane keeps its fire, its ink bits ink.
+/// anything else: Buttagiru's crack). DT feeds the particles. STYLE_INKWASH, in battle and in the cinematics alike (the user,
+/// 2026-12-14: 「也改成水墨」): :meteor's split, heave and light sheet and :crack's gash as ink strokes (`crack`); the dust and
+/// shards stay the particles' (their lane's); Yamamoto's old lane keeps its fire, its ink bits ink.
 #[allow(clippy::too_many_arguments, clippy::approx_constant)]
-fn line_cut(c: &mut Ctx, x0: f32, z0: f32, x1: f32, z1: f32, age: f32, life: f32, kind: &str, dt: f32, ink: bool) {
-    let ik = |p: f32| if ink { INK + p } else { p };
+pub fn vfx_line_cut(c: &mut Ctx, x0: f32, z0: f32, x1: f32, z1: f32, age: f32, life: f32, kind: &str, dt: f32) {
+    let ik = |p: f32| INK + p;
     let (dx, dz) = (x1 - x0, z1 - z0);
     let l = duel_sim::math::f_max(1e-3, f_hypot(dx, dz));
     let (px, pz) = (-dz / l, dx / l);
@@ -136,7 +130,7 @@ fn line_cut(c: &mut Ctx, x0: f32, z0: f32, x1: f32, z1: f32, age: f32, life: f32
             let (sa, dr) = (sage(c.clock, age, 2.0), drawing_no(c.clock, 12.0));
             let wave = inn * f_clamp(1.0 - age / 0.6, 0.0, 1.0);
             let off = 0.4 + 9.0 * duel_sim::math::f_sqrt(sage(c.clock, age, 3.0));
-            crack(c, x0, z0, x0 + open * dx, z0 + open * dz, 0.42, inn * 0.98 * fade, inn * glow, seed, ink);
+            crack(c, x0, z0, x0 + open * dx, z0 + open * dz, 0.42, inn * 0.98 * fade, inn * glow, seed);
             if wave > 0.05 {
                 let pk = toon_a(ik(PAL_DUST), wave);
                 ground_seg(c, x0 + off * px, z0 + off * pz, x1 + off * px, z1 + off * pz, 0.04, 0.22, 1.0, 0.2, seed + 7.0, 0.35, pk);
@@ -278,7 +272,7 @@ fn line_cut(c: &mut Ctx, x0: f32, z0: f32, x1: f32, z1: f32, age: f32, life: f32
         _ => {
             let open = f_clamp(age / 0.08, 0.0, 1.0);
             let glow = f_clamp(1.0 - age / (0.5 * life), 0.0, 1.0);
-            crack(c, x0, z0, x0 + open * dx, z0 + open * dz, 0.2, 0.98 * fade, glow, seed, ink);
+            crack(c, x0, z0, x0 + open * dx, z0 + open * dz, 0.2, 0.98 * fade, glow, seed);
             if age < 0.2 {
                 let n = n_of(&mut c.em(), 20.0, dt);
                 for _ in 0..n {
@@ -330,20 +324,14 @@ pub(crate) fn chigiri_look(c: &mut Ctx, kn: &KenKnobs, hz: &Hazard) {
             fx_crescent(c, p0, p1, bc, 0.16 - 0.05 * age as f32, false, 0.06, (40 + i) as f32, INK_CORE, 0.95, 0.2);
         }
     }
-    cuts(c, x, z, age, kn.chigiri_cuts, 1.0, 0.0, kn.chigiri_burst, kn.chigiri_quake, 3, true);
+    chigiri_cuts(c, x, z, age, kn.chigiri_cuts, 1.0, 0.0, kn.chigiri_burst, kn.chigiri_quake, 3);
 }
 
-/// port: ken-art.lisp KEN-CHIGIRI-CUTS — N slits round (x z) at AGE frames. The cinematics' call: their manga look; the battle's
-/// hazard draws `cuts`' ink.
-#[allow(clippy::too_many_arguments)]
-pub fn chigiri_cuts(c: &mut Ctx, x: f32, z: f32, age: i64, n: i64, spread: f32, stagger: f32, burst: i64, quake: i64, flare: i64) {
-    cuts(c, x, z, age, n, spread, stagger, burst, quake, flare, false);
-}
-
-/// KEN-CHIGIRI-CUTS, INK the battle's ink wash (STYLE_INKWASH): each slit a blood wash round an ink stroke (`ink_cut`) that
-/// dries into strands over the burst's flare.
+/// port: ken-art.lisp KEN-CHIGIRI-CUTS — N slits round (x z) at AGE frames. STYLE_INKWASH, in battle and in the cinematics alike
+/// (the user, 2026-12-14: 「也改成水墨」): each slit a blood wash round an ink stroke (`ink_cut`) that dries into strands over the
+/// burst's flare.
 #[allow(clippy::too_many_arguments, clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
-fn cuts(c: &mut Ctx, x: f32, z: f32, age: i64, n: i64, spread: f32, stagger: f32, burst: i64, quake: i64, flare: i64, ink: bool) {
+pub fn chigiri_cuts(c: &mut Ctx, x: f32, z: f32, age: i64, n: i64, spread: f32, stagger: f32, burst: i64, quake: i64, flare: i64) {
     if age >= burst + flare {
         return;
     }
@@ -368,13 +356,8 @@ fn cuts(c: &mut Ctx, x: f32, z: f32, age: i64, n: i64, spread: f32, stagger: f32
         let p1 = [cx + dx, tr + y + dy, cz + dz];
         let bc = [cx, tr + y, cz];
         let (wo, wi) = if burst_p { (0.3, 0.18) } else { (0.06 + 0.06 * g, 0.015 + 0.035 * g) };
-        if ink {
-            let k = if burst_p { 0.95 - 0.5 * (age - burst) as f32 / flare.max(1) as f32 } else { 0.95 };
-            ink_cut(c, [p0, p1, bc], wo, wi, false, (20 + i) as f32, PAL_BLOOD, k, 0.2);
-            continue;
-        }
-        fx_crescent(c, p0, p1, bc, wo, false, 0.06, (20 + i) as f32, PAL_BLOOD, 0.95, 0.2);
-        fx_crescent(c, p0, p1, bc, wi, false, 0.04, (30 + i) as f32, PAL_HIT, 0.98, 0.24);
+        let k = if burst_p { 0.95 - 0.5 * (age - burst) as f32 / flare.max(1) as f32 } else { 0.95 };
+        ink_cut(c, [p0, p1, bc], wo, wi, false, (20 + i) as f32, PAL_BLOOD, k, 0.2);
     }
 }
 
@@ -394,15 +377,11 @@ pub(crate) fn tategoto_look(c: &mut Ctx, kn: &KenKnobs, hz: &Hazard) {
     }
 }
 
-/// port: ken-art.lisp KEN-TATEGOTO-WAVE-AT — three upright BLOOD crescents racing LEN m along YAW from (x0 z0) over 10 frames. The
-/// cinematics' call: their manga look; the battle's hazard draws `tategoto_wave`'s ink.
+/// port: ken-art.lisp KEN-TATEGOTO-WAVE-AT — three upright BLOOD crescents racing LEN m along YAW from (x0 z0) over 10 frames.
+/// STYLE_INKWASH (notes §6 "Sword waves and beams"), in battle and in the cinematics alike (the user, 2026-12-14: 「也改成水墨」):
+/// it forms from a wet blot, travels as a blood wash round an ink stroke over a damp-paper halo, and dries into strands over its
+/// last frames.
 pub fn tategoto_wave_at(c: &mut Ctx, x0: f32, z0: f32, yaw: f32, age: i64, len: f32) {
-    tategoto_wave(c, x0, z0, yaw, age, len, false);
-}
-
-/// KEN-TATEGOTO-WAVE-AT, INK the battle's sword wave in ink wash (STYLE_INKWASH, notes §6 "Sword waves and beams"): it forms from
-/// a wet blot, travels as a blood wash round an ink stroke over a damp-paper halo, and dries into strands over its last frames.
-pub(crate) fn tategoto_wave(c: &mut Ctx, x0: f32, z0: f32, yaw: f32, age: i64, len: f32, ink: bool) {
     let u = duel_sim::cl::min_f32(1.0, age as f32 / 10.0);
     let (fx, fz) = (fwd_x(yaw), fwd_z(yaw));
     let (d, w) = (0.8 + len * u, 0.4 * (1.0 - 0.6 * u));
@@ -414,20 +393,15 @@ pub(crate) fn tategoto_wave(c: &mut Ctx, x0: f32, z0: f32, yaw: f32, age: i64, l
         let sd = (71 + k_) as f32;
         let (x, z) = (cx + off * fz, cz - off * fx);
         let (p0, p1, bc) = ([x, 0.0, z], [x, h, z], [x + 0.9 * fx, 0.5 * h, z + 0.9 * fz]);
-        if ink {
-            let [blot, dry, halo] = c.fx.ken.ink_wave;
-            let k = 0.95 * duel_sim::cl::min_f32(1.0, (13 - age) as f32 / dry);
-            if (age as f32) < blot {
-                fx_disc(c, x + 0.45 * fx, 0.5 * h, z + 0.45 * fz, 0.9 * w * (1.0 - 0.5 * age as f32 / blot), 0.1, sd + 20.0, INK_CORE, 0.98 - 0.6 * age as f32 / blot, 0.35);
-            }
-            if k_ == 1 {
-                super::stamps::backing(c, [x + 0.45 * fx, 0.5 * h, z + 0.45 * fz], halo * w, k, sd);
-            }
-            ink_cut(c, [p0, p1, bc], w, 0.4 * w, false, sd, PAL_BLOOD, k, 0.3);
-            continue;
+        let [blot, dry, halo] = c.fx.ken.ink_wave;
+        let k = 0.95 * duel_sim::cl::min_f32(1.0, (13 - age) as f32 / dry);
+        if (age as f32) < blot {
+            fx_disc(c, x + 0.45 * fx, 0.5 * h, z + 0.45 * fz, 0.9 * w * (1.0 - 0.5 * age as f32 / blot), 0.1, sd + 20.0, INK_CORE, 0.98 - 0.6 * age as f32 / blot, 0.35);
         }
-        fx_crescent(c, p0, p1, bc, w, false, 0.06, sd, PAL_BLOOD, 0.95, 0.3);
-        fx_crescent(c, p0, p1, bc, 0.4 * w, false, 0.04, sd + 10.0, PAL_HIT, 0.98, 0.34);
+        if k_ == 1 {
+            super::stamps::backing(c, [x + 0.45 * fx, 0.5 * h, z + 0.45 * fz], halo * w, k, sd);
+        }
+        ink_cut(c, [p0, p1, bc], w, 0.4 * w, false, sd, PAL_BLOOD, k, 0.3);
     }
 }
 

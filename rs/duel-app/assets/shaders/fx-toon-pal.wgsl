@@ -28,7 +28,7 @@ var<private> PAL: array<vec4f, 64> = array<vec4f, 64>(
 // The entries an ink shape may use: 2 REIATSU stroke (Kenpachi's spot yellow, ink rim, paper core), 3 INK wash (no core: stains,
 // splats, shards), 4 STEEL (a blue-grey ink), 5 INK with a paper core (stamps, strokes), 6 SMOKE a pale wash (a big paper core, a
 // 重 ring, an ink rim: the ward, the clash, smoke), 7 DUST wash, 8 ASH / paper wash, 9 SOUL the soul's blue-grey inside ink, 10 BLOOD
-// wash, 11 BLACK SMOKE a dense wet ink wash (no core), 12 BLUE (the spot blue in an ink rim), 13 JADE and 14 GOLD (Hisagi's spots in an
+// wash, 11 BLACK SMOKE a dense wet ink wash with row 5's paper core, 12 BLUE (the spot blue in an ink rim), 13 JADE and 14 GOLD (Hisagi's spots in an
 // ink rim); 0, 1 and 15 read 3 (fire stays fire and draws without the flag).
 const IK_CORE = vec4f(0.9333, 0.9333, 0.9176, 0.0); const IK_BODY = vec4f(0.4196, 0.4275, 0.4706, 1.6);
 const IK_SHADE = vec4f(0.0471, 0.0471, 0.0667, 0.5); const IK_EDGE = vec4f(0.0196, 0.0196, 0.0275, 0.10);
@@ -46,7 +46,7 @@ var<private> IPAL: array<vec4f, 64> = array<vec4f, 64>(
   vec4f(0.9333, 0.9333, 0.9176, 0.0), vec4f(0.9020, 0.9020, 0.8824, 1.2), vec4f(0.6784, 0.6863, 0.7176, 0.35), vec4f(0.0784, 0.0784, 0.0980, 0.08),   // 8 ASH / paper wash (ink-aura: ash flakes, and white energy as paper inside a fine ink rim)
   vec4f(0.9412, 0.9529, 0.9725, 0.42), vec4f(0.7216, 0.7804, 0.8627, 1.8), vec4f(0.2941, 0.3725, 0.5020, 0.45), vec4f(0.0549, 0.0706, 0.1137, 0.10),   // 9 SOUL blue-grey
   vec4f(1.0000, 0.9098, 0.9098, 0.0), vec4f(0.8588, 0.3608, 0.3804, 1.6), vec4f(0.7804, 0.0510, 0.1020, 0.4), vec4f(0.3608, 0.0000, 0.0392, 0.10),   // 10 BLOOD wash
-  vec4f(0.9333, 0.9333, 0.9176, 0.0), vec4f(0.2784, 0.2863, 0.3216, 2.0), vec4f(0.0353, 0.0353, 0.0510, 0.4), vec4f(0.0118, 0.0118, 0.0157, 0.14),   // 11 BLACK SMOKE dense ink
+  IC_CORE, vec4f(0.2784, 0.2863, 0.3216, 2.0), vec4f(0.0353, 0.0353, 0.0510, 0.4), vec4f(0.0118, 0.0118, 0.0157, 0.14),   // 11 BLACK SMOKE dense ink, paper core (「紙白芯+墨邊」: two values on the dark stage)
   vec4f(0.9333, 0.9412, 0.9529, 0.24), vec4f(0.3804, 0.6392, 1.0000, 2.0), vec4f(0.1216, 0.3137, 0.7216, 0.45), vec4f(0.0157, 0.0235, 0.0784, 0.12),   // 12 BLUE: the burst's spot blue (PAL_BLUE's body / shade) inside an ink rim, paper core
   vec4f(0.9294, 0.9490, 0.9333, 0.36), vec4f(0.6118, 0.7686, 0.6745, 2.0), vec4f(0.2196, 0.3922, 0.3059, 0.4), vec4f(0.0196, 0.0275, 0.0235, 0.09),   // 13 JADE stroke (Hisagi's spot inside an ink rim, green-tinged paper core; lane ink-ih)
   vec4f(0.9725, 0.9569, 0.9020, 0.36), vec4f(0.8471, 0.7529, 0.5020, 2.0), vec4f(0.5490, 0.4235, 0.1882, 0.4), vec4f(0.0275, 0.0235, 0.0157, 0.09),   // 14 GOLD stroke (his muted gold inside an ink rim, warm paper core; lane ink-ih)

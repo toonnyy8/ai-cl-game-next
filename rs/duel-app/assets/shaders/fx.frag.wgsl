@@ -28,10 +28,10 @@ fn wash(i: FxV) -> vec4f {
   let e = r + 0.1 * (fib - 0.5) + 0.06 * (low - 0.5);
   let body = 1.0 - smoothstep(0.62, 0.7, e);
   let gr = vnoise(i.uv * 13.0 + 5.0);
-  return vec4f(i.col.rgb * (0.97 + 0.03 * gr), (i.col.a - 2.0) * body);
+  return vec4f(i.col.rgb * (0.97 + 0.03 * gr), max(i.col.a - 2.0, 0.0) * body);
 }
 @fragment fn fs_fx_alpha(i: FxV) -> @location(0) vec4f {
-  if (i.col.a >= 2.0) { return wash(i); }
+  if (i.col.a >= 1.5) { return wash(i); }   // (the +2 wash flag, tested below it: fx.vert.wgsl)
   return soft(i, 0.0);
 }
 @fragment fn fs_fx_add(i: FxV) -> @location(0) vec4f { return soft(i, 0.6); }

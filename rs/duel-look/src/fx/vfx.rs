@@ -45,13 +45,16 @@ fn brush_aura(c: &mut Ctx, x: f32, y: f32, z: f32, h: f32, k: f32, pal: f32, n: 
     brush_aura_x(c, x, y, z, h, k, pal, n, rad, w, white, false, None);
 }
 
-/// STYLE_INKWASH (notes §6 "Auras"): the ink-wash palette of an aura's PAL (its glass level and flame flag stripped: an ink
-/// shape is never either), or None for fire (FIRE, EMBER, FLAME stay fire: STYLE_STORM §15). White energy (HIT: the WHITE burst,
-/// the Nozarashi's inner tongues, the flecks) becomes paper inside an ink rim (the ASH wash), so a WHITE burst still reads white.
+/// STYLE_INKWASH (notes §6 "Auras"): the ink-wash palette of an aura's PAL (its flame flag stripped: an ink shape is never flame
+/// class; its glass level kept: an ink shape at a glass level draws through RP_FXT_G, blended at g / 4, so *REIATSU-GLASS* still
+/// makes the auras see-through), or None for fire (FIRE, EMBER, FLAME stay fire: STYLE_STORM §15). White energy (HIT: the WHITE
+/// burst, the Nozarashi's inner tongues, the flecks) becomes paper inside an ink rim (the ASH wash), so a WHITE burst still reads white.
 pub fn ink_of(pal: f32) -> Option<f32> {
-    let p = f_mod(if pal >= TOON_FLAME { pal - TOON_FLAME } else { pal }, 32.0);
+    let q = if pal >= TOON_FLAME { pal - TOON_FLAME } else { pal };
+    let p = f_mod(q, 32.0);
+    let g = q - p; // 32 x the glass level
     let p = if p == PAL_HIT { PAL_ASH } else { p };
-    (p != PAL_FIRE && p != PAL_EMBER && p != PAL_FLAME).then_some(INK + p)
+    (p != PAL_FIRE && p != PAL_EMBER && p != PAL_FLAME).then_some(INK + p + g)
 }
 
 /// port: vfx.lisp %BRUSH-AURA — ALL draws the camera-side tongues too (殘日獄衣); SHEAR (sx sz) bends each tongue back by them x its
@@ -625,15 +628,15 @@ mod brush_tests {
 mod ink_aura_tests {
     use super::*;
 
-    /// Fire stays fire whatever its flags; every other aura palette turns into its ink version with the glass and flame flags gone.
+    /// Fire stays fire whatever its flags; every other aura palette turns into its ink version, the flame flag gone and the glass level kept (RP_FXT_G).
     #[test]
     fn ink_of_keeps_fire_and_strips_flags() {
         for p in [PAL_FIRE, PAL_EMBER, PAL_FLAME] {
             assert_eq!(ink_of(p), None);
             assert_eq!(ink_of(p + TOON_FLAME + 64.0), None);
         }
-        assert_eq!(ink_of(PAL_REIATSU + 96.0 + TOON_FLAME), Some(INK_REIATSU));
-        assert_eq!(ink_of(PAL_INK + 64.0 + TOON_FLAME), Some(INK_WASH));
+        assert_eq!(ink_of(PAL_REIATSU + 96.0 + TOON_FLAME), Some(INK_REIATSU + 96.0));
+        assert_eq!(ink_of(PAL_INK + 64.0 + TOON_FLAME), Some(INK_WASH + 64.0));
         assert_eq!(ink_of(PAL_BLOOD), Some(INK_BLOOD));
         assert_eq!(ink_of(PAL_HIT + TOON_FLAME), Some(INK + PAL_ASH));
     }

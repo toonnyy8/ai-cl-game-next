@@ -6,7 +6,7 @@
 use super::shapes::*;
 use super::vfx::{flash_light, n_of, t_blob};
 use super::{Ctx, Em, P_T_SHARD};
-use duel_sim::math::{f_cos, f_hypot, f_max, f_min, f_mod, f_sin};
+use duel_sim::math::{f_cos, f_hypot, f_max, f_mod, f_sin};
 
 const STAMP_N: usize = 48;
 const STAMP_STRIDE: usize = 12;
@@ -301,7 +301,7 @@ pub(crate) fn backing(c: &mut Ctx, p: [f32; 3], r: f32, k: f32, seed: f32) {
     let (ca, sa, rt, up) = (f_cos(ang), f_sin(ang), c.cam.right, c.cam.upv);
     let ax = [0, 1, 2].map(|i| r * (ca * rt[i] + sa * up[i]));
     let ay = [0, 1, 2].map(|i| r * (ca * up[i] - sa * rt[i]));
-    let a = 2.0 + al * f_min(1.0, k / 0.98);
+    let a = 2.0 + al * f_clamp(k / 0.98, 0.0, 1.0);
     if let Some(v) = c.verts(super::Mode::Alpha, 6) {
         super::bb_verts(v, x, y, z, ax[0], ax[1], ax[2], ay[0], ay[1], ay[2], 0.96, 0.96, 0.94, a);
     }

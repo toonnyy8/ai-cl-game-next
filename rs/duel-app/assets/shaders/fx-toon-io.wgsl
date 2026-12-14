@@ -10,7 +10,7 @@ struct FxT {
 // + 16 a fan shape + 32 g a glass level (g 0..3) + 128 the FLAME FLAG (STYLE_STORM_DESIGN §15.8: +TOON-FLAME+, fx-shapes.lisp;
 // the Lisp side sets it only on the borderline tongue auras). PK_NOFLAG strips the flag: every decoder reads the glass from it.
 // The INK-WASH flag +256 (docs/style/STYLE_INKWASH.md §3) sits above the flame flag: PK_INK strips it first, so every decoder
-// below reads the rest exactly as before (an ink shape is never flame class, never glass).
+// below reads the rest exactly as before (an ink shape is never flame class; at a glass level it draws only through RP_FXT_G: INK_GLASS).
 // Two bits above it (STYLE_INKWASH §5, the ink-stamp lane), out of reach of a doubled INK (256 + 256) and stripped first: +1024 MUL
 // (T8: a wash multiplied onto the scene, drawn only by RP_FXT_M: the floor stains) and +2048 DROP (an ink drop: an fx_shard's fan
 // field becomes a teardrop, its round head leading). PK_HI = those bits (1 MUL, 2 DROP).
@@ -20,7 +20,7 @@ fn pk_ink(pk: f32) -> f32 { let q = pk - 1024.0 * floor(pk / 1024.0); return sel
 // alpha-to-coverage screen door), so an ink aura's wash stays see-through (*REIATSU-GLASS*).
 fn ink_glass(pk: f32) -> bool {
   let q = pk - 1024.0 * floor(pk / 1024.0);
-  if (q < 256.0 || pk_hi(pk) == 1u) { return false; }
+  if (q < 256.0 || (pk_hi(pk) & 1u) != 0u) { return false; }
   let r = q - 256.0; let n = select(r, r - 128.0, r >= 128.0);
   return n >= 32.0;
 }

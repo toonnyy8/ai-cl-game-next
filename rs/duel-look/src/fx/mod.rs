@@ -133,14 +133,22 @@ impl Knobs {
             brush_width: f("*HF-BRUSH-WIDTH*"),
             brush_fade: f("*HF-BRUSH-FADE*"),
             ink_backing: arr::<3>(d, "*INK-BACKING*"),
-            ink_bleed: arr::<2>(d, "*INK-STAIN-BLEED*"),
-            ink_dry: f("*INK-STAIN-DRY*"),
+            ink_bleed: guard(arr::<2>(d, "*INK-STAIN-BLEED*"), &[1]),
+            ink_dry: f("*INK-STAIN-DRY*").max(1e-3), // (a divisor: 0 would make the presence NaN)
             ink_stain: arr::<6>(d, "*INK-STAIN-SHAPE*"),
             ink_stroke: arr::<5>(d, "*INK-STROKE*"),
             ink_trail: arr::<5>(d, "*INK-TRAIL-SMEAR*"),
-            ink_mark: arr::<4>(d, "*INK-AURA-MARK*"),
+            ink_mark: guard(arr::<4>(d, "*INK-AURA-MARK*"), &[1, 2]),
         }
     }
+}
+
+/// A knob array with the lanes at IX (seconds the code divides by) kept at 1e-3 or more: a knob set to 0 would make 0 / 0 a NaN.
+pub(crate) fn guard<const N: usize>(mut a: [f32; N], ix: &[usize]) -> [f32; N] {
+    for &i in ix {
+        a[i] = a[i].max(1e-3);
+    }
+    a
 }
 
 /// A tuning.json array of N floats.

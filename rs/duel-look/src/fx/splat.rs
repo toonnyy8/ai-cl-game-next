@@ -189,6 +189,33 @@ pub fn on_hit(c: &mut Em, x: f32, y: f32, z: f32, dx: f32, dz: f32, look: &str, 
     }
 }
 
+/// STYLE_INKWASH §4 (the user, 2026-12-14: 「疊到一定深度就停」): piled stains stop darkening at a mid grey. A stain's overlap
+/// tier t (pk + 32 t, its MUL shape's free glass / flame bits) says it lies under at most `TIER_N[t]` stains anywhere, and
+/// fs_fx_toon_m lifts its multiply into [STAIN_CAP^(1 / TIER_N[t]), 1] (fx-toon.frag.wgsl; STAIN_CAP 0.5 the knob), so any pixel
+/// under m stains, each counting at least m, multiplies the floor by at least STAIN_CAP: never black.
+pub const TIER_N: [usize; 8] = [1, 2, 3, 4, 6, 9, 16, 32];
+/// A drawn stain's reach in its drawn radius x `*INK-STAIN-SHAPE*`[0]: its blob's (x 1.25 the largest point, x 1.5 stretched).
+/// ponytail: the blob only, not the rays (up to 2.45 radii): counting the rays' reach made every stain in a fight's pile a neighbour
+/// of every other and washed them all out; a thin ray crossing a stain it does not count can still go under the cap (about 0.25).
+const REACH: f32 = 1.875;
+
+/// The smallest tier whose count covers N stains.
+pub fn stain_tier(n: usize) -> usize {
+    TIER_N.iter().position(|&t| t >= n).unwrap_or(TIER_N.len() - 1)
+}
+
+/// The overlap tier of each of the N stains at (x z) with reach R (`None`: not drawn): the count of drawn stains whose reach
+/// meets its own, itself included.
+pub fn overlap_tiers(st: &[Option<[f32; 3]>; STAIN_N], n: usize) -> [usize; STAIN_N] {
+    let mut t = [0; STAIN_N];
+    for i in 0..n {
+        let Some([xi, zi, ri]) = st[i] else { continue };
+        let m = (0..n).filter(|&j| st[j].is_some_and(|[xj, zj, rj]| (xi - xj) * (xi - xj) + (zi - zj) * (zi - zj) < (ri + rj) * (ri + rj))).count();
+        t[i] = stain_tier(m);
+    }
+    t
+}
+
 /// The stains, under the stage's marks (y 0.006-0.014): an ink-wash blob drawn out along the stain's direction, and tapering ink
 /// rays from its edge, longest along the direction, all multiplied onto the floor (MUL, T8: overlaps darken like glazes, a pale wash
 /// darkens the stone without a halo). A stain's alpha eases (`Stains::ease`) from 0 at its birth and is its presence (the shape
@@ -197,7 +224,16 @@ pub fn on_hit(c: &mut Em, x: f32, y: f32, z: f32, dx: f32, dz: f32, look: &str, 
 pub fn draw_stains(c: &mut Ctx) {
     let tm = c.clock;
     c.fx.stage.stains.ease(tm);
-    for i in 0..c.fx.stage.stains.live() {
+    let (live, reach) = (c.fx.stage.stains.live(), REACH * c.fx.knobs.ink_stain[0] * c.fx.knobs.splat.stain_scale);
+    let mut at = [None; STAIN_N];
+    for (i, a) in at.iter_mut().enumerate().take(live) {
+        let v = &c.fx.stage.stains.s[i * STAIN_STRIDE..];
+        if tm >= v[3] && v[7] > 0.001 {
+            *a = Some([v[0], v[1], reach * v[2]]);
+        }
+    }
+    let tiers = overlap_tiers(&at, live);
+    for i in 0..live {
         let o = i * STAIN_STRIDE;
         let v: [f32; STAIN_STRIDE] = c.fx.stage.stains.s[o..o + STAIN_STRIDE].try_into().unwrap();
         let (x, z, r0, born, pal, ux, uz, alpha) = (v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
@@ -211,8 +247,8 @@ pub fn draw_stains(c: &mut Ctx) {
         let (age, [k0, tb], dry, [br, rw, h0, g0, h1, g1]) = (tm - born, c.fx.knobs.ink_bleed, c.fx.knobs.ink_dry, c.fx.knobs.ink_stain);
         let grow = k0 + (1.0 - k0) * f_sqrt(f_min(1.0, age / tb));
         let (k, load) = (0.98 * alpha * grow, 1.0 - f_min(1.0, age / dry));
-        let (sd, y) = (3.7 * x + 1.3 * z + 0.37, 0.006 + 0.0011 * (i % 8) as f32);
-        ground_blob(c, x, y, z, br * r, ux, uz, f_abs(sd), load, toon_a(MUL + INK + pal, k)); // (a seed < 0 would read as a stroke)
+        let (sd, y, pal) = (3.7 * x + 1.3 * z + 0.37, 0.006 + 0.0011 * (i % 8) as f32, MUL + INK + pal + 32.0 * tiers[i] as f32);
+        ground_blob(c, x, y, z, br * r, ux, uz, f_abs(sd), load, toon_a(pal, k)); // (a seed < 0 would read as a stroke)
         let rays = if r < 0.3 { 3 } else { 6 };
         let step = 6.2831855 / rays as f32;
         for j in 0..rays {
@@ -222,7 +258,7 @@ pub fn draw_stains(c: &mut Ctx) {
             let l = r * (0.7 + 0.6 * hash01(fj + 9.0, sd)) * (1.0 + 0.8 * f_max(0.0, ca * ux + sa * uz));
             let w = r0 * (0.16 + 0.08 * hash01(fj + 3.0, sd));
             let (x0, z0) = (x + 0.55 * r * ca, z + 0.55 * r * sa);
-            ground_seg(c, x0, z0, x + l * ca, z + l * sa, y - 0.0005, rw * w, h0 + g0 * load, h1 + g1 * load, sd + fj, 0.14, toon_a(MUL + INK + pal, k));
+            ground_seg(c, x0, z0, x + l * ca, z + l * sa, y - 0.0005, rw * w, h0 + g0 * load, h1 + g1 * load, sd + fj, 0.14, toon_a(pal, k));
         }
     }
 }
@@ -257,6 +293,31 @@ mod tests {
 
     fn knobs() -> SplatKnobs {
         SplatKnobs::new(&duel_data::Data::embedded())
+    }
+
+    /// 「疊到一定深度就停」: on random piles of 32 stains, every floor point lies under stains whose tiers' shares 1 / TIER_N sum to
+    /// at most 1, so the product of their lifted multiplies (each at least CAP^(1 / TIER_N)) stays at least CAP.
+    #[test]
+    fn piled_stains_stop_at_the_cap() {
+        let mut rng = crate::rng::CosRng::default();
+        for _ in 0..50 {
+            let mut at = [None; STAIN_N];
+            for a in at.iter_mut() {
+                *a = Some([3.0 * rng.rnd01() - 1.5, 3.0 * rng.rnd01() - 1.5, 0.3 + 1.5 * rng.rnd01()]);
+            }
+            let t = overlap_tiers(&at, STAIN_N);
+            for gx in 0..40 {
+                for gz in 0..40 {
+                    let (px, pz) = (0.1 * gx as f32 - 2.0, 0.1 * gz as f32 - 2.0);
+                    let share: f32 = (0..STAIN_N)
+                        .filter(|&i| at[i].is_some_and(|[x, z, r]| (px - x) * (px - x) + (pz - z) * (pz - z) < r * r))
+                        .map(|i| 1.0 / TIER_N[t[i]] as f32)
+                        .sum();
+                    assert!(share <= 1.0 + 1e-5, "share {share} at ({px}, {pz})");
+                }
+            }
+        }
+        assert_eq!([1, 2, 5, 9, 10, 32].map(stain_tier), [0, 1, 4, 5, 6, 7]);
     }
 
     #[test]

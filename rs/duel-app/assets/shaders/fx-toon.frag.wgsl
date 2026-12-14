@@ -142,10 +142,15 @@ fn fxt_shade(i: FxT, fringe: bool) -> vec4f {   // FRINGE: the soft band only (R
 @fragment fn fs_fx_toon(i: FxT) -> @location(0) vec4f { return fxt_shade(i, false); }
 @fragment fn fs_fx_toon_f(i: FxT) -> @location(0) vec4f { return fxt_shade(i, true); }
 // RP_FXT_M (T8 multiply, blend src x dst, the alpha kept): the ink wash lerped to white by its coverage, so overlapping stains
-// darken like glazes and a pale wash darkens the floor under it without a halo.
+// darken like glazes and a pale wash darkens the floor under it without a halo. 「疊到一定深度就停」 (the user, 2026-12-14): the
+// multiply is lifted into [STAIN_CAP^(1 / n), 1], n the stain's overlap tier's count (pk + 32 t, duel-look fx/splat.rs TIER_N and
+// overlap_tiers), so a pile stops at STAIN_CAP x the floor and a lone stain dries no darker than it.
+const STAIN_CAP = 0.5;   // the knob: the darkest any pile of stains multiplies the floor by
+var<private> STAIN_TIER_N: array<f32, 8> = array<f32, 8>(1.0, 2.0, 3.0, 4.0, 6.0, 9.0, 16.0, 32.0);
 @fragment fn fs_fx_toon_m(i: FxT) -> @location(0) vec4f {
   let o = fxt_shade(i, false);
-  return vec4f(mix(vec3f(1.0), o.rgb, o.a), 1.0);
+  let fl = pow(STAIN_CAP, 1.0 / STAIN_TIER_N[min(u32(pk_ink(i.pk) / 32.0), 7u)]);
+  return vec4f(mix(vec3f(fl), vec3f(1.0), mix(vec3f(1.0), o.rgb, o.a)), 1.0);
 }
 // The flame layer's cut (RP_FXT_L, §15.6): alpha-to-coverage by hand. The coverage picks round(4 a) of the samples and each
 // one stores alpha 1, so the resolved layer is premultiplied (colour x share, share). The glass lane is ignored here (the
