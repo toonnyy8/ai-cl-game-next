@@ -44,13 +44,28 @@ SKIPPED = []
 RETIRED = {
     # DUEL_HITFEEL batch 1 (hit feel + ink effects, presentation only): every still under SSIM 0.98 against the frozen page after it,
     # (scene, still) -> (DEVLOG §, its SSIM against the frozen page at retirement: key mode on e7cad702's page, 2026-12-03)
-    **{("cvc-ii", s): ("DEVLOG §886", v) for s, v in (("w0-0", 0.7654), ("w1-0", 0.1913), ("w1-1", 0.9461), ("w2-0", 0.7146), ("w3-0", 0.8675))},
-    **{("cvc-ik", s): ("DEVLOG §886", v) for s, v in (("w0-0", 0.3910), ("w1-0", 0.3027), ("w1-1", 0.8568), ("w2-0", 0.1734), ("w3-0", 0.1409))},
+    **{("cvc-ii", s): ("DEVLOG §886", v) for s, v in (("w1-0", 0.1913), ("w2-0", 0.7146))},
+    **{("cvc-ik", s): ("DEVLOG §886", v) for s, v in (("w0-0", 0.3910), ("w3-0", 0.1409))},
     **{("cvc-kh", s): ("DEVLOG §886", v) for s, v in (("w0-0", 0.8233), ("w1-0", 0.1456), ("w2-0", 0.4721), ("w3-0", 0.3820))},
-    **{("cvc-hk", s): ("DEVLOG §886", v) for s, v in (("w0-0", 0.3225), ("w1-0", 0.3833), ("w2-0", 0.3409), ("w3-0", 0.1795))},
-    **{("cine-ken", s): ("DEVLOG §886", v) for s, v in (("ken-nozarashi-026", 0.6914),)},
-    **{("fx-a", s): ("DEVLOG §886", v) for s, v in (("smear-a", 0.8667), ("smear-b", 0.9120), ("guard-break", 0.9344))},
-    **{("cvc-yk", s): ("DEVLOG §886", v) for s, v in (("w0-0", 0.9614), ("w1-0", 0.3191), ("w1-1", 0.9505), ("w2-0", 0.1648), ("w3-0", 0.3511))},
+    **{("cvc-hk", s): ("DEVLOG §886", v) for s, v in (("w1-0", 0.3833), ("w3-0", 0.1795))},
+    **{("fx-a", s): ("DEVLOG §886", v) for s, v in (("smear-a", 0.8667), ("smear-b", 0.9120))},
+    **{("cvc-yk", s): ("DEVLOG §886", v) for s, v in (("w1-0", 0.3191), ("w2-0", 0.1648), ("w3-0", 0.3511))},
+    # STYLE_INKWASH step 2 (the ink-wash battle effects, presentation only): every still newly under SSIM 0.98 (§892), and every §886
+    # still more than FLOOR under its SSIM then (§886 + §892, re-pinned), with its SSIM against the frozen page (key mode on ink-batch's
+    # page, 2026-12-14)
+    **{("cvc-ii", s): ("DEVLOG §886 + §892", v) for s, v in (("w0-0", 0.7417), ("w1-1", 0.9033), ("w3-0", 0.8415))},
+    **{("cvc-ik", s): ("DEVLOG §886 + §892", v) for s, v in (("w1-0", 0.2751), ("w1-1", 0.7963), ("w2-0", 0.1207))},
+    **{("cvc-hk", s): ("DEVLOG §886 + §892", v) for s, v in (("w0-0", 0.2978), ("w2-0", 0.3149))},
+    **{("cine-ken", s): ("DEVLOG §886 + §892", v) for s, v in (("ken-nozarashi-026", 0.6256),)},
+    **{("fx-a", s): ("DEVLOG §886 + §892", v) for s, v in (("guard-break", 0.9079),)},
+    **{("cvc-yk", s): ("DEVLOG §886 + §892", v) for s, v in (("w0-0", 0.9259), ("w1-1", 0.8640))},
+    **{("cvc-kh", s): ("DEVLOG §892", v) for s, v in (("w1-1", 0.9398),)},
+    **{("cvc-hk", s): ("DEVLOG §892", v) for s, v in (("w1-1", 0.9664),)},
+    **{("cine-ken", s): ("DEVLOG §892", v) for s, v in (("ken-nozarashi-096", 0.9199), ("ken-bankai-080", 0.8958), ("ken-bankai-120", 0.9236))},
+    **{("fx-a", s): ("DEVLOG §892", v) for s, v in (("hud-7", 0.9775), ("sig", 0.9650), ("sp2", 0.9690))},
+    **{("mobile", s): ("DEVLOG §892", v) for s, v in (("cine", 0.8874),)},
+    **{("cine-hisagi", s): ("DEVLOG §892", v) for s, v in (("83968-1s", 0.9703), ("83968-2s", 0.9737), ("83969-2s", 0.9630), ("83977-1s", 0.9609), ("83977-2s", 0.9556), ("83978-1s", 0.9701), ("83978-2s", 0.9649), ("83997-1s", 0.9249), ("83997-2s", 0.9710), ("83995-1s", 0.9690))},
+    **{("cine-yama", s): ("DEVLOG §892", v) for s, v in (("87450-2s", 0.9679), ("87451-1s", 0.9683), ("87452-1s", 0.9750))},
 }
 FLOOR = 0.02     # a retired still fails below its SSIM at retirement less this (M6 final review M11)
 M4 = {}          # (M4a marked the stills that showed Yamamoto; M4b ported him, nothing is left to mark)
