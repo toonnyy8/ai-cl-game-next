@@ -39,7 +39,7 @@ var<private> IPAL: array<vec4f, 64> = array<vec4f, 64>(
   IK_CORE, IK_BODY, IK_SHADE, IK_EDGE,   // 4
   IC_CORE, IC_BODY, IC_SHADE, IC_EDGE,   // 5 INK with a paper core
   IK_CORE, IK_BODY, IK_SHADE, IK_EDGE,   // 6
-  vec4f(0.9333, 0.9333, 0.9176, 0.0), vec4f(0.6196, 0.6275, 0.6588, 1.4), vec4f(0.2980, 0.3059, 0.3451, 0.45), vec4f(0.0588, 0.0588, 0.0784, 0.10),   // 7 DUST wash (ink-aura: a puff dries from 重 grey to 淡, ink rim)
+  vec4f(0.9333, 0.9333, 0.9176, 0.0), vec4f(0.7451, 0.7529, 0.7765, 1.4), vec4f(0.4392, 0.4471, 0.4863, 0.18), vec4f(0.0588, 0.0588, 0.0784, 0.06),   // 7 DUST wash (ink-aura: a puff dries from 重 grey to 淡, ink rim; light granulation and fibres so it reads as wash, not grime)
   vec4f(0.9333, 0.9333, 0.9176, 0.0), vec4f(0.9020, 0.9020, 0.8824, 1.2), vec4f(0.6784, 0.6863, 0.7176, 0.35), vec4f(0.0784, 0.0784, 0.0980, 0.08),   // 8 ASH / paper wash (ink-aura: ash flakes, and white energy as paper inside a fine ink rim)
   IK_CORE, IK_BODY, IK_SHADE, IK_EDGE,   // 9
   vec4f(1.0000, 0.9098, 0.9098, 0.0), vec4f(0.8588, 0.3608, 0.3804, 1.6), vec4f(0.7804, 0.0510, 0.1020, 0.4), vec4f(0.3608, 0.0000, 0.0392, 0.10),   // 10 BLOOD wash
