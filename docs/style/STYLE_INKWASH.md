@@ -1,6 +1,6 @@
 # STYLE_INKWASH: the battle effects in ink wash (2026-12-14)
 
-Status: references done (docs/research/inkwash/notes.md), design in §3, prototype next.
+Status: prototype approved 2026-12-14 (§4); step 2 runs in six parallel lanes (§5).
 
 ## 1. The request and the decisions
 
@@ -74,3 +74,53 @@ read wrong on the floor. T7 backruns on big stains go to the second phase.
    - each kit's `draw/` and `cine/` effects;
    - puffs, dust and particles;
    - impact frames.
+
+## 4. The prototype and the user's word (2026-12-14)
+
+The prototype is on branch `ink-spike`, cut from `hf-dmg` (commits cd22aa88, eccee7dc and 1e91e7d8; playtest Artifact v14). It
+changed four families:
+- the cut and heavy hit stamps, with a damp-paper backing in the blended `fxa` batch (no alpha-to-coverage screen door);
+- the HF8 splats and the HF10 stains (T3 bleed as k grows over √t, drying over `*INK-STAIN-DRY*` 2.5 s);
+- `vfx_smear` and the HF9 brush (the T9 profile `*INK-STROKE*`, T5 dry brush, a paper spine);
+- the `ink` impact preset: the scene is read at a domain-warped point, with paper grain on the light side and a 焦 rim over a 重 wash
+  on the dark side (`"wash"` rides the keep-sat lane, because the post block has no free float).
+
+The shader flag is `INK` = +256 on pk. `IPAL` in `fx-toon-pal.wgsl` is the ink version of palette p:
+- core: the paper core (w: its size);
+- body: dry 淡 (w: rim px);
+- shade: wet 焦 (w: granulation);
+- edge: the rim colour (w: fibre bleed).
+
+Cost: 7 `vnoise` on ink shapes, or 8 plus 1 hash on strokes; shapes without the flag are unchanged. Gates: 600 / 0 / 8, clippy
+0 / 0 / 0, cvc 88 equal, allocs 0, page-smoke 18 / 18, `stills --base` 104 of 137 byte-identical, and the 33 that moved all show
+hits, smears or impacts.
+
+The user's answers on the before|after sheets (AskUserQuestion, 2026-12-14):
+
+| Question | Answer | Consequence |
+|---|---|---|
+| May this direction go to every effect? | 「可以，分線改完全部 (推薦)」 | Step 2 in parallel lanes (§5). Rejected: playtest first; change the direction. |
+| The damp-paper backing reads as grey smoke. | 「改成更小更亮的紙白暈 (推薦)」 | A smaller radius and near paper white: a tight contrast ground behind the ink star, not a grey cloud. Rejected: drop it; keep it. |
+| The floor stains are too small to show the bleed and drying. | 「變大加疊色混合 (推薦)」 | Larger radii, drawn with T8 multiply (a new blend and pipeline entry): overlaps darken and there is no white halo. Rejected: larger only; keep them small. |
+
+The lead's ruling on the prototype's weak spot: kits with no smear of their own default to look 1 (Kenpachi's REIATSU yellow), so
+base Ichigo and Hisagi swing yellow ink. Under 「墨+紙白+角色自己的色」 a kit without its own colour gets ink with a paper core
+(`INK_CORE`); only Kenpachi keeps the yellow.
+
+## 5. Step 2: the lanes
+
+Each lane is one worktree and branch cut from `ink-spike`, and is merged on `ink-batch`.
+
+| Lane | Owns (files) | IPAL rows it designs |
+|---|---|---|
+| ink-stamp | `fx/stamps.rs` (every other stamp kind), `fx/splat.rs`, `fx/feedback.rs`; the shaders `fx-toon.frag.wgsl`, `fx.frag.wgsl`, `fx.vert.wgsl`, `composite-fx.frag.wgsl`; the T8 multiply for stains (`duel-app` render pipes and frame) | 3 INK, 5 HIT, 6 SMOKE, 9 SOUL, 10 BLOOD, 11 BLACK_SMOKE |
+| ink-trail | `fx/vfx.rs` trails and brush, `fx/shapes.rs`, `draw/fighter.rs` (the smear default) | 2 REIATSU, 4 STEEL, 12 BLUE |
+| ink-aura | `fx/vfx.rs` auras (`vfx_aura`, `garb_aura`), `fx/mod.rs` (particles, rings), `fx/crack.rs` | 1 EMBER, 7 DUST, 8 ASH |
+| ink-ken | `draw/ken.rs`, `fx/hazard.rs` | none |
+| ink-ih | `draw/ichigo.rs`, `draw/hisagi/*` | 13 JADE, 14 GOLD |
+| ink-yama | `draw/yama/*` | 0 FIRE, 15 FLAME (fire stays fire; only its smoke, ash and shock turn ink) |
+
+- `cine/` stays as it is: cinematics were not in scope.
+- Only ink-stamp edits shader logic. The other lanes edit only their own IPAL rows, and ask the lead for anything more.
+- The lead does the integration: merging the lanes, unioning `tuning.json`, repinning the data, retiring the draw / stills rows with
+  their measured SSIMs (§890), the full gates, and the before|after sheets for the user.
