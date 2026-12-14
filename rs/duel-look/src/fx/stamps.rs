@@ -6,7 +6,7 @@
 use super::shapes::*;
 use super::vfx::{flash_light, n_of, t_blob};
 use super::{Ctx, Em, P_T_SHARD};
-use duel_sim::math::{f_abs, f_cos, f_hypot, f_max, f_min, f_mod, f_sin};
+use duel_sim::math::{f_abs, f_cos, f_hypot, f_max, f_min, f_mod, f_sin, f_sqrt};
 
 const STAMP_N: usize = 48;
 const STAMP_STRIDE: usize = 12;
@@ -794,6 +794,12 @@ pub fn slash_mark(o: [f32; 3], dx: f32, dz: f32, yaw: f32, pitch: f32, r0: f32, 
     Some(([0, 1, 2].map(|i| o[i] + d * u[i]), [0, 1, 2].map(|i| o[i] + (d + l) * u[i]), 0.98 * (1.0 - t * t)))
 }
 
+/// STYLE_INKWASH §7: the lowest pitch that keeps a mark's head, REACH out from height Y, 0.05 m above the ground.
+fn slash_pitch_floor(y: f32, reach: f32) -> f32 {
+    let lo = f_max(-1.0, f_min(1.0, -(y - 0.05) / reach));
+    f_atan2(lo, f_sqrt(1.0 - lo * lo))
+}
+
 /// STYLE_INKWASH §7 (the user, 2026-12-14: 「集中對手後不要有灰白色霧氣，與之相對的請一句攻擊強度從對手背後飛散出斬痕」): the slash marks
 /// a hit throws out of the victim's back. One stamp holds them all: tier `n` mod 4 (`slash_tier`), red `n` >= 4 (a counter: every
 /// third mark blood red); the count, each mark's direction in the `*INK-SLASH-CONE*` round the hit direction, its length and speed
@@ -812,8 +818,8 @@ fn st_slash(c: &mut Ctx, s: &S) -> bool {
     for i in 0..n {
         let f = i as f32;
         let yaw = half * (2.0 * hash01(f, s.seed) - 1.0);
-        let pitch = half * (2.0 * hash01(f + 3.1, s.seed) - 1.0);
         let (l, sp) = (len * (0.75 + 0.5 * hash01(f + 5.3, s.seed)), speed * (0.7 + 0.6 * hash01(f + 7.7, s.seed)));
+        let pitch = f_max(half * (2.0 * hash01(f + 3.1, s.seed) - 1.0), slash_pitch_floor(s.y, r0 + 0.5 * sp * life + l));
         let Some((p0, p1, k)) = slash_mark(o, s.dx, s.dz, yaw, pitch, r0, l, sp, life, a) else { continue };
         let k = k * near_cam(c.cam, p1[0], p1[2], 0.6, 1.6);
         if k < 0.02 {
@@ -836,7 +842,7 @@ pub fn vfx_slash(c: &mut Em, p: [f32; 3], dx: f32, dz: f32, tier: usize, red: bo
     let st = &mut c.fx.stamps;
     let Some(i) = (0..STAMP_N).find(|&i| st.s[i * STAMP_STRIDE] == 0.0) else { return };
     let seed = f_mod(f_abs(13.7 * p[0] + 7.1 * p[2] + 3.3 * p[1] + 5.9 * c.clock), 40.0);
-    let n = tier as f32 + if red { 4.0 } else { 0.0 };
+    let n = tier.min(2) as f32 + if red { 4.0 } else { 0.0 };
     let o = i * STAMP_STRIDE;
     st.s[o..o + STAMP_STRIDE].copy_from_slice(&[Kind::Slash as i32 as f32, p[0], p[1], p[2], dx, 0.0, dz, 0.0, 1.0, seed, n, 0.0]);
 }
@@ -1085,6 +1091,10 @@ mod slash_tests {
             assert!(kk < k, "dries as it flies");
         }
         assert!(slash_mark(o, 0.6, 0.8, 0.0, 0.0, 0.3, 0.5, 5.0, 0.4, 0.4).is_none(), "gone at its life");
+        for (y, reach) in [(1.2, 2.0), (0.3, 3.0), (0.02, 1.0), (1.0, 0.5)] {
+            let p = slash_pitch_floor(y, reach);
+            assert!(y + reach * f_sin(p) >= 0.05 - 1e-4, "the head stays above the ground ({y}, {reach})");
+        }
         assert_eq!((slash_tier("cut"), slash_tier("heavy"), slash_tier("fire"), slash_tier("breaker"), slash_tier("counter")), (0, 1, 1, 2, 2));
     }
 }

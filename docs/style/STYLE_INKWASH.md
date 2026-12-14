@@ -224,11 +224,16 @@ The lead's reading and the starting values (tuned on the playtest):
   - Step dust; the heavy hit's blood droplets; the breaker's blood blobs; fire; rock chips; the guard hexagon; the clash star.
   - **Kenpachi's ground-cut dust** (`fx/hazard.rs` `vfx_line_cut`), the grey row along his Buttagiru crack.
     - It is the move's own crack, drawn on a whiff too, so it stays until the user rules.
+  - **Cinematic hits** keep their own dust (`cine/hisagi.rs`, `cine/ken.rs` shockwaves and `ke_z_dust`) and throw no slash marks
+    (`vfx_slash` runs only outside a cinematic). The Kikon rush's 5 dust puffs (`vfx_kikon_rush`), a dash, stay too. Both wait
+    for the user's playtest.
 - **Slash marks** (`fx/stamps.rs` `vfx_slash`, `st_slash`, `slash_mark`; spawned in `fx/feedback.rs` `show_hit`):
   - Each hit takes one stamp (kind 31) in the fixed 48-slot pool.
     - It takes only a free slot and is the first stamp evicted.
     - Its seed comes from its place and the fx clock, so the other stamps keep their slots and seeds.
   - Origin: the victim's axis at the hit's height. Direction: `hit_dir`.
+  - Each mark's pitch is floored so its head, at its farthest, stays 0.05 m above the ground (`slash_pitch_floor`, after the
+    final review: at chest height about 1 mark in 4 of a breaker had ended under the floor).
   - Each mark is a `fx_crescent` comet:
     - paper core in an ink rim (`INK_CORE`; `INK_BLOOD` on every third mark of a counter);
     - T9 profile;
@@ -246,7 +251,8 @@ The lead's reading and the starting values (tuned on the playtest):
   | `*INK-SLASH-CONE*` | [70.0, 0.3] | full cone (deg); start radius from the axis (m) |
   | `*INK-SLASH-LIFE*` | [0.35, 0.45, 0.6] | seconds per tier |
 
-- **Test**: `fx::stamps::slash_tests::marks_leave_the_victims_back_and_dry`.
+- **Test**: `fx::stamps::slash_tests::marks_leave_the_victims_back_and_dry` (the tail, the head, the dry, the tiers, the pitch floor).
+- **Final review** (Fable, 2026-12-14): 0 Critical, 2 Important (the floor: fixed; the cinematic hits: left to the user, above), 6 Minor (`.superpowers` scratch, not committed).
 - **Gates**: host tests 603 / 0 / 8; clippy 0 / 0 / 0; check-data PASS; cvc 88 equal; alloc test 10; draw 2 OK + 137 RETIRED, nothing new, allocs 0 in all 139; page-smoke 18/18; key stills 137 byte-identical over `--twice`, exit 0.
 - **Retired**: cvc-ik w3-0 re-pinned 0.1409 → 0.1195 (`PARITY_RETIRED.md`, §886 + §894). No draw row moved.
-- **Playtest**: v18 (v17 was the lane's build, before the knockdown puffs went).
+- **Playtest**: v19 (v17 still had the knockdown puffs; v18 the marks under the floor).
