@@ -156,6 +156,8 @@ impl<'d> Scene<'d> {
             stage_debris(&mut self.em(), x, z, 3, 1.0);
         }
         if !staged {
+            let q = pos_of(m, def); // (STYLE_INKWASH §7: the slash marks out of the victim's back, from its axis at the hit's height)
+            vfx_slash(&mut self.em(), [q[0], y, q[2]], dx, dz, slash_tier(look), counter);
             super::splat::on_hit(&mut self.em(), x, y, z, dx, dz, look, dmg);
             self.dmg_hit(m, att, def, hs, counter, dmg, kind);
         }

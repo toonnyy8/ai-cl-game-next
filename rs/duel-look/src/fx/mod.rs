@@ -114,6 +114,15 @@ pub struct Knobs {
     /// `*INK-AURA-MARK*`: the stage's scorch and crack marks bleed and dry (crack.rs draw_marks): the presence they land at, the
     /// seconds of their sqrt(t) spread to full size, the seconds they take to dry, and the load they dry to (the T5 bristles open).
     pub ink_mark: [f32; 4],
+    /// `*INK-SLASH-…*` (STYLE_INKWASH §7: the slash marks out of a hit victim's back, by tier light / heavy / breaker-counter):
+    /// N the counts [lo hi] per tier; LEN the lengths per tier and the stroke's half-width x its length; SPEED the launch speeds
+    /// (m/s, easing to 0 over the life); CONE the full cone (degrees) round the hit direction and the start radius from the body's
+    /// axis (m); LIFE the seconds per tier.
+    pub ink_slash_n: [f32; 6],
+    pub ink_slash_len: [f32; 4],
+    pub ink_slash_speed: [f32; 3],
+    pub ink_slash_cone: [f32; 2],
+    pub ink_slash_life: [f32; 3],
 }
 
 impl Knobs {
@@ -139,6 +148,11 @@ impl Knobs {
             ink_stroke: arr::<5>(d, "*INK-STROKE*"),
             ink_trail: arr::<5>(d, "*INK-TRAIL-SMEAR*"),
             ink_mark: guard(arr::<4>(d, "*INK-AURA-MARK*"), &[1, 2]),
+            ink_slash_n: arr::<6>(d, "*INK-SLASH-N*"),
+            ink_slash_len: arr::<4>(d, "*INK-SLASH-LEN*"),
+            ink_slash_speed: arr::<3>(d, "*INK-SLASH-SPEED*"),
+            ink_slash_cone: arr::<2>(d, "*INK-SLASH-CONE*"),
+            ink_slash_life: guard(arr::<3>(d, "*INK-SLASH-LIFE*"), &[0, 1, 2]),
         }
     }
 }
