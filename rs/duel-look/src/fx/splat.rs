@@ -233,7 +233,7 @@ pub fn draw_stains(c: &mut Ctx) {
         }
     }
     let tiers = overlap_tiers(&at, live);
-    for i in 0..live {
+    for (i, &tier) in tiers.iter().enumerate().take(live) {
         let o = i * STAIN_STRIDE;
         let v: [f32; STAIN_STRIDE] = c.fx.stage.stains.s[o..o + STAIN_STRIDE].try_into().unwrap();
         let (x, z, r0, born, pal, ux, uz, alpha) = (v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
@@ -247,7 +247,7 @@ pub fn draw_stains(c: &mut Ctx) {
         let (age, [k0, tb], dry, [br, rw, h0, g0, h1, g1]) = (tm - born, c.fx.knobs.ink_bleed, c.fx.knobs.ink_dry, c.fx.knobs.ink_stain);
         let grow = k0 + (1.0 - k0) * f_sqrt(f_min(1.0, age / tb));
         let (k, load) = (0.98 * alpha * grow, 1.0 - f_min(1.0, age / dry));
-        let (sd, y, pal) = (3.7 * x + 1.3 * z + 0.37, 0.006 + 0.0011 * (i % 8) as f32, MUL + INK + pal + 32.0 * tiers[i] as f32);
+        let (sd, y, pal) = (3.7 * x + 1.3 * z + 0.37, 0.006 + 0.0011 * (i % 8) as f32, MUL + INK + pal + 32.0 * tier as f32);
         ground_blob(c, x, y, z, br * r, ux, uz, f_abs(sd), load, toon_a(pal, k)); // (a seed < 0 would read as a stroke)
         let rays = if r < 0.3 { 3 } else { 6 };
         let step = 6.2831855 / rays as f32;
