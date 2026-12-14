@@ -148,7 +148,7 @@ fn nade_hairline(c: &mut Ctx, x: f32, z: f32, fx: f32, fz: f32, px: f32, pz: f32
         false,
         0.02,
         150.0 + seed,
-        PAL_INK,
+        INK + PAL_INK,
         0.98,
         0.2,
     );
@@ -171,7 +171,7 @@ pub fn sk_moves(c: &mut Ctx, pos: [f32; 3], yaw: f32, code: i64, sf: i64, ti: i6
             if (38..=52).contains(&sf) {
                 let g = f_min(1.0, (sf - 37) as f32 / 3.0);
                 let k = f_clamp(0.98 * ((53 - sf) as f32 / 7.0), 0.0, 0.98);
-                ground_seg(c, x + 0.6 * fx, z + 0.6 * fz, x + 2.4 * fx, z + 2.4 * fz, 0.012, 0.05, 1.0, 0.6, 151.0 + seed, 0.15, toon_a(PAL_INK, k));
+                ground_seg(c, x + 0.6 * fx, z + 0.6 * fz, x + 2.4 * fx, z + 2.4 * fz, 0.012, 0.05, 1.0, 0.6, 151.0 + seed, 0.15, toon_a(INK + PAL_INK, k));
                 ground_seg(c, x + 0.6 * fx, z + 0.6 * fz, x + 2.4 * fx, z + 2.4 * fz, 0.014, 0.02, 1.0, 0.6, 152.0 + seed, 0.1, toon_a(PAL_EMBER, k));
                 for j in 0..14 {
                     let sd = if j < 7 { -1.0 } else { 1.0 };
@@ -198,7 +198,7 @@ pub fn sk_moves(c: &mut Ctx, pos: [f32; 3], yaw: f32, code: i64, sf: i64, ti: i6
                     tring(c, x, 0.0, z, rr, 0.05, PAL_EMBER, k, seed + 1.0, 32);
                 }
                 let i = away_from_eye(c.cam, [x, 1.05, z], 0.7);
-                fx_disc(c, i[0], i[1], i[2], 0.85, 0.25, 170.0 + seed, PAL_INK, 0.9 * k, 0.0);
+                fx_disc(c, i[0], i[1], i[2], 0.85, 0.25, 170.0 + seed, INK + PAL_INK, 0.9 * k, 0.0);
                 for i in 0..18 {
                     if i < n {
                         let f = i as f32;
@@ -222,7 +222,7 @@ pub fn sk_moves(c: &mut Ctx, pos: [f32; 3], yaw: f32, code: i64, sf: i64, ti: i6
             if (38..=64).contains(&sf) {
                 let g = f_min(1.0, (sf - 37) as f32 / 3.0);
                 let k = f_clamp(0.98 * ((65 - sf) as f32 / 8.0), 0.0, 0.98);
-                ground_seg(c, x + 0.6 * fx, z + 0.6 * fz, x + 8.0 * fx, z + 8.0 * fz, 0.012, 0.05, 1.0, 0.6, 151.0 + seed, 0.15, toon_a(PAL_INK, k));
+                ground_seg(c, x + 0.6 * fx, z + 0.6 * fz, x + 8.0 * fx, z + 8.0 * fz, 0.012, 0.05, 1.0, 0.6, 151.0 + seed, 0.15, toon_a(INK + PAL_INK, k));
                 ground_seg(c, x + 0.6 * fx, z + 0.6 * fz, x + 8.0 * fx, z + 8.0 * fz, 0.014, 0.02, 1.0, 0.6, 152.0 + seed, 0.1, toon_a(PAL_EMBER, k));
                 for j in 0..20 {
                     let sd = if j < 10 { -1.0 } else { 1.0 };
@@ -547,7 +547,7 @@ pub fn tornado_look(c: &mut Ctx, kn: &Knobs, m: &Match, hz: &Hazard, pos: &dyn F
                 let (p0, p1) = ([x + ox0, yb + tilt * sa0, z + oz0], [x + ox1, yb + tilt * sa1, z + oz1]);
                 let (sd, ph) = (seed + 12.0 * bf + i as f32, dr + i as f32);
                 if far {
-                    ya_seg(c, p0, p1, tk, tk, 0, k, sd, ph, PAL_INK);
+                    ya_seg(c, p0, p1, tk, tk, 0, k, sd, ph, INK + PAL_INK);
                 } else {
                     ya_seg(c, p0, p1, tk, tk, ti, k, sd, ph, PAL_FIRE);
                 }

@@ -66,14 +66,14 @@ pub fn ya_dead(c: &mut Ctx, fl: &mut FighterLooks, clip: &Clip, frame: i64, at: 
 /// port: yama-look.lisp %YA-CRACK-STAR — the ground broken round a disc of radius R: an INK ring with an EMBER hairline (PULSE), six
 /// radial INK cracks with ember cores.
 pub(crate) fn crack_star(c: &mut Ctx, x: f32, z: f32, r: f32, k: f32, pulse: f32, seed: f32) {
-    tring(c, x, 0.0, z, r, 0.08, PAL_INK, k, seed + 1.0, 32);
+    tring(c, x, 0.0, z, r, 0.08, INK + PAL_INK, k, seed + 1.0, 32);
     tring(c, x, 0.006, z, 0.94 * r, 0.022, PAL_EMBER, k * pulse, seed + 2.0, 32);
     for i in 0..6 {
         let f = i as f32;
         let a = 1.0472 * f + hash01(f, seed);
         let (cs, s) = (f_cos(a), f_sin(a));
         let r2 = r * (1.1 + 0.5 * hash01(f, 3.1));
-        ground_seg(c, x + 0.3 * r * cs, z + 0.3 * r * s, x + r2 * cs, z + r2 * s, 0.01, 0.045, 1.0, 0.3, seed + f, 0.2, toon_a(PAL_INK, k));
+        ground_seg(c, x + 0.3 * r * cs, z + 0.3 * r * s, x + r2 * cs, z + r2 * s, 0.01, 0.045, 1.0, 0.3, seed + f, 0.2, toon_a(INK + PAL_INK, k));
         ground_seg(c, x + 0.3 * r * cs, z + 0.3 * r * s, x + 0.8 * r2 * cs, z + 0.8 * r2 * s, 0.013, 0.012, 1.0, 0.3, seed + f + 9.0, 0.1, toon_a(PAL_EMBER, k * pulse));
     }
 }
@@ -157,7 +157,7 @@ pub fn swarm_look(c: &mut Ctx, fl: &mut FighterLooks, hz: &Hazard, rdt: f32) {
     let trav = f_min(2.5, 0.1 * age as f32);
     let seed = 7.0 * yaw;
     if trav > 0.1 {
-        ground_seg(c, x - trav * fx, z - trav * fz, x + -0.5 * fx, z + -0.5 * fz, 0.012, 0.55 * w, 0.2, 1.0, seed, 0.3, toon_a(PAL_ASH, 0.45 * k));
+        ground_seg(c, x - trav * fx, z - trav * fz, x + -0.5 * fx, z + -0.5 * fz, 0.012, 0.55 * w, 0.2, 1.0, seed, 0.3, toon_a(INK + PAL_ASH, 0.45 * k));
     }
     let crawl = fl.kn.kits.ya.clips.sk_crawl;
     for i in 0..4 {
@@ -206,10 +206,10 @@ pub fn tower_hgt(kn: &Knobs, lv: i64, g: i64) -> f32 {
 fn climber(c: &mut Ctx, p: [f32; 3], a: [f32; 3], t: [f32; 3], sc: f32, k: f32, sd: f32, ph: f32, hand: bool) {
     let ([ox, oy, oz], [ax, ay, az], [tx, ty, tz]) = (p, a, t);
     let (sx, sy, sz) = (ox + 0.32 * sc * ax, oy + 0.32 * sc * ay, oz + 0.32 * sc * az);
-    fx_disc(c, ox + 0.18 * sc * ax, oy + 0.18 * sc * ay, oz + 0.18 * sc * az, 0.12 * sc, 0.15, sd, PAL_INK, k, 0.05);
+    fx_disc(c, ox + 0.18 * sc * ax, oy + 0.18 * sc * ay, oz + 0.18 * sc * az, 0.12 * sc, 0.15, sd, INK + PAL_INK, k, 0.05);
     for b in 0..2 {
         let u = 0.13 + 0.09 * b as f32;
-        fx_shard(c, ox + u * sc * ax, oy + u * sc * ay, oz + u * sc * az, tx, ty, tz, 0.22 * sc, 0.016 * sc, 0.05, sd + 1.0 + b as f32, PAL_ASH, k, 0.12);
+        fx_shard(c, ox + u * sc * ax, oy + u * sc * ay, oz + u * sc * az, tx, ty, tz, 0.22 * sc, 0.016 * sc, 0.05, sd + 1.0 + b as f32, INK + PAL_ASH, k, 0.12);
     }
     for b in 0..2 {
         let sg = if b == 0 { -1.0 } else { 1.0 };
@@ -217,7 +217,7 @@ fn climber(c: &mut Ctx, p: [f32; 3], a: [f32; 3], t: [f32; 3], sc: f32, k: f32, 
         let (vx, vy, vz) = (sc * (0.5 * ax + sg * w * tx), sc * (0.5 * ay + sg * w * ty), sc * (0.5 * az + sg * w * tz));
         let l = f_max(0.01, f_sqrt(vx * vx + vy * vy + vz * vz));
         let (dx, dy, dz) = (vx / l, vy / l, vz / l);
-        fx_shard(c, sx + 0.4 * vx, sy + 0.4 * vy, sz + 0.4 * vz, dx, dy, dz, l, 0.045 * sc, 0.05, sd + 2.0 + sg, PAL_INK, k, 0.08);
+        fx_shard(c, sx + 0.4 * vx, sy + 0.4 * vy, sz + 0.4 * vz, dx, dy, dz, l, 0.045 * sc, 0.05, sd + 2.0 + sg, INK + PAL_INK, k, 0.08);
         if hand {
             for g in 0..3 {
                 let e = 0.6 * (g as f32 - 1.0);
@@ -236,14 +236,14 @@ fn climber(c: &mut Ctx, p: [f32; 3], a: [f32; 3], t: [f32; 3], sc: f32, k: f32, 
                     0.022 * sc,
                     0.05,
                     sd + 4.0 + sg + g as f32,
-                    PAL_INK,
+                    INK + PAL_INK,
                     k,
                     0.1,
                 );
             }
         }
     }
-    fx_disc(c, ox + 0.47 * sc * ax, oy + 0.47 * sc * ay, oz + 0.47 * sc * az, 0.12 * sc, 0.08, sd + 6.0, PAL_INK, k, 0.16);
+    fx_disc(c, ox + 0.47 * sc * ax, oy + 0.47 * sc * ay, oz + 0.47 * sc * az, 0.12 * sc, 0.08, sd + 6.0, INK + PAL_INK, k, 0.16);
     fx_disc(c, ox + 0.47 * sc * ax + 0.035 * sc * tx, oy + 0.49 * sc * ay + 0.035 * sc * ty, oz + 0.47 * sc * az + 0.035 * sc * tz, 0.034 * sc, 0.0, sd + 7.0, PAL_BLOOD, k, 0.24);
 }
 
@@ -300,7 +300,7 @@ fn cone_draw(c: &mut Ctx, a: &Cone) {
                 let kj = if y > yc { k * f_clamp(1.0 - (y - yc) / (0.25 * h), 0.0, 1.0) } else { k };
                 if y < h && y >= lo && y < hi && kj > 0.02 {
                     let yl = (y - lo) + gap;
-                    fx_disc(c, bx + yl * ax, f_max(0.85 * r, lo + yl * ay), bz + yl * az, r, 0.25, seed + j as f32 + 20.0, PAL_BLACK_SMOKE, kj, 0.0);
+                    fx_disc(c, bx + yl * ax, f_max(0.85 * r, lo + yl * ay), bz + yl * az, r, 0.25, seed + j as f32 + 20.0, INK + PAL_BLACK_SMOKE, kj, 0.0);
                 }
             }
         }
@@ -391,8 +391,8 @@ fn tower_cut_fx(c: &mut Ctx, x: f32, z: f32, hb: f32, ox: f32, oz: f32, r0: f32,
     let (x0, z0) = (ox + r * (ca * bx + sa * rx), oz + r * (ca * bz + sa * rz));
     let (x1, z1) = (ox + r * (hc * bx + hs * rx), oz + r * (hc * bz + hs * rz));
     let (xm, zm) = (ox + rm * (cm * bx + sm * rx), oz + rm * (cm * bz + sm * rz));
-    fx_crescent(c, [x0, y - 0.06, z0], [x1, y + 0.06, z1], [xm, y, zm], 0.17, true, 0.1, 31.0, PAL_INK, k, 0.9);
-    fx_crescent(c, [x0, y - 0.05, z0], [x1, y + 0.07, z1], [xm, y + 0.01, zm], 0.09, false, 0.05, 32.0, PAL_ASH, k, 0.95);
+    fx_crescent(c, [x0, y - 0.06, z0], [x1, y + 0.06, z1], [xm, y, zm], 0.17, true, 0.1, 31.0, INK_CORE, k, 0.9);
+    fx_crescent(c, [x0, y - 0.05, z0], [x1, y + 0.07, z1], [xm, y + 0.01, zm], 0.09, false, 0.05, 32.0, INK + PAL_ASH, k, 0.95);
     if cut >= 0 {
         let t = cut as f32 * 0.0167;
         for i in 0..10 {
@@ -406,10 +406,10 @@ fn tower_cut_fx(c: &mut Ctx, x: f32, z: f32, hb: f32, ox: f32, oz: f32, r0: f32,
             let qy = f_max(0.06, (y + vy * t) - 4.9 * t * t);
             let sp = 6.2832 * h1 + 0.7 * cut as f32;
             if i % 4 == 0 {
-                fx_disc(c, qx, qy + 0.04, qz, 0.1, 0.08, 40.0 + fi, PAL_INK, k, 0.6);
+                fx_disc(c, qx, qy + 0.04, qz, 0.1, 0.08, 40.0 + fi, INK + PAL_INK, k, 0.6);
                 fx_disc(c, qx, qy + 0.06, qz, 0.028, 0.0, 41.0 + fi, PAL_BLOOD, k, 0.68);
             } else {
-                fx_shard(c, qx, qy, qz, f_cos(sp), 0.4 * f_sin(sp), f_sin(sp), 0.3, 0.035, 0.05, 42.0 + fi, if i % 2 == 0 { PAL_ASH } else { PAL_INK }, k, 0.6);
+                fx_shard(c, qx, qy, qz, f_cos(sp), 0.4 * f_sin(sp), f_sin(sp), 0.3, 0.035, 0.05, 42.0 + fi, if i % 2 == 0 { INK + PAL_ASH } else { INK + PAL_INK }, k, 0.6);
             }
         }
     }
@@ -525,8 +525,8 @@ pub fn topple_look(c: &mut Ctx, fl: &mut FighterLooks, hz: &Hazard, rdt: f32) {
         return;
     }
     let t1 = (age - 2) as f32 / 60.0;
-    ground_seg(c, bx, bz, bx + ll * fx, bz + ll * fz, 0.01, 0.95, 1.0, 0.4, seed, 0.3, toon_a(PAL_ASH, 0.6 * k));
-    ground_seg(c, bx, bz, bx + ll * fx, bz + ll * fz, 0.014, 0.09, 1.0, 0.3, seed + 1.0, 0.25, toon_a(PAL_INK, k));
+    ground_seg(c, bx, bz, bx + ll * fx, bz + ll * fz, 0.01, 0.95, 1.0, 0.4, seed, 0.3, toon_a(INK + PAL_ASH, 0.6 * k));
+    ground_seg(c, bx, bz, bx + ll * fx, bz + ll * fz, 0.014, 0.09, 1.0, 0.3, seed + 1.0, 0.25, toon_a(INK + PAL_INK, k));
     let nb = if big { 6 } else { 4 };
     for i in 0..nb {
         let fi = i as f32;
@@ -544,10 +544,10 @@ pub fn topple_look(c: &mut Ctx, fl: &mut FighterLooks, hz: &Hazard, rdt: f32) {
         let (cx, cz) = (bx + u * fx + v * px, bz + u * fz + v * pz);
         let sp = 6.2832 * hash01(fi + 2.0, seed) + 0.5 * age.min(14) as f32;
         if i % 3 == 0 {
-            fx_disc(c, cx, y + 0.05, cz, 0.12 * sc, 0.08, seed + fi + 30.0, PAL_INK, k, 0.12);
+            fx_disc(c, cx, y + 0.05, cz, 0.12 * sc, 0.08, seed + fi + 30.0, INK + PAL_INK, k, 0.12);
             fx_disc(c, cx + 0.03 * px, y + 0.07, cz + 0.03 * pz, 0.032 * sc, 0.0, seed + fi + 31.0, PAL_BLOOD, k, 0.2);
         } else {
-            fx_shard(c, cx, y, cz, f_cos(sp) * fx, 0.3 * f_sin(sp), f_cos(sp) * fz, 0.36 * sc, 0.04 * sc, 0.05, seed + fi + 32.0, if i % 3 == 1 { PAL_INK } else { PAL_ASH }, k, 0.1);
+            fx_shard(c, cx, y, cz, f_cos(sp) * fx, 0.3 * f_sin(sp), f_cos(sp) * fz, 0.36 * sc, 0.04 * sc, 0.05, seed + fi + 32.0, if i % 3 == 1 { INK + PAL_INK } else { INK + PAL_ASH }, k, 0.1);
         }
     }
     if age < 26 {
@@ -618,15 +618,15 @@ pub fn shatter_look(c: &mut Ctx, kn: &Knobs, hz: &Hazard, rdt: f32) {
         let (cx, cz) = (ox + r * dx, oz + r * dz);
         let sp = 6.2832 * hash01(fi + 2.0, seed) + 0.45 * age.min(14) as f32;
         if age < 6 && (r - rp) > 0.05 {
-            fx_shard(c, ox + 0.5 * (r + rp) * dx, y, oz + 0.5 * (r + rp) * dz, dx, 0.0, dz, 1.6 * (r - rp), 0.02, 0.05, seed + fi + 40.0, PAL_INK, 0.7 * k, 0.05);
+            fx_shard(c, ox + 0.5 * (r + rp) * dx, y, oz + 0.5 * (r + rp) * dz, dx, 0.0, dz, 1.6 * (r - rp), 0.02, 0.05, seed + fi + 40.0, INK + PAL_INK, 0.7 * k, 0.05);
         }
         if i < 6 {
             climber(c, [cx, y, cz], [f_cos(sp) * dx, f_sin(sp), f_cos(sp) * dz], [-dz, 0.0, dx], 1.0, k, seed + 9.0 * fi, 0.9 * dr + fi, true);
         } else if i < 14 {
-            fx_disc(c, cx, y + 0.05, cz, 0.12, 0.08, seed + fi + 30.0, PAL_INK, k, 0.12);
+            fx_disc(c, cx, y + 0.05, cz, 0.12, 0.08, seed + fi + 30.0, INK + PAL_INK, k, 0.12);
             fx_disc(c, cx - 0.03 * dz, y + 0.07, cz + 0.03 * dx, 0.032, 0.0, seed + fi + 31.0, PAL_BLOOD, k, 0.2);
         } else {
-            fx_shard(c, cx, y, cz, f_cos(sp) * dx, f_sin(sp), f_cos(sp) * dz, 0.36, 0.04, 0.05, seed + fi + 32.0, if i % 2 == 0 { PAL_INK } else { PAL_ASH }, k, 0.1);
+            fx_shard(c, cx, y, cz, f_cos(sp) * dx, f_sin(sp), f_cos(sp) * dz, 0.36, 0.04, 0.05, seed + fi + 32.0, if i % 2 == 0 { INK + PAL_INK } else { INK + PAL_ASH }, k, 0.1);
         }
     }
     let c = &mut c.em();
@@ -680,7 +680,7 @@ pub fn pile_look(c: &mut Ctx, fl: &mut FighterLooks, hz: &Hazard, rdt: f32) {
     let seed = x + 5.0 * z;
     let u = f_min(1.0, (2 + age) as f32 / 8.0);
     let k = f_clamp(0.98 * ((30 - age) as f32 / 14.0), 0.0, 0.98);
-    tring(c, x, 0.0, z, r, 0.07, PAL_INK, k, seed + 1.0, 32);
+    tring(c, x, 0.0, z, r, 0.07, INK + PAL_INK, k, seed + 1.0, 32);
     if age < 6 {
         tring(c, x, 0.006, z, 0.95 * r, 0.02, PAL_EMBER, 0.9, seed + 2.0, 32);
     }
@@ -699,12 +699,12 @@ pub fn pile_look(c: &mut Ctx, fl: &mut FighterLooks, hz: &Hazard, rdt: f32) {
         for j in 0..3 {
             let g = j as f32;
             let hh = u * (0.3 + 0.5 * g);
-            fx_disc(c, x + (rr - 0.25 * g) * cs, hh, z + (rr - 0.25 * g) * s, 0.34 - 0.06 * g, 0.2, seed + f + g, if j % 2 == 0 { PAL_BLACK_SMOKE } else { PAL_INK }, k, -1.0);
+            fx_disc(c, x + (rr - 0.25 * g) * cs, hh, z + (rr - 0.25 * g) * s, 0.34 - 0.06 * g, 0.2, seed + f + g, if j % 2 == 0 { INK + PAL_BLACK_SMOKE } else { INK + PAL_INK }, k, -1.0);
         }
     }
     if u > 0.7 {
-        fx_disc(c, x, 1.35 * u, z, 0.36, 0.2, seed + 7.0, PAL_INK, k, -1.0);
-        fx_disc(c, x, 1.68 * u, z, 0.13, 0.08, seed + 8.0, PAL_INK, k, 0.2);
+        fx_disc(c, x, 1.35 * u, z, 0.36, 0.2, seed + 7.0, INK + PAL_INK, k, -1.0);
+        fx_disc(c, x, 1.68 * u, z, 0.13, 0.08, seed + 8.0, INK + PAL_INK, k, 0.2);
         fx_disc(c, x - 0.045, 0.02 + 1.68 * u, z, 0.022, 0.0, seed + 9.0, PAL_BLOOD, k, 0.35);
         fx_disc(c, x + 0.045, 0.02 + 1.68 * u, z, 0.022, 0.0, seed + 10.0, PAL_BLOOD, k, 0.35);
     }
@@ -851,7 +851,7 @@ pub fn tear_dust(c: &mut Ctx, ax: f32, az: f32, fx: f32, fz: f32, len: f32, w: f
             let r = sz * (0.7 + 0.8 * e) * (0.55 + 0.9 * h1);
             let y = 0.04 + q * (0.15 + 0.35 * h2) * e + 0.6 * r;
             let k = 0.92 * f_clamp(m / 0.45, 0.0, 1.0);
-            fx_disc(c, ax + u * fx + lat * nx, y, az + u * fz + lat * nz, r, 0.25, sd + 100.0 + fi, PAL_DUST, k, -1.0);
+            fx_disc(c, ax + u * fx + lat * nx, y, az + u * fz + lat * nz, r, 0.25, sd + 100.0 + fi, INK + PAL_DUST, k, -1.0);
         }
         for j in 0..2 {
             let fj = 2.0 * fi + j as f32;
@@ -879,7 +879,7 @@ pub fn tear_dust(c: &mut Ctx, ax: f32, az: f32, fx: f32, fz: f32, len: f32, w: f
                     0.022 * q,
                     0.05,
                     sd + 200.0 + fj,
-                    if j % 2 == 0 { PAL_INK } else { PAL_ASH },
+                    if j % 2 == 0 { INK + PAL_INK } else { INK + PAL_ASH },
                     0.95 * f_clamp((0.4 - ts) / 0.1, 0.0, 1.0),
                     0.1,
                 );
@@ -919,7 +919,7 @@ pub fn bk_moves(c: &mut Ctx, pos: [f32; 3], yaw: f32, code: i64, sf: i64, rdt: f
                 let bc = [0.5 * (x0 + x1), 1.12, 0.5 * (z0 + z1)];
                 fx_crescent(c, [x0, 1.1, z0], [x1, 1.1, z1], bc, 0.1, false, 0.06, 30.0 + sd, PAL_EMBER, k, 0.2);
                 fx_crescent(c, [x0, 1.1, z0], [x1, 1.1, z1], bc, 0.03, false, 0.03, 35.0 + sd, PAL_HIT, k, 0.24);
-                fx_disc(c, x1, 1.1, z1, 0.3, 0.1, 40.0 + sd, PAL_INK, k, 0.1);
+                fx_disc(c, x1, 1.1, z1, 0.3, 0.1, 40.0 + sd, INK + PAL_INK, k, 0.1);
                 fx_disc(c, x1, 1.1, z1, 0.2, 0.1, 41.0 + sd, PAL_EMBER, k, 0.14);
                 c.light(x1, 1.1, z1, 1.0, 0.4, 0.25, 4.0, 1.6 * k, 7);
             }
@@ -944,7 +944,7 @@ pub fn bk_moves(c: &mut Ctx, pos: [f32; 3], yaw: f32, code: i64, sf: i64, rdt: f
                 let g = f_min(1.0, (1 + sf - s) as f32 / 4.0);
                 let w = (if v.is_some() { 0.95 } else { 1.05 }) * hw;
                 let (n, tseed) = if code == 2 { (14, 32.0) } else { (5, 46.0) };
-                tear(c, x + 0.2 * fx, z + 0.2 * fz, fx, fz, len - 0.2, w, g, n, tseed, toon_a_fan(PAL_INK, k));
+                tear(c, x + 0.2 * fx, z + 0.2 * fz, fx, fz, len - 0.2, w, g, n, tseed, toon_a_fan(INK + PAL_INK, k));
                 if sf < s + 20 {
                     tear_dust(c, x + 0.2 * fx, z + 0.2 * fz, fx, fz, len - 0.2, w, sf - s, 0, if code == 2 { 14 } else { 4 }, 0.16, tseed);
                 }
@@ -1039,7 +1039,7 @@ pub(crate) fn as4_band(c: &mut Ctx, at: &[f32], age: i64) {
     let (rx, rz) = (x + BAND_AHEAD * fx + -1.5 * ux, z + BAND_AHEAD * fz + -1.5 * uz);
     let (cx, cz) = (rx + hw * ux, rz + hw * uz);
     let ri = 2.2 * g;
-    band(c, cx + 0.015 * fx, cz + 0.015 * fz, ux, uz, hw + 0.04, -0.05, ri, 0.82, PAL_INK, k, 41.0);
+    band(c, cx + 0.015 * fx, cz + 0.015 * fz, ux, uz, hw + 0.04, -0.05, ri, 0.82, INK + PAL_INK, k, 41.0);
     band(c, cx, cz, ux, uz, hw, 0.0, ri, 0.72, PAL_HIT, k, 51.0);
     band(c, cx - 0.02 * fx, cz - 0.02 * fz, ux, uz, hw, -0.01, ri, 0.035, PAL_EMBER, k, 46.0);
     c.light(cx, 1.2, cz, 1.0, 0.95, 0.85, 5.0, 1.4 * k, 7);
@@ -1067,7 +1067,7 @@ pub(crate) fn as4_cinders(c: &mut Ctx, kn: &Knobs, jm: &[Mat4; NJ], age: i64) {
             let z = o[14] + 0.3 * (hash01(f, 6.7) - 0.5);
             if y > 0.02 {
                 if flake {
-                    fx_disc(c, x, y, z, 0.03 + 0.025 * hash01(f, 7.3), 0.3, 110.0 + f, PAL_ASH, k, 0.1);
+                    fx_disc(c, x, y, z, 0.03 + 0.025 * hash01(f, 7.3), 0.3, 110.0 + f, INK + PAL_ASH, k, 0.1);
                 } else {
                     let l = 0.1 + 0.08 * hash01(f, 8.9);
                     let cv = 0.04 * (hash01(f, 9.7) - 0.5);
@@ -1201,7 +1201,7 @@ pub fn stance_look(c: &mut Ctx, kn: &Knobs, pos: [f32; 3], clip: Option<&Clip>) 
         let a = 1.0472 * f + hash01(f, seed);
         let (co, si) = (f_cos(a), f_sin(a));
         let r2 = 0.45 + 0.25 * hash01(f, 3.1);
-        ground_seg(c, x + 0.18 * co, z + 0.18 * si, x + r2 * co, z + r2 * si, 0.01, 0.022, 1.0, 0.3, seed + f, 0.2, toon_a(PAL_INK, 0.6));
+        ground_seg(c, x + 0.18 * co, z + 0.18 * si, x + r2 * co, z + r2 * si, 0.01, 0.022, 1.0, 0.3, seed + f, 0.2, toon_a(INK + PAL_INK, 0.6));
         ground_seg(c, x + 0.18 * co, z + 0.18 * si, x + 0.85 * r2 * co, z + 0.85 * r2 * si, 0.013, 0.008, 0.3, 0.3, seed + f + 9.0, 0.1, toon_a(PAL_EMBER, 0.6 * (0.45 + 0.4 * b)));
     }
 }
@@ -1392,5 +1392,5 @@ pub fn smoke(c: &mut Ctx, p: [f32; 3]) {
     let sd = -11.0 - ((duel_sim::cl::floor_f32(d3) as i32).rem_euclid(3)) as f32;
     let lean = 0.09 * f_sin(0.7 * cl);
     let lz = 0.05 * f_sin(1.1 + 0.53 * cl);
-    toon_ribbon(c, p, [lean, 1.1, lz], 0.011, 0.03, &Toon { heat: [0.9, 0.25], wob: 0.12, ph: 2.2 * cl, sway: 0.07, segs: 7, ..Toon::new(sd, toon_a(PAL_SMOKE, 0.85)) });
+    toon_ribbon(c, p, [lean, 1.1, lz], 0.011, 0.03, &Toon { heat: [0.9, 0.25], wob: 0.12, ph: 2.2 * cl, sway: 0.07, segs: 7, ..Toon::new(sd, toon_a(INK + PAL_SMOKE, 0.85)) });
 }
