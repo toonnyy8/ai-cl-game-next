@@ -9,7 +9,7 @@ use super::queue::{draw_mesh, DrawOpts};
 use super::stage::TOON_GROUND;
 use crate::anim::Pose;
 use crate::fx::shapes::{drawing_no, fx_shard, hash01, sage, INK, PAL_BLACK_SMOKE, PAL_HIT};
-use crate::fx::vfx::{trail_decay, trail_push, vfx_aura, vfx_breaker_ring, vfx_smear};
+use crate::fx::vfx::{trail_decay, trail_push, vfx_aura, vfx_breaker_ring, vfx_smear, SMEAR_KEN};
 use crate::fx::{Aura, Ctx};
 use crate::kits::{DrawIn, KitKnobs, KitState, LookTable};
 use crate::mesh::{BodyIds, Ids, WeaponPartId};
@@ -1009,9 +1009,10 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
         } else {
             trail_decay(&mut md.trail);
         }
-        // (STYLE_INKWASH §4: a kit without a smear of its own swings the ink stroke with a paper core; Kenpachi keeps his yellow
-        // through his forms' kits.json "smear": 6, SMEAR_KEN)
-        let look = kit.smear.unwrap_or(1);
+        // (STYLE_INKWASH §4: a kit without a smear of its own swings the ink stroke with a paper core; only Kenpachi keeps his yellow)
+        // ponytail: the character's name picks it; a kits.json "smear" per Kenpachi form would say it in data, but duel-sim's
+        // tests/yamamoto.rs bankai_looks_data pins "only Yamamoto's forms have a smear" (the Lisp's), and duel-sim is not this lane's
+        let look = kit.smear.unwrap_or(if kit.character == "kenpachi" { SMEAR_KEN } else { 1 });
         vfx_smear(&mut c, &md.trail, &mut md.blade_smear, look);
     }
     let md = &mut models[mi];
