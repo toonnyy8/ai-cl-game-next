@@ -84,7 +84,7 @@ fn crescent(c: &mut Ctx, st: &[f32], d: usize, tip: [f32; 3], far: [f32; 3], px:
     let (age, bm) = (t0 * life, [cx + 0.5 * b * ux, cy, cz + 0.5 * b * uz]);
     let open = f_clamp(age / blot, 0.0, 1.0);
     if open < 1.0 {
-        fx_disc(c, bm[0], bm[1], bm[2], 2.5 * w * (1.0 - 0.7 * open), 0.1, seed + 13.0, INK_CORE, 0.98, 0.3);
+        fx_disc(c, bm[0], bm[1], bm[2], 1.1 * w * (1.0 - 0.5 * open), 0.1, seed + 13.0, INK_CORE, 0.98 - 0.6 * open, 0.3);
     }
     crate::fx::stamps::backing(c, bm, halo * w, k, seed);
     let wo = 1.35 * w * (0.4 + 0.6 * open);

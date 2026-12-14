@@ -418,7 +418,7 @@ pub(crate) fn tategoto_wave(c: &mut Ctx, x0: f32, z0: f32, yaw: f32, age: i64, l
             let [blot, dry, halo] = c.fx.ken.ink_wave;
             let k = 0.95 * duel_sim::cl::min_f32(1.0, (13 - age) as f32 / dry);
             if (age as f32) < blot {
-                fx_disc(c, x + 0.45 * fx, 0.5 * h, z + 0.45 * fz, 1.5 * w * (1.0 - age as f32 / blot), 0.1, sd + 20.0, INK_CORE, 0.98, 0.35);
+                fx_disc(c, x + 0.45 * fx, 0.5 * h, z + 0.45 * fz, 0.9 * w * (1.0 - 0.5 * age as f32 / blot), 0.1, sd + 20.0, INK_CORE, 0.98 - 0.6 * age as f32 / blot, 0.35);
             }
             if k_ == 1 {
                 super::stamps::backing(c, [x + 0.45 * fx, 0.5 * h, z + 0.45 * fz], halo * w, k, sd);

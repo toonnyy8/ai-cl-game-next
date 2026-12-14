@@ -578,7 +578,7 @@
 "*IKW-STALE*":600,
 "*IMPACT-PRESETS*":[["negative",1],["two-tone",2,"threshold",0.4],["ink",2,"threshold",0.4,"ink",[1,1,1],"paper",[0.031,0.031,0.047],"wash",1.0],["red",2,"threshold",0.4,"paper",[0.816,0.063,0.11]],["fire",2,"threshold",0.4,"paper",[1.0,0.353,0.118]],["manga",3,"threshold",0.4,"keep-sat",0.45],["spot",4,"keep-sat",0.45,"keep-hue",10.0,"keep-hue-2",48.0]],
 "*INK-BACKING*":[1.5,0.85,0.2],
-"*INK-KEN-WAVE*":[2.0,5.0,2.5],
+"*INK-KEN-WAVE*":[2.0,5.0,1.6],
 "*INK-STAIN-BLEED*":[0.45,0.35],
 "*INK-STAIN-DRY*":2.5,
 "*INK-STAIN-SHAPE*":[0.8,0.8,0.6,0.4,0.45,0.4],
