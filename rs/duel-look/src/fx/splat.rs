@@ -200,7 +200,8 @@ pub fn draw_stains(c: &mut Ctx) {
     for i in 0..c.fx.stage.stains.live() {
         let o = i * STAIN_STRIDE;
         let v: [f32; STAIN_STRIDE] = c.fx.stage.stains.s[o..o + STAIN_STRIDE].try_into().unwrap();
-        let (x, z, r, born, pal, ux, uz, alpha) = (v[0], v[1], v[2] * c.fx.knobs.splat.stain_scale, v[3], v[4], v[5], v[6], v[7]);
+        let (x, z, r0, born, pal, ux, uz, alpha) = (v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
+        let r = r0 * c.fx.knobs.splat.stain_scale; // (the rays keep the pool radius' width: wider read as planks)
         if tm < born || alpha <= 0.001 {
             continue;
         }
@@ -219,7 +220,7 @@ pub fn draw_stains(c: &mut Ctx) {
             let a = step * fj + 0.7 * step * (hash01(fj, sd) - 0.5);
             let (ca, sa) = (f_cos(a), f_sin(a));
             let l = r * (0.7 + 0.6 * hash01(fj + 9.0, sd)) * (1.0 + 0.8 * f_max(0.0, ca * ux + sa * uz));
-            let w = r * (0.16 + 0.08 * hash01(fj + 3.0, sd));
+            let w = r0 * (0.16 + 0.08 * hash01(fj + 3.0, sd));
             let (x0, z0) = (x + 0.55 * r * ca, z + 0.55 * r * sa);
             ground_seg(c, x0, z0, x + l * ca, z + l * sa, y - 0.0005, rw * w, h0 + g0 * load, h1 + g1 * load, sd + fj, 0.14, toon_a(MUL + INK + pal, k));
         }

@@ -229,12 +229,15 @@ pub fn f_atan2(y: f32, x: f32) -> f32 {
 }
 
 /// STYLE_INKWASH: palette P as ink (§5's common rule): fire (FIRE, EMBER, FLAME) stays fire, the white HIT becomes ink with its paper
-/// core, every other palette its IPAL entry (the owner's spot inside ink: REIATSU yellow, BLOOD red, SOUL blue-grey).
+/// core, DUST the pale SMOKE wash (a paper core in an ink rim: dust must not read as black blots), every other palette its IPAL
+/// entry (the owner's spot inside ink: REIATSU yellow, BLOOD red, SOUL blue-grey).
 pub(crate) fn ink_pal(p: f32) -> f32 {
     if p == PAL_FIRE || p == PAL_EMBER || p == PAL_FLAME || p >= INK {
         p
     } else if p == PAL_HIT {
         INK_CORE
+    } else if p == PAL_DUST {
+        INK + PAL_SMOKE
     } else {
         INK + p
     }
@@ -412,7 +415,7 @@ fn st_hoho(c: &mut Ctx, s: &S) -> bool {
             for i in 0..3 {
                 let f = i as f32;
                 let (ang, r) = (2.1 * f + s.seed, 0.3 + 1.2 * (a - 0.16));
-                fx_disc(c, x + r * f_cos(ang), gy + 0.18, z + r * f_sin(ang), s.sc * (0.2 + 0.3 * a), 0.2, s.seed + f, INK + PAL_DUST, k, -1.0);
+                fx_disc(c, x + r * f_cos(ang), gy + 0.18, z + r * f_sin(ang), s.sc * (0.2 + 0.3 * a), 0.2, s.seed + f, ink_pal(PAL_DUST), k, -1.0);
             }
         }
         ph == 5
