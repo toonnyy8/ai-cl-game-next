@@ -853,7 +853,7 @@ pub fn hisagi_draw(c: &mut Ctx, _shake: Shake, m: &Match, e: Entity, sides: &Sid
             s.chain_ink = e != m.p1;
             for left in [false, true] {
                 if let Some(kv) = kn.letout_of(cn, left) {
-                    chain::lo_trail(c, s.chain_ink, kv, p, s.yaw, s.fr);
+                    chain::lo_trail(c, kv, p, s.yaw, s.fr);
                 }
             }
         }

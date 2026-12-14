@@ -47,7 +47,7 @@ var<private> IPAL: array<vec4f, 64> = array<vec4f, 64>(
   vec4f(1.0000, 0.9098, 0.9098, 0.0), vec4f(0.8588, 0.3608, 0.3804, 1.6), vec4f(0.7804, 0.0510, 0.1020, 0.4), vec4f(0.3608, 0.0000, 0.0392, 0.10),   // 10 BLOOD wash
   vec4f(0.9333, 0.9333, 0.9176, 0.0), vec4f(0.2784, 0.2863, 0.3216, 2.0), vec4f(0.0353, 0.0353, 0.0510, 0.4), vec4f(0.0118, 0.0118, 0.0157, 0.14),   // 11 BLACK SMOKE dense ink
   vec4f(0.9333, 0.9412, 0.9529, 0.24), vec4f(0.3804, 0.6392, 1.0000, 2.0), vec4f(0.1216, 0.3137, 0.7216, 0.45), vec4f(0.0157, 0.0235, 0.0784, 0.12),   // 12 BLUE: the burst's spot blue (PAL_BLUE's body / shade) inside an ink rim, paper core
-  IK_CORE, IK_BODY, IK_SHADE, IK_EDGE,   // 13
-  IK_CORE, IK_BODY, IK_SHADE, IK_EDGE,   // 14
+  vec4f(0.9294, 0.9490, 0.9333, 0.36), vec4f(0.6118, 0.7686, 0.6745, 2.0), vec4f(0.2196, 0.3922, 0.3059, 0.4), vec4f(0.0196, 0.0275, 0.0235, 0.09),   // 13 JADE stroke (Hisagi's spot inside an ink rim, green-tinged paper core; lane ink-ih)
+  vec4f(0.9725, 0.9569, 0.9020, 0.36), vec4f(0.8471, 0.7529, 0.5020, 2.0), vec4f(0.5490, 0.4235, 0.1882, 0.4), vec4f(0.0275, 0.0235, 0.0157, 0.09),   // 14 GOLD stroke (his muted gold inside an ink rim, warm paper core; lane ink-ih)
   IK_CORE, IK_BODY, IK_SHADE, IK_EDGE    // 15
 );
