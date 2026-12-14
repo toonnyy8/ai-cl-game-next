@@ -45,7 +45,7 @@ RETIRED = {
     # DUEL_HITFEEL batch 1 (hit feel + ink effects, presentation only): every still under SSIM 0.98 against the frozen page after it,
     # (scene, still) -> (DEVLOG §, its SSIM against the frozen page at retirement: key mode on e7cad702's page, 2026-12-03)
     **{("cvc-ii", s): ("DEVLOG §886", v) for s, v in (("w1-0", 0.1913), ("w2-0", 0.7146))},
-    **{("cvc-ik", s): ("DEVLOG §886", v) for s, v in (("w0-0", 0.3910), ("w3-0", 0.1409))},
+    **{("cvc-ik", s): ("DEVLOG §886", v) for s, v in (("w0-0", 0.3910),)},
     **{("cvc-kh", s): ("DEVLOG §886", v) for s, v in (("w0-0", 0.8233), ("w1-0", 0.1456), ("w2-0", 0.4721), ("w3-0", 0.3820))},
     **{("cvc-hk", s): ("DEVLOG §886", v) for s, v in (("w1-0", 0.3833), ("w3-0", 0.1795))},
     **{("fx-a", s): ("DEVLOG §886", v) for s, v in (("smear-a", 0.8667), ("smear-b", 0.9120))},
@@ -66,6 +66,9 @@ RETIRED = {
     **{("mobile", s): ("DEVLOG §892", v) for s, v in (("cine", 0.8874),)},
     **{("cine-hisagi", s): ("DEVLOG §892", v) for s, v in (("83968-1s", 0.9703), ("83968-2s", 0.9737), ("83969-2s", 0.9630), ("83977-1s", 0.9609), ("83977-2s", 0.9556), ("83978-1s", 0.9701), ("83978-2s", 0.9649), ("83997-1s", 0.9249), ("83997-2s", 0.9710), ("83995-1s", 0.9690))},
     **{("cine-yama", s): ("DEVLOG §892", v) for s, v in (("87450-2s", 0.9679), ("87451-1s", 0.9683), ("87452-1s", 0.9750))},
+    # STYLE_INKWASH §7 (no hit mist, slash marks out of the victim's back): the §886 still that fell more than FLOOR under its SSIM
+    # then, re-pinned (key mode on ink-slash's page, 2026-12-14)
+    **{("cvc-ik", s): ("DEVLOG §886 + §894", v) for s, v in (("w3-0", 0.1195),)},
 }
 FLOOR = 0.02     # a retired still fails below its SSIM at retirement less this (M6 final review M11)
 M4 = {}          # (M4a marked the stills that showed Yamamoto; M4b ported him, nothing is left to mark)

@@ -399,7 +399,7 @@ impl<'d> Scene<'d> {
                 self.shake(0.45, 0.6);
                 let (px, pz, ux, uz, _) = line_from(m, a, v);
                 crate::fx::crack::crack_add(&mut self.em(), px + 1.6 * ux, pz + 1.6 * uz, 2.6);
-                vfx_shockwave(&mut self.em(), px + 1.6 * ux, pz + 1.6 * uz, 4.0, PAL_REIATSU); // (:rgb (1.0 0.9 0.5): REIATSU)
+                vfx_shockwave(&mut self.em(), px + 1.6 * ux, pz + 1.6 * uz, 4.0, PAL_REIATSU, true); // (:rgb (1.0 0.9 0.5): REIATSU)
             }
             114 => self.impact("manga", 6.0),
             118 => {
@@ -482,7 +482,7 @@ impl<'d> Scene<'d> {
                 self.shake(0.35, 0.5);
                 let q = pos_of(m, v);
                 crate::fx::crack::crack_add(&mut self.em(), q[0], q[2], 2.2);
-                vfx_shockwave(&mut self.em(), q[0], q[2], 3.5, PAL_REIATSU);
+                vfx_shockwave(&mut self.em(), q[0], q[2], 3.5, PAL_REIATSU, true);
             }
             118 => self.ic_card_end(m, a, v, [1.0, 0.86, 0.45], "ic-stance", "連斬", "RENZAN", "ICHIGO  KIKON"),
             124 => self.ic_card_impact(m, a, v),

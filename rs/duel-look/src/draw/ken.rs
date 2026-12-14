@@ -173,7 +173,7 @@ fn meteor_tail(c: &mut Ctx, st: &[f32], d: usize, tip: [f32; 3], k: f32) {
 /// a shake.
 fn meteor_impact(c: &mut Ctx, shake: &mut Shake, x: f32, z: f32) {
     crack_add(&mut c.em(), x, z, 2.4);
-    vfx_shockwave(&mut c.em(), x, z, 4.5, PAL_REIATSU);
+    vfx_shockwave(&mut c.em(), x, z, 4.5, PAL_REIATSU, true);
     stage_debris(&mut c.em(), x, z, 10, 1.2);
     crate::fx::screen::shake_on(shake.0, shake.1, 0.35, 0.45);
 }

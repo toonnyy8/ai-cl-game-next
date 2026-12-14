@@ -1,6 +1,6 @@
 # STYLE_INKWASH: the battle effects in ink wash (2026-12-14)
 
-Status: step 2 merged to main 2026-12-14 (§6, DEVLOG §893). §7 (the hit's mist replaced by slash marks behind the victim) in progress since 2026-12-14 (DEVLOG §894).
+Status: step 2 merged to main 2026-12-14 (§6, DEVLOG §893). §7 (the hit's mist replaced by slash marks behind the victim) merged 2026-12-14 (§7.1, DEVLOG §894-§895).
 
 ## 1. The request and the decisions
 
@@ -208,3 +208,51 @@ The lead's reading and the starting values (tuned on the playtest):
   - A blocked hit gets none.
 - **Knobs**: `*INK-SLASH-N*` (the counts per tier), `*INK-SLASH-LEN*`, `*INK-SLASH-SPEED*`, `*INK-SLASH-CONE*`, `*INK-SLASH-LIFE*`.
 - Presentation only. A fixed pool, 0 allocations, cosmetic randomness only.
+
+### 7.1 As built (2026-12-14, DEVLOG §895)
+
+- **Removed**:
+  - the `backing()` call in `st_hit_ink` (cut, heavy, counter, reiatsu), `st_guard_break`, `st_guard_crush` and `st_konpaku`;
+  - `vfx_hit`'s three heavy `PAL_DUST` puffs;
+  - the knockdown landing's 4 puffs.
+    - `:land` is only a launched fighter hitting the floor (`fighter/states.rs` `air_step`), so the brief's "landing dust is
+      movement" did not hold.
+    - The ring, the floor mark and the chips stay (`vfx_shockwave(…, puffs: false)`).
+  - The dropped puffs' cosmetic draws are still taken, so the stream and every other stamp stay as recorded.
+- **Kept**:
+  - `backing()` and `*INK-BACKING*`, for Kenpachi's ink waves (`draw/ken.rs`, `fx/hazard.rs` tategoto), which are not hits.
+  - Step dust; the heavy hit's blood droplets; the breaker's blood blobs; fire; rock chips; the guard hexagon; the clash star.
+  - **Kenpachi's ground-cut dust** (`fx/hazard.rs` `vfx_line_cut`), the grey row along his Buttagiru crack.
+    - It is the move's own crack, drawn on a whiff too, so it stays until the user rules.
+  - **Cinematic hits** keep their own dust (`cine/hisagi.rs`, `cine/ken.rs` shockwaves and `ke_z_dust`) and throw no slash marks
+    (`vfx_slash` runs only outside a cinematic). The Kikon rush's 5 dust puffs (`vfx_kikon_rush`), a dash, stay too. Both wait
+    for the user's playtest.
+- **Slash marks** (`fx/stamps.rs` `vfx_slash`, `st_slash`, `slash_mark`; spawned in `fx/feedback.rs` `show_hit`):
+  - Each hit takes one stamp (kind 31) in the fixed 48-slot pool.
+    - It takes only a free slot and is the first stamp evicted.
+    - Its seed comes from its place and the fx clock, so the other stamps keep their slots and seeds.
+  - Origin: the victim's axis at the hit's height. Direction: `hit_dir`.
+  - Each mark's pitch is floored so its head, at its farthest, stays 0.05 m above the ground (`slash_pitch_floor`, after the
+    final review: at chest height about 1 mark in 4 of a breaker had ended under the floor).
+  - Each mark is a `fx_crescent` comet:
+    - paper core in an ink rim (`INK_CORE`; `INK_BLOOD` on every third mark of a counter);
+    - T9 profile;
+    - T5 dry brush as it fades, 0.98·(1 − t²);
+    - faded near the camera.
+  - Tiers: `cut` light; `counter` / `breaker` big; everything else heavy, fire included.
+  - No marks on a guarded hit, on a guard break (not a Hit event), or on the hit that starts a cinematic.
+- **Knobs** (tuning.json; the float checksum 96910dd0e0682d4b → 33495d3f146d8d25):
+
+  | Key | Value | Meaning |
+  |---|---|---|
+  | `*INK-SLASH-N*` | [2,3, 4,5, 6,8] | count [lo hi] for light, heavy, big |
+  | `*INK-SLASH-LEN*` | [0.5, 0.8, 1.2, 0.14] | length (m) per tier; half-width × length |
+  | `*INK-SLASH-SPEED*` | [4.0, 5.0, 7.0] | launch speed (m/s) per tier, easing to 0 |
+  | `*INK-SLASH-CONE*` | [70.0, 0.3] | full cone (deg); start radius from the axis (m) |
+  | `*INK-SLASH-LIFE*` | [0.35, 0.45, 0.6] | seconds per tier |
+
+- **Test**: `fx::stamps::slash_tests::marks_leave_the_victims_back_and_dry` (the tail, the head, the dry, the tiers, the pitch floor).
+- **Final review** (Fable, 2026-12-14): 0 Critical, 2 Important (the floor: fixed; the cinematic hits: left to the user, above), 6 Minor (`.superpowers` scratch, not committed).
+- **Gates**: host tests 603 / 0 / 8; clippy 0 / 0 / 0; check-data PASS; cvc 88 equal; alloc test 10; draw 2 OK + 137 RETIRED, nothing new, allocs 0 in all 139; page-smoke 18/18; key stills 137 byte-identical over `--twice`, exit 0.
+- **Retired**: cvc-ik w3-0 re-pinned 0.1409 → 0.1195 (`PARITY_RETIRED.md`, §886 + §894). No draw row moved.
+- **Playtest**: v19 (v17 still had the knockdown puffs; v18 the marks under the floor).

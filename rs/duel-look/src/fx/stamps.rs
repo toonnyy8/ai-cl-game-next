@@ -6,7 +6,7 @@
 use super::shapes::*;
 use super::vfx::{flash_light, n_of, t_blob};
 use super::{Ctx, Em, P_T_SHARD};
-use duel_sim::math::{f_cos, f_hypot, f_max, f_mod, f_sin};
+use duel_sim::math::{f_abs, f_cos, f_hypot, f_max, f_min, f_mod, f_sin, f_sqrt};
 
 const STAMP_N: usize = 48;
 const STAMP_STRIDE: usize = 12;
@@ -57,6 +57,7 @@ pub enum Kind {
     Gutter = 28,
     Nade = 29,
     Tip = 30,
+    Slash = 31,
 }
 
 impl Kind {
@@ -77,7 +78,8 @@ impl Kind {
     }
 }
 
-/// port: vfx-stamps.lisp STAMP — the one-shot KIND at (x y z), direction D (a free slot, else the oldest).
+/// port: vfx-stamps.lisp STAMP — the one-shot KIND at (x y z), direction D (a free slot, else the oldest; STYLE_INKWASH §7: a
+/// slash stamp goes first, so the slashes never change which of the other stamps live).
 #[allow(clippy::too_many_arguments)]
 pub fn stamp(c: &mut Em, kind: Kind, x: f32, y: f32, z: f32, dx: f32, dy: f32, dz: f32, scale: f32, n: f32) {
     let st = &mut c.fx.stamps;
@@ -88,8 +90,9 @@ pub fn stamp(c: &mut Em, kind: Kind, x: f32, y: f32, z: f32, dx: f32, dy: f32, d
             best = i;
             break;
         }
-        if st.s[o + 7] > oldest {
-            (oldest, best) = (st.s[o + 7], i);
+        let age = st.s[o + 7] + if st.s[o] == Kind::Slash as i32 as f32 { 1e3 } else { 0.0 };
+        if age > oldest {
+            (oldest, best) = (age, i);
         }
     }
     st.seed = duel_sim::cl::mod_f32(st.seed + 7.31, 40.0); // (mod (+ seed 7.31) 40.0): ECL's float MOD, the key's form natively and the page's on wasm (cl::mod_f32)
@@ -253,7 +256,8 @@ fn ink_flash(c: &mut Ctx, s: &S, r: f32, sdx: f32, sdy: f32, pal: f32) {
 /// core; then the star bleeds out (the envelope's scale) with a fibrous edge and a pooled rim, drying (its presence) through the out
 /// phase; ink splinters fly; the heavy's slash is an ink stroke with a paper core. The counter keeps its red: a blood-red wash star
 /// inside the ink one and red splinters (blood red on ink); the reiatsu star is Kenpachi's yellow inside an ink rim. The seed is
-/// held (no reshuffle each drawing: a bleeding edge must not jump). Behind it all the damp-paper backing (`backing`).
+/// held (no reshuffle each drawing: a bleeding edge must not jump). No backing behind it (STYLE_INKWASH §7: no grey-white mist on a
+/// hit; the victim's slash marks, `st_slash`, carry the beat).
 fn st_hit_ink(c: &mut Ctx, s: &S) -> bool {
     let (heavy, counter) = (s.kind == 2.0, s.kind == 4.0);
     let a = hit_age(c, s.age);
@@ -261,9 +265,6 @@ fn st_hit_ink(c: &mut Ctx, s: &S) -> bool {
     let (rt, up) = (c.cam.right, c.cam.upv);
     let fr = if heavy { 0.9 } else if counter { 0.75 } else { 0.55 };
     let main = if s.kind == 15.0 { INK_REIATSU } else { INK_CORE };
-    if ph < 5 {
-        backing(c, [s.x, s.y, s.z], s.sc * es * fr, k, s.seed);
-    }
     if ph == 1 {
         star_at(c, [s.x, s.y, s.z], 0.0, s.sc * if heavy { 0.12 } else { 0.08 }, s.sc * if heavy { 0.34 } else if counter { 0.3 } else { 0.24 }, 7, s.sdx, s.sdy, 0.05, s.seed, main, 0.98, 0.35);
     } else if ph < 5 {
@@ -289,10 +290,10 @@ fn st_hit_ink(c: &mut Ctx, s: &S) -> bool {
     ph == 5
 }
 
-/// STYLE_INKWASH: the damp-paper backing, a near paper-white ground of radius `*INK-BACKING*`[0] x R right behind an ink stamp at P
+/// STYLE_INKWASH: the damp-paper backing, a near paper-white ground of radius `*INK-BACKING*`[0] x R right behind an ink shape at P
 /// (presence K; R grows with the stamp's star, the user's 「改成更小更亮的紙白暈」). A soft sprite in the alpha batch (fx.frag's wash:
 /// alpha 2 + a), truly blended, pushed toward the eye less than the stamp so the stamp's depth hides it where they overlap; its axes
-/// turned by SEED so no two show the same grain.
+/// turned by SEED so no two show the same grain. Since §7 only Kenpachi's ink waves draw it (draw/ken.rs, hazard.rs); no hit stamp does.
 pub(crate) fn backing(c: &mut Ctx, p: [f32; 3], r: f32, k: f32, seed: f32) {
     let [rm, al, push] = c.fx.knobs.ink_backing;
     let (x, y, z, sc) = toward_eye(c.cam, p[0], p[1], p[2], push);
@@ -344,10 +345,7 @@ fn st_guard_break(c: &mut Ctx, s: &S) -> bool {
     let a = hit_age(c, s.age);
     let (es, k, _, ph) = envelope(a, 1.0, 2.0, 3.0, 10.0, 0.0);
     let p = [s.x, s.y, s.z];
-    // (STYLE_INKWASH: an ink burst on its paper backing, blood-red and ink splinters)
-    if ph < 5 {
-        backing(c, p, s.sc * es * 0.85, k, s.seed);
-    }
+    // (STYLE_INKWASH: an ink burst, blood-red and ink splinters; §7: no paper backing)
     if ph == 1 {
         ink_flash(c, s, s.sc * 0.3, s.sdx, s.sdy, INK_CORE);
     } else if ph < 5 {
@@ -363,12 +361,11 @@ fn st_guard_break(c: &mut Ctx, s: &S) -> bool {
 fn st_guard_crush(c: &mut Ctx, s: &S) -> bool {
     let a = hit_age(c, s.age);
     let (es, k, _, ph) = envelope(a, 0.0, 1.0, 3.0, 10.0, 0.0);
-    // (STYLE_INKWASH: the ward's pale hexagon, then an ink burst on its paper backing and ink splinters)
+    // (STYLE_INKWASH: the ward's pale hexagon, then an ink burst and ink splinters; §7: no paper backing)
     if ph < 5 {
         if a < 0.05 {
             fx_star(c, s.x, s.y, s.z, 1.0, s.sc * 0.5, 6, 0.5236 * hash01(2.1, s.seed), 0.0, 0.0, 0.03, s.seed, INK + PAL_SMOKE, 0.98, 0.4);
         } else {
-            backing(c, [s.x, s.y, s.z], s.sc * es * 0.7, k, s.seed);
             star_at(c, [s.x, s.y, s.z], 0.0, s.sc * 0.18, s.sc * es * 0.7, 8, s.sdx, s.sdy, 0.06, s.seed, INK_CORE, k, 0.35);
             shards_out(c, 12, [s.x, s.y, s.z], s.sdx, s.sdy, a, 4.0, s.sc * 0.3, s.sc * 0.08, INK_WASH, k, s.seed, 3.1, 0.3);
         }
@@ -472,10 +469,7 @@ fn st_burst(c: &mut Ctx, s: &S) -> bool {
 fn st_konpaku(c: &mut Ctx, s: &S) -> bool {
     let a = hit_age(c, s.age);
     let (es, k, _, ph) = envelope(a, 1.0, 2.0, 3.0, 10.0, 0.0);
-    // (STYLE_INKWASH: the soul's own blue-grey inside ink, on its paper backing)
-    if ph < 5 {
-        backing(c, [s.x, s.y, s.z], s.sc * es * 0.7, k, s.seed);
-    }
+    // (STYLE_INKWASH: the soul's own blue-grey inside ink; §7: no paper backing)
     if ph == 1 {
         ink_flash(c, s, s.sc * 0.22, 0.0, 1.0, INK + PAL_SOUL);
     } else if ph < 5 {
@@ -773,6 +767,86 @@ fn st_wisps(c: &mut Ctx, s: &S) -> bool {
     ph == 5
 }
 
+/// STYLE_INKWASH §7: a hit's slash-mark tier by its HF1 class (LOOK as `show_hit` names it): 0 light (a cut), 2 a breaker or a
+/// counter, 1 every other hit (heavy, fire).
+pub fn slash_tier(look: &str) -> usize {
+    match look {
+        "cut" => 0,
+        "counter" | "breaker" => 2,
+        _ => 1,
+    }
+}
+
+/// STYLE_INKWASH §7: one slash mark at AGE s: out of O (the victim's axis at the hit's height) along the hit direction (DX DZ) turned
+/// by YAW and PITCH (rad), its tail starting R0 out (the body's surface) and flying at SPEED m/s easing to 0 over LIFE, its head LEN
+/// ahead (unfurled over the first 3 frames). Returns (tail, head, presence) or none once its life is over; the presence falls from
+/// 0.98 to 0 (as 1 - t^2: solid in flight, drying at the end) so the shader dries it (T5: the load falls, the tail erodes first).
+#[allow(clippy::too_many_arguments)]
+pub fn slash_mark(o: [f32; 3], dx: f32, dz: f32, yaw: f32, pitch: f32, r0: f32, len: f32, speed: f32, life: f32, age: f32) -> Option<([f32; 3], [f32; 3], f32)> {
+    let t = age / life;
+    if !(0.0..1.0).contains(&t) {
+        return None;
+    }
+    let (cy, sy, cp) = (f_cos(yaw), f_sin(yaw), f_cos(pitch));
+    let u = [cp * (dx * cy - dz * sy), f_sin(pitch), cp * (dx * sy + dz * cy)];
+    let d = r0 + speed * age * (1.0 - 0.5 * t);
+    let l = len * f_min(1.0, age / 0.05);
+    Some(([0, 1, 2].map(|i| o[i] + d * u[i]), [0, 1, 2].map(|i| o[i] + (d + l) * u[i]), 0.98 * (1.0 - t * t)))
+}
+
+/// STYLE_INKWASH §7: the lowest pitch that keeps a mark's head, REACH out from height Y, 0.05 m above the ground.
+fn slash_pitch_floor(y: f32, reach: f32) -> f32 {
+    let lo = f_max(-1.0, f_min(1.0, -(y - 0.05) / reach));
+    f_atan2(lo, f_sqrt(1.0 - lo * lo))
+}
+
+/// STYLE_INKWASH §7 (the user, 2026-12-14: 「集中對手後不要有灰白色霧氣，與之相對的請一句攻擊強度從對手背後飛散出斬痕」): the slash marks
+/// a hit throws out of the victim's back. One stamp holds them all: tier `n` mod 4 (`slash_tier`), red `n` >= 4 (a counter: every
+/// third mark blood red); the count, each mark's direction in the `*INK-SLASH-CONE*` round the hit direction, its length and speed
+/// come from the stamp's seed (no CosRng draw). Each is an ink comet (T9 profile, a paper core in an ink rim) tail at the body, head
+/// outward; faded near the eye (the behind camera, a mark flying at it).
+fn st_slash(c: &mut Ctx, s: &S) -> bool {
+    let a = hit_age(c, s.age);
+    let tier = (s.n as usize) % 4;
+    let red = s.n >= 4.0;
+    let kn = &c.fx.knobs;
+    let (lo, hi) = (kn.ink_slash_n[2 * tier], kn.ink_slash_n[2 * tier + 1]);
+    let n = (lo + ffloor(hash01(17.0, s.seed) * (hi - lo + 1.0))).min(hi) as usize;
+    let (len, wf, speed, life) = (kn.ink_slash_len[tier], kn.ink_slash_len[3], kn.ink_slash_speed[tier], kn.ink_slash_life[tier]);
+    let ([cone, r0], o) = (kn.ink_slash_cone, [s.x, s.y, s.z]);
+    let half = 0.5 * cone * 0.017453292;
+    for i in 0..n {
+        let f = i as f32;
+        let yaw = half * (2.0 * hash01(f, s.seed) - 1.0);
+        let (l, sp) = (len * (0.75 + 0.5 * hash01(f + 5.3, s.seed)), speed * (0.7 + 0.6 * hash01(f + 7.7, s.seed)));
+        let pitch = f_max(half * (2.0 * hash01(f + 3.1, s.seed) - 1.0), slash_pitch_floor(s.y, r0 + 0.5 * sp * life + l));
+        let Some((p0, p1, k)) = slash_mark(o, s.dx, s.dz, yaw, pitch, r0, l, sp, life, a) else { continue };
+        let k = k * near_cam(c.cam, p1[0], p1[2], 0.6, 1.6);
+        if k < 0.02 {
+            continue;
+        }
+        // a slight bow, sideways (horizontal, across the flight), by the mark
+        let (bx, bz, bend) = (-(p1[2] - p0[2]), p1[0] - p0[0], 0.5 * (hash01(f + 9.9, s.seed) - 0.5));
+        let bc = [0.5 * (p0[0] + p1[0]) + bend * bx, 0.5 * (p0[1] + p1[1]), 0.5 * (p0[2] + p1[2]) + bend * bz];
+        let pal = if red && i % 3 == 0 { INK_BLOOD } else { INK_CORE };
+        fx_crescent(c, p0, p1, bc, wf * l, true, 0.08, s.seed + f, pal, k, 0.35);
+    }
+    a >= life
+}
+
+/// STYLE_INKWASH §7: start a hit's slash marks out of the victim at P (its axis, at the hit's height) along the hit direction (DX DZ),
+/// tier TIER (`slash_tier`), RED for a counter.
+/// Only into a free slot (never evicting another stamp), with its own seed (from the place and the fx clock): the other stamps' slots
+/// and seeds stay as they were without it.
+pub fn vfx_slash(c: &mut Em, p: [f32; 3], dx: f32, dz: f32, tier: usize, red: bool) {
+    let st = &mut c.fx.stamps;
+    let Some(i) = (0..STAMP_N).find(|&i| st.s[i * STAMP_STRIDE] == 0.0) else { return };
+    let seed = f_mod(f_abs(13.7 * p[0] + 7.1 * p[2] + 3.3 * p[1] + 5.9 * c.clock), 40.0);
+    let n = tier.min(2) as f32 + if red { 4.0 } else { 0.0 };
+    let o = i * STAMP_STRIDE;
+    st.s[o..o + STAMP_STRIDE].copy_from_slice(&[Kind::Slash as i32 as f32, p[0], p[1], p[2], dx, 0.0, dz, 0.0, 1.0, seed, n, 0.0]);
+}
+
 /// port: vfx-stamps.lisp STAMPS-DRAW — age every live stamp by DT and draw it; free the finished ones.
 pub fn stamps_draw(c: &mut Ctx, dt: f32) {
     for i in 0..STAMP_N {
@@ -796,6 +870,7 @@ pub fn stamps_draw(c: &mut Ctx, dt: f32) {
             16 => st_ember(c, &s),
             24 => st_gash(c, &s),
             30 => st_tip(c, &s),
+            31 => st_slash(c, &s),
             17 => st_slit(c, &s),
             20 => st_wisps(c, &s),
             21 => st_cone(c, &s),
@@ -824,12 +899,10 @@ pub fn vfx_hit(c: &mut Em, x: f32, y: f32, z: f32, kind: &str, dx: f32, dz: f32)
     stamp(c, Kind::of_hit(kind), x, y, z, dx, 0.0, dz, 1.0, 0.0);
     match kind {
         "heavy" => {
-            for _ in 0..3 {
-                let px = x + c.rr(-0.2, 0.2);
-                let pz = z + c.rr(-0.2, 0.2);
-                let l = c.rr(0.5, 0.8);
-                let s = c.rr(0.16, 0.26);
-                t_blob(c, px, y - 0.3, pz, 1.2 * dx, 0.6, 1.2 * dz, l, s, -0.2, 0.2, PAL_DUST);
+            // (STYLE_INKWASH §7: the three DUST puffs a heavy hit kicked up are gone: no grey-white mist on a hit)
+            // ponytail: their 12 cosmetic draws are still taken, so every later cosmetic roll (the draw key's rng) stays as recorded
+            for _ in 0..12 {
+                c.rnd();
             }
             let n = 5 + duel_sim::cl::floor_f32(3.99 * c.rnd()) as usize;
             for _ in 0..n {
@@ -945,12 +1018,16 @@ pub fn vfx_step_dust(c: &mut Em, x: f32, z: f32, dx: f32, dz: f32) {
 }
 
 /// port: duel/lisp/vfx-stamps.lisp VFX-SHOCKWAVE — a toon ground ring at (x z) to radius R in PAL (DUST: the :land stamp and 4 puffs).
+/// PUFFS false keeps the DUST ring and drops the 4 puffs (their draws still taken: the cosmetic stream stays as recorded).
 #[allow(clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
-pub fn vfx_shockwave(c: &mut Em, x: f32, z: f32, r: f32, pal: f32) {
+pub fn vfx_shockwave(c: &mut Em, x: f32, z: f32, r: f32, pal: f32, puffs: bool) {
     if pal == PAL_DUST {
         stamp(c, Kind::Land, x, 0.0, z, 0.0, 0.0, -1.0, r / 2.5, 0.0);
         for _ in 0..4 {
             let a = c.rr(0.0, 6.2832);
+            if !puffs {
+                continue;
+            }
             let (ca, sa) = (f_cos(a), f_sin(a));
             t_blob(c, x + 0.3 * ca, 0.12, z + 0.3 * sa, 2.0 * ca, 0.4, 2.0 * sa, 0.6, 0.2, -0.2, 0.25, PAL_DUST);
         }
@@ -994,4 +1071,30 @@ pub fn vfx_charge(c: &mut Ctx, x: f32, y: f32, z: f32, k: f32, dt: f32) {
         t_blob(c, x + r * (dx / l), y + r * (dy / l), z + r * (dz / l), -(sp * dx), -(sp * dy), -(sp * dz), 0.3, 0.03 + 0.04 * k, 0.0, 0.2, PAL_FIRE);
     }
     c.light(x, y, z, 1.0, 0.5, 0.15, 3.0 + 3.0 * k, 0.5 + k, 5);
+}
+
+#[cfg(test)]
+mod slash_tests {
+    use super::*;
+
+    #[test]
+    fn marks_leave_the_victims_back_and_dry() {
+        let (o, half) = ([1.0, 1.2, 0.0], 0.5 * 70.0 * 0.017453292);
+        for (yaw, pitch) in [(0.0, 0.0), (half, -half), (-half, half)] {
+            let (p0, p1, k) = slash_mark(o, 0.6, 0.8, yaw, pitch, 0.3, 0.5, 5.0, 0.4, 0.0).expect("born");
+            assert!((f_hypot(f_hypot(p0[0] - o[0], p0[2] - o[2]), p0[1] - o[1]) - 0.3).abs() < 1e-5, "the tail starts at the body");
+            assert_eq!(p0, p1, "not unfurled at 0 s");
+            assert!((k - 0.98).abs() < 1e-6);
+            let (q0, q1, kk) = slash_mark(o, 0.6, 0.8, yaw, pitch, 0.3, 0.5, 5.0, 0.4, 0.2).expect("flying");
+            let away = |p: [f32; 3]| 0.6 * (p[0] - o[0]) + 0.8 * (p[2] - o[2]);
+            assert!(away(q1) > away(q0) && away(q0) > away(p0), "the head leads, away from the attacker");
+            assert!(kk < k, "dries as it flies");
+        }
+        assert!(slash_mark(o, 0.6, 0.8, 0.0, 0.0, 0.3, 0.5, 5.0, 0.4, 0.4).is_none(), "gone at its life");
+        for (y, reach) in [(1.2, 2.0), (0.3, 3.0), (0.02, 1.0), (1.0, 0.5)] {
+            let p = slash_pitch_floor(y, reach);
+            assert!(y + reach * f_sin(p) >= 0.05 - 1e-4, "the head stays above the ground ({y}, {reach})");
+        }
+        assert_eq!((slash_tier("cut"), slash_tier("heavy"), slash_tier("fire"), slash_tier("breaker"), slash_tier("counter")), (0, 1, 1, 2, 2));
+    }
 }
