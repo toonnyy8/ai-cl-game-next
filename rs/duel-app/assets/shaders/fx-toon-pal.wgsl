@@ -27,8 +27,9 @@ var<private> PAL: array<vec4f, 64> = array<vec4f, 64>(
 // 720 lines), shade = the wet 焦/濃 value (w = granulation T6), edge = the rim's colour (w = the fibrous bleed T2, in d units).
 // The entries an ink shape may use: 2 REIATSU stroke (Kenpachi's spot yellow, ink rim, paper core), 3 INK wash (no core: stains,
 // splats, shards), 4 STEEL (a blue-grey ink), 5 INK with a paper core (stamps, strokes), 6 SMOKE a pale wash (a big paper core, a
-// 重 ring, an ink rim: the ward, the clash, smoke), 9 SOUL the soul's blue-grey inside ink, 10 BLOOD wash, 11 BLACK SMOKE a dense wet
-// ink wash (no core), 12 BLUE (the spot blue in an ink rim); every other p reads 3 until its lane designs it.
+// 重 ring, an ink rim: the ward, the clash, smoke), 7 DUST wash, 8 ASH / paper wash, 9 SOUL the soul's blue-grey inside ink, 10 BLOOD
+// wash, 11 BLACK SMOKE a dense wet ink wash (no core), 12 BLUE (the spot blue in an ink rim), 13 JADE and 14 GOLD (Hisagi's spots in an
+// ink rim); 0, 1 and 15 read 3 (fire stays fire and draws without the flag).
 const IK_CORE = vec4f(0.9333, 0.9333, 0.9176, 0.0); const IK_BODY = vec4f(0.4196, 0.4275, 0.4706, 1.6);
 const IK_SHADE = vec4f(0.0471, 0.0471, 0.0667, 0.5); const IK_EDGE = vec4f(0.0196, 0.0196, 0.0275, 0.10);
 const IC_CORE = vec4f(0.9333, 0.9333, 0.9176, 0.24); const IC_BODY = vec4f(0.2392, 0.2471, 0.2863, 2.0);
