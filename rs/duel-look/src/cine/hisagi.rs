@@ -1137,7 +1137,7 @@ impl<'d> Scene<'d> {
                 self.sfx("awaken-boom", 1.0, 1.0);
                 self.sfx("explode", 0.6, 0.6);
                 let p = pos_of(m, a);
-                vfx_shockwave(&mut self.em(), p[0], p[2], 6.0, PAL_DUST);
+                vfx_shockwave(&mut self.em(), p[0], p[2], 6.0, PAL_DUST, true);
                 self.hs_caption("卍解", None, "BANKAI", None, false, false);
             }
             52 => self.impact("manga", 6.0),
@@ -1238,7 +1238,7 @@ impl<'d> Scene<'d> {
                 self.sfx("ground-crack", 1.0, 1.0);
                 self.sfx("land", 1.0, 1.0);
                 let q = pos_of(m, v);
-                vfx_shockwave(&mut self.em(), q[0], q[2], 2.5, PAL_DUST);
+                vfx_shockwave(&mut self.em(), q[0], q[2], 2.5, PAL_DUST, true);
                 self.impact_splash(q[0], 0.0, q[2], 10.0, 0.07);
             }
             100 => self.impact("manga", 6.0),
@@ -1315,7 +1315,7 @@ impl<'d> Scene<'d> {
                 self.shake(0.35, 0.4);
                 self.impact("ink", 1.0);
                 let (x, z) = lane_at(m, a, v, 3.0);
-                vfx_shockwave(&mut self.em(), x, z, 2.2, PAL_DUST);
+                vfx_shockwave(&mut self.em(), x, z, 2.2, PAL_DUST, true);
                 self.impact_splash(x, 0.0, z, 8.0, 0.07);
             }
             80 => self.sfx("ground-crack", 0.8, 1.0),
@@ -1343,7 +1343,7 @@ impl<'d> Scene<'d> {
                 self.shake(0.45, 0.5);
                 self.hs_hit(m, v, 1.0, "heavy");
                 let q = pos_of(m, v);
-                vfx_shockwave(&mut self.em(), q[0], q[2], 3.2, PAL_DUST);
+                vfx_shockwave(&mut self.em(), q[0], q[2], 3.2, PAL_DUST, true);
                 crate::fx::crack::crack_add(&mut self.em(), q[0], q[2], 2.0);
             }
             106 => {
@@ -1496,7 +1496,7 @@ impl<'d> Scene<'d> {
                 self.sfx("land", 1.0, 1.0);
                 self.sfx("explode", 0.6, 0.6);
                 let q = pos_of(m, v);
-                vfx_shockwave(&mut self.em(), q[0], q[2], 3.0, PAL_DUST);
+                vfx_shockwave(&mut self.em(), q[0], q[2], 3.0, PAL_DUST, true);
                 crate::fx::crack::crack_add(&mut self.em(), q[0], q[2], 2.2);
                 self.impact_splash(q[0], 0.0, q[2], 12.0, 0.09);
                 self.shatter(m, v, Self::kikon_n(m, a), 0.5, 0.0);
@@ -1719,7 +1719,7 @@ impl<'d> Scene<'d> {
                 self.sfx("chain-rattle", 0.8 + 0.01 * (cf - 33) as f32, 1.0);
                 self.shake(0.08, 0.1);
                 let q = pos_of(m, v);
-                vfx_shockwave(&mut self.em(), q[0], q[2], 0.9, PAL_DUST);
+                vfx_shockwave(&mut self.em(), q[0], q[2], 0.9, PAL_DUST, true);
             }
             50 => {
                 self.clip(m, a, "hs-cine-kg-cuts", 2.0, 1.0, 0.0);

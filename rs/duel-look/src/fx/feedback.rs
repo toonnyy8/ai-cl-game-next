@@ -368,7 +368,9 @@ impl<'d> Scene<'d> {
             Event::Land { e } => {
                 self.sfx_on(m, "land", e, 1.0, 1.0);
                 let p = pos_of(m, e);
-                vfx_shockwave(&mut self.em(), p[0], p[2], 1.2, PAL_DUST);
+                // STYLE_INKWASH §7: :land is only a launched fighter's knockdown (fighter/states.rs air_step), so its grey puffs are a
+                // hit's mist: the ring stays, the puffs go.
+                vfx_shockwave(&mut self.em(), p[0], p[2], 1.2, PAL_DUST, false);
                 stage_mark(&mut self.em(), true, p[0], p[2], 0.6);
                 stage_debris(&mut self.em(), p[0], p[2], 2, 0.6);
             }
@@ -390,7 +392,7 @@ impl<'d> Scene<'d> {
             Event::Hellfire { e } => {
                 // port: feedback.lisp FEEDBACK-SYSTEM :hellfire — a FIRE shockwave (VFX-SHOCKWAVE's :rgb (1 0.5 0.15)), the shake, a scorch
                 let p = pos_of(m, e);
-                vfx_shockwave(&mut self.em(), p[0], p[2], 6.0, super::shapes::PAL_FIRE);
+                vfx_shockwave(&mut self.em(), p[0], p[2], 6.0, super::shapes::PAL_FIRE, true);
                 shake(&mut self.draw, 0.2, 0.4);
                 stage_mark(&mut self.em(), false, p[0], p[2], 2.0);
             }
@@ -445,7 +447,7 @@ impl<'d> Scene<'d> {
         match kind {
             "bankai" => {
                 vfx_ken_bk_burst(&mut self.em(), p[0], p[2], true);
-                vfx_shockwave(&mut self.em(), p[0], p[2], 7.0, PAL_BLOOD);
+                vfx_shockwave(&mut self.em(), p[0], p[2], 7.0, PAL_BLOOD, true);
                 impact_frame(&mut self.draw, "red", 6.0);
                 self.sfx_on(m, "awaken-boom", e, 1.0, 1.0);
                 self.sfx_on(m, "oni-roar", e, 1.0, 1.0);
@@ -507,7 +509,7 @@ pub fn vfx_ken_bk_burst(c: &mut Em, x: f32, z: f32, chigiri: bool) {
         let pal = if i % 3 == 0 { INK_BLOOD } else { INK_CORE }; // (STYLE_INKWASH: blood red and ink, each with its rim)
         c.fx.emit_a(P_T_SHARD, x + r * ca, y, z + r * sa, sp * ca, vy, sp * sa, l, s, 7.0, 0.05, 0.0, 0.0, pal);
     }
-    vfx_shockwave(c, x, z, if chigiri { 4.5 } else { 3.0 }, if chigiri { PAL_HIT } else { PAL_DUST });
+    vfx_shockwave(c, x, z, if chigiri { 4.5 } else { 3.0 }, if chigiri { PAL_HIT } else { PAL_DUST }, true);
     super::vfx::flash_light(c, x, 1.4, z, 1.0, 0.95, 0.9);
 }
 

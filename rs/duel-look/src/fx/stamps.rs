@@ -1012,12 +1012,16 @@ pub fn vfx_step_dust(c: &mut Em, x: f32, z: f32, dx: f32, dz: f32) {
 }
 
 /// port: duel/lisp/vfx-stamps.lisp VFX-SHOCKWAVE — a toon ground ring at (x z) to radius R in PAL (DUST: the :land stamp and 4 puffs).
+/// PUFFS false keeps the DUST ring and drops the 4 puffs (their draws still taken: the cosmetic stream stays as recorded).
 #[allow(clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
-pub fn vfx_shockwave(c: &mut Em, x: f32, z: f32, r: f32, pal: f32) {
+pub fn vfx_shockwave(c: &mut Em, x: f32, z: f32, r: f32, pal: f32, puffs: bool) {
     if pal == PAL_DUST {
         stamp(c, Kind::Land, x, 0.0, z, 0.0, 0.0, -1.0, r / 2.5, 0.0);
         for _ in 0..4 {
             let a = c.rr(0.0, 6.2832);
+            if !puffs {
+                continue;
+            }
             let (ca, sa) = (f_cos(a), f_sin(a));
             t_blob(c, x + 0.3 * ca, 0.12, z + 0.3 * sa, 2.0 * ca, 0.4, 2.0 * sa, 0.6, 0.2, -0.2, 0.25, PAL_DUST);
         }

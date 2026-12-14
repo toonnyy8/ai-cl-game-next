@@ -244,7 +244,7 @@ impl<'d> Scene<'d> {
             26 => {
                 let p = pos_of(m, a);
                 vfx_awaken_burst(&mut self.em(), p[0], 1.0, p[2], false);
-                vfx_shockwave(&mut self.em(), p[0], p[2], 7.0, PAL_REIATSU); // (:rgb (1.0 0.9 0.3): REIATSU)
+                vfx_shockwave(&mut self.em(), p[0], p[2], 7.0, PAL_REIATSU, true); // (:rgb (1.0 0.9 0.3): REIATSU)
                 self.impact("ink", 2.0);
                 self.sfx("awaken-boom", 1.0, 1.0);
                 self.shake(0.2, 0.3);
@@ -318,8 +318,8 @@ impl<'d> Scene<'d> {
                 self.clip(m, a, "ke-b-roar", 2.0, 1.0, 0.0);
                 let p = pos_of(m, a);
                 vfx_awaken_burst(&mut self.em(), p[0], 0.0, p[2], true);
-                vfx_shockwave(&mut self.em(), p[0], p[2], 7.0, PAL_BLOOD);
-                vfx_shockwave(&mut self.em(), p[0], p[2], 4.0, PAL_INK);
+                vfx_shockwave(&mut self.em(), p[0], p[2], 7.0, PAL_BLOOD, true);
+                vfx_shockwave(&mut self.em(), p[0], p[2], 4.0, PAL_INK, true);
                 self.shot_on(m, a, 25.0, 5.2, 1.0, 1.6, 0.0, 0.0);
                 self.lens(55.0, 0.0);
                 self.impact("ink", 1.0);
@@ -425,8 +425,8 @@ impl<'d> Scene<'d> {
                 let q = pos_of(m, v);
                 crate::fx::feedback::vfx_ken_bk_burst(&mut self.em(), q[0], q[2], true);
                 crate::fx::feedback::vfx_ken_bk_burst(&mut self.em(), q[0], q[2], true);
-                vfx_shockwave(&mut self.em(), q[0], q[2], 9.0, PAL_BLOOD);
-                vfx_shockwave(&mut self.em(), q[0], q[2], 5.0, PAL_INK);
+                vfx_shockwave(&mut self.em(), q[0], q[2], 9.0, PAL_BLOOD, true);
+                vfx_shockwave(&mut self.em(), q[0], q[2], 5.0, PAL_INK, true);
                 self.shatter(m, v, Self::kikon_n(m, a), 1.1, 0.0);
                 self.impact_splash_at(m, v, 1.0, 16.0, 0.09);
                 for s in ["rift-cut", "explode", "kikon-slash", "konpaku-shatter", "awaken-boom"] {
@@ -459,7 +459,7 @@ impl<'d> Scene<'d> {
     fn ken_landed(&mut self, m: &Match, v: Entity) {
         self.clip(m, v, "sh-down", 2.0, 1.0, 0.0);
         let q = pos_of(m, v);
-        vfx_shockwave(&mut self.em(), q[0], q[2], 2.5, PAL_DUST);
+        vfx_shockwave(&mut self.em(), q[0], q[2], 2.5, PAL_DUST, true);
         self.sfx("ground-crack", 1.0, 1.0);
         self.shake(0.2, 0.25);
     }
@@ -609,7 +609,7 @@ impl<'d> Scene<'d> {
                 self.cine_scale(a, 0.001);
                 self.sfx("whoosh-heavy", 1.3, 1.0);
                 let p = pos_of(m, a);
-                vfx_shockwave(&mut self.em(), p[0], p[2], 1.6, PAL_DUST);
+                vfx_shockwave(&mut self.em(), p[0], p[2], 1.6, PAL_DUST, true);
             }
             _ => {}
         }
@@ -745,7 +745,7 @@ impl<'d> Scene<'d> {
                 let q = pos_of(m, v);
                 crate::fx::crack::crack_add(&mut self.em(), q[0], q[2], 1.4);
                 crate::fx::crack::stage_debris(&mut self.em(), q[0], q[2], 6, 1.0);
-                vfx_shockwave(&mut self.em(), q[0], q[2], 4.0, PAL_DUST);
+                vfx_shockwave(&mut self.em(), q[0], q[2], 4.0, PAL_DUST, true);
                 self.shatter(m, v, Self::kikon_n(m, a), 0.8, 0.1);
                 self.impact_splash_at(m, v, 0.8, 16.0, 0.08);
                 for s in ["kikon-slash", "ground-crack", "konpaku-shatter"] {
@@ -967,7 +967,7 @@ impl<'d> Scene<'d> {
                 let (q, l) = (pos_of(m, v), kk(m));
                 // port: ken-look.lisp KE-METEOR-IMPACT
                 crate::fx::crack::crack_add(&mut self.em(), q[0], q[2], 2.4);
-                vfx_shockwave(&mut self.em(), q[0], q[2], 4.5, PAL_REIATSU);
+                vfx_shockwave(&mut self.em(), q[0], q[2], 4.5, PAL_REIATSU, true);
                 crate::fx::crack::stage_debris(&mut self.em(), q[0], q[2], 10, 1.2);
                 self.shake(0.35, 0.45);
                 for sd in [2.4f32, -2.4] {
