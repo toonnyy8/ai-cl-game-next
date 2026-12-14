@@ -124,3 +124,41 @@ Each lane is one worktree and branch cut from `ink-spike`, and is merged on `ink
 - Only ink-stamp edits shader logic. The other lanes edit only their own IPAL rows, and ask the lead for anything more.
 - The lead does the integration: merging the lanes, unioning `tuning.json`, repinning the data, retiring the draw / stills rows with
   their measured SSIMs (§890), the full gates, and the before|after sheets for the user.
+
+## 6. Step 2 as built, the review, and the user's third round (2026-12-14)
+
+Six lanes merged on `ink-batch` (playtest Artifact v15). The full report of each lane and of the integration is in the lane reports
+(`.superpowers/sdd/inkwash/`, git-ignored). The integrated gates (ink-batch 14c4a716):
+
+| Gate | Result |
+|---|---|
+| Host tests | 601 passed / 0 failed / 8 ignored |
+| Clippy | 0 / 0 / 0 |
+| `cvc --check` | 88 lines equal (nothing under `rs/duel-sim` changed) |
+| Allocations | the alloc test passes; `allocs 0` in all 139 draw scenes |
+| Draw key | 2 OK + 137 RETIRED: `ft` and `fxa` only, never `hb`, `hk` or `ui` |
+| page-smoke | 18 / 18 |
+| Key-mode stills | 49 retired with their SSIM floors; 137 byte-identical over two renders |
+| `stills --base` against hit-feel batch 2 | 31 identical, 106 moved |
+
+The user's answers (AskUserQuestion, 2026-12-14, on the six before|after sheets and v15):
+
+| Question | Answer | Consequence |
+|---|---|---|
+| Battle draws the shared cuts in ink, but a Kikon cinematic a second later still draws them as manga cuts. Ink there too? | 「也改成水墨 (推薦)」 | The cuts the cinematics share with battle (`vfx_line_cut`, `chigiri_cuts`, `tategoto_wave_at`, `ken::tornado`) draw ink in cinematics too. No other cinematic change. Rejected: keep the manga cuts. |
+| The trail's wash band is faint and reads as a grey shadow on KESSA. | 「先試玩再說 (推薦)」 | Unchanged until the playtest; `*INK-TRAIL-SMEAR*`[2] = 0 turns it off. Rejected: remove it; make it darker and wider. |
+| Multiplied stains pile into large dark areas over a long round. | 「疊到一定深度就停 (推薦)」 | Each stain dries paler, and the multiply is floored, so overlaps stop at about mid grey. Rejected: keep it; decide after the playtest. |
+
+The lead's rulings on the final review (`.superpowers/sdd/inkwash/final-review.md`: 0 Critical, 3 Important, 9 Minor):
+- **I1.** The glass route is connected: ink auras keep their glass level and draw translucent through `RP_FXT_G`.
+- **I2.** Cinematics already reuse the shared battle effects, so they turned ink there unevenly. The user's 「也改成水墨」 makes
+  the shared cuts ink too.
+- **I3.** IPAL row 11 (BLACK_SMOKE) changed meaning at the merge. It becomes dense ink with a paper core, so the shout strokes,
+  Yamamoto's tower smoke and the black puffs keep 「紙白芯+墨邊」.
+- **Cheap minors fixed:**
+  - the wash flag's exact compare;
+  - the glass bit test;
+  - knobs used as divisors guarded against 0.
+
+  The other minors go to `docs/bevy/BACKLOG.md`.
+- Kenpachi's yellow smear comes from data (`"smear": 6` in `kits.json`), not from a name check.
