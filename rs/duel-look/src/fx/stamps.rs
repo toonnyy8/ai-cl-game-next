@@ -6,7 +6,7 @@
 use super::shapes::*;
 use super::vfx::{flash_light, n_of, t_blob};
 use super::{Ctx, Em, P_T_SHARD};
-use duel_sim::math::{f_cos, f_hypot, f_max, f_min, f_mod, f_sin};
+use duel_sim::math::{f_abs, f_cos, f_hypot, f_max, f_min, f_mod, f_sin};
 
 const STAMP_N: usize = 48;
 const STAMP_STRIDE: usize = 12;
@@ -78,7 +78,8 @@ impl Kind {
     }
 }
 
-/// port: vfx-stamps.lisp STAMP — the one-shot KIND at (x y z), direction D (a free slot, else the oldest).
+/// port: vfx-stamps.lisp STAMP — the one-shot KIND at (x y z), direction D (a free slot, else the oldest; STYLE_INKWASH §7: a
+/// slash stamp goes first, so the slashes never change which of the other stamps live).
 #[allow(clippy::too_many_arguments)]
 pub fn stamp(c: &mut Em, kind: Kind, x: f32, y: f32, z: f32, dx: f32, dy: f32, dz: f32, scale: f32, n: f32) {
     let st = &mut c.fx.stamps;
@@ -89,8 +90,9 @@ pub fn stamp(c: &mut Em, kind: Kind, x: f32, y: f32, z: f32, dx: f32, dy: f32, d
             best = i;
             break;
         }
-        if st.s[o + 7] > oldest {
-            (oldest, best) = (st.s[o + 7], i);
+        let age = st.s[o + 7] + if st.s[o] == Kind::Slash as i32 as f32 { 1e3 } else { 0.0 };
+        if age > oldest {
+            (oldest, best) = (age, i);
         }
     }
     st.seed = duel_sim::cl::mod_f32(st.seed + 7.31, 40.0); // (mod (+ seed 7.31) 40.0): ECL's float MOD, the key's form natively and the page's on wasm (cl::mod_f32)
@@ -828,8 +830,15 @@ fn st_slash(c: &mut Ctx, s: &S) -> bool {
 
 /// STYLE_INKWASH §7: start a hit's slash marks out of the victim at P (its axis, at the hit's height) along the hit direction (DX DZ),
 /// tier TIER (`slash_tier`), RED for a counter.
+/// Only into a free slot (never evicting another stamp), with its own seed (from the place and the fx clock): the other stamps' slots
+/// and seeds stay as they were without it.
 pub fn vfx_slash(c: &mut Em, p: [f32; 3], dx: f32, dz: f32, tier: usize, red: bool) {
-    stamp(c, Kind::Slash, p[0], p[1], p[2], dx, 0.0, dz, 1.0, tier as f32 + if red { 4.0 } else { 0.0 });
+    let st = &mut c.fx.stamps;
+    let Some(i) = (0..STAMP_N).find(|&i| st.s[i * STAMP_STRIDE] == 0.0) else { return };
+    let seed = f_mod(f_abs(13.7 * p[0] + 7.1 * p[2] + 3.3 * p[1] + 5.9 * c.clock), 40.0);
+    let n = tier as f32 + if red { 4.0 } else { 0.0 };
+    let o = i * STAMP_STRIDE;
+    st.s[o..o + STAMP_STRIDE].copy_from_slice(&[Kind::Slash as i32 as f32, p[0], p[1], p[2], dx, 0.0, dz, 0.0, 1.0, seed, n, 0.0]);
 }
 
 /// port: vfx-stamps.lisp STAMPS-DRAW — age every live stamp by DT and draw it; free the finished ones.
@@ -885,6 +894,10 @@ pub fn vfx_hit(c: &mut Em, x: f32, y: f32, z: f32, kind: &str, dx: f32, dz: f32)
     match kind {
         "heavy" => {
             // (STYLE_INKWASH §7: the three DUST puffs a heavy hit kicked up are gone: no grey-white mist on a hit)
+            // ponytail: their 12 cosmetic draws are still taken, so every later cosmetic roll (the draw key's rng) stays as recorded
+            for _ in 0..12 {
+                c.rnd();
+            }
             let n = 5 + duel_sim::cl::floor_f32(3.99 * c.rnd()) as usize;
             for _ in 0..n {
                 let sp = c.rr(2.5, 5.0);
