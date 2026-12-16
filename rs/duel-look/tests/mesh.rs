@@ -97,6 +97,25 @@ fn in_scope(name: &str) -> bool {
         || name == "*SHADOW-MESH*"
 }
 
+/// Meshes the faces' rebuild (the user, 2026-12-17: the chins read sunken; docs/style/FACES.md, DEVLOG §899) moved on purpose: their
+/// vertex counts and floats are no longer the key's (docs/bevy/PARITY_RETIRED.md). Every other mesh is still compared.
+const RETIRED: [&str; 14] = [
+    "*BODIES*{:KENPACHI}.PARTS[4]",
+    "*BODIES*{:KENPACHI}.HULLS[19][1]",
+    "*BODIES*{:KENPACHI-NOMI}.PARTS[4]",
+    "*BODIES*{:KENPACHI-NOMI}.HULLS[19][1]",
+    "*BODIES*{:KENPACHI-ONI}.PARTS[4]",
+    "*BODIES*{:KENPACHI-ONI}.HULLS[20][1]",
+    "*BODIES*{:ICHIGO}.PARTS[4]",
+    "*BODIES*{:ICHIGO}.HULLS[29][1]",
+    "*BODIES*{:ICHIGO-KESSA}.PARTS[4]",
+    "*BODIES*{:ICHIGO-KESSA}.HULLS[29][1]",
+    "*BODIES*{:HISAGI}.PARTS[4]",
+    "*BODIES*{:HISAGI}.HULLS[14][1]",
+    "*BODIES*{:HISAGI-BANKAI}.PARTS[4]",
+    "*BODIES*{:HISAGI-BANKAI}.HULLS[14][1]",
+];
+
 #[test]
 fn mesh_table_matches_key() {
     let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
@@ -104,7 +123,12 @@ fn mesh_table_matches_key() {
     let table: BTreeMap<u32, (String, u32)> = d.mesh_ids().into_iter().map(|(id, p, v)| (id, (p, v))).collect();
     let key = key_names();
     assert_eq!(table.len(), 670);
-    assert_eq!(table, key, "duel-data's mesh_ids differ from the key's meshes.json");
+    // a retired mesh keeps its id and path; its vertex count is the rebuilt one
+    let strip = |t: &BTreeMap<u32, (String, u32)>| -> BTreeMap<u32, (String, u32)> {
+        t.iter().map(|(id, (p, v))| (*id, (p.clone(), if RETIRED.contains(&p.as_str()) { 0 } else { *v }))).collect()
+    };
+    assert!(RETIRED.iter().all(|r| key.values().any(|(p, _)| p == r)), "every retired path is in the key");
+    assert_eq!(strip(&table), strip(&key), "duel-data's mesh_ids differ from the key's meshes.json");
 }
 
 #[test]
@@ -124,9 +148,16 @@ fn meshes_match_key() {
     assert!(extra.is_empty() && missing.is_empty(), "{} filled but out of scope: {:?}; {} in scope but empty: {:?}", extra.len(), &extra[..extra.len().min(10)], missing.len(), &missing[..missing.len().min(10)]);
 
     let (mut drawn, mut floats, mut inexact, mut worst, mut worst_at) = (0usize, 0usize, 0usize, 0f32, String::new());
+    let mut retired = 0usize;
     for id in &want {
         let (name, verts) = &names[id];
         let ours = &m.get(*id).unwrap().floats;
+        if RETIRED.contains(&name.as_str()) {
+            let table = d.mesh_ids().into_iter().find(|r| r.0 == *id).unwrap().2;
+            assert_eq!(ours.len(), table as usize * 9, "retired mesh {id} {name}: tables.json's count is the rebuilt one");
+            retired += key.contains_key(id) as usize;
+            continue;
+        }
         assert_eq!(ours.len(), *verts as usize * 9, "mesh {id} {name}: {} verts, the key's meshes.json {verts}", ours.len() / 9);
         let Some((scene, theirs)) = key.get(id) else { continue }; // undrawn: the count above is all the key holds
         drawn += 1;
@@ -147,6 +178,6 @@ fn meshes_match_key() {
         }
         floats += ours.len();
     }
-    assert_eq!(drawn, 558, "the in-scope meshes the scenes draw (277 in the 44 M3a scenes; the shell scenes add one, M3B_NOTES §1; Hisagi's 85; Yamamoto's and the skeleton's 195 of 217, M4b)");
+    assert_eq!(drawn + retired, 558, "the in-scope meshes the scenes draw (277 in the 44 M3a scenes; the shell scenes add one, M3B_NOTES §1; Hisagi's 85; Yamamoto's and the skeleton's 195 of 217, M4b)");
     println!("meshes_match_key: {drawn} drawn meshes, {floats} floats ({inexact} not bit-equal); {} undrawn by count only; largest |a-b|/max(1,|b|) {worst:e} at {worst_at}", want.len() - drawn);
 }
