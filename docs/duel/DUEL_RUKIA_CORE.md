@@ -399,3 +399,57 @@ The pointer after the switch, its Kikon included, is B's (§17).
 ### 11.5 Asked with this table
 
 - Absolute zero and the Bankai: six bespoke switch routes each, or none. Answered by R14: none; only the Shikai combines.
+
+## 12. What batch 1 must handle (the wiring survey, 2026-12-17)
+
+These are the places in the Rust code that block a fifth kit. The plan addresses each one.
+
+**Registration**
+- Add a `rukia` module with its `Reg`, and its `REGISTRY` entry in `duel-sim` `kit.rs`.
+- Two tests change with the entry: `tests/kit.rs`, which checks the registry count and has an exact ALLOWED line.
+- Her cinematics need a `CineName::Rukia` variant, plus `cine_at` / `cine_during` / `probe` arms in `duel-look` `kits.rs`.
+
+**Unretiring her**
+- Drop `rukia` from both retired lists: kits.json `retired` and tuning `*RETIRED*`.
+- These tests change with it:
+  - `page.rs` `retired_name_is_still_bad`;
+  - `tests/fq.rs:74`;
+  - `debug/scenes.rs`' START-GATE rows (RK, HR, "19 left").
+
+**The awakening**
+- With no `awaken_form`, a full gauge and Mod+P panic (`gauges.rs` `form_named`).
+- Batch 1 must either point `awaken_form` at a stub absolute-zero form, or refuse the press for a kit without one (a guard in
+  `awaken_ready_p`). The second option is generic and safe for the other kits.
+
+**The awakening gauge ×1.15 (R11)**
+- `awaken_fill` has no kit access.
+- Add a new default-off `Hooks` field (`aw_mult`, generic 1.0), read in `gain_gauges` and `settle_konpaku`.
+
+**The six switch routes (R10)**
+- Add a new default-off hook at `core_latch_step`, where the first segment is chosen (`kit_core_move(.., Role::Ns, to)`). It returns
+  the (from, to) route's first segment.
+- `f.tmp` stays `to`, so the HUD and the Kikon follow B.
+
+**Hazards**
+- The generic sim moves only `Wave` volumes. Everything else is a kit hook (`HzHooks`), as in Yamamoto's `fire.rs`:
+  - 白雷: a Wave, or a line hook;
+  - 月白's circle and pillar, and 六杖光牢's mark: delayed discs;
+  - 白漣: a fan.
+- 蒼火墜 is a melee arc volume.
+- New `params` keys need typed fields (`Params` denies unknown keys).
+
+**Meshes**
+- `duel-look` `mesh/mod.rs` `PORTED` and tables.json `mesh_ids` are frozen without her.
+- Her body and weapons need `PORTED` and new mesh ids above the current maximum.
+
+**SELECT**
+- The menu lays out 4 cards (`menu_geom::NC = 4`). A fifth card means a new layout, with `*LM-CARDS*` and `*LM-CARD-ORDER*`.
+
+**The CPU**
+- The generic core CPU plays her as is.
+- Her switch needs a `strat_library` entry with `dswitch` and a `dswitch-map`, plus `strat_lookup` rows, on the model of Hisagi's
+  `h1-range`.
+
+**Tools**
+- `duel-tools` `cvc.rs` needs a pair letter for her.
+- `replay-gate.sh` needs her rows.
