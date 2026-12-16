@@ -155,6 +155,7 @@ fn meshes_match_key() {
         if RETIRED.contains(&name.as_str()) {
             let table = d.mesh_ids().into_iter().find(|r| r.0 == *id).unwrap().2;
             assert_eq!(ours.len(), table as usize * 9, "retired mesh {id} {name}: tables.json's count is the rebuilt one");
+            assert_ne!(table, *verts, "retired mesh {id} {name}: its count still equals the key's (un-retire it)");
             retired += key.contains_key(id) as usize;
             continue;
         }
