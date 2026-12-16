@@ -1,6 +1,6 @@
 # SOUL DUEL: Rukia on the core system (preparation, 2026-12-17)
 
-Status: **preparation**. This file has the inventory, the port path, the gates and the questions for the user (§7). No code or data has
+Status: **batch 1 approved (the Shikai), not started**; the art spike is on the branch `rukia-art`. This file has the inventory, the port path, the gates and the questions for the user (§7). No code or data has
 changed yet.
 
 Rukia is roster 2. She was retired when the core system arrived (2026-10-27). Her code left `main` on 2026-11-12 and now lives on the
@@ -198,6 +198,13 @@ The lead's reading, to confirm with the pointer tables (§10):
 Still open after R10: whether absolute zero and the Bankai have six bespoke combinations each (18 in all) or none. Asked with the
 segment tables.
 
+### 8.3 The fourth round: the Shikai's segment table (AskUserQuestion, 2026-12-17)
+
+| # | Question | Answer (verbatim) | Offered, not taken |
+|---|---|---|---|
+| R13 | §11's Shikai segment table | 「可以」: batch 1 builds it (the rules, with functional clips borrowed from her old motion); the numbers are tuned by play | changes first |
+| R14 | Do absolute zero and the Bankai get six bespoke switch routes each? | 「只有始解組合」: only the Shikai combines. In absolute zero and the Bankai a temporary switch plays the plain target route and still cools her (R6). | all three forms (18); the Shikai and the Bankai |
+
 ## 9. Open (the next round)
 
 - The pointer tables (§10, to write): the Shikai's 鬼道 / 斬術 / 斬魄刀 and their six combinations; −273's three themes; the Bankai's three
@@ -205,7 +212,7 @@ segment tables.
 - The cold gauge's numbers: the cooling per change, the warming per SP, and the steps that strengthen SP and the Kikon.
 - The segment tables, after the pointer tables.
 
-## 10. The pointer tables (the lead's proposal, 2026-12-17; waiting for the user's 「可以」)
+## 10. The pointer tables (approved: the user, 2026-12-17, R9)
 
 Grades follow `docs/research/tybw-characters/notes/rukia_tybw.md` §1–§2 and `rukia-rework/canon-motion.md` §1.7–§2.1:
 - A: canon.
@@ -314,7 +321,7 @@ Open with these tables:
   the price.
 - The numbers: the cooling per change, the warming per SP, and the rung boosts.
 
-## 11. The Shikai's segment table (the lead's proposal, 2026-12-17; waiting for the user's 「可以」)
+## 11. The Shikai's segment table (approved: the user, 2026-12-17, R13)
 
 **How the first numbers are set.** They are calibrated against the shipped core kits:
 - NA: Ichigo's and Yamamoto's J1 S 14 (the tell), J2 S 7–8, J3 S 8–9, 32–42.
@@ -391,4 +398,4 @@ The pointer after the switch, its Kikon included, is B's (§17).
 
 ### 11.5 Asked with this table
 
-- Absolute zero and the Bankai: six bespoke switch routes each (18 in all), or none (only the Shikai combines).
+- Absolute zero and the Bankai: six bespoke switch routes each, or none. Answered by R14: none; only the Shikai combines.
