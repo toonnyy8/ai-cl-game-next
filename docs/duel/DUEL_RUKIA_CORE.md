@@ -69,6 +69,50 @@ Her rows join the data files with `duel-tools repin-data`. Nothing reads them un
 - cvc, draw and stills stay byte-identical;
 - the startup heap and the wasm size grow, so quote both.
 
+### 3.1.1 The spike's result (2026-12-17, branch `rukia-art` 8b456cab, held)
+
+**How the data came out.** The lisp-archive image could not be rebuilt: gcc 15 rejects ECL's `bool` under C23. So the extractor ran on
+the prebuilt `duel.fas`, evaluating her art file after load (`tools/port/ru-extract/` on the branch).
+- **Stubs**: none. One debug `pushnew` was dropped.
+- **Control**: Yamamoto's art evaluated the same way gives byte-identical rows.
+
+**Rows added.** Additions only, except the `grip_clips` line:
+
+| File | Rows added | Detail |
+|---|---|---|
+| bodies.json | 4 | `rukia-core`, `rukia`, `rukia-zero`, `rukia-bankai` |
+| weapons.json | 24 | |
+| poses.json | 81 | |
+| clips.json | 95 | 33 clips + 62 strikes |
+| tables.json `grip_clips` | 22 | her clips |
+
+**Code changes on the branch:**
+- `duel-data` `body.rs`: a solid's `ink` is an f32 (her ice uses 0.6 / 0.7).
+- `duel-look/tests/fk.rs`: her `ru-` clips are the only ones without a key.
+- the data checksum moved: 33495d3f146d8d25 → 869e15745e723c18.
+
+**Gates.** Play does not change:
+- host tests 603 / 0 / 8;
+- clippy 0 / 0 / 0;
+- cvc 88;
+- draw 2 OK + 137 RETIRED, allocs 0;
+- page-smoke 18/18.
+
+**Costs:**
+- gzip wasm +62.7 KB;
+- the startup heap 111.8 → 113.8 MB, against `run.mjs`' 116.6 MB cap.
+
+**Batch 1 must answer the heap.** Her meshes come on top of the 113.8 MB. Hisagi's and Yamamoto's cost about 4 MB each, so the cap
+will likely be crossed. Options:
+- build only the art of the kits in play;
+- parse retired art lazily;
+- raise the cap, with a recorded reason.
+
+Not yet ported (hand work for batch 1 and the look batches):
+- her 14 look `defparameter`s and 4 `defconstant`s;
+- her 50 look functions: the ribbon, the hakama bell, the hanging sleeves, frost;
+- her `mesh_ids` and `PORTED` entry.
+
 ### 3.2 Her rules: designed here, built in Rust
 
 This follows DUEL_YAMA_CORE's order:
@@ -163,7 +207,7 @@ What R1 fixes:
   releases the Bankai.
 - The forms are therefore `base` (Shikai), `zero` (−273) and `bankai` (白霞罸, reached from `zero` by the gauge, not by a button).
 
-The art extraction spike started 2026-12-17 on the branch `rukia-art` (§3.1). Its result goes in §3.1.
+The art extraction spike is done (2026-12-17); its result is in §3.1.
 
 **The branch is held, not merged**, until a clip inventory maps which of her 33 clips and 24 weapons the new tables use (skill
 `duel-motion-style`: Clip | S/A/R | current use | proposed use). Most `ru-frost-*` weapons belong to the old −18 / −50 K1–K3, and dead
