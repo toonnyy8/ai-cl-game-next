@@ -313,3 +313,82 @@ Open with these tables:
 - Whether leaving the Bankai costs her anything. Canon's thaw cracks her hand. The lead proposes no cost, because R7's limit is already
   the price.
 - The numbers: the cooling per change, the warming per SP, and the rung boosts.
+
+## 11. The Shikai's segment table (the lead's proposal, 2026-12-17; waiting for the user's 「可以」)
+
+**How the first numbers are set.** They are calibrated against the shipped core kits:
+- NA: Ichigo's and Yamamoto's J1 S 14 (the tell), J2 S 7–8, J3 S 8–9, 32–42.
+- NS openers: S 18–22.
+- NS links: S 12–16.
+- NS enders: 80–110, R 30–34.
+- AS1: S 10, with a steal.
+- SA: S 8–16, 34–55.
+
+Every number is a knob for play. The table's columns:
+- **S / A / R**: startup / active / recovery in frames.
+- **Haz.**: a ranged hit, not judged by the triangle; the "answer" column says what beats it.
+- Only a route's last segment knocks down (DUEL_CORE).
+
+### 11.1 NA, SA
+
+| Move | S / A / R | Dmg | Reach | React | Motion (canon grade) |
+|---|---|---|---|---|---|
+| J1 | 14 / 3 / 12 | 32 | 1.5 | flinch | one-handed cut, the left hand free (A) |
+| J2 | 8 / 3 / 13 | 32 | 1.5 | flinch | the return cut |
+| J3 | 9 / 3 / 18 | 40 | 1.5 | stagger | Kaien's spinning cut (A) |
+| SA | 14 / 6 / 22 | 2 × 26 | 2.2 | flinch, stagger | a two-hit turn, the ribbon swung round (A: the dance-like spins) |
+
+### 11.2 The three NS routes and their AS
+
+| Pointer | Seg. | Move | S / A / R | Dmg | Reach | React | Haz. / answer |
+|---|---|---|---|---|---|---|---|
+| 1 鬼道 | a | 白雷 Byakurai: a thin beam off the fingertip | 20 / 2 / 22 | 50 | 8 m line | stagger | Haz.: a side Step (the line is thin) |
+| | b | 蒼火墜 Sōkatsui: a blast before the palm | 16 / 3 / 20 | 70 | 0–3.5 m cone | knockback 1.5 | Haz.: Hoho out of the cone |
+| | c | 六杖光牢 Rikujōkōrō: six rods pin him where he stood at S | 18 / 2 / 32 | 90 | 0–7 m, marked at f2 | knockdown | Haz.: Step off the mark before f18 |
+| | AS1 | 這縄 Hainawa: a rope from the palm; draws him 1 m in | 10 / 3 / 24 | 45 | 5 m | flinch | steals 30 flash-step (AS1's job) |
+| 2 斬術 | a | Shunpo thrust (the tell: crouched, blade back) | 18 / 3 / 18 | 40 | 2.0 + a 3 m slide | flinch | melee |
+| | b | spinning cut | 12 / 4 / 18 | 2 × 25 | 2.2 | flinch | melee |
+| | c | the pass-through cut: she ends behind him, back turned (A, ch. 567) | 16 / 3 / 32 | 100 | 2.2 + a 3 m pass | knockdown | melee; the side swap |
+| | AS2 | the rising two-hand cut (A, Ep411's guard) | 12 / 3 / 16 | 50 | 2.0 | launch | AS2's job |
+| 3 斬魄刀 | a | 初の舞・月白: the circle drawn counter-clockwise under him (A) | 18 / 2 / 20 | 20 | 0–7 m, marked at S | slow ×0.7 inside | Haz.: leave the circle |
+| | b | the pillar from the circle (wherever it was drawn) | 14 / 3 / 20 | 80 | the circle, r 1.4 | stagger | Haz.: a whiff if he left it |
+| | c | 次の舞・白漣: four stabs, then the wave (A; RoS's stabs, B) | 18 / 3 / 34 | 100 | 0–7 m fan | knockdown | Haz.: a side Step out of the fan |
+| | AS3 | 参の舞・白刀: the ice blade off the tip, then it bursts inside (A, ch. 268) | 10 / 3 / 14 > 14 / 4 / 34 | 60 > 110 | 3.4 | stagger > knockdown | AS3's job; melee |
+
+Stances (DUEL_CORE §5b, the motion plan per `duel-motion-style`):
+- 1: the left palm at the face, the blade low behind (A).
+- 2: both hands on the hilt, the blade upright before her face (A, Ep411).
+- 3: the blade point-down, the ribbon looping (A).
+
+### 11.3 The six switch routes (R10: each its own moves)
+
+A switch plays its own three segments in place of the target route. The canon basis for each:
+- 1 > 2: Byakurai on the sword (A: she chains spells and cuts).
+- 1 > 3: 這縄 holds him for the dance.
+- 2 > 1: ch. 266, the sword dropped and kidō at once.
+- 2 > 3: drawing the circle on the run.
+- 3 > 1: the kidō turned to ice.
+- 3 > 2: Shirafune's blade used for the whole string.
+
+The pointer after the switch, its Kikon included, is B's (§17).
+
+| A > B | Name (D) | a | b | c |
+|---|---|---|---|---|
+| 1 > 2 | 雷刃 | a thrust that fires 白雷 on through him (2.0 melee + a 5 m line; 40 + 20) | a spinning cut trailing lightning (2 × 28) | the pass-through cut, then 白雷 back over her shoulder (100 + 20, knockdown) |
+| 1 > 3 | 縛月 | 這縄 holds him where he stands (5 m; 30, a 24 f hold) | 月白's circle under him, bound (20) | the pillar, then 白漣 at once (80 + 60, knockdown) |
+| 2 > 1 | 瞬閃蒼火 | Shunpo to point-blank (a 3 m slide; 30) | 蒼火墜 at his face (0–1.5 m; 90) | 六杖光牢 at her feet, then a kick away (60, knockdown) |
+| 2 > 3 | 舞閃 | she runs a circle round him, the tip drawing 月白 (a half orbit 2.5 m; 30) | the pillar under him (80) | 白刀 through him as she passes (110, knockdown) |
+| 3 > 1 | 氷縛 | an ice 白雷 that freezes where it hits (8 m line; 40, slow ×0.7) | ice rods: 六杖光牢 in frost (0–7 m; 60) | the rods shatter (90, knockdown) |
+| 3 > 2 | 白刀乱舞 | 白刀's blade out (reach 3.4; 40) | a spin with the long blade (3.0; 2 × 30) | the blade bursts into shards on him (110, knockdown) |
+
+### 11.4 The Kikons (one per pointer, `:core :kikon-cines`)
+
+| Pointer | Kikon | Storyboard (D, from canon) |
+|---|---|---|
+| 1 | 双蓮蒼火墜 (B: RoS's awakened Kikon 2) | the incantation, both palms forward, a twin blue blast down the arena |
+| 2 | 瞬閃 | three Shunpo passes from three sides; she stops behind him, back turned, still (A, ch. 567); he falls |
+| 3 | 月白 | she draws the circle; the air freezes into a pillar of light up the screen; she turns and walks away as it shatters (A, ch. 201) |
+
+### 11.5 Asked with this table
+
+- Absolute zero and the Bankai: six bespoke switch routes each (18 in all), or none (only the Shikai combines).
