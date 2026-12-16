@@ -186,6 +186,18 @@ The lead's reading, to confirm with the pointer tables (§10):
 - R7: 10 s is a knob. "Back at its warmest" means −273's starting temperature.
 - R5 inside −273 and the Bankai: whether their new themes combine too. The lead proposes yes, with the same rule.
 
+### 8.2 The third round: the pointer tables (AskUserQuestion, 2026-12-17)
+
+| # | Question | Answer (verbatim) | Offered, not taken |
+|---|---|---|---|
+| R9 | §10's pointer tables | 「可以」: the segment tables are written from them | the order changed; the awakened themes changed |
+| R10 | The combination rule | 「6 種各自專屬招」: each of the six ordered pairs (A > B) is its own move set with its own motion, not a carried trait. This replaces §10.2's trait table. | the carried-trait rule (recommended) |
+| R11 | Is her switch open from the start? | 「一樣要滿過一次，請讓他的覺醒量表收集速度設計成其他人的 1.15 倍」: the switch keeps §17.8's rule (the awakening gauge full once), and **her awakening gauge fills 1.15× as fast as the others'** (a kit knob, default 1.0 for every other kit) | open from the start (recommended) |
+| R12 | Does leaving the Bankai cost her? | 「沒有代價」 | lose some Reishi; slowed for a while |
+
+Still open after R10: whether absolute zero and the Bankai have six bespoke combinations each (18 in all) or none. Asked with the
+segment tables.
+
 ## 9. Open (the next round)
 
 - The pointer tables (§10, to write): the Shikai's 鬼道 / 斬術 / 斬魄刀 and their six combinations; −273's three themes; the Bankai's three
@@ -218,7 +230,7 @@ The user listed the themes 鬼道 / 斬術 / 斬魄刀 without fixing their orde
 | 2 斬術 | Kaien's swordsmanship; Shunpo passes (A) | two hands, blade upright before the face (A, Ep411) | a Shunpo thrust > a spinning cut (A, Kaien's spins) > a pass-through cut that ends behind him, back turned (A, ch. 567) | a rising two-hand cut that launches (AS2's job) | a run of Shunpo passes, the last one ending behind him with her back turned, still (A, ch. 567); no ice, so the dances keep the shatter (§5b) |
 | 3 斬魄刀 | the three dances (A) | blade point-down, the ribbon looping (A) | 初の舞・月白: a circle under him > its pillar > 次の舞・白漣: a wave (A; RoS's repeated stabs, B) | 参の舞・白刀: the ice blade off the tip (AS3's high damage; A, ch. 268) | 月白's great pillar (B: RoS's Kikon) |
 
-### 10.2 The combinations: the temporary switch carries a trait (R5)
+### 10.2 The combinations: the temporary switch carries a trait (R5; **replaced by R10**: six bespoke move sets, §8.2)
 
 The proposal is one trait per source pointer, not six hand-made moves. A temporary switch from pointer A's NS plays pointer B's route,
 and every segment of that route carries A's trait.
@@ -243,8 +255,7 @@ The six ordered pairs then read as follows:
 - the trait's shot is small (a fraction of the segment's damage), so a switch is not a free ranged win.
 
 Proposed with it:
-- **The switch is open from the start of the round**: a kit hook, default off, so the other kits keep §17.8's "the awakening gauge full
-  once".
+- ~~The switch is open from the start of the round~~ (R11: it keeps §17.8's rule; her awakening gauge fills ×1.15 instead).
 - **The awakened forms combine by the same rule**, with their own traits (§10.3, §10.4).
 - **Her CPU must switch, or it never shows the system.** The Rust CPU switches only through a strategy's `dswitch` chance
   (`cpu/core_ai.rs` `cai_dswitch`; Hisagi's range scene); no shipped strategy fires it for the generic kits. Batch 1 gives her a
