@@ -165,6 +165,10 @@ What R1 fixes:
 
 The art extraction spike started 2026-12-17 on the branch `rukia-art` (§3.1). Its result goes in §3.1.
 
+**The branch is held, not merged**, until a clip inventory maps which of her 33 clips and 24 weapons the new tables use (skill
+`duel-motion-style`: Clip | S/A/R | current use | proposed use). Most `ru-frost-*` weapons belong to the old −18 / −50 K1–K3, and dead
+rows cost wasm size and startup heap (`run.mjs` caps the heap at 116.6 MB).
+
 ### 8.1 The second round (AskUserQuestion, 2026-12-17)
 
 | # | Question | Answer (verbatim) | Offered, not taken |
@@ -178,6 +182,7 @@ The lead's reading, to confirm with the pointer tables (§10):
 - R5: does the switch keep the core rule that it opens only once the awakening gauge has been full (§17.8)? If it does, the Shikai's
   combinations appear only late in the round. The lead proposes that her switch is open from the start, as a kit hook that defaults off.
 - R6: a "pointer change" is an AS writing a new pointer, and a temporary switch. Both cool her. Each SP segment paid warms her a little.
+- R6 premise, not objected: the gauge exists only from the awakening; the Shikai's depth is the combinations.
 - R7: 10 s is a knob. "Back at its warmest" means −273's starting temperature.
 - R5 inside −273 and the Bankai: whether their new themes combine too. The lead proposes yes, with the same rule.
 
@@ -187,3 +192,113 @@ The lead's reading, to confirm with the pointer tables (§10):
   themes.
 - The cold gauge's numbers: the cooling per change, the warming per SP, and the steps that strengthen SP and the Kikon.
 - The segment tables, after the pointer tables.
+
+## 10. The pointer tables (the lead's proposal, 2026-12-17; waiting for the user's 「可以」)
+
+Grades follow `docs/research/tybw-characters/notes/rukia_tybw.md` §1–§2 and `rukia-rework/canon-motion.md` §1.7–§2.1:
+- A: canon.
+- B: an official game.
+- D: the lead's proposal.
+
+Pointer jobs follow DUEL_CORE §3:
+- 1: heavy damage, long reach (Kikon Konpaku −1, Soul Break +1);
+- 2: "equal" (red == zero);
+- 3: the finisher (Soul Break +2).
+
+The user listed the themes 鬼道 / 斬術 / 斬魄刀 without fixing their order. The order 1 / 2 / 3 below is the lead's call, by job:
+- kidō has the long reach;
+- the sword has the even trade;
+- the dances end in the shatter.
+
+### 10.1 The Shikai: kidō / zanjutsu / the zanpakutō (R1, R2)
+
+| Pointer | Theme | Stance | NS (segments a > b > c) | AS n | Kikon |
+|---|---|---|---|---|---|
+| 1 鬼道 | her kidō; the free left palm (A) | left palm at the face, blade low behind (A) | 白雷 a thin beam > 蒼火墜 a blast before her > 六杖光牢 six rods: a bind ender (A: ch. 44, 266) | 這縄 a rope that drains flash-step (A ch. 266; AS1's job) | 双蓮蒼火墜 (B: RoS's awakened Kikon 2) |
+| 2 斬術 | Kaien's swordsmanship; Shunpo passes (A) | two hands, blade upright before the face (A, Ep411) | a Shunpo thrust > a spinning cut (A, Kaien's spins) > a pass-through cut that ends behind him, back turned (A, ch. 567) | a rising two-hand cut that launches (AS2's job) | a run of Shunpo passes, the last one ending behind him with her back turned, still (A, ch. 567); no ice, so the dances keep the shatter (§5b) |
+| 3 斬魄刀 | the three dances (A) | blade point-down, the ribbon looping (A) | 初の舞・月白: a circle under him > its pillar > 次の舞・白漣: a wave (A; RoS's repeated stabs, B) | 参の舞・白刀: the ice blade off the tip (AS3's high damage; A, ch. 268) | 月白's great pillar (B: RoS's Kikon) |
+
+### 10.2 The combinations: the temporary switch carries a trait (R5)
+
+The proposal is one trait per source pointer, not six hand-made moves. A temporary switch from pointer A's NS plays pointer B's route,
+and every segment of that route carries A's trait.
+
+| Carried from | Trait on the other route's segments |
+|---|---|
+| 1 鬼道 | each segment adds a small kidō shot off the left palm: one more hit at range |
+| 2 斬術 | each segment opens with a Shunpo step in: it closes the gap, and the last segment crosses behind him |
+| 3 斬魄刀 | each segment's hit leaves frost: he is slowed, or frozen briefly at the third |
+
+The six ordered pairs then read as follows:
+- 鬼道 > 斬術: cuts with a 白雷.
+- 鬼道 > 斬魄刀: a dance with a kidō shot.
+- 斬術 > 鬼道: Shunpo in, then a point-blank 蒼火墜 (A: ch. 266, she switches from sword to kidō at once).
+- 斬術 > 斬魄刀: a dance with Shunpo steps.
+- 斬魄刀 > 鬼道: kidō that freezes.
+- 斬魄刀 > 斬術: frozen cuts.
+
+**Ranged hits are hazards**, never judged by the triangle (skill `duel-character`), so each must have an answer:
+- 白雷, 蒼火墜 and the 鬼道 trait's shot are ranged;
+- the segment table marks each as a hazard or a melee hit, and gives its answer (a side Step, a Hoho, its startup);
+- the trait's shot is small (a fraction of the segment's damage), so a switch is not a free ranged win.
+
+Proposed with it:
+- **The switch is open from the start of the round**: a kit hook, default off, so the other kits keep §17.8's "the awakening gauge full
+  once".
+- **The awakened forms combine by the same rule**, with their own traits (§10.3, §10.4).
+- **Her CPU must switch, or it never shows the system.** The Rust CPU switches only through a strategy's `dswitch` chance
+  (`cpu/core_ai.rs` `cai_dswitch`; Hisagi's range scene); no shipped strategy fires it for the generic kits. Batch 1 gives her a
+  kit-scoped strategy row with `dswitch` > 0, so only her pairings change; the three cvc files stay identical.
+
+### 10.3 Absolute zero: the true Sode no Shirayuki (R1, R6, R8)
+
+**Canon (A).** The true power lowers her own body temperature, and what she touches freezes. Canon names three rungs:
+- −18 °C: the Shunpo cut;
+- −50 °C: the ice quake;
+- −273.15 °C: the full freeze.
+
+**The proposed gauge.** It reads in °C, from 0 to −273.15. A pointer change cools her: an AS writing a new pointer, or a temporary
+switch. Each SP segment paid warms her a little. The rungs:
+
+| Rung | What it gives |
+|---|---|
+| −18 | SP and its Kikon, step 1 |
+| −50 | step 2 |
+| −150 | step 3 (a lead's rung between canon's) |
+| −273.15 | the Bankai |
+
+The proposed new themes:
+
+| Pointer | Theme | Canon | NS / AS / Kikon |
+|---|---|---|---|
+| 1 凍觸 | what she touches freezes | the bare-hand catch (A) | palm strikes that freeze on contact; AS1 a catch that drains flash-step; Kikon: the hand on his chest, the freeze climbing him |
+| 2 氷震 | freezing the water under the ground | the −50 ice quake; ice spikes round Yhwach (A, Ep411) | spikes from the ground round him; AS2 the quake that launches him; Kikon: the plaza frozen and heaving |
+| 3 静止 | "I am not alive right now": stillness | the −273 freeze; she passes him and he is ice (A) | a still stance whose contact freezes the attacker, then the shatter; AS3 the pass that freezes him solid; Kikon: he freezes mid-run and crumbles |
+
+### 10.4 The Bankai 白霞罸 (R1, R7, R8)
+
+**Canon (A).** On release, a pillar of cold rises from where she stands, with a lake-like chill underfoot and in the sky. A wave runs
+past the blade's tip, and what it hits freezes and crumbles into ice dust. She is brittle, and the state is short.
+
+**The proposed rules:**
+- The Bankai starts when the gauge reaches −273.15. It plays `ru-hakka-cine` at the next neutral, after a short invulnerable pose (as
+  爆炎's entry).
+- SP is strongly boosted.
+- It lasts 10 s (a knob), or ends when any of its Kikons is released (R7). She then goes back to absolute zero at 0 °C.
+
+| Pointer | Theme | Canon | NS / AS / Kikon |
+|---|---|---|---|
+| 1 霞の柱 | the pillar round her | the release's pillar (A) | close area freezes round her; Kikon: the pillar through the sky |
+| 2 白霞の波 | the wave off the tip | the Bankai's wave, "similar to Hakuren" (A) | long-reach waves; Kikon: the wave over the arena |
+| 3 風化 | frozen, then crumbling to dust | the official site's 「氷の塵となって風化」 (A) | strikes that shatter what is frozen; Kikon: he crumbles to ice dust |
+
+The cooling rules the numbers must keep:
+- **A temporary switch cools her more than its SP warms her.** It is a pointer change, and it also pays its first segment's SP (§17.8),
+  so a switch must cool her on net.
+- **Only a real change counts.** An AS that writes the pointer she already holds does not cool her, so an AS loop on one pointer gains
+  nothing.
+
+Open with these tables:
+- Whether leaving the Bankai costs her anything. Canon's thaw cracks her hand. The lead proposes no cost, because R7's limit is already
+  the price.
+- The numbers: the cooling per change, the warming per SP, and the rung boosts.
