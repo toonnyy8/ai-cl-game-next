@@ -69,6 +69,11 @@ RETIRED = {
     # STYLE_INKWASH §7 (no hit mist, slash marks out of the victim's back): the §886 still that fell more than FLOOR under its SSIM
     # then, re-pinned (key mode on ink-slash's page, 2026-12-14)
     **{("cvc-ik", s): ("DEVLOG §886 + §894", v) for s, v in (("w3-0", 0.1195),)},
+    # Rukia on SELECT (the fifth card, DUEL_RUKIA_CORE §14): the select screen's layout, and the portrait taps of the mobile scene
+    # landing on other cards (the page stays on CHOOSE THE CPU, so intro / neutral / close / paused show the select screen) (key
+    # mode on b9f77295's page, 2026-12-18)
+    **{("menus", s): ("DEVLOG §912", v) for s, v in (("select-0", 0.9562), ("select-1", 0.9607), ("select-2", 0.9640), ("select-3", 0.9499))},
+    **{("mobile", s): ("DEVLOG §912", v) for s, v in (("select", 0.7128), ("intro", 0.7212), ("neutral", 0.6565), ("close", 0.6250), ("paused", 0.5353))},
 }
 FLOOR = 0.02     # a retired still fails below its SSIM at retirement less this (M6 final review M11)
 M4 = {}          # (M4a marked the stills that showed Yamamoto; M4b ported him, nothing is left to mark)

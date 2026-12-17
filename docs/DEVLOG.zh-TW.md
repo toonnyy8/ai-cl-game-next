@@ -11680,3 +11680,11 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
 
 - **分工**（AGENTS.md「Roles by model」，取代 §719 的「其餘自己做或交 Opus subagent」）：主會話（Opus）規劃並把實作拆成適度的子任務；需要判斷的（診斷、修正、退役清查）交 Sonnet，機械性的（固定指令的閘門、表格、搬檔）交 Haiku；不再用 Opus 實作代理。每份交回都由主會話看 diff、重跑關鍵閘門後才提交。§910 就是這樣做的：Sonnet 修配置與種子池，Haiku 跑閘門，我驗證 `warm` 修正單獨不影響 cvc、`gate.rs` diff 與 replay / cvc 結果。
 - **Serena**：`uv tool install -p 3.13 serena-agent`（2.1.0）；`claude mcp add serena -- serena start-mcp-server --context claude-code --project <repo>`（本機設定，不在 repo）；`.serena/project.yml` 的 language_servers 設為 `rust`、`python`；`serena project health-check` 通過（rust-analyzer 有啟動）。`.serena/` 加進 `.gitignore`。工具要新開對話才會出現。AGENTS.md 工具表加一列。
+
+## 912. 選角頁的 stills 退役（2026-12-18）
+
+使用者：「OK」（回應「要我裝 numpy 把 stills 跑完並處理選角頁的 stills 退役嗎？」）
+
+- numpy 不裝進系統 Python（`/usr/bin/python3` 沒有 pip），改用 uv 的臨時環境跑：`uv run --no-project --python /usr/bin/python3 --with numpy --with pillow python3 tools/port/stills.py --rust dist/rs-release --twice --jobs 4`（632 s）。
+- 結果：137 張兩次渲染逐位元組相同；先前退役的 49 張都在各自的地板之上；新低於 0.98 的 9 張全是選角頁第五張卡的連帶：`menus` select-0 到 3（版面），`mobile` select / intro / neutral / close / paused（手機腳本在 y 600 的點擊落到別張卡，頁面停在 CHOOSE THE CPU，後四張拍到的仍是選角頁）。
+- 9 張依 M6-R3 退役（`tools/port/stills.py` `RETIRED`、`docs/bevy/PARITY_RETIRED.md`），共 58 張。直式戰鬥畫面仍由 `mobile` 的 cine / hud-* / results（debug 指令直接進場景）覆蓋。
