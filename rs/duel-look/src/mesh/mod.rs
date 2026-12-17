@@ -27,12 +27,14 @@ pub struct MeshData {
 }
 
 /// A body's meshes by the Lisp's indices: PARTS per joint, EXTRAS and HULLS in BUILD-PARTS' list order.
+#[derive(Clone)]
 pub struct BodyIds {
     pub parts: Vec<Option<u32>>,
     pub extras: Vec<ExtraId>,
     pub hulls: Vec<HullId>,
 }
 /// BUILD-PARTS' EXTRAS #(joint mesh tint emissive tag): TINT None for a tagged solid part, the glow's colour for a glow.
+#[derive(Clone)]
 pub struct ExtraId {
     pub joint: usize,
     pub id: u32,
@@ -41,12 +43,14 @@ pub struct ExtraId {
     pub tag: Option<String>,
 }
 /// BUILD-PARTS' HULLS #(joint mesh tag).
+#[derive(Clone)]
 pub struct HullId {
     pub joint: usize,
     pub id: u32,
     pub tag: Option<String>,
 }
 /// BUILD-WEAPON's #(mesh tint emissive hull): TINT None for a solid section (toon like the body), the colour for a glow.
+#[derive(Clone)]
 pub struct WeaponPartId {
     pub id: u32,
     pub tint: Option<V3>,
@@ -54,6 +58,7 @@ pub struct WeaponPartId {
     pub hull: Option<u32>,
 }
 /// stage.lisp's meshes.
+#[derive(Clone)]
 pub struct StageIds {
     pub floor: u32,
     pub walls: u32,
@@ -64,6 +69,7 @@ pub struct StageIds {
 }
 
 /// The lookup the draw path uses: body part / weapon section / stage piece -> mesh id (keys: the data's lower-case names).
+#[derive(Clone)]
 pub struct Ids {
     pub bodies: BTreeMap<String, BodyIds>,
     pub weapons: BTreeMap<String, Vec<WeaponPartId>>,
@@ -83,6 +89,10 @@ struct Registry(BTreeMap<String, u32>);
 impl Meshes {
     pub fn get(&self, id: u32) -> Option<&MeshData> {
         self.meshes.get(id as usize).and_then(|m| m.as_ref())
+    }
+    /// Take and free mesh ID's vertex floats (used by GPU upload so CPU-side mesh floats are reclaimed as they stream to VRAM).
+    pub fn take_mesh(&mut self, id: u32) -> Option<MeshData> {
+        self.meshes.get_mut(id as usize).and_then(Option::take)
     }
     /// The ids that hold a mesh, ascending.
     pub fn filled(&self) -> impl Iterator<Item = u32> + '_ {

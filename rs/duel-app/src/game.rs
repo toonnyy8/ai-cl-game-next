@@ -88,18 +88,23 @@ impl Game {
     /// The game at the title (START-GAME: ONEHAND-INIT, then GO-TITLE), no match queued, on no page: nothing saved (the defaults), no
     /// page values or pads (the tests set them by hand).
     pub fn new(data: &'static Data, inputs: SceneInputs) -> Game {
-        Game::boot(data, inputs, Search::new(), false)
+        Game::boot(data, inputs, None, Search::new(), false)
     }
 
     /// The page's game: `new` over the page bridge (pwa.js's gamePage: the saved SETTINGS, bindings and learned tables read and written
     /// through it; the page values and the pads read each frame run).
     pub fn on_page(data: &'static Data, inputs: SceneInputs) -> Game {
-        let mut s = Search::new();
-        s.page_io = Some(crate::bridge::PAGE_IO);
-        Game::boot(data, inputs, s, true)
+        Game::on_page_with_ids(data, inputs, None)
     }
 
-    fn boot(data: &'static Data, inputs: SceneInputs, mut s: Search, page: bool) -> Game {
+    /// Same as `on_page`, reusing already-built `mesh::Ids` so startup builds meshes once.
+    pub fn on_page_with_ids(data: &'static Data, inputs: SceneInputs, ids: Option<duel_look::mesh::Ids>) -> Game {
+        let mut s = Search::new();
+        s.page_io = Some(crate::bridge::PAGE_IO);
+        Game::boot(data, inputs, ids, s, true)
+    }
+
+    fn boot(data: &'static Data, inputs: SceneInputs, ids: Option<duel_look::mesh::Ids>, mut s: Search, page: bool) -> Game {
         let mut m = Match::new(data);
         let mut kb = Keyboard::new(data);
         // port: START-GAME's ONEHAND-INIT: `*coarse*` (page get 0), the saved SETTINGS and bindings, its log line; then GO-TITLE
@@ -111,10 +116,14 @@ impl Game {
         }
         m.looks.clear(); // (APPLY-SETTINGS' camera cut: before the first frame, as duel-tools draw's)
         flow::go_title(&mut m);
+        let sc = match ids {
+            Some(ids) => Scene::new_with_ids(data, inputs, ids),
+            None => Scene::new(data, inputs),
+        };
         Game {
             m,
             s,
-            sc: Scene::new(data, inputs),
+            sc,
             kb,
             frames: 0,
             raf: None,

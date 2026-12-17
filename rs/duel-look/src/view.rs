@@ -209,9 +209,14 @@ pub struct View<'d> {
 impl<'d> View<'d> {
     /// port: VIEW-START — STAGE-ENV, then scene 0 (`clip_lines` is its clip log).
     pub fn new(data: &'d Data, inputs: SceneInputs) -> View<'d> {
+        let ids = crate::mesh::Meshes::build(data).ids;
+        Self::new_with_ids(data, inputs, ids)
+    }
+    pub fn new_with_ids(data: &'d Data, inputs: SceneInputs, ids: crate::mesh::Ids) -> View<'d> {
         let mut env = frame::Env::default();
         env.stage_env();
         let rim = data.tables.get("mirror_rim").and_then(|v| v.as_array()).expect("tables.json mirror_rim");
+        let stage_meshes = StageMeshes::from_ids(&ids.stage);
         let mut v = View {
             data,
             inputs,
@@ -225,9 +230,9 @@ impl<'d> View<'d> {
             camera: Camera::default(),
             env,
             post: frame::Post::new(data),
-            stage_meshes: StageMeshes::new(data),
+            stage_meshes,
             stage_st: StageState::default(),
-            fl: FighterLooks::new(data),
+            fl: FighterLooks::new_with_ids(data, ids),
             fx: FxState::new(data),
             cos: CosRng::default(),
             mirror_rim: [0, 1, 2].map(|i| rim[i].as_f64().expect("a float") as f32),

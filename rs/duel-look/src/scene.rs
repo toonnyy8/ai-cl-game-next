@@ -253,6 +253,11 @@ pub struct Scene<'d> {
 
 impl<'d> Scene<'d> {
     pub fn new(data: &'d Data, inputs: SceneInputs) -> Scene<'d> {
+        let ids = crate::mesh::Meshes::build(data).ids;
+        Self::new_with_ids(data, inputs, ids)
+    }
+    pub fn new_with_ids(data: &'d Data, inputs: SceneInputs, ids: crate::mesh::Ids) -> Scene<'d> {
+        let stage_meshes = crate::draw::stage::StageMeshes::from_ids(&ids.stage);
         Scene {
             data,
             inputs,
@@ -260,13 +265,13 @@ impl<'d> Scene<'d> {
             slow_was: Vec::with_capacity(duel_sim::consts::MAX_ENTITIES),
             cine_time_scale: 1.0,
             cos: CosRng::default(),
-            draw: crate::draw::DrawState::new(data),
+            draw: crate::draw::DrawState::new_with_stage(data, stage_meshes),
             slow: crate::draw::slow::SlowDraw::with_reserve(),
             fx: crate::fx::FxState::new(data),
             sounds: Vec::with_capacity(SOUNDS_MAX),
             hums: [false; 2],
             msgs: Vec::with_capacity(MSGS_MAX),
-            fl: crate::draw::fighter::FighterLooks::new(data),
+            fl: crate::draw::fighter::FighterLooks::new_with_ids(data, ids),
             cine: crate::cine::CineLooks::default(),
             cine_knobs: crate::cine::CineCamKnobs::new(data),
             glyphs: crate::canvas::Glyphs::new(data),

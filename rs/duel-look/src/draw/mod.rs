@@ -48,6 +48,9 @@ pub struct DrawState {
 impl DrawState {
     /// The state at START-GAME (STAGE-ENV applied).
     pub fn new(d: &duel_data::Data) -> DrawState {
+        Self::new_with_stage(d, StageMeshes::new(d))
+    }
+    pub fn new_with_stage(d: &duel_data::Data, stage_meshes: StageMeshes) -> DrawState {
         let mut env = Env::default();
         env.stage_env();
         DrawState {
@@ -57,7 +60,7 @@ impl DrawState {
             env,
             post: Post::new(d),
             stage: StageState::default(),
-            stage_meshes: StageMeshes::new(d),
+            stage_meshes,
             screen_fx: [0.0; 8],
             presets: crate::fx::screen::Presets::new(d),
             form_grade: None,

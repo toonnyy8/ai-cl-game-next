@@ -157,7 +157,9 @@ pub struct FighterLooks<'d> {
 
 impl<'d> FighterLooks<'d> {
     pub fn new(d: &'d Data) -> FighterLooks<'d> {
-        let ids = crate::mesh::Meshes::build(d).ids;
+        Self::new_with_ids(d, crate::mesh::Meshes::build(d).ids)
+    }
+    pub fn new_with_ids(d: &'d Data, ids: crate::mesh::Ids) -> FighterLooks<'d> {
         let props = ids.bodies.keys().map(|n| {
             let (name, b) = d.bodies.get_key_value(n.as_str()).expect("a body of the data");
             (name.as_str(), Proportions::of(&d.rig, b))

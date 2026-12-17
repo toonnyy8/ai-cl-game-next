@@ -186,3 +186,37 @@ fn meshes_match_key() {
     assert_eq!(drawn + retired, 558, "the in-scope meshes the scenes draw (277 in the 44 M3a scenes; the shell scenes add one, M3B_NOTES §1; Hisagi's 85; Yamamoto's and the skeleton's 195 of 217, M4b)");
     println!("meshes_match_key: {drawn} drawn meshes, {floats} floats ({inexact} not bit-equal); {} undrawn by count only; largest |a-b|/max(1,|b|) {worst:e} at {worst_at}", want.len() - drawn);
 }
+
+/// Startup heap optimization: building meshes once, dropping build-only sources (`Body.spec`, `Weapon.sections`, `mesh_ids`),
+/// constructing `Scene::new_with_ids` / `View::new_with_ids`, and streaming floats out via `take_mesh` keeps runtime data intact.
+#[test]
+fn drop_mesh_sources_and_take_mesh_preserve_scene() {
+    let mut d = Data::embedded();
+    let mut m = Meshes::build(&d);
+    let ids = m.ids.clone();
+    let total = m.filled().count();
+    assert!(total >= 766);
+    let first_id = m.filled().next().unwrap();
+    assert!(m.take_mesh(first_id).is_some());
+    assert!(m.get(first_id).is_none());
+    d.drop_mesh_sources();
+    assert!(d.bodies.values().all(|b| b.spec.is_empty()));
+    assert!(d.weapons.values().all(|w| w.sections.is_empty()));
+    assert!(!d.tables.contains_key("mesh_ids"));
+    assert!(d.bodies["rukia"].hurt_r > 0.0 && d.weapons["sode-no-shirayuki"].len > 0.0);
+    let d: &'static Data = Box::leak(Box::new(d));
+    let inputs = duel_look::SceneInputs {
+        width: 640,
+        height: 360,
+        density: 1.0,
+        msaa: 4,
+        render_scale: 1.0,
+        pixel_lights: 8,
+        coarse: false,
+        scene_scale_cap: 1.0,
+        safe_top: 0.0,
+        safe_bottom: 0.0,
+    };
+    let _sc = duel_look::Scene::new_with_ids(d, inputs, ids.clone());
+    let _vw = duel_look::view::View::new_with_ids(d, inputs, ids);
+}

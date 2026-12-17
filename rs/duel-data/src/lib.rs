@@ -103,6 +103,21 @@ impl Data {
         Self::parse(|f| Ok(Cow::Borrowed(EMBEDDED.iter().find(|e| e.0 == f).unwrap().1))).expect("embedded data")
     }
 
+    /// Release mesh-build-only data (`Body.spec`, `Weapon.sections`, and the `mesh_ids` / `plaza_cracks` / `stage_ruins` tables)
+    /// once `duel_look::mesh::Meshes::build` has run, so the WASM allocator can reuse that memory for `Game` / `Scene` / Bevy.
+    /// Keeps all runtime body and weapon metadata (`scale`, `width`, `hurt_r`, `hurt_h`, `palette`, `clips`, `len`, `base`, …).
+    pub fn drop_mesh_sources(&mut self) {
+        for b in self.bodies.values_mut() {
+            b.spec = Vec::new();
+        }
+        for w in self.weapons.values_mut() {
+            w.sections = Vec::new();
+        }
+        for k in ["mesh_ids", "plaza_cracks", "stage_ruins"] {
+            self.tables.remove(k);
+        }
+    }
+
     fn parse(read: impl Fn(&str) -> Result<Cow<'static, [u8]>, String>) -> Result<Data, String> {
         let raw = FILES.iter().map(|f| read(f)).collect::<Result<Vec<_>, _>>()?;
         let at = |f: &str| &*raw[FILES.iter().position(|x| *x == f).unwrap()];

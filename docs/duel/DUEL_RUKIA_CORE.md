@@ -543,7 +543,89 @@ User request (verbatim): 「我又更新了一部分工程進度，請你再次�
   - `page-smoke.sh dist/rs-release`: `18/18`;
   - Scripted browser check (`?p1=rukia&p2=ichigo&log`, debug 85000 → `RU-N1A` → `1>2` `RU-SW12A/B/C` → `RU-N3A/B` + screenshot): 0 errors, startup heap **115.9 MB** / 116.6 MB cap (`wasm memory 115.9 MB`, default page `116.0 MB`).
 - **Still open for next batches**:
-  1. Startup heap headroom (only ~0.6–0.7 MB left under 116.6 MB; lazy per-match mesh building or cap update needed before adding procedural looks / awakening meshes).
+  1. ~~Startup heap headroom~~ **Resolved (2026-12-17, §14.1 / DEVLOG §902)**: startup heap cut from **116.0 → 112.5 MB** (−3.5 MB, **4.1 MB headroom** under 116.6 MB).
   2. SELECT 5th card (`NC = 4 -> 5`) & unretiring `rukia`.
   3. Shikai look hooks (ribbon / hem / face jaw rework per `FACES.md`, 3 distinct stances) and 3 Kikon cinematics (§11.4).
-  4. Absolute zero (`zero`) & Bankai (`bankai`) segment tables and cold gauge numbers (§9).
+  4. Absolute zero (`zero`) & Bankai (`bankai`) segment tables and cold gauge numbers (**proposed in §15–§16, awaiting user 「可以」**).
+
+### 14.1 Startup heap optimization (2026-12-17, DEVLOG §902)
+
+User request (verbatim): 「這你說的建議處理」.
+
+**Root cause measured.** All 766 built meshes total only 1.01 MB of floats, yet startup heap had grown to 116.0 MB (0.6 MB below the 116.6 MB cap) because:
+1. `duel-app/src/main.rs` called `Meshes::build(data)` and held `MeshSrc(Arc<Meshes>)` forever, AND `FighterLooks::new(data)` (`duel-look/src/draw/fighter.rs`) called `Meshes::build(data)` **a second time** during `Game::on_page` just to keep `.ids`;
+2. `StageMeshes::new(data)` re-parsed `tables.json mesh_ids` (766 rows) a second time;
+3. `Data::embedded()` retained `Body.spec` (`Vec<Vec<Datum>>`), `Weapon.sections` (2.2 MB JSON vertex arrays), and `tables["mesh_ids" / "plaza_cracks" / "stage_ruins"]` permanently in `Box::leak`, even though nothing reads them after `Meshes::build`;
+4. `MeshGpu` kept `Arc<Meshes>` alive forever after uploading all chunks to VRAM.
+
+**Fix (presentation/startup only, zero sim/pixel change):**
+- `Data::drop_mesh_sources(&mut self)` (`rs/duel-data/src/lib.rs`) releases `Body.spec`, `Weapon.sections`, and `mesh_ids` / `plaza_cracks` / `stage_ruins` right after `Meshes::build(&raw_data)` and before `Box::leak` / `Game` / Bevy allocate, so the WASM allocator reuses that memory.
+- `Scene::new_with_ids`, `View::new_with_ids`, `FighterLooks::new_with_ids`, `DrawState::new_with_stage`, `StageMeshes::from_ids`, `Game::on_page_with_ids` share the single built `Ids` without rebuilding meshes.
+- `MeshSrc` wraps `Arc<Mutex<Option<Meshes>>>` (taken once by `extract_frame`), and `MeshGpu::step` streams via `Meshes::take_mesh(id)`, freeing each mesh's CPU floats immediately after `queue.write_buffer` and dropping `src` when finished.
+
+**Measured results (`dist/rs-release`, `index.gzip.wasm` 10.9 MB):**
+- Default page: `116.0 → 112.5 MB` (**−3.5 MB**, 4.1 MB headroom under 116.6 MB);
+- `?p1=rukia&p2=ichigo`: `115.9 → 112.5 MB` (**−3.4 MB**);
+- `?view`: `92.2 MB`;
+- Gates: `duel-data` / `duel-look` / `duel-app` tests 0 failed (new `drop_mesh_sources_and_take_mesh_preserve_scene`, `alloc` 10/10), clippy `0 / 0 / 0`, `page-smoke.sh` `18/18` (`wasm memory 112.5 MB` through the 17 s fight).
+
+## 15. Proposed cold gauge & Absolute Zero (`zero`) segment table (draft, 2026-12-17, awaiting user 「可以」)
+
+All numbers below are knobs (`tuning.json` / `rukia::state`). Only the Shikai combines on temporary switch (R14); in `zero` and `bankai` a temporary switch plays the target pointer's plain NS route and still counts as a pointer change for cooling (R6).
+
+### 15.1 Cold gauge (`zero`: 0 °C → −273.15 °C) & Bankai entry
+
+| Knob | Proposed value | Rule |
+|---|---|---|
+| Range | `0.0 ..= 273.15` (shown as `−0 °C` .. `−273 °C`) | Starts at 0 °C on awakening (and after Bankai ends, R7) |
+| Cool on AS pointer change | `−45 °C` (`+45.0`) | Only when AS writes `new_ptr != old_ptr` (looping one pointer cools nothing) |
+| Cool on temporary switch | `−55 °C` (`+55.0`) | Net cooling after SP warming (`+12 °C`) is `−43 °C` |
+| Warm on SP segment | `+12 °C` (`−12.0`, floor 0 °C) | Paid on every NS / AS segment started |
+| Rung 1 (`−18 °C`) | SP dmg **×1.10**, Kikon base 2 | Canon −18 °C Shunpo cut |
+| Rung 2 (`−50 °C`) | SP dmg **×1.20**, Kikon base **3** (+1) | Canon −50 °C ice quake |
+| Rung 3 (`−150 °C`) | SP dmg **×1.35**, Kikon base **3**, Kikon follow speed ×1.15 | Lead's rung between −50 and −273 |
+| Floor (`−273.15 °C`) | Enter **Bankai 白霞罸** at next neutral | Brief invulnerable release pose; no button needed (R1) |
+| Bankai duration | **10.0 s** (`600` ticks) or any Bankai Kikon ends it early (R7) | Returns to `zero` at 0 °C, **no penalty** (R12) |
+| Bankai boosts | SP dmg **×1.50**, Kikon base **4** (cap 5) | Greatly strengthened SP & Bankai Kikon (R1) |
+
+### 15.2 Absolute Zero (`zero`) NA / SA & three pointer routes (§10.3)
+
+| Move | S / A / R | Dmg | Reach | React | Notes / answer |
+|---|---|---|---|---|---|
+| `ru-z-j1` | 14 / 3 / 12 | 34 | 1.6 | flinch | cold slash |
+| `ru-z-j2` | 8 / 3 / 13 | 36 | 1.6 | flinch | return slash |
+| `ru-z-j3` | 9 / 3 / 18 | 44 | 1.8 | stagger | frost spin |
+| `ru-z-sa` | 14 / 4 / 20 | 56 | 2.2 | stagger | frost palm turn |
+| **1 凍觸** a `ru-z-n1a` | 18 / 3 / 18 | 45 | 2.0 + 2.0 slide | flinch | melee + frost slow ×0.7 |
+| b `ru-z-n1b` | 13 / 3 / 18 | 65 | 2.0 | stagger (`stun 28`) | melee freeze grip |
+| c `ru-z-n1c` | 16 / 3 / 32 | 105 | 2.4 | knockdown | melee zero-palm shatter |
+| `AS1` `ru-z-as1` | 10 / 3 / 22 | 48 | 2.4 | flinch | steals 35 FS + frost slow |
+| **2 氷震** a `ru-z-n2a` | 18 / 3 / 20 | 48 | 0–5.5 m line | flinch | Haz.: thin ground ice crack; side Step |
+| b `ru-z-n2b` | 14 / 3 / 20 | 72 | 0–6 m, r 1.5 | stagger | Haz.: delayed spikes at f2; Step off mark |
+| c `ru-z-n2c` | 18 / 3 / 34 | 105 | r 4.0 round her | knockdown | Haz.: −50 °C ice quake disc; Hoho / space out |
+| `AS2` `ru-z-as2` | 12 / 3 / 18 | 58 | 2.6 | launch | ice quake uppercut |
+| **3 静止** a `ru-z-n3a` | 18 / 3 / 18 | 40 | 2.2 + 3.0 slide | flinch | melee stillness dash (`turn-armor`) |
+| b `ru-z-n3b` | 13 / 3 / 18 | 70 | 2.4 + 3.0 `through` | stagger | pass-through freeze + frost slow |
+| c `ru-z-n3c` | 16 / 3 / 34 | 115 | 0–6 m, r 1.5 | knockdown | Haz.: delayed shatter on foe; Step / Hoho |
+| `AS3` `ru-z-as3` > `3b` | 10 / 3 / 14 > 14 / 4 / 34 | 65 > 120 | 3.0 `through` | stagger > knockdown | pass freeze > shatter |
+
+## 16. Proposed Bankai 白霞罸 (`bankai`) segment table (draft, 2026-12-17, awaiting user 「可以」)
+
+| Move | S / A / R | Dmg | Reach | React | Notes / answer |
+|---|---|---|---|---|---|
+| `ru-b-j1` | 14 / 3 / 11 | 38 | 1.8 | flinch | white-mist cut |
+| `ru-b-j2` | 8 / 3 / 12 | 40 | 1.8 | flinch | return cut |
+| `ru-b-j3` | 9 / 3 / 16 | 48 | 2.2 | stagger | frost arc |
+| `ru-b-sa` | 12 / 4 / 18 | 64 | 2.6 | stagger | mist turn sweep |
+| **1 霞の柱** a `ru-b-n1a` | 16 / 3 / 18 | 55 | r 2.6 round her | flinch | Haz.: close mist ring |
+| b `ru-b-n1b` | 13 / 3 / 18 | 85 | r 2.8 round her | stagger | Haz.: rising frost pillar |
+| c `ru-b-n1c` | 16 / 3 / 30 | 130 | r 3.4 round her | knockdown | Haz.: sky-reaching Hakka pillar |
+| `AS1` `ru-b-as1` | 10 / 3 / 20 | 55 | r 2.6 | flinch | steals 40 FS |
+| **2 白霞の波** a `ru-b-n2a` | 16 / 3 / 18 | 55 | 0–8 m fan | flinch | Haz.: fast mist wave; Hoho / wide Step |
+| b `ru-b-n2b` | 14 / 3 / 18 | 85 | 0–9 m fan | stagger | Haz.: wide white-mist surge |
+| c `ru-b-n2c` | 16 / 3 / 32 | 130 | 0–10 m fan | knockdown | Haz.: full-reach Hakka wave |
+| `AS2` `ru-b-as2` | 12 / 3 / 16 | 68 | 3.5 | launch | mist surge launch |
+| **3 風化** a `ru-b-n3a` | 16 / 3 / 18 | 50 | 2.4 + 3.0 slide | flinch | melee frost touch + slow ×0.7 |
+| b `ru-b-n3b` | 12 / 3 / 18 | 85 | 2.6 | stagger (`stun 28`) | melee deep-freeze lock |
+| c `ru-b-n3c` | 16 / 3 / 32 | 140 | 3.2 | knockdown | ice-dust crumble burst |
+| `AS3` `ru-b-as3` > `3b` | 10 / 3 / 14 > 14 / 4 / 32 | 75 > 135 | 3.4 | stagger > knockdown | freeze > crumble to ice dust |

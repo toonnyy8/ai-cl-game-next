@@ -10,13 +10,18 @@ use duel_app::render::{self, FrameRes, MeshSrc, RenderPlugin, SCENE_MSAA};
 use duel_data::Data;
 use duel_look::mesh::Meshes;
 use duel_look::SceneInputs;
-use std::sync::Arc;
 
 fn main() {
-    let data: &'static Data = Box::leak(Box::new(Data::embedded()));
-    let font = render::ui::atlas_bytes(&render::ui::font_5x7(data));
+    let mut raw_data = Data::embedded();
+    let font = render::ui::atlas_bytes(&render::ui::font_5x7(&raw_data));
+    // Build all meshes once, save Ids for Scene/View, then release Body.spec / Weapon.sections / mesh_ids
+    // before leaking Data and constructing Game/Bevy so the WASM allocator reuses that memory.
+    let meshes = Meshes::build(&raw_data);
+    let ids = meshes.ids.clone();
+    raw_data.drop_mesh_sources();
+    let data: &'static Data = Box::leak(Box::new(raw_data));
     if duel_app::view::wanted(&query()) {
-        return duel_app::view::run(data, font); // (`?view`: the art viewer, M6-R10)
+        return duel_app::view::run(data, font, meshes, ids); // (`?view`: the art viewer, M6-R10)
     }
     let params = Params::parse(&query(), data);
     duel_app::bridge::set_stall(&query()); // (test-only `?stall=N`, run.mjs's stall guard's proof: M6-R12)
@@ -38,9 +43,9 @@ fn main() {
         // game()'s focused pacing (an update per refresh) unfocused too: its 1/60 s timer would fold a 120 / 144 Hz screen's refreshes
         // into one frame (the frozen page's emscripten loop runs a RUN-FRAME per refresh, focused or not; M3A_NOTES §11)
         .insert_resource(bevy::winit::WinitSettings { focused_mode: bevy::winit::UpdateMode::Continuous, unfocused_mode: bevy::winit::UpdateMode::Continuous })
-        .insert_resource(MeshSrc(Arc::new(Meshes::build(data))))
+        .insert_resource(MeshSrc::new(meshes))
         .insert_non_send({
-            let mut g = Game::on_page(data, inputs(640, 360, 1.0));
+            let mut g = Game::on_page_with_ids(data, inputs(640, 360, 1.0), Some(ids));
             (g.log, g.start) = (params.log, params.start);
             // the user's rulings (DIVERGENCES §1) play on the page; `?lisp` keeps the frozen page's play (page-log-check)
             g.m.rulings = if params.lisp { Default::default() } else { duel_sim::state::Rulings::ALL };

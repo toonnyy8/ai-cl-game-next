@@ -11539,3 +11539,23 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
   - `replay-gate.sh` **83 OK**、`--live` **99 OK**。
   - `dist/rs-release` 建置完成（`index.gzip.wasm` 10.9 MB），`page-smoke.sh` **18/18** 通過（預設頁 wasm memory **116.0 MB**；`?p1=rukia&p2=ichigo` 實機腳本驗證 `RU-N1A` → 臨時切換 `1>2` 雷刃全段 → `RU-N3A/B` 月白圓＋冰柱，0 錯誤，啟動 heap **115.9 MB** / 上限 116.6 MB）。
 - **下一步待辦**：啟動記憶體僅剩約 0.6–0.7 MB 餘裕（下批加造型或覺醒前須改按場建置網格或調整上限）；SELECT 第 5 張卡與解除 `retired`；始解三種待機架式／緞帶外觀／臉部重做／三段毀魂技過場；以及絕對零度與卍解白霞罸的招式幀數表與冷度量表數值定案。
+
+## 902. 啟動記憶體最佳化（116.0 → 112.5 MB）與露琪亞絕對零度／卍解草案（2026-12-17）
+
+使用者：「這你說的建議處理」
+
+- **啟動記憶體診斷**：量測 `tables.json mesh_ids` 發現全部 766 個網格本身只佔 1.01 MB 浮點數；真正把啟動 heap 撐到 116.0 MB（距上限 116.6 MB 只剩 0.6 MB）的四個原因是：
+  1. `main.rs` 建完 `Meshes::build(data)` 後永久留著 `MeshSrc(Arc<Meshes>)`，而 `FighterLooks::new` 又在 `Game::on_page` 裡**重複跑了一次完整的 `Meshes::build(data)`** 只為取 `.ids`；
+  2. `StageMeshes::new` 重複反序列化 766 列的 `tables.json mesh_ids`；
+  3. `Data::embedded()` 永久把只用來建網格的 `Body.spec`、`Weapon.sections`（2.2 MB JSON）與 `mesh_ids`/`plaza_cracks`/`stage_ruins` 留在 `Box::leak` 裡；
+  4. `MeshGpu` 上傳完頂點後沒有釋放 CPU 側 `Meshes` 緩衝。
+- **改法（純啟動與資源生命週期，不動模擬與像素）**：
+  - `Data::drop_mesh_sources()`（`rs/duel-data/src/lib.rs`）在 `Meshes::build` 後、`Box::leak` 與 `Game`/Bevy 建置前釋放 `Body.spec`、`Weapon.sections` 與三張建網格用表，讓 WASM allocator 直接重用該區段記憶體。
+  - `Scene::new_with_ids`、`View::new_with_ids`、`FighterLooks::new_with_ids`、`StageMeshes::from_ids`、`Game::on_page_with_ids` 共用單次建出的 `Ids`。
+  - `MeshSrc` 改為 `Arc<Mutex<Option<Meshes>>>`（首幀由 `extract_frame` 移交給 `MeshGpu`），`MeshGpu::step` 透過 `Meshes::take_mesh(id)` 邊上傳邊釋放每個網格的 CPU 浮點，傳完即丟棄 `src`。
+- **實測結果（`dist/rs-release`，`index.gzip.wasm` 10.9 MB）**：
+  - 預設頁：`116.0 → 112.5 MB`（**−3.5 MB**，餘裕回到 **4.1 MB**）；
+  - `?p1=rukia&p2=ichigo`：`115.9 → 112.5 MB`（**−3.4 MB**）；
+  - `?view`：`92.2 MB`；
+  - 檢查：`duel-data` / `duel-look` / `duel-app` 測試 0 失敗（新增 `drop_mesh_sources_and_take_mesh_preserve_scene`、`alloc` 10/10）、`clippy` **0 / 0 / 0**、`page-smoke.sh` **18/18**（17 秒實戰全程 `wasm memory 112.5 MB`；純啟動／外觀生命週期改動，依常規不重跑對戰測試）。
+- **同步草擬**：於 `docs/duel/DUEL_RUKIA_CORE.md` §15–§16 補上絕對零度（`zero`）冷度量表數值（換指針 −45/−55 °C、SP 段 +12 °C、−18/−50/−150/−273.15 溫階與 10 秒卍解）與 `zero`／`bankai` 招式幀數表草案，待使用者確認「可以」後開工第 3 批。

@@ -36,7 +36,7 @@ pub use frame::pipe_of;
 use gpu::{init_gpu, prepare};
 use pipes::*;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 /// render.c R_MAX_DRAWS (records past it are dropped, as r_frame drops them).
 pub const R_MAX_DRAWS: usize = 4096;
@@ -52,9 +52,15 @@ pub struct DuelGraph;
 #[derive(Resource, Default)]
 pub struct FrameRes(pub FrameOut);
 
-/// The meshes to upload (main world; the render world takes the Arc once).
+/// The meshes to upload (main world; taken once by the render world on the first extract so CPU floats free as they upload).
 #[derive(Resource, Clone)]
-pub struct MeshSrc(pub Arc<Meshes>);
+pub struct MeshSrc(pub Arc<Mutex<Option<Meshes>>>);
+
+impl MeshSrc {
+    pub fn new(m: Meshes) -> Self {
+        MeshSrc(Arc::new(Mutex::new(Some(m))))
+    }
+}
 
 /// The pass groups the dev probe switches off (`off`; render/probe.rs).
 pub mod pass {

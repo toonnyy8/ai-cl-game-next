@@ -22,6 +22,10 @@ impl StageMeshes {
         let rock = |i: usize| (id(&format!("*ST-ROCKS*[{i}][0]")), id(&format!("*ST-ROCKS*[{i}].")));
         StageMeshes { floor: id("*ST-FLOOR*"), walls: id("*ST-WALLS*"), town: id("*ST-TOWN*"), burnt: id("*ST-BURNT*"), rocks: [rock(0), rock(1), rock(2)] }
     }
+    /// From already-built `mesh::StageIds` (avoids re-parsing `tables.json mesh_ids`).
+    pub fn from_ids(s: &crate::mesh::StageIds) -> StageMeshes {
+        StageMeshes { floor: s.floor, walls: s.walls, town: s.town, burnt: s.burnt, rocks: [s.rocks[0], s.rocks[1], s.rocks[2]] }
+    }
 }
 
 /// duel/lisp/body.lisp `*toon-ground*`: the toon lanes of things lying on the stage (mode 1, full fog).
