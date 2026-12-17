@@ -11509,4 +11509,4 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
   3. 六種切換招式、覺醒量表 ×1.15（R11）、CPU 的切換策略還沒做。
   4. 她在 `kits.json` 的 `retired` 和 `*RETIRED*` 裡**還留著**：SELECT 只有 4 張卡（`NC = 4`），第 5 張卡是版面決定，而且一解除退役，START-GATE 的配對、fuzzy-Q 頁、答案 key 的 gate 列都會跟著變。目前用 `?p1=rukia&p2=<kit>` 開打；`page.rs` 的測試改成這樣。
 - **數字**：`cargo test --workspace --release` 0 failed（含新的 `tests/rukia.rs`：資料形狀 + 對四位角色各一場 CPU 比賽跑完，沒有 halt）、clippy 0、`cvc --check` 88 / 193 / 224 全部一致、draw 139 個場景 OK / RETIRED、`allocs 0` 139/139、replay 83 / 99 OK、page-smoke 18/18。啟動記憶體：預設頁 114.4 MB，`?p1=rukia&p2=ichigo` 115.8 MB（上限 116.6 MB，只剩 0.8 MB，下一批加她的造型函式之前要先處理）。
-- CPU 是通用核心 CPU，沒調過：Rukia 對劍八 / 檜佐木各輸一場，對山本 / 一護各打到分數接近（跑 cpu 測試時 Konpaku 的結果），數字是試玩用的起點。
+- CPU 是通用核心 CPU，沒調過：`tests/rukia.rs` 的對戰結果（剩餘 Konpaku，Rukia 先）：對劍八 0-7、對檜佐木 0-7（輸），對一護 1-1（平手附近），對山本 5-3（贏）；數字只是試玩的起點，沒有調過。stills 137 張沒有重跑（這批只新增資料和她的模型 id，其他角色的畫面不動）。
