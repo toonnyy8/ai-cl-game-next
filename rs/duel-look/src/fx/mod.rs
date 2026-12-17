@@ -111,6 +111,10 @@ pub struct Knobs {
     /// `*INK-TRAIL-SMEAR*` (the swing trails, STYLE_INKWASH §5 ink-trail): the presence a run-out ink smear loses a drawing as it dries,
     /// then its wash band: width x the stroke's, alpha, set in toward the swing's inside x the stroke's width, push toward the eye.
     pub ink_trail: [f32; 5],
+    /// `*INK-SWING-LIGHT*` (STYLE_INKWASH §8: a LIGHT swing, `fx::vfx::swing_light`): its smear's width x (its HF9 brush: x the
+    /// smear's width, in place of `*HF-BRUSH-WIDTH*`), life x (the smear's dry step / it, the brush's fade x it), presence x
+    /// (thinner, paler, more dry brush), and the trail samples its smear spans (3-5; a heavy one spans 5). No wash band.
+    pub ink_swing_light: [f32; 4],
     /// `*INK-AURA-MARK*`: the stage's scorch and crack marks bleed and dry (crack.rs draw_marks): the presence they land at, the
     /// seconds of their sqrt(t) spread to full size, the seconds they take to dry, and the load they dry to (the T5 bristles open).
     pub ink_mark: [f32; 4],
@@ -147,6 +151,7 @@ impl Knobs {
             ink_stain: arr::<6>(d, "*INK-STAIN-SHAPE*"),
             ink_stroke: arr::<5>(d, "*INK-STROKE*"),
             ink_trail: arr::<5>(d, "*INK-TRAIL-SMEAR*"),
+            ink_swing_light: guard(arr::<4>(d, "*INK-SWING-LIGHT*"), &[1]),
             ink_mark: guard(arr::<4>(d, "*INK-AURA-MARK*"), &[1, 2]),
             ink_slash_n: arr::<6>(d, "*INK-SLASH-N*"),
             ink_slash_len: arr::<4>(d, "*INK-SLASH-LEN*"),

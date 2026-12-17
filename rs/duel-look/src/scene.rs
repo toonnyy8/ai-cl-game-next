@@ -127,6 +127,9 @@ pub struct Model<'d> {
     /// MAKE-BLADE: the sword trail's samples (BLADE-POINTS) and the comet smear held for the drawing (BLADE-SMEAR).
     pub trail: Trail,
     pub blade_smear: [f32; 12],
+    /// STYLE_INKWASH §8: the blade's smear is LIGHT (`fx::vfx::swing_light`), latched at the swing's last trail sample so a
+    /// smear drying after its move ended keeps its tier.
+    pub swing_light: bool,
     /// HF1's hitstop vibration and HF3's alternating hit flash (real seconds left, the drawings since it started):
     /// docs/duel/DUEL_HITFEEL.md §3, `draw::fighter::{vibrate, hit_flash}`.
     pub vib: crate::draw::fighter::Vib,
@@ -186,10 +189,11 @@ impl<'d> Model<'d> {
             looks: [0.0; 2],
             trail: [0.0; 6 * crate::fx::vfx::TRAIL_N + 1],
             blade_smear: [0.0; 12],
+            swing_light: false,
             vib: crate::draw::fighter::Vib::default(),
             hit_flash: 0.0,
             hit_flash_n: 0,
-            brush: [0.0; 12],
+            brush: [0.0; 13],
             dmg: crate::draw::hurt::Dmg::default(),
         }
     }
@@ -445,7 +449,7 @@ impl<'d> Scene<'d> {
                     // (PLACE's two fighters: every live model; a cleared slot's model is never drawn)
                     (md.flash, md.sup, md.hit_flash) = (0.0, 0.0, 0.0);
                     md.vib = crate::draw::fighter::Vib::default(); // (HF1 / HF3 end with the placing too)
-                    md.brush = [0.0; 12]; // (and HF9's brush)
+                    md.brush = [0.0; 13]; // (and HF9's brush)
                     md.dmg = crate::draw::hurt::Dmg::default(); // (and B's damage pose)
                 }
             }
