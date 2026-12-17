@@ -131,6 +131,8 @@ impl<'d> Scene<'d> {
             }
         };
         vfx_hit(&mut self.em(), x, y, z, look, dx, dz);
+        // (STYLE_INKWASH §8: a heavy-look hit of a LIGHT swing, an NA or NS link, takes the light brush and the light slash marks)
+        let light = look == "heavy" && super::vfx::swing_light_of(m, self.data, att);
         if matches!(look, "heavy" | "counter" | "breaker") {
             if let Some(md) = self.md(att) {
                 hold_pose(md, 3.0);
@@ -141,7 +143,7 @@ impl<'d> Scene<'d> {
         }
         let staged = m.cine.is_some(); // (the hit that starts a cinematic: its placing holds, HF1 / HF8 / HF9 skip it)
         if !staged {
-            self.hf_brush(att, look, x, y, z);
+            self.hf_brush(att, look, light, x, y, z);
         }
         self.hit_sound(m, def, x, y, z, kind, counter); // (DUEL_HITFEEL HF5 + HF6: audio/hit.rs)
         if let Some(md) = self.md(def) {
@@ -157,7 +159,7 @@ impl<'d> Scene<'d> {
         }
         if !staged {
             let q = pos_of(m, def); // (STYLE_INKWASH §7: the slash marks out of the victim's back, from its axis at the hit's height)
-            vfx_slash(&mut self.em(), [q[0], y, q[2]], dx, dz, slash_tier(look), counter);
+            vfx_slash(&mut self.em(), [q[0], y, q[2]], dx, dz, slash_tier(if light { "cut" } else { look }), counter);
             super::splat::on_hit(&mut self.em(), x, y, z, dx, dz, look, dmg);
             self.dmg_hit(m, att, def, hs, counter, dmg, kind);
         }

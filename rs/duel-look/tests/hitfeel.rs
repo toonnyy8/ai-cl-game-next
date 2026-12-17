@@ -81,7 +81,7 @@ fn a_hit_as_a_cinematic_starts_adds_no_vibration_brush_or_splat() {
     assert!(m.cine.is_some());
     assert_eq!(md(&sc, v).vib, Default::default(), "no vibration on the staged victim");
     assert_eq!(md(&sc, a).vib, Default::default(), "no vibration on the staged attacker");
-    assert_eq!(md(&sc, a).brush, [0.0; 12], "no brush at the old hit point");
+    assert_eq!(md(&sc, a).brush, [0.0; 13], "no brush at the old hit point");
     assert_eq!(splats(&sc), 0, "no splats at the old hit point");
     assert_eq!(sc.fx.stage.stains.live(), stains, "no stain at the old hit point");
     assert_eq!(md(&sc, v).dmg, Default::default(), "no damage pose over the placing (B)");
@@ -100,22 +100,22 @@ fn a_pending_brush_never_captures_a_stale_trail() {
         let u = 0.3 * i as f32;
         duel_look::fx::vfx::trail_push(&mut mo.trail, [p[0], p[1] + 1.0, p[2]], [p[0] + u.cos(), p[1] + 1.0, p[2] + u.sin()]);
     }
-    mo.brush = [p[0] + 1.0, p[1] + 1.0, p[2], 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0];
+    mo.brush = [p[0] + 1.0, p[1] + 1.0, p[2], 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0];
     duel_look::draw_frame(&mut sc, &mut m, 1.0 / 60.0, &mut duel_look::FrameOut::default());
-    assert_eq!(md(&sc, a).brush, [0.0; 12], "dropped, not captured from the stale trail");
+    assert_eq!(md(&sc, a).brush, [0.0; 13], "dropped, not captured from the stale trail");
 }
 
 #[test]
 fn place_clears_the_brush() {
     let (mut sc, mut m) = battle();
     let a = m.p1;
-    sc.models.iter_mut().find(|md| md.e == a).unwrap().brush = [0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.5, 1.2, 0.0, 0.3, 1300.0, 0.12];
+    sc.models.iter_mut().find(|md| md.e == a).unwrap().brush = [0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.5, 1.2, 0.0, 0.3, 1300.0, 0.12, 0.0];
     hit(&mut m, 8);
     sc.step(&mut m);
     assert!(md(&sc, m.p2).dmg.hold > 0.0);
     m.look(LookEvent::Place);
     sc.step(&mut m);
-    assert_eq!(md(&sc, a).brush, [0.0; 12]);
+    assert_eq!(md(&sc, a).brush, [0.0; 13]);
     assert_eq!(md(&sc, m.p2).dmg, Default::default(), "and the damage pose (B)");
 }
 
@@ -174,6 +174,7 @@ fn a_heavy_swing_landing_on_its_first_active_frame_captures_a_brush() {
         let pend = md(&sc, a).brush;
         if pend[11] == -1.0 {
             assert_eq!(m.fighter.get(a).unwrap().sf, s0, "the hit lands on the first active frame");
+            assert_eq!(pend[12], 0.0, "an AS keeps the heavy brush (STYLE_INKWASH §8)");
             assert!(md(&sc, b).dmg.hold > 0.0, "the victim's damage pose starts (B)");
             duel_look::draw_frame(&mut sc, &mut m, 1.0 / 60.0, &mut out);
             let (mo, hit) = (md(&sc, a), [pend[0], pend[1], pend[2]]);

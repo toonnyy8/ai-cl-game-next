@@ -119,6 +119,7 @@ tools/port/build-web.sh duel-app dist/rs-release release   # the page -> dist/rs
 python3 -m http.server -d dist/rs-release 8000             # file:// cannot load wasm
 node tools/run.mjs dist/rs-release --fixed-dt 16.666667 --secs 8 --shot s.png   # headless Chrome; exit 1 = JS / WebGPU error, or startup heap > --max-heap (116.6 MB)
 cd rs && cargo test --workspace --release                  # the host tests (ORACLE: below)
+cd rs && cargo test --workspace --profile fast             # day to day: same results, ~40x faster rebuilds (target/fast/); final gates and the page stay --release
 ```
 
 - `build-web.sh CRATE OUT [release|web-dev]` builds `rs/CRATE` for wasm32, runs wasm-bindgen (the CLI at `rs/Cargo.lock`'s

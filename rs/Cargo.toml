@@ -27,3 +27,12 @@ inherits = "dev"
 opt-level = 1
 debug = false
 incremental = true
+
+# Day-to-day host tests and tools (`cargo test --profile fast`, binaries in target/fast/): release's opt-level without fat LTO and
+# one codegen unit, which made touching one duel-sim file rebuild the release tests in 578 s (14 s here, the same 610/0/8). The final
+# gates and the shipped page stay `--release`.
+[profile.fast]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true

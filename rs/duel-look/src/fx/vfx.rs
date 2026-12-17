@@ -386,17 +386,46 @@ pub const SMEAR_KEN: i32 = 6;
 /// wash, 3 the wash with an EMBER hairline (Yamamoto's Bankai), 4 a thin FIRE wash with an orange hairline (his Shikai), 5 that wash
 /// full width with tongues (爆炎), `SMEAR_KEN` Kenpachi's REIATSU stroke.
 pub fn vfx_smear(c: &mut Ctx, tr: &Trail, sm: &mut [f32; 12], look: i32) {
+    vfx_smear_tier(c, tr, sm, look, false);
+}
+
+/// STYLE_INKWASH §8: is the swing of MV (KIT's, from DATA) LIGHT rather than HEAVY (pure)? HEAVY keeps the full stroke: the SA, an
+/// AS, an NS route's last segment (no `ns-next`), an SP special, a Breaker or Kikon, and anything in a cinematic (IN_CINE). LIGHT:
+/// the NA, an NS link and any other swing. The class is the kit's, by the move's name when the played object is the registry's
+/// copy of it (`kit::find_move`).
+pub fn swing_light(data: &duel_data::Data, kit: &duel_data::Kit, mv: &duel_data::Move, in_cine: bool) -> bool {
+    use duel_data::MoveClass::{As, Ns, Sa};
+    use duel_sim::kit::{kit_class, kit_move};
+    if in_cine || matches!(mv.kind.as_str(), "breaker" | "kikon" | "sp") {
+        return false;
+    }
+    match kit_class(kit, Some(mv)).or_else(|| kit_class(kit, kit_move(data, kit, &mv.name))) {
+        Some(Sa | As) => false,
+        Some(Ns) => mv.params.ns_next.is_some(),
+        _ => true,
+    }
+}
+
+/// `swing_light` of fighter E's move now (none: HEAVY, today's look).
+pub fn swing_light_of(m: &duel_sim::state::Match, data: &duel_data::Data, e: duel_sim::ecs::Entity) -> bool {
+    use duel_sim::fighter::{current_move, kit_of, mv};
+    m.fighter.get(e).and_then(current_move).is_some_and(|id| swing_light(data, kit_of(m, e), mv(m, id), m.cine.is_some()))
+}
+
+/// `vfx_smear`, LIGHT (STYLE_INKWASH §8, `*INK-SWING-LIGHT*`): thinner, paler, shorter, drying faster, no wash band.
+pub fn vfx_smear_tier(c: &mut Ctx, tr: &Trail, sm: &mut [f32; 12], look: i32, light: bool) {
     let n = duel_sim::cl::floor_f32(tr[6 * TRAIL_N]) as usize;
     let dr = drawing_no(c.clock, 12.0);
+    let [lw, llife, lk, lspan] = if light { c.fx.knobs.ink_swing_light } else { [1.0, 1.0, 1.0, 5.0] };
     // (STYLE_INKWASH: the ink looks are strokes, the T9 profile with dry brush toward the tail; the fire looks 0, 3, 4, 5 stay fire)
     let ink = matches!(look, 1 | 2 | SMEAR_KEN);
     if sm[10] != dr {
         // (an ink stroke whose trail ran out dries on where it was: its presence, and so its load, falls each drawing, so the dry
         // brush opens and the tail erodes back toward the head; the fire looks vanish as before)
-        let dry = if ink && n < 3 { f_max(0.0, sm[11] - c.fx.knobs.ink_trail[0]) } else { 0.0 };
+        let dry = if ink && n < 3 { f_max(0.0, sm[11] - c.fx.knobs.ink_trail[0] / llife) } else { 0.0 };
         (sm[10], sm[11]) = (dr, dry);
         if n >= 3 {
-            let i0 = n.saturating_sub(5);
+            let i0 = n.saturating_sub((lspan as usize).clamp(3, 5));
             let (im, i1) = ((i0 + n - 1) / 2, n - 1);
             let (o0, om, o1) = (6 * i0, 6 * im, 6 * i1);
             for k in 0..3 {
@@ -418,12 +447,12 @@ pub fn vfx_smear(c: &mut Ctx, tr: &Trail, sm: &mut [f32; 12], look: i32) {
             1 | 2 => INK_CORE,
             _ => PAL_BLACK_SMOKE,
         };
-        let w = if look == 4 { 0.5 * sm[9] } else { sm[9] };
+        let w = lw * if look == 4 { 0.5 * sm[9] } else { sm[9] };
         let (p0, p1, bc) = ([sm[0], sm[1], sm[2]], [sm[3], sm[4], sm[5]], [sm[6], sm[7], sm[8]]);
-        if ink {
+        if ink && !light {
             trail_wash(c, p0, p1, bc, w, WASH_INK, sm[11]);
         }
-        fx_crescent(c, p0, p1, bc, w, true, 0.06, seed, pal, sm[11], 0.15);
+        fx_crescent(c, p0, p1, bc, w, true, 0.06, seed, pal, lk * sm[11], 0.15);
         if matches!(look, 3..=5) {
             // (the hairline over the wash: ember on the Bankai's ink, orange on the fire)
             fx_crescent(c, p0, p1, bc, 0.018, true, 0.02, 1100.0 + dr, if look == 3 { PAL_EMBER } else { PAL_FLAME }, sm[11], 0.18);
@@ -466,8 +495,8 @@ fn trail_wash(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], bc: [f32; 3], w: f32, rgb
 
 /// HF9's brush, held on the attacker's model: the crescent's ends P0 P1 and control BC, its half-width, the charcoal seed, the
 /// seconds left ([11]: 0 none; it waits at the full value while the hitstop runs). [11] < 0: a hit is pending, at [0..3], until the
-/// draw captures the trail with the blade's pose at the hit.
-pub type Brush = [f32; 12];
+/// draw captures the trail with the blade's pose at the hit. [12] 1: a LIGHT swing's (STYLE_INKWASH §8, `*INK-SWING-LIGHT*`).
+pub type Brush = [f32; 13];
 
 /// HF9: a kept blade sample farther than this (m) from the hit point did not make the hit (a wave, a projectile, a lash).
 const BRUSH_NEAR: f32 = 1.2;
@@ -499,7 +528,7 @@ pub fn brush_capture(tr: &Trail, n: usize, wmul: f32, hit: [f32; 3]) -> Option<B
     let im = (i0 + i1) / 2;
     let (o0, om, o1) = (6 * i0, 6 * im, 6 * i1);
     let len = f_hypot3(tr[o1 + 3] - tr[o1], tr[o1 + 4] - tr[o1 + 1], tr[o1 + 5] - tr[o1 + 2]);
-    let mut b = [0.0; 12];
+    let mut b = [0.0; 13];
     for k in 0..3 {
         let at = |o: usize| tr[o + k] + 0.7 * (tr[o + k + 3] - tr[o + k]);
         let (p0, pm, p1) = (at(o0), at(om), at(o1));
@@ -522,12 +551,14 @@ pub fn brush_step(t: f32, fade: f32, held: bool, rdt: f32) -> (f32, f32) {
 pub fn brush_settle(c: &Ctx, b: &mut Brush, tr: &Trail) {
     if b[11] < 0.0 {
         let kn = &c.fx.knobs;
-        *b = match brush_capture(tr, kn.brush_samples, kn.brush_width, [b[0], b[1], b[2]]) {
+        // (a LIGHT swing's brush is its light smear held through the hitstop: lw x the smear's width, not `*HF-BRUSH-WIDTH*` x it)
+        let (wmul, llife) = if b[12] > 0.0 { (kn.ink_swing_light[0], kn.ink_swing_light[1]) } else { (kn.brush_width, 1.0) };
+        *b = match brush_capture(tr, kn.brush_samples, wmul, [b[0], b[1], b[2]]) {
             Some(mut nb) => {
-                (nb[10], nb[11]) = (1300.0 + drawing_no(c.clock, 12.0), kn.brush_fade);
+                (nb[10], nb[11], nb[12]) = (1300.0 + drawing_no(c.clock, 12.0), llife * kn.brush_fade, b[12]);
                 nb
             }
-            None => [0.0; 12],
+            None => [0.0; 13],
         };
     }
 }
@@ -536,7 +567,7 @@ pub fn brush_settle(c: &Ctx, b: &mut Brush, tr: &Trail) {
 /// captured from a stale trail later (pure).
 pub fn brush_unpend(b: &mut Brush) {
     if b[11] < 0.0 {
-        *b = [0.0; 12];
+        *b = [0.0; 13];
     }
 }
 
@@ -548,7 +579,9 @@ pub fn vfx_brush(c: &mut Ctx, b: &mut Brush, held: bool, rdt: f32) {
     if b[11] <= 0.0 {
         return;
     }
-    let fade = c.fx.knobs.brush_fade;
+    let light = b[12] > 0.0;
+    let [_, llife, lk, _] = if light { c.fx.knobs.ink_swing_light } else { [1.0; 4] };
+    let fade = llife * c.fx.knobs.brush_fade;
     let k;
     (b[11], k) = brush_step(b[11], fade, held, rdt);
     if k <= 0.0 {
@@ -556,18 +589,21 @@ pub fn vfx_brush(c: &mut Ctx, b: &mut Brush, held: bool, rdt: f32) {
     }
     let (p0, p1, bc) = ([b[0], b[1], b[2]], [b[3], b[4], b[5]], [b[6], b[7], b[8]]);
     // (STYLE_INKWASH: one ink stroke, T9 profile, its paper core and dry brush from the shader: the white line it drew is the core;
-    // its wash band behind it)
-    trail_wash(c, p0, p1, bc, b[9], WASH_INK, k);
-    fx_crescent(c, p0, p1, bc, b[9], true, 0.14, b[10], INK_CORE, k, 0.2);
+    // its wash band behind it, a heavy swing's only: §8)
+    if !light {
+        trail_wash(c, p0, p1, bc, b[9], WASH_INK, k);
+    }
+    fx_crescent(c, p0, p1, bc, b[9], true, 0.14, b[10], INK_CORE, lk * k, 0.2);
 }
 
 impl crate::scene::Scene<'_> {
-    /// HF9: on a heavy, counter or Breaker hit (LOOK), the attacker's brush pends at the hit (x y z) for its next draw.
-    pub(crate) fn hf_brush(&mut self, att: duel_sim::ecs::Entity, look: &str, x: f32, y: f32, z: f32) {
+    /// HF9: on a heavy, counter or Breaker hit (LOOK), the attacker's brush pends at the hit (x y z) for its next draw; LIGHT: a
+    /// heavy-look hit of a light swing (STYLE_INKWASH §8).
+    pub(crate) fn hf_brush(&mut self, att: duel_sim::ecs::Entity, look: &str, light: bool, x: f32, y: f32, z: f32) {
         if matches!(look, "heavy" | "counter" | "breaker")
             && let Some(md) = self.md(att)
         {
-            md.brush = [x, y, z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0];
+            md.brush = [x, y, z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, if light { 1.0 } else { 0.0 }];
         }
     }
 }
@@ -607,10 +643,10 @@ mod brush_tests {
 
     #[test]
     fn an_unsettled_pending_brush_is_dropped() {
-        let mut b = [1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0];
+        let mut b = [1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 1.0];
         brush_unpend(&mut b);
-        assert_eq!(b, [0.0; 12], "pending, the trail took no sample this drawing");
-        let mut live = [0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.5, 1.2, 0.0, 0.3, 1300.0, 0.12];
+        assert_eq!(b, [0.0; 13], "pending, the trail took no sample this drawing");
+        let mut live = [0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.5, 1.2, 0.0, 0.3, 1300.0, 0.12, 0.0];
         brush_unpend(&mut live);
         assert_eq!(live[11], 0.12, "a captured brush lives on");
     }
@@ -621,6 +657,54 @@ mod brush_tests {
         let (t, k) = brush_step(0.12, 0.12, false, 0.06);
         assert!((t - 0.06).abs() < 1e-6 && (k - 0.49).abs() < 1e-5);
         assert_eq!(brush_step(0.01, 0.12, false, 0.05), (0.0, 0.0));
+    }
+}
+
+#[cfg(test)]
+mod swing_tier_tests {
+    use super::*;
+    use duel_data::{Data, MoveClass};
+    use duel_sim::kit::{find_kit, kit_move};
+
+    /// STYLE_INKWASH §8 over every playable kit's data: the SA, each AS, each NS route followed to its end and each Breaker / Kikon
+    /// are HEAVY; each NS route's first segment and the NA moves are LIGHT; a cinematic makes any swing HEAVY.
+    #[test]
+    fn heavy_strong_attacks_light_the_rest() {
+        let d = Data::embedded();
+        let (mut heavy, mut light) = (0, 0);
+        for (ch, forms) in &d.kits.kits {
+            if d.kits.retired.iter().any(|r| r == ch) {
+                continue;
+            }
+            for form in forms.keys() {
+                let kit = find_kit(&d, ch, form);
+                let get = |n: &str| kit_move(&d, kit, n).unwrap_or_else(|| panic!("{ch}/{form}: no {n}"));
+                let mut strong: Vec<&duel_data::Move> = kit.core.as_segs.iter().map(|n| get(n)).collect();
+                strong.push(get(&kit.core.sa));
+                strong.extend(kit.moves.iter().map(|id| d.moves.iter().find(|m| &m.id == id).unwrap()).filter(|m| matches!(m.kind.as_str(), "breaker" | "kikon")));
+                for first in &kit.core.ns {
+                    let mut mv = get(first);
+                    assert!(swing_light(&d, kit, mv, false), "{ch}/{form} {first}: an NS link (its route goes on)");
+                    assert!(!swing_light(&d, kit, mv, true), "{ch}/{form} {first}: in a cinematic");
+                    while let Some(nx) = mv.params.ns_next.as_deref() {
+                        mv = get(nx);
+                    }
+                    strong.push(mv);
+                }
+                for mv in strong {
+                    assert!(!swing_light(&d, kit, mv, false), "{ch}/{form} {}: heavy", mv.name);
+                    heavy += 1;
+                }
+                for (id, c) in &kit.cls {
+                    if *c == MoveClass::Na {
+                        let mv = d.moves.iter().find(|m| &m.id == id).unwrap();
+                        assert!(swing_light(&d, kit, mv, false), "{ch}/{form} {id}: NA");
+                        light += 1;
+                    }
+                }
+            }
+        }
+        assert!(heavy > 40 && light > 40, "heavy {heavy}, light {light}");
     }
 }
 
