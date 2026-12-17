@@ -256,3 +256,40 @@ The lead's reading and the starting values (tuned on the playtest):
 - **Gates**: host tests 603 / 0 / 8; clippy 0 / 0 / 0; check-data PASS; cvc 88 equal; alloc test 10; draw 2 OK + 137 RETIRED, nothing new, allocs 0 in all 139; page-smoke 18/18; key stills 137 byte-identical over `--twice`, exit 0.
 - **Retired**: cvc-ik w3-0 re-pinned 0.1409 → 0.1195 (`PARITY_RETIRED.md`, §886 + §894). No draw row moved.
 - **Playtest**: v19 (v17 still had the knockdown puffs; v18 the marks under the floor).
+
+## 8. Lighter swings, the heavy stroke kept for strong attacks (2026-12-17)
+
+The user (2026-12-17): 「目前斬擊特效太過厚重又遮蔽視線，請在部份攻擊保持現在的厚重感，其他幫我調整的清爽一點」 (the slash effects are
+too heavy and block the view; keep today's heaviness on some attacks, make the others cleaner).
+
+**Where the weight was.** Three effects draw on a connecting swing, and the biggest two do not depend on the move's role:
+- the blade smear (`vfx_smear`): a T9 comet 0.33 x the blade's length in half-width over the last 5 trail samples, plus the wash
+  band behind it (`*INK-TRAIL-SMEAR*`[1] = 1.6 x as wide), drying over about 3 drawings once the trail runs out;
+- the HF9 brush: the same comet at `*HF-BRUSH-WIDTH*` 1.6 x that width with its own 1.6 x wash band, held through the hitstop.
+  It fires on every "heavy"-look hit, which is every kind but `quick`, `bind` and `fire`, so every NS link (kind `flash`) took it;
+- the slash marks (§7): the "heavy" tier (4-5 marks of 0.8 m) on those same hits. They fly out behind the victim, so they hide
+  less than the two strokes.
+
+**The split** (read from the data the look already has: the move's class in its kit, `kits.json` `cls`, and its `ns-next`):
+
+| Tier | Moves |
+|---|---|
+| HEAVY (today's look) | the SA, each AS segment, an NS route's last segment (no `ns-next`), a kind `sp` special, a Breaker, a Kikon, any swing while a cinematic runs; a counter or Breaker hit's brush |
+| LIGHT | the NA, an NS link (a segment with an `ns-next`), and any other swing (stance follow-ups, `sig`) |
+
+`fx::vfx::swing_light` decides it (pure; `swing_tier_tests` walks every playable kit's data). The smear latches its tier at the
+swing's last trail sample (`Model.swing_light`), so a stroke drying after its move ended keeps it; the brush takes its tier when
+the hit pends it (`Brush`[12]).
+
+**LIGHT** (`*INK-SWING-LIGHT*`, new): the smear and the brush
+- [0] 0.58 x as wide. The brush of a LIGHT swing is its light smear held through the hitstop: 0.58 x the smear's width in place of
+  `*HF-BRUSH-WIDTH*` 1.6 x it (0.58 x 1.6 = 0.93 x still hid the victim in the first close-ups, so it is 36 % of today's brush);
+- [1] 0.7 x the life (the smear's dry step / 0.7, the brush's fade x 0.7);
+- [2] 0.75 x the presence (the shader's load: a paler ladder, more dry brush showing the paper core, a thinner silhouette; 0.85 in
+  the first close-ups read barely paler);
+- [3] the smear spans 4 trail samples instead of 5 (a shorter arc and tail);
+- no wash band.
+
+A heavy-look hit of a LIGHT swing also throws the light tier of slash marks (2-3 short marks). Fire smears (Yamamoto's looks
+0, 3-5) take the width, span and presence; they have no wash and no dry step. Ichigo's charged-blade smears (`draw/ichigo.rs`)
+stay HEAVY (`vfx_smear` is the heavy tier).
