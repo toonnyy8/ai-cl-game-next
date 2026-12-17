@@ -109,6 +109,20 @@ for (const k of ['log', 'info', 'warn', 'error']) {
       // else not the game (a host answering a missing file with 200 and a page): index.wasm
     }
   } catch (e) {}
+  // `?data=dev` (dev only, docs/bevy/BEVY_PORT.md §7.3): the data files from data/ beside this page (a web-dev dist's: build-web.sh), which
+  // the wasm's start reads instead of its embedded copy (page.rs page_data), so a data edit is a reload. The names: manifest.json and
+  // its counts' keys (duel-data FILES). Uncached: a reload reads the files as they are now.
+  if (new URLSearchParams(location.search).get('data') === 'dev') {
+    const get = async f => {
+      const r = await fetch('data/' + f, { cache: 'no-store' });
+      if (!r.ok) throw new Error(`data/${f}: HTTP ${r.status}`);
+      return new Uint8Array(await r.arrayBuffer());
+    };
+    try {
+      const man = await get('manifest.json'), names = Object.keys(JSON.parse(new TextDecoder().decode(man)).counts);
+      globalThis.devData = Object.fromEntries([['manifest.json', man], ...await Promise.all(names.map(async f => [f, await get(f)]))]);
+    } catch (e) { fatal('data=dev: ' + e); return; }
+  }
   setTimeout(() => { const c = document.getElementById('bevy'); console.log(`page: canvas ${c.width}x${c.height} css ${c.clientWidth}x${c.clientHeight} dpr ${devicePixelRatio}`); }, 6000);
   try { await init({ module_or_path: src }); }
   catch (e) { if (!benign(e)) { fatal(String(e)); return; } }   // (winit's web loop start, not an error)

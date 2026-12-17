@@ -93,9 +93,20 @@ impl Data {
         serde_json::from_value(self.tables.get("mesh_ids").expect("tables.json mesh_ids").clone()).expect("mesh_ids: [[id, path, verts] ...]")
     }
 
-    /// From the files on disk (development; hot reload later).
+    /// From the files on disk (development: `--data DIR`, `DUEL_DATA_DIR`; docs/bevy/BEVY_PORT.md §7.3).
     pub fn load(dir: &Path) -> Result<Data, String> {
-        Self::parse(|f| std::fs::read(dir.join(f)).map(Cow::Owned).map_err(|e| format!("{f}: {e}")))
+        Self::load_with(|f| std::fs::read(dir.join(f)).map_err(|e| format!("{f}: {e}")))
+    }
+
+    /// From each file's bytes as READ returns them (FILES and manifest.json): the page's `?data=dev` hands in the files it fetched.
+    pub fn load_with(read: impl Fn(&str) -> Result<Vec<u8>, String>) -> Result<Data, String> {
+        Self::parse(|f| read(f).map(Cow::Owned))
+    }
+
+    /// The one line a dev-loaded Data prints: where from, its float checksum and the manifest's (they differ while a file is edited;
+    /// check-data still fails on that, the load does not).
+    pub fn dev_line(&self, src: &str) -> String {
+        format!("data: dev {src}, checksum {:016x} (manifest {})", checksum::floats(self), self.manifest.float_checksum)
     }
 
     /// From the files compiled into the binary (release / wasm).

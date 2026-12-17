@@ -121,6 +121,9 @@ node tools/run.mjs dist/rs-release --fixed-dt 16.666667 --secs 8 --shot s.png   
 cd rs && cargo test --workspace --release                  # the host tests (ORACLE: below)
 ```
 
+- Data without a compile (dev only, BEVY_PORT §7.3): a `web-dev` dist links `data/` to `rs/duel-data/data`, so edit the JSON and
+  reload with `?data=dev` (`tools/port/data-sync.sh DIST` makes it a copy); natively `DUEL_DATA_DIR=<dir> duel-tools cvc|replay|draw`.
+  Both print `data: dev …, checksum X (manifest Y)`. The shipped page, the tools by default and the gates use the embedded copy.
 - `build-web.sh CRATE OUT [release|web-dev]` builds `rs/CRATE` for wasm32, runs wasm-bindgen (the CLI at `rs/Cargo.lock`'s
   wasm-bindgen version, in `~/.cargo/bin`) and, for release, binaryen's `wasm-opt -Oz` (`WASM_OPT=` overrides the emsdk fallback). It
   ships `rs/duel-app/web/` beside the wasm: head.html spliced into index.html, sw.js's file list and `VERSION` filled, and a gzip copy
@@ -269,6 +272,7 @@ build's, on `lisp-archive`; pointed at `rs/` in M6):
 | `tools/port/page-smoke.sh`, `page-log-check.sh` | the page's contract rows; the page's console against the frozen page's |
 | `tools/port/script-sweep.py`, `script-flags.json` | every stable browser script on the page against the key's page logs; the committed flags table |
 | `tools/port/stills.py` | stills sheets: frozen | Rust (the key), or `--base` Rust BASE | NEW (the looks gate after the port); `--twice` |
+| `tools/port/data-sync.sh` | a web-dev dist's `data/` (the `?data=dev` files) made a copy of `rs/duel-data/data`'s JSON again (BEVY_PORT §7.3) |
 | `tools/port/check-deps.sh` | the crates' dependency rules (no Bevy in duel-sim / duel-data / duel-look) |
 | `tools/toon_check.py` | pixel checks of the ink style rules |
 | `tools/pwa-icons.py`, `tools/pose-solve.py` | offline generators (the app icons into `rs/duel-app/web/`, arm pose solving) |

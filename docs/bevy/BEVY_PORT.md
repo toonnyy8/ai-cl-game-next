@@ -256,6 +256,27 @@ MANIFEST dependency order.
 - The release page loads a gzip copy of the wasm (M0a: the Artifact serves binary files up to 15 MB and no `.gz`; Bevy's
   release wasm was 17.4 MB of code and data before the game's own).
 
+## 7.3 Data hot loading (the user, 2026-12-17: 「做免編譯的資料熱載入」)
+
+§7.1's data half, built small: no file watcher and no reload inside a running match; a page reload (or a new tool run) is the loop.
+The shipped page, the tools by default and every gate keep the embedded data (`Data::embedded`, `include_bytes!`), byte for byte.
+
+- **One seam per side.** `duel_data::Data::load_with(read)` builds a Data from each file's bytes (`Data::load(dir)` is it over a
+  directory); `Data::dev_line(src)` is the one console line a dev-loaded Data prints:
+  `data: dev <dir|url>, checksum <x> (manifest <y>)`. The two differ while a file is being edited, and the data still loads and runs;
+  `duel-tools check-data` still fails on the mismatch until `repin-data`.
+- **Native** (`duel-tools` `tool_data`): `--data DIR` / check-data's DIR first, then the env `DUEL_DATA_DIR=<dir>`, then the embedded
+  copy. It covers `check-data`, `replay`, `cvc` and `draw`; the `data: dev` line goes to stderr. Host tests never read the env (the
+  tests that spawn `duel-tools` remove it). Unset it before a gate run.
+- **Page** (`duel-app` `page::page_data`): `?data=dev` makes index.html fetch `data/manifest.json` and the files its `counts` name (the
+  11 FILES) from `data/` beside the page, uncached, into `globalThis.devData` before the wasm starts; `main` builds its Data from them.
+  A missing file is the fatal veil (`data=dev: ...`). Without the switch the page never fetches and plays the embedded copy.
+- **The dist.** `tools/port/build-web.sh duel-app <dist> web-dev` adds `<dist>/data`, a symlink to `rs/duel-data/data`
+  (`python3 -m http.server` follows it), so the loop is: edit `rs/duel-data/data/*.json`, reload with `?data=dev`. A release dist
+  has no `data/`, and sw.js's file list skips the directory anyway. `tools/port/data-sync.sh <dist>` replaces the link with a copy
+  of the JSON (rerun it to start over from the repo), for an edit that leaves the repo alone.
+- A tried value goes into the repo the usual way: edit the JSON, `duel-tools repin-data`, rebuild (§7.2, AGENTS.md "Gotchas").
+
 ## 7.2 After the port (M6-R3)
 
 The answer key never changes and keeps proving nothing drifted: replay, draw, cvc against `docs/bevy/cvc-tag*.txt`, page-log-check and stills against the frozen page run with the user's rulings off. A change the user asks for is gated by Rust baselines, the way the Lisp's was:

@@ -99,6 +99,39 @@ pub fn query() -> String {
     }
 }
 
+/// The page's data, its one seam: the embedded copy, or under `?data=dev` (dev only; docs/bevy/BEVY_PORT.md §7.3) the files fetched
+/// before the wasm started from `data/` beside index.html (globalThis.devData), so a data edit is a page reload; natively the
+/// files of `DUEL_DATA_DIR` (else rs/duel-data/data). A dev Data prints its `data: dev` line; a missing file panics (the fatal veil).
+pub fn page_data(q: &str) -> duel_data::Data {
+    if !q.trim_start_matches('?').split('&').any(|kv| kv == "data=dev") {
+        return duel_data::Data::embedded();
+    }
+    let d = duel_data::Data::load_with(dev_file).unwrap_or_else(|e| panic!("data=dev: {e}"));
+    say(&d.dev_line(DEV_SRC));
+    d
+}
+
+#[cfg(target_arch = "wasm32")]
+const DEV_SRC: &str = "data/";
+#[cfg(not(target_arch = "wasm32"))]
+const DEV_SRC: &str = "DUEL_DATA_DIR";
+
+/// One data file of `?data=dev`: index.html's `globalThis.devData[name]` (a Uint8Array).
+#[cfg(target_arch = "wasm32")]
+fn dev_file(f: &str) -> Result<Vec<u8>, String> {
+    let all = js_sys::Reflect::get(&js_sys::global(), &"devData".into()).map_err(|_| "no globalThis.devData".to_string())?;
+    match js_sys::Reflect::get(&all, &f.into()) {
+        Ok(v) if v.is_object() => Ok(js_sys::Uint8Array::new(&v).to_vec()),
+        _ => Err(format!("{f}: not fetched (a web-dev dist's data/: tools/port/build-web.sh)")),
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn dev_file(f: &str) -> Result<Vec<u8>, String> {
+    let dir = std::env::var("DUEL_DATA_DIR").unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../duel-data/data").into());
+    std::fs::read(std::path::Path::new(&dir).join(f)).map_err(|e| format!("{f}: {e}"))
+}
+
 /// The page's start parameters (M3A_NOTES §10, ruling M3b-R5): the page boots to the title; `?p1=ken&p2=ichigo&cpu=normal` is a dev
 /// shortcut, a VS CPU match from the title on frame 1 (any of the three; the others default to human Kenpachi vs a NORMAL Ichigo);
 /// `?stills` is the harness's boot (run.mjs `--fixed-dt`: tools/port/stills.py, page-log-check.sh, page-smoke.sh): the title too, but its

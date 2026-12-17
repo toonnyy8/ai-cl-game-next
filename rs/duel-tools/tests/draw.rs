@@ -26,7 +26,7 @@ fn check(scene: &str) {
     // `pi` (sinl / powl), computed here in doubles: within 2.05e-7 of the key (fxa, frame 110 on), held by the 1e-5 tolerance (BEVY_PORT
     // §5.3; M3A_NOTES §8)
     let exact = if scene == "cine-ic-kessa-getsuga" { None } else { Some("--exact") };
-    let o = Command::new(env!("CARGO_BIN_EXE_duel-tools")).args(["draw", "--check", &file, "--arrays", ARRAYS]).args(exact).output().unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_duel-tools")).env_remove("DUEL_DATA_DIR").args(["draw", "--check", &file, "--arrays", ARRAYS]).args(exact).output().unwrap();
     let out = String::from_utf8_lossy(&o.stdout);
     println!("{out}");
     assert!(o.status.success() && ok(&out, scene), "{scene}: {out}{}", String::from_utf8_lossy(&o.stderr));
@@ -202,7 +202,7 @@ fn portrait_probe_lines_match_key() {
 fn check_with(scene: &str, extra: &[&str]) -> String {
     let file = format!("{}/draw/{scene}.bin", oracle());
     assert!(std::path::Path::new(&file).exists(), "{file}: missing (set ORACLE)");
-    let o = Command::new(env!("CARGO_BIN_EXE_duel-tools")).args(["draw", "--check", &file, "--exact"]).args(extra).output().unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_duel-tools")).env_remove("DUEL_DATA_DIR").args(["draw", "--check", &file, "--exact"]).args(extra).output().unwrap();
     let out = String::from_utf8_lossy(&o.stdout).to_string();
     println!("{out}");
     assert!(o.status.success() && ok(&out, scene), "{scene} {extra:?}: {out}{}", String::from_utf8_lossy(&o.stderr));
@@ -338,7 +338,7 @@ fn retired_scenes_compare_what_still_matches() {
     assert!(out.starts_with("draw RETIRED battle-2005 (DEVLOG §886: fu,p,dq,fxa,fxb,ui,ft,rng,sound not compared) "), "{out}");
     assert!(out.contains(" [hb,hk]\n") && out.contains("largest error: hb 0.00e0 ("), "battle-2005: hb / hk not compared: {out}"); // (hk: empty there)
     let file = format!("{}/draw/cine-84006.bin", oracle());
-    let o = Command::new(env!("CARGO_BIN_EXE_duel-tools")).args(["draw", "--check", &file, "--exact", "--unretire", "--arrays", "p"]).output().unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_duel-tools")).env_remove("DUEL_DATA_DIR").args(["draw", "--check", &file, "--exact", "--unretire", "--arrays", "p"]).output().unwrap();
     let un = String::from_utf8_lossy(&o.stdout);
     assert!(!o.status.success() && un.starts_with("draw MISMATCH cine-84006 "), "cine-84006 --unretire p: {un}");
 }

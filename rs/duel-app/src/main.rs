@@ -12,7 +12,7 @@ use duel_look::mesh::Meshes;
 use duel_look::SceneInputs;
 
 fn main() {
-    let mut raw_data = Data::embedded();
+    let mut raw_data = duel_app::page::page_data(&query()); // (the embedded copy; `?data=dev` the dev files)
     let font = render::ui::atlas_bytes(&render::ui::font_5x7(&raw_data));
     // Build all meshes once, save Ids for Scene/View, then release Body.spec / Weapon.sections / mesh_ids
     // before leaking Data and constructing Game/Bevy so the WASM allocator reuses that memory.
