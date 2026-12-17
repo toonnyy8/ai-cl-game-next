@@ -7,7 +7,7 @@
 #![allow(clippy::approx_constant)] // the Lisp's literals as written (3.1415927, 1.0472, 0.7854, ...), not the f32 consts: CL float rules
 use super::{during, Card};
 use crate::draw::hisagi::bankai::{glint, rest_polar};
-use crate::draw::hisagi::chain::{chain2, coil, kite, link, vfx_hs_chain, Pen};
+use crate::draw::hisagi::chain::{chain2, coil, kite, vfx_hs_chain, Pen};
 use crate::draw::hisagi::shikai::place;
 use crate::draw::hisagi::{jp, HsLook, Knobs as HsKnobs, Wpn};
 use crate::draw::FrameOut;
@@ -92,15 +92,6 @@ fn seg(h: &mut Hs, a: [f32; 3], b: [f32; 3], w: f32, pal: Option<(f32, f32)>) {
     }
 }
 
-/// A thin chain strand from A to B as one link (`chain::link`, half-width W at 40 % along): the same jade steel / pale jade as his
-/// live chain, so 鎖雨's hanging strands match the lashing ones (the user, 2026-12-17, DEVLOG §903).
-fn strand(h: &mut Hs, a: [f32; 3], b: [f32; 3], w: f32) {
-    let (dx, dy, dz) = (b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-    let l = f_max(1e-3, f_hypot3(dx, dy, dz));
-    let (x, y, z) = (a[0] + 0.4 * dx, a[1] + 0.4 * dy, a[2] + 0.4 * dz);
-    link(&mut h.c, h.s.chain_ink, x, y, z, dx / l, dy / l, dz / l, l, w, 0.1);
-}
-
 /// HS-CINE-SHOWN-P — actor E is drawn this frame: not left off a card that shows the other alone.
 fn shown(sc: &Scene, e: Entity) -> bool {
     sc.cine.card_only.is_none_or(|o| o == e)
@@ -162,7 +153,7 @@ fn aw_wind(c: &mut Ctx, pos: [f32; 3], cf: i64, from: i64, k0: i32) {
 }
 
 /// port: %HS-COIL-RUN — the first UPTO of N links of a coil of chain round joint J of JM (radius R, YA to YB along its up axis, TURNS
-/// turns): his chain's links (`chain::link`, 2026-12-17; solid black before), each along the helix.
+/// turns): solid black (%HS-BLACK-KITE), each along the helix.
 #[allow(clippy::too_many_arguments)]
 fn coil_run(h: &mut Hs, jm: &[Mat4; NJ], j: usize, r: f32, ya: f32, yb: f32, turns: f32, n: i64, upto: i64) {
     for i in 0..n.min(upto).max(0) {
@@ -173,7 +164,7 @@ fn coil_run(h: &mut Hs, jm: &[Mat4; NJ], j: usize, r: f32, ya: f32, yb: f32, tur
         let q = jp(jm, j, r * f_sin(a1), ya + u1 * (yb - ya), r * f_cos(a1));
         let (dx, dy, dz) = (q[0] - p[0], q[1] - p[1], q[2] - p[2]);
         let l = f_max(1e-4, f_hypot3(dx, dy, dz));
-        link(&mut h.c, h.s.chain_ink, p[0], p[1], p[2], dx / l, dy / l, dz / l, 0.045, if i % 2 == 0 { 0.02 } else { 0.009 }, 0.1);
+        h.kite(p[0], p[1], p[2], dx / l, dy / l, dz / l, 0.045, if i % 2 == 0 { 0.02 } else { 0.009 }, 0.1);
     }
 }
 
@@ -640,7 +631,7 @@ fn ka_on(k: i64, vp: [f32; 3], q: [f32; 3]) -> [f32; 3] {
 }
 
 /// port: %HS-KA-SKY — 鎖雨's sky (f34-136): 144 thin chains unrolled out of the split orb to their knees round the victim and hanging
-/// there; 30 of them lash him one by one (HITS), drawn as the full chain while they lash; all pulled back up f120-134.
+/// there; 30 of them lash him one by one (HITS), drawn as the black chain while they lash; all pulled back up f120-134.
 fn ka_sky(h: &mut Hs, vp: [f32; 3], side: usize, cf: i64, hits: &[i64; 30]) {
     if !(34..136).contains(&cf) {
         return;
@@ -679,17 +670,17 @@ fn ka_sky(h: &mut Hs, vp: [f32; 3], side: usize, cf: i64, hits: &[i64; 30]) {
         }
         if pr < 0.5 {
             let s = 2.0 * pr;
-            strand(h, p, [p[0] + s * (q[0] - p[0]), p[1] + s * (q[1] - p[1]), p[2] + s * (q[2] - p[2])], 0.016);
+            seg(h, p, [p[0] + s * (q[0] - p[0]), p[1] + s * (q[1] - p[1]), p[2] + s * (q[2] - p[2])], 0.016, None);
         } else {
             let s = 2.0 * pr - 1.0;
-            strand(h, p, q, 0.016);
+            seg(h, p, q, 0.016, None);
             for j in 0..3 {
                 e[j] = q[j] + s * (e[j] - q[j]);
             }
             if live {
                 h.chain2(q, e);
             } else {
-                strand(h, q, e, 0.014);
+                seg(h, q, e, 0.014, None);
             }
         }
     }

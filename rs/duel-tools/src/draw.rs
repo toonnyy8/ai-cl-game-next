@@ -82,7 +82,7 @@ const RETIRED: &[(&str, &[&str], &[&str])] = &[
     // every array not already given up measured alone with `--unretire` over the whole scene (--exact, then the tolerance; 1134
     // runs): 82 scenes move, 99 arrays: ft in all 82 (the toon batch: ink palettes, Kenpachi's aura in nearly every scene he is in,
     // the Bankai blade's smoke thread), fxa in 20 (the ink stamps' damp-paper backing, the trails); fu p dq fxb ui hb hk rng sound
-    // move in none. 30 of the 82 were retired by §886 / §890 (they move ft, or fxa and ft, now too), 52 newly; 2 scenes stayed OK (1 since §903).
+    // move in none. 30 of the 82 were retired by §886 / §890 (they move ft, or fxa and ft, now too), 52 newly; 2 scenes stay OK.
     ("DEVLOG §886 + §892", &["p", "fxa", "ft", "sound"], &[
         "cine-hs-koshu", "cine-hs-kubikake", "cine-hs-kusari-ame", "cine-hs-raiden", "cine-ic-kessa-kikon", "cine-ic-rush-kikon",
         "cine-soul-break", "cine-ya-blaze-shiranui", "cine-ya-ennetsu", "cine-ya-higashi", "cine-ya-minami", "cine-ya-nadegiri",
@@ -90,8 +90,8 @@ const RETIRED: &[(&str, &[&str], &[&str])] = &[
     ]),
     ("DEVLOG §886 + §892", &["p", "ft", "sound"], &["hold-ya-87650"]),
     ("DEVLOG §886 + §892", &["p", "ft"], &[
-        "cine-ic-haste-kikon", "cine-ic-kessa", "cine-intro", "cine-ken-bankai", "cine-ken-nozarashi",
-        "cine-ya-awaken", "page-nozarashi", "results-0", "touch-menus",
+        "cine-hs-awaken", "cine-ic-haste-kikon", "cine-ic-kessa", "cine-intro", "cine-ken-bankai", "cine-ken-nozarashi",
+        "cine-ya-awaken", "page-nozarashi", "results-0", "touch-menus-h", "touch-menus",
     ]),
     // The ink-wash prototype (§890, on ink-spike) measured these 18 scenes first, kept through §886 for fxa and ft (cine-ic-kessa-
     // getsuga's fxa within the tolerance); step 2 moves nothing more in them
@@ -105,22 +105,13 @@ const RETIRED: &[(&str, &[&str], &[&str])] = &[
     // Retired by step 2 only (nothing given up before it)
     ("DEVLOG §892", &["fxa", "ft"], &["probe-hs", "strips-hs-bk"]),
     ("DEVLOG §892", &["ft"], &[
-        "cine-ko", "deck-87030", "deck-87446", "forms-ichigo", "forms-ken-p1", "forms-ken-p2", "forms-yamamoto", "hud-ya",
-        "page-ko", "pause", "portrait-2501", "practice-pause", "practice-pause-phone", "practice-phone", "probe-ya", "quiet-2394",
-        "quiet-2395", "quiet-2396", "quiet-2397", "quiet-2500", "quiet-2501", "quiet-2503", "quiet-84000", "quiet-84001",
-        "quiet-84004", "quiet-84005", "quiet-87000", "quiet-87446", "quiet-87600", "results-1", "results-2", "rotate",
-        "slowmo-2513", "t5-cards", "t5-nodraw", "t5-softflame", "touch-hold",
+        "cine-ko", "deck-83000", "deck-83010", "deck-87030", "deck-87446", "forms-hisagi", "forms-ichigo", "forms-ken-p1",
+        "forms-ken-p2", "forms-yamamoto", "hud-hs", "hud-ya", "menus", "page-ko", "pause", "portrait-2501", "practice-pause",
+        "practice-pause-phone", "practice-phone", "probe-ya", "quiet-2394", "quiet-2395", "quiet-2396", "quiet-2397", "quiet-2500",
+        "quiet-2501", "quiet-2503", "quiet-83000", "quiet-83001", "quiet-83002", "quiet-83010", "quiet-83012", "quiet-84000",
+        "quiet-84001", "quiet-84004", "quiet-84005", "quiet-87000", "quiet-87446", "quiet-87600", "results-1", "results-2",
+        "rotate", "select-ya", "sheet-83980", "sheet-83986", "slowmo-2513", "t5-cards", "t5-nodraw", "t5-softflame", "touch-hold",
     ]),
-    // The kit-coloured ink (DEVLOG §903: Ichigo's blood chain, Hisagi's jade chain and lightning, presentation only; the light swings
-    // of the same §, measured with it, moved no array the key still compared): every array not already given up measured alone with
-    // `--unretire --exact` over the whole scene in the 16 scenes that newly failed: fxa in 15 (the chain's glint kites in the alpha
-    // batch), ft in quiet-87201 (P2's link shard PAL_INK -> PAL_JADE); fu dq fxb ui hb hk rng sound in none. 1 scene stays OK.
-    ("DEVLOG §886 + §892 + §903", &["p", "fxa", "ft"], &["cine-hs-awaken", "touch-menus-h"]),
-    ("DEVLOG §892 + §903", &["fxa", "ft"], &[
-        "deck-83000", "deck-83010", "forms-hisagi", "hud-hs", "menus", "quiet-83000", "quiet-83001", "quiet-83002", "quiet-83010",
-        "quiet-83012", "select-ya", "sheet-83980", "sheet-83986",
-    ]),
-    ("DEVLOG §903", &["ft"], &["quiet-87201"]),
 ];
 
 /// The DEVLOG § that retired arrays of SCENE's comparison, and those arrays, if one did.

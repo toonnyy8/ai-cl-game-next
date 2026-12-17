@@ -3,7 +3,7 @@
 //! %HS-CURVE!, %HS-CUBIC-CHAIN, %HS-TRAIL, %HS-WAVE-SET!), the K tip's flow and the J tip's glints (HS-TIP-BAND, %HS-GLINT), the neck
 //! bundle (%HS-BUNDLE, %HS-TIE), the chain strikes (%HS-BK-MASK, %HS-BK-STRIKE), a bind's held chain (%HS-GRIP-CHAIN), AS2b's crack
 //! (%HS-CRACK) and the gathered route's trails (%HS-G-LOOK).
-use super::chain::{chain2, kite, link, stroke, vfx_hs_chain, wrist_coil, Pen};
+use super::chain::{chain2, kite, stroke, vfx_hs_chain, wrist_coil, Pen};
 use super::{jp, HsLook, Knobs, Wpn};
 use crate::fx::shapes::{drawing_no, f_clamp, fx_shard, fx_star, hash01, sector_verts, PAL_HIT};
 use crate::fx::{f_hypot3, Ctx, Mode};
@@ -255,7 +255,7 @@ fn cubic_chain(c: &mut Ctx, s: &HsLook, kn: &Knobs, o: usize, j: usize) {
         }
         let tl = f_max(1e-4, f_hypot3(tx, ty, tz));
         let w = if i % 2 == 0 { 0.028 } else { 0.013 };
-        link(c, ink, px, f_max(0.03, py), pz, tx / tl, ty / tl, tz / tl, 0.13, w * wx * (1.0 - 0.55 * tp * u), 0.1);
+        kite(c, ink, px, f_max(0.03, py), pz, tx / tl, ty / tl, tz / tl, 0.13, w * wx * (1.0 - 0.55 * tp * u), 0.1);
         if flow {
             let dd = f_abs(u - pu);
             if dd < 0.07 {
@@ -589,7 +589,7 @@ pub fn orb_draw(c: &mut Ctx, s: &mut HsLook, kn: &Knobs, wp: &Wpn, jm: &[Mat4; N
             let (ca, sa) = (f_cos(a), f_sin(a));
             let rr = 0.085 + 0.3 * u;
             let y = (if i < 10 { -0.015 } else { 0.02 }) - 1.4 * u * u;
-            link(c, ink, w[0] + rr * ca, w[1] + y, w[2] + rr * sa, -sa, 0.0, ca, 0.075, if i % 2 == 0 { 0.026 } else { 0.012 }, 0.1);
+            kite(c, ink, w[0] + rr * ca, w[1] + y, w[2] + rr * sa, -sa, 0.0, ca, 0.075, if i % 2 == 0 { 0.026 } else { 0.012 }, 0.1);
         }
     }
     if bound == 1 {
@@ -599,7 +599,7 @@ pub fn orb_draw(c: &mut Ctx, s: &mut HsLook, kn: &Knobs, wp: &Wpn, jm: &[Mat4; N
             let a = 0.62831855 * i as f32;
             let (ca, sa) = (f_cos(a), f_sin(a));
             let y = if i < 10 { -0.015 } else { 0.02 };
-            link(c, ink, w[0] + 0.085 * ca, w[1] + y, w[2] + 0.085 * sa, -sa, 0.0, ca, 0.075, if i % 2 == 0 { 0.026 } else { 0.012 }, 0.1);
+            kite(c, ink, w[0] + 0.085 * ca, w[1] + y, w[2] + 0.085 * sa, -sa, 0.0, ca, 0.075, if i % 2 == 0 { 0.026 } else { 0.012 }, 0.1);
         }
         if let Some(gp) = gp {
             let w = jp(jm, kn.ji.weapon_l, 0.0, 0.0, 0.0);
@@ -632,7 +632,7 @@ pub fn orb_draw(c: &mut Ctx, s: &mut HsLook, kn: &Knobs, wp: &Wpn, jm: &[Mat4; N
             for i in 0..20 {
                 let a = 0.31415927 * i as f32;
                 let (ca, sa) = (f_cos(a), f_sin(a));
-                link(c, ink, w[0] + rr * ca, w[1] + 0.3 * rr * sa, w[2] + rr * sa, -sa, 0.0, ca, 0.08 * (1.0 + 3.0 * u), if i % 2 == 0 { 0.026 } else { 0.012 }, 0.1);
+                kite(c, ink, w[0] + rr * ca, w[1] + 0.3 * rr * sa, w[2] + rr * sa, -sa, 0.0, ca, 0.08 * (1.0 + 3.0 * u), if i % 2 == 0 { 0.026 } else { 0.012 }, 0.1);
             }
             bundle(c, pen, top, w, 4, 3.0, 0.05, 0.45);
         }
