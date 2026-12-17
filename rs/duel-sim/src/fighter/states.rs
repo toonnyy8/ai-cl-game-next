@@ -4,7 +4,7 @@ use super::*;
 use crate::cl::{fmt_fixed_f32, min_f32};
 use crate::components::Queued;
 use crate::look::{Event, LookEvent};
-use crate::gauges::{burst_end, sub_speed_mult};
+use crate::gauges::{burst_end, move_speed_mult};
 use crate::math::{angle_wrap, deg, dir_yaw, fwd_x, fwd_z, hypot, turn_toward};
 use crate::rules::{brake_speed, hoho_cost, hoho_destination, run_carry, run_stop_p, step_direction, track_step};
 
@@ -177,7 +177,7 @@ pub fn neutral_step(m: &mut Match, e: Entity) {
 /// stand (a stick under 0.2).
 pub fn neutral_walk(m: &mut Match, e: Entity, to: f32, st: f32) {
     let walk = kit_of(m, e).walk;
-    let speed = sub_speed_mult(m, e) * walk;
+    let speed = move_speed_mult(m, e) * walk;
     let mag = libm::sqrtf(to * to + st * st); // (%sqrt)
     if mag < 0.2 || walk <= 0.0 {
         m.motion.get_mut(e).unwrap().vel = [0.0; 3];
@@ -242,7 +242,7 @@ pub fn run_closing(m: &Match, e: Entity) -> f32 {
 /// the stick direction, facing the opponent.
 pub fn run_step(m: &mut Match, e: Entity) {
     let [vx, _, vz] = m.motion.get(e).unwrap().vel;
-    let speed = sub_speed_mult(m, e) * kit_of(m, e).run;
+    let speed = move_speed_mult(m, e) * kit_of(m, e).run;
     let f = fighter_mut(m, e);
     f.sf += 1;
     let (sf, free, phase) = (f.sf, f.lock == 0, f.phase);

@@ -6,7 +6,7 @@
 //! port: duel/lisp/kit.lisp KIT-HOOK for the look keys. The symbols resolve once, at load (`LookTable::new`), per (character, form)
 //! as the sim's `KitTable`: a symbol of `LOOKS` fills its field; any other symbol fails the load.
 use crate::draw::fighter::{AuraWorld, Knobs, Sides};
-use crate::draw::{hisagi, ichigo, ken, yama};
+use crate::draw::{hisagi, ichigo, ken, rukia, yama};
 use crate::fx::Ctx;
 use crate::mesh::Ids;
 use crate::rig::{Mat4, NJ};
@@ -147,6 +147,13 @@ pub static LOOKS: &[(&str, Look)] = &[
     // Yamamoto's HUD bits (yama.lisp)
     ("YAMA-HUD-LABEL", Look::MeterLabel(crate::hud::yama::hud_label)),
     ("YAMA-BK-TAG", Look::HudTag(crate::hud::yama::bk_tag)),
+    // Rukia (DUEL_RUKIA_CORE batch 2: Shikai hazard looks)
+    ("RU-BYAKURAI-LOOK", Look::HzLook(rukia::hz_byakurai)),
+    ("RU-SOKATSUI-LOOK", Look::HzLook(rukia::hz_sokatsui)),
+    ("RU-RIKUJO-LOOK", Look::HzLook(rukia::hz_rikujo)),
+    ("RU-TSUKISHIRO-LOOK", Look::HzLook(rukia::hz_tsukishiro)),
+    ("RU-PILLAR-LOOK", Look::HzLook(rukia::hz_pillar)),
+    ("RU-HAKUREN-LOOK", Look::HzLook(rukia::hz_hakuren)),
 ];
 
 /// A look symbol's function.

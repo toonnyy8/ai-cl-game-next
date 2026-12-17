@@ -12,6 +12,7 @@ pub mod ichigo;
 pub mod ken;
 pub mod probe;
 pub mod queue;
+pub mod rukia;
 pub mod slow;
 pub mod stage;
 pub mod yama;

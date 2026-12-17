@@ -139,6 +139,7 @@ pub static RANGES: &[Range] = &[
     r(83995, 83996, crate::hisagi::debug::hisagi_debug),
     r(83997, 83998, crate::hisagi::debug::hisagi_debug),
     r(84000, 84099, crate::ken::debug::ken_core_debug),
+    r(85000, 85099, crate::rukia::debug::rukia_debug),
     r(86100, 86199, crate::ichigo::debug::ichigo_sub_debug),
     r(87000, 87999, crate::yama::debug::yama_debug),
     r(200000, 209999, |m, s, c| crate::gate::start_pair_gate(m, s, c / 100 % 10, c / 10 % 10)),

@@ -63,7 +63,7 @@ kw_enum!(Form { Base = "BASE", Nozarashi = "NOZARASHI", Bankai = "BANKAI", Banka
 kw_enum!(Character { Yamamoto = "YAMAMOTO", Kenpachi = "KENPACHI", Rukia = "RUKIA", Ichigo = "ICHIGO", Senjumaru = "SENJUMARU",
     Lille = "LILLE", Barro = "BARRO", Hisagi = "HISAGI" });
 kw_enum!(HazardKind { Fx = "FX", IcHit = "IC-HIT", Line = "LINE", Wave = "WAVE", YaTower = "YA-TOWER", YaCol = "YA-COL", YaRing = "YA-RING",
-    YaDome = "YA-DOME", YaFall = "YA-FALL" });
+    YaDome = "YA-DOME", YaFall = "YA-FALL", RuMark = "RU-MARK", RuCircle = "RU-CIRCLE", RuPillar = "RU-PILLAR", RuFan = "RU-FAN" });
 kw_enum!(Contact { Hit = "HIT", Block = "BLOCK" });
 kw_enum!(
     /// `*difficulty*`, a brain's difficulty (*DIFFICULTIES*).
@@ -577,6 +577,16 @@ pub enum HzData {
     DelayHit { def: Entity, dmg: i64, n: i64, react: Phase, stun: i64, sx: f32, sz: f32, kb: f32, mv: MoveId, red: bool },
     /// Yamamoto's fire's plist (yama.lisp YAMA-FIRE, YAMA-WAVE-FIRE, YAMA-TOWER-FIRE).
     Ya(YaData),
+    /// Rukia's Shikai hazards (DUEL_RUKIA_CORE §11.2 / §11.3): active-hit duration, fan spread, frost flag.
+    Ru(RuData),
+}
+
+/// Rukia's hazard parameters (hot frames after delay, fan spread / extra length, frost slow flag).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RuData {
+    pub hot: i64,
+    pub spread: f32,
+    pub frost: i64,
 }
 
 /// port: yama.lisp — his fire's data plist, one shape per spawner, its keys in the Lisp's order (the B line prints them so).

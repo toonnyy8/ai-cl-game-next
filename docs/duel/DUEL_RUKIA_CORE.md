@@ -1,7 +1,6 @@
 # SOUL DUEL: Rukia on the core system (preparation, 2026-12-17)
 
-Status: **batch 1 (the Shikai) built 2026-12-17, DEVLOG §900**, on the branch `rukia-core`; the art spike is merged from `rukia-art`. This file has the inventory, the port path, the gates and the questions for the user (§7). No code or data has
-changed yet.
+Status: **batch 1 + batch 2 built and merged to `main` (the Shikai full mechanics, 2026-12-17, DEVLOG §900–§901)**; absolute zero and the Bankai's segment tables are open (§9).
 
 Rukia is roster 2. She was retired when the core system arrived (2026-10-27). Her code left `main` on 2026-11-12 and now lives on the
 branch `retired-kits`. She comes back as a core kit in the Rust game.
@@ -509,3 +508,42 @@ These are the places in the Rust code that block a fifth kit. The plan addresses
   absolute zero and the Bankai (their tables are still open: §9).
 - Heap: startup 114.4 MB (default page) / 115.8 MB (`?p1=rukia&p2=ichigo`) of the 116.6 MB cap; the look functions of §3.1.1 will not fit
   without lazy building or a recorded cap raise.
+
+## 14. Batch 2 as built (2026-12-17, DEVLOG §901)
+
+User request (verbatim): 「我又更新了一部分工程進度，請你再次確認近況並接手處理」.
+
+- **Shared default-off hooks (`duel-sim` `kit.rs`)**:
+  - `aw_mult` (generic `1.0`): read in `gauges::gain_gauges`, `gauges::white_regen` and `round::settle_konpaku` (awakening fill only; SUBLIMATION / DRIVE unchanged). Rukia returns `1.15` (R11).
+  - `switch_route` (generic `None`): read in `core_sim::core_latch_step` (`Queued::Sw | Queued::SwNs`); `f.tmp` and `f.sp_ptr` stay `to` so HUD and Kikon follow B.
+  - `opp_speed_mult` (generic `1.0`): read via `gauges::move_speed_mult` in `fighter::states` (`neutral_walk`, `run_step`). Rukia returns `0.7` when the opponent stands inside her 月白 circle or carries 氷縛 frost slow.
+  - All three added to `tests/kit.rs` `absent_hook_is_the_generic_rule` (proving every hook is reached and matches `None`).
+- **Rukia's Shikai state & hazards (`rs/duel-sim/src/rukia/`: `state.rs`, `hazards.rs`, `hooks.rs`, `debug.rs`, `Match.rus`)**:
+  - **6 bespoke switch routes (18 moves, §11.3, R10)**: `ru-sw12a..c` 雷刃, `ru-sw13a..c` 縛月, `ru-sw21a..c` 瞬閃蒼火, `ru-sw23a..c` 舞閃, `ru-sw31a..c` 氷縛, `ru-sw32a..c` 白刀乱舞; all classed `ns` and priced by `sp_cost` in `kits.json` (`moves.json` 566 → 584, `kits.json` Rukia moves 17 → 35).
+  - **Hazards (`HazardKind::{RuMark, RuCircle, RuPillar, RuFan}`, `HzData::Ru`, `RUKIA-HZ`) & move mechanics (§11.2)**:
+    - AS1 這縄 (`ru-as1`): `on_land` `RU-HAINAWA-PULL` draws opponent 1.0 m in (floor 1.2 m) + steals 30 FS.
+    - NS1a 白雷 (`ru-n1a`) & `ru-sw12a` / `ru-sw12c` / `ru-sw31a`: thin fast `Wave` hazard (judged in the triangle; `ru-sw31a` chills ×0.7 for 120 f).
+    - NS1b 蒼火墜 (`ru-n1b`): 0–3.5 m melee arc + kb 1.5 + visual burst (`RU-SOKATSUI-FX`).
+    - NS1c 六杖光牢 (`ru-n1c`) & `ru-sw31b` / `ru-sw31c`: delayed disc mark placed at f2, fires at f18 (Step off before f18 dodges).
+    - NS2c (`ru-n2c`) & `ru-sw12c` / `ru-sw23c`: `through` flag for pass-through side swap.
+    - NS3a 初の舞・月白 (`ru-n3a`): persistent circle (`RuCircle`, r 1.4 m, 180 f, slows ×0.7 inside) stored in `Rus.circle`; NS3b (`ru-n3b`) erupts `RuPillar` at that circle (whiffs if left).
+    - NS3c 次の舞・白漣 (`ru-n3c`) & `ru-sw13c`: expanding fan wave (`RuFan`, 0.5 → 2.4 m half-width, knockdown).
+- **Hazard looks (`rs/duel-look/src/draw/rukia.rs`, registered in `kits::LOOKS`)**: `RU-BYAKURAI-LOOK`, `RU-SOKATSUI-LOOK`, `RU-RIKUJO-LOOK`, `RU-TSUKISHIRO-LOOK`, `RU-PILLAR-LOOK`, `RU-HAKUREN-LOOK` (0 allocations).
+- **CPU & tools**:
+  - `tables.json`: kit-scoped `ru-shikai-switch` (`apply: ["rukia"]`, `dswitch: 0.65`) in `strat_library` and 5 Rukia rows in `strat_lookup` (non-FQ plain strategy; other characters' strategies untouched).
+  - `debug_ranges.json` & `debug/ranges.rs`: `85000–85099` (`RUKIA-DEBUG`: 85000 setup, 85001–85003 pointers, 85004 5 m distance, 85005 probe).
+  - `duel-tools` `cvc.rs`: Rukia pairs `rk,kr,ri,ir,rh,hr,ry,yr,rr` added.
+- **Data checksum**: `b1b04f306d95643c` → `498217f3c1767a3c` (`moves.json` 584, `debug_ranges.json` 91).
+- **Gates**:
+  - Host tests: `609 passed / 0 failed / 8 ignored` (including 6 Rukia integration tests: 4 CPU matches finish without halt and fire 63 Shikai switch combos total: vs Kenpachi 0–7 (4 sw), Ichigo 0–7 (12 sw), Hisagi 0–2 (28 sw), Yamamoto 1–6 (19 sw));
+  - Clippy: `0 / 0 / 0`; `check-data PASS`; `check-deps` 0;
+  - `cvc --check`: 88 / 193 / 224 equal;
+  - `draw --check`: `2 OK + 137 RETIRED`, `allocs 0` 139/139;
+  - `replay-gate.sh`: 83 OK / `--live` 99 OK;
+  - `page-smoke.sh dist/rs-release`: `18/18`;
+  - Scripted browser check (`?p1=rukia&p2=ichigo&log`, debug 85000 → `RU-N1A` → `1>2` `RU-SW12A/B/C` → `RU-N3A/B` + screenshot): 0 errors, startup heap **115.9 MB** / 116.6 MB cap (`wasm memory 115.9 MB`, default page `116.0 MB`).
+- **Still open for next batches**:
+  1. Startup heap headroom (only ~0.6–0.7 MB left under 116.6 MB; lazy per-match mesh building or cap update needed before adding procedural looks / awakening meshes).
+  2. SELECT 5th card (`NC = 4 -> 5`) & unretiring `rukia`.
+  3. Shikai look hooks (ribbon / hem / face jaw rework per `FACES.md`, 3 distinct stances) and 3 Kikon cinematics (§11.4).
+  4. Absolute zero (`zero`) & Bankai (`bankai`) segment tables and cold gauge numbers (§9).

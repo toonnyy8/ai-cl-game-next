@@ -11510,3 +11510,32 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
   4. 她在 `kits.json` 的 `retired` 和 `*RETIRED*` 裡**還留著**：SELECT 只有 4 張卡（`NC = 4`），第 5 張卡是版面決定，而且一解除退役，START-GATE 的配對、fuzzy-Q 頁、答案 key 的 gate 列都會跟著變。目前用 `?p1=rukia&p2=<kit>` 開打；`page.rs` 的測試改成這樣。
 - **數字**：`cargo test --workspace --release` 0 failed（含新的 `tests/rukia.rs`：資料形狀 + 對四位角色各一場 CPU 比賽跑完，沒有 halt）、clippy 0、`cvc --check` 88 / 193 / 224 全部一致、draw 139 個場景 OK / RETIRED、`allocs 0` 139/139、replay 83 / 99 OK、page-smoke 18/18。啟動記憶體：預設頁 114.4 MB，`?p1=rukia&p2=ichigo` 115.8 MB（上限 116.6 MB，只剩 0.8 MB，下一批加她的造型函式之前要先處理）。
 - CPU 是通用核心 CPU，沒調過：`tests/rukia.rs` 的對戰結果（剩餘 Konpaku，Rukia 先）：對劍八 0-7、對檜佐木 0-7（輸），對一護 1-1（平手附近），對山本 5-3（贏）；數字只是試玩的起點，沒有調過。stills 137 張沒有重跑（這批只新增資料和她的模型 id，其他角色的畫面不動）。
+
+## 901. 露琪亞第 2 批：始解六套切換組合招、覺醒 ×1.15、Hazard 與 CPU 切換策略（2026-12-17）
+
+使用者：「我又更新了一部分工程進度，請你再次確認近況並接手處理」
+
+接續 §900 的第 1 批，把 `docs/duel/DUEL_RUKIA_CORE.md` §10–§12 已經定案的始解全部規則補齊（§14）：
+
+- **共用預設關閉掛鉤（`duel-sim/src/kit.rs`）**：
+  - `aw_mult`（預設 1.0）：接到 `gauges::gain_gauges`、`gauges::white_regen` 與 `round::settle_konpaku`（只倍率化覺醒量表本身，不動 SUBLIMATION / DRIVE），露琪亞回傳 **1.15**（R11）。
+  - `switch_route`（預設 None）：接到 `core_sim::core_latch_step` 的臨時切換（`Queued::Sw | SwNs`），切入該有序對 `(from, to)` 的專屬路線首段；`f.tmp` 與 `f.sp_ptr` 維持 `to`，HUD 與毀魂技照目標指針走（R10）。
+  - `opp_speed_mult`（預設 1.0）：經 `gauges::move_speed_mult` 接到 `neutral_walk` / `run_step`，對手踩在月白圓內或中冰縛時走跑速度 ×0.7。
+  - 三個掛鉤全部加入 `tests/kit.rs` 的 `absent_hook_is_the_generic_rule` 證明預設完全等價於無掛鉤。
+- **露琪亞始解核心模組（`rs/duel-sim/src/rukia/`：`state.rs`、`hazards.rs`、`hooks.rs`、`debug.rs`、`Match.rus`）**：
+  - **6 套始解臨時切換專屬路線（新增 18 招，總計 35 招）**：`1>2` 雷刃（`ru-sw12a..c`）、`1>3` 縛月（`ru-sw13a..c`）、`2>1` 瞬閃蒼火（`ru-sw21a..c`）、`2>3` 舞閃（`ru-sw23a..c`）、`3>1` 氷縛（`ru-sw31a..c`）、`3>2` 白刀乱舞（`ru-sw32a..c`），全數標為 `ns` 並依 `sp_cost` 定價。
+  - **真正 Hazard 與招式特性**：AS1 這縄命中拉近 1 m（`RU-HAINAWA-PULL`）＋偷 30 閃步；NS1a 白雷細線 `Wave`（納入三角相消）；NS1b 蒼火墜改近戰扇形＋擊退 1.5 m＋藍焰演出；NS1c 六杖光牢 f2 落標記 f18 爆發（`RuMark`，步法離開即可閃）；NS2c 與 `sw12c`/`sw23c` 加 `through` 穿身換邊；NS3a 月白常駐冰圓（`RuCircle`，半徑 1.4 m、持續 180 f、圈內 ×0.7 減速）並記錄圓心供 NS3b 冰柱（`RuPillar`）原位爆發；NS3c 白漣展開扇形波（`RuFan`）；`sw31a` 冰白雷命中掛 120 f 冰凍減速。
+- **零配置特效外觀（`rs/duel-look/src/draw/rukia.rs`）**：補上 6 個 Hazard 外觀函式（`RU-BYAKURAI-LOOK`、`RU-SOKATSUI-LOOK`、`RU-RIKUJO-LOOK`、`RU-TSUKISHIRO-LOOK`、`RU-PILLAR-LOOK`、`RU-HAKUREN-LOOK`），綁進 `kits::LOOKS`。
+- **CPU 與工具**：
+  - `tables.json` 加入僅對露琪亞生效的 `ru-shikai-switch`（`dswitch: 0.65`）與 5 列 `strat_lookup`（不碰其他四人的任何策略或學習頁）。
+  - 領用除錯指令 `85000–85099`（`RUKIA-DEBUG`，含 85000 切換試招場景、85001–85003 切指針、85004 5 m 距離、85005 狀態探針）。
+  - `duel-tools cvc` 新增露琪亞配對代號 `rk,kr,ri,ir,rh,hr,ry,yr,rr`。
+- **資料與閘門**：
+  - 資料檢查碼：`b1b04f306d95643c` → `498217f3c1767a3c`（`moves.json` 584、`debug_ranges.json` 91）。
+  - 主機測試：**609 過 / 0 失敗 / 8 略過**（含 6 項露琪亞整合測試；4 場 CPU 對戰全數跑完無停機，共觸發 **63** 次始解切換組合招：對劍八 0–7（4 次）、對一護 0–7（12 次）、對檜佐木 0–2（28 次）、對山本 1–6（19 次））。
+  - `clippy` **0 / 0 / 0**、`check-data PASS`、`check-deps` 0。
+  - `cvc --check` **88 / 193 / 224** 全數逐位元一致。
+  - `draw --check` `2 OK + 137 RETIRED`、`allocs 0` **139/139**。
+  - `replay-gate.sh` **83 OK**、`--live` **99 OK**。
+  - `dist/rs-release` 建置完成（`index.gzip.wasm` 10.9 MB），`page-smoke.sh` **18/18** 通過（預設頁 wasm memory **116.0 MB**；`?p1=rukia&p2=ichigo` 實機腳本驗證 `RU-N1A` → 臨時切換 `1>2` 雷刃全段 → `RU-N3A/B` 月白圓＋冰柱，0 錯誤，啟動 heap **115.9 MB** / 上限 116.6 MB）。
+- **下一步待辦**：啟動記憶體僅剩約 0.6–0.7 MB 餘裕（下批加造型或覺醒前須改按場建置網格或調整上限）；SELECT 第 5 張卡與解除 `retired`；始解三種待機架式／緞帶外觀／臉部重做／三段毀魂技過場；以及絕對零度與卍解白霞罸的招式幀數表與冷度量表數值定案。

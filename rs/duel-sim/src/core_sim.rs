@@ -346,7 +346,10 @@ pub fn core_latch_step(m: &mut Match, e: Entity, id: MoveId, sf: i64) -> bool {
             fighter_mut(m, e).csa = Some(id_of(m, sa)); // a charge on the segment he leaves stays for his next SA
         }
         fighter_mut(m, e).sp_ptr = to;
-        let ns = id_of(m, kit_core_move(m.data, kit_of(m, e), Role::Ns, to).expect("the switched route"));
+        let ns = hooks_of(m, e)
+            .switch_route
+            .and_then(|h| h(m, e, from, to))
+            .unwrap_or_else(|| id_of(m, kit_core_move(m.data, kit_of(m, e), Role::Ns, to).expect("the switched route")));
         if core_start(m, e, ns, Some(Button::Quick)) {
             let f = fighter_mut(m, e);
             f.tmp = to;

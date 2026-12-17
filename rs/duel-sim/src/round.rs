@@ -5,7 +5,7 @@ use crate::combat::{KikonQ, Queue, SOULS_MAX};
 use crate::components::State;
 use crate::ecs::Entity;
 use crate::fighter::{callout, fighter, fighter_mut, gauges_red_p, hooks_of, kit_of, mv, opp_of, pos_of, side_name, to_idle};
-use crate::gauges::{awaken_fill, burst_end, pay_gauges, set_form, siphon_of};
+use crate::gauges::{aw_mult_of, awaken_fill, burst_end, pay_gauges, set_form, siphon_of};
 use crate::hazards::clear_hazards;
 use crate::rules::{awakening_gain, reset_placement, sub_attack_gain};
 use crate::state::Match;
@@ -46,7 +46,7 @@ pub fn settle_konpaku(m: &mut Match, att: Entity, def: Entity, soul_break: bool)
         h(m, def, lost, left); // (no live kit holds one)
     }
     if siphon_of(m, def).is_none() {
-        let x = awakening_gain(&m.knobs, 0, 0, lost);
+        let x = awakening_gain(&m.knobs, 0, 0, lost) * aw_mult_of(m, def);
         let k = &m.knobs;
         awaken_fill(k, m.gauges.get_mut(def).unwrap(), x, 0.0);
     }

@@ -119,9 +119,31 @@ pub fn sub_of(m: &Match, e: Entity) -> f32 {
     rules::sub_frac(&m.knobs, g.awakened, g.sub, g.sub_s, g.drive)
 }
 
+/// Kit awakening gauge fill multiplier (R11, DUEL_RUKIA_CORE §12; default 1.0).
+pub fn aw_mult_of(m: &Match, e: Entity) -> f32 {
+    match hooks_of(m, e).aw_mult {
+        Some(h) => h(m, e),
+        None => 1.0,
+    }
+}
+
 /// port: SUB-SPEED-MULT: walk / run speed x (1 + *SUB-SPEED* x SUB-OF).
 pub fn sub_speed_mult(m: &Match, e: Entity) -> f32 {
     1.0 + m.knobs.sub_speed * sub_of(m, e)
+}
+
+/// Walk / run speed multiplier including opponent-owned slow zones/debuffs (`Hooks::opp_speed_mult`, default 1.0).
+pub fn move_speed_mult(m: &Match, e: Entity) -> f32 {
+    let o = opp_of(m, e);
+    let slow = if m.ents.alive(o) {
+        match hooks_of(m, o).opp_speed_mult {
+            Some(h) => h(m, o, e),
+            None => 1.0,
+        }
+    } else {
+        1.0
+    };
+    sub_speed_mult(m, e) * slow
 }
 
 /// port: PAY-GAUGES: E gains FS flash-step (capped at *FS-MAX*; nothing in a burst: FS-GAIN, x (1 + *SUB-FS* x SUB-OF)).
@@ -158,6 +180,7 @@ pub fn gain_gauges(m: &mut Match, e: Entity, dealt: i64, taken: i64, n: i64) {
         pay_gauges(m, to, sfs);
     }
     let xs = if to.is_some() { 0.0 } else { rules::sub_attack_gain(&m.knobs, dealt, 0, rules::burst_gain_mult(&m.knobs, g_of(m, e).burst)) };
+    let aw = aw * aw_mult_of(m, e);
     let k = &m.knobs;
     awaken_fill(k, m.gauges.get_mut(e).expect("gauges"), aw, xs);
 }
@@ -270,8 +293,9 @@ pub fn white_regen(m: &mut Match, e: Entity, n: i64) {
     let r = rules::burst_heal(n, m.knobs.white_reishi);
     heal(m, e, r);
     let x = m.knobs.white_awaken / 60.0; // a Burst counts as attacking (DUEL_SUBLIMATION §18)
+    let x_aw = x * aw_mult_of(m, e);
     let k = &m.knobs;
-    awaken_fill(k, m.gauges.get_mut(e).expect("gauges"), x, x);
+    awaken_fill(k, m.gauges.get_mut(e).expect("gauges"), x_aw, x);
 }
 
 /// port: BURST-STEP: a running burst, one frame: the flash-step drains (BURST-BURN), WHITE's regen; spent, it ends.

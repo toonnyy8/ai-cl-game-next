@@ -151,7 +151,7 @@ fn hook_tables_cover_the_data() {
             assert_eq!(resolve_call(s).sym, s, "{} {}", k.character, k.form);
         }
     }
-    for s in ["DELAY-HIT-HOOK", "ICHIGO-CLONE-HZ", "ICHIGO-STRIKE-HZ", "ICHIGO-ECHO-HZ", "YAMA-HZ"] {
+    for s in ["DELAY-HIT-HOOK", "ICHIGO-CLONE-HZ", "ICHIGO-STRIKE-HZ", "ICHIGO-ECHO-HZ", "YAMA-HZ", "RUKIA-HZ"] {
         assert!(duel_sim::hazards::hz_hook(s).is_some(), "{s}");
     }
     assert!(duel_sim::hazards::hz_hook("HS-NOT-A-HAZARD").is_none());
@@ -272,6 +272,20 @@ fn absent_hook_is_the_generic_rule() {
                 sp_atk_hit(&mut m, a);
                 format!("{}", m.gauges.get(a).unwrap().fs)
             }
+            "aw-mult" => {
+                gain_gauges(&mut m, a, 50, 0, 1);
+                format!("{}", m.gauges.get(a).unwrap().awaken)
+            }
+            "switch-route" => {
+                let n1 = id(&m, "kenpachi", "base", "ke-z-n1a");
+                let mvd = mv(&m, n1);
+                let sf = (mvd.s + mvd.a) as i64;
+                put(&mut m, a, Character::Kenpachi, Form::Base, Some(n1), sf);
+                let f = m.fighter.get_mut(a).unwrap();
+                (f.cls, f.ptr, f.sw, f.queued) = (Some(Cls::Ns), 1, 2, Some(Queued::Sw));
+                format!("{} {:?}", duel_sim::core_sim::core_latch_step(&mut m, a, n1, sf), m.fighter.get(a).unwrap().mv)
+            }
+            "opp-speed-mult" => format!("{}", move_speed_mult(&m, a)),
             "min-reach" => {
                 let j1 = id(&m, "kenpachi", "base", "ke-z-j1");
                 m.transform.get_mut(a).unwrap().pos = [0.0, 0.0, 0.0];
@@ -368,6 +382,9 @@ fn probe(key: &str) -> Hooks {
         "link-move" => Hooks { link_move: Some(|_, _, x| { probed(); x }), ..n },
         "step-dist" => Hooks { step_dist: Some(|_, _, _, _, len| { probed(); len }), ..n },
         "sp-gain-mult" => Hooks { sp_gain_mult: Some(|_, _| { probed(); 1.0 }), ..n },
+        "aw-mult" => Hooks { aw_mult: Some(|_, _| { probed(); 1.0 }), ..n },
+        "switch-route" => Hooks { switch_route: Some(|_, _, _, _| { probed(); None }), ..n },
+        "opp-speed-mult" => Hooks { opp_speed_mult: Some(|_, _, _| { probed(); 1.0 }), ..n },
         "min-reach" => Hooks { min_reach: Some(|_, _, mn| { probed(); Some(mn) }), ..n },
         "as-pick" => Hooks { as_pick: Some(|_, _, _| { probed(); None }), ..n },
         "lv" => Hooks { lv: Some(|_, _| { probed(); 99 }), ..n },
@@ -408,7 +425,7 @@ fn no_kit_arm_in_generic_modules() {
         ("state.rs", include_str!("../src/state.rs")),
         ("hashline.rs", include_str!("../src/hashline.rs")),
     ];
-    const ALLOWED: [(&str, &str); 14] = [
+    const ALLOWED: [(&str, &str); 15] = [
         // the registry: the one place that names the kits
         ("kit.rs", "pub static REGISTRY: &[&Reg] = &[&crate::ken::REG, &crate::ichigo::REG, &crate::hisagi::REG, &crate::yama::REG, &crate::rukia::REG];"),
         // CineName's declaration: a kit's cinematic id held in Match.cine (as state.rs holds Icc); duel-look and debug.rs match these
@@ -421,6 +438,7 @@ fn no_kit_arm_in_generic_modules() {
         // (`match_clone!`) and `destroy` need them by type
         ("state.rs", "pub hss: Store<crate::hisagi::state::Hss>,"),
         ("state.rs", "pub yss: Store<crate::yama::state::Yss>,"),
+        ("state.rs", "pub rus: Store<crate::rukia::state::Rus>,"),
         ("state.rs", "pub hs_stills: crate::hisagi::stills::Stills,"),
         ("state.rs", "pub iccs: Vec<crate::ichigo::clones::Icc>,"),
         // `*picks*`' initial value (flow.lisp's defvar: (:ichigo :kenpachi))
@@ -433,9 +451,9 @@ fn no_kit_arm_in_generic_modules() {
         ("hashline.rs", "if m.fighter.get(e).is_some_and(|f| f.character == Some(Character::Hisagi)) || m.hss.has(e) {"),
         ("hashline.rs", "let h = crate::hisagi::state::hs_ref(m, e);"),
     ];
-    const KIT: [&str; 18] = [
-        "ken::", "ichigo::", "hisagi::", "yama::", "yamamoto::", "CineName::Ken", "CineName::Ichigo", "CineName::Hisagi",
-        "CineName::Yama", "Character::Hisagi", "Character::Kenpachi", "Character::Ichigo", "Character::Yamamoto", "\"HS-", "\"YAMA-",
+    const KIT: [&str; 20] = [
+        "ken::", "ichigo::", "hisagi::", "yama::", "yamamoto::", "rukia::", "CineName::Ken", "CineName::Ichigo", "CineName::Hisagi",
+        "CineName::Yama", "Character::Hisagi", "Character::Kenpachi", "Character::Ichigo", "Character::Yamamoto", "Character::Rukia", "\"HS-", "\"YAMA-",
         "\"KEN-", "\"ICHIGO-", "\"IC-",
     ];
     let mut seen = Vec::new();

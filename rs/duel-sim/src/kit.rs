@@ -349,6 +349,12 @@ hook_table! {
     step_dist "step-dist": fn(&mut Match, Entity, f32, f32, f32) -> f32 = generic |_, _, _, _, len| len;
     /// (att) x his flash-step gain on a hit (SP-ATK-HIT!).
     sp_gain_mult "sp-gain-mult": fn(&mut Match, Entity) -> f32 = generic |_, _| 1.0;
+    /// (e) x his awakening gauge fill rate (R11, DUEL_RUKIA_CORE §12; generic 1.0).
+    aw_mult "aw-mult": fn(&Match, Entity) -> f32 = generic |_, _| 1.0;
+    /// (e from to) bespoke first segment of a temporary pointer switch FROM -> TO (R10, DUEL_RUKIA_CORE §12; generic None).
+    switch_route "switch-route": fn(&Match, Entity, i64, i64) -> Option<MoveId> = generic |_, _, _, _| None;
+    /// (owner target) x TARGET's walk/run speed from OWNER's debuffs/zones (DUEL_RUKIA_CORE §11.2; generic 1.0).
+    opp_speed_mult "opp-speed-mult": fn(&Match, Entity, Entity) -> f32 = generic |_, _, _| 1.0;
     /// (e m) the dead zone, M or NIL, of his window whose :min-reach is M, now (COLLECT-MELEE, the CPU's MV-MIN-REACH).
     min_reach "min-reach": fn(&mut Match, Entity, f32) -> Option<f32> = generic |_, _, mn| Some(mn);
     /// (e f n) the move the AS press N starts and the pointer it writes (CORE-AS-START!).

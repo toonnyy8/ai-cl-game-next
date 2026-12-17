@@ -277,6 +277,7 @@ impl Enc for HzData {
                 s.push(')');
             }
             HzData::Ya(y) => y.enc(d, s),
+            HzData::Ru(r) => plist(d, s, &[(":HOT", &r.hot), (":SPREAD", &r.spread), (":FROST", &r.frost)]),
         }
     }
 }

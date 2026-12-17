@@ -1,16 +1,56 @@
-//! Rukia Kuchiki's sim side (DUEL_RUKIA_CORE, a core kit built straight in Rust: no Lisp to port). Batch 1: the Shikai on the
-//! generic core rules, no hooks yet (`Hooks::NONE`), no cinematics of her own (her three Kikons play the generic Soul Break
-//! cinematic until the storyboards of DUEL_RUKIA_CORE §11.4 are built). Hazards, the six switch routes and the cold gauge are later batches.
+//! Rukia Kuchiki's sim side (DUEL_RUKIA_CORE, a core kit built straight in Rust: no Lisp to port).
+//! Batch 2: the Shikai with awakening ×1.15 (`aw_mult`), the six bespoke temporary-switch routes (`switch_route`),
+//! Shikai hazards (白雷, 六杖光牢, 月白 circle + pillar, 白漣 fan), AS1 pull, and frost slow (`opp_speed_mult`).
+pub mod debug;
+pub mod hazards;
+pub mod hooks;
+pub mod state;
+
 use crate::components::Character;
-use crate::kit::{Cines, Hooks, Reg};
+use crate::kit::{Cines, Hooks, HzHooks, MoveHook, Reg};
+
+fn form_hooks(form: &str) -> Hooks {
+    match form {
+        "base" => Hooks {
+            tick: Some(hooks::tick),
+            reset: Some(hooks::reset),
+            hit: Some(hooks::hit),
+            aw_mult: Some(hooks::aw_mult),
+            switch_route: Some(hooks::switch_route),
+            opp_speed_mult: Some(hooks::opp_speed_mult),
+            hash: Some(hooks::hash),
+            ..Hooks::NONE
+        },
+        _ => Hooks::NONE,
+    }
+}
+
+const MOVE_HOOKS: [(&str, MoveHook); 14] = [
+    ("RU-HAINAWA-PULL", hazards::hainawa_pull),
+    ("RU-BYAKURAI-FIRE", hazards::byakurai_fire),
+    ("RU-BYAKURAI-THRU", hazards::byakurai_thru),
+    ("RU-BYAKURAI-BACK", hazards::byakurai_back),
+    ("RU-ICE-BYAKURAI-FIRE", hazards::ice_byakurai_fire),
+    ("RU-SOKATSUI-FX", hazards::sokatsui_fx),
+    ("RU-RIKUJO-MARK", hazards::rikujo_mark),
+    ("RU-ICE-RODS-MARK", hazards::ice_rods_mark),
+    ("RU-ICE-RODS-SHATTER", hazards::ice_rods_shatter),
+    ("RU-TSUKISHIRO-CIRCLE", hazards::tsukishiro_circle),
+    ("RU-TSUKISHIRO-CIRCLE-MARK", hazards::tsukishiro_circle_mark),
+    ("RU-TSUKISHIRO-PILLAR", hazards::tsukishiro_pillar),
+    ("RU-HAKUREN-FIRE", hazards::hakuren_fire),
+    ("RU-SHIRAMAI-PILLAR-WAVE", hazards::shiramai_pillar_wave),
+];
+
+static HZ_HOOKS: [(&str, HzHooks); 1] = [("RUKIA-HZ", HzHooks { step: Some(hazards::hz_step), touches: Some(hazards::hz_touches) })];
 
 /// Her registration (`kit::REGISTRY`).
 pub static REG: Reg = Reg {
     character: Character::Rukia,
-    hooks: |_| Hooks::NONE,
-    move_hooks: &[],
+    hooks: form_hooks,
+    move_hooks: &MOVE_HOOKS,
     segs: &[],
-    hz_hooks: &[],
+    hz_hooks: &HZ_HOOKS,
     cines: Cines { from_lisp: |_| None, info: |_| None, script: |_, _, _, _, _| {}, draw: |_, _, _, _, _| {} },
     looks: &[],
 };

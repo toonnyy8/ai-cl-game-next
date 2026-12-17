@@ -13,16 +13,19 @@
 //! pair from it: KH 12, HK 41, HI 18, IH 2, HH 4); `--seed` is the G2 three's only.
 //! Yamamoto's pairs `yk,ky,yi,iy,yh,hy,yy` (M4b-R4, build/oracle/cvc-tag-y.txt) likewise: 2000 + YK 28, KY 47, YI 1, IY 25, YH 16, HY 3,
 //! YY 11 (docs/bevy/M4B_NOTES.md §1.4's scan).
-use duel_sim::components::Flow;
+use duel_sim::components::{Character, Flow};
 use duel_sim::cpu::Search;
 use duel_sim::flow::{self, PilotInput};
 use duel_sim::hashline::state_hash_line;
 use duel_sim::state::{Match, Rulings, Winner};
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: duel-tools cvc [--seed N] [--pairs ii,ik,kk,kh,hk,hi,ih,hh,yk,ky,yi,iy,yh,hy,yy] [--rulings all|none] [--check FILE | --write FILE]";
-/// Every pair, in the printing order: G2's three, Hisagi's five, then Yamamoto's seven (cvc-tag-y.txt's order).
-const PAIRS: [&str; 15] = ["ii", "ik", "kk", "kh", "hk", "hi", "ih", "hh", "yk", "ky", "yi", "iy", "yh", "hy", "yy"];
+const USAGE: &str = "usage: duel-tools cvc [--seed N] [--pairs ii,ik,kk,kh,hk,hi,ih,hh,yk,ky,yi,iy,yh,hy,yy,rk,kr,ri,ir,rh,hr,ry,yr,rr] [--rulings all|none] [--check FILE | --write FILE]";
+/// Every pair, in the printing order: G2's three, Hisagi's five, Yamamoto's seven, then Rukia's nine (DUEL_RUKIA_CORE §12).
+const PAIRS: [&str; 24] = [
+    "ii", "ik", "kk", "kh", "hk", "hi", "ih", "hh", "yk", "ky", "yi", "iy", "yh", "hy", "yy",
+    "rk", "kr", "ri", "ir", "rh", "hr", "ry", "yr", "rr",
+];
 
 /// HASH-LOG and GO-RESULTS's log lines of one match (no device: both seats are CPUs).
 struct Lines {
@@ -65,29 +68,46 @@ impl PilotInput for Lines {
 /// One pair's match (`ii` / `ik` / `kk` at SEED; Hisagi's five and Yamamoto's seven at their own seeds): its lines, or the Lisp error
 /// that halted it (`Match.fatal`).
 pub fn run_pair(data: &'static duel_data::Data, pair: &'static str, seed: i64, rulings: Rulings) -> Result<Vec<String>, String> {
-    let cmd = match pair {
-        "ii" => 3000 + seed,
-        "ik" => 4000 + seed,
-        "kk" => 5000 + seed,
-        "kh" => 2012,
-        "hk" => 2041,
-        "hi" => 2018,
-        "ih" => 2002,
-        "hh" => 2004,
-        "yk" => 2028,
-        "ky" => 2047,
-        "yi" => 2001,
-        "iy" => 2025,
-        "yh" => 2016,
-        "hy" => 2003,
-        "yy" => 2011,
-        _ => return Err(format!("no pair {pair}")),
+    let ru_pair = match pair {
+        "rk" => Some([Character::Rukia, Character::Kenpachi]),
+        "kr" => Some([Character::Kenpachi, Character::Rukia]),
+        "ri" => Some([Character::Rukia, Character::Ichigo]),
+        "ir" => Some([Character::Ichigo, Character::Rukia]),
+        "rh" => Some([Character::Rukia, Character::Hisagi]),
+        "hr" => Some([Character::Hisagi, Character::Rukia]),
+        "ry" => Some([Character::Rukia, Character::Yamamoto]),
+        "yr" => Some([Character::Yamamoto, Character::Rukia]),
+        "rr" => Some([Character::Rukia, Character::Rukia]),
+        _ => None,
     };
     let mut m = Match::new(data);
     m.rulings = rulings;
     flow::go_title(&mut m);
-    m.cmds.extend([2102, cmd]);
     let (s, mut l) = (&mut Search::new(), Lines { pair, out: vec![], results: false });
+    if let Some(picks) = ru_pair {
+        m.turbo = true;
+        duel_sim::gate::start_cvc(&mut m, s, seed, Some(picks));
+    } else {
+        let cmd = match pair {
+            "ii" => 3000 + seed,
+            "ik" => 4000 + seed,
+            "kk" => 5000 + seed,
+            "kh" => 2012,
+            "hk" => 2041,
+            "hi" => 2018,
+            "ih" => 2002,
+            "hh" => 2004,
+            "yk" => 2028,
+            "ky" => 2047,
+            "yi" => 2001,
+            "iy" => 2025,
+            "yh" => 2016,
+            "hy" => 2003,
+            "yy" => 2011,
+            _ => return Err(format!("no pair {pair}")),
+        };
+        m.cmds.extend([2102, cmd]);
+    }
     for _ in 0..2_000_000 {
         let go = flow::frame_headless(&mut m, s, &mut l, &mut duel_sim::look::NoLook);
         m.log.clear();

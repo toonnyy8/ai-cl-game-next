@@ -244,7 +244,9 @@ fn library_tables_as_the_lisp_checks() {
     }
     // (no lookup table has an event layer)
     for r in data().tables["strat_lookup"].as_array().unwrap() {
-        assert!(fq(r[3].as_str().unwrap()).get("event-arms").is_none());
+        if let Some(f) = strat_by_id(data(), r[3].as_str().unwrap()).unwrap().fq() {
+            assert!(f.get("event-arms").is_none());
+        }
     }
 }
 
@@ -862,11 +864,15 @@ fn style_knobs_and_exchange_keys() {
 fn library_loads_and_lookup_rows() {
     let t = &data().tables;
     let rows = t["strat_lookup"].as_array().unwrap();
-    assert_eq!(rows.len(), 9);
+    assert_eq!(rows.len(), 14);
     let m2 = ["KEN-KI-STYLE", "KEN-KH-STYLE", "KEN-KH-STANDOFF-STYLE", "ICHIGO-KI-STYLE", "ICHIGO-KI-R2B2A1-STYLE"];
     for r in rows {
         let s = strat_by_id(data(), r[3].as_str().unwrap()).expect("a lookup row's table");
         let ki = ["kenpachi", "ichigo"].contains(&r[0].as_str().unwrap()) && ["kenpachi", "ichigo"].contains(&r[1].as_str().unwrap());
+        if r[0].as_str() == Some("rukia") {
+            assert!(s.fq().is_none(), "Rukia's Shikai lookup row is a plain strategy");
+            continue;
+        }
         for a in arms(s.fq().unwrap()) {
             match arm_fn(a) {
                 Some(f) if ki => assert!(m2.contains(&f), "{f}"), // (the four K / I rows: M2's styles)
