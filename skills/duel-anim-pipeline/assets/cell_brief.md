@@ -1,6 +1,6 @@
 # Cell brief: one attempt at one clip (the animator's whole prompt)
 
-The lead fills the `{{…}}` slots and sends everything below the line to a cheap model (Haiku; Sonnet for a first attempt at an
+The Body fills the `{{…}}` slots and sends everything below the line to a cheap model (Haiku; Sonnet for a first attempt at an
 opener). One cell, one fresh agent. Slots: `PLAN_ROW` the clip's row of the plan as JSON; `NODE_DIR`; `PARENT` the branch's
 previous attempt's sheet and its failed checks, or "none: a new direction"; `SIBLINGS` one line per finished cell of this clip
 (cell, score, failed check ids, its proposal's first line); `LIBRARY` 2–4 lines of `anim.py index` / shipped clips worth
@@ -75,4 +75,4 @@ What +30 degrees does on each axis of this body, measured from the zero pose (si
 4. Write `proposal.md`, five lines: what the body does (two lines); which keys carry which beats; the last run's score and
    failed checks as printed; what you could not fix and why; what a refine of this cell should try.
 
-The lead runs the cell again itself and records that number, so report what the tool printed, nothing rounder.
+The Body runs the cell again itself and records that number, so report what the tool printed, nothing rounder.

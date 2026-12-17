@@ -108,6 +108,19 @@ grid; no prose guidance in briefs (the paper's ablation). Why it fits clips bett
 gives 14–35 worlds; the scorer is deterministic; W = the branch count. Not taken: a score for taste. The Director's verdict gates
 and opens rounds; it is not folded into the cell score, so the policy learns where cheap attempts stop paying, not what looks good.
 
+## Who does what (the user, 2026-12-17: 「請以 haiku 為主體，並基於 opus 進行任務規劃、障礙排除與視覺審美等等輔助監工」, DEVLOG §906)
+- **Haiku is the body.** The batch's loop (fill briefs, run the Runner, spawn cells, record by command, pick finalists by rule) runs
+  in one fresh Haiku agent. The main session only relays its compact hand-back, so the expensive model never runs the loop.
+- **Opus is the director.** It writes the plan in words (style card, rows), reviews the look on contact sheets (review brief
+  question 6: the eye's grace, the weapon's read, the body's line), unblocks a `blocked` batch by changing a row or a brief, and
+  writes the dream-rsi policy rewrites.
+- **Why**: in the pilot, the strong-model review was one call per group (74 k tokens) and the cells were 75–86 k tokens each; the
+  cost was the loop's own reasoning, so the loop goes to the cheap model and the strong model is called only at the three points
+  that need taste or a decision.
+- **Risk to watch**: a cheap body may record loosely or keep trying its own ideas after a failure. The guards are the record-by-
+  command rule (the score is printed by the tool, not typed), the `blocked` hand-back after two failed cells on one check, and
+  the Director reading every hand-back. Not yet tested: the first real batch will show whether they hold.
+
 ## The pilot (2026-12-17, one clip, the measured part)
 `rukia/base/ru-n2a` (pointer 2's opener, S 18 / A 3 / R 18, reach 2.0 m), which batch 1 plays on the borrowed `ru-thrust`. Files:
 `docs/research/anim-pipeline/pilot/` (the plan row, a filled brief, the four cells' sheets, proposals and audits, the blind sheet).

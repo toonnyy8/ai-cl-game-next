@@ -1,7 +1,7 @@
 # Review brief: one group's finalists on contact sheets (the director's whole prompt)
 
-The lead fills the slots and sends everything below the line to the strong model (`model: "fable"` or opus; a fresh agent, so
-the review is not anchored on the lead's hopes), with the contact sheets (`anim.py sheet`, three strips an image) attached or
+The Body fills the slots and sends everything below the line to the Director (`model: "opus"`; a fresh agent, so the review is
+not anchored on the Body's hopes), with the contact sheets (`anim.py sheet`, three strips an image) attached or
 named by absolute path. One call per group (a string, a pointer's route, the three stances), never per attempt. Slots:
 `IMAGES` the paths in order; `STYLE` the plan's style card (5–10 lines); `INTENTS` one line per clip: clip, role, intent.
 
@@ -31,7 +31,7 @@ on the boxed frames. Do this for every strip before reading the next section.
 
 {{INTENTS}}
 
-For each clip answer five questions, each `pass` or `fail`, meaning and naturalness apart:
+For each clip answer six questions, each `pass` or `fail`, meaning, naturalness and look apart:
 
 1. **Says it**: does your Step 1 description match the intent? (The wrong action fails here even if it is beautiful.)
 2. **Reads**: on the boxed frames, in the CAM row, is the silhouette open (limbs and weapon clear of the trunk), and is the hit
@@ -42,18 +42,22 @@ For each clip answer five questions, each `pass` or `fail`, meaning and naturaln
    instead of stopping dead?
 5. **Its own**: can it be told from the other clips on these sheets (a different plane, hand set or weapon path), and does it
    fit the style card?
+6. **Look**: the eye's grace, judged from the CAM row: is there an arc the eye can follow through the strike (no joint held
+   stiff for a beat that reads as a pause), is the weapon the same weapon in all three rows, and does the body's line look
+   deliberate rather than broken at the hips or shoulders? This question is the visual aesthetic and nothing else; the audit has
+   the numbers.
 
 ## Output
 
 One JSON object per clip, nothing else after Step 1's descriptions:
 
 ```json
-{"clip": "…", "saw": "<your Step 1 line>", "says_it": "pass", "reads": "pass", "wind_up": "fail", "rhythm": "pass", "its_own": "pass",
+{"clip": "…", "saw": "<your Step 1 line>", "says_it": "pass", "reads": "pass", "wind_up": "fail", "rhythm": "pass", "its_own": "pass", "look": "pass",
  "verdict": "accept | retake",
  "fixes": [{"frames": "f6-f15", "part": "trunk", "defect": "no-anticipation", "want": "the weight should go back before it goes forward"}]}
 ```
 
-- `verdict`: `retake` when `says_it` or `reads` fails, or two of the other three fail; else `accept`.
+- `verdict`: `retake` when `says_it` or `reads` fails, or two of the other four fail; else `accept`.
 - `fixes`: three at most, the ones that would change your verdict; `defect` is one of `wrong-action`, `closed-silhouette`,
   `no-anticipation`, `flat-rhythm`, `dead-stop`, `loud-recovery`, `twinning`, `stiff-trunk`, `weapon-path-unclear`, `same-as-sibling`,
   `off-style`, `other` (say what). `want` is what should be seen, in a sentence, not how to pose it.

@@ -11600,3 +11600,18 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
   - 審核在兩張圖上都說「收招比出招快」，照 skill 的規則當場編成量測項 `settle`。
 - **還沒驗證**：整組一次送審、重拍輪、真實頁面那一層、站姿、過場節拍、dreaming、用 Sonnet 當實作者，以及成品過不過得了你的眼睛。
 - 文件：`skills/duel-anim-pipeline/`（`SKILL.md`、`reference.md`、`assets/` 兩份任務書、`scripts/`）、`docs/research/anim-pipeline/`（研究報告、試點檔案）、AGENTS.md 的 skill 與工具表。
+
+## 906. 動畫 skill 改由 Haiku 當主體、Opus 監工（2026-12-17）
+
+使用者：「請以 haiku 為主體，並基於 opus 進行任務規劃、障礙排除與視覺審美等等輔助監工」
+
+- **角色對調**（`skills/duel-anim-pipeline/SKILL.md`「Roles」）：
+  - Body：Haiku，一批一個全新 agent，跑迴圈（填任務書、Runner、開格、用指令記帳、依規則選定稿），只交回一張精簡表；主會話只轉交結果，不跑迴圈。
+  - Animator：Haiku（開頭第一格或兩格落後時才用 Sonnet）寫姿勢表。
+  - Director：Opus，一批一次計畫（風格卡、每個 clip 一列）、每組一次外觀審核、`blocked` 時改列或任務書。
+  - Fable 不在預設流程，只在使用者要求時做有爭議判定的第二讀。
+- **外觀審核**：`assets/review_brief.md` 新增第 6 題「Look」（動作的流暢感、武器的辨識度、身體線條是否刻意），判定規則改為 `says_it` 或 `reads` 失敗，或其餘四題中兩題失敗即 `retake`。量測仍由審計負責，審核只看外觀。
+- **blocked 交回**：同一項量測連兩格失敗，或一格兩次編譯失敗，Body 停下交回檢查編號、數值、門檻與相關列；不自行再試第三個想法。Director 讀交回後改列或任務書，Body 從開格重跑。
+- **dream-rsi**：策略改寫由 Opus 寫（屬規劃）；選定策略仍只能縮小網格。
+- **未驗證**：第一批真實 batch 才會看出 Haiku 主體是否會鬆散記帳或在 blocked 後繼續自試；防線是「分數由工具印出、不手打」、blocked 規則，以及 Director 讀每份交回。外觀第 6 題還沒對已接受與負例做過校準（`SKILL.md`「What a review may say」要求先做）。
+- 文件：`skills/duel-anim-pipeline/SKILL.md`、`reference.md`（「Who does what」）、`assets/review_brief.md`、`assets/cell_brief.md`；AGENTS.md 的 skill 表。
