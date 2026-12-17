@@ -11636,3 +11636,15 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
   - 第一輪的 b1_a0 覆寫是 animator 超過上限，所以 skill 的 4 次工具呼叫上限要由 Body 強制檢查（目前只靠 brief）。
   - ru-s-stance-1 b0_a0 的一筆記分是手打的（1.0，與工具印出的值相同）。
   - 計畫列沒有 `direction`，所以三支分枝的第 0 格 brief 完全相同，分枝多樣性只來自 animator；精修格中有兩條線是在已經 1.0 的 sheet 上跑的，白花了成本。
+
+## 908. 露琪亞三個卍解站姿接上指針（2026-12-17）
+
+使用者：「要」（回應 §907：裝進遊戲，並接到三個指針）。
+
+- **裝入**：`ru-s-stance-1`（鬼道）、`ru-s-stance-2`（斬術）、`ru-s-stance-3`（斬魄刀）以 `anim.py install` 寫入 `clips.json`（各 2.4 s、循環，定稿與審計見 `docs/research/rukia-stances/`）。
+- **接線**：`rs/duel-data/data/kits.json` 的露琪亞 `base` 形態 `core.stances` 由 `["ru-s-stance" × 3]` 改為 `["ru-s-stance-1", "ru-s-stance-2", "ru-s-stance-3"]`；SP 指針 1 / 2 / 3 各播自己的站姿（`fighter_stance_clip`）。形態的預設 `stance` 仍是 `ru-s-stance`。
+- **資料**：`duel-tools repin-data`，clips 448 → 451，manifest float_checksum `59d1faa369f28917` → `ea9085646d78cd1c`；`check-data PASS`。
+- **測試**：兩處寫死的期望值更新（`duel-data/tests/data.rs` 的 checksum、`duel-look/tests/fk.rs` 的露琪亞 clip 數 48 → 51）。`cargo test --workspace --profile fast --no-fail-fast`：610 通過，兩處失敗即上面的兩項，改後重跑各自 `ok`。
+- **不做的**：沒有比賽測試（表現層，依 AGENTS 的規則）；ribbon 還沒有 look 端的實作，所以 `ru-s-stance-3` 的刀尾迴旋不會顯示；速度條在 f48 / f96 的尖峰仍在，要在真頁面確認。
+- **還沒驗證**：clippy 這次沒跑（只改了測試的字串期望值）；真頁面的站姿沒有用眼睛看過。
+- 文件：`docs/duel/DUEL_RUKIA_CORE.md`（§13 的「stances play」行、§14 的待辦第 3 項）、`docs/research/rukia-stances/`。

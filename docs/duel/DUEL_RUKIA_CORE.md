@@ -503,7 +503,7 @@ These are the places in the Rust code that block a fifth kit. The plan addresses
   96 meshes (ids 670–765), the awaken guard (a kit with no `awaken_form` refuses Mod+P).
 - Simplified for now: the ranged hits are `ranged` windows (Hisagi's NS1 style), not hazards; the three Kikons play the generic
   `SOUL-BREAK-CINE`; her `retired` entries stay in `kits.json` and `*RETIRED*` until SELECT has a fifth card (start her with
-  `?p1=rukia`); stances all play `ru-s-stance`.
+  `?p1=rukia`); stances play `ru-s-stance-1` / `-2` / `-3` (DEVLOG §908; were all `ru-s-stance` before, §906).
 - Not built (the next batches): the six switch routes (§11.3), `aw_mult` ×1.15 (R11), the CPU's `dswitch` row, hazards, the cold gauge,
   absolute zero and the Bankai (their tables are still open: §9).
 - Heap: startup 114.4 MB (default page) / 115.8 MB (`?p1=rukia&p2=ichigo`) of the 116.6 MB cap; the look functions of §3.1.1 will not fit
@@ -545,7 +545,7 @@ User request (verbatim): 「我又更新了一部分工程進度，請你再次�
 - **Still open for next batches**:
   1. ~~Startup heap headroom~~ **Resolved (2026-12-17, §14.1 / DEVLOG §902)**: startup heap cut from **116.0 → 112.5 MB** (−3.5 MB, **4.1 MB headroom** under 116.6 MB).
   2. SELECT 5th card (`NC = 4 -> 5`) & unretiring `rukia`.
-  3. Shikai look hooks (ribbon / hem / face jaw rework per `FACES.md`, 3 distinct stances) and 3 Kikon cinematics (§11.4).
+  3. Shikai look hooks (ribbon / hem / face jaw rework per `FACES.md`; the 3 stance clips are in, DEVLOG §908, ribbon not yet) and 3 Kikon cinematics (§11.4).
   4. Absolute zero (`zero`) & Bankai (`bankai`) segment tables and cold gauge numbers (**proposed in §15–§16, awaiting user 「可以」**).
 
 ### 14.1 Startup heap optimization (2026-12-17, DEVLOG §902)
