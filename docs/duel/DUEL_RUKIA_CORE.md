@@ -504,10 +504,35 @@ These are the places in the Rust code that block a fifth kit. The plan addresses
 - Simplified for now: the ranged hits are `ranged` windows (Hisagi's NS1 style), not hazards; the three Kikons play the generic
   `SOUL-BREAK-CINE`; her `retired` entries stay in `kits.json` and `*RETIRED*` until SELECT has a fifth card (start her with
   `?p1=rukia`); stances play `ru-s-stance-1` / `-2` / `-3` (DEVLOG §908; were all `ru-s-stance` before, §906).
+  Sode no Shirayuki's pommel ribbon is drawn (`RU-DRAW`, DEVLOG §909; see "Ribbon (look)" below), so stance 3's circling pommel
+  shows the ribbon looping.
 - Not built (the next batches): the six switch routes (§11.3), `aw_mult` ×1.15 (R11), the CPU's `dswitch` row, hazards, the cold gauge,
   absolute zero and the Bankai (their tables are still open: §9).
 - Heap: startup 114.4 MB (default page) / 115.8 MB (`?p1=rukia&p2=ichigo`) of the 116.6 MB cap; the look functions of §3.1.1 will not fit
   without lazy building or a recorded cap raise.
+
+### 13.1 Ribbon (look) (2026-12-17, DEVLOG §909)
+
+The request: 「接著做」 (after §908's open item: stance 3's circling pommel should show the ribbon).
+
+- **References** (gathered before the design; none gives the ribbon's length or how it moves, so both are this design's choice, not canon):
+  - MyAnimeList, character 24524 (Sode no Shirayuki): released, the blade becomes completely white and a ribbon forms from the pommel.
+  - animeexplained.com, "Rukia's Zanpakuto Sode no Shirayuki Explained": white ribbons emerge from the pommel; blade, hilt and tsuba turn white on release.
+  - fictionhorizon.com, "Rukia's Shikai Sode no Shirayuki explained": "a long, white band wraps around the end of the hilt".
+- **Where it is tied**: the pommel, 0.25 m behind the blade's base along the weapon axis (`sode-no-shirayuki`'s pommel cap spans mesh y
+  -0.257 .. -0.214).
+- **Look**: 8 camera-facing `toon_ribbon` strokes (one per segment), rest length 0.8 m, half-width 0.026 m at the pommel tapering to
+  0.008 m; colour `INK + PAL_ASH` (the ink-wash paper wash: white inside a fine ink rim, the white the references give), the stroke's
+  load 1.0 at the pommel drying to 0.5 at the tail (above the shader's 0.3 break, so the tail does not shred).
+- **Motion** (`draw/rukia.rs` `ribbon_step`, a pure step over a per-side `RibbonTrail` in `KitState.ru`): a rest curve rising 0.3 along
+  the hilt and toward her back, then falling; each point eases to it slower toward the tail (30 → 6 per second); the tail trails the
+  pommel's motion ×7 (its high-pass over a 0.4 s low-pass, capped at 0.5 m), so the 4.6 × 3.7 cm pommel loop of `ru-s-stance-3` becomes a
+  20 × 16 cm tail loop (host test `stance_3_loops_the_ribbon`); a segment never stretches past 1.25 × its rest length; reset to the rest
+  curve on the first frame and after a jump over 1 m.
+- **Hook**: `kits.json` `rukia/base` `"draw": "RU-DRAW"` (`kits::LOOKS`; the sim's `rukia::REG.looks` names the symbol, validation
+  only); every other kit's output unchanged (`draw --check` 2 OK + 137 RETIRED, `allocs 0`).
+- **Not done**: the ribbon is a simple lag, not simulated cloth (no collision with her body or the blade, no twist); it is drawn while
+  the model's weapon is `sode-no-shirayuki` and visible, also through a body flash; not checked by eye yet (the user plays it).
 
 ## 14. Batch 2 as built (2026-12-17, DEVLOG §901)
 
@@ -545,7 +570,7 @@ User request (verbatim): 「我又更新了一部分工程進度，請你再次�
 - **Still open for next batches**:
   1. ~~Startup heap headroom~~ **Resolved (2026-12-17, §14.1 / DEVLOG §902)**: startup heap cut from **116.0 → 112.5 MB** (−3.5 MB, **4.1 MB headroom** under 116.6 MB).
   2. SELECT 5th card (`NC = 4 -> 5`) & unretiring `rukia`.
-  3. Shikai look hooks (ribbon / hem / face jaw rework per `FACES.md`; the 3 stance clips are in, DEVLOG §908, ribbon not yet) and 3 Kikon cinematics (§11.4).
+  3. Shikai look hooks (hem / face jaw rework per `FACES.md`; the 3 stance clips are in, DEVLOG §908; the ribbon is in, DEVLOG §909) and 3 Kikon cinematics (§11.4).
   4. Absolute zero (`zero`) & Bankai (`bankai`) segment tables and cold gauge numbers (**proposed in §15–§16, awaiting user 「可以」**).
 
 ### 14.1 Startup heap optimization (2026-12-17, DEVLOG §902)

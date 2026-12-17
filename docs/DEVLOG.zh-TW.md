@@ -11648,3 +11648,17 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
 - **不做的**：沒有比賽測試（表現層，依 AGENTS 的規則）；ribbon 還沒有 look 端的實作，所以 `ru-s-stance-3` 的刀尾迴旋不會顯示；速度條在 f48 / f96 的尖峰仍在，要在真頁面確認。
 - **還沒驗證**：clippy 這次沒跑（只改了測試的字串期望值）；真頁面的站姿沒有用眼睛看過。
 - 文件：`docs/duel/DUEL_RUKIA_CORE.md`（§13 的「stances play」行、§14 的待辦第 3 項）、`docs/research/rukia-stances/`。
+
+## 909. 露琪亞的刀上緞帶（2026-12-17）
+
+使用者：「接著做」（回應 §908 的待辦：stance 3 的刀尾迴旋要有 ribbon）
+
+- **參考**（先查再設計）：MyAnimeList 的 Sode no Shirayuki 條目（始解後刀身全白，柄頭生出緞帶）、animeexplained.com（白色緞帶從柄頭冒出，刀身、刀柄、鍔一起變白）、fictionhorizon.com（「a long, white band wraps around the end of the hilt」）。三者都沒給長度和擺動方式，所以這兩項是我定的，不是原作設定。
+- **做了什麼**：`rs/duel-look/src/draw/rukia.rs` 加了 `RU-DRAW`（露琪亞第一個 `:draw` 鉤子），在柄頭畫一條漸細的白緞帶。綁在刀軸上刀身起點往後 0.25 m 的位置（柄頭蓋在 mesh y −0.257 到 −0.214）。8 段 `toon_ribbon`，靜止長 0.8 m，半寬從柄頭的 0.026 m 收到尾端的 0.008 m。
+- **顏色**：`INK + PAL_ASH`，水墨調色盤裡的「紙白＋細墨邊」。參考都說是白的；`INK_CORE` 是深墨筆觸，讀起來像黑帶，所以不用。筆觸濕度從柄頭的 1.0 乾到尾端的 0.5，高於 shader 的 0.3 斷筆線，尾巴不會碎掉。
+- **動態**（`ribbon_step`，純函式，每側一份 `RibbonTrail` 放在 `KitState.ru`）：靜止形狀先沿刀柄、往她背後抬 0.3，然後垂下。每個點往目標追，越靠尾端越慢（每秒 30 → 6）。尾端把柄頭的運動放大 ×7 往反方向拖（0.4 s 低通之後的高通，上限 0.5 m），所以 `ru-s-stance-3` 柄頭 4.6 × 3.7 cm 的小圈，到尾端變成 20 × 16 cm 的迴圈（主機測試 `stance_3_loops_the_ribbon`）。每段最多拉長到 1.25 倍；第一幀，或柄頭一次跳超過 1 m 時，直接重置成靜止形狀。這只是簡單的延遲，不是布料模擬：不會碰撞身體或刀，也沒有扭轉。
+- **接線**：`kits.json` 露琪亞 `base` 的 hooks 加 `"draw": "RU-DRAW"`（hook 字串不是浮點數，float_checksum `ea9085646d78cd1c` 不變，`check-data PASS`）。`kits::LOOKS` 加一列。sim 端的 `rukia::REG.looks` 由 `[]` 改成 `["RU-DRAW"]`：`KitTable` 會檢查 kits.json 用到的 look 符號是否在名單內，這行只做驗證，不改任何 sim 行為（簡報原本說不碰 `rs/duel-sim`，這是唯一例外，不加這行載入就會 panic）。clip 資料沒動，其他角色的 draw 檔也沒動。
+- **驗證**：`cargo test --workspace --profile fast --no-fail-fast` 614 通過、0 失敗、8 忽略（新增 `stance_3_loops_the_ribbon` 和 `alloc.rs` 的 `rukia_frames_allocate_nothing`：debug 85000，暖機 300 幀後再跑 300 幀，0 次配置，緞帶有畫到）；clippy `--all-targets --profile fast` 0 警告；`draw --check` 2 OK + 137 RETIRED，139 個場景都是 `allocs 0`（其他角色的輸出沒變）；`build-web.sh duel-app dist/rs-release release` 完成（`index.gzip.wasm` 比所有改過的原始檔都新）；`page-smoke.sh dist/rs-release` 18/18 全過，wasm memory 112.5 MB。
+- **沒跑的**：依 AGENTS 規則，表現層改動不跑比賽測試、cvc、平衡測試。
+- **還沒驗證**：沒有用眼睛看過，要等使用者試玩（`?p1=rukia`，指針 3 的站姿）。
+- 文件：`docs/duel/DUEL_RUKIA_CORE.md` §13（站姿那行）、新增 §13.1「Ribbon (look)」、§14 待辦第 3 項。

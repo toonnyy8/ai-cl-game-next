@@ -147,7 +147,8 @@ pub static LOOKS: &[(&str, Look)] = &[
     // Yamamoto's HUD bits (yama.lisp)
     ("YAMA-HUD-LABEL", Look::MeterLabel(crate::hud::yama::hud_label)),
     ("YAMA-BK-TAG", Look::HudTag(crate::hud::yama::bk_tag)),
-    // Rukia (DUEL_RUKIA_CORE batch 2: Shikai hazard looks)
+    // Rukia (DUEL_RUKIA_CORE batch 2: Shikai hazard looks; RU-DRAW: Sode no Shirayuki's ribbon, DEVLOG §909)
+    ("RU-DRAW", Look::Draw(ru_draw)),
     ("RU-BYAKURAI-LOOK", Look::HzLook(rukia::hz_byakurai)),
     ("RU-SOKATSUI-LOOK", Look::HzLook(rukia::hz_sokatsui)),
     ("RU-RIKUJO-LOOK", Look::HzLook(rukia::hz_rikujo)),
@@ -336,11 +337,13 @@ pub struct KitState<'d> {
     pub ya: yama::YaLook,
     /// yama-cine.lisp's look globals and his place after the last step's look forms (cine/yama.rs).
     pub ya_cine: crate::cine::yama::YaCineLook,
+    /// Rukia's ribbon per side (draw/rukia.rs).
+    pub ru: rukia::RuLook,
 }
 
 impl KitState<'_> {
     pub fn new(kn: &KitKnobs) -> Self {
-        KitState { ke_look: [0.0; 32], ic: ichigo::IcState::new(), hs: hisagi::HsLook::new(&kn.hs), hs_cine: [0.0; 4], ya: yama::YaLook::default(), ya_cine: Default::default() }
+        KitState { ke_look: [0.0; 32], ic: ichigo::IcState::new(), hs: hisagi::HsLook::new(&kn.hs), hs_cine: [0.0; 4], ya: yama::YaLook::default(), ya_cine: Default::default(), ru: Default::default() }
     }
 }
 
@@ -354,6 +357,14 @@ fn ken_draw(c: &mut Ctx, shake: Shake, m: &Match, e: Entity, sides: &Sides, di: 
 #[allow(clippy::too_many_arguments)]
 fn ichigo_draw(c: &mut Ctx, shake: Shake, m: &Match, e: Entity, sides: &Sides, di: &mut DrawIn, d: &Data, rdt: f32) {
     ichigo::ichigo_draw(c, shake, m, e, sides, di.md, &mut di.ks.ic, di.kn, d, rdt)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn ru_draw(c: &mut Ctx, _shake: Shake, m: &Match, e: Entity, sides: &Sides, di: &mut DrawIn, _d: &Data, rdt: f32) {
+    let Some(f) = m.fighter.get(e) else { return };
+    if di.md.alpha > 0.5 && di.md.weapon == "sode-no-shirayuki" {
+        rukia::ru_draw(c, &mut di.ks.ru[f.side as usize], &di.md.joints, sides.at(m, e).1, rdt)
+    }
 }
 
 #[allow(clippy::too_many_arguments)]

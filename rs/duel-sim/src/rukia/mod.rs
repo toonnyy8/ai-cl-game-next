@@ -52,5 +52,5 @@ pub static REG: Reg = Reg {
     segs: &[],
     hz_hooks: &HZ_HOOKS,
     cines: Cines { from_lisp: |_| None, info: |_| None, script: |_, _, _, _, _| {}, draw: |_, _, _, _, _| {} },
-    looks: &[],
+    looks: &["RU-DRAW"], // the look-key symbols kits.json names (validation only; draw/rukia.rs, DEVLOG §909)
 };

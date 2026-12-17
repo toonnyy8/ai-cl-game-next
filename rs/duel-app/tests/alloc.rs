@@ -518,3 +518,35 @@ fn yamamoto_frames_allocate_nothing() {
     assert!(ft > 10_000, "his looks drew (the toon batch: 15 174 floats at its busiest)");
     assert_eq!(n, 0);
 }
+
+/// DEVLOG §909: Rukia vs Ichigo (debug 85000, her Shikai with Sode no Shirayuki's ribbon, RU-DRAW) drawn through `Game::frame` and
+/// `copy_frame` for 300 frames after a 300-frame warm-up allocates nothing.
+#[test]
+fn rukia_frames_allocate_nothing() {
+    let data: &'static Data = Box::leak(Box::new(Data::embedded()));
+    let inputs = SceneInputs { width: 640, height: 360, density: 1.0, msaa: 4, render_scale: 1.0, pixel_lights: 8, coarse: false, scene_scale_cap: 1.0, safe_top: 0.0, safe_bottom: 0.0 };
+    let mut g = Game::new(data, inputs);
+    let mut out = FrameOut::default();
+    let mut mir = Mirror::default();
+    g.queue_cmd(85000);
+    let (mut n, mut frames) = (0u64, 0u64);
+    for f in 1..=600 {
+        let a0 = count();
+        assert!(g.frame(&mut out, duel_sim::flow::raw_dt(f)), "stopped: {:?}", g.stopped);
+        copy_frame(&out, &mut mir);
+        if f == 1 {
+            g.m.log_on = false;
+            g.m.log.clear();
+        }
+        if f > 300 {
+            n += count() - a0;
+            frames += 1;
+        }
+    }
+    let ru = g.m.fighter.get(g.m.p1).is_some_and(|x| x.character == Some(duel_sim::components::Character::Rukia));
+    let rib = g.sc.fl.kits.ru.iter().any(|r| r.live);
+    println!("rukia frames: {n} allocations in {frames} frames after the warm-up (the ribbon drawn: {rib})");
+    assert!(ru, "P1 is Rukia");
+    assert!(rib, "RU-DRAW stepped her ribbon");
+    assert_eq!(n, 0);
+}
