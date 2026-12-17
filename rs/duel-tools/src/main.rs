@@ -17,6 +17,9 @@
 //! Without DIR / `--data DIR`, check-data, replay, cvc and draw read the env `DUEL_DATA_DIR` (dev only: `tool_data`), else the embedded copy.
 //! `draw --check FILE.bin [--arrays …] [--frames A-B] [--skip A-B]… [--exact] [--log] [--unretire] [--data DIR]`: a draw-key scene replayed and its
 //! frames compared (draw.rs).
+//! `clip-fk --body B --weapon W (--clip NAME | --clip-json FILE) [--speed S] [--ease N] [--data DIR]`: a clip's frames through the game's
+//! sampling and FK as JSON (clip_fk.rs; skills/duel-anim-pipeline reads it).
+mod clip_fk;
 mod cvc;
 mod draw;
 mod draw_dev;
@@ -51,8 +54,9 @@ fn main() -> ExitCode {
         (Some("replay"), a) => replay_cmd(a),
         (Some("cvc"), a) => cvc::cvc_cmd(a),
         (Some("draw"), a) => draw::draw_cmd(a),
+        (Some("clip-fk"), a) => clip_fk::clip_fk_cmd(a),
         _ => {
-            eprintln!("usage: duel-tools check-data [dir] | repin-data [dir] | parse-trace <trace> | cvc [--seed N] [--pairs ii,ik,kk] [--check FILE | --write FILE]\n{}\n{}", replay::USAGE, draw::USAGE);
+            eprintln!("usage: duel-tools check-data [dir] | repin-data [dir] | parse-trace <trace> | cvc [--seed N] [--pairs ii,ik,kk] [--check FILE | --write FILE]\n{}\n{}\n{}", replay::USAGE, draw::USAGE, clip_fk::USAGE);
             ExitCode::from(2)
         }
     }

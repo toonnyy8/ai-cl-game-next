@@ -1,0 +1,42 @@
+{
+ "clip": "ru-s-shunpo-thrust",
+ "body": "rukia",
+ "weapon": "sode-no-shirayuki",
+ "move": "rukia/base/ru-n2a",
+ "role": "opener",
+ "striker": "tip",
+ "enter": {
+  "clip": "ru-s-stance",
+  "frame": 0
+ },
+ "frames": {
+  "S": 18,
+  "A": 3,
+  "R": 18,
+  "length": 39,
+  "reach": "the tip 2.0 m from her centre on f18-f20 (within 0.15)"
+ },
+ "intent": "Pointer 2's opener: a flash-step thrust. A light, upright swordswoman sinks and coils for a long beat, then her whole body goes into one straight line behind the point.",
+ "beats": [
+  {
+   "f": "0",
+   "pose": "the stance she is entered from"
+  },
+  {
+   "f": "5-15",
+   "pose": "coil, held from about f10: weight sinks onto the back leg, the trunk turns the sword side away from the opponent, the sword hand drawn back by the right hip with the blade level and pointing forward, the free hand reaching forward like a sight"
+  },
+  {
+   "f": "16-18",
+   "pose": "release in 2-3 frames: the back leg drives, hips then shoulder then arm; on f18 the sword arm is straight, blade and arm one line at chest height, the free arm thrown back, the trunk leaning into it"
+  },
+  {
+   "f": "18-20",
+   "pose": "held at full extension through the active frames"
+  },
+  {
+   "f": "21-39",
+   "pose": "the point drops, the arm folds, the weight comes back; the last key is the stance again"
+  }
+ ]
+}

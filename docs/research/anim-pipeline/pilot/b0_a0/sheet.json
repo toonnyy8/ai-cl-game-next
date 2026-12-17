@@ -1,0 +1,17 @@
+{
+ "clip": "ru-s-shunpo-thrust", "body": "rukia", "weapon": "sode-no-shirayuki",
+ "move": "rukia/base/ru-n2a",
+ "role": "opener",
+ "enter": {"clip": "ru-s-stance", "frame": 0},
+ "marks": {"s": 18, "a": 21},
+ "keys": [
+  {"f": 0, "from": "enter", "note": "stance"},
+  {"f": 5, "from": {"clip": "ru-thrust", "key": 1}, "note": "sink begins"},
+  {"f": 10, "from": {"clip": "ru-thrust", "key": 2}, "note": "coil: weight back, blade drawn back by the right hip, free hand reaching forward"},
+  {"f": 15, "note": "held coil"},
+  {"f": 18, "from": {"clip": "ru-thrust", "key": 3}, "snap": true, "set": {"upper-arm-r": {"flex": 115}, "hand-r": {"flex": -110}}, "note": "hit: arm and blade one line at chest height"},
+  {"f": 20, "note": "held at full extension"},
+  {"f": 30, "set": {"upper-arm-r": [50, 0, 12], "lower-arm-r": [24, 0, 0], "hand-r": [-66, -10, 0], "upper-arm-l": [10, 0, 40], "lower-arm-l": [50, 0, 0], "thigh-r": [40, 0, 4], "shin-r": [40, 0, 0], "root": {"u": -0.12, "f": 0.26}}, "note": "point drops, weight returns"},
+  {"f": 39, "from": "enter", "note": "back to the stance"}
+ ]
+}

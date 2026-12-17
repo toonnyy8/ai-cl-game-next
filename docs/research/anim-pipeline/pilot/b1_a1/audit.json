@@ -1,0 +1,77 @@
+{
+ "version": "13e6e5b3",
+ "score": 1.0,
+ "checks": [
+  {
+   "id": "reach",
+   "ok": true,
+   "value": -0.098,
+   "art": 1.902
+  },
+  {
+   "id": "joint_range",
+   "ok": true,
+   "value": 0,
+   "channels": []
+  },
+  {
+   "id": "floor",
+   "ok": true,
+   "value": -0.011
+  },
+  {
+   "id": "peak_on_hit",
+   "ok": true,
+   "value": 16,
+   "from": 14,
+   "to": 20
+  },
+  {
+   "id": "rhythm",
+   "ok": true,
+   "value": 7.81,
+   "peak": 0.672
+  },
+  {
+   "id": "tell",
+   "ok": true,
+   "value": 12
+  },
+  {
+   "id": "link",
+   "ok": true,
+   "value": 0.0
+  },
+  {
+   "id": "settle",
+   "ok": true,
+   "value": 0.85
+  },
+  {
+   "id": "jump",
+   "ok": true,
+   "value": 0.292
+  },
+  {
+   "id": "foot_slide",
+   "ok": true,
+   "value": 0.173
+  },
+  {
+   "id": "twinning",
+   "ok": true,
+   "value": 0.0
+  },
+  {
+   "id": "root_yaw",
+   "ok": true,
+   "value": 4.0
+  },
+  {
+   "id": "tip_floor",
+   "ok": true,
+   "value": 0.081
+  }
+ ],
+ "key": "67ef29072874"
+}

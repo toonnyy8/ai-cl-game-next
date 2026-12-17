@@ -1,0 +1,81 @@
+{
+ "version": "13e6e5b3",
+ "score": 0.6364,
+ "checks": [
+  {
+   "id": "reach",
+   "ok": false,
+   "value": -0.345,
+   "art": 1.655,
+   "means": "the striker's farthest point in the active frames is not within the limit of the hit volume's end"
+  },
+  {
+   "id": "joint_range",
+   "ok": true,
+   "value": 0,
+   "channels": []
+  },
+  {
+   "id": "floor",
+   "ok": true,
+   "value": -0.003
+  },
+  {
+   "id": "peak_on_hit",
+   "ok": false,
+   "value": 13,
+   "from": 14,
+   "to": 20,
+   "means": "the striker's fastest frame is not in [S-4, last active]: the release does not land on the hit"
+  },
+  {
+   "id": "rhythm",
+   "ok": false,
+   "value": 1.12,
+   "peak": 0.18,
+   "means": "the release (S-3..S) is not fast enough against the startup's mean speed: no slow charge, sudden release"
+  },
+  {
+   "id": "tell",
+   "ok": true,
+   "value": 9
+  },
+  {
+   "id": "link",
+   "ok": false,
+   "value": 0.253,
+   "means": "frame 0 is not the pose the clip is entered from: the limbs flash across on the first frame"
+  },
+  {
+   "id": "settle",
+   "ok": true,
+   "value": 0.63
+  },
+  {
+   "id": "jump",
+   "ok": true,
+   "value": 0.353
+  },
+  {
+   "id": "foot_slide",
+   "ok": true,
+   "value": 0.107
+  },
+  {
+   "id": "twinning",
+   "ok": true,
+   "value": 0.03
+  },
+  {
+   "id": "root_yaw",
+   "ok": true,
+   "value": 4.0
+  },
+  {
+   "id": "tip_floor",
+   "ok": true,
+   "value": 0.519
+  }
+ ],
+ "key": "91c1553657db"
+}

@@ -1,0 +1,78 @@
+{
+ "version": "13e6e5b3",
+ "score": 0.8636,
+ "checks": [
+  {
+   "id": "reach",
+   "ok": false,
+   "value": -0.387,
+   "art": 1.613,
+   "means": "the striker's farthest point in the active frames is not within the limit of the hit volume's end"
+  },
+  {
+   "id": "joint_range",
+   "ok": true,
+   "value": 0,
+   "channels": []
+  },
+  {
+   "id": "floor",
+   "ok": true,
+   "value": -0.003
+  },
+  {
+   "id": "peak_on_hit",
+   "ok": true,
+   "value": 16,
+   "from": 14,
+   "to": 20
+  },
+  {
+   "id": "rhythm",
+   "ok": true,
+   "value": 8.6,
+   "peak": 0.523
+  },
+  {
+   "id": "tell",
+   "ok": true,
+   "value": 13
+  },
+  {
+   "id": "link",
+   "ok": true,
+   "value": 0.0
+  },
+  {
+   "id": "settle",
+   "ok": true,
+   "value": 0.19
+  },
+  {
+   "id": "jump",
+   "ok": true,
+   "value": 0.172
+  },
+  {
+   "id": "foot_slide",
+   "ok": true,
+   "value": 0.215
+  },
+  {
+   "id": "twinning",
+   "ok": true,
+   "value": 0.03
+  },
+  {
+   "id": "root_yaw",
+   "ok": true,
+   "value": 4.0
+  },
+  {
+   "id": "tip_floor",
+   "ok": true,
+   "value": 0.677
+  }
+ ],
+ "key": "853a8536ae63"
+}

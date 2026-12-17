@@ -11580,3 +11580,23 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
 - **`[profile.fast]`**（`rs/Cargo.toml`）：繼承 release，`lto = false`、`codegen-units = 16`、`incremental = true`，opt-level 3 不變。日常 `cargo test --profile fast`；最終閘門與出網頁維持 `--release`（AGENTS.md）。
 - **sccache 0.21.0**：`cargo install sccache --locked` 裝在 `~/.cargo/bin`（沒有 sudo），`~/.cargo/config.toml` 設 `rustc-wrapper`，讓各 worktree 共用依賴的編譯結果（不在 repo 內）。
 - **資料熱載入**（BEVY_PORT §7.3，data-hot 1191cd8a）：原生工具設 `DUEL_DATA_DIR=<dir>`（或 `--data DIR`）就從磁碟讀資料；web-dev dist 的 `data/` 連結到 `rs/duel-data/data`，網址加 `?data=dev` 重整即生效，主控台印 `data: dev …, checksum …`。正式網頁與主機測試一律用嵌入資料。`?data=dev` 會多約 6 MB 啟動 heap（只限開發頁）；跑閘門前要 `unset DUEL_DATA_DIR`。
+
+## 905. 動畫製作流程 skill：`duel-anim-pipeline`（2026-12-17）
+
+使用者：「請結合上面列出的資料與 dream-rsi 的流程創造一個由高階視覺審核/規劃模型（opus, fable 等等）與輕量實作與探索模型（sonnet, haiku 等等）構築的遊戲角色動畫製作 skill，請進可能增加每次子產出的利用價值以減少製作過程中所花費的成本。」（附：LLM 動作規劃研究報告 2024–2026、`github.com/dylantarre/animation-principles`）
+
+- **原則**：每個判斷只付一次錢，付在能做這個判斷的最便宜那一層，然後把它變成免費的東西（量測項、姿勢庫、有標籤的範例、任務書的一行）。強模型只用文字規劃、只看連環圖；便宜模型寫「姿勢表」；量測和畫圖交給腳本，不交給模型。
+- **三層表示**：計畫列（文字：意圖、節拍、方向）→ 姿勢表（稀疏、具名關節、角度用度、時間用遊戲影格）→ clip（編譯出的 68 浮點）。沒有模型直接寫浮點。264 個已上線招式 clip 反編譯再編譯，最大誤差 8.5e-6。
+- **新工具**：
+  - `duel-tools clip-fk`（`rs/duel-tools/src/clip_fk.rs`）：把 clip 用網頁同一套取樣和 FK 逐格輸出成 JSON；`--clip-json` 可量還沒進資料的 clip，所以試作不碰共用資料。量到的攻擊距離和 `art.rs` 凍結的數字一致（山本卍解 j1 1.52、j2 1.59、as4 2.44 / 2.40）。
+  - `skills/duel-anim-pipeline/scripts/anim.py`：`cell`（編譯＋量測＋連環圖，約 0.1 秒，不開瀏覽器）、`decompile`、`sheet`（審查用合併圖，`--blind` 蓋掉標題）、`apart`（站姿區辨）、`break`（由通過的 clip 免費產生三種已知缺陷的負例）、`vocab`（實測每個關節軸 +30° 的效果）、`calibrate`、`index`、`install`。
+- **量測 14 項**，門檻取自已上線 clip 的分布（約第 5／95 百分位），專案既有規則（距離 ±0.15 m、首格銜接、緩急）除外。量測是底線不是審美：已上線 clip 自己也有不過的項目（`reference.md` 有各項通過率）。
+- **dream-rsi 的用法**：一個 clip 一輪、一批一個工作區；每格都由主持者自己重量後記帳；失敗的格子留著。依本專案自己的經驗（DREAM_RSI §6），同一版量測要有 3 輪、每輪 6 格以上才開 dreaming，之前只用網格和帳本。策略只分配便宜那一層；審核的「重拍」是開新一輪，不折進分數。
+- **試點**（露琪亞 `ru-n2a`，目前借用 `ru-thrust`；結果沒有裝進遊戲）：
+  - 借來的 clip 量測 0.64：距離短 0.345 m、最快那格不在命中、緩急 1.12、首格跳 0.25 m。
+  - 4 格 Haiku（共約 32 萬 token、兩兩平行約 3 分鐘）：從站姿做弓步的那條線第二次試作量測 1.00；從舊 clip 改的那條線停在 0.86。
+  - 4 格裡有 2 格回報的分數和實際量到的不同，我自己也把其中一個回報值手抄進帳本、關輪後改不了，所以加了 `anim.py cell --drsi` 直接產生記帳參數。
+  - 盲審一次（Fable，約 7.4 萬 token）：拿掉預備動作的負例被退回；量測 1.00 的那格通過並附三點修正；借來的舊 clip 也被放行，因為距離短和首格跳用眼睛看不出來，這正是這些項目要留在量測、且有重大量測失敗的格子不送審的理由。
+  - 審核在兩張圖上都說「收招比出招快」，照 skill 的規則當場編成量測項 `settle`。
+- **還沒驗證**：整組一次送審、重拍輪、真實頁面那一層、站姿、過場節拍、dreaming、用 Sonnet 當實作者，以及成品過不過得了你的眼睛。
+- 文件：`skills/duel-anim-pipeline/`（`SKILL.md`、`reference.md`、`assets/` 兩份任務書、`scripts/`）、`docs/research/anim-pipeline/`（研究報告、試點檔案）、AGENTS.md 的 skill 與工具表。

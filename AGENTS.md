@@ -104,7 +104,7 @@ rs/            the game: one Cargo workspace, one crate per job (docs/bevy/BEVY_
 tools/         run.mjs (headless Chrome), port/ (the page build and the gates, below), deploy-pages.sh, pwa-icons.py, pose-solve.py,
                toon_check.py
 tests/scripts/ the browser scripts (duel-*.json) and their generators (duel.py, duel-mobile.py, duel-touch.py; the art viewer's duel-view-*.json are frozen: their generator read the Lisp art files and is on lisp-archive)
-skills/        eight Claude skills, read by Claude Code through .claude/skills/<name> -> ../../skills/<name> (below), plus the submodule
+skills/        nine Claude skills, read by Claude Code through .claude/skills/<name> -> ../../skills/<name> (below), plus the submodule
                sakurai-skill (a third-party skill, linked as .claude/skills/sakurai)
 docs/          README.md (index), DEVLOG.zh-TW.md, bevy/ (the port and its gates: BEVY_PORT.md, M*_NOTES.md, DIVERGENCES.md, ref/,
                PARITY_RETIRED.md, BACKLOG.md, plans/, the committed part of the key: cvc-tag*.txt, oracle-index.json), duel/ (design),
@@ -264,13 +264,15 @@ build's, on `lisp-archive`; pointed at `rs/` in M6):
 | `duel-move-modules` | designing or restructuring a core move set: NA / NS / AS / SA, the pointer and its theme, a form's `core` and the moves' `params` (`kits.json`, `moves.json`), the Kikon hold, waves, carried effects (charge, clones), the bug classes (from Ichigo's rebuild) |
 | `duel-character-cpu` | the generic core CPU (`rs/duel-sim/src/cpu/core_ai.rs`) taking a new move or rule, press lengths vs timing rules, a style search (dream-rsi) |
 | `duel-motion-style` | deciding a fighter's or form's motion style, researching references (canon, other games' movesets), a theme, stance and tell per SP pointer, planning it into per-move clips, measuring before drawing (Kenpachi, the new Lille, Ichigo) |
+| `duel-anim-pipeline` | producing or reworking clips in volume with subagents: a strong model plans in words and reviews contact sheets, cheap models write pose sheets, scripts compile / audit / draw (`scripts/anim.py`, `duel-tools clip-fk`), dream-rsi keeps the ledger; every output reused (2026-12-17, DEVLOG §905; one pilot clip, not yet a whole form) |
 | `sakurai` | third-party (the git submodule `skills/sakurai-skill`, github.com/kociden/sakurai-skill, a fan-made summary of Masahiro Sakurai's game-making videos, no licence file, so linked and not copied; added at the user's request 2026-11-20; `git submodule update --init` after a clone): game feel, hit stop, motion, effects, UI, difficulty reviews |
 
 | Tool | Purpose |
 |---|---|
 | `tools/port/build-web.sh` | the page build (a crate of `rs/` → wasm32 → wasm-bindgen → wasm-opt; the page files of `rs/duel-app/web/`) |
 | `tools/run.mjs` | headless Chrome driver: `--script`, `--shot`, `--fixed-dt`, `--mobile`, `RUN_QUERY`; exit code on errors (a 404 included); it exits 0 on a lost device, a Bevy rendering error and the page's `engine fatal:` (read the log); the stall guard (M6-R12): a `--fixed-dt` run on the Rust page whose finished frames trail its rAFs by more than 120 at the end exits 3 with `stall: …` (exit 1 still wins) |
-| `rs/target/release/duel-tools` | `replay` (a key trace, `--live`, `--snap`, `--bench`), `cvc` (`--check` / `--write`, `--pairs`, `--seed`, `--rulings`), `draw --check` (a draw-key scene), `check-data` / `repin-data`, `parse-trace` |
+| `rs/target/release/duel-tools` | `replay` (a key trace, `--live`, `--snap`, `--bench`), `cvc` (`--check` / `--write`, `--pairs`, `--seed`, `--rulings`), `draw --check` (a draw-key scene), `check-data` / `repin-data`, `parse-trace`, `clip-fk` (a clip's frames through the page's sampling and FK as JSON, `--clip-json` for a clip not in the data yet) |
+| `skills/duel-anim-pipeline/scripts/anim.py` | the clip pipeline's commands: `cell` (pose sheet → clip, audit, strip), `decompile`, `sheet` (contact sheets), `apart`, `break` (labelled negatives), `vocab`, `calibrate`, `index`, `install` |
 | `tools/port/replay-gate.sh`, `replay-wasm.mjs` | every key trace through `duel-tools replay`, natively or as wasm32-wasip1 under node |
 | `tools/port/page-smoke.sh`, `page-log-check.sh` | the page's contract rows; the page's console against the frozen page's |
 | `tools/port/script-sweep.py`, `script-flags.json` | every stable browser script on the page against the key's page logs; the committed flags table |

@@ -1,0 +1,79 @@
+{
+ "version": "13e6e5b3",
+ "score": 0.9091,
+ "checks": [
+  {
+   "id": "reach",
+   "ok": true,
+   "value": -0.098,
+   "art": 1.902
+  },
+  {
+   "id": "joint_range",
+   "ok": true,
+   "value": 0,
+   "channels": []
+  },
+  {
+   "id": "floor",
+   "ok": true,
+   "value": 0.005
+  },
+  {
+   "id": "peak_on_hit",
+   "ok": false,
+   "value": 21,
+   "from": 14,
+   "to": 20,
+   "means": "the striker's fastest frame is not in [S-4, last active]: the release does not land on the hit"
+  },
+  {
+   "id": "rhythm",
+   "ok": true,
+   "value": 7.83,
+   "peak": 0.67
+  },
+  {
+   "id": "tell",
+   "ok": true,
+   "value": 12
+  },
+  {
+   "id": "link",
+   "ok": true,
+   "value": 0.0
+  },
+  {
+   "id": "settle",
+   "ok": false,
+   "value": 1.2,
+   "means": "the recovery's fastest frame outruns the release: the return to guard competes with the hit"
+  },
+  {
+   "id": "jump",
+   "ok": true,
+   "value": 0.251
+  },
+  {
+   "id": "foot_slide",
+   "ok": true,
+   "value": 0.171
+  },
+  {
+   "id": "twinning",
+   "ok": true,
+   "value": 0.0
+  },
+  {
+   "id": "root_yaw",
+   "ok": true,
+   "value": 4.0
+  },
+  {
+   "id": "tip_floor",
+   "ok": true,
+   "value": 0.081
+  }
+ ],
+ "key": "80346f14b167"
+}
