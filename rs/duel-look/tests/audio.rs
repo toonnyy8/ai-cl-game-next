@@ -127,7 +127,7 @@ fn scene_devices(name: &str) -> Devices {
 
 /// The game's frames for scene NAME as `duel-tools draw` drives them (its keys and commands, the stub's clock), the Player draining
 /// each frame's sounds and the mixer run by the audio rule; every keyed frame's calls and PCM against the `.au`.
-fn game_matches_key(name: &str, inputs: SceneInputs) {
+fn game_matches_key(name: &str, inputs: SceneInputs, until: u32) {
     let key = au(name);
     let (keys_ev, cmds) = scene_devices(name);
     let (mut mx, rng) = loaded(true);
@@ -163,6 +163,9 @@ fn game_matches_key(name: &str, inputs: SceneInputs) {
         if ki < key.frames.len() && key.frames[ki].frame == f {
             let k = &key.frames[ki];
             ki += 1;
+            if f >= until {
+                continue; // (retired from here: the scene's match began with another pick, DEVLOG §910)
+            }
             plays += calls.iter().filter(|c| matches!(c, Call::Play { .. })).count();
             assert!(same_calls(&calls, &k.calls), "{name} frame {f}: calls\n  ours {calls:?}\n  key  {:?}", k.calls);
             if let Some(j) = first_diff(&pcm[..2 * n], &k.pcm) {
@@ -171,20 +174,24 @@ fn game_matches_key(name: &str, inputs: SceneInputs) {
         }
     }
     assert_eq!(ki, key.frames.len(), "{name}: every keyed frame reached");
-    assert!(plays > 30, "{name}: {plays} plays compared");
+    assert!(plays > 20, "{name}: {plays} plays compared"); // (menus: 21 before RUKIA_FROM)
 }
 
 fn inputs(w: u32, h: u32) -> SceneInputs {
     SceneInputs { width: w, height: h, density: 1.0, msaa: 1, render_scale: 1.0, pixel_lights: 8, coarse: false, scene_scale_cap: 1.0, safe_top: 0.0, safe_bottom: 0.0 }
 }
 
+/// The `menus` scene's frame from which Rukia's card moved its calls: the fifth card puts another fighter under the scene's cursor, so
+/// its match (frame 1296 on) plays other sounds than the key's; frames before it still equal (DEVLOG §910, docs/bevy/PARITY_RETIRED.md).
+const RUKIA_FROM: u32 = 1296;
+
 /// The game makes the key's calls (the menus' sounds, the music's switches) and the key's PCM, on every keyed frame. (The `sound`
 /// scene, a CPU fight's first 30 s, is retired: DUEL_HITFEEL batch 1's layered hit sounds, combo pitch and ducking moved its calls and
-/// PCM; DEVLOG §886, docs/bevy/PARITY_RETIRED.md.)
+/// PCM; DEVLOG §886, docs/bevy/PARITY_RETIRED.md. The `menus` scene is retired from `RUKIA_FROM`.)
 #[test]
 fn play_calls_match_key() {
     let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
-    game_matches_key("menus", inputs(1280, 720));
+    game_matches_key("menus", inputs(1280, 720), RUKIA_FROM);
 }
 
 /// One 10 s suspension (Review Focus 3): a battle's sounds (a positional sfx every 4th frame, the music looping) asked for at 60 Hz

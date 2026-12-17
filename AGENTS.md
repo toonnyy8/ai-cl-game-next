@@ -41,13 +41,13 @@ Read this first. It is the map; the detail lives in the files it points to. The 
   shell and never end). Put this rule in every subagent brief.
 - Big work: fan out independent batches, one git worktree + branch + fresh subagent each, a compact brief; the lead
   re-runs the tests/gates, merges, pushes. Subagents never push or deploy.
-- **Roles by model** (the user, 2026-11-12: 「我將萊醬你的模型改回 opus 5.5 了，以後如果高難度的任務（像是程式碼重構、AI 策略規劃等等，只是舉例不表示一定要用）請自行呼叫新版的 fable 作為顧問或監督，簡單的工作一樣指派 sonnet 或 haiku 處理，其餘任務就看你要自己來還是拆分給 opus subagent 處理了。」,
-  DEVLOG §719; it replaces 2026-11-10's Fable-as-advisor rule, §696): the main session is Opus 5.5. It plans, briefs, reviews every
-  hand-back against its files and logs, merges, commits / pushes, publishes the Artifact and asks the user, and may do work itself or
-  split it to Opus 5.5 subagents as it judges. For hard work (a refactor, AI strategy planning, a subtle sim / determinism bug, an
-  open design question: examples, not a fixed list) it calls the newer Fable model as advisor or supervisor: the `advisor` tool (it
-  sees the whole session) before committing to an approach and before declaring done, or an Agent with `model: "fable"` for a review
-  or plan that must not be anchored on its own. Simple work goes to Sonnet 5.5 or Haiku 5.5 subagents. A dream-rsi round keeps an
+- **Roles by model** (the user, 2026-12-17: 「我將主模型改回 opus，請你盡量將實作拆分成適度的子任務指派給 sonnet 與 haiku 執行，並有你來檢定」,
+  DEVLOG §911; it replaces 2026-11-12's "the rest myself or Opus subagents", §719): the main session is Opus 5.5. It plans, splits the
+  implementation into moderate subtasks (by file ownership, one brief each) and gives them to Sonnet 5.5 (judgement-heavy pieces:
+  a diagnosis, a fix, a retirement sweep) or Haiku 5.5 (mechanical edits, fixed gate commands, tabulation); no Opus implementation
+  agents. It checks every hand-back itself (reads the diff, re-runs the key gate), merges, commits / pushes, publishes the Artifact
+  and asks the user. For a hard design question it may still call the newer Fable model as advisor or reviewer (the `advisor` tool,
+  or an Agent with `model: "fable"` for a read that must not be anchored on its own). A dream-rsi round keeps an
   Opus 5.5 coordinator that hands back after the held-out rescoring; the main session reviews it before the split test and the refit
   (the user, 2026-11-10: 「好」, DEVLOG §698).
 - **Design principles** (the user, 2026-11-11: 「這份程式碼庫屬於你：它的用途和建構方式由你決定，你也將在此基礎上持續開發。請保持『低耦合、高內聚』的設計要點，與 Entity-Component-System + 務實化的 functional programming 作為核心理念。」,
@@ -283,6 +283,7 @@ build's, on `lisp-archive`; pointed at `rs/` in M6):
 | `tools/pwa-icons.py`, `tools/pose-solve.py` | offline generators (the app icons into `rs/duel-app/web/`, arm pose solving) |
 | `tests/scripts/duel.py` (+ `duel-mobile.py`, `duel-touch.py`) | generates the browser scripts (`duel-*.json`; the `duel-view-*.json` the `?view` page runs are frozen, their generator `duel-view.py` is on `lisp-archive`) |
 | `tools/deploy-pages.sh` | publish `dist/rs-release` to `gh-pages` (only on request) |
+| Serena (MCP server, per machine) | semantic code tools (symbols, references, renames) over `rs/` through rust-analyzer and over the Python tools; installed with `uv tool install -p 3.13 serena-agent`, registered with `claude mcp add serena -- serena start-mcp-server --context claude-code --project <repo>` (local config, not in the repo); `.serena/` is git-ignored (2026-12-17, DEVLOG §911) |
 
 The Lisp build's tools (the native sim and its gates, the CPU score and search tools, the extractor and the key's generator, the
 glyph and SDF bakers, the vendor scripts) are on `lisp-archive`; `git show lisp-archive:<path>`.

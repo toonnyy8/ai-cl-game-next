@@ -479,7 +479,7 @@ mod tests {
         let d = duel_data::Data::embedded();
         let p = Params::parse("?p2=senjumaru&p1=lille&p2=barro", &d);
         assert_eq!((p.start, p.bad), (Some(Start::default()), vec!["p2=senjumaru".to_string(), "p1=lille".into(), "p2=barro".into()]));
-        // (Rukia has a kit since DUEL_RUKIA_CORE batch 1: the URL starts her, though SELECT still lists her retired)
+        // (Rukia has a kit since DUEL_RUKIA_CORE batch 1 and a SELECT card since DEVLOG §910: the URL starts her)
         let p = Params::parse("?p1=rukia&p2=ichigo", &d);
         assert_eq!((p.start, p.bad.len()), (Some(Start { p1: duel_sim::components::Character::Rukia, p2: Ichigo, ..Start::default() }), 0));
         for (q, want) in [

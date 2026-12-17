@@ -71,7 +71,7 @@ fn page_roundtrip() {
     // (RESET LEARNING: every playable pairing's length 0, the tables gone)
     fq_reset_all(&m, &mut s);
     assert!(s.fq_tables.is_empty() && page_get(&s, pg) == 0 && page_get(&s, pg + 1) == codes[0]);
-    assert!(!s.page.contains_key(&fq_page_base(2, 1))); // (Rukia: retired)
+    assert!(s.page.contains_key(&fq_page_base(2, 1)) && !s.page.contains_key(&fq_page_base(4, 1))); // (Rukia plays since DEVLOG §910; Senjumaru: retired)
 }
 
 /// The copy ST's :FQ with the q Q (rule order), as the Lisp's in-place copy holds them.

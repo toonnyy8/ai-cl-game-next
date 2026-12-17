@@ -2,6 +2,10 @@
 
 Status: **batch 1 + batch 2 built and merged to `main` (the Shikai full mechanics, 2026-12-17, DEVLOG §900–§901)**; absolute zero and the Bankai's segment tables are open (§9).
 
+Status (2026-12-17, DEVLOG §910): **Rukia is playable from SELECT.** The user: 「我的意思就是直接實作到選角頁面」. Her card is the
+fifth (`menu_geom::NC` 4 → 5), second from the left (`*LM-CARD-ORDER*` `[1, 2, 3, 7, 0]`); `rukia` left both retired lists
+(kits.json `retired`, tuning `*RETIRED*`).
+
 Rukia is roster 2. She was retired when the core system arrived (2026-10-27). Her code left `main` on 2026-11-12 and now lives on the
 branch `retired-kits`. She comes back as a core kit in the Rust game.
 
@@ -502,8 +506,7 @@ These are the places in the Rust code that block a fifth kit. The plan addresses
 - Built: §11.1 / §11.2's tables as `rukia/base` (17 moves), the `rukia` module with `Hooks::NONE`, her art pruned to the Shikai (clips 95 → 48),
   96 meshes (ids 670–765), the awaken guard (a kit with no `awaken_form` refuses Mod+P).
 - Simplified for now: the ranged hits are `ranged` windows (Hisagi's NS1 style), not hazards; the three Kikons play the generic
-  `SOUL-BREAK-CINE`; her `retired` entries stay in `kits.json` and `*RETIRED*` until SELECT has a fifth card (start her with
-  `?p1=rukia`); stances play `ru-s-stance-1` / `-2` / `-3` (DEVLOG §908; were all `ru-s-stance` before, §906).
+  `SOUL-BREAK-CINE`; her `retired` entries left `kits.json` and `*RETIRED*` with her SELECT card (DEVLOG §910; `?p1=rukia` still starts her); stances play `ru-s-stance-1` / `-2` / `-3` (DEVLOG §908; were all `ru-s-stance` before, §906).
   Sode no Shirayuki's pommel ribbon is drawn (`RU-DRAW`, DEVLOG §909; see "Ribbon (look)" below), so stance 3's circling pommel
   shows the ribbon looping.
 - Not built (the next batches): the six switch routes (§11.3), `aw_mult` ×1.15 (R11), the CPU's `dswitch` row, hazards, the cold gauge,
@@ -569,7 +572,7 @@ User request (verbatim): 「我又更新了一部分工程進度，請你再次�
   - Scripted browser check (`?p1=rukia&p2=ichigo&log`, debug 85000 → `RU-N1A` → `1>2` `RU-SW12A/B/C` → `RU-N3A/B` + screenshot): 0 errors, startup heap **115.9 MB** / 116.6 MB cap (`wasm memory 115.9 MB`, default page `116.0 MB`).
 - **Still open for next batches**:
   1. ~~Startup heap headroom~~ **Resolved (2026-12-17, §14.1 / DEVLOG §902)**: startup heap cut from **116.0 → 112.5 MB** (−3.5 MB, **4.1 MB headroom** under 116.6 MB).
-  2. SELECT 5th card (`NC = 4 -> 5`) & unretiring `rukia`.
+  2. ~~SELECT 5th card (`NC = 4 -> 5`) & unretiring `rukia`~~ **Done (2026-12-17, DEVLOG §910)**: her card second from the left, both retired lists without her.
   3. Shikai look hooks (hem / face jaw rework per `FACES.md`; the 3 stance clips are in, DEVLOG §908; the ribbon is in, DEVLOG §909) and 3 Kikon cinematics (§11.4).
   4. Absolute zero (`zero`) & Bankai (`bankai`) segment tables and cold gauge numbers (**proposed in §15–§16, awaiting user 「可以」**).
 

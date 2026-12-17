@@ -296,7 +296,7 @@ impl<'d> Hud<'d> {
         let (c10, c20) = (self.css(10.0), self.css(20.0));
         self.p.reset();
         let eb = ffl(y0 + self.p.line_baseline(F_MONO, c10, 1.0));
-        lm_text(&mut self.p, out, "FIGHTERS · 4 PLAYABLE", F_MONO, stone, ffl(x0), eb, c10, 0.2, EM4, Align::Start);
+        lm_text(&mut self.p, out, "FIGHTERS · 5 PLAYABLE", F_MONO, stone, ffl(x0), eb, c10, 0.2, EM4, Align::Start);
         let hb = ffl((y0 + c20) + self.p.line_baseline(F_DISPLAY, hz, 0.9));
         lm_text(&mut self.p, out, sel_title(ph, mode), F_DISPLAY, paper, ffl(x0), hb, hz, 0.02, ED8, Align::Start);
         // the slots: right-aligned (narrow: under the heading, each half), bottom with the heading's

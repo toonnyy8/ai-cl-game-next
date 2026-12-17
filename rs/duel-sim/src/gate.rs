@@ -284,6 +284,10 @@ fn log_rows(m: &mut Match, rows: Vec<String>) {
     }
 }
 
+/// The kits retired when the CPU reference seeds were found (the Lisp freeze): the seeded draw keeps that four-fighter pool, so
+/// un-retiring a fighter does not move every seed's pairing. A fighter retired since is still skipped (`kits.retired`).
+const SEED_POOL_RETIRED: [&str; 4] = ["lille", "rukia", "senjumaru", "barro"];
+
 /// port: START-CVC: seeded CPU vs CPU; PAIR None draws both from SEED (debug 2000+s: not ported).
 pub fn start_cvc(m: &mut Match, s: &mut Search, seed: i64, pair: Option<[Character; 2]>) {
     m.match_seed = seed;
@@ -298,10 +302,11 @@ pub fn start_cvc(m: &mut Match, s: &mut Search, seed: i64, pair: Option<[Charact
         None => {
             // (nth (floor (* (length r) (sim-rnd01))) r) twice over PLAYABLE-ROSTER (*roster* without *retired*), P1 first
             let k = &m.data.kits; // (&'static data)
-            let n = k.roster.iter().filter(|c| !k.retired.contains(c)).count();
+            let pool = |c: &&String| !k.retired.contains(*c) && !SEED_POOL_RETIRED.contains(&c.as_str());
+            let n = k.roster.iter().filter(pool).count();
             let mut pick = || {
                 let i = (n as f32 * m.rng.rnd01()).floor() as usize;
-                let name = k.roster.iter().filter(|c| !k.retired.contains(c)).nth(i).unwrap();
+                let name = k.roster.iter().filter(pool).nth(i).unwrap();
                 Character::from_name(name).unwrap()
             };
             [pick(), pick()]

@@ -630,9 +630,9 @@ mod tests {
         assert_eq!(m.knobs.gg_regen_guardless, 1.5);
     }
 
-    /// START-GATE: 2112 pairing 2 (KK) over the seeds; 2129 pairing 4 (RK: Rukia retired, no kit) halts as its first match starts; 2140 + i
-    /// queues character i's pairings whole (Hisagi, 2143: HY HK HR …): the gate plays HY and HK, then the frame whose GATE-UPDATE comes
-    /// to HR halts before any step (the Lisp's FIND-KIT error in GATE-UPDATE, before ADVANCE-SIM); a pairing past the list logs its line.
+    /// START-GATE: 2112 pairing 2 (KK) over the seeds; 2135 pairing 10 (SY: Senjumaru retired, no kit) halts as its first match starts
+    /// (2129, RK, did until Rukia's card, DEVLOG §910); 2140 + i queues character i's pairings whole (Hisagi, 2143: HY HK HR HI HS …): the
+    /// gate plays HY, HK, HR and HI, then the frame whose GATE-UPDATE comes to HS halts before any step (the Lisp's FIND-KIT error in GATE-UPDATE, before ADVANCE-SIM); a pairing past the list logs its line.
     #[test]
     fn start_gate_pairings() {
         let (mut m, mut s) = title();
@@ -640,7 +640,7 @@ mod tests {
         debug_command(&mut m, &mut s, 2112);
         assert_eq!((chars(&m), m.match_seed, m.gate.len(), m.turbo), ([Some(Kenpachi), Some(Kenpachi)], 1, 2, true));
         let (mut m, mut s) = title();
-        debug_command(&mut m, &mut s, 2129);
+        debug_command(&mut m, &mut s, 2135);
         assert_eq!(m.fatal, Some("start-cvc: unknown kit (a retired pairing)"));
         let (mut m, mut s) = title();
         debug_command(&mut m, &mut s, 31102);
@@ -668,13 +668,14 @@ mod tests {
             let ran = crate::flow::frame_headless(&mut m, &mut s, &mut crate::flow::NoInput, &mut rows);
             if m.fatal.is_some() {
                 assert!(!ran && m.match_tick == tick, "no step after the halt");
-                assert_eq!((rows.0, m.looks.calls().count()), (3, 0), "the halting frame's gate rows applied");
+                assert_eq!((rows.0, m.looks.calls().count()), (4, 0), "the halting frame's gate rows applied (4: Rukia is on SELECT, so HR's match plays too, DEVLOG §910)");
             } else {
                 started.push(m.picks);
             }
         }
-        assert_eq!(started, vec![[Hisagi, y], [Hisagi, y], [Hisagi, Kenpachi], [Hisagi, Kenpachi]]);
-        assert_eq!((m.gate.len(), m.gate[0].1), (11, [Hisagi, crate::components::Character::Rukia]), "HR's second seed next");
+        let r = crate::components::Character::Rukia;
+        assert_eq!(started, vec![[Hisagi, y], [Hisagi, y], [Hisagi, Kenpachi], [Hisagi, Kenpachi], [Hisagi, r], [Hisagi, r], [Hisagi, Ichigo], [Hisagi, Ichigo]]);
+        assert_eq!((m.gate.len(), m.gate[0].1), (7, [Hisagi, crate::components::Character::Senjumaru]), "HS's second seed next");
         assert!(!crate::flow::frame_headless(&mut m, &mut s, &mut crate::flow::NoInput, &mut crate::look::NoLook), "a halted game runs no frame");
         let (mut m, mut s) = title();
         debug_command(&mut m, &mut s, 2199); // (pairing 64 of 36)
@@ -682,14 +683,14 @@ mod tests {
     }
 
     /// START-GATE 2113 (M5 Task 10: the §1b int only the unstable duel-gate script sends): P 3, every pairing but the retired's (the
-    /// four that play: 10 pairings x 2 seeds, YY's seed 1 first, 19 left), from the title; its START-MATCH line is the frozen page's (`pages/unstable/duel-gate.run*.log`: `duel match seed 1 CPU-CPU YAMAMOTO vs YAMAMOTO NORMAL`).
+    /// five that play since DEVLOG §910: 15 pairings x 2 seeds, YY's seed 1 first, 29 left), from the title; its START-MATCH line is the frozen page's (`pages/unstable/duel-gate.run*.log`: `duel match seed 1 CPU-CPU YAMAMOTO vs YAMAMOTO NORMAL`).
     #[test]
     fn start_gate_2113() {
         let (mut m, mut s) = title();
         debug_command(&mut m, &mut s, 31102); // (2 seeds)
         debug_command(&mut m, &mut s, 2113);
         let y = crate::components::Character::Yamamoto;
-        assert_eq!((chars(&m), m.match_seed, m.gate.len(), m.turbo, m.fatal), ([Some(y), Some(y)], 1, 19, true, None));
+        assert_eq!((chars(&m), m.match_seed, m.gate.len(), m.turbo, m.fatal), ([Some(y), Some(y)], 1, 29, true, None));
         let lines: Vec<String> =
             m.looks.calls().filter_map(|e| if let crate::look::LookEvent::Log(l) = e { Some(l.to_string()) } else { None }).collect();
         assert!(lines.iter().any(|l| l == "duel match seed 1 CPU-CPU YAMAMOTO vs YAMAMOTO NORMAL"), "{lines:?}");

@@ -41,10 +41,11 @@ fn tables_count_the_models_rows() {
     check(md.bind_name(1, true) == "A", "pad 1");
     check(md.bind_name(0, false) == "—", "no key");
     check(md.card_name(3) == "ICHIGO", "card 3");
-    check(md.card_name(2) == "—", "a retired roster index");
+    check(md.card_name(2) == "RUKIA", "card 2 (DEVLOG §910)");
+    check(md.card_name(4) == "—", "a retired roster index");
     check(sel_title(1, 1) == "CHOOSE THE DUMMY", "SELECT's title");
     check(md.screens[3].map(|s| s.1) == Some("SETTINGS"), "the crumb");
-    assert_eq!(n, 14);
+    assert_eq!(n, 15);
 }
 
 #[test]
@@ -110,15 +111,18 @@ fn layout_matches_the_html_boxes() {
     check(near(g[8], 223.3), "CONTROLS: the title");
     let g = at(390.0, 844.0, |g, cw, ch| geom::controls(g, cw, ch, true));
     check(near(g[6], 573.0) && near(g[8], 467.5) && near(g[11], 358.0 / 560.0), "CONTROLS phone: the gestures card");
-    check(MenuData::new(data()).card_order.len() == geom::NC && geom::NC == 4, "SELECT's four cards");
-    let mut wv = [1.0f32, 4.0, 1.0, 1.0];
+    // SELECT's boxes: five cards since Rukia's card (DEVLOG §910), so the values are the formula's, not Chrome's four-card HTML
+    // (docs/bevy/PARITY_RETIRED.md)
+    check(MenuData::new(data()).card_order.len() == geom::NC && geom::NC == 5, "SELECT's five cards");
+    let (y, h, x, w) = (|k| geom::xy(k) + 1, |k| geom::wh(k) + 1, geom::xy, geom::wh);
+    let mut wv = [1.0f32, 4.0, 1.0, 1.0, 1.0];
     let g = at(390.0, 844.0, |g, cw, ch| geom::select(g, cw, ch, &wv, false));
-    check(near(g[9], 196.0) && near(g[17], 70.83) && near(g[11], 276.83) && near(g[19], 283.31) && near(g[15], 650.97), "SELECT phone, phase 0");
+    check(near(g[y(0)], 196.0) && near(g[h(0)], 60.73) && near(g[y(1)], 266.73) && near(g[h(1)], 242.92) && near(g[y(3)], 590.37) && near(g[y(4)], 661.1), "SELECT phone, phase 0");
     (wv[0], wv[1]) = (4.0, 1.0);
     let g = at(390.0, 844.0, |g, cw, ch| geom::select(g, cw, ch, &wv, true));
-    check(near(g[9], 196.0) && near(g[17], 246.89) && near(g[11], 452.89) && near(g[19], 61.72) && near(g[7], 676.0), "SELECT phone, the last page");
+    check(near(g[y(0)], 196.0) && near(g[h(0)], 210.92) && near(g[y(1)], 416.92) && near(g[h(1)], 52.73) && near(g[7], 676.0), "SELECT phone, the last page");
     (wv[0], wv[1]) = (1.0, 2.6);
     let g = at(1280.0, 720.0, |g, cw, ch| geom::select(g, cw, ch, &wv, false));
-    check(near(g[5], 145.2) && near(g[6], 598.0) && near(g[8], 16.0) && near(g[16], 217.5) && near(g[18], 565.5) && near(g[14], 1046.5), "SELECT desktop");
-    assert_eq!(n, 43); // (37 check forms here + the 14 above = 51; the fit loop's three run three times: 43 checks)
+    check(near(g[5], 145.2) && near(g[6], 598.0) && near(g[x(0)], 16.0) && near(g[w(0)], 183.03) && near(g[w(1)], 475.88) && near(g[x(3)], 887.94) && near(g[x(4)], 1080.97), "SELECT desktop");
+    assert_eq!(n, 43); // (37 check forms here + the 14 above = 51, 15 since DEVLOG §910; the fit loop's three run three times: 43 checks)
 }

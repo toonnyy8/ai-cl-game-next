@@ -422,6 +422,22 @@ impl Search {
     pub fn warm(&mut self, m: &Match) {
         self.mc_jobs.reserve(POOL);
         self.pool.reserve(2 * POOL);
+        // Slots kept from an earlier match may lack the brains this match's seats have (a human seat then, a CPU now): restoring
+        // into one would allocate a brain in the battle. Restore each into M here, outside it, so every slot holds M's brains.
+        for sl in self.pool.iter_mut() {
+            (*sl.0).clone_from(m);
+        }
+        if let Some(sl) = self.scratch.as_mut() {
+            // (the scratch keeps its stand-in brain of a brainless seat as `spare_brain`, as `rollout_start` does)
+            for f in [sl.0.p1, sl.0.p2] {
+                if m.ents.at(f.slot()).and_then(|g| m.fighter.get(g)).is_some_and(|x| !x.has_brain())
+                    && let Some(b) = sl.0.fighter.get_mut(f).and_then(|x| x.brain.take())
+                {
+                    self.spare_brain = Some(b);
+                }
+            }
+            (*sl.0).clone_from(m);
+        }
         while self.pool.len() < POOL {
             self.pool.push(Slot(Box::new(m.clone())));
         }

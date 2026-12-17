@@ -14,3 +14,6 @@ rs/target/
 *.pyc
 /.claude/*
 !/.claude/skills/
+
+# Serena (MCP code tools, 2026-12-17): its per-project config, memories and caches stay local
+.serena/

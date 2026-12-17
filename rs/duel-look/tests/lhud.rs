@@ -233,6 +233,22 @@ fn lhud_charset_checks() {
             }
         }
     }
+    // SELECT's cards (`*LM-CARDS*`: EN, JP kj, EMBLEM bigkj, TAGLINE zh, (THEME, ZH) x 3): tuning.json's, not the frozen forms', since
+    // Rukia's card (DEVLOG §910)
+    for card in d.tuning["*LM-CARDS*"].as_array().unwrap() {
+        let st = |v: &serde_json::Value| v.as_str().unwrap().to_owned();
+        let mut rows = vec![(2, st(&card[2])), (6, st(&card[3])), (3, st(&card[4]))];
+        for p in card[5].as_array().unwrap() {
+            rows.extend([(0, st(&p[0])), (3, st(&p[1]))]);
+        }
+        for (ft, s) in rows {
+            for ch in s.chars().filter(|&ch| ch != ' ') {
+                if !(has(ft, ch) || (ft == 3 && has(2, ch))) {
+                    miss.push(format!("card {s:?}: {ch}"));
+                }
+            }
+        }
+    }
     c.t(miss.is_empty());
     assert!(miss.is_empty(), "missing from metrics.bin: {miss:?}");
     assert_eq!(c.0, 5, "lhud-charset.lisp's 5 checks");

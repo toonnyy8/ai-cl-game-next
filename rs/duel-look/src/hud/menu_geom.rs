@@ -188,7 +188,7 @@ pub fn controls(out: &mut G, cw: f32, ch: f32, phone: bool) {
 }
 
 /// +LM-NC+: SELECT's card count.
-pub const NC: usize = 4;
+pub const NC: usize = 5;
 /// LMC-XY / LMC-WH: card K's left / top and width / height slots.
 #[inline]
 pub fn xy(k: usize) -> usize {

@@ -177,11 +177,12 @@ fn yamamoto_confirms() {
     play(0, [Hisagi, Yamamoto]);
     play(3, [Yamamoto, Yamamoto]);
     play(2, [Ichigo, Yamamoto]);
-    // the cursor's LEFT reaches him too (Ichigo -> Kenpachi -> Yamamoto: PLAYABLE-ROSTER's order)
+    // the cursor's LEFT reaches him too (Ichigo -> Rukia -> Kenpachi -> Yamamoto: the five cards' order, Rukia's the second, DEVLOG §910)
     let mut r = Rig::new();
     r.frames(30);
     r.frame(&[RETURN]);
     r.frame(&[RETURN]);
+    r.frame(&[LEFT]);
     r.frame(&[LEFT]);
     r.frame(&[LEFT]);
     assert_eq!(r.m.picks[0], Yamamoto);

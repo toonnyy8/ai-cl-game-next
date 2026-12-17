@@ -50,34 +50,24 @@ const RETIRED: &[(&str, &[&str], &[&str])] = &[
     // DUEL_HITFEEL batch 1 (hit feel + ink effects, presentation only), 82 scenes: each array measured alone with `--unretire` over the
     // whole scene (--exact, then the tolerance); an array listed moved, every other one still matches as before (hb and hk in all 82,
     // ui in 66, fxb in 65, dq in 46, fu / fxa / ft / rng in 45, p in 15, sound in 11; cine-ic-kessa-getsuga's fxa within the tolerance, as before the batch)
-    ("DEVLOG §886", &["fu", "p", "dq", "fxa", "fxb", "ui", "ft", "rng", "sound"], &[
-        "battle-2001", "battle-2003", "battle-2005", "battle-2006", "battle-2011", "battle-2012", "battle-2016",
-        "battle-2018", "battle-2025", "battle-2028", "battle-2041", "battle-2047",
-    ]),
+    ("DEVLOG §886", &["fu", "p", "dq", "fxa", "fxb", "ui", "ft", "rng", "sound"], &["battle-2001", "battle-2003", "battle-2005", "battle-2006", "battle-2011", "battle-2012", "battle-2016", "battle-2018", "battle-2025", "battle-2028", "battle-2041", "battle-2047"]),
+    ("DEVLOG §886", &["fu", "p", "dq", "fxa", "fxb", "ft", "rng", "sound"], &["portrait-2028"]),
     ("DEVLOG §886", &["fu", "p", "dq", "fxa", "ui", "ft", "rng", "sound"], &[
         "battle-2004", "page-turbo-ik",
-    ]),
-    ("DEVLOG §886", &["fu", "p", "dq", "fxa", "fxb", "ft", "rng", "sound"], &[
-        "portrait-2028",
     ]),
     // DUEL_HITFEEL batch 2 (B, the damage poses on the victim's drawn pose, presentation only): of the 139 scenes only t5-hitboxes
     // moved an array batch 1 had kept (dq, the victim's drawn body; measured alone with `--unretire`); hb and hk still match
     ("DEVLOG §886 + §888", &["fu", "p", "dq", "fxa", "fxb", "ui", "ft", "rng", "sound"], &[
         "t5-hitboxes",
     ]),
-    ("DEVLOG §886", &["fu", "p", "dq", "fxa", "ft", "rng", "sound"], &[
-        "focus", "insets", "pad", "portrait-2005", "portrait-2041", "sound",
-    ]),
+    ("DEVLOG §886", &["fu", "p", "dq", "fxa", "ft", "rng", "sound"], &["focus", "insets", "portrait-2005", "portrait-2041"]),
     ("DEVLOG §886", &["fu", "dq", "fxa", "ui", "ft", "rng", "sound"], &[
         "cine-ya-tenchi",
     ]),
     ("DEVLOG §886", &["fu", "dq", "fxa", "fxb", "ft", "rng", "sound"], &[
         "footprints-ya", "segs-ya-blaze", "segs-ya-shikai",
     ]),
-    ("DEVLOG §886", &["fu", "dq", "fxa", "ft", "rng", "sound"], &[
-        "controls", "hint-on", "practice-hud", "segs-ya-bankai", "segs-ya-bk-as", "select-2404", "settings-saved",
-        "topdown-ya", "touch-fight-dpr", "touch-fight-h", "touch-fight",
-    ]),
+    ("DEVLOG §886", &["fu", "dq", "fxa", "ft", "rng", "sound"], &["practice-hud", "segs-ya-bankai", "segs-ya-bk-as", "topdown-ya"]),
     // STYLE_INKWASH step 2 (DEVLOG §890 + §892: the ink-wash battle effects, presentation only, the six lanes merged on ink-batch):
     // every array not already given up measured alone with `--unretire` over the whole scene (--exact, then the tolerance; 1134
     // runs): 82 scenes move, 99 arrays: ft in all 82 (the toon batch: ink palettes, Kenpachi's aura in nearly every scene he is in,
@@ -89,10 +79,7 @@ const RETIRED: &[(&str, &[&str], &[&str])] = &[
         "cine-ya-nishi", "cine-ya-shiranui", "hold-ya-87930",
     ]),
     ("DEVLOG §886 + §892", &["p", "ft", "sound"], &["hold-ya-87650"]),
-    ("DEVLOG §886 + §892", &["p", "ft"], &[
-        "cine-hs-awaken", "cine-ic-haste-kikon", "cine-ic-kessa", "cine-intro", "cine-ken-bankai", "cine-ken-nozarashi",
-        "cine-ya-awaken", "page-nozarashi", "results-0", "touch-menus-h", "touch-menus",
-    ]),
+    ("DEVLOG §886 + §892", &["p", "ft"], &["cine-hs-awaken", "cine-ic-haste-kikon", "cine-ic-kessa", "cine-intro", "cine-ken-bankai", "cine-ken-nozarashi", "cine-ya-awaken", "page-nozarashi", "results-0"]),
     // The ink-wash prototype (§890, on ink-spike) measured these 18 scenes first, kept through §886 for fxa and ft (cine-ic-kessa-
     // getsuga's fxa within the tolerance); step 2 moves nothing more in them
     ("DEVLOG §886 + §890 + §892", &["p", "fxa", "ft", "sound"], &[
@@ -104,13 +91,27 @@ const RETIRED: &[(&str, &[&str], &[&str])] = &[
     ("DEVLOG §890 + §892", &["fxa", "ft"], &["strips-hs-kb", "strips-hs-r2", "strips-hs-s"]),
     // Retired by step 2 only (nothing given up before it)
     ("DEVLOG §892", &["fxa", "ft"], &["probe-hs", "strips-hs-bk"]),
-    ("DEVLOG §892", &["ft"], &[
-        "cine-ko", "deck-83000", "deck-83010", "deck-87030", "deck-87446", "forms-hisagi", "forms-ichigo", "forms-ken-p1",
-        "forms-ken-p2", "forms-yamamoto", "hud-hs", "hud-ya", "menus", "page-ko", "pause", "portrait-2501", "practice-pause",
-        "practice-pause-phone", "practice-phone", "probe-ya", "quiet-2394", "quiet-2395", "quiet-2396", "quiet-2397", "quiet-2500",
-        "quiet-2501", "quiet-2503", "quiet-83000", "quiet-83001", "quiet-83002", "quiet-83010", "quiet-83012", "quiet-84000",
-        "quiet-84001", "quiet-84004", "quiet-84005", "quiet-87000", "quiet-87446", "quiet-87600", "results-1", "results-2",
-        "rotate", "select-ya", "sheet-83980", "sheet-83986", "slowmo-2513", "t5-cards", "t5-nodraw", "t5-softflame", "touch-hold",
+    ("DEVLOG §892", &["ft"], &["cine-ko", "deck-83000", "deck-83010", "deck-87030", "deck-87446", "forms-hisagi", "forms-ichigo", "forms-ken-p1", "forms-ken-p2", "forms-yamamoto", "hud-hs", "hud-ya", "page-ko", "portrait-2501", "practice-pause", "practice-pause-phone", "practice-phone", "probe-ya", "quiet-2394", "quiet-2395", "quiet-2396", "quiet-2397", "quiet-2500", "quiet-2501", "quiet-2503", "quiet-83000", "quiet-83001", "quiet-83002", "quiet-83010", "quiet-83012", "quiet-84000", "quiet-84001", "quiet-84004", "quiet-84005", "quiet-87000", "quiet-87446", "quiet-87600", "results-2", "rotate", "sheet-83980", "sheet-83986", "slowmo-2513", "t5-cards", "t5-nodraw", "t5-softflame", "touch-hold"]),
+    // Rukia on SELECT (DUEL_RUKIA_CORE §14, DEVLOG §910; the user: 「退役舊測試（建議）」): the fifth card moves the SELECT / menu / touch scenes' arrays
+    // and the seeded random CPU-vs-CPU pick (debug 2000-2099) now draws from 5 fighters. Each array measured alone with `--unretire` over the
+    // whole scene (the first mismatch counts; given-up arrays of earlier changes are kept in the same row)
+    ("DEVLOG §886 + §910", &["fu", "dq", "fxa", "ft", "hb", "hk", "rng", "sound"], &[
+        "controls", "hint-on", "select-2404", "settings-saved", "touch-fight-h", "touch-fight-dpr", "touch-fight",
+    ]),
+    ("DEVLOG §886 + §910", &["fu", "p", "dq", "fxa", "ft", "hb", "hk", "rng", "sound"], &[
+        "pad", "sound",
+    ]),
+    ("DEVLOG §892 + §910", &["fu", "dq", "fxa", "ft", "hb", "hk", "sound"], &[
+        "menus",
+    ]),
+    ("DEVLOG §892 + §910", &["fu", "ft", "hb", "hk"], &[
+        "pause", "results-1", "select-ya",
+    ]),
+    ("DEVLOG §886 + §892 + §910", &["fu", "p", "dq", "fxa", "ft", "hb", "hk", "rng", "sound"], &[
+        "touch-menus-h",
+    ]),
+    ("DEVLOG §886 + §892 + §910", &["fu", "p", "ft", "hb", "hk"], &[
+        "touch-menus",
     ]),
 ];
 

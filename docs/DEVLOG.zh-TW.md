@@ -11662,3 +11662,21 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
 - **沒跑的**：依 AGENTS 規則，表現層改動不跑比賽測試、cvc、平衡測試。
 - **還沒驗證**：沒有用眼睛看過，要等使用者試玩（`?p1=rukia`，指針 3 的站姿）。
 - 文件：`docs/duel/DUEL_RUKIA_CORE.md` §13（站姿那行）、新增 §13.1「Ribbon (look)」、§14 待辦第 3 項。
+
+## 910. 露琪亞上選角頁（2026-12-17）
+
+使用者：「我的意思就是直接實作到選角頁面」；選擇題回答：「退役舊測試（建議）」（不保留凍結的四人 key 模式）。
+
+- **選角頁**：`rukia` 從 `kits.json` `retired` 與 tuning `*RETIRED*` 移除；`*LM-CARDS*` 加她的卡（朽木ルキア，主題 KIDO / ZANJUTSU / THE DANCES，只用已烘焙的字形）；`menu_geom::NC` 4 → 5，`*LM-CARD-ORDER*` `[1,3,7,0]` → `[1,2,3,7,0]`：她是左起第二張，因為左右鍵依 `playable_roster` 的列舉順序（0,1,2,3,7）移動，這個卡序是它的旋轉，游標仍走到相鄰的卡。桌面一列五張、手機一欄。
+- **配置錯誤的根因**（Sonnet 修，主會話驗證）：`Search::warm` 只補建缺的池位與暫存位，沿用上一局的位子；人類座位留下的位子沒有大腦，換成 CPU 後在戰鬥中 `Brain::clone`（`menus` 場景第 1296 格 18 次配置）。改為開局時把每個池位與暫存位 `clone_from` 成這一局（`rs/duel-sim/src/cpu/mod.rs`）；單獨套在上一個提交上，`cvc` 三組 key 全部一致。
+- **種子抽籤**：CPU 參考對戰與除錯 2000+s 以亂數種子從可玩名單抽對戰組合，種子是在四人池找出的；名單變成五人會讓同一種子抽到別組（`hk`、`yk` 的 cvc 與 4 條 cvctag replay 因此不同）。`gate.rs` `start_cvc` 改為固定在凍結時的四人池抽（`SEED_POOL_RETIRED`），已退役的仍跳過；露琪亞照常能被指定與從選角頁選。我沒採用「程式碼寫死排除 rukia」的版本，因為下一個角色復出又要改。
+- **退役的舊對照**（PARITY_RETIRED.md，只剩選角頁本身造成的）：15 個 SELECT / 選單 / 觸控 draw 場景（controls、hint-on、select-2404、select-ya、settings-saved、touch-fight ×3、menus、pad、pause、results-1、sound、touch-menus ×2）；`menus` 的音效比對截在第 1296 格之前；gate-rows-2113 fixture 改由本建置產生（露琪亞加入 gate 的組合，80 → 111 行，前 18 行不變）。測試更新：`lhud_menu`（五張卡）、`lhud`（卡片字形）、`screens` `yamamoto_confirms`（左鍵 3 次）、`debug/scenes` `start_gate_pairings`、`fq`。
+- **閘門**：`cargo test --workspace --profile fast` 614 通過、0 失敗；clippy 乾淨；`draw --check` 139 個場景 2 OK、137 RETIRED、0 MISMATCH，全部 `allocs 0`；`replay-gate` 83 OK；`cvc --check`：ii/ik/kk 88 行、h 組 193 行、y 組 224 行一致；發布版建置、page-smoke、page-log、stills 見提交訊息。
+- **沒跑**：script-sweep（要數小時）；沒有比賽測試或平衡閘門（依規則）。選角頁還沒有人用眼睛看過。
+
+## 911. 模型分工改為 Sonnet / Haiku 實作、主會話檢定；安裝 Serena（2026-12-17）
+
+使用者：「你怎麼什麼都丟給 opus 製作www」、「我將主模型改回 opus，請你盡量將實作拆分成適度的子任務指派給 sonnet 與 haiku 執行，並有你來檢定」、「幫我安裝 https://github.com/oraios/serena 用以輔助開發」。
+
+- **分工**（AGENTS.md「Roles by model」，取代 §719 的「其餘自己做或交 Opus subagent」）：主會話（Opus）規劃並把實作拆成適度的子任務；需要判斷的（診斷、修正、退役清查）交 Sonnet，機械性的（固定指令的閘門、表格、搬檔）交 Haiku；不再用 Opus 實作代理。每份交回都由主會話看 diff、重跑關鍵閘門後才提交。§910 就是這樣做的：Sonnet 修配置與種子池，Haiku 跑閘門，我驗證 `warm` 修正單獨不影響 cvc、`gate.rs` diff 與 replay / cvc 結果。
+- **Serena**：`uv tool install -p 3.13 serena-agent`（2.1.0）；`claude mcp add serena -- serena start-mcp-server --context claude-code --project <repo>`（本機設定，不在 repo）；`.serena/project.yml` 的 language_servers 設為 `rust`、`python`；`serena project health-check` 通過（rust-analyzer 有啟動）。`.serena/` 加進 `.gitignore`。工具要新開對話才會出現。AGENTS.md 工具表加一列。
