@@ -127,6 +127,29 @@ docs/            文件，依主題分資料夾（bevy/ 是移植與把關的紀
 - [AGENTS.md](AGENTS.md)：給 AI agent 的專案總覽與工作規則。
 
 
+## 加速開發迭代
+
+改一個檔案就要等好幾分鐘重建測試，是因為 `--release` 開了 fat LTO 和單一 codegen unit：這是出網頁需要的設定，日常開發用不到。實測（DEVLOG §904）：碰一個 `duel-sim` 檔後重建測試，`--release` 578 秒，`--profile fast` 14 秒，測試結果完全相同。
+
+```sh
+cd rs
+cargo test --workspace --profile fast        # 日常：release 的 opt-level 3，關掉 LTO、16 個 codegen unit、增量編譯（target/fast/）
+cargo build --profile fast -p duel-tools     # 工具在 target/fast/duel-tools
+cargo test --workspace --release             # 最終把關與出網頁前仍用 release
+```
+
+**只改數值時不用編譯**（BEVY_PORT §7.3）：資料平常嵌在執行檔裡，開發時可以改成從磁碟讀。
+
+```sh
+tools/port/build-web.sh duel-app dist/rs-dev web-dev   # 建一次；dist 的 data/ 連結到 rs/duel-data/data
+python3 -m http.server -d dist/rs-dev 8000            # 開 http://localhost:8000/?data=dev，改 JSON 後重新整理就生效
+DUEL_DATA_DIR=rs/duel-data/data rs/target/fast/duel-tools cvc --check docs/bevy/cvc-tag.txt   # 原生工具同理
+```
+
+主控台會印 `data: dev …, checksum X (manifest Y)`；改完要提交前照常 `duel-tools repin-data`。跑正式把關前記得 `unset DUEL_DATA_DIR`。`?data=dev` 多吃約 6 MB 啟動記憶體，只限開發頁。
+
+**多個 worktree 共用編譯結果**：裝 sccache（`cargo install sccache --locked`），在 `~/.cargo/config.toml` 設 `[build] rustc-wrapper = "<家目錄>/.cargo/bin/sccache"`。每個 worktree 有自己的 `target/`，沒有它時每開一條平行線都要從零建置一次（約 18 分鐘）。連結器不用換：Rust 1.99 在 Linux 上預設已是 LLD。
+
 ## 需求
 
 **瀏覽器**：支援 WebGPU 的瀏覽器，例如 Chrome／Edge 113 以上（Windows、macOS、ChromeOS、Android；Linux 視顯示卡和驅動而定，可試 `google-chrome --enable-unsafe-webgpu --enable-features=Vulkan`）、Safari 26 以上、Windows 上的 Firefox 141 以上。不支援時頁面會顯示「WEBGPU UNAVAILABLE」。
@@ -141,6 +164,7 @@ docs/            文件，依主題分資料夾（bevy/ 是移植與把關的紀
 | Node.js | ≥ 22（本機 v22.18.0） | 執行 `tools/run.mjs`（用到內建的 `WebSocket`）與 wasm32 的重播閘門 |
 | Google Chrome | 系統上的 `google-chrome` | 無頭測試 |
 | Python 3 | 任意版本 | 產生測試腳本、把關工具、`python3 -m http.server` |
+| sccache（選用） | 0.21（`cargo install sccache --locked`，`~/.cargo/config.toml` 的 `rustc-wrapper`） | 各 worktree 共用依賴的編譯結果（見「加速開發迭代」） |
 
 ## 致謝與限制
 

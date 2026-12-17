@@ -125,6 +125,8 @@ cd rs && cargo test --workspace --profile fast             # day to day: same re
 - Data without a compile (dev only, BEVY_PORT §7.3): a `web-dev` dist links `data/` to `rs/duel-data/data`, so edit the JSON and
   reload with `?data=dev` (`tools/port/data-sync.sh DIST` makes it a copy); natively `DUEL_DATA_DIR=<dir> duel-tools cvc|replay|draw`.
   Both print `data: dev …, checksum X (manifest Y)`. The shipped page, the tools by default and the gates use the embedded copy.
+- sccache (optional, `~/.cargo/config.toml` `rustc-wrapper`) shares dependency builds across worktrees: without it every new lane
+  worktree builds from zero (~18 min). The linker is already LLD (Rust 1.99's default). README「加速開發迭代」, DEVLOG §904.
 - `build-web.sh CRATE OUT [release|web-dev]` builds `rs/CRATE` for wasm32, runs wasm-bindgen (the CLI at `rs/Cargo.lock`'s
   wasm-bindgen version, in `~/.cargo/bin`) and, for release, binaryen's `wasm-opt -Oz` (`WASM_OPT=` overrides the emsdk fallback). It
   ships `rs/duel-app/web/` beside the wasm: head.html spliced into index.html, sw.js's file list and `VERSION` filled, and a gzip copy
