@@ -11492,3 +11492,21 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
 
   模型比對測試裡改過的 14 個頭部模型（7 個身體的頭和它的墨線外殼）列為退役，其他模型照樣逐個數字比對。資料的檢查碼 33495d3f146d8d25 → 9508f88482cdede8。
 - 對照圖：一護、劍八用模型檢視器的頭部特寫拍，檜佐木不在檢視器裡，用遊戲的建模程式直接算頭部的正面、斜側面、側面。試玩版第 20 版。最終審查（Fable）：0 個嚴重、1 個重要（劍八大吼的嘴巴超出下巴，已修），小問題修了三個，修完全部檢查重跑，數字一樣。試玩版第 21 版。詳見 `docs/style/FACES.md`。
+
+## 900. 露琪亞第 1 批：始解接上核心系統（2026-12-17）
+
+使用者：「請幫我依據設計稿移植 rukia 到當前的遊戲系統中」
+
+照 `docs/duel/DUEL_RUKIA_CORE.md` §11 做第 1 批（只有始解；絕對零度和卍解的表還沒有，等下一輪決定，不自己編數字）。
+
+- **造型資料**：`rukia-art` 分支併進來，再修剪成只留始解用的（ru-0 / ru-18 / ru-50 的 clips 和 poses、霜的武器、`rukia-zero` / `rukia-bankai` 兩個身體拿掉，clips 95 → 48，要用時可從 `rukia-art` 重新取回）。資料檢查碼 33495d3f → 9508f884（臉部重做）→ b1b04f30。
+- **招式**：`kits.json` 的 `rukia/base`、`moves.json` 17 招（J1–J3、SA、三條 NS 各 3 段、AS1–AS3 含 AS3b），數字照 §11.1 / §11.2；動作借她舊的 `ru-s-*` clips，`clip_speed` 用 clip 的 active 標記對齊第一個命中幀。
+- **程式**：`rs/duel-sim/src/rukia/mod.rs`（`Hooks::NONE`、沒有自己的過場），登記進 `kit::REGISTRY`；`PORTED` 加 `rukia`，她的 96 個模型用新 id 670–765 接在原本 670 個後面（`tables.json` `mesh_ids`，對照答案 key 的測試只比前 670 個）；`*BRUSH-NAMES*` 加她的名字。
+- **覺醒保護**：沒有 `awaken_form` 又不是覺醒形態的角色，Mod+P 被拒絕（原本會 panic）。其他角色的規則不變。
+- **為了這一批的取捨（先說清楚）**：
+  1. 遠程招（白雷、蒼火墜、六杖光牢、白漣、月白的圈）先寫成帶 `ranged` 旗標的長窗口，像檜佐木的 NS1；真正的陷阱（hazard）、延遲圓盤、扇形留到下一批。
+  2. 三個 Kikon 先用通用的 `SOUL-BREAK-CINE`，§11.4 的分鏡等下一批。
+  3. 六種切換招式、覺醒量表 ×1.15（R11）、CPU 的切換策略還沒做。
+  4. 她在 `kits.json` 的 `retired` 和 `*RETIRED*` 裡**還留著**：SELECT 只有 4 張卡（`NC = 4`），第 5 張卡是版面決定，而且一解除退役，START-GATE 的配對、fuzzy-Q 頁、答案 key 的 gate 列都會跟著變。目前用 `?p1=rukia&p2=<kit>` 開打；`page.rs` 的測試改成這樣。
+- **數字**：`cargo test --workspace --release` 0 failed（含新的 `tests/rukia.rs`：資料形狀 + 對四位角色各一場 CPU 比賽跑完，沒有 halt）、clippy 0、`cvc --check` 88 / 193 / 224 全部一致、draw 139 個場景 OK / RETIRED、`allocs 0` 139/139、replay 83 / 99 OK、page-smoke 18/18。啟動記憶體：預設頁 114.4 MB，`?p1=rukia&p2=ichigo` 115.8 MB（上限 116.6 MB，只剩 0.8 MB，下一批加她的造型函式之前要先處理）。
+- CPU 是通用核心 CPU，沒調過：Rukia 對劍八 / 檜佐木各輸一場，對山本 / 一護各打到分數接近（跑 cpu 測試時 Konpaku 的結果），數字是試玩用的起點。

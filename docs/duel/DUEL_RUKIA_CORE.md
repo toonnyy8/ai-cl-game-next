@@ -1,6 +1,6 @@
 # SOUL DUEL: Rukia on the core system (preparation, 2026-12-17)
 
-Status: **batch 1 approved (the Shikai), not started**; the art spike is on the branch `rukia-art`. This file has the inventory, the port path, the gates and the questions for the user (§7). No code or data has
+Status: **batch 1 (the Shikai) built 2026-12-17, DEVLOG §900**, on the branch `rukia-core`; the art spike is merged from `rukia-art`. This file has the inventory, the port path, the gates and the questions for the user (§7). No code or data has
 changed yet.
 
 Rukia is roster 2. She was retired when the core system arrived (2026-10-27). Her code left `main` on 2026-11-12 and now lives on the
@@ -497,3 +497,15 @@ These are the places in the Rust code that block a fifth kit. The plan addresses
 **Tools**
 - `duel-tools` `cvc.rs` needs a pair letter for her.
 - `replay-gate.sh` needs her rows.
+
+## 13. Batch 1 as built (2026-12-17, DEVLOG §900)
+
+- Built: §11.1 / §11.2's tables as `rukia/base` (17 moves), the `rukia` module with `Hooks::NONE`, her art pruned to the Shikai (clips 95 → 48),
+  96 meshes (ids 670–765), the awaken guard (a kit with no `awaken_form` refuses Mod+P).
+- Simplified for now: the ranged hits are `ranged` windows (Hisagi's NS1 style), not hazards; the three Kikons play the generic
+  `SOUL-BREAK-CINE`; her `retired` entries stay in `kits.json` and `*RETIRED*` until SELECT has a fifth card (start her with
+  `?p1=rukia`); stances all play `ru-s-stance`.
+- Not built (the next batches): the six switch routes (§11.3), `aw_mult` ×1.15 (R11), the CPU's `dswitch` row, hazards, the cold gauge,
+  absolute zero and the Bankai (their tables are still open: §9).
+- Heap: startup 114.4 MB (default page) / 115.8 MB (`?p1=rukia&p2=ichigo`) of the 116.6 MB cap; the look functions of §3.1.1 will not fit
+  without lazy building or a recorded cap raise.
