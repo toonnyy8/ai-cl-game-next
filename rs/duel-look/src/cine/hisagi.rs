@@ -92,6 +92,15 @@ fn seg(h: &mut Hs, a: [f32; 3], b: [f32; 3], w: f32, pal: Option<(f32, f32)>) {
     }
 }
 
+/// A thin chain strand from A to B as one link (`chain::link`, half-width W at 40 % along): the same jade steel / pale jade as his
+/// live chain, so 鎖雨's hanging strands match the lashing ones (the user, 2026-12-17, DEVLOG §903).
+fn strand(h: &mut Hs, a: [f32; 3], b: [f32; 3], w: f32) {
+    let (dx, dy, dz) = (b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    let l = f_max(1e-3, f_hypot3(dx, dy, dz));
+    let (x, y, z) = (a[0] + 0.4 * dx, a[1] + 0.4 * dy, a[2] + 0.4 * dz);
+    link(&mut h.c, h.s.chain_ink, x, y, z, dx / l, dy / l, dz / l, l, w, 0.1);
+}
+
 /// HS-CINE-SHOWN-P — actor E is drawn this frame: not left off a card that shows the other alone.
 fn shown(sc: &Scene, e: Entity) -> bool {
     sc.cine.card_only.is_none_or(|o| o == e)
@@ -631,7 +640,7 @@ fn ka_on(k: i64, vp: [f32; 3], q: [f32; 3]) -> [f32; 3] {
 }
 
 /// port: %HS-KA-SKY — 鎖雨's sky (f34-136): 144 thin chains unrolled out of the split orb to their knees round the victim and hanging
-/// there; 30 of them lash him one by one (HITS), drawn as the black chain while they lash; all pulled back up f120-134.
+/// there; 30 of them lash him one by one (HITS), drawn as the full chain while they lash; all pulled back up f120-134.
 fn ka_sky(h: &mut Hs, vp: [f32; 3], side: usize, cf: i64, hits: &[i64; 30]) {
     if !(34..136).contains(&cf) {
         return;
@@ -670,17 +679,17 @@ fn ka_sky(h: &mut Hs, vp: [f32; 3], side: usize, cf: i64, hits: &[i64; 30]) {
         }
         if pr < 0.5 {
             let s = 2.0 * pr;
-            seg(h, p, [p[0] + s * (q[0] - p[0]), p[1] + s * (q[1] - p[1]), p[2] + s * (q[2] - p[2])], 0.016, None);
+            strand(h, p, [p[0] + s * (q[0] - p[0]), p[1] + s * (q[1] - p[1]), p[2] + s * (q[2] - p[2])], 0.016);
         } else {
             let s = 2.0 * pr - 1.0;
-            seg(h, p, q, 0.016, None);
+            strand(h, p, q, 0.016);
             for j in 0..3 {
                 e[j] = q[j] + s * (e[j] - q[j]);
             }
             if live {
                 h.chain2(q, e);
             } else {
-                seg(h, q, e, 0.014, None);
+                strand(h, q, e, 0.014);
             }
         }
     }
