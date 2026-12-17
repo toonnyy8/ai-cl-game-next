@@ -128,7 +128,7 @@ fn move_syms(mv: &duel_data::Move) -> Vec<&str> {
 #[test]
 fn hook_tables_cover_the_data() {
     let d = Data::embedded();
-    assert_eq!(REGISTRY.len(), 4);
+    assert_eq!(REGISTRY.len(), 5);
     for reg in REGISTRY {
         let c = reg.character.name().to_lowercase();
         for (form, k) in &d.kits.kits[&c] {
@@ -410,7 +410,7 @@ fn no_kit_arm_in_generic_modules() {
     ];
     const ALLOWED: [(&str, &str); 14] = [
         // the registry: the one place that names the kits
-        ("kit.rs", "pub static REGISTRY: &[&Reg] = &[&crate::ken::REG, &crate::ichigo::REG, &crate::hisagi::REG, &crate::yama::REG];"),
+        ("kit.rs", "pub static REGISTRY: &[&Reg] = &[&crate::ken::REG, &crate::ichigo::REG, &crate::hisagi::REG, &crate::yama::REG, &crate::rukia::REG];"),
         // CineName's declaration: a kit's cinematic id held in Match.cine (as state.rs holds Icc); duel-look and debug.rs match these
         // variants until Task 6; every reader in cine.rs goes through Reg.cines
         ("cine.rs", "Ken(crate::ken::cine::KenCine),"),

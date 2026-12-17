@@ -438,7 +438,7 @@ pub struct Reg {
 
 /// Every ported kit. Adding one is its module and an entry here; a kit of the data whose character is not here fails the load
 /// (`hooks_for`). (A static: its entries are compared by address.)
-pub static REGISTRY: &[&Reg] = &[&crate::ken::REG, &crate::ichigo::REG, &crate::hisagi::REG, &crate::yama::REG];
+pub static REGISTRY: &[&Reg] = &[&crate::ken::REG, &crate::ichigo::REG, &crate::hisagi::REG, &crate::yama::REG, &crate::rukia::REG];
 
 /// CHARACTER's registration, if his kit is ported.
 pub fn reg_of(c: Character) -> Option<&'static Reg> {

@@ -17,7 +17,7 @@ fn loads_every_file() {
     let counts = d.counts();
     assert_eq!(counts, d.manifest.counts);
     assert_eq!(counts.len(), 11);
-    assert_eq!(d.moves.len(), 549);
+    assert_eq!(d.moves.len(), 566);
     assert_eq!(d.manifest.skipped_tuning, 3);
 }
 
@@ -32,7 +32,7 @@ fn embedded_equals_load() {
 fn float_checksum_matches_manifest() {
     let d = data();
     assert_eq!(format!("{:016x}", checksum::floats(&d)), d.manifest.float_checksum);
-    assert_eq!(d.manifest.float_checksum, "2ea2dc5365025151"); // (2026-12-17: Rukia's art pruned to the Shikai (the ru-0- / ru-18- / ru-50- clips and poses, the frost and ice weapons, rukia-zero and -bankai dropped, DUEL_RUKIA_CORE §8; was d05deff7c82e6545 before the pruning); + Rukia's art rows merged from rukia-art (DUEL_RUKIA_CORE §3.1: 4 bodies, 24 weapons, 81 poses, 95 clips, 22 grip_clips), was 9508f88482cdede8; 2026-12-17: the faces' rebuild (FACES.md): the Ichigo / Hisagi / Kenpachi jaws, the ten head mesh counts, was 33495d3f146d8d25; 2026-12-14: STYLE_INKWASH §7: + *INK-SLASH-N*, -LEN, -SPEED, -CONE, -LIFE (the slash marks), was 96910dd0e0682d4b; 2026-12-14: STYLE_INKWASH step 2 merged on ink-batch: the six lanes' *INK-…* knobs (*INK-TRAIL-SMEAR*, *INK-AURA-MARK*, *INK-KEN-WAVE*, *INK-STAMP-STAIN-R*), was 99b9edc692c36d5c; 2026-12-14: STYLE_INKWASH step 2 ink-stamp lane: *INK-BACKING* [0.9, 1.0, 0.2], *INK-STAIN-SHAPE* [0.8, 0.8, 0.25, 0.75, 0.15, 0.6], + *INK-STAMP-STAIN-R* 1.8, was e51a72e7a5668aa6; 2026-12-14: + STYLE_INKWASH prototype's *INK-…* knobs and the ink preset's "wash", was b9b989b00702285b; 2026-12-14: + DUEL_HITFEEL batch 2's *HF-DMG-* knobs, was c0adccee3598972a; 2026-12-03: + *HF-DUCK-DMG*, was 12354ef6a34c2111; + DUEL_HITFEEL's *HF-…* knobs, batch 1; was 3ddcd77c9a34edf5, before that 6640f0fd66ac0848)
+    assert_eq!(d.manifest.float_checksum, "b1b04f306d95643c"); // (2026-12-17: + Rukia's Shikai kit (rukia/base, 17 moves, kits.json 13, *RETIRED* loses rukia; DUEL_RUKIA_CORE batch 1), was 2ea2dc5365025151; Rukia's art pruned to the Shikai (the ru-0- / ru-18- / ru-50- clips and poses, the frost and ice weapons, rukia-zero and -bankai dropped, DUEL_RUKIA_CORE §8; was d05deff7c82e6545 before the pruning); + Rukia's art rows merged from rukia-art (DUEL_RUKIA_CORE §3.1: 4 bodies, 24 weapons, 81 poses, 95 clips, 22 grip_clips), was 9508f88482cdede8; 2026-12-17: the faces' rebuild (FACES.md): the Ichigo / Hisagi / Kenpachi jaws, the ten head mesh counts, was 33495d3f146d8d25; 2026-12-14: STYLE_INKWASH §7: + *INK-SLASH-N*, -LEN, -SPEED, -CONE, -LIFE (the slash marks), was 96910dd0e0682d4b; 2026-12-14: STYLE_INKWASH step 2 merged on ink-batch: the six lanes' *INK-…* knobs (*INK-TRAIL-SMEAR*, *INK-AURA-MARK*, *INK-KEN-WAVE*, *INK-STAMP-STAIN-R*), was 99b9edc692c36d5c; 2026-12-14: STYLE_INKWASH step 2 ink-stamp lane: *INK-BACKING* [0.9, 1.0, 0.2], *INK-STAIN-SHAPE* [0.8, 0.8, 0.25, 0.75, 0.15, 0.6], + *INK-STAMP-STAIN-R* 1.8, was e51a72e7a5668aa6; 2026-12-14: + STYLE_INKWASH prototype's *INK-…* knobs and the ink preset's "wash", was b9b989b00702285b; 2026-12-14: + DUEL_HITFEEL batch 2's *HF-DMG-* knobs, was c0adccee3598972a; 2026-12-03: + *HF-DUCK-DMG*, was 12354ef6a34c2111; + DUEL_HITFEEL's *HF-…* knobs, batch 1; was 3ddcd77c9a34edf5, before that 6640f0fd66ac0848)
 }
 
 /// The typed structs read numbers through serde_json (f64, then `as f32`); the checksum parses each token exactly
@@ -158,14 +158,14 @@ fn typed_vols_match_walk() {
 #[test]
 fn params_typed_for_every_move() {
     let d = data();
-    assert_eq!(d.moves.len(), 549);
+    assert_eq!(d.moves.len(), 566);
     let m = |id: &str| &d.moves.iter().find(|m| m.id == id).unwrap_or_else(|| panic!("{id}")).params;
     assert_eq!(m("kenpachi/nozarashi/ke-s-n1a").ns_next.as_deref(), Some("ke-s-n1b"));
     assert!(d.moves.iter().any(|x| x.params.burst == Some([100, 150, 200, 260])));
     assert!(d.moves.iter().any(|x| x.params.chain == Some([-70.0, 70.0, 3.0, 0.8, 1.4])));
     assert!(d.moves.iter().any(|x| x.params.window == Some([2, 25])));
     assert_eq!(d.moves.iter().filter(|x| x.params.lv_up).count(), 16);
-    assert_eq!(d.moves.iter().filter(|x| x.params.melee_range.is_some()).count(), 109);
+    assert_eq!(d.moves.iter().filter(|x| x.params.melee_range.is_some()).count(), 115);
     let k = &d.kits.kits["kenpachi"]["nozarashi"].core;
     assert_eq!(k.ns, ["ke-s-n1a", "ke-s-n2a"]);
     assert!(k.sp_cost_mult.is_some() && !k.sp_free);

@@ -19,7 +19,7 @@ use std::collections::BTreeMap;
 /// The characters whose looks are ported: their bodies (the name or `<name>-…`), their kits' weapons and intro props (`:intro-weapon`),
 /// and the weapons their own looks draw that no kit names (HISAGI-DRAW's orb, hisagi-draw.lisp DRAW-WEAPON :hs-orb). `skeleton` is no
 /// character: 南's dead, a look body Yamamoto's looks pose (yama-look.lisp; it has no kit, so only its body is built).
-pub const PORTED: [(&str, &[&str]); 5] = [("kenpachi", &[]), ("ichigo", &[]), ("hisagi", &["hs-orb"]), ("yamamoto", &[]), ("skeleton", &[])];
+pub const PORTED: [(&str, &[&str]); 6] = [("kenpachi", &[]), ("ichigo", &[]), ("hisagi", &["hs-orb"]), ("yamamoto", &[]), ("skeleton", &[]), ("rukia", &[])];
 
 /// One mesh as `r_mesh_new` gets it: 9 floats a vertex (position, normal, sRGB colour).
 pub struct MeshData {

@@ -113,7 +113,7 @@ pub struct Params {
     pub stills: bool,
     /// `?lisp`: the user's rulings off (DIVERGENCES §1, `duel_sim::state::Rulings`): the frozen page's play, for page-log-check.
     pub lisp: bool,
-    /// Values no name matched (`p2=renji`), or a roster name with no kit in the data (`p1=rukia`: a retired kit; the frozen page has
+    /// Values no name matched (`p2=renji`), or a roster name with no kit in the data (`p1=senjumaru`: a retired kit; the frozen page has
     /// no URL start at all): logged, the default kept.
     pub bad: Vec<String>,
 }
@@ -444,8 +444,11 @@ mod tests {
     #[test]
     fn retired_name_is_still_bad() {
         let d = duel_data::Data::embedded();
-        let p = Params::parse("?p1=rukia&p2=senjumaru&p1=lille&p2=barro", &d);
-        assert_eq!((p.start, p.bad), (Some(Start::default()), vec!["p1=rukia".to_string(), "p2=senjumaru".into(), "p1=lille".into(), "p2=barro".into()]));
+        let p = Params::parse("?p2=senjumaru&p1=lille&p2=barro", &d);
+        assert_eq!((p.start, p.bad), (Some(Start::default()), vec!["p2=senjumaru".to_string(), "p1=lille".into(), "p2=barro".into()]));
+        // (Rukia has a kit since DUEL_RUKIA_CORE batch 1: the URL starts her, though SELECT still lists her retired)
+        let p = Params::parse("?p1=rukia&p2=ichigo", &d);
+        assert_eq!((p.start, p.bad.len()), (Some(Start { p1: duel_sim::components::Character::Rukia, p2: Ichigo, ..Start::default() }), 0));
         for (q, want) in [
             ("?p1=yamamoto&p2=yama", Start { p1: Yamamoto, p2: Yamamoto, ..Start::default() }),
             ("?p1=yama&p2=hisagi", Start { p1: Yamamoto, p2: Hisagi, ..Start::default() }),

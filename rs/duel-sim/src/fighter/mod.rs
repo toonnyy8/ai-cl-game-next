@@ -549,10 +549,13 @@ pub fn awaken_state_p(m: &Match, e: Entity) -> bool {
     crate::rules::awaken_state_ok_p(f.state, f.lock > 0, m.cine.is_some())
 }
 
-/// port: AWAKEN-READY-P (no :core holds :no-awaken).
+/// port: AWAKEN-READY-P (no :core holds :no-awaken). A kit with no `awaken_form` has nothing to awaken into (Rukia's batch 1: her
+/// absolute zero has no rules yet, DUEL_RUKIA_CORE §9): the press is refused instead of `gauges::awaken`'s panic.
 pub fn awaken_ready_p(m: &Match, e: Entity) -> bool {
     let g = m.gauges.get(e).expect("gauges");
-    crate::rules::awaken_allowed_p(&m.knobs, awaken_state_p(m, e), g.awaken, g.awakened)
+    let k = kit_of(m, e);
+    (k.awaken_form.is_some() || k.awakening)
+        && crate::rules::awaken_allowed_p(&m.knobs, awaken_state_p(m, e), g.awaken, g.awakened)
 }
 
 /// port: AWAKEN-PRESS!: Mod + P from any state that allows it, before the state's own step. T when he awakened.
