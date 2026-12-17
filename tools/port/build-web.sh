@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Bevy port: a crate of rs/ as a page (index.html + index.js + index.wasm, the Artifact publish flow's files, + index.gzip.wasm).
 #   tools/port/build-web.sh <crate> <out_dir> [release|web-dev]     e.g. tools/port/build-web.sh duel-app dist/rs-blank
-# release (default): the measured page's settings, then wasm-opt -Oz; web-dev: rs/Cargo.toml's fast profile, no wasm-opt.
+# release (default): the measured page's settings, then wasm-opt -Oz; web-dev: rs/Cargo.toml's fast profile, no wasm-opt, and data/
+# (a link to rs/duel-data/data) for `?data=dev`.
 # The page shell is rs/<crate>/web/index.html; for duel-app, the page files beside it in rs/duel-app/web/ ship with it (head.html
 # spliced into its <!--@HEAD@--> line, sw.js filled), as build.sh shipped duel/web's for the frozen page (copied here: M6-R4). Needs wasm-bindgen-cli at rs/Cargo.lock's wasm-bindgen version (~/.cargo/bin)
 # and binaryen's wasm-opt for release (emsdk's, or WASM_OPT). (From M0a's spike, docs/bevy/M0A_SPEED.md.)
@@ -33,4 +34,7 @@ if [ -n "$web" ]; then
   sed -i "s|@FILES@|[$(cd "$out" && printf "'./'"; for f in *; do [ -f "$f" ] && [ "$f" != sw.js ] && [ "$f" != index.wasm ] && printf ",'%s'" "$f"; done)]|" "$out/sw.js"
   sed -i "s/@VERSION@/$(cat "$out"/index.html "$out"/index.js "$out"/index.wasm "$web"/* | sha1sum | cut -c1-12)/" "$out/sw.js"
 fi
+# web-dev: data/ -> the repo's data, for the page's `?data=dev` (an edited JSON is a reload; tools/port/data-sync.sh makes it a copy;
+# docs/bevy/BEVY_PORT.md §7.3). A directory, so sw.js's list above skips it; a release dist has none.
+[ "$profile" = web-dev ] && [ "$crate" = duel-app ] && ln -s "$root/rs/duel-data/data" "$out/data"
 ls -l "$out"

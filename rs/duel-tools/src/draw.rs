@@ -388,15 +388,12 @@ pub fn draw_cmd(args: &[String]) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let data: &'static Data = Box::leak(Box::new(match &o.data {
-        Some(p) => match Data::load(p.as_ref()) {
-            Ok(d) => d,
-            Err(e) => {
-                println!("draw: data: {e}");
-                return ExitCode::FAILURE;
-            }
-        },
-        None => Data::embedded(),
+    let data: &'static Data = Box::leak(Box::new(match crate::tool_data(o.data.as_deref()) {
+        Ok(d) => d,
+        Err(e) => {
+            println!("draw: data: {e}");
+            return ExitCode::FAILURE;
+        }
     }));
     match run(&o, data) {
         Ok(code) => ExitCode::from(code),

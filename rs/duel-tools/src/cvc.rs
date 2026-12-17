@@ -144,7 +144,13 @@ pub fn cvc_cmd(args: &[String]) -> ExitCode {
     }
     let text = file.as_ref().and_then(|f| std::fs::read_to_string(f).ok()); // (an unreadable FILE fails in check)
     let rulings = pick_rulings(rulings, out.is_some(), text.as_deref());
-    let data: &'static duel_data::Data = Box::leak(Box::new(duel_data::Data::embedded()));
+    let data: &'static duel_data::Data = match crate::tool_data(None) {
+        Ok(d) => Box::leak(Box::new(d)),
+        Err(e) => {
+            println!("cvc: data: {e}");
+            return ExitCode::from(3);
+        }
+    };
     let mut got = vec![];
     for p in &pairs {
         match run_pair(data, p, seed, rulings) {

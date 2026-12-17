@@ -12,7 +12,7 @@ fn oracle() -> String {
 fn check_with(scene: &str, extra: &[&str]) -> String {
     let file = format!("{}/draw/{scene}.bin", oracle());
     assert!(std::path::Path::new(&file).exists(), "{file}: missing (set ORACLE)");
-    let o = Command::new(env!("CARGO_BIN_EXE_duel-tools")).args(["draw", "--check", &file, "--exact"]).args(extra).output().unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_duel-tools")).env_remove("DUEL_DATA_DIR").args(["draw", "--check", &file, "--exact"]).args(extra).output().unwrap();
     let out = String::from_utf8_lossy(&o.stdout).to_string();
     println!("{out}");
     // (or RETIRED: a requested change gave up some of its arrays, the rest still compared: docs/bevy/PARITY_RETIRED.md, §890)

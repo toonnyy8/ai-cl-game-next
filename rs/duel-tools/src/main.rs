@@ -14,6 +14,7 @@
 //! `repin-data [DIR]`: rewrite DIR's manifest.json (default rs/duel-data/data) from its data: the counts and the float checksum, so
 //! check-data passes after a hand edit of the JSON (M6-R3; the embedded copy changes on the next build).
 //! `cvc [--seed N] [--pairs ii,ik,kk] [--check FILE | --write FILE]`: G2's CPU matches, their RESULTS and hash lines (cvc.rs).
+//! Without DIR / `--data DIR`, check-data, replay, cvc and draw read the env `DUEL_DATA_DIR` (dev only: `tool_data`), else the embedded copy.
 //! `draw --check FILE.bin [--arrays …] [--frames A-B] [--skip A-B]… [--exact] [--log] [--unretire] [--data DIR]`: a draw-key scene replayed and its
 //! frames compared (draw.rs).
 mod cvc;
@@ -57,16 +58,23 @@ fn main() -> ExitCode {
     }
 }
 
+/// The tools' data, the one seam: DIR (check-data's argument, `--data DIR`), else the env `DUEL_DATA_DIR` (the dev loop: an edited
+/// copy without a rebuild; its `data: dev` line on stderr), else the embedded copy. Host tests never come here.
+pub fn tool_data(dir: Option<&str>) -> Result<Data, String> {
+    match (dir, std::env::var_os("DUEL_DATA_DIR")) {
+        (Some(p), _) => Data::load(p.as_ref()),
+        (None, Some(p)) => Data::load(p.as_ref()).inspect(|d| eprintln!("{}", d.dev_line(&p.to_string_lossy()))),
+        (None, None) => Ok(Data::embedded()),
+    }
+}
+
 fn check_data(dir: Option<&String>) -> ExitCode {
-    let d = match dir {
-        Some(p) => match Data::load(p.as_ref()) {
-            Ok(d) => d,
-            Err(e) => {
-                eprintln!("load failed: {e}");
-                return ExitCode::FAILURE;
-            }
-        },
-        None => Data::embedded(),
+    let d = match tool_data(dir.map(String::as_str)) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("load failed: {e}");
+            return ExitCode::FAILURE;
+        }
     };
     if check(&d) { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
@@ -104,15 +112,12 @@ fn replay_cmd(args: &[String]) -> ExitCode {
             return ExitCode::from(code);
         }
     };
-    let data = match &o.data {
-        Some(p) => match Data::load(p.as_ref()) {
-            Ok(d) => d,
-            Err(e) => {
-                println!("replay: data: {e}");
-                return ExitCode::FAILURE;
-            }
-        },
-        None => Data::embedded(),
+    let data = match tool_data(o.data.as_deref()) {
+        Ok(d) => d,
+        Err(e) => {
+            println!("replay: data: {e}");
+            return ExitCode::FAILURE;
+        }
     };
     let data: &'static Data = Box::leak(Box::new(data));
     if o.bench {
