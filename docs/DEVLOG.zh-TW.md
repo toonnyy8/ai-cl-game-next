@@ -11559,3 +11559,24 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
   - `?view`：`92.2 MB`；
   - 檢查：`duel-data` / `duel-look` / `duel-app` 測試 0 失敗（新增 `drop_mesh_sources_and_take_mesh_preserve_scene`、`alloc` 10/10）、`clippy` **0 / 0 / 0**、`page-smoke.sh` **18/18**（17 秒實戰全程 `wasm memory 112.5 MB`；純啟動／外觀生命週期改動，依常規不重跑對戰測試）。
 - **同步草擬**：於 `docs/duel/DUEL_RUKIA_CORE.md` §15–§16 補上絕對零度（`zero`）冷度量表數值（換指針 −45/−55 °C、SP 段 +12 °C、−18/−50/−150/−273.15 溫階與 10 秒卍解）與 `zero`／`bankai` 招式幀數表草案，待使用者確認「可以」後開工第 3 批。
+
+## 903. 斬擊特效分輕重、角色墨彩（2026-12-17）
+
+使用者：「1. 目前斬擊特效太過厚重又遮蔽視線，請在部份攻擊保持現在的厚重感，其他幫我調整的清爽一點 2. 我發現一護的血鎖、檜佐木的鎖鏈跟電擊特效都被厚重的墨黑包覆而看不出原色，請依據每個角色的專屬印象色調整對應的墨彩主題」；第一版後：「檜佐木的鎖鏈還是維持黑色」
+
+- **斬擊輕重**（STYLE_INKWASH §8）：
+  - 重（維持原樣）：SA、AS、NS 收尾段、`sp` 特殊技、破防、毀魂技、過場中的揮擊、反擊與破防命中的筆刷。
+  - 輕：NA、NS 中段、其他揮擊。刀光寬 ×0.58、壽命 ×0.7、濃度 ×0.75、軌跡 5 → 4 取樣、沒有灰墨帶；命中筆刷改成輕刀光撐過 hitstop（約原本的 36 %）；斬痕用輕級（2–3 道）。
+  - 新參數 `*INK-SWING-LIGHT*` [0.58, 0.7, 0.75, 4]；資料檢查碼 498217f3c1767a3c → 59d1faa369f28917。
+- **墨彩**（STYLE_INKWASH §9）：一護血鎖改紅墨鏈環＋紅芯；檜佐木電擊改白熱芯、亮玉綠、細深綠邊（IPAL 13、HODEN 閃光與飛沫）。檜佐木的鎖鏈依使用者第二句維持黑色（DUEL_HISAGI §22.10 不變）。
+- **閘門**（ink2 a8a6fa65，再於 main 合併後重跑）：主機測試 611 / 0 / 8；clippy 0 / 0 / 0；check-data PASS；cvc 88 / 193 / 224 全同；alloc 10；draw 2 OK + 137 RETIRED、allocs 0；page-smoke 18/18；對答案卷 stills `--twice` 137 張逐位元一致，無新退役；對 main 的 `--base`：121 張相同、16 張變動（12 張輕刀光、4 張紅血鎖）。
+- 未定：`sp` 算重級、從重招射出的飛行物在持有者已進輕招時命中會丟輕級斬痕，留待試玩。
+
+## 904. 加速編譯：fast 設定、sccache、資料免編譯熱載入（2026-12-17）
+
+使用者：「有沒有加速 rust 編譯的方式或解釋器來加快開發迭代週期？」；對「要不要裝 sccache？要不要另開一條線做免編譯的資料熱載入？」：「好」
+
+- **實測**（負載約 57 時，比例才有意義）：碰一個 `duel-look` 檔重建 release 測試 391 秒 → fast 11 秒；碰一個 `duel-sim` 檔 578 秒 → 14 秒；兩者測試結果都是 610 / 0 / 8。連結器已是 LLD（Rust 1.99 預設），換 mold 意義不大；Rust 沒有實用的解釋器可跑這個專案。
+- **`[profile.fast]`**（`rs/Cargo.toml`）：繼承 release，`lto = false`、`codegen-units = 16`、`incremental = true`，opt-level 3 不變。日常 `cargo test --profile fast`；最終閘門與出網頁維持 `--release`（AGENTS.md）。
+- **sccache 0.21.0**：`cargo install sccache --locked` 裝在 `~/.cargo/bin`（沒有 sudo），`~/.cargo/config.toml` 設 `rustc-wrapper`，讓各 worktree 共用依賴的編譯結果（不在 repo 內）。
+- **資料熱載入**（BEVY_PORT §7.3，data-hot 1191cd8a）：原生工具設 `DUEL_DATA_DIR=<dir>`（或 `--data DIR`）就從磁碟讀資料；web-dev dist 的 `data/` 連結到 `rs/duel-data/data`，網址加 `?data=dev` 重整即生效，主控台印 `data: dev …, checksum …`。正式網頁與主機測試一律用嵌入資料。`?data=dev` 會多約 6 MB 啟動 heap（只限開發頁）；跑閘門前要 `unset DUEL_DATA_DIR`。

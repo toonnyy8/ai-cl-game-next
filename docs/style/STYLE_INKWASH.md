@@ -293,3 +293,21 @@ the hit pends it (`Brush`[12]).
 A heavy-look hit of a LIGHT swing also throws the light tier of slash marks (2-3 short marks). Fire smears (Yamamoto's looks
 0, 3-5) take the width, span and presence; they have no wash and no dry step. Ichigo's charged-blade smears (`draw/ichigo.rs`)
 stay HEAVY (`vfx_smear` is the heavy tier).
+
+## 9. Kit-coloured ink for the chains and lightning (2026-12-17)
+
+The user (2026-12-17): 「我發現一護的血鎖、檜佐木的鎖鏈跟電擊特效都被厚重的墨黑包覆而看不出原色，請依據每個角色的專屬印象色調整對應的墨彩主題」
+(Ichigo's blood chains, Hisagi's chains and his electric effects are wrapped in heavy black ink and their colour does not read; give
+each its kit's own colour). After the first cut the user narrowed it: 「檜佐木的鎖鏈還是維持黑色」 (Hisagi's chains stay black).
+
+As built (branch ink-hue, then ink2 a8a6fa65):
+- **Ichigo's blood chain** (`draw/ichigo.rs` `vfx_ic_chain`): the links INK_CORE → INK_BLOOD (blood-red ink, deep crimson rim), the
+  core strand INK_BLOOD → PAL_BLOOD (red with a pale hot centre). It reads red first, ink second.
+- **Hisagi's lightning**: IPAL row 13 (JADE) retuned to a white-hot core, bright jade body and a thin jade-dark rim (it was a near-black
+  2 px rim); the HODEN flash disc and its flecks INK_JADE.
+- **Hisagi's chains: unchanged** (black kite for P1, P2's white-edged shard, DUEL_HISAGI §22.10 stands). The jade chain of the first
+  cut was reverted on the user's word; `chain.rs`, `bankai.rs` and `cine/hisagi.rs` are main's files.
+- Kenpachi's yellow and Yamamoto's fire already read in colour: no change.
+- Parity: no draw scene and no key still moves (the 16 draw scenes the jade chain moved are back to their old status); against main,
+  4 stills move with the red chain (fx-a hud-7 and ichigo-clones, mobile ichigo-clones and deck-ichigo). The lightning moves none, so
+  it has no gate: the playtest checks it.
