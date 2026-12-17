@@ -16,18 +16,18 @@ duel gate row seed 2 KENPACHI KENPACHI secs 181.7 winner P1 forms NOZARASHI NOZA
 duel evo seed 2 P1 94.2 P2 85.8 secs 181.7
 duel cups seed 2 P1 vs KENPACHI frames 8764 0 0 0 0 up12 0 up23 0 dn32 0 dn21 0 cash 0 far 0 0 guard 0 0
 duel cups seed 2 P2 vs KENPACHI frames 9152 0 0 0 0 up12 0 up23 0 dn32 0 dn21 0 cash 0 far 0 0 guard 0 0
-duel gate row seed 1 RUKIA YAMAMOTO secs 277.2 winner P2 forms BASE BANKAI blow 0 ko 1
-duel evo seed 1 P1 138.1 P2 148.4 secs 277.2
+duel gate row seed 1 RUKIA YAMAMOTO secs 275.6 winner P2 forms BASE BANKAI blow 0 ko 1
+duel evo seed 1 P1 135.8 P2 150.7 secs 275.6
 duel gate row seed 2 RUKIA YAMAMOTO secs 300.0 winner P2 forms BASE BANKAI blow 0 ko 0
 duel evo seed 2 P1 87.3 P2 135.2 secs 300.0
-duel gate row seed 1 RUKIA KENPACHI secs 177.9 winner P2 forms BASE NOZARASHI blow 0 ko 1
-duel evo seed 1 P1 79.9 P2 106.3 secs 177.9
-duel cups seed 1 P2 vs RUKIA frames 7356 0 0 0 0 up12 0 up23 0 dn32 0 dn21 0 cash 0 far 0 0 guard 0 0
-duel gate row seed 2 RUKIA KENPACHI secs 281.4 winner P1 forms BASE NOZARASHI blow 0 ko 1
-duel evo seed 2 P1 85.7 P2 92.9 secs 281.4
-duel cups seed 2 P2 vs RUKIA frames 17159 0 0 0 0 up12 0 up23 0 dn32 0 dn21 0 cash 0 far 0 0 guard 0 0
-duel gate row seed 1 RUKIA RUKIA secs 289.3 winner P2 forms BASE BASE blow 0 ko 1
-duel evo seed 1 P1 112.8 P2 116.9 secs 289.3
+duel gate row seed 1 RUKIA KENPACHI secs 226.0 winner P2 forms BASE NOZARASHI blow 0 ko 1
+duel evo seed 1 P1 80.3 P2 127.1 secs 226.0
+duel cups seed 1 P2 vs RUKIA frames 9727 0 0 0 0 up12 0 up23 0 dn32 0 dn21 0 cash 0 far 0 0 guard 0 0
+duel gate row seed 2 RUKIA KENPACHI secs 136.3 winner P2 forms BASE NOZARASHI blow 0 ko 1
+duel evo seed 2 P1 85.7 P2 93.7 secs 136.3
+duel cups seed 2 P2 vs RUKIA frames 5184 0 0 0 0 up12 0 up23 0 dn32 0 dn21 0 cash 0 far 0 0 guard 0 0
+duel gate row seed 1 RUKIA RUKIA secs 251.8 winner P2 forms BASE BASE blow 0 ko 1
+duel evo seed 1 P1 113.1 P2 116.9 secs 251.8
 duel gate row seed 2 RUKIA RUKIA secs 300.0 winner P2 forms BASE BASE blow 0 ko 0
 duel evo seed 2 P1 132.0 P2 121.6 secs 300.0
 duel gate row seed 1 ICHIGO YAMAMOTO secs 268.3 winner P1 forms KESSA BANKAI blow 0 ko 1
@@ -74,10 +74,10 @@ duel cups seed 2 P2 vs HISAGI frames 16813 0 0 0 0 up12 0 up23 0 dn32 0 dn21 0 c
 duel hisagi P1 seed 2 form BANKAI-BIND bind-even 40 b-near 4910 bind-frames 6637 binds 1 bind-arm 1 j3-push 1 r-mid 1141 r-near 2985 r-frames 4939 kin-hit 14 as1-hop 13 at-close 922 kin 74 at-mid 3580 at-far 1623 at-out 60
 duel gate row seed 1 HISAGI RUKIA secs 230.5 winner P1 forms BANKAI BASE blow 0 ko 1
 duel evo seed 1 P1 121.2 P2 78.9 secs 230.5
-duel hisagi P1 seed 1 form BANKAI j3-push 1 kin-hit 10 r-near 1332 r-mid 3578 r-frames 7885 as1-hop 11 at-close 1866 kin 44 at-mid 2453 at-far 1519 at-out 106
+duel hisagi P1 seed 1 form BANKAI j3-push 1 kin-hit 10 r-near 1328 r-mid 3580 r-frames 7885 as1-hop 11 at-close 1866 kin 44 at-mid 2453 at-far 1519 at-out 106
 duel gate row seed 2 HISAGI RUKIA secs 241.5 winner P1 forms BANKAI BASE blow 0 ko 1
 duel evo seed 2 P1 115.3 P2 80.0 secs 241.5
-duel hisagi P1 seed 2 form BANKAI r-mid 4044 kin-hit 8 r-near 1548 r-frames 8928 as1-hop 12 kin 40 at-close 1578 at-mid 2314 at-far 1349 at-out 323
+duel hisagi P1 seed 2 form BANKAI r-mid 4060 kin-hit 8 r-near 1548 r-frames 8928 as1-hop 12 kin 40 at-close 1578 at-mid 2314 at-far 1349 at-out 323
 duel gate row seed 1 HISAGI ICHIGO secs 243.4 winner P1 forms BANKAI-BIND KESSA blow 0 ko 1
 duel evo seed 1 P1 108.0 P2 157.4 secs 243.4
 duel ichigo P2 seed 1 awakened T ic-k-n1b-hit 1 ic-k-n1b 1 ic-k-n3c-whf 1 ic-k-n3c 1 ic-k-j2-whf 3 ic-k-as2b-whf 1 juji-wave-hit 1 ic-k-as2b 1 ic-k-as2-hit 1 ic-k-as2 1 ic-k-as1-blk 5 kikon-kessa-2 1 ic-k-as1-whf 3 ic-k-n3b-whf 2 ic-k-n3b 2 ic-k-n3a-hit 4 clones-vanished 6 ic-k-as3c-hit 3 ic-k-as3c 3 ic-k-as3b-hit 3 ic-k-as3b 3 ic-k-as3-hit 3 ic-k-as3 3 ic-k-j3-hit 3 ic-k-j3 3 ic-k-na4-hit 4 ic-k-na4 4 ic-k-na3-hit 4 ic-k-na3 4 ic-k-j2-hit 4 ic-k-j2 7 ic-k-sa1-hit 4 ic-k-sa1 4 ic-k-n1a-hit 5 ic-k-j1-whf 28 ic-k-n1a-whf 4 ic-k-n1a 9 ic-k-as1-hit 7 ic-k-as1 15 ic-k-j1-hit 17 ic-k-j1 45 ic-k-n3a-whf 6 clone-hit 20 ic-k-n3a 10 kessa-ticks 7326 ic-na4-whf 1 ic-n3b-hit 1 ic-as1-blk 1 ic-n1b-hit 1 ic-n1b 1 kikon-base-1 2 ic-as1-whf 2 ic-n1a-hit 4 ic-n3b-whf 1 ic-n3b 2 ic-j2-whf 1 ic-sa-hit 7 ic-sa 7 ic-n3a-hit 7 ic-n3a-whf 8 ic-n3a 15 ic-j1-whf 28 ic-as3c-hit 7 ic-as3c 7 ic-as3b-hit 7 ic-as3b 7 ic-as3-hit 7 ic-as3 7 ic-j3-hit 7 ic-j3 7 ic-na4-hit 7 ic-na4 8 ic-na3-hit 8 ic-na3 8 ic-as1-hit 12 ic-as1 15 ic-j2-hit 13 ic-j2 14 ic-j1-hit 16 ic-j1 44 ic-n1a-whf 6 ic-n1a 10
@@ -97,9 +97,9 @@ duel hisagi P2 seed 2 form BANKAI kin-hit 5 j3-push 3 r-mid 4648 r-near 826 r-fr
 duel gate YAMAMOTO YAMAMOTO: 2 matches, KOs 0, median 300.0 s, min 300.0, max 300.0 | 300. 300.
 duel gate YAMAMOTO KENPACHI: 2 matches, KOs 2, median 291.5 s, min 282.8, max 291.5 | 283. 292.
 duel gate KENPACHI KENPACHI: 2 matches, KOs 2, median 202.0 s, min 181.7, max 202.0 | 182. 202.
-duel gate RUKIA YAMAMOTO: 2 matches, KOs 1, median 300.0 s, min 277.2, max 300.0 | 277. 300.
-duel gate RUKIA KENPACHI: 2 matches, KOs 2, median 281.4 s, min 177.9, max 281.4 | 178. 281.
-duel gate RUKIA RUKIA: 2 matches, KOs 1, median 300.0 s, min 289.3, max 300.0 | 289. 300.
+duel gate RUKIA YAMAMOTO: 2 matches, KOs 1, median 300.0 s, min 275.6, max 300.0 | 276. 300.
+duel gate RUKIA KENPACHI: 2 matches, KOs 2, median 226.0 s, min 136.3, max 226.0 | 136. 226.
+duel gate RUKIA RUKIA: 2 matches, KOs 1, median 300.0 s, min 251.8, max 300.0 | 252. 300.
 duel gate ICHIGO YAMAMOTO: 2 matches, KOs 1, median 300.0 s, min 268.3, max 300.0 | 268. 300.
 duel gate ICHIGO KENPACHI: 2 matches, KOs 2, median 177.5 s, min 157.7, max 177.5 | 158. 177.
 duel gate ICHIGO RUKIA: 2 matches, KOs 2, median 278.8 s, min 270.3, max 278.8 | 270. 279.

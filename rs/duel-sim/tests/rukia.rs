@@ -88,7 +88,7 @@ fn shikai_core_matches_the_tables() {
     let kn = duel_sim::knobs::Knobs::from(data()).unwrap();
     assert_eq!((k.core.ns.len(), k.core.as_segs.len(), k.core.stances.len(), k.core.kikon_cines.len()), (3, 3, 3, 3));
     assert_eq!(k.awaken_form, None);
-    assert_eq!(k.moves.len(), 35); // 17 base + 18 switch-route moves
+    assert_eq!(k.moves.len(), 37); // 19 base (NA 5 links) + 18 switch-route moves
     for n in &k.core.ns {
         let seg = core_segments(data(), n);
         assert_eq!(seg.len(), 3, "{n}'s route");
@@ -280,4 +280,20 @@ fn cpu_matches_run_without_a_halt_and_use_switches() {
         println!("Rukia vs {foe:?}: {} steps, Konpaku {r0}-{r1} -> {k0}-{k1}, switches={sw}", m.match_tick);
     }
     assert!(total_switches > 0, "Rukia's CPU strategy must exercise her Shikai switch routes");
+}
+
+/// 2026-12-18 (DEVLOG §913): the NA string is five links, j1 > j2 > j3 > j4 > j5 on `q`; only the ender ru-j5 staggers.
+#[test]
+fn na_string_is_five_links() {
+    let k = find_kit(data(), "rukia", "base");
+    let chain = ["ru-j1", "ru-j2", "ru-j3", "ru-j4", "ru-j5"];
+    for w in chain.windows(2) {
+        assert!(k.strings.iter().any(|s| s[0] == w[0] && s[1] == "q" && s[2] == w[1]), "{} > {}", w[0], w[1]);
+    }
+    assert!(!k.strings.iter().any(|s| s[0] == "ru-j5"));
+    for n in chain {
+        let m = kit_move(data(), k, n).unwrap();
+        assert_eq!(kit_class(k, Some(m)), Some(MoveClass::Na), "{n}");
+        assert_eq!(m.hits[0].react == "stagger", n == "ru-j5", "{n}");
+    }
 }

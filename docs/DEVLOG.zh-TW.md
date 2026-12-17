@@ -11688,3 +11688,12 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
 - numpy 不裝進系統 Python（`/usr/bin/python3` 沒有 pip），改用 uv 的臨時環境跑：`uv run --no-project --python /usr/bin/python3 --with numpy --with pillow python3 tools/port/stills.py --rust dist/rs-release --twice --jobs 4`（632 s）。
 - 結果：137 張兩次渲染逐位元組相同；先前退役的 49 張都在各自的地板之上；新低於 0.98 的 9 張全是選角頁第五張卡的連帶：`menus` select-0 到 3（版面），`mobile` select / intro / neutral / close / paused（手機腳本在 y 600 的點擊落到別張卡，頁面停在 CHOOSE THE CPU，後四張拍到的仍是選角頁）。
 - 9 張依 M6-R3 退役（`tools/port/stills.py` `RETIRED`、`docs/bevy/PARITY_RETIRED.md`），共 58 張。直式戰鬥畫面仍由 `mobile` 的 cine / hud-* / results（debug 指令直接進場景）覆蓋。
+
+## 913. 露琪亞的 ATK 改成五段（2026-12-18）
+
+使用者：「請把露琪亞的 ATK 改成 5 段攻擊」
+
+- Shikai 的 NA 由三段改五段：`ru-j1 > ru-j2 > ru-j3 > ru-j4 > ru-j5`（`kits.json` strings 加兩條，moves / cls 加兩招）。
+- 數值（S / A / R，傷害，反應）：J1 14/3/12 32 flinch、J2 8/3/13 32 flinch 不變；J3 9/3/18 40 stagger → 9/3/14 34 flinch；J4 新 8/3/13 34 flinch（`ru-s-enbu` 重用）；J5 新 12/3/20 44 stagger（`ru-s-k3` 重用），加 `ender` 旗標（同一護、檜佐木的 J3）。射程仍 1.5，美術測試的繪製射程在 ±0.15 m 內，未改。
+- 測試：新增 `na_string_is_five_links`；moves 584 → 586、Rukia kit 35 → 37、checksum `515f6b2c44f33274`；`gate-rows-2113.txt`（§910 起是本 build 自己的釘）重釘 15 行，全是露琪亞參戰的場次（含 HISAGI vs RUKIA 兩列）。
+- 閘門：`cargo test --workspace --profile fast` 615 passed / 0 failed；clippy 乾淨；`check-data PASS`；`cvc --check` 88 / 193 / 224 行相等；`alloc` 11 passed。細節見 DUEL_RUKIA_CORE §17。

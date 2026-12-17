@@ -389,7 +389,9 @@ Every number is a knob for play. The table's columns:
 |---|---|---|---|---|---|
 | J1 | 14 / 3 / 12 | 32 | 1.5 | flinch | one-handed cut, the left hand free (A) |
 | J2 | 8 / 3 / 13 | 32 | 1.5 | flinch | the return cut |
-| J3 | 9 / 3 / 18 | 40 | 1.5 | stagger | Kaien's spinning cut (A) |
+| J3 | 9 / 3 / 14 | 34 | 1.5 | flinch | Kaien's spinning cut (A); a middle link since 2026-12-18 (§17: was 9 / 3 / 18, 40, stagger) |
+| J4 | 8 / 3 / 13 | 34 | 1.5 | flinch | an overhead into a forward diagonal cut (`ru-s-enbu`, reused) |
+| J5 | 12 / 3 / 20 | 44 | 1.5 | stagger | the overhead cleave, the ender (`ru-s-k3`, reused) |
 | SA | 14 / 6 / 22 | 2 × 26 | 2.2 | flinch, stagger | a two-hit turn, the ribbon swung round (A: the dance-like spins) |
 
 ### 11.2 The three NS routes and their AS
@@ -657,3 +659,12 @@ All numbers below are knobs (`tuning.json` / `rukia::state`). Only the Shikai co
 | b `ru-b-n3b` | 12 / 3 / 18 | 85 | 2.6 | stagger (`stun 28`) | melee deep-freeze lock |
 | c `ru-b-n3c` | 16 / 3 / 32 | 140 | 3.2 | knockdown | ice-dust crumble burst |
 | `AS3` `ru-b-as3` > `3b` | 10 / 3 / 14 > 14 / 4 / 32 | 75 > 135 | 3.4 | stagger > knockdown | freeze > crumble to ice dust |
+
+## 17. NA five links (2026-12-18, DEVLOG §913)
+
+The user, 2026-12-18: 「請把露琪亞的 ATK 改成 5 段攻擊」
+
+- The NA string goes from 3 links to 5: `ru-j1 > ru-j2 > ru-j3 > ru-j4 > ru-j5` (`strings` `[ru-j3, q, ru-j4]`, `[ru-j4, q, ru-j5]`; both moves in `kits.rukia.base` `moves` and `cls` as `na`).
+- Table as built (S / A / R, dmg, react): J1 14/3/12 32 flinch, J2 8/3/13 32 flinch (both unchanged); J3 9/3/18 40 stagger -> 9/3/14 34 flinch (whiff 24 -> 20; clip unchanged); J4 new 8/3/13 34 flinch, `ru-s-enbu` (clip_speed 1.375, whiff 20, adv_block -2); J5 new 12/3/20 44 stagger, `ru-s-k3` (clip_speed 2.167, whiff 26, adv_block -4), flagged `ender` on the move and its hit like Ichigo's and Hisagi's J3 (the flag makes the next move off a landed ender chase: `end_chase`). Reach 1.5 and the vol are J1-J3's; `duel-look/tests/art.rs` drawn reach stays within +-0.15 m (no reach change).
+- Tests: `na_string_is_five_links` (the chain, only J5 staggers); `rukia.rs` kit move count 35 -> 37; `duel-data` moves 584 -> 586, float checksum ea9085646d78cd1c -> 515f6b2c44f33274. `gate-rows-2113.txt` (this build's own regression pin since §910): every Rukia row and the rows after them in the seeded stream re-pinned (15 lines); no frozen-key row.
+- Gates: `cargo test --workspace --profile fast` 615 passed, 0 failed; clippy `-D warnings` clean; `check-data PASS`; `cvc --check` 88 / 193 / 224 lines equal (Rukia is in none of them); `alloc` 11 passed; no Rukia trial rows in the key (the Lisp trials are retired).
