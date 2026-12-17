@@ -2,7 +2,7 @@
 //! %HS-KIN, %HS-TSUMUJI-CUTS (the Bankai's forms draw the sickles and the bolt through %HS-DRAW too).
 use super::chain::{chain2, coil, sparks, vfx_hs_chain, wound, Pen};
 use super::{jp, HsLook, Knobs, Wpn};
-use crate::fx::shapes::{drawing_no, f_clamp, fx_crescent, fx_disc, fx_shard, fx_star, hash01, tring, INK, INK_CORE, INK_WASH, PAL_GOLD, PAL_HIT, PAL_JADE};
+use crate::fx::shapes::{drawing_no, f_clamp, fx_crescent, fx_disc, fx_shard, fx_star, hash01, tring, INK, INK_CORE, PAL_GOLD, PAL_HIT, PAL_JADE};
 
 /// STYLE_INKWASH: Hisagi's spots inside ink (fx-toon-pal.wgsl IPAL 13 / 14): jade or gold with an ink rim and a paper core.
 pub(crate) const INK_JADE: f32 = INK + PAL_JADE;
@@ -301,8 +301,9 @@ pub fn hs_draw(c: &mut Ctx, s: &mut HsLook, kn: &Knobs, wp: &Wpn, jm: &[Mat4; NJ
 }
 
 /// port: %HS-HODEN-BURST — 放電's burst on the victim AGE frames after its hit, at his chest (VJM his joints): a jade star, eight jagged
-/// bolts with white cores, ink flecks, a jade ring and light; sized by the distance factor (`*hs-g*` [0]). STYLE_INKWASH: the flash an
-/// ink blot with a paper core, the star, bolts and ring jade inside ink, the flecks an ink wash.
+/// bolts with white cores, ink flecks, a jade ring and light; sized by the distance factor (`*hs-g*` [0]). STYLE_INKWASH: the flash, the
+/// star, bolts, flecks and ring jade ink with a white-hot core (IPAL 13; the flash an ink blot and the flecks an ink wash until the
+/// user's 「看不出原色」, 2026-12-17).
 pub fn hoden_burst(c: &mut Ctx, s: &HsLook, kn: &Knobs, vjm: &[Mat4; NJ], age: i64) {
     let p = jp(vjm, kn.ji.chest, 0.0, 0.0, 0.0);
     let d = s.g[0];
@@ -317,7 +318,7 @@ pub fn hoden_burst(c: &mut Ctx, s: &HsLook, kn: &Knobs, vjm: &[Mat4; NJ], age: i
     let [x0, y0, z0] = p;
     let r = sz * sc;
     if fl > 0.5 {
-        fx_disc(c, x0, y0, z0, 0.5 * r, 0.1, 990.0 + dr, INK_CORE, 0.98, -1.0);
+        fx_disc(c, x0, y0, z0, 0.5 * r, 0.1, 990.0 + dr, INK_JADE, 0.98, -1.0);
     }
     fx_star(c, x0, y0, z0, 0.2 * r, 0.8 * r, 9, dr, 0.0, 0.0, 0.2, 950.0 + dr, INK_JADE, k, 0.3);
     for i in 0..8 {
@@ -340,7 +341,7 @@ pub fn hoden_burst(c: &mut Ctx, s: &HsLook, kn: &Knobs, vjm: &[Mat4; NJ], age: i
             fx_shard(c, mx, my, mz, ex / el, ey / el, ez / el, el, 0.014, 0.06, sd + 40.0, PAL_HIT, k, 0.18);
             (px, py, pz) = (qx, qy, qz);
         }
-        fx_shard(c, px, py, pz, ux, uy, uz, 0.18 * r, 0.03, 0.2, 1000.0 + fi + dr, INK_WASH, k, 0.12);
+        fx_shard(c, px, py, pz, ux, uy, uz, 0.18 * r, 0.03, 0.2, 1000.0 + fi + dr, INK_JADE, k, 0.12);
     }
     let pp = jp(vjm, kn.ji.pelvis, 0.0, 0.0, 0.0);
     tring(c, pp[0], 0.0, pp[2], 1.3 * r, 0.05 * sc, INK_JADE, k, 970.0 + dr, 32);

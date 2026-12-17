@@ -164,7 +164,9 @@ pub fn cloak_pose(jm: &mut [Mat4; NJ], ic: &mut IcState, side: usize, clock: f32
 // ---------------------------------------------------------------- the looks
 
 /// port: ichigo-look.lisp VFX-IC-CHAIN — a blood chain from P0 to P1: ink links (shards turned alternately), a BLOOD core, presence K.
-/// (STYLE_INKWASH: the links are ink with a paper core, the core a blood wash)
+/// (STYLE_INKWASH: the links a blood-red ink with its deep crimson rim (IPAL 10), the core a bright blood hairline with a pale hot
+/// centre (PAL 10, not ink), so the chain reads red first, ink second: the user, 2026-12-17, 「一護的血鎖…被厚重的墨黑包覆而看不出原色」;
+/// the links were black ink with a paper core until then)
 pub fn vfx_ic_chain(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], k: f32) {
     let ([x0, y0, z0], [x1, y1, z1]) = (p0, p1);
     let (dx, dy, dz) = (x1 - x0, y1 - y0, z1 - z0);
@@ -175,9 +177,9 @@ pub fn vfx_ic_chain(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], k: f32) {
     for i in 0..n {
         let u = (0.5 + i as f32) / n as f32;
         let (px, py, pz) = (x0 + u * dx, y0 + u * dy, z0 + u * dz);
-        fx_shard(c, px, py, pz, ux, uy, uz, 0.16, if i % 2 == 0 { 0.045 } else { 0.02 }, 0.05, i as f32 + 400.0 + dr, INK_CORE, k, 0.1);
+        fx_shard(c, px, py, pz, ux, uy, uz, 0.16, if i % 2 == 0 { 0.045 } else { 0.02 }, 0.05, i as f32 + 400.0 + dr, INK_BLOOD, k, 0.1);
         if i % 2 == 0 {
-            fx_shard(c, px, py, pz, ux, uy, uz, 0.08, 0.012, 0.05, i as f32 + 460.0, INK_BLOOD, k, 0.14);
+            fx_shard(c, px, py, pz, ux, uy, uz, 0.08, 0.012, 0.05, i as f32 + 460.0, PAL_BLOOD, k, 0.14);
         }
     }
 }

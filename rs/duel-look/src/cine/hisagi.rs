@@ -7,7 +7,7 @@
 #![allow(clippy::approx_constant)] // the Lisp's literals as written (3.1415927, 1.0472, 0.7854, ...), not the f32 consts: CL float rules
 use super::{during, Card};
 use crate::draw::hisagi::bankai::{glint, rest_polar};
-use crate::draw::hisagi::chain::{chain2, coil, kite, vfx_hs_chain, Pen};
+use crate::draw::hisagi::chain::{chain2, coil, kite, link, vfx_hs_chain, Pen};
 use crate::draw::hisagi::shikai::place;
 use crate::draw::hisagi::{jp, HsLook, Knobs as HsKnobs, Wpn};
 use crate::draw::FrameOut;
@@ -153,7 +153,7 @@ fn aw_wind(c: &mut Ctx, pos: [f32; 3], cf: i64, from: i64, k0: i32) {
 }
 
 /// port: %HS-COIL-RUN — the first UPTO of N links of a coil of chain round joint J of JM (radius R, YA to YB along its up axis, TURNS
-/// turns): solid black (%HS-BLACK-KITE), each along the helix.
+/// turns): his chain's links (`chain::link`, 2026-12-17; solid black before), each along the helix.
 #[allow(clippy::too_many_arguments)]
 fn coil_run(h: &mut Hs, jm: &[Mat4; NJ], j: usize, r: f32, ya: f32, yb: f32, turns: f32, n: i64, upto: i64) {
     for i in 0..n.min(upto).max(0) {
@@ -164,7 +164,7 @@ fn coil_run(h: &mut Hs, jm: &[Mat4; NJ], j: usize, r: f32, ya: f32, yb: f32, tur
         let q = jp(jm, j, r * f_sin(a1), ya + u1 * (yb - ya), r * f_cos(a1));
         let (dx, dy, dz) = (q[0] - p[0], q[1] - p[1], q[2] - p[2]);
         let l = f_max(1e-4, f_hypot3(dx, dy, dz));
-        h.kite(p[0], p[1], p[2], dx / l, dy / l, dz / l, 0.045, if i % 2 == 0 { 0.02 } else { 0.009 }, 0.1);
+        link(&mut h.c, h.s.chain_ink, p[0], p[1], p[2], dx / l, dy / l, dz / l, 0.045, if i % 2 == 0 { 0.02 } else { 0.009 }, 0.1);
     }
 }
 

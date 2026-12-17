@@ -2,7 +2,7 @@
 //! %HS-SPARKS, %HS-BOLT-SEG / %HS-VOLT (縛雷's lightning along the binding chain), %HS-LO-TRAIL.
 use super::{jp, Knobs};
 use super::shikai::INK_JADE;
-use crate::fx::shapes::{drawing_no, f_clamp, fx_shard, fx_star, hash01, INK_CORE, PAL_HIT, PAL_INK, PAL_STEEL};
+use crate::fx::shapes::{drawing_no, f_clamp, fx_shard, fx_star, hash01, PAL_HIT, PAL_INK, PAL_JADE, PAL_STEEL};
 use crate::fx::stamps::envelope;
 use crate::fx::{f_hypot3, vtx, Ctx, Mode};
 use crate::rig::{Mat4, NJ};
@@ -16,13 +16,42 @@ pub struct Pen {
 }
 
 /// port: %HS-BLACK-KITE — a solid black camera-facing kite at (X0 Y0 Z0) along the unit U, LEN long, half-width W0, pushed PUSH m toward
-/// the eye (6 alpha vertices at uv 0); INK (P2): the original ink link (FX-SHARD +PAL-INK+, W0 / 0.7, its default push).
+/// the eye (6 alpha vertices at uv 0); INK (P2): the original ink link (FX-SHARD +PAL-INK+, W0 / 0.7, its default push). His chain's
+/// links draw through `link` since 2026-12-17; the kite stays black for his cinematics' marks and P2's flow.
 #[allow(clippy::too_many_arguments)]
 pub fn kite(c: &mut Ctx, ink: bool, x0: f32, y0: f32, z0: f32, ux: f32, uy: f32, uz: f32, len: f32, w0: f32, push: f32) {
     if ink {
         fx_shard(c, x0, y0, z0, ux, uy, uz, len, 1.43 * w0, 0.03, 700.0 + 100.0 * w0, PAL_INK, 0.9, 0.1);
         return;
     }
+    flat_kite(c, KITE_BLACK, x0, y0, z0, ux, uy, uz, len, w0, push);
+}
+
+/// The black kite's colour, and his chain's (the user, 2026-12-17: 「檜佐木的鎖鏈…被厚重的墨黑包覆而看不出原色，請依據每個角色的專屬印象色
+/// 調整」): P1's links a dark jade-tinted steel with a pale jade glint down the heavy ones (his spot, fx-toon-pal.wgsl PAL 13), so the
+/// chain reads as his metal, not a black cut-out; P2's the pale jade shard (PAL_JADE, not ink), the value opposite as the mirror's
+/// two sets of chains were (DUEL_HISAGI §22.10: P1 black, P2 white-edged).
+const KITE_BLACK: [f32; 3] = [0.035, 0.035, 0.05];
+const LINK_STEEL: [f32; 3] = [0.16, 0.30, 0.25];
+const LINK_GLINT: [f32; 3] = [0.58, 0.82, 0.70];
+
+/// A chain link at (X0 Y0 Z0) along the unit U, LEN long, half-width W0 (the kite's arguments): P1's jade steel with the glint on a
+/// heavy link (W0 > 0.02), INK (P2) the pale jade shard.
+#[allow(clippy::too_many_arguments)]
+pub fn link(c: &mut Ctx, ink: bool, x0: f32, y0: f32, z0: f32, ux: f32, uy: f32, uz: f32, len: f32, w0: f32, push: f32) {
+    if ink {
+        fx_shard(c, x0, y0, z0, ux, uy, uz, len, 1.43 * w0, 0.03, 700.0 + 100.0 * w0, PAL_JADE, 0.9, 0.1);
+        return;
+    }
+    flat_kite(c, LINK_STEEL, x0, y0, z0, ux, uy, uz, len, w0, push);
+    if w0 > 0.02 {
+        flat_kite(c, LINK_GLINT, x0, y0, z0, ux, uy, uz, 0.7 * len, 0.3 * w0, push + 0.02);
+    }
+}
+
+/// %HS-BLACK-KITE's quad in colour RGB.
+#[allow(clippy::too_many_arguments)]
+fn flat_kite(c: &mut Ctx, rgb: [f32; 3], x0: f32, y0: f32, z0: f32, ux: f32, uy: f32, uz: f32, len: f32, w0: f32, push: f32) {
     let e = c.cam.eye;
     let (dx, dy, dz) = (e[0] - x0, e[1] - y0, e[2] - z0);
     let d = f_max(1e-3, f_hypot3(dx, dy, dz));
@@ -36,15 +65,16 @@ pub fn kite(c: &mut Ctx, ink: bool, x0: f32, y0: f32, z0: f32, ux: f32, uy: f32,
     let (tx, ty, tz) = (x + f * ux, y + f * uy, z + f * uz);
     let (bx, by, bz) = (x - b * ux, y - b * uy, z - b * uz);
     for (px, py, pz) in [(tx, ty, tz), (x + w * sx, y + w * sy, z + w * sz), (bx, by, bz), (tx, ty, tz), (bx, by, bz), (x - w * sx, y - w * sy, z - w * sz)] {
-        vtx(v, px, py, pz, 0.0, 0.0, 0.035, 0.035, 0.05, 1.0);
+        vtx(v, px, py, pz, 0.0, 0.0, rgb[0], rgb[1], rgb[2], 1.0);
     }
 }
 
-/// A trail piece in ink wash (STYLE_INKWASH §6, swing trails; the trails' kites before): the kite's shard as ink with a paper core,
-/// LOAD 1 wet at the head .. 0 dry at the tail, as its presence, so the tail pieces are thinner and paler with a wider pooled rim.
+/// A trail piece in ink wash (STYLE_INKWASH §6, swing trails; the trails' kites before): the kite's shard as jade ink with a paper core
+/// (INK_CORE's black ink until 2026-12-17: his chain's own colour), LOAD 1 wet at the head .. 0 dry at the tail, as its presence, so
+/// the tail pieces are thinner and paler with a wider pooled rim.
 #[allow(clippy::too_many_arguments)]
 pub fn stroke(c: &mut Ctx, x0: f32, y0: f32, z0: f32, ux: f32, uy: f32, uz: f32, len: f32, w0: f32, push: f32, load: f32, seed: f32) {
-    fx_shard(c, x0, y0, z0, ux, uy, uz, len, 1.43 * w0, 0.03, 700.0 + seed, INK_CORE, 0.3 + 0.65 * f_clamp(load, 0.0, 1.0), push);
+    fx_shard(c, x0, y0, z0, ux, uy, uz, len, 1.43 * w0, 0.03, 700.0 + seed, INK_JADE, 0.3 + 0.65 * f_clamp(load, 0.0, 1.0), push);
 }
 
 /// port: VFX-HS-CHAIN — Kazeshini's chain from A to B sagging SAG m at its middle (SAG < 0: -SAG m of slack, its lowest link 3 cm off
@@ -65,7 +95,7 @@ pub fn vfx_hs_chain(c: &mut Ctx, pen: Pen, a: [f32; 3], b: [f32; 3], sag: f32, k
         let (ux, uy, uz) = (dx / tl, ty / tl, dz / tl);
         let even = i % 2 == 0;
         if pen.black {
-            kite(c, pen.ink, px, py, pz, ux, uy, uz, 0.13, if even { 0.028 } else { 0.013 }, 0.1);
+            link(c, pen.ink, px, py, pz, ux, uy, uz, 0.13, if even { 0.028 } else { 0.013 }, 0.1);
         } else {
             fx_shard(c, px, py, pz, ux, uy, uz, 0.13, if even { 0.04 } else { 0.018 }, 0.03, i as f32 + 700.0 + dr, PAL_INK, k, 0.1);
             if even {
@@ -111,7 +141,7 @@ pub fn wrist_coil(c: &mut Ctx, ink: bool, jm: &[Mat4; NJ], j: usize) {
         let q = jp(jm, j, 0.065 * f_sin(a1), y1, 0.065 * f_cos(a1));
         let (dx, dy, dz) = (q[0] - p[0], q[1] - p[1], q[2] - p[2]);
         let l = f_max(1e-4, f_hypot3(dx, dy, dz));
-        kite(c, ink, p[0], p[1], p[2], dx / l, dy / l, dz / l, 0.06, if i % 2 == 0 { 0.022 } else { 0.01 }, 0.1);
+        link(c, ink, p[0], p[1], p[2], dx / l, dy / l, dz / l, 0.06, if i % 2 == 0 { 0.022 } else { 0.01 }, 0.1);
     }
 }
 
