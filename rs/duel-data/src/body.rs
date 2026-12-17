@@ -37,7 +37,8 @@ pub struct Weapon {
 #[derive(Deserialize, Debug, Clone)]
 #[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Section {
-    Solid { ink: i32, ink_color: Option<i64>, verts: Vec<[f32; 9]> },
+    /// `ink`: the hull's width in ink widths (`defweapon`'s `:ink`; 0 = none). An f32: Rukia's ice and frost blades use 0.6 / 0.7.
+    Solid { ink: f32, ink_color: Option<i64>, verts: Vec<[f32; 9]> },
     Glow { emissive: f32, color: i64, verts: Vec<[f32; 9]> },
 }
 

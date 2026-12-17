@@ -139,9 +139,9 @@ impl Meshes {
                 let part = match s {
                     duel_data::Section::Solid { ink, ink_color, verts } => {
                         let floats: Vec<f32> = verts.iter().flatten().copied().collect();
-                        let h = (*ink > 0).then(|| {
+                        let h = (*ink > 0.0).then(|| {
                             let mut h = vec![];
-                            hull(&mut h, &floats, 0, floats.len(), *ink as f32, 0.8, hexc(ink_color.unwrap_or_else(|| t_ink.of(None))));
+                            hull(&mut h, &floats, 0, floats.len(), *ink, 0.8, hexc(ink_color.unwrap_or_else(|| t_ink.of(None))));
                             h
                         });
                         let id = m.put(&reg, &format!("{key}[{i}][0]"), floats);
