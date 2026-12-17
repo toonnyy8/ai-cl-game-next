@@ -291,6 +291,7 @@ fn na_string_is_five_links() {
         assert!(k.strings.iter().any(|s| s[0] == w[0] && s[1] == "q" && s[2] == w[1]), "{} > {}", w[0], w[1]);
     }
     assert!(!k.strings.iter().any(|s| s[0] == "ru-j5"));
+    assert!(k.core.as_by_press.as_deref() == Some(&[1, 1, 2, 2, 3][..]));
     for n in chain {
         let m = kit_move(data(), k, n).unwrap();
         assert_eq!(kit_class(k, Some(m)), Some(MoveClass::Na), "{n}");

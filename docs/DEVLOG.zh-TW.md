@@ -11697,3 +11697,11 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
 - 數值（S / A / R，傷害，反應）：J1 14/3/12 32 flinch、J2 8/3/13 32 flinch 不變；J3 9/3/18 40 stagger → 9/3/14 34 flinch；J4 新 8/3/13 34 flinch（`ru-s-enbu` 重用）；J5 新 12/3/20 44 stagger（`ru-s-k3` 重用），加 `ender` 旗標（同一護、檜佐木的 J3）。射程仍 1.5，美術測試的繪製射程在 ±0.15 m 內，未改。
 - 測試：新增 `na_string_is_five_links`；moves 584 → 586、Rukia kit 35 → 37、checksum `515f6b2c44f33274`；`gate-rows-2113.txt`（§910 起是本 build 自己的釘）重釘 15 行，全是露琪亞參戰的場次（含 HISAGI vs RUKIA 兩列）。
 - 閘門：`cargo test --workspace --profile fast` 615 passed / 0 failed；clippy 乾淨；`check-data PASS`；`cvc --check` 88 / 193 / 224 行相等；`alloc` 11 passed。細節見 DUEL_RUKIA_CORE §17。
+
+## 914. 露琪亞 NA 各段對應的指針；MCTS 延後計時跨場重置（2026-12-18）
+
+使用者：「J1, J2 對應指針一 J3, J4 對應指針二 J5 對應指針三」
+
+- `as-by-press` [1,2,3] → [1,1,2,2,3]：J1、J2 後按 SP 出 AS1（指針一），J3、J4 出 AS2（指針二），J5 出 AS3（指針三），同一護、檜佐木、劍八。
+- 連帶找到的 bug：`Match.mc_next`（MCTS 延後到哪一格）從 Lisp 起就不隨新對戰重置，同一個 session 的第二場（再戰、CPU 對 CPU、對戰列 2113）會在碰到舊的格數時讓搜尋停 6 步；所以露琪亞的對戰一變，後面一護對山本、一護對一護的列也跟著變。`mc_full_reset` 補上重置（Sonnet 診斷：單獨換新 Match 即回到 275.5，換新 Search 不變，只清 mc_next 即回到 275.5）。
+- 閘門：測試全過、clippy 乾淨、check-data PASS、cvc 88 / 193 / 224 行相等、replay 83 OK、draw 2 OK + 137 RETIRED（allocs 0）、alloc 11 passed、page-smoke 18/18 全過；`gate-rows-2113.txt`（§910 起本 build 自己的釘）重釘 39 行：露琪亞參戰的列，加上一護對山本 seed 1（268.3 → 275.5，與單場一致）、一護對一護 seed 1（300.0 → 232.3）。

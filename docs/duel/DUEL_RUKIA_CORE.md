@@ -668,3 +668,10 @@ The user, 2026-12-18: 「請把露琪亞的 ATK 改成 5 段攻擊」
 - Table as built (S / A / R, dmg, react): J1 14/3/12 32 flinch, J2 8/3/13 32 flinch (both unchanged); J3 9/3/18 40 stagger -> 9/3/14 34 flinch (whiff 24 -> 20; clip unchanged); J4 new 8/3/13 34 flinch, `ru-s-enbu` (clip_speed 1.375, whiff 20, adv_block -2); J5 new 12/3/20 44 stagger, `ru-s-k3` (clip_speed 2.167, whiff 26, adv_block -4), flagged `ender` on the move and its hit like Ichigo's and Hisagi's J3 (the flag makes the next move off a landed ender chase: `end_chase`). Reach 1.5 and the vol are J1-J3's; `duel-look/tests/art.rs` drawn reach stays within +-0.15 m (no reach change).
 - Tests: `na_string_is_five_links` (the chain, only J5 staggers); `rukia.rs` kit move count 35 -> 37; `duel-data` moves 584 -> 586, float checksum ea9085646d78cd1c -> 515f6b2c44f33274. `gate-rows-2113.txt` (this build's own regression pin since §910): every Rukia row and the rows after them in the seeded stream re-pinned (15 lines); no frozen-key row.
 - Gates: `cargo test --workspace --profile fast` 615 passed, 0 failed; clippy `-D warnings` clean; `check-data PASS`; `cvc --check` 88 / 193 / 224 lines equal (Rukia is in none of them); `alloc` 11 passed; no Rukia trial rows in the key (the Lisp trials are retired).
+
+### 17.1 AS by press (2026-12-18, DEVLOG §914)
+
+The user, 2026-12-18: 「J1, J2 對應指針一 J3, J4 對應指針二 J5 對應指針三」
+
+- `core.as-by-press` [1,2,3] -> [1,1,2,2,3]: an SP after J1 or J2 starts AS1 (pointer 1), after J3 or J4 AS2 (pointer 2), after J5 AS3 (pointer 3). The same shape as Ichigo's, Hisagi's and Kenpachi's.
+- Test: `na_string_is_five_links` asserts the table (`rukia.rs`, kit `base`).

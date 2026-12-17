@@ -261,6 +261,7 @@ fn mc_full_request(m: &mut Match, s: &mut Search, e: Entity, b: &mut Brain, est:
 /// port: MC-FULL-RESET — a match starts: no plan, no job, no stats; the strategy layer's selections too (START-MATCH).
 pub fn mc_full_reset(m: &mut Match, s: &mut Search) {
     m.mc_plan = [0; 10];
+    m.mc_next = [0; 2]; // (not Lisp's: `*mc-next*` survived a match, so a stale tick of the last one blocked this one's search for 6 steps)
     s.drop_mc_jobs();
     s.mc_stats = [0; 4];
     s.drop_strat_jobs();
