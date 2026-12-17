@@ -1,0 +1,53 @@
+{
+ "version": "13e6e5b3",
+ "score": 1.0,
+ "checks": [
+  {
+   "id": "joint_range",
+   "ok": true,
+   "value": 0,
+   "channels": []
+  },
+  {
+   "id": "floor",
+   "ok": true,
+   "value": 0.021
+  },
+  {
+   "id": "link",
+   "skipped": "entered from ru-s-stance by a crossfade, never a cut; frame 0 is the stance pose itself",
+   "value": 0.728
+  },
+  {
+   "id": "loop_seam",
+   "ok": true,
+   "value": 0.0
+  },
+  {
+   "id": "jump",
+   "ok": true,
+   "value": 0.007
+  },
+  {
+   "id": "foot_slide",
+   "ok": true,
+   "value": 0.0
+  },
+  {
+   "id": "twinning",
+   "ok": true,
+   "value": 0.0
+  },
+  {
+   "id": "root_yaw",
+   "ok": true,
+   "value": 0.0
+  },
+  {
+   "id": "tip_floor",
+   "ok": true,
+   "value": -0.091
+  }
+ ],
+ "key": "b4c10b69e274"
+}

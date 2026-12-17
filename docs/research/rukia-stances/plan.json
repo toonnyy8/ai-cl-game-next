@@ -1,0 +1,117 @@
+{
+ "style": [
+  "Rukia stands small, light and upright: knees soft, weight never deep, head level, gaze always on the opponent; a stance is a held pose that breathes, not a move.",
+  "One slow breath per 2.4 s loop: the chest rises at most 2 cm, hands and tip drift at most 3-6 cm, every key eases, nothing snaps.",
+  "Weight: 1 on the back (right) leg, side-on; 2 even, square; 3 on the planted left leg, the right foot light on its toes, a dancer's footing.",
+  "The ribbon (an assumption until her look hook is ported: draw/rukia.rs has none yet, DUEL_RUKIA_CORE §14) trails from the pommel, so a clip steers it only through the sword hand. In 1 and 2 the sword hand is still; only 3 turns the pommel in a small circle so the ribbon will loop. The blockout strip shows no ribbon: each stance must read from body and blade alone.",
+  "Head line: the same eye height in all three. 1 looks past the edge of the raised left palm; 2 looks from behind the upright blade, the blade splitting the face; 3 tilts the head about 10 degrees down along the blade, eyes still on the opponent.",
+  "What must differ, all three at once: the blade tip (1 low BEHIND her, 2 high ABOVE her head in front, 3 at the FLOOR in front), the left hand (1 open at the face, 2 on the hilt, 3 low by the left thigh), the chest's facing (1 turned about 40 degrees to her right, left shoulder leading; 2 square; 3 turned about 20 degrees to her left, right side leading).",
+  "Silhouette test at thumbnail size: 1 = a raised arm at the face with a low tail behind; 2 = one vertical line through the face; 3 = one vertical line from the hand down to the floor.",
+  "Frame 0 is the stance itself, as in every shipped per-pointer stance (ke-z-st-1..3, ya-st-*): the anim player crossfades into it from ru-s-stance or any move; the first key equals the last."
+ ],
+ "notes": [
+  "FRAMES: f is game frames at 60 Hz (the pilot's 18+3+18=39; sheet.py time = f * speed / 60, speed 1.0 with no move). dur 2.4 s = f 144. Beats span 0-144. Do NOT rescale to 0-72: that compiles to a 1.2 s loop.",
+  "GEOMETRY (clip-fk of ru-s-stance f0, rukia + sode-no-shirayuki): pelvis 0.72 m up, chest 0.96, shoulders 1.07, head joint (chin) 1.18, head top about 1.35; sword hand to tip 0.72 m. Each row anchors on the TIP; the hand height follows from it. Where a beat gives a hand height it agrees with the tip and 0.72 m.",
+  "LINK: enter stays ru-s-stance f0 (the crossfade's source), but frame 0 is the stance pose itself (anim.py apart reads frame 0; shipped per-pointer stances do the same). The Body's brief must tell the animator to copy each row's skip.link, with its reason, into the sheet's skip; without it every cell fails link (weight 2).",
+  "SEAM: the f144 key copies f0's from and set verbatim (seam tolerance 1e-4; the clip cannot reference itself before install)."
+ ],
+ "rows": [
+  {
+   "clip": "ru-s-stance-1",
+   "body": "rukia",
+   "weapon": "sode-no-shirayuki",
+   "role": "stance",
+   "enter": {
+    "clip": "ru-s-stance",
+    "frame": 0
+   },
+   "dur": 2.4,
+   "loop": true,
+   "skip": {
+    "link": "a stance is reached by the anim player's crossfade, never by a cut; frame 0 is the stance pose itself, as in the shipped per-pointer stances"
+   },
+   "intent": "Pointer 1, kido: she stands side-on with her open left palm raised before her face like a sight, the sword trailing low behind her right hip, as if about to cast.",
+   "beats": [
+    {
+     "f": "0",
+     "pose": "Feet a shoulder-width apart, left foot forward, right foot back and turned out; hips and chest turned about 40 degrees to her right so the left shoulder faces the opponent; knees soft, weight about 60 percent on the back (right) leg. Left arm raised, elbow bent and pointing down, open palm upright about 20 cm in front of her face at eye height (about 1.25 m), fingers up, palm toward the opponent; she looks past its edge. Right arm hangs down and back, nearly straight, the sword hand at hip height (about 0.75 m) just behind the right hip. TIP: about 0.3 m above the floor and about 0.7 m behind her centre, i.e. the blade about 40 degrees below level, pointing back."
+    },
+    {
+     "f": "72",
+     "pose": "The breath: chest up about 1 cm, the left palm drifts about 3 cm toward the opponent, the blade tip sinks about 3 cm; feet, hips and head do not move."
+    },
+    {
+     "f": "144",
+     "pose": "Exactly the f0 pose: copy f0's from and set verbatim (loop seam)."
+    }
+   ],
+   "apart": "The only stance with a hand at the face and the blade tip BEHIND her: a raised left palm in front of the eyes and a low sword trailing back."
+  },
+  {
+   "clip": "ru-s-stance-2",
+   "body": "rukia",
+   "weapon": "sode-no-shirayuki",
+   "role": "stance",
+   "enter": {
+    "clip": "ru-s-stance",
+    "frame": 0
+   },
+   "dur": 2.4,
+   "loop": true,
+   "skip": {
+    "link": "a stance is reached by the anim player's crossfade, never by a cut; frame 0 is the stance pose itself, as in the shipped per-pointer stances"
+   },
+   "intent": "Pointer 2, swordsmanship: she faces him square with both hands on the hilt and the blade standing upright before her face, a swordswoman's guard.",
+   "beats": [
+    {
+     "f": "0",
+     "pose": "Chest and hips square to the opponent (within about 10 degrees), right foot a half step forward, knees soft, weight even on both feet. Both hands on the hilt about 25 cm in front of her chest, a hand's width right of her centre line: right hand on top just under the guard at chin height (about 1.18 m), left hand below it at the pommel about 12 cm lower. Right elbow out to the side and higher than the left elbow, which is tucked to the ribs (the arms must not mirror). Blade upright, tilted about 10 degrees forward toward the opponent, its line just in front of her face. TIP: about 1.9 m up, about 0.5 m above the top of her head, about 0.3 m in front of her."
+    },
+    {
+     "f": "72",
+     "pose": "The breath: she sinks about 2 cm at the knees, the hilt lowers about 2 cm with her, the blade stays upright; the arms keep their shape."
+    },
+    {
+     "f": "144",
+     "pose": "Exactly the f0 pose: copy f0's from and set verbatim (loop seam)."
+    }
+   ],
+   "apart": "The only stance with the blade tip HIGH above her head: one vertical blade line splitting her face, both hands together on the hilt."
+  },
+  {
+   "clip": "ru-s-stance-3",
+   "body": "rukia",
+   "weapon": "sode-no-shirayuki",
+   "role": "stance",
+   "enter": {
+    "clip": "ru-s-stance",
+    "frame": 0
+   },
+   "dur": 2.4,
+   "loop": true,
+   "skip": {
+    "link": "a stance is reached by the anim player's crossfade, never by a cut; frame 0 is the stance pose itself, as in the shipped per-pointer stances"
+   },
+   "intent": "Pointer 3, the dances: a dancer's poise with the sword held point-down before her, the pommel turning a slow small circle so the ribbon loops around it.",
+   "beats": [
+    {
+     "f": "0",
+     "pose": "Upright, narrow footing: left foot planted under her and carrying the weight, right foot a short step forward resting on its toes; hips and chest turned about 20 degrees to her left so the right side leads. Right arm forward and down, elbow slightly bent, the sword hand about 30 cm in front of her right hip at lower-rib height (about 0.87 m: tip height plus the 0.72 m blade). Blade vertical, point straight down. TIP: about 15 cm above the floor in front of her right foot, never through the floor. Left arm low and relaxed, the open hand beside the left thigh, palm down, well away from the face. Head tilted about 10 degrees down along the blade, eyes on the opponent."
+    },
+    {
+     "f": "48",
+     "pose": "The pommel's circle, first quarter: the sword hand about 6 cm to her left and 3 cm up; the blade pivots about its tip, so the tip barely moves and stays point-down; the body breathes up about 1 cm."
+    },
+    {
+     "f": "96",
+     "pose": "The circle's far side: the sword hand about 6 cm to her right and 3 cm forward of f0, tip still nearly fixed; the body settles back."
+    },
+    {
+     "f": "144",
+     "pose": "Exactly the f0 pose: copy f0's from and set verbatim (loop seam)."
+    }
+   ],
+   "apart": "The only stance with the blade tip at the FLOOR in front of her and the only one whose sword hand keeps moving: a vertical line from hand to floor, the left hand low."
+  }
+ ]
+}

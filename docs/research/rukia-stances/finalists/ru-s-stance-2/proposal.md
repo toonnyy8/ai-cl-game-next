@@ -1,0 +1,5 @@
+Body: a square guard stance (pelvis and chest at 0 twist, weight even, knees soft); both hands on the hilt in front of the chest, right elbow out and higher than the tucked left, blade held up with the tip high above the head.
+Keys: f0 is the guard pose written from zero (the beat's full description, noted "guard"); f72 is the breath (root down 2 cm, shins and thighs +2 to +3 deg, noted "breath"); f144 repeats f0 verbatim from zero for the loop seam.
+Last run (run 1 of 4, not repeated): score 1.00, failed checks none, as printed by anim.py cell.
+Not fixed: no failed check to fix, so no further runs. Looking at strip.png, the hands sit near chin-to-chest height as the beat asks, but the blade leans forward on the side view, its tip about 0.7-0.8 m ahead of the face by eye (beat: about 0.3 m) and the front view does not show a single vertical line through the face; the audit does not measure the tip's position, so it passed.
+Refine: pull the blade tip back toward the head, with upper-arm-r flex lower (about 40 deg instead of 55) and hand-r flex more positive to lift the blade upright, keep the rest of the keys and the breath.

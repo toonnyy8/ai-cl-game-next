@@ -11615,3 +11615,24 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
 - **dream-rsi**：策略改寫由 Opus 寫（屬規劃）；選定策略仍只能縮小網格。
 - **未驗證**：第一批真實 batch 才會看出 Haiku 主體是否會鬆散記帳或在 blocked 後繼續自試；防線是「分數由工具印出、不手打」、blocked 規則，以及 Director 讀每份交回。外觀第 6 題還沒對已接受與負例做過校準（`SKILL.md`「What a review may say」要求先做）。
 - 文件：`skills/duel-anim-pipeline/SKILL.md`、`reference.md`（「Who does what」）、`assets/review_brief.md`、`assets/cell_brief.md`；AGENTS.md 的 skill 表。
+
+## 907. 露琪亞卍解三個站姿：第一批用 Haiku 主體跑（2026-12-17）
+
+使用者：「開始」（回應 §906 後提出的「用這個 skill 做露琪亞的三段卍解姿態」）。
+
+- **分工**：Director（Opus）寫計畫列與風格卡；Body（Haiku）跑 drsi 迴圈；Animator（Haiku）寫姿勢表；Director 審核連環圖；Runner 為 `anim.py`。
+- **計畫**：`ru-s-stance-1` 鬼道（左掌在臉前、刀低垂身後）、`ru-s-stance-2` 斬術（雙手握柄、刀直立於臉前）、`ru-s-stance-3` 斬魄刀（刀尖朝下、刀尾迴旋）。格數 0–144（2.4 s、60 Hz），第 0 格是各自的站姿，因此每張 sheet 以 `skip.link` 說明（由 `ru-s-stance` 交叉淡入）。
+- **第一輪**（每個 clip 6 格：3 支分枝的第 0 格與 3 格精修）：全部量到 1.0，唯一例外是 `ru-s-stance-3` 的 b1_a0 記為 0.7692（上臂 −97°，超出出貨範圍），之後被超過四次工具呼叫上限的 animator 覆寫，磁碟上變成 1.0；帳本不改，這格不作定稿，覆寫後的檔案留在工作區 `quarantine/`。
+- **分開度**（`anim.py apart`，第一輪定稿）：1 與 2 關節 0.261／刀尖 1.918；1 與 3 關節 0.292／刀尖 2.038；2 與 3 關節 0.063（低於 0.12）、刀尖 0.85 通過。
+- **審核第一輪**（Opus，六題＋外觀）：1、2 `accept`（附小修：1 的刀尾在正面像第三條腿；2 的刀尖要收回頭上）；3 `retake`（刀尖朝下、刀貼地；左手放低；右手放在右胯前）。
+- **retake 輪**（新工作區 `ru-s-stance-3-retake`，六格）：b0 兩格失敗 twinning（0.9231）；b1_a0、b1_a1、b2_a0、b2_a1 全部 1.0。Opus 審核選 **b1_a1**（唯一同時具備三項修正且通過審計的格子）。它的小修（左臂要貼大腿、刀尖在 f62–f103 不要晃）不改變結論。
+- **定稿**（`docs/research/rukia-stances/finalists/`）：三支 clip 的 sheet、proposal、audit、strip、clip，以及兩張審核連環圖與計畫列。
+- **還沒做**：
+  - 未裝進 `rs/duel-data/data/clips.json`，未接到三個指針的站姿，也沒有 ribbon（`ru-s-stance-3` 的刀尾迴旋沒有 look 端的 ribbon 可接）。
+  - 未跑 clip-fk 的刀尖高度檢查。
+  - 審計的速度條在 f48、f96 有尖峰（所有格子共享的插值），與風格卡「不要 snap」的要求相違，要在真頁面看。
+  - 還沒有你的眼睛看過。
+- **流程的教訓**（記在這裡，不改 skill 的結論）：
+  - 第一輪的 b1_a0 覆寫是 animator 超過上限，所以 skill 的 4 次工具呼叫上限要由 Body 強制檢查（目前只靠 brief）。
+  - ru-s-stance-1 b0_a0 的一筆記分是手打的（1.0，與工具印出的值相同）。
+  - 計畫列沒有 `direction`，所以三支分枝的第 0 格 brief 完全相同，分枝多樣性只來自 animator；精修格中有兩條線是在已經 1.0 的 sheet 上跑的，白花了成本。

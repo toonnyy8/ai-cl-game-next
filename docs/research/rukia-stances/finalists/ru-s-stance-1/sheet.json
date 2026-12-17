@@ -1,0 +1,31 @@
+{
+ "clip": "ru-s-stance-1",
+ "body": "rukia",
+ "weapon": "sode-no-shirayuki",
+ "role": "stance",
+ "loop": true,
+ "enter": {"clip": "ru-s-stance", "frame": 0},
+ "skip": {"link": "a stance is reached by the anim player's crossfade, never by a cut; frame 0 is the stance pose itself, as in the shipped per-pointer stances"},
+ "keys": [
+  {"f": 0, "from": "enter", "note": "stance: kido, left palm before the face, sword trailing low behind the right hip",
+   "set": {
+    "pelvis": {"twist": -15}, "spine": {"twist": -10}, "chest": {"twist": -15, "flex": -4}, "neck": {"twist": -10}, "head": {"twist": -12},
+    "thigh-l": {"flex": 15}, "shin-l": {"flex": 20}, "thigh-r": {"flex": -15}, "shin-r": {"flex": 20},
+    "root": {"u": -0.02},
+    "shoulder-l": {"flex": 0}, "upper-arm-l": {"flex": 70, "side": 10}, "lower-arm-l": {"flex": 80}, "hand-l": {"flex": 0},
+    "shoulder-r": {"flex": 0}, "upper-arm-r": {"flex": -60}, "lower-arm-r": {"flex": -10}, "hand-r": {"flex": -20}
+   }},
+  {"f": 72, "set": {
+    "chest": {"flex": -5}, "root": {"u": -0.01},
+    "upper-arm-l": {"flex": 74},
+    "upper-arm-r": {"flex": -62}
+   }, "note": "breath: chest up, palm drifts, tip sinks"},
+  {"f": 144, "from": "enter", "set": {
+    "pelvis": {"twist": -15}, "spine": {"twist": -10}, "chest": {"twist": -15, "flex": -4}, "neck": {"twist": -10}, "head": {"twist": -12},
+    "thigh-l": {"flex": 15}, "shin-l": {"flex": 20}, "thigh-r": {"flex": -15}, "shin-r": {"flex": 20},
+    "root": {"u": -0.02},
+    "shoulder-l": {"flex": 0}, "upper-arm-l": {"flex": 70, "side": 10}, "lower-arm-l": {"flex": 80}, "hand-l": {"flex": 0},
+    "shoulder-r": {"flex": 0}, "upper-arm-r": {"flex": -60}, "lower-arm-r": {"flex": -10}, "hand-r": {"flex": -20}
+   }, "note": "loop seam: exactly f0"}
+ ]
+}

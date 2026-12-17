@@ -131,5 +131,6 @@ Rust + Bevy 移植（2026-11-26 起；M5 一致性掃尾的自動閘門 2026-12-
 | [ki-ai/](research/ki-ai/) | 劍八 vs 一護對戰組合 CPU 的第 1、2 步：兩人的幀數資料表（生成腳本）、原生模擬驗證的連段目錄、對這個對手的手段（DUEL_MATCHUP_AI §3） |
 | [ki-ai-drsi/](research/ki-ai-drsi/) | 劍八 vs 一護風格 CPU 的 dream-rsi 工作區，雙方各一個：三輪的 cell、冠軍、策略、coordinator 腳本（DUEL_MATCHUP_AI §8–§11）；見其 README |
 | [anim-pipeline/](research/anim-pipeline/) | 動畫製作流程（skill `duel-anim-pipeline`，DEVLOG §905）的依據與試點：LLM 動作規劃研究報告 2024–2026（中文）、試點 clip 的計畫列、四格姿勢表與量測、盲審用連環圖 |
+| [rukia-stances/](research/rukia-stances/) | 露琪亞卍解三個指針的站姿（`ru-s-stance-1/2/3`，DEVLOG §907）：Opus 計畫列、三個定稿的連環圖與量測、兩輪審核的連環圖；未裝進遊戲 |
 | [hisagi/notes.md](research/hisagi/notes.md) | 檜佐木修兵的原作研究：始解風死的形狀與用法、小說裡的卍解風死絞縄、外觀、RoS 與 Brave Souls 的招式（英文，附來源與 A～D 等級，2026-10-16） |
 | [hisagi/motion-refs.md](research/hisagi/motion-refs.md) | 檜佐木的動作風格研究：原作各場戰鬥的神態、混沌之刃／鎖鐮術／繩鏢／RoS 四種參考、始解與卍解每個招式格位的動作提案、定裝照的造型細節（英文，附來源與 A～D 等級，2026-10-17） |

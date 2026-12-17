@@ -1,0 +1,13 @@
+{
+ "clip": "ru-s-stance-2", "body": "rukia", "weapon": "sode-no-shirayuki",
+ "role": "stance",
+ "enter": {"clip": "ru-s-stance", "frame": 0},
+ "marks": {},
+ "skip": {"link": "a stance is reached by the anim player's crossfade, never by a cut; frame 0 is the stance pose itself, as in the shipped per-pointer stances"},
+ "loop": true,
+ "keys": [
+  {"f": 0, "from": "zero", "set": {"pelvis": [0, 0, 0], "spine": [4, 0, 0], "chest": [0, 0, 0], "neck": [0, 0, 0], "head": [-3, 0, 0], "upper-arm-r": [55, 0, 25], "lower-arm-r": [60, 0, 0], "hand-r": [-40, 0, 0], "upper-arm-l": [20, 0, 5], "lower-arm-l": [110, 0, 0], "hand-l": [-10, 0, 0], "thigh-r": [18, 0, 2], "shin-r": [28, 0, 0], "thigh-l": [-6, 0, 3], "shin-l": [26, 0, 0], "root": {"u": -0.08, "f": 0.0}}, "note": "guard: both hands on the hilt, blade upright"},
+  {"f": 72, "set": {"thigh-r": [20, 0, 2], "shin-r": [31, 0, 0], "thigh-l": [-4, 0, 3], "shin-l": [28, 0, 0], "root": {"u": -0.10}}, "note": "breath: sink 2 cm"},
+  {"f": 144, "from": "zero", "set": {"pelvis": [0, 0, 0], "spine": [4, 0, 0], "chest": [0, 0, 0], "neck": [0, 0, 0], "head": [-3, 0, 0], "upper-arm-r": [55, 0, 25], "lower-arm-r": [60, 0, 0], "hand-r": [-40, 0, 0], "upper-arm-l": [20, 0, 5], "lower-arm-l": [110, 0, 0], "hand-l": [-10, 0, 0], "thigh-r": [18, 0, 2], "shin-r": [28, 0, 0], "thigh-l": [-6, 0, 3], "shin-l": [26, 0, 0], "root": {"u": -0.08, "f": 0.0}}, "note": "loop seam: the f0 pose"}
+ ]
+}
