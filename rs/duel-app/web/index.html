@@ -16,12 +16,57 @@
   :root[data-theme="dark"] { --bg: #141419; --fg: #eeeeee; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); overflow: hidden; }
   #bevy { display: block; width: 100vw !important; height: 100vh !important; touch-action: none; }
-  #fatal { display: none; position: fixed; inset: 0; padding: 24px; color: var(--fg); background: var(--bg); font: 16px/1.5 sans-serif; white-space: pre-line; }
+  #fatal { display: none; position: fixed; inset: 0; z-index: 2; padding: 24px; color: var(--fg); background: var(--bg); font: 16px/1.5 sans-serif; white-space: pre-line; }
+  /* the loading veil (the frozen shell's, engine/web/shell.html): static, so it paints with the first frame, before any script runs */
+  #load { position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+          gap: 18px; padding: 16px; box-sizing: border-box; text-align: center;
+          background: radial-gradient(ellipse at 50% 45%, #1a0f1f 0%, #07070c 70%);
+          color: #9fb4d0; font: 13px/1.5 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; letter-spacing: .12em; }
+  #load .logo { font: italic 900 clamp(34px, 9vw, 96px)/1 system-ui, "Segoe UI", Arial, sans-serif; letter-spacing: .04em;
+          color: #fff; text-shadow: 3px 3px 0 #000; white-space: nowrap; position: relative; }
+  #load .logo::after { content: ""; position: absolute; left: -4%; right: -4%; top: 52%; height: 3px; background: #ff1e3c;
+                 transform: rotate(-6deg); box-shadow: 0 0 12px #ff1e3c; opacity: .9; }
+  #load .bar { width: min(420px, 80vw); height: 3px; background: #1d1a26; overflow: hidden; }
+  #load .bar i { display: block; height: 100%; width: 0; background: #ff1e3c; box-shadow: 0 0 10px #ff1e3c; transition: width .15s; }
 </style>
 </head>
 <body>
 <canvas id="bevy"></canvas>
+<div id="load"><div class="logo">SOUL DUEL</div><div class="bar"><i id="fill"></i></div><div id="stage">DOWNLOADING</div></div>
 <div id="fatal"></div>
+<script>
+// The wasm download starts here, before index.js loads and before the GPU awaits (the frozen shell's order), and is pumped at once into a
+// stream with a deep queue so the network never stalls while the page waits for the adapter. It resolves to a Response the module's init()
+// instantiates while it streams (WebAssembly.instantiateStreaming), or to 'index.wasm' (the plain file) when index.gzip.wasm is no game.
+// The bar counts the bytes that came off the network: 0-60 % (content-length may be the compressed size when the server encodes: clamped).
+window.loadProgress = (f, label) => {
+  document.getElementById('fill').style.width = Math.round(Math.max(0, Math.min(1, f)) * 100) + '%';
+  if (label) document.getElementById('stage').textContent = label;
+};
+window.wasmSrc = (async () => {
+  if (!navigator.gpu || location.search.includes('nogpu')) return 'index.wasm';
+  try {
+    // index.gzip.wasm first (gzip bytes under a served name: the Artifact's binary files stop at 15 MB and .gz is not served), unzipped as it
+    // streams in; else index.wasm
+    const r = await fetch('index.gzip.wasm');
+    if (!r.ok || !r.body) return 'index.wasm';
+    const total = +r.headers.get('content-length') || 0, reader = r.body.getReader();
+    let got = 0;
+    const first = await reader.read(), h = first.value || new Uint8Array(0);
+    const gz = h[0] === 0x1f && h[1] === 0x8b;   // still gzip (not already decoded by the server's content encoding)
+    // the wasm magic: decoded by the server; else not the game (a host answering a missing file with 200 and a page): index.wasm
+    if (!gz && !(h[0] === 0x00 && h[1] === 0x61 && h[2] === 0x73 && h[3] === 0x6d)) { reader.cancel().catch(() => {}); return 'index.wasm'; }
+    const tick = n => { got += n; if (total) loadProgress(0.6 * Math.min(1, got / total), 'DOWNLOADING ' + Math.round(100 * Math.min(1, got / total)) + '%'); };
+    tick(h.length);
+    const raw = new ReadableStream({
+      start(c) { if (h.length) c.enqueue(h); },
+      async pull(c) { const x = await reader.read(); if (x.done) c.close(); else { tick(x.value.length); c.enqueue(x.value); } },
+      cancel(e) { return reader.cancel(e); },
+    }, new CountQueuingStrategy({ highWaterMark: 4096 }));
+    return new Response(gz ? raw.pipeThrough(new DecompressionStream('gzip')) : raw, { headers: { 'content-type': 'application/wasm' } });
+  } catch (e) { return 'index.wasm'; }
+})();
+</script>
 <script type="module">
 // SOUL DUEL's Bevy page (docs/bevy/BEVY_PORT.md §3 "Browser", from the M0a page). window.Module: _debug_cmd (queued until the
 // wasm is up), _frames_done / _frames_submitted (the renderer's frame counters: render/mod.rs), _raf_frames (the browser frames the
@@ -45,6 +90,7 @@ function fatal(msg) {
   // (running: the frozen shell's veil, engine/web/shell.html engineFatal: THE GAME STOPPED / MSG — reload to try again.)
   d.textContent = running() ? 'THE GAME STOPPED\n' + msg + ' — reload to try again.' : 'Cannot start: ' + msg;
   d.style.display = 'block';
+  document.getElementById('load').style.display = 'none';
 }
 globalThis.engineFatal = fatal;   // (the wasm's halt, SHOW-FATAL's `game-frame: …`: bridge.rs engine_fatal)
 import init, * as wasm from './index.js';
@@ -87,7 +133,9 @@ addEventListener('error', e => { if (wasmFault(e.message)) fatal(e.message); });
 addEventListener('unhandledrejection', e => { if (wasmFault(e.reason)) fatal(String(e.reason)); });
 for (const k of ['log', 'info', 'warn', 'error']) {
   const f = console[k].bind(console);
-  console[k] = (...a) => { f(...a); const t = a.join(' '); if (/DeviceLost|panicked at|Caught rendering error|Quitting the application|render: pipeline/.test(t) && !t.startsWith('engine fatal')) fatal(t.replace(/%c/g, '').slice(0, 300)); };
+  console[k] = (...a) => { f(...a); const t = a.join(' ');
+    if (t.startsWith('startup: heap')) { document.getElementById('load').style.display = 'none'; window.gameStarted = true; dispatchEvent(new Event('gamestarted')); }   // (the veil's end: not on a frame: rAF is run.mjs's clock)
+    if (/DeviceLost|panicked at|Caught rendering error|Quitting the application|render: pipeline/.test(t) && !t.startsWith('engine fatal')) fatal(t.replace(/%c/g, '').slice(0, 300)); };
 }
 (async () => {
   if (!navigator.gpu || location.search.includes('nogpu')) { fatal('WebGPU is not available in this browser'); return; }   // (?nogpu: the smoke of this path)
@@ -97,18 +145,6 @@ for (const k of ['log', 'info', 'warn', 'error']) {
   let device;
   try { device = await adapter.requestDevice(); } catch (e) { fatal('no WebGPU device: ' + e); return; }
   Module.preinitializedWebGPUDevice = { device, queue: { onSubmittedWorkDone: caughtUp } };
-  // index.gzip.wasm first (gzip bytes under a served name: the Artifact's binary files stop at 15 MB and .gz is not served), unzipped here; else index.wasm
-  let src = 'index.wasm';
-  try {
-    const r = await fetch('index.gzip.wasm');
-    if (r.ok) {
-      const b = await r.arrayBuffer(), h = new Uint8Array(b, 0, Math.min(4, b.byteLength));
-      if (h[0] === 0x1f && h[1] === 0x8b)   // still gzip (not already decoded by the server's content encoding)
-        src = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-      else if (h[0] === 0x00 && h[1] === 0x61 && h[2] === 0x73 && h[3] === 0x6d) src = b;   // the wasm magic: decoded by the server
-      // else not the game (a host answering a missing file with 200 and a page): index.wasm
-    }
-  } catch (e) {}
   // `?data=dev` (dev only, docs/bevy/BEVY_PORT.md §7.3): the data files from data/ beside this page (a web-dev dist's: build-web.sh), which
   // the wasm's start reads instead of its embedded copy (page.rs page_data), so a data edit is a reload. The names: manifest.json and
   // its counts' keys (duel-data FILES). Uncached: a reload reads the files as they are now.
@@ -124,7 +160,8 @@ for (const k of ['log', 'info', 'warn', 'error']) {
     } catch (e) { fatal('data=dev: ' + e); return; }
   }
   setTimeout(() => { const c = document.getElementById('bevy'); console.log(`page: canvas ${c.width}x${c.height} css ${c.clientWidth}x${c.clientHeight} dpr ${devicePixelRatio}`); }, 6000);
-  try { await init({ module_or_path: src }); }
+  loadProgress(0.7, 'STARTING');
+  try { await init({ module_or_path: await wasmSrc }); }
   catch (e) { if (!benign(e)) { fatal(String(e)); return; } }   // (winit's web loop start, not an error)
   Module._debug_cmd = n => wasm.debug_cmd(n);
   Module._frames_done = () => wasm.frames_done(); Module._frames_submitted = () => wasm.frames_submitted();
