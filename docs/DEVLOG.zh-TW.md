@@ -11705,3 +11705,14 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
 - `as-by-press` [1,2,3] → [1,1,2,2,3]：J1、J2 後按 SP 出 AS1（指針一），J3、J4 出 AS2（指針二），J5 出 AS3（指針三），同一護、檜佐木、劍八。
 - 連帶找到的 bug：`Match.mc_next`（MCTS 延後到哪一格）從 Lisp 起就不隨新對戰重置，同一個 session 的第二場（再戰、CPU 對 CPU、對戰列 2113）會在碰到舊的格數時讓搜尋停 6 步；所以露琪亞的對戰一變，後面一護對山本、一護對一護的列也跟著變。`mc_full_reset` 補上重置（Sonnet 診斷：單獨換新 Match 即回到 275.5，換新 Search 不變，只清 mc_next 即回到 275.5）。
 - 閘門：測試全過、clippy 乾淨、check-data PASS、cvc 88 / 193 / 224 行相等、replay 83 OK、draw 2 OK + 137 RETIRED（allocs 0）、alloc 11 passed、page-smoke 18/18 全過；`gate-rows-2113.txt`（§910 起本 build 自己的釘）重釘 39 行：露琪亞參戰的列，加上一護對山本 seed 1（268.3 → 275.5，與單場一致）、一護對一護 seed 1（300.0 → 232.3）。
+
+## 915. 開頁黑屏：補回載入畫面、下載與 GPU 並行、邊下載邊編譯（2026-12-18）
+
+使用者：「為什麼 rust 版本的啟動時間比 ecl 更久」「手機跟 page 開啟時都會先黑屏幾秒才出畫面」
+
+- 量測（無頭 Chrome、localhost、負載 0.1）：到 `startup:` ECL 2.78–2.97 s、Rust 2.67–2.75 s，啟動工作本身不慢；差在下載（gzip 11.0 MB 對 3.8 MB）與移植時漏掉的外殼。
+- 原因：凍結版的 `engine/web/shell.html` 有三樣東西，Rust 的 `index.html` 沒搬：載入畫面（logo、紅色進度條、DOWNLOADING / STARTING），一開頁就下載 wasm（與建 GPU 裝置並行），邊下載邊編譯。Rust 版要等 GPU 裝置好（桌機約 1 s）才下載，整包抓完、解壓完才 `init()`，這段期間只有空白畫布。另外 Service Worker 一註冊就以 `cache: 'reload'` 再抓一次 11 MB，第一次開頁時與頁面自己的下載搶頻寬。
+- 修正（只動 `index.html`、`pwa.js`，wasm 位元相同；BEVY_PORT §3「Browser」）：靜態載入畫面在第一次繪製就出現，`startup: heap` 那行時收起（不靠 rAF，`run.mjs --fixed-dt` 的時鐘不受影響）；下載在 module 與 GPU 等待之前就開始，邊收邊解壓，以 `Response` 交給 `init()` 走 `instantiateStreaming`；Service Worker 改在遊戲啟動後才註冊。
+- 數字（新 profile、各 3 次）：不限速 `startup:` 2.77 → 2.60 s；模擬手機（10 Mbps、40 ms、CPU ×4）14.9 → 13.4 s，且第一次繪製就是載入畫面（舊版到 13 s 前都是空白畫布）。
+- wasm 大小（使用者：「為什麼大小會差這麼多呀？」）：程式碼 30 MB 對 ECL 7.5 MB；優化前依 crate 歸類，Bevy 佔 64 %（bevy_ecs 13 MB、bevy_reflect 4 MB），serde 系 6 %，遊戲本身 8 %。縮小（wasm 的 opt-level s/z、關掉用不到的 Bevy feature）待使用者決定。
+- 閘門（只動頁面外殼，不跑對戰測試）：page-smoke 18/18（子代理一次、主線重跑一次）、page-log-check 18/18、stills `--base` 137/137 位元相同、`?nogpu` 顯示錯誤且載入畫面收起。
