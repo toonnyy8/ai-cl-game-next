@@ -23,7 +23,7 @@ dance-like spins, Shunpo, kidō from the raised palm) and with each other.
 5. The blade lives low: held low and back, or point-down. Cuts run low-to-level. No overhead raises (those are the Shikai's and
    the Bankai's).
 6. After the hit she stays in the hit pose a beat (the cold works), then eases back slower than she struck (`settle`).
-7. Silhouette: low, narrow, arms close to the body except the one reaching limb; head level, gaze fixed on him.
+7. Silhouette: low, narrow, arms close to the body except the one reaching limb; head level, gaze fixed on him. On the active frames the free hand stays within a forearm of the trunk or over the blade; it is never thrown out the other way for balance (Director, group 1, named on two clips).
 8. A pass ends beyond him, upright and still, the blade low back (canon −18 / −273). The side swap is the sim's (`through`); the
    clip never turns her a full circle.
 9. 氷震 is the stillness made visible: the body does one small thing (the point set into the plaza, the palm laid on it) and the

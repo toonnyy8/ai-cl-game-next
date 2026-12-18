@@ -52,7 +52,11 @@ verification begins (the real page, the user's eyes). The ledger is REQUIRED `dr
    **Unblock (Director)**: reads the hand-back and the strips, then changes the row (a new direction, a `from` source, a sibling's
    keys, a lower target for one beat) or the brief; never a sheet's numbers. The Body re-runs from step 3.
 5. **Pick finalists by rule (Body)**: the top cell, and a second only if it comes from another branch and is within 0.05; a cell failing
-   a weight-3 check is not a finalist unless the sheet `skip`s it with a reason. Stances also pass `anim.py apart`.
+   a weight-3 check is not a finalist unless the sheet `skip`s it with a reason. Stances also pass `anim.py apart`. **A tie at the
+   top** sends every tied cell (one per branch) to the review, never "first on the tie"; a next link that must start before the
+   review enters from a pose the tied cells share. **Seeds** (Rukia zero group 1, 2026-12-19: twins named on two pairs): no two
+   branches of a round, and no two links of one string, seed their hit key from the same library `{clip, key}`; a row with fewer
+   directions than branches runs that many branches, the Body never invents a direction.
 6. **Review a group in one call (Director, Opus)** (`anim.py sheet`, `assets/review_brief.md`). `accept` installs; `retake` opens a new
    round for that clip whose brief quotes the fixes (frames, part, defect, want).
 7. **Promote** (below; the Director decides, the Body applies), then the real page, then the user.

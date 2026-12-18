@@ -202,7 +202,7 @@
    "beats": [
     {
      "f": "0",
-     "pose": "Feet wider than her shoulders, square to him, knees well bent, hips low, trunk upright. The sword hand low in front of her left hip; the blade slants down across the front of her shins, the tip just above the floor beyond her left foot. The left arm reaches down and forward, the open palm turned to the floor a hand's width above the blade. Head level, eyes on him."
+     "pose": "Feet wider than her shoulders, square to him, knees well bent, hips low, trunk upright. The sword hand low in front of her RIGHT thigh; the blade slants down to her left across the front of both shins, the tip just above the floor beyond her left foot. The left arm reaches down and forward, the open palm turned down over the blade's middle, in front of her left knee and below her navel (MEASURE with duel-tools clip-fk: the left wrist below hip height and within about 0.15 m of the blade's line; reading the arm's joint signs failed twice). Head level, eyes on him. (Director unblock 2026-12-19: the old beat, the hand in front of her LEFT hip, could not lay the blade across both shins.)"
     },
     {
      "f": "72",
@@ -348,7 +348,7 @@
     },
     {
      "f": "6-8",
-     "pose": "release: the weight slides in, the backhand sweeps flat left to right at waist height, the arm straightening"
+     "pose": "release: the weight slides in and the hips turn a little into the backhand (J2 shows more body than J1's arm: the string rises), the backhand sweeps flat left to right at waist height, BELOW J1's line, the arm straightening; the free hand stays over the blade, never thrown out the other way"
     },
     {
      "f": "8-10",
@@ -356,12 +356,12 @@
     },
     {
      "f": "11-23",
-     "pose": "the left palm passes forward over the blade's line, then both settle; the blade ends low out to her RIGHT: the pose ru-z-j3 starts from"
+     "pose": "the left palm passes forward over the blade's line, then both ease back slower than the strike and settle to ru-z-j1's last pose (blade low on her left: the string's home, which ru-z-j3 starts from)"
     }
    ],
    "directions": [
     "the backhand turned from the elbow, the shoulders nearly still; the hit key starts from ru-s-shirafune key 6",
-    "the backhand turned from the hips, the arm passive; the palm follow-through is the secondary action; the hit key starts from ru-s-j2 key 4 with its slide-in carried a little further"
+    "the backhand turned from the hips, the arm passive; the palm follow-through is the secondary action; the hit key starts from ru-s-j2 key 4 LOWERED to the waist and aimed at her right front, not out to her side"
    ],
    "library": [
     "{\"clip\": \"ru-s-shirafune\", \"key\": 6}: the tip to her right front 0.83 m up; art 1.53 m (root forward 0.36)",
@@ -390,11 +390,11 @@
    "beats": [
     {
      "f": "0",
-     "pose": "ru-z-j2's last pose (blade low out to her right)"
+     "pose": "ru-z-j2's last pose = ru-z-j1's last (blade low on her left)"
     },
     {
      "f": "2-6",
-     "pose": "the blade drawn in level beside her right hip, point at him, the elbow back; the left palm comes over the blade, open, a hand above its spine (slow)"
+     "pose": "the blade carried across and drawn in level beside her right hip, point at him, the elbow back; the left palm comes over the blade, open, a hand above its spine (slow)"
     },
     {
      "f": "6-8",
