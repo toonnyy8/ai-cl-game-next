@@ -77,6 +77,16 @@ def speed_of(sheet):
     return float(m["clip_speed"]) if m else float(sheet.get("speed", 1.0))
 
 
+def frame_of(src, frames, where):
+    """SRC's `frame` as an index into a dump of FRAMES frames: a number (negative counts from the end) or "last"."""
+    f = src.get("frame", 0)
+    if f == "last":
+        return frames - 1
+    if isinstance(f, bool) or not isinstance(f, (int, float)):
+        raise SheetError(f'{where}: frame {f!r}: a frame number or "last"')
+    return min(int(f), frames - 1)
+
+
 def _base_pose(src, sheet, prev, where):
     if src in (None, "prev"):
         if prev is None:
@@ -102,7 +112,7 @@ def _base_pose(src, sheet, prev, where):
                 raise SheetError(f"{where}: clip {src['clip']} has {len(c['poses'])} keys")
             return list(c["poses"][src["key"]][:POSE_N])
         d = fk(sheet["body"], sheet["weapon"], clip=src["clip"], speed=src.get("speed", 1.0))
-        return list(d["pose"][min(int(src.get("frame", 0)), d["frames"] - 1)])
+        return list(d["pose"][frame_of(src, d["frames"], where)])
     raise SheetError(f"{where}: bad `from` {src!r}")
 
 

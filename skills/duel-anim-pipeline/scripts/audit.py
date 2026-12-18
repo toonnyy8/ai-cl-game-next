@@ -179,8 +179,11 @@ def audit_sheet(sheet, clip, d=None, tmp=None):
         d = S.fk(sheet["body"], sheet["weapon"], clip_json=p, speed=S.speed_of(sheet))
     enter, e = None, sheet.get("enter")
     if isinstance(e, dict) and "clip" in e:
+        # A `key` here was read as frame 0 (the link check then measured the wrong pose): name a frame, or "last".
+        if "key" in e:
+            raise S.SheetError('enter: {clip, frame} (a number, or "last"); `key` is for a key\'s `from` only')
         ed = S.fk(sheet["body"], sheet["weapon"], clip=e["clip"], speed=e.get("speed", 1.0))
-        enter = ed["pos"][min(int(e.get("frame", 0)), ed["frames"] - 1)]
+        enter = ed["pos"][S.frame_of(e, ed["frames"], "enter")]
     skip = sheet.get("skip") or {}
     if any(not isinstance(v, str) or len(v) < 8 for v in skip.values()):
         raise S.SheetError("skip: {check id: the reason, a sentence}; a skipped check is reported, never silent")

@@ -52,7 +52,7 @@ from a sibling that scored higher on a check you fail (say which in the proposal
 
 - `f`: game frames. The hit pose's key is on the move's S. The clip's length is the move's S + A + R (its `whiff` when given).
 - A key starts from the key before it (`from` omitted), or from `"enter"`, `"zero"`, `{"pose": name}`, `{"clip": name, "key": k}`
-  or `{"clip": name, "frame": f}`; `set` then overrides the joints it names. Joints: `[flex, twist, side]` in **degrees**, or
+  or `{"clip": name, "frame": f}` (f a number, -1 or `"last"`; `enter` takes this form only, never `key`); `set` then overrides the joints it names. Joints: `[flex, twist, side]` in **degrees**, or
   `{"flex": …}` for one axis. `root`: `r` right, `u` up, `f` forward in metres; `yaw`, `pitch` in degrees.
 - `snap: true` reaches the key in a straight line (for keys a frame or two apart: the release, a jolt). Other keys ease.
 - `note` on a key you would reuse (a coil, a hit pose): it becomes the pose library's entry.
