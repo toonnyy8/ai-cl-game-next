@@ -1,6 +1,6 @@
 # SOUL DUEL: Rukia on the core system (preparation, 2026-12-17)
 
-Status: **batch 1 + batch 2 built and merged to `main` (the Shikai full mechanics, 2026-12-17, DEVLOG §900–§901)**; absolute zero and the Bankai's segment tables are open (§9).
+Status: **batch 1 + batch 2 built and merged to `main` (the Shikai full mechanics, 2026-12-17, DEVLOG §900–§901)**; absolute zero and the Bankai's rules built 2026-12-19 with functional (borrowed) clips (§18, DEVLOG §916); their own clips are planned for the clip pipeline (§18.4).
 
 Status (2026-12-17, DEVLOG §910): **Rukia is playable from SELECT.** The user: 「我的意思就是直接實作到選角頁面」. Her card is the
 fifth (`menu_geom::NC` 4 → 5), second from the left (`*LM-CARD-ORDER*` `[1, 2, 3, 7, 0]`); `rukia` left both retired lists
@@ -599,7 +599,7 @@ User request (verbatim): 「這你說的建議處理」.
 - `?view`: `92.2 MB`;
 - Gates: `duel-data` / `duel-look` / `duel-app` tests 0 failed (new `drop_mesh_sources_and_take_mesh_preserve_scene`, `alloc` 10/10), clippy `0 / 0 / 0`, `page-smoke.sh` `18/18` (`wasm memory 112.5 MB` through the 17 s fight).
 
-## 15. Proposed cold gauge & Absolute Zero (`zero`) segment table (draft, 2026-12-17, awaiting user 「可以」)
+## 15. Cold gauge & Absolute Zero (`zero`) segment table (approved: the user, 2026-12-18, 「可以」; built §18)
 
 All numbers below are knobs (`tuning.json` / `rukia::state`). Only the Shikai combines on temporary switch (R14); in `zero` and `bankai` a temporary switch plays the target pointer's plain NS route and still counts as a pointer change for cooling (R6).
 
@@ -639,7 +639,7 @@ All numbers below are knobs (`tuning.json` / `rukia::state`). Only the Shikai co
 | c `ru-z-n3c` | 16 / 3 / 34 | 115 | 0–6 m, r 1.5 | knockdown | Haz.: delayed shatter on foe; Step / Hoho |
 | `AS3` `ru-z-as3` > `3b` | 10 / 3 / 14 > 14 / 4 / 34 | 65 > 120 | 3.0 `through` | stagger > knockdown | pass freeze > shatter |
 
-## 16. Proposed Bankai 白霞罸 (`bankai`) segment table (draft, 2026-12-17, awaiting user 「可以」)
+## 16. Bankai 白霞罸 (`bankai`) segment table (approved: the user, 2026-12-18, 「可以」; built §18)
 
 | Move | S / A / R | Dmg | Reach | React | Notes / answer |
 |---|---|---|---|---|---|
@@ -675,3 +675,86 @@ The user, 2026-12-18: 「J1, J2 對應指針一 J3, J4 對應指針二 J5 對應
 
 - `core.as-by-press` [1,2,3] -> [1,1,2,2,3]: an SP after J1 or J2 starts AS1 (pointer 1), after J3 or J4 AS2 (pointer 2), after J5 AS3 (pointer 3). The same shape as Ichigo's, Hisagi's and Kenpachi's.
 - Test: `na_string_is_five_links` asserts the table (`rukia.rs`, kit `base`).
+
+## 18. Absolute zero and the Bankai as built (2026-12-19, DEVLOG §916)
+
+The user, 2026-12-18, on §15–§16: 「可以」. Then (AskUserQuestion, 2026-12-19) on the clip plan and the open points:
+
+| # | Question | Answer (verbatim) | Offered, not taken |
+|---|---|---|---|
+| R15 | The clip plan (§18.4) | 「可以」 | changes first |
+| R16 | Drawing hit reach past ~1.9 m | 「特效補＋卍解長冰刀」: looks carry zero's reach (palm frost, tip frost); the Bankai gets canon's longer ice blade as its own weapon | cut the sim reach; accept the gap |
+| R17 | Zero's and the Bankai's NA length | 「也改 5 段」: five links and as-by-press [1,1,2,2,3], as the Shikai (§17) | keep 3 (recommended) |
+| R18 | Shared clips (AS1 / AS2 in all forms, the Bankai's 風化 replaying zero's 凍觸) | 「每招各自新做」: every move its own clip | share for this batch (recommended) |
+
+And on the pipeline: 「記得要參照 /duel-anim-pipeline 的流程」 (the forms' own clips go through skill `duel-anim-pipeline`).
+
+### 18.1 Rules
+
+- **Forms**: `kits.rukia.zero` (ABSOLUTE ZERO, `awaken_form` of all three forms, Kikon base 2) and `kits.rukia.bankai` (HAKKA NO TOGAME,
+  Kikon base 4, `duration` 10 s, `inherit` zero, `exit_hook` `RU-BANKAI-EXIT`). `Form::Zero` appended to the sim's `Form` (the one
+  shared-code edit). No `aw_mult`, no `switch_route` in either (R14: a temporary switch plays the plain target route).
+- **The cold gauge** is the kit meter (`COLD`, 0..273, `start` 0), driven by her own `RU-TICK` in zero, read off her state each step (no
+  new shared hook): an AS whose pointer differs from the last one seen cools +45; the first segment of a temporary switch cools +55; every
+  paid NS / AS segment warms −12 (cool first, then warm, clamp 0..273: a switch nets +43, an SP at 0 stays 0). Consts and pure fns in
+  `rukia/state.rs` (`cold_after`, `rung`, `sp_mult`, `kikon_n_for`). Ceiling: two SP segments started in one step count as one (the core
+  starts one a step).
+- **Rungs**: SP damage (her NS / AS moves and the hazards they fire) ×1.10 / ×1.20 / ×1.35 at cold ≥ 18 / 50 / 150, read at hit time
+  (`RU-DMG-MULT`); Kikon +1 at cold ≥ 50 (`RU-KIKON-N`, cap 5). The Bankai: ×1.50, its data's 4 (no rung bonus). **Deferred**: rung 3's
+  Kikon follow speed ×1.15 (no existing hook).
+- **Into the Bankai**: cold ≥ 273 and free (idle, guard or run, no lock): `set_form(Bankai)`, meter pinned 273, `ru-hakka-in`
+  (23 f) invulnerable 23 f.
+- **Out of the Bankai** (R7, R12: no cost): the generic 10 s `form_left`, or a reset after HER Kikon / Soul Break (her `Gauges.kikons`
+  rose since the last reset; the opponent's Kikon leaves it running), so never inside the cinematic. Every exit lands in zero at cold 0
+  (`RU-BANKAI-EXIT`).
+- **Hazards** (no new `HazardKind`, no new look; reach and radius from each row's `reach`, damage and reaction from `params`):
+
+| Rows | Hook | Fires | Built from |
+|---|---|---|---|
+| `ru-z-n2a` | `RU-LINE` | f18 | the 白雷 `Wave`, 0–5.5 m (the crack reuses the beam's look) |
+| `ru-z-n2b`, `ru-z-n3c` | `RU-MARK` | f2, lands at S | `RuMark` r 1.5 on him, frost |
+| `ru-z-n2c`, `ru-b-n1a` | `RU-RING` | S | `RuCircle` round her, r = reach |
+| `ru-b-n1b`, `ru-b-n1c` | `RU-PILLAR-SELF` | S | `RuPillar` round her |
+| `ru-b-n2a/b/c` | `RU-FAN` | S | `RuFan` to 8 / 9 / 10 m |
+
+- **Melee frost** (slow ×0.7, 120 f) on a landed `ru-z-n1a`, `ru-z-as1`, `ru-z-n3b`, `ru-b-n3a`; `ru-z-n3a` has `turn-armor`; the
+  AS1 rows are melee (Shikai AS1's `ranged` / `no-close` hit flags cleared).
+- **NA five links (R17)**: as §17 in both forms (J3 a flinch link, J4 new, J5 the stagger ender, `as-by-press` [1,1,2,2,3]). Zero: J3
+  9/3/14 36, J4 8/3/13 36, J5 12/3/20 46 stagger (reach 1.6 / 1.6 / 1.8). The Bankai: J3 9/3/13 40, J4 8/3/12 40, J5 12/3/18 52 stagger
+  (reach 1.8 / 1.8 / 2.2). Borrowed clips as the Shikai's J4 / J5 (`ru-s-enbu`, `ru-s-k3`).
+- **Clips for now**: every new move borrows a Shikai clip with `clip_speed` set so its impact mark lands on S (the build order's
+  functional clips); `ru-hakka-in` plays `ru-s-stance-3`. Kikons play `SOUL-BREAK-CINE`.
+- **Debug** (85000–85099): 85006 awaken now (zero, cold 0), 85007 cold 260, 85008 the Bankai now; the probe prints `form=` and `cold=`.
+
+### 18.2 Tests and gates
+
+- `tests/rukia.rs`: awakening enters zero at cold 0; AS to a new pointer 33 (+45 −12), the same pointer again 33 → 21; SP at cold 0 stays
+  0; a switch from 0 gives 43 and plays `ru-z-n2a`; cold 273 + free → the Bankai, `ru-hakka-in`, invulnerable; 600 steps → zero at 0;
+  her Kikon in the Bankai → zero at 0, the opponent's → still the Bankai; NS1a at cold 150 hits harder than at 0; cold 49 → 50 Kikon 2 → 3;
+  all ten hazard rows spawn; the frost melee rows chill; the debug script 85000 → 85006 → 85007 → 85008; CPU matches vs Ichigo,
+  Kenpachi, Hisagi finish and her CPU reaches zero; the awakened forms' five-link NA.
+- `tests/yamamoto.rs` `bankai_looks_data` allows rukia/zero's turn armour; `tests/hisagi.rs` `bankai_dead_zones_and_annulus` knows
+  `RU-DMG-MULT`.
+- `gate-rows-2113.txt`: only Rukia's pairings re-pinned (she now awakens, and the awakened NA is five links; e.g. RUKIA KENPACHI
+  217.3 / 209.9 s → 209.8 / 266.9 s, forms ZERO NOZARASHI); no row without her moved. `pointer_changes_cool_and_sp_warms` presses 3 for
+  AS2 under [1,1,2,2,3].
+- `cvc --check` 88 / 193 / 224 lines equal (after the shared `Form` edit), `check-data PASS`, clippy 0 / 0 / 0, alloc 11 passed,
+  page-smoke 18/18.
+
+### 18.3 Open
+
+- Rung 3's Kikon follow ×1.15; the three Kikon cinematics per form; the HUD shows the meter as the generic `COLD` bar (0–273), not °C.
+
+### 18.4 The clip plan (skill `duel-anim-pipeline`, R15–R18)
+
+The Director's plan is the batch's input: `docs/research/rukia-awaken-anim/` (`style.md` the style cards, `plan.json` one row per clip
+from `build_plan.py`, `table.zh-TW.md` the table the user approved, revised for R16–R18). 45 slots: 44 new clips, 1 reused (zero's
+pointer-1 stance `ru-s-stance-1`); old clips (`ru-palm`, `ru-drop`, `ru-s-tsurara`, `ru-s-hainawa`, `ru-flower`, `ru-hakka`) only seed.
+Ten groups: 1 zero J1–J3 + stances 2–3 (first, alone); 2 zero J4–J5 + SA; 3–5 zero's pointer routes with their AS; 6 the Bankai's
+stances + `ru-hakka-in`; 7 its NA + SA; 8–10 its pointer routes with their AS. Groups 6–10 run on a stand-in blade (W1).
+**W1, the Bankai's blade** `ru-hakka-blade`: Sode no Shirayuki's shape in translucent ice, `len` 1.4 (the Shikai's 0.9), measured on
+the Shikai clips (planted cuts draw 1.78–1.93 m, a step-cut 2.00 m); it carries J1–J5 and n3a; SA, AS1–AS3b, n3b, n3c stay carried by the
+mist / ice-dust looks. Before W1 is installed: a floor check of its tip over every clip the Bankai plays, and the startup heap. Style: absolute zero is stillness that strikes (a held tell, one short sharp beat,
+the blade low and back or point-down, the left palm touches); the Bankai is wide, slow and brittle (level arcs at full arm, end poses
+freeze, the pillar a vertical line and the wave a horizontal one). Reach past what a blade draws is carried by looks (zero: palm frost,
+tip frost) and by the Bankai's own longer ice blade (R16, a weapon task before the Bankai's groups).

@@ -28,6 +28,14 @@ pub struct Rus {
     pub mark: Option<[f32; 2]>,
     /// Frames remaining of frost slow on Rukia's opponent (from 氷縛 `ru-sw31a`).
     pub slow_t: i64,
+    /// Last pointer seen (0 = none yet): an AS that writes another one cools her (§15.1).
+    pub ptr: i64,
+    /// Last temporary pointer seen: a switch is a `tmp` that was 0.
+    pub tmp: i64,
+    /// Start tick of the last SP segment the cold gauge counted (once per segment).
+    pub seg: Option<i64>,
+    /// `Gauges.kikons` at her last reset: a higher count at the next one means that Kikon / Soul Break was hers (R7).
+    pub kikons: i64,
 }
 
 /// Attach `Rus` to E on first use and return a mutable reference.
@@ -91,4 +99,52 @@ pub fn tick_rus(s: &mut Rus) {
     if s.slow_t > 0 {
         s.slow_t -= 1;
     }
+}
+
+// ---------------------------------------------------------------- the cold gauge (§15.1; the gauge is `Gauges.meter`, 0..=COLD_MAX)
+
+/// The gauge's top: the Bankai at this value (273 for -273 C).
+pub const COLD_MAX: f32 = 273.0;
+/// Cooling by an AS that writes a new pointer.
+pub const COOL_AS: f32 = 45.0;
+/// Cooling by a temporary pointer switch (net +43 after the segment's own warming).
+pub const COOL_SWITCH: f32 = 55.0;
+/// Warming by every SP segment started and paid.
+pub const WARM_SP: f32 = 12.0;
+/// The rungs (cold at least, SP damage x): -18 / -50 / -150 C.
+pub const RUNGS: [(f32, f32); 3] = [(18.0, 1.10), (50.0, 1.20), (150.0, 1.35)];
+/// SP damage x in the Bankai.
+pub const BANKAI_X: f32 = 1.50;
+/// Rung 2's cold: the Kikon takes one more Konpaku from here.
+pub const KIKON_PLUS_AT: f32 = 50.0;
+/// The most Konpaku her Kikon takes (§15.1 "cap 5").
+pub const KIKON_CAP: i64 = 5;
+/// Frames of invulnerability in the Bankai's entry pose (`ru-hakka-in`'s length).
+pub const BANKAI_INVULN: i64 = 23;
+/// The melee moves that chill the opponent (§15.2 / §16: frost slow x0.7 for `FROST_SLOW_FRAMES`).
+pub const FROST_MELEE: [&str; 4] = ["ru-z-n1a", "ru-z-as1", "ru-z-n3b", "ru-b-n3a"];
+
+/// Pure: the cold after an SP segment started: cooled by COOL (0 for a plain segment), then warmed WARM_SP if it was paid; 0..=COLD_MAX.
+pub fn cold_after(cold: f32, cool: f32, paid: bool) -> f32 {
+    f_max(0.0, f_min(COLD_MAX, cold + cool - if paid { WARM_SP } else { 0.0 }))
+}
+
+/// Pure: the rung (0..=3) COLD has reached.
+pub fn rung(cold: f32) -> usize {
+    RUNGS.iter().filter(|(at, _)| cold >= *at).count()
+}
+
+/// Pure: her SP damage factor: the Bankai's, else the rung's (1.0 below rung 1).
+pub fn sp_mult(bankai: bool, cold: f32) -> f32 {
+    if bankai {
+        BANKAI_X
+    } else {
+        rung(cold).checked_sub(1).map_or(1.0, |i| RUNGS[i].1)
+    }
+}
+
+/// Pure: the Konpaku her Kikon takes given the core's count N: +1 from rung 2 in `zero`, never past the cap (the Bankai's base 4 is data).
+pub fn kikon_n_for(bankai: bool, cold: f32, n: i64) -> i64 {
+    let plus = i64::from(!bankai && cold >= KIKON_PLUS_AT);
+    (n + plus).min(KIKON_CAP)
 }

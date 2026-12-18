@@ -3,9 +3,10 @@
 //! - 85001 / 85002 / 85003: set P1 pointer 1 / 2 / 3 (with switch unlocked & full FS)
 //! - 85004: set distance to 5.0 m (for ranged / hazard checks)
 //! - 85005: probe line (awaken, ptr, tmp, circle_t, slow_t)
+//! - 85006: awaken P1 now (absolute zero, cold 0); 85007: cold 260 (zero); 85008: the Bankai now
 use super::state::ru_ref;
 use crate::cl::fmt_fixed_f32 as f2;
-use crate::components::Character;
+use crate::components::{Character, Form};
 use crate::cpu::Search;
 use crate::debug::{ensure_battle, full_gauges, place};
 use crate::fighter::fighter;
@@ -28,13 +29,15 @@ fn probe(m: &mut Match) {
     let g = m.gauges.get(p1).unwrap();
     let (ct, st) = ru_ref(m, p1).map_or((0, 0), |r| (r.circle_t, r.slow_t));
     m.log.push(format!(
-        "duel rukia ptr={} tmp={} aw={} fs={} circle={} slow={}",
+        "duel rukia ptr={} tmp={} aw={} fs={} circle={} slow={} form={} cold={}",
         f.ptr,
         f.tmp,
         f2(g.awaken, 1),
         f2(g.fs, 1),
         ct,
-        st
+        st,
+        f.form,
+        f2(g.meter, 1)
     ));
 }
 
@@ -60,6 +63,21 @@ pub fn rukia_debug(m: &mut Match, s: &mut Search, c: i64) {
             }
         }
         85005 => {}
+        85006..=85008 => {
+            if m.fighter.get(m.p1).is_none() {
+                scene(m, s, Character::Ichigo, 2.5);
+            }
+            let p1 = m.p1;
+            if fighter(m, p1).form == Form::Base {
+                crate::gauges::awaken(m, p1);
+                crate::fighter::to_idle(m, p1, 0.0);
+            }
+            if c == 85007 {
+                m.gauges.get_mut(p1).unwrap().meter = 260.0;
+            } else if c == 85008 && fighter(m, p1).form == Form::Zero {
+                super::hooks::bankai_in(m, p1);
+            }
+        }
         _ => {
             m.log.push(format!("no debug command {c}"));
             return;

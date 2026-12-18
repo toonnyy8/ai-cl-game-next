@@ -6,7 +6,7 @@
 //! - AS1 這縄 pull + steal, NS2c `through` pass-through;
 //! - CPU `dswitch` strategy firing switch routes, and full CPU matches against all four roster fighters without a halt.
 use duel_data::{Data, Move, MoveClass};
-use duel_sim::components::{Button, Character, Cls, HazardKind, Phase, Queued, State};
+use duel_sim::components::{Button, Character, Cls, Form, HazardKind, Phase, Queued, State};
 use duel_sim::cpu::Search;
 use duel_sim::fighter::{id_of, mv, pos_of};
 use duel_sim::flow::PilotInput;
@@ -74,7 +74,7 @@ fn pure_shikai_rules() {
     assert!((opp_slow_mult(10, false) - SLOW_MULT).abs() < 1e-6);
     assert!((opp_slow_mult(0, true) - SLOW_MULT).abs() < 1e-6);
 
-    let mut r = Rus { circle: Some([1.0, 2.0]), circle_t: 2, mark: None, slow_t: 1 };
+    let mut r = Rus { circle: Some([1.0, 2.0]), circle_t: 2, slow_t: 1, ..Default::default() };
     tick_rus(&mut r);
     assert_eq!((r.circle_t, r.slow_t, r.circle.is_some()), (1, 0, true));
     tick_rus(&mut r);
@@ -87,7 +87,7 @@ fn shikai_core_matches_the_tables() {
     let k = find_kit(data(), "rukia", "base");
     let kn = duel_sim::knobs::Knobs::from(data()).unwrap();
     assert_eq!((k.core.ns.len(), k.core.as_segs.len(), k.core.stances.len(), k.core.kikon_cines.len()), (3, 3, 3, 3));
-    assert_eq!(k.awaken_form, None);
+    assert_eq!(k.awaken_form.as_deref(), Some("zero"));
     assert_eq!(k.moves.len(), 37); // 19 base (NA 5 links) + 18 switch-route moves
     for n in &k.core.ns {
         let seg = core_segments(data(), n);
@@ -297,4 +297,310 @@ fn na_string_is_five_links() {
         assert_eq!(kit_class(k, Some(m)), Some(MoveClass::Na), "{n}");
         assert_eq!(m.hits[0].react == "stagger", n == "ru-j5", "{n}");
     }
+}
+
+/// The awakened forms (DUEL_RUKIA_CORE §17.2): the same five-link NA as the Shikai, the stagger on J5 only.
+#[test]
+fn awakened_na_strings_are_five_links() {
+    for form in ["zero", "bankai"] {
+        let k = find_kit(data(), "rukia", form);
+        let pre = if form == "zero" { "ru-z" } else { "ru-b" };
+        let chain: Vec<String> = (1..=5).map(|i| format!("{pre}-j{i}")).collect();
+        for w in chain.windows(2) {
+            assert!(k.strings.iter().any(|s| s[0] == w[0] && s[1] == "q" && s[2] == w[1]), "{form}: {} > {}", w[0], w[1]);
+        }
+        assert!(!k.strings.iter().any(|s| s[0] == chain[4]), "{form}: J5 ends the string");
+        assert!(k.core.as_by_press.as_deref() == Some(&[1, 1, 2, 2, 3][..]), "{form}: as-by-press");
+        for n in &chain {
+            let id = format!("rukia/{form}/{n}");
+            let m = kit_move(data(), k, n).unwrap_or_else(|| panic!("{id} missing"));
+            assert_eq!(m.id, id);
+            assert_eq!(kit_class(k, Some(m)), Some(MoveClass::Na), "{n}");
+            assert_eq!(m.hits[0].react == "stagger", n == &chain[4], "{n}");
+            assert_eq!(m.flags.iter().any(|f| f == "ender"), n == &chain[4], "{n} move ender");
+            assert_eq!(m.hits[0].flags.iter().any(|f| f == "ender"), n == &chain[4], "{n} hit ender");
+        }
+    }
+}
+
+// ---------------------------------------------------------------- the awakening: absolute zero and the Bankai (§15, §16)
+
+fn zero_match() -> (Match, Search) {
+    let (mut m, mut s) = setup_shikai(4.0);
+    let p1 = m.p1;
+    duel_sim::gauges::awaken(&mut m, p1);
+    duel_sim::fighter::to_idle(&mut m, p1, 0.0);
+    step_n(&mut m, &mut s, 90); // the awakening's repel settles
+    duel_sim::debug::place(&mut m, 4.0);
+    (m, s)
+}
+
+fn cold(m: &Match) -> f32 {
+    m.gauges.get(m.p1).unwrap().meter
+}
+
+fn form(m: &Match) -> Form {
+    m.fighter.get(m.p1).unwrap().form
+}
+
+#[test]
+fn pure_cold_rules() {
+    use duel_sim::rukia::state::*;
+    assert_eq!(cold_after(0.0, 0.0, true), 0.0); // warming floors at 0
+    assert_eq!(cold_after(0.0, COOL_SWITCH, true), 43.0); // a switch nets +43
+    assert_eq!(cold_after(10.0, COOL_AS, true), 43.0);
+    assert_eq!(cold_after(270.0, COOL_AS, false), COLD_MAX);
+    assert_eq!([17.9, 18.0, 49.9, 50.0, 149.9, 150.0].map(rung), [0, 1, 1, 2, 2, 3]);
+    assert_eq!([0.0, 18.0, 50.0, 150.0].map(|c| sp_mult(false, c)), [1.0, 1.10, 1.20, 1.35]);
+    assert_eq!(sp_mult(true, 0.0), 1.5);
+    assert_eq!((kikon_n_for(false, 49.9, 2), kikon_n_for(false, 50.0, 2), kikon_n_for(false, 273.0, 5), kikon_n_for(true, 273.0, 4)), (2, 3, 5, 4));
+}
+
+/// Mod+P on a full gauge awakens her now: absolute zero, cold 0 (it was refused while she had no awakened form).
+#[test]
+fn awakening_enters_zero_at_cold_0() {
+    let (mut m, mut s) = setup_shikai(4.0);
+    let p1 = m.p1;
+    assert!(duel_sim::fighter::awaken_ready_p(&m, p1));
+    duel_sim::gauges::awaken(&mut m, p1);
+    assert_eq!((form(&m), cold(&m)), (Form::Zero, 0.0));
+    assert!(m.gauges.get(p1).unwrap().awakened);
+    step_n(&mut m, &mut s, 5);
+    assert_eq!((form(&m), cold(&m)), (Form::Zero, 0.0));
+    let k = find_kit(data(), "rukia", "zero");
+    assert_eq!((k.meter.max, k.kikon_konpaku), (Some(273), 2));
+}
+
+/// R6: an AS writing a new pointer cools 45 (and warms 12); the same pointer cools nothing; a switch nets +43; an SP at 0 stays 0.
+#[test]
+fn pointer_changes_cool_and_sp_warms() {
+    // AS to a new pointer: AS2 writes pointer 2 over 1
+    let (mut m, mut s) = zero_match();
+    let p1 = m.p1;
+    step_n(&mut m, &mut s, 2);
+    m.fighter.get_mut(p1).unwrap().presses = 3; // as-by-press [1,1,2,2,3]: press 3 writes pointer 2
+    assert!(duel_sim::core_sim::core_as_start(&mut m, p1));
+    assert_eq!(m.fighter.get(p1).unwrap().ptr, 2);
+    step_n(&mut m, &mut s, 1);
+    assert_eq!(cold(&m), 33.0); // +45 -12
+    // the same pointer again: AS2 over 2, only the warming (floored by the cold it holds: 33 -> 21)
+    duel_sim::fighter::to_idle(&mut m, p1, 0.0);
+    m.fighter.get_mut(p1).unwrap().presses = 3;
+    step_n(&mut m, &mut s, 1);
+    assert!(duel_sim::core_sim::core_as_start(&mut m, p1));
+    step_n(&mut m, &mut s, 1);
+    assert_eq!(cold(&m), 21.0);
+    // an SP at cold 0 stays at 0
+    let (mut m, mut s) = zero_match();
+    let p1 = m.p1;
+    step_n(&mut m, &mut s, 2);
+    assert!(duel_sim::core_sim::core_sp_start(&mut m, p1));
+    step_n(&mut m, &mut s, 1);
+    assert_eq!(cold(&m), 0.0);
+}
+
+/// R6 / R14: a temporary switch cools 55 and its segment warms 12 (+43); in zero it plays the plain target route.
+#[test]
+fn switch_in_zero_plays_the_plain_route_and_nets_43() {
+    let (mut m, mut s) = zero_match();
+    let p1 = m.p1;
+    step_n(&mut m, &mut s, 2);
+    assert!(duel_sim::core_sim::core_sp_start(&mut m, p1));
+    let id = m.fighter.get(p1).unwrap().mv.unwrap();
+    let sf = (mv(&m, id).s + mv(&m, id).a) as i64;
+    {
+        let f = m.fighter.get_mut(p1).unwrap();
+        (f.sf, f.sw, f.queued) = (sf, 2, Some(Queued::Sw));
+    }
+    step_n(&mut m, &mut s, 1); // the first segment's own warming (0 stays 0); the latch may fire in the step
+    let f = m.fighter.get(p1).unwrap();
+    if f.tmp == 0 {
+        assert!(duel_sim::core_sim::core_latch_step(&mut m, p1, id, sf));
+        step_n(&mut m, &mut s, 1);
+    }
+    let f = m.fighter.get(p1).unwrap();
+    assert_eq!((f.tmp, mv(&m, f.mv.unwrap()).name.as_str()), (2, "ru-z-n2a"));
+    assert_eq!(cold(&m), 43.0);
+}
+
+/// §15.1: the Kikon takes one more Konpaku from cold 50; the SP's damage grows by rung (the hit, in the sim).
+#[test]
+fn rungs_raise_the_kikon_and_the_damage() {
+    let (mut m, _) = zero_match();
+    let p1 = m.p1;
+    let h = duel_sim::fighter::hooks_of(&m, p1).kikon_n.expect("her kikon-n hook");
+    m.gauges.get_mut(p1).unwrap().meter = 49.0;
+    assert_eq!(h(&mut m, p1, 2), 2);
+    m.gauges.get_mut(p1).unwrap().meter = 50.0;
+    assert_eq!(h(&mut m, p1, 2), 3);
+    assert!(duel_sim::fighter::hooks_of(&m, p1).aw_mult.is_none() && duel_sim::fighter::hooks_of(&m, p1).switch_route.is_none());
+    // damage: the same NS1a at cold 0 and at cold 150 (rung 3, x1.35 over the 45 base), the foe frozen idle
+    let mut lost = Vec::new();
+    for c in [0.0f32, 150.0] {
+        let (mut m, mut s) = zero_match();
+        let (p1, p2) = (m.p1, m.p2);
+        duel_sim::debug::place(&mut m, 1.5);
+        m.fighter.get_mut(p2).unwrap().brain = None; // a still foe
+        m.gauges.get_mut(p1).unwrap().meter = c;
+        step_n(&mut m, &mut s, 2);
+        let r0 = m.gauges.get(p2).unwrap().reishi;
+        assert!(duel_sim::core_sim::core_sp_start(&mut m, p1));
+        step_n(&mut m, &mut s, 40);
+        let r1 = m.gauges.get(p2).unwrap().reishi;
+        lost.push((reishi_f(r0) - reishi_f(r1)) as i64);
+    }
+    assert!(lost[0] > 0, "the NS hits: {lost:?}");
+    assert!(lost[1] > lost[0], "rung 3 hits harder: {lost:?}");
+}
+
+fn reishi_f(n: duel_sim::cl::Num) -> f32 {
+    match n {
+        duel_sim::cl::Num::I(i) => i as f32,
+        duel_sim::cl::Num::F(f) => f,
+    }
+}
+
+/// §15.1: cold 273 and free -> the Bankai, the entry pose, invulnerable, cold pinned; 10 s later: zero at cold 0 (R12: no cost).
+#[test]
+fn full_cold_enters_the_bankai_and_it_times_out() {
+    let (mut m, mut s) = zero_match();
+    let p1 = m.p1;
+    m.gauges.get_mut(p1).unwrap().meter = 273.0;
+    step_n(&mut m, &mut s, 1);
+    assert_eq!(form(&m), Form::Bankai);
+    let f = m.fighter.get(p1).unwrap();
+    assert_eq!(mv(&m, f.mv.unwrap()).name, "ru-hakka-in");
+    assert!(f.invuln > 0);
+    assert_eq!(cold(&m), 273.0);
+    step_n(&mut m, &mut s, 100);
+    assert_eq!((form(&m), cold(&m)), (Form::Bankai, 273.0));
+    step_n(&mut m, &mut s, 520);
+    assert_eq!((form(&m), cold(&m)), (Form::Zero, 0.0));
+}
+
+/// R7: her own Kikon in the Bankai ends it at the reset (zero, cold 0); the opponent's does not.
+#[test]
+fn her_kikon_ends_the_bankai_but_his_does_not() {
+    for hers in [false, true] {
+        let (mut m, mut s) = zero_match();
+        let (p1, p2) = (m.p1, m.p2);
+        m.gauges.get_mut(p1).unwrap().meter = 273.0;
+        step_n(&mut m, &mut s, 1);
+        assert_eq!(form(&m), Form::Bankai);
+        m.gauges.get_mut(if hers { p1 } else { p2 }).unwrap().kikons += 1;
+        duel_sim::round::reset_round(&mut m, if hers { p1 } else { p2 }, if hers { p2 } else { p1 });
+        if hers {
+            assert_eq!((form(&m), cold(&m)), (Form::Zero, 0.0));
+        } else {
+            assert_eq!((form(&m), cold(&m)), (Form::Bankai, 273.0));
+        }
+    }
+}
+
+/// §15.2 / §16: every hazard row wired: a row with no hit window fires a hazard (or carries one) and its slow rows chill.
+#[test]
+fn awakened_hazard_rows_are_wired() {
+    for f in ["zero", "bankai"] {
+        let k = find_kit(data(), "rukia", f);
+        for id in &k.moves {
+            let name = id.rsplit('/').next().unwrap();
+            let x = kit_move(data(), k, name).unwrap_or_else(|| panic!("{f}: {name}"));
+            if x.hits.is_empty() && x.name != "ru-hakka-in" {
+                assert!(!x.on_frame.is_empty(), "{name} fires a hazard");
+            }
+        }
+    }
+    for n in ["ru-z-as1", "ru-b-as1"] {
+        let x = kit_move(data(), find_kit(data(), "rukia", if n.starts_with("ru-z") { "zero" } else { "bankai" }), n).unwrap();
+        assert!(x.hits[0].flags.is_empty(), "{n} is melee");
+    }
+}
+
+/// A CPU match where she awakens plays to the end without a halt (and reaches zero; the Bankai is counted, not required).
+#[test]
+fn cpu_matches_reach_zero_without_a_halt() {
+    let (mut zeros, mut bankais) = (0, 0);
+    for (seed, foe) in [(7u64, Character::Ichigo), (11, Character::Kenpachi), (3, Character::Hisagi)] {
+        let mut m = Match::new(data());
+        duel_sim::flow::go_title(&mut m);
+        let s = &mut Search::new();
+        duel_sim::gate::start_cvc(&mut m, s, seed as _, Some([Character::Rukia, foe]));
+        let mut seen = [false; 2];
+        for _ in 0..120_000 {
+            duel_sim::flow::sim_step(&mut m, s, &mut Null, &mut duel_sim::look::NoLook);
+            match m.fighter.get(m.p1).map(|f| f.form) {
+                Some(Form::Zero) => seen[0] = true,
+                Some(Form::Bankai) => seen[1] = true,
+                _ => {}
+            }
+            if m.fatal.is_some() || m.flow == duel_sim::components::Flow::Results {
+                break;
+            }
+        }
+        assert_eq!(m.fatal, None, "Rukia vs {foe:?}");
+        zeros += i32::from(seen[0]);
+        bankais += i32::from(seen[1]);
+        println!("Rukia vs {foe:?} seed {seed}: zero {} bankai {}", seen[0], seen[1]);
+    }
+    assert!(zeros > 0, "her CPU never awakened (zero {zeros}, bankai {bankais})");
+}
+
+/// Each awakened hazard row fires a hazard of her own, and the frost melee rows chill the foe.
+#[test]
+fn awakened_hazards_fire_and_frost_melee_chills() {
+    let rows = ["ru-z-n2a", "ru-z-n2b", "ru-z-n2c", "ru-z-n3c", "ru-b-n1a", "ru-b-n1b", "ru-b-n1c", "ru-b-n2a", "ru-b-n2b", "ru-b-n2c"];
+    for n in rows {
+        let (mut m, mut s) = zero_match();
+        let (p1, p2) = (m.p1, m.p2);
+        if n.starts_with("ru-b") {
+            duel_sim::rukia::hooks::bankai_in(&mut m, p1);
+            step_n(&mut m, &mut s, 30);
+            duel_sim::fighter::to_idle(&mut m, p1, 0.0);
+        }
+        m.fighter.get_mut(p2).unwrap().brain = None;
+        duel_sim::debug::place(&mut m, 3.0);
+        let id = id_of(&m, find_move(data(), n).unwrap());
+        assert!(duel_sim::core_sim::core_start(&mut m, p1, id, Some(Button::Quick)), "{n}");
+        let mut seen = 0;
+        for _ in 0..40 {
+            step_n(&mut m, &mut s, 1);
+            let mut c = 0;
+            m.do_entities(|m, h| m.hazard.get(h).is_some_and(|z| z.owner == p1), |_, _| c += 1);
+            seen = seen.max(c);
+        }
+        assert!(seen > 0, "{n} fires a hazard");
+    }
+    for n in ["ru-z-n1a", "ru-z-as1", "ru-b-n3a"] {
+        let (mut m, mut s) = zero_match();
+        let (p1, p2) = (m.p1, m.p2);
+        if n.starts_with("ru-b") {
+            duel_sim::rukia::hooks::bankai_in(&mut m, p1);
+            step_n(&mut m, &mut s, 30);
+            duel_sim::fighter::to_idle(&mut m, p1, 0.0);
+        }
+        m.fighter.get_mut(p2).unwrap().brain = None;
+        duel_sim::debug::place(&mut m, 1.5);
+        let id = id_of(&m, find_move(data(), n).unwrap());
+        assert!(duel_sim::core_sim::core_start(&mut m, p1, id, Some(Button::Quick)), "{n}");
+        step_n(&mut m, &mut s, 30);
+        assert!(ru_ref(&m, p1).is_some_and(|r| r.slow_t > 0), "{n} chills");
+    }
+}
+
+/// The debug script 85000 -> 85006 -> 85007 -> 85008 (and the probe line): awaken now, cold 260, the Bankai now.
+#[test]
+fn debug_script_awakens_and_enters_the_bankai() {
+    let mut m = Match::new(data());
+    let mut s = Search::new();
+    duel_sim::flow::go_title(&mut m);
+    m.log_on = true;
+    for c in [85000, 85006] {
+        duel_sim::debug::ranges::dispatch(&mut m, &mut s, c);
+    }
+    assert_eq!((form(&m), cold(&m)), (Form::Zero, 0.0));
+    duel_sim::debug::ranges::dispatch(&mut m, &mut s, 85007);
+    assert_eq!(cold(&m), 260.0);
+    duel_sim::debug::ranges::dispatch(&mut m, &mut s, 85008);
+    assert_eq!((form(&m), cold(&m)), (Form::Bankai, 273.0));
+    assert!(m.log.iter().any(|l| l.contains("form=BANKAI cold=273.0")), "{:?}", m.log);
 }

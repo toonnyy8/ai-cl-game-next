@@ -969,8 +969,9 @@ fn bankai_looks_data() {
     for (c, forms) in &d.kits.kits {
         for (f, kk) in forms {
             let mine = c == "yamamoto" && f == "bankai";
+            let rukia_zero = c == "rukia" && f == "zero"; // ru-z-n3a's turn armour (DUEL_RUKIA_CORE §15.2)
             let turn = d.moves.iter().any(|x| x.id.starts_with(&format!("{c}/{f}/")) && x.params.turn_armor);
-            assert!(mine || (!kk.hooks.contains_key("armored-fx") && (c == "yamamoto" || !kk.hooks.contains_key("planted")) && !turn), "{c} {f}"); // 612
+            assert!(mine || (!kk.hooks.contains_key("armored-fx") && (c == "yamamoto" || !kk.hooks.contains_key("planted")) && (rukia_zero || !turn)), "{c} {f}"); // 612
             assert!(c == "yamamoto" || kk.smear.is_none(), "{c} {f}"); // 625
             assert!(mine || !kk.hooks.contains_key("victim-look"), "{c} {f}"); // 633
         }

@@ -21,11 +21,22 @@ fn form_hooks(form: &str) -> Hooks {
             hash: Some(hooks::hash),
             ..Hooks::NONE
         },
+        // absolute zero and the Bankai: no aw_mult, no switch_route (R14: only the Shikai combines)
+        "zero" | "bankai" => Hooks {
+            tick: Some(hooks::tick),
+            reset: Some(hooks::reset),
+            hit: Some(hooks::hit),
+            dmg_mult: Some(hooks::dmg_mult),
+            kikon_n: Some(hooks::kikon_n),
+            opp_speed_mult: Some(hooks::opp_speed_mult),
+            hash: Some(hooks::hash),
+            ..Hooks::NONE
+        },
         _ => Hooks::NONE,
     }
 }
 
-const MOVE_HOOKS: [(&str, MoveHook); 14] = [
+const MOVE_HOOKS: [(&str, MoveHook); 20] = [
     ("RU-HAINAWA-PULL", hazards::hainawa_pull),
     ("RU-BYAKURAI-FIRE", hazards::byakurai_fire),
     ("RU-BYAKURAI-THRU", hazards::byakurai_thru),
@@ -40,6 +51,12 @@ const MOVE_HOOKS: [(&str, MoveHook); 14] = [
     ("RU-TSUKISHIRO-PILLAR", hazards::tsukishiro_pillar),
     ("RU-HAKUREN-FIRE", hazards::hakuren_fire),
     ("RU-SHIRAMAI-PILLAR-WAVE", hazards::shiramai_pillar_wave),
+    ("RU-LINE", hazards::line_fire),
+    ("RU-MARK", hazards::mark_fire),
+    ("RU-RING", hazards::ring_fire),
+    ("RU-PILLAR-SELF", hazards::pillar_self_fire),
+    ("RU-FAN", hazards::fan_fire),
+    ("RU-BANKAI-EXIT", hooks::bankai_exit),
 ];
 
 static HZ_HOOKS: [(&str, HzHooks); 1] = [("RUKIA-HZ", HzHooks { step: Some(hazards::hz_step), touches: Some(hazards::hz_touches) })];

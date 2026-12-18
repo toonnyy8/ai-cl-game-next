@@ -3,11 +3,15 @@
 //! - `switch_route`: the 6 bespoke Shikai temporary-switch routes (R10, §11.3);
 //! - `opp_speed_mult`: ×0.7 walk/run slow when opponent stands inside 月白 circle or is chilled by 氷縛;
 //! - `tick` / `reset` / `hit` / `hash`: `Rus` timer lifecycle and frost-hit trigger.
-use super::state::{circle_contains, opp_slow_mult, ru_mut, ru_ref, switch_route_name, tick_rus, AW_MULT, FROST_SLOW_FRAMES, TSUKISHIRO_R};
-use crate::components::{HzData, MoveId};
+use super::state::{
+    circle_contains, cold_after, kikon_n_for, opp_slow_mult, ru_mut, ru_ref, sp_mult, switch_route_name, tick_rus, AW_MULT, BANKAI_INVULN, COLD_MAX,
+    COOL_AS, COOL_SWITCH, FROST_MELEE, FROST_SLOW_FRAMES, TSUKISHIRO_R,
+};
+use crate::components::{Cls, Form, HzData, MoveId, State};
 use crate::ecs::Entity;
-use crate::fighter::{id_of, kit_of, pos_of};
+use crate::fighter::{fighter, fighter_mut, id_of, kit_of, pos_of};
 use crate::kit::{kit_move, HitCx};
+use crate::rules::Res;
 use crate::state::Match;
 
 /// `RU-AW-MULT`: R11 awakening gauge fill speed ×1.15.
@@ -31,18 +35,92 @@ pub fn opp_speed_mult(m: &Match, owner: Entity, target: Entity) -> f32 {
     opp_slow_mult(r.slow_t, in_circle)
 }
 
-/// `RU-TICK`: advance her `Rus` timers once per sim step.
+/// `RU-TICK`: advance her `Rus` timers once per sim step; in absolute zero, the cold gauge (§15.1).
 pub fn tick(m: &mut Match, e: Entity) {
     if let Some(r) = m.rus.get_mut(e) {
         tick_rus(r);
     }
+    if fighter(m, e).form == Form::Zero {
+        cold_tick(m, e);
+    }
 }
 
-/// `RU-RESET`: clear circle, mark and frost slow on a Kikon / Soul Break reset.
-pub fn reset(m: &mut Match, e: Entity) {
-    if let Some(r) = m.rus.get_mut(e) {
-        *r = Default::default();
+/// Cooling and warming by the SP segment that started since the last step, read off her own state (no shared hook): an AS that wrote
+/// another pointer, or the first segment of a temporary switch, cools; every paid segment warms. Then the Bankai if the gauge is full.
+/// (ponytail: seen once a step, so two segments in one step would count as one; the core starts one a step at most.)
+fn cold_tick(m: &mut Match, e: Entity) {
+    let f = fighter(m, e);
+    let (cls, cls_t, ptr, tmp, paid) = (f.cls, f.cls_t, f.ptr, f.tmp, f.sp_cost > 0.0);
+    let r = ru_mut(m, e);
+    let started = matches!(cls, Some(Cls::Ns | Cls::As)) && r.seg != Some(cls_t);
+    let cool = match cls {
+        Some(Cls::As) if started && r.ptr != 0 && ptr != r.ptr => COOL_AS,
+        Some(Cls::Ns) if started && tmp > 0 && r.tmp == 0 => COOL_SWITCH,
+        _ => 0.0,
+    };
+    if started {
+        r.seg = Some(cls_t);
     }
+    (r.ptr, r.tmp) = (ptr, tmp);
+    let g = m.gauges.get_mut(e).expect("gauges");
+    if started {
+        g.meter = cold_after(g.meter, cool, paid);
+    }
+    if g.meter >= COLD_MAX && free_p(m, e) {
+        bankai_in(m, e);
+    }
+}
+
+/// Can she act (neutral, guarding or running, no input lock)? The Bankai waits for it (as Yamamoto's 爆炎).
+fn free_p(m: &Match, e: Entity) -> bool {
+    let f = fighter(m, e);
+    matches!(f.state, State::Idle | State::Guard | State::Run) && f.lock == 0
+}
+
+/// The cold gauge is full and she is free: the Bankai, the gauge pinned, the entry pose, invulnerable for its frames.
+pub fn bankai_in(m: &mut Match, e: Entity) {
+    crate::gauges::set_form(m, e, Form::Bankai);
+    m.gauges.get_mut(e).unwrap().meter = COLD_MAX;
+    let pose = crate::kit::find_move(m.data, "ru-hakka-in").expect("the entry pose");
+    let id = id_of(m, pose);
+    crate::fighter::start_move(m, e, id, None);
+    fighter_mut(m, e).invuln = BANKAI_INVULN;
+    crate::clog!(m, "{} HAKKA NO TOGAME: the entry pose, invulnerable {BANKAI_INVULN} f", crate::fighter::side_name(m, e));
+}
+
+/// `RU-BANKAI-EXIT` (the Bankai's exit hook): back in absolute zero at cold 0, however it ended (R7, R12: no cost).
+pub fn bankai_exit(m: &mut Match, e: Entity) {
+    m.gauges.get_mut(e).unwrap().meter = 0.0;
+}
+
+/// `RU-RESET`: clear circle, mark and frost slow on a Kikon / Soul Break reset. In the Bankai, a reset after HER Kikon (her
+/// `Gauges.kikons` rose since the last one) ends it: absolute zero at cold 0, at the reset, so never inside the cinematic (R7).
+pub fn reset(m: &mut Match, e: Entity) {
+    let kikons = m.gauges.get(e).map_or(0, |g| g.kikons);
+    let hers = m.rus.get(e).is_some_and(|r| kikons > r.kikons);
+    let r = ru_mut(m, e);
+    *r = super::state::Rus { ptr: r.ptr, kikons, ..Default::default() };
+    if hers && fighter(m, e).form == Form::Bankai {
+        crate::gauges::set_form(m, e, Form::Zero);
+    }
+}
+
+/// `RU-DMG-MULT` (absolute zero, the Bankai): her SP's damage x, by the rung or the Bankai, for an NS / AS segment or a hazard one fired.
+pub fn dmg_mult(m: &mut Match, cx: &HitCx, _d2: f32) -> f32 {
+    let f = fighter(m, cx.e);
+    let sp = match cx.hazard {
+        Some(h) => m.hazard_of(h).is_some_and(|z| matches!(z.cls, Some(Cls::Ns | Cls::As))),
+        None => cx.mv.is_some_and(|x| f.mv == Some(id_of(m, x)) && matches!(f.cls, Some(Cls::Ns | Cls::As)) && !f.follow),
+    };
+    if !sp {
+        return 1.0;
+    }
+    sp_mult(f.form == Form::Bankai, m.gauges.get(cx.e).map_or(0.0, |g| g.meter))
+}
+
+/// `RU-KIKON-N`: +1 Konpaku from rung 2 in absolute zero (the Bankai's 4 is data), capped at 5.
+pub fn kikon_n(m: &mut Match, e: Entity, n: i64) -> i64 {
+    kikon_n_for(fighter(m, e).form == Form::Bankai, m.gauges.get(e).map_or(0.0, |g| g.meter), n)
 }
 
 /// `RU-HIT`: if one of Rukia's frost hazards (`RuData.frost != 0`) landed, chill the opponent for `FROST_SLOW_FRAMES`.
@@ -51,7 +129,10 @@ pub fn hit(m: &mut Match, cx: &HitCx) {
         .hazard
         .and_then(|h| m.hazard_of(h))
         .is_some_and(|hz| matches!(hz.data, HzData::Ru(r) if r.frost != 0));
-    if frost {
+    let melee = matches!(cx.res, Some(Res::Hit | Res::Counter))
+        && cx.hazard.is_none()
+        && cx.mv.is_some_and(|x| FROST_MELEE.contains(&x.name.as_str()) && fighter(m, cx.e).mv == Some(id_of(m, x)));
+    if frost || melee {
         ru_mut(m, cx.e).slow_t = FROST_SLOW_FRAMES;
     }
 }

@@ -142,14 +142,19 @@ pub fn sokatsui_fx(m: &mut Match, e: Entity) {
 
 /// Place a delayed 六杖光牢 disc mark at opponent's current position (clamped 0–7 m).
 fn spawn_rikujo(m: &mut Match, e: Entity, delay: i64, dmg: i64, react: Phase, frost: i64) {
+    spawn_mark(m, e, delay, 1.1, 7.0, dmg, react, frost);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn spawn_mark(m: &mut Match, e: Entity, delay: i64, size: f32, far: f32, dmg: i64, react: Phase, frost: i64) {
     let (a, b) = (pos_of(m, e), pos_of(m, opp_of(m, e)));
-    let pt = bearing_clamp(a[0], a[2], b[0], b[2], yaw_of(m, e), 0.5, 7.0);
+    let pt = bearing_clamp(a[0], a[2], b[0], b[2], yaw_of(m, e), 0.5, far);
     ru_mut(m, e).mark = Some(pt);
     let args = HzArgs {
         x: pt[0],
         z: pt[1],
         yaw: yaw_of(m, e),
-        size: 1.1,
+        size,
         life: 26,
         delay,
         hits: 1,
@@ -275,9 +280,14 @@ pub fn tsukishiro_pillar(m: &mut Match, e: Entity) {
 }
 
 fn spawn_hakuren(m: &mut Match, e: Entity, dmg: i64) {
+    spawn_fan(m, e, dmg, Phase::Knockdown, 6.5);
+}
+
+/// A 白漣 fan reaching RANGE m (the spread grows with it, 1.9 m at 6.5).
+fn spawn_fan(m: &mut Match, e: Entity, dmg: i64, react: Phase, range: f32) {
     let (x, z) = ahead(m, e, 1.0);
     let speed = 22.0f32;
-    let life = round_f32(60.0 * (6.5 / speed)).max(12);
+    let life = round_f32(60.0 * (range / speed)).max(12);
     let args = HzArgs {
         x,
         z,
@@ -288,8 +298,8 @@ fn spawn_hakuren(m: &mut Match, e: Entity, dmg: i64) {
         hits: 1,
         look: Some(Sym("RU-HAKUREN-LOOK")),
         hook: Some(Sym("RUKIA-HZ")),
-        hw: Some(make_hw(m, dmg, Phase::Knockdown, 0.0, None)),
-        data: HzData::Ru(RuData { hot: life, spread: 1.9, frost: 0 }),
+        hw: Some(make_hw(m, dmg, react, 0.0, None)),
+        data: HzData::Ru(RuData { hot: life, spread: 1.9 * range / 6.5, frost: 0 }),
         ..HzArgs::default()
     };
     spawn_hazard(m, HazardKind::RuFan, e, args);
@@ -305,4 +315,63 @@ pub fn hakuren_fire(m: &mut Match, e: Entity) {
 pub fn shiramai_pillar_wave(m: &mut Match, e: Entity) {
     tsukishiro_pillar(m, e);
     spawn_hakuren(m, e, 60);
+}
+
+// ---------------------------------------------------------------- Absolute Zero / the Bankai (§15.2, §16): reach, damage and
+// reaction come from the move's own row (`reach`, `params` dmg / react), so the table is tuned in the data.
+
+/// The move E is in, its damage and its reaction.
+fn seg(m: &Match, e: Entity) -> (&'static duel_data::Move, i64, Phase) {
+    let x = crate::fighter::mv(m, fighter(m, e).mv.expect("a segment of hers"));
+    let react = Phase::from_name(x.params.react.as_deref().unwrap_or("flinch")).expect("a row's react");
+    (x, i64::from(x.params.dmg.unwrap_or(0)), react)
+}
+
+/// Spawn a hazard of KIND centred on her: a disc of radius `reach` (a ground ring, or a pillar).
+fn spawn_self_disc(m: &mut Match, e: Entity, kind: HazardKind, look: &'static str) {
+    let (x, dmg, react) = seg(m, e);
+    let p = pos_of(m, e);
+    let args = HzArgs {
+        x: p[0],
+        z: p[2],
+        yaw: yaw_of(m, e),
+        size: x.reach,
+        life: 28,
+        hits: 1,
+        look: Some(Sym(look)),
+        hook: Some(Sym("RUKIA-HZ")),
+        hw: Some(make_hw(m, dmg, react, 0.0, None)),
+        data: HzData::Ru(RuData { hot: 4, spread: 0.0, frost: 0 }),
+        ..HzArgs::default()
+    };
+    spawn_hazard(m, kind, e, args);
+    m.emit(Event::Sfx { key: "whoosh-heavy", e });
+}
+
+/// `RU-LINE` (`ru-z-n2a` f18): a thin fast ground line to the move's reach (the white-beam hazard).
+pub fn line_fire(m: &mut Match, e: Entity) {
+    let (x, dmg, react) = seg(m, e);
+    spawn_byakurai(m, e, yaw_of(m, e), x.reach, dmg, react, 0);
+}
+
+/// `RU-MARK` (`ru-z-n2b` / `ru-z-n3c` f2): a frost disc of r 1.5 under the foe (0..reach), firing at the move's S.
+pub fn mark_fire(m: &mut Match, e: Entity) {
+    let (x, dmg, react) = seg(m, e);
+    spawn_mark(m, e, i64::from(x.s) - 2, 1.5, x.reach, dmg, react, 1);
+}
+
+/// `RU-RING` (`ru-z-n2c`, `ru-b-n1a`): a ground disc round her of the move's reach.
+pub fn ring_fire(m: &mut Match, e: Entity) {
+    spawn_self_disc(m, e, HazardKind::RuCircle, "RU-TSUKISHIRO-LOOK");
+}
+
+/// `RU-PILLAR-SELF` (`ru-b-n1b`, `ru-b-n1c`): a frost pillar round her of the move's reach.
+pub fn pillar_self_fire(m: &mut Match, e: Entity) {
+    spawn_self_disc(m, e, HazardKind::RuPillar, "RU-PILLAR-LOOK");
+}
+
+/// `RU-FAN` (`ru-b-n2a` / `b` / `c`): the 白漣 fan to the move's reach.
+pub fn fan_fire(m: &mut Match, e: Entity) {
+    let (x, dmg, react) = seg(m, e);
+    spawn_fan(m, e, dmg, react, x.reach);
 }

@@ -17,7 +17,7 @@ fn loads_every_file() {
     let counts = d.counts();
     assert_eq!(counts, d.manifest.counts);
     assert_eq!(counts.len(), 11);
-    assert_eq!(d.moves.len(), 586);
+    assert_eq!(d.moves.len(), 625);
     assert_eq!(d.manifest.skipped_tuning, 3);
 }
 
@@ -32,7 +32,7 @@ fn embedded_equals_load() {
 fn float_checksum_matches_manifest() {
     let d = data();
     assert_eq!(format!("{:016x}", checksum::floats(&d)), d.manifest.float_checksum);
-    assert_eq!(d.manifest.float_checksum, "515f6b2c44f33274"); // (2026-12-18: Rukia's NA string 3 -> 5 links (ru-j4, ru-j5, ru-j3 rebalanced; moves 584 -> 586), DEVLOG §913, was ea9085646d78cd1c; 2026-12-17: Rukia's three Shikai stance clips ru-s-stance-1/2/3, DEVLOG §908: was 59d1faa369f28917; 2026-12-17: STYLE_INKWASH §8: + *INK-SWING-LIGHT* (the light swings), was 498217f3c1767a3c; 2026-12-17: Rukia batch 2: 6 Shikai switch routes (+18 moves -> 584), Shikai hazards & hooks, CPU dswitch strategy, debug 85000-85099; was b1b04f306d95643c; + Rukia's Shikai kit (rukia/base, 17 moves, kits.json 13; DUEL_RUKIA_CORE batch 1), was 2ea2dc5365025151; Rukia's art pruned to the Shikai (the ru-0- / ru-18- / ru-50- clips and poses, the frost and ice weapons, rukia-zero and -bankai dropped, DUEL_RUKIA_CORE §8; was d05deff7c82e6545 before the pruning); + Rukia's art rows merged from rukia-art (DUEL_RUKIA_CORE §3.1: 4 bodies, 24 weapons, 81 poses, 95 clips, 22 grip_clips), was 9508f88482cdede8; 2026-12-17: the faces' rebuild (FACES.md): the Ichigo / Hisagi / Kenpachi jaws, the ten head mesh counts, was 33495d3f146d8d25; 2026-12-14: STYLE_INKWASH §7: + *INK-SLASH-N*, -LEN, -SPEED, -CONE, -LIFE (the slash marks), was 96910dd0e0682d4b; 2026-12-14: STYLE_INKWASH step 2 merged on ink-batch: the six lanes' *INK-…* knobs (*INK-TRAIL-SMEAR*, *INK-AURA-MARK*, *INK-KEN-WAVE*, *INK-STAMP-STAIN-R*), was 99b9edc692c36d5c; 2026-12-14: STYLE_INKWASH step 2 ink-stamp lane: *INK-BACKING* [0.9, 1.0, 0.2], *INK-STAIN-SHAPE* [0.8, 0.8, 0.25, 0.75, 0.15, 0.6], + *INK-STAMP-STAIN-R* 1.8, was e51a72e7a5668aa6; 2026-12-14: + STYLE_INKWASH prototype's *INK-…* knobs and the ink preset's "wash", was b9b989b00702285b; 2026-12-14: + DUEL_HITFEEL batch 2's *HF-DMG-* knobs, was c0adccee3598972a; 2026-12-03: + *HF-DUCK-DMG*, was 12354ef6a34c2111; + DUEL_HITFEEL's *HF-…* knobs, batch 1; was 3ddcd77c9a34edf5, before that 6640f0fd66ac0848)
+    assert_eq!(d.manifest.float_checksum, "625468be97827ee1"); // (Rukia's awakened NA 5 links: zero and bankai ru-z-j4/j5, ru-b-j4/j5, moves 621 -> 625, was 42722bf35b0a6b31; 2026-12-18: Rukia's NA string 3 -> 5 links (ru-j4, ru-j5, ru-j3 rebalanced; moves 584 -> 586), DEVLOG §913, was ea9085646d78cd1c; 2026-12-17: Rukia's three Shikai stance clips ru-s-stance-1/2/3, DEVLOG §908: was 59d1faa369f28917; 2026-12-17: STYLE_INKWASH §8: + *INK-SWING-LIGHT* (the light swings), was 498217f3c1767a3c; 2026-12-17: Rukia batch 2: 6 Shikai switch routes (+18 moves -> 584), Shikai hazards & hooks, CPU dswitch strategy, debug 85000-85099; was b1b04f306d95643c; + Rukia's Shikai kit (rukia/base, 17 moves, kits.json 13; DUEL_RUKIA_CORE batch 1), was 2ea2dc5365025151; Rukia's art pruned to the Shikai (the ru-0- / ru-18- / ru-50- clips and poses, the frost and ice weapons, rukia-zero and -bankai dropped, DUEL_RUKIA_CORE §8; was d05deff7c82e6545 before the pruning); + Rukia's art rows merged from rukia-art (DUEL_RUKIA_CORE §3.1: 4 bodies, 24 weapons, 81 poses, 95 clips, 22 grip_clips), was 9508f88482cdede8; 2026-12-17: the faces' rebuild (FACES.md): the Ichigo / Hisagi / Kenpachi jaws, the ten head mesh counts, was 33495d3f146d8d25; 2026-12-14: STYLE_INKWASH §7: + *INK-SLASH-N*, -LEN, -SPEED, -CONE, -LIFE (the slash marks), was 96910dd0e0682d4b; 2026-12-14: STYLE_INKWASH step 2 merged on ink-batch: the six lanes' *INK-…* knobs (*INK-TRAIL-SMEAR*, *INK-AURA-MARK*, *INK-KEN-WAVE*, *INK-STAMP-STAIN-R*), was 99b9edc692c36d5c; 2026-12-14: STYLE_INKWASH step 2 ink-stamp lane: *INK-BACKING* [0.9, 1.0, 0.2], *INK-STAIN-SHAPE* [0.8, 0.8, 0.25, 0.75, 0.15, 0.6], + *INK-STAMP-STAIN-R* 1.8, was e51a72e7a5668aa6; 2026-12-14: + STYLE_INKWASH prototype's *INK-…* knobs and the ink preset's "wash", was b9b989b00702285b; 2026-12-14: + DUEL_HITFEEL batch 2's *HF-DMG-* knobs, was c0adccee3598972a; 2026-12-03: + *HF-DUCK-DMG*, was 12354ef6a34c2111; + DUEL_HITFEEL's *HF-…* knobs, batch 1; was 3ddcd77c9a34edf5, before that 6640f0fd66ac0848)
 }
 
 /// The typed structs read numbers through serde_json (f64, then `as f32`); the checksum parses each token exactly
@@ -158,7 +158,7 @@ fn typed_vols_match_walk() {
 #[test]
 fn params_typed_for_every_move() {
     let d = data();
-    assert_eq!(d.moves.len(), 586);
+    assert_eq!(d.moves.len(), 625);
     let m = |id: &str| &d.moves.iter().find(|m| m.id == id).unwrap_or_else(|| panic!("{id}")).params;
     assert_eq!(m("kenpachi/nozarashi/ke-s-n1a").ns_next.as_deref(), Some("ke-s-n1b"));
     assert!(d.moves.iter().any(|x| x.params.burst == Some([100, 150, 200, 260])));
