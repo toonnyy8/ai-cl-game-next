@@ -121,6 +121,8 @@
   if ('serviceWorker' in navigator && window.isSecureContext) {
     var had = !!navigator.serviceWorker.controller;          // an update (not the first install): reload onto it once
     navigator.serviceWorker.addEventListener('controllerchange', function () { if (had) location.reload(); had = true; });
-    navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('service worker: ' + e); });
+    // the game page registers once the game has started (the install re-downloads the 11 MB wasm: not beside the page's own download)
+    var reg = function () { navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('service worker: ' + e); }); };
+    if (window.gameStarted || !document.getElementById('load')) reg(); else window.addEventListener('gamestarted', reg, { once: true });
   }
 })();
