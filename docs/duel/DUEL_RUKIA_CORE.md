@@ -758,3 +758,26 @@ mist / ice-dust looks. Before W1 is installed: a floor check of its tip over eve
 the blade low and back or point-down, the left palm touches); the Bankai is wide, slow and brittle (level arcs at full arm, end poses
 freeze, the pillar a vertical line and the wave a horizontal one). Reach past what a blade draws is carried by looks (zero: palm frost,
 tip frost) and by the Bankai's own longer ice blade (R16, a weapon task before the Bankai's groups).
+
+#### 18.4.1 Group 1 installed (2026-12-19, DEVLOG §917)
+
+Absolute zero's J1–J3 and pointer 2 / 3 stances, through the pipeline (Haiku Body, Sonnet / Haiku animators, four Opus Director reviews):
+
+| Clip | Accepted cell | Hit line (clip-fk) | Drawn reach vs vol 1.6 |
+|---|---|---|---|
+| `ru-z-j1` | ws2 round01 b0_a0 (from the stance, slide-in; the hit held still) | at him, 0.72–0.77 m | 1.649 |
+| `ru-z-j2` | round03 b1_a0 (seed `ru-s-shimochiri` f9) | to her right front, 0.58 m | 1.549 |
+| `ru-z-j3` | round01 b1_a0 (weight back, then a lunging thrust) | at him, 0.66–0.91 m | 1.666 |
+| `ru-z-stance-2` | round03 b0_a0 | hilt at her right thigh, blade across the left shin, tip at the left foot | — |
+| `ru-z-stance-3` | round01 b1_a0 | tip trailing behind on the floor | — |
+
+- The string reads mid → low → high on its lines and arm → arm + hip → hips in the body (hip turn 0 / 27 / 4, slide 0.35 / 0.40 / 0.50 m).
+- Installed: `clips.json` +5 (451 → 456), `moves.json` `ru-z-j1..j3` `clip` only (`clip_speed` 0.714 / 1.25 / 1.222 kept), `kits.rukia.zero.core.stances`
+  `[ru-s-stance-1, ru-z-stance-2, ru-z-stance-3]`; sources in `docs/research/rukia-awaken-anim/accepted/`.
+- New test `duel-look/tests/art.rs` `art_rukia_zero_j_reach` (drawn tip within ±0.15 m of the hit volume; her first reach guard).
+- What the reviews changed in the pipeline: the plan's "feet planted" could not reach (her cuts reach by 0.22–0.66 m of root travel;
+  planted tops at 1.39 m), so J1–J3 slide in; `enter` takes `"last"`; ties go to review; no shared hit seed across branches or links; the
+  Body never invents a direction; zero rule 7 (the free hand never thrown out); stance-2's row was redrawn to what a 0.72 m blade can do;
+  two new audit checks `aim` and `tip_at` (audit 639c719d).
+- Gates (presentation only): 628 passed / 0 failed, clippy 0 / 0 / 0, alloc 11, `rukia` 19, `gate-rows-2113` unchanged, check-data PASS
+  (51a7686612937fe5), page-smoke all pass; the real page (`?p1=rukia&p2=ichigo`, debug 85000 → 85006 → J J J) exit 0, no engine error.

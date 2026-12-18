@@ -1,0 +1,12 @@
+{"clip":"ru-z-j1","body":"rukia","weapon":"sode-no-shirayuki","move":"rukia/zero/ru-z-j1","role":"opener",
+"enter":{"clip":"ru-s-stance","frame":0},
+"marks":{"s":14,"a":17},
+"keys":[
+{"f":0,"from":"enter","note":"stance"},
+{"f":9,"set":{"chest":[0,-18,0],"upper-arm-r":{"flex":-35,"side":15},"lower-arm-r":{"flex":10},"upper-arm-l":{"flex":55},"root":{"f":-0.05}},"note":"coil: hand behind right hip, blade low, left palm up as a sight"},
+{"f":11,"set":{"chest":[0,-18,0]},"note":"held dead still"},
+{"f":14,"snap":true,"from":{"clip":"ru-s-k3","key":4},"note":"hit: stepped level cut at him"},
+{"f":16,"note":"hit held"},
+{"f":21,"set":{"chest":[0,25,0],"upper-arm-r":{"side":-40,"twist":20},"root":{"f":0.35}},"note":"carry across to left"},
+{"f":28,"from":"enter","set":{"upper-arm-r":{"flex":-15,"side":-25},"chest":[0,12,0]},"note":"settle low left"}
+]}

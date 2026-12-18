@@ -1,0 +1,139 @@
+{
+ "clip": "ru-z-stance-2",
+ "body": "rukia",
+ "weapon": "sode-no-shirayuki",
+ "role": "stance",
+ "loop": true,
+ "enter": {
+  "clip": "ru-s-stance",
+  "frame": 0
+ },
+ "skip": {
+  "link": "a stance is reached by the anim player's crossfade, never by a cut; frame 0 is the stance pose itself, as in the shipped per-pointer stances"
+ },
+ "keys": [
+  {
+   "f": 0,
+   "from": "enter",
+   "set": {
+    "root": {
+     "u": -0.22
+    },
+    "thigh-r": {
+     "flex": 35,
+     "side": 30
+    },
+    "thigh-l": {
+     "flex": 35,
+     "side": 30
+    },
+    "shin-r": {
+     "flex": 45
+    },
+    "shin-l": {
+     "flex": 45
+    },
+    "spine": [
+     28,
+     0,
+     0
+    ],
+    "chest": [
+     -8,
+     0,
+     0
+    ],
+    "upper-arm-r": {
+     "flex": 30,
+     "side": 15
+    },
+    "lower-arm-r": {
+     "flex": 0
+    },
+    "upper-arm-l": {
+     "flex": 8,
+     "side": -5
+    },
+    "lower-arm-l": {
+     "flex": 35
+    },
+    "hand-l": {
+     "flex": 30
+    },
+    "hand-r": {
+     "twist": 80,
+     "flex": -32
+    }
+   },
+   "note": "wide low square stance"
+  },
+  {
+   "f": 72,
+   "set": {
+    "root": {
+     "u": -0.25
+    },
+    "upper-arm-l": {
+     "flex": 4,
+     "side": -5
+    }
+   },
+   "note": "breath"
+  },
+  {
+   "f": 144,
+   "from": "enter",
+   "set": {
+    "root": {
+     "u": -0.22
+    },
+    "thigh-r": {
+     "flex": 35,
+     "side": 30
+    },
+    "thigh-l": {
+     "flex": 35,
+     "side": 30
+    },
+    "shin-r": {
+     "flex": 45
+    },
+    "shin-l": {
+     "flex": 45
+    },
+    "spine": [
+     28,
+     0,
+     0
+    ],
+    "chest": [
+     -8,
+     0,
+     0
+    ],
+    "upper-arm-r": {
+     "flex": 30,
+     "side": 15
+    },
+    "lower-arm-r": {
+     "flex": 0
+    },
+    "upper-arm-l": {
+     "flex": 8,
+     "side": -5
+    },
+    "lower-arm-l": {
+     "flex": 35
+    },
+    "hand-l": {
+     "flex": 30
+    },
+    "hand-r": {
+     "twist": 80,
+     "flex": -32
+    }
+   },
+   "note": "loop seam"
+  }
+ ]
+}

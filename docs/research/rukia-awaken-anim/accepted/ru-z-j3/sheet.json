@@ -1,0 +1,11 @@
+{"clip":"ru-z-j3","body":"rukia","weapon":"sode-no-shirayuki","move":"rukia/zero/ru-z-j3","role":"link",
+"enter":{"clip":"ru-z-j2","frame":"last"},
+"marks":{"s":9,"a":12},
+"keys":[
+{"f":0,"from":"enter","note":"j2 end"},
+{"f":6,"from":{"clip":"ru-thrust","key":4},"set":{"root":{"f":0.0,"u":-0.03},"upper-arm-r":{"flex":-10,"side":10},"lower-arm-r":{"flex":60},"chest":[0,-10,0],"upper-arm-l":{"flex":60}},"note":"coil: blade level at right hip, palm over spine"},
+{"f":8,"from":"prev","note":"held"},
+{"f":9,"snap":true,"from":{"clip":"ru-thrust","key":4},"set":{"chest":{"flex":12},"upper-arm-l":{"flex":60}},"note":"hit: thrust, slide in"},
+{"f":12,"from":{"clip":"ru-thrust","key":4}},
+{"f":25,"from":"enter","note":"blade low across to left hip"}
+]}

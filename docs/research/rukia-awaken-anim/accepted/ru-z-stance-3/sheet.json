@@ -1,0 +1,8 @@
+{"clip":"ru-z-stance-3","body":"rukia","weapon":"sode-no-shirayuki","role":"stance","loop":true,
+"enter":{"clip":"ru-s-stance","frame":0},
+"skip":{"link":"a stance is reached by the anim player's crossfade, never by a cut; frame 0 is the stance pose itself, as in the shipped per-pointer stances"},
+"keys":[
+{"f":0,"from":"enter","set":{"root":{"u":-0.12,"pitch":8},"thigh-r":{"flex":-20},"shin-r":{"flex":40},"thigh-l":{"flex":25},"shin-l":{"flex":50},"upper-arm-r":{"flex":-15,"side":8},"lower-arm-r":{"flex":5},"upper-arm-l":{"flex":2,"side":-5},"lower-arm-l":{"flex":5},"hand-l":{"flex":-20}},"note":"low still, blade trailing behind"},
+{"f":72,"from":{"clip":"ru-s-stance","frame":0},"set":{"root":{"u":-0.12,"pitch":8},"thigh-r":{"flex":-20},"shin-r":{"flex":40},"thigh-l":{"flex":25},"shin-l":{"flex":50},"upper-arm-r":{"flex":-15,"side":14},"lower-arm-r":{"flex":5},"upper-arm-l":{"flex":2,"side":-5},"lower-arm-l":{"flex":5},"hand-l":{"flex":-20}}},
+{"f":144,"from":{"clip":"ru-s-stance","frame":0},"set":{"root":{"u":-0.12,"pitch":8},"thigh-r":{"flex":-20},"shin-r":{"flex":40},"thigh-l":{"flex":25},"shin-l":{"flex":50},"upper-arm-r":{"flex":-15,"side":8},"lower-arm-r":{"flex":5},"upper-arm-l":{"flex":2,"side":-5},"lower-arm-l":{"flex":5},"hand-l":{"flex":-20}}}
+]}

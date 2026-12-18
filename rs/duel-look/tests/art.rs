@@ -234,6 +234,24 @@ fn ya_reach(d: &Data, form: &str, walked: &[&Move], want: &[(&str, f32, f32)], o
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// DUEL_RUKIA_CORE §18: Rukia's absolute-zero J1-J3 (ru-z-j1/j2/j3, installed 2026-12-19): the drawn sword tip within 0.15 m both ways of
+/// the hit volume's end (the same rule as lines 99 / 100 for the other forms; `FORMS` has no Rukia, so this walks her by name).
+#[test]
+fn art_rukia_zero_j_reach() {
+    let d = Data::embedded();
+    let k = kit(&d, "rukia", "zero");
+    let mut bad = Vec::new();
+    for n in ["ru-z-j1", "ru-z-j2", "ru-z-j3"] {
+        let mv = d.moves.iter().find(|m| m.clip == n).unwrap_or_else(|| panic!("no move plays {n}"));
+        let (art, edge) = ya_tip(&d, k, mv, Striker::Tip);
+        println!("rukia zero {} {n} art {art:.4} edge {edge:.4} d {:+.4}", mv.name, art - edge);
+        if (art - edge).abs() > 0.15 {
+            bad.push(format!("rukia zero {}: the volume ends {edge:.2} m, the art {art:.2} m", mv.name));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
 /// art.lisp lines 122-145: the Bankai's J links and swinging segments, within 0.15 m both ways; ONE-SIDED where a look carries the rest
 /// (KYOKKO's lance, KYOKUJITSUJIN's void line, 西's burn, the garb's flame); HAND: AS2's grab and throw strike with the free hand.
 /// KNOWN-OFF is empty (art K3).

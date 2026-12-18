@@ -1,0 +1,12 @@
+{"clip":"ru-z-j2","body":"rukia","weapon":"sode-no-shirayuki","move":"rukia/zero/ru-z-j2","role":"link",
+"enter":{"clip":"ru-z-j1","frame":"last"},
+"marks":{"s":8,"a":11},
+"keys":[
+{"f":0,"from":"enter","note":"j1 last"},
+{"f":3,"from":{"clip":"ru-s-shimochiri","frame":9},"set":{"root":{"f":0.0},"chest":[0,-30,0],"upper-arm-r":{"twist":40,"side":-10,"flex":-10}},"note":"gather at left hip"},
+{"f":5,"set":{"chest":[0,-32,0]},"note":"held coil"},
+{"f":8,"snap":true,"from":{"clip":"ru-s-shimochiri","frame":9},"set":{"root":{"f":0.4}},"note":"hit"},
+{"f":10,"from":{"clip":"ru-s-shimochiri","frame":9},"set":{"root":{"f":0.4}},"note":"hit hold"},
+{"f":15,"set":{"upper-arm-l":{"flex":30},"root":{"f":0.2}},"note":"palm follow"},
+{"f":23,"from":{"clip":"ru-z-j1","frame":"last"},"note":"home"}
+]}
