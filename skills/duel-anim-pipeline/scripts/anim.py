@@ -154,7 +154,7 @@ def break_cell(node, out):
     clip = S.compile_sheet(sh)
     sp, names = S.speed_of(sh), S.joints()
     dense = {"clip": sh["clip"], "body": sh["body"], "weapon": sh["weapon"], "loop": bool(sh.get("loop")), "marks": sh.get("marks", {}), "keys": []}
-    for k in ("move", "speed", "enter", "striker", "role"):
+    for k in ("move", "speed", "enter", "striker", "role", "aim", "tip_at", "frames"):
         if k in sh:
             dense[k] = sh[k]
     for t, p, sn in zip(clip["times"], clip["poses"], clip["snaps"]):

@@ -30,6 +30,8 @@ CHECKS = {
     "foot_slide": (1, "a planted foot slides"),
     "twinning": (1, "the arms mirror each other for most of the clip"),
     "root_yaw": (1, "the root yaws near a full turn inside the clip: it unwinds through the next clip's blend"),
+    "aim": (3, "the striker, in the active frames, is outside the row's height or side band: the hit is on the wrong line (overhead, sideways, too low)"),
+    "tip_at": (3, "the blade's tip at frame 0 is on the wrong side of her body plane, or higher than the row allows: the stance does not hold the blade where the row puts it"),
     "tip_floor": (1, "the weapon's tip goes under the floor"),
 }
 
@@ -59,6 +61,11 @@ def hit_window(move, frames):
     return min(h["from"], frames - 1), min(h["to"], frames)
 
 
+def _row(sheet, key):
+    """The row's band: the sheet's own field, or the row's `frames` copied whole."""
+    return sheet.get(key) or (sheet.get("frames") or {}).get(key)
+
+
 def measure(d, clip, sheet, move=None, enter=None):
     """Raw values by check id; None where a check does not apply. D clip-fk's dump, ENTER the dump frame the clip starts from."""
     names, n = d["joints"], d["frames"]
@@ -73,6 +80,28 @@ def measure(d, clip, sheet, move=None, enter=None):
         cap = vol[0] > 0.5
         art = max((-strike[f][2] if cap else math.hypot(strike[f][0], strike[f][2])) for f in range(win[0], max(win[1], win[0] + 1)))
         out["reach"] = {"value": round(art - ((vol[2] + vol[4]) if cap else vol[1]), 3), "art": round(art, 3)}
+    if win and (aim := _row(sheet, "aim")):
+        # The row's own bands (no calibration): the striker's height above the floor, and |sideways| / forward from her centre in
+        # the clip's FRAME-0 facing (the root's yaw at f 0; forward is -z). The worst active sample's distance outside either band.
+        c, s0 = math.cos(d["pose"][0][66]), math.sin(d["pose"][0][66])
+        worst, at = 0.0, None
+        for f in range(win[0], max(win[1], win[0] + 1)):
+            x, y, z = strike[f]
+            fwd, lat = x * -s0 + z * -c, x * c - z * s0
+            side = abs(lat) / fwd if fwd > 0.05 else 99.0
+            out_h = max((aim["height"][0] - y, y - aim["height"][1], 0.0) if "height" in aim else (0.0,))  # a band may name one of the two
+            out_s = max((aim["side"][0] - side, side - aim["side"][1], 0.0) if "side" in aim else (0.0,))
+            if max(out_h, out_s) > worst:
+                worst, at = max(out_h, out_s), (f, round(y, 3), round(side, 2))
+        out["aim"] = {"value": round(worst, 3), "worst": at, "band": aim}
+    if (ta := _row(sheet, "tip_at")):
+        # At f 0: the tip against the pelvis's plane (forward = -z in the f0 facing), and its height.
+        c, s0 = math.cos(d["pose"][0][66]), math.sin(d["pose"][0][66])
+        pel, tip = d["pos"][0][ji("pelvis")], d["tip"][0]
+        off = (tip[0] - pel[0]) * -s0 + (tip[2] - pel[2]) * -c
+        bad_side = {"front": max(0.0, -off), "behind": max(0.0, off)}.get(ta.get("side"), 0.0)
+        bad_h = max(0.0, tip[1] - ta["y_max"]) if "y_max" in ta else 0.0
+        out["tip_at"] = {"value": round(max(bad_side, bad_h), 3), "forward": round(off, 3), "y": round(tip[1], 3), "want": ta}
     if win:
         s, t = win
         peak = max(range(1, n), key=lambda f: v[f])
@@ -145,6 +174,8 @@ def _ok(cid, m, lim):
         "loop_seam": lambda: x <= 1e-4,
         "jump": lambda: x <= lim["jump_max"],
         "floor": lambda: x >= -lim["floor_tol"],
+        "aim": lambda: x <= 0,
+        "tip_at": lambda: x <= 0,
         "tip_floor": lambda: x >= -lim["tip_floor_tol"],
         "foot_slide": lambda: x <= lim["foot_slide_max"],
         "twinning": lambda: x <= lim["twin_frac_max"],
@@ -187,4 +218,9 @@ def audit_sheet(sheet, clip, d=None, tmp=None):
     skip = sheet.get("skip") or {}
     if any(not isinstance(v, str) or len(v) < 8 for v in skip.values()):
         raise S.SheetError("skip: {check id: the reason, a sentence}; a skipped check is reported, never silent")
-    return judge(measure(d, clip, sheet, move, enter), skip), d
+    r = judge(measure(d, clip, sheet, move, enter), skip)
+    # Absent is reported, never silent: a hit without an aim band, a stance without a tip_at (calibrate does not come through here).
+    gaps = [("aim", "the row names no aim band") for _ in [0] if hit_window(move, d["frames"]) and not _row(sheet, "aim")]
+    gaps += [("tip_at", "the row names no tip_at") for _ in [0] if sheet.get("role") == "stance" and not _row(sheet, "tip_at")]
+    r["checks"] += [{"id": i, "skipped": why} for i, why in gaps]
+    return r, d

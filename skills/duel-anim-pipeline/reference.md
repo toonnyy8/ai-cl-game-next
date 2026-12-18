@@ -73,6 +73,8 @@ sa 1.96 / 2.00).
 | Check (weight) | Value | Limit | Shipped pass |
 |---|---|---|---|
 | `reach` (3) | the striker's farthest point in the active frames − the hit volume's end (cap: ahead; arc: radial) | ±0.15 m (the project's rule) | 55 % (hands, looks and hazards strike in many: declare `striker` or `skip`) |
+| `aim` (3) | the worst active sample's distance outside the row's band: the striker's height above the floor (m) and \|sideways\| / forward from her centre in frame 0's facing; a hit on the wrong line (overhead, sideways) scores 1.0 on `reach` | 0 (inside both bands) | not calibrated: the limits are the row's own `frames.aim` `{height: [lo, hi], side: [lo, hi]}` (either key may be left out), copied into the sheet; absent = reported skipped. Promoted 2026-12-19 from two Director reviews of Rukia's zero J2 |
+| `tip_at` (3) | stances, frame 0: the tip against her pelvis's plane (`front` / `behind`, forward = -z) and its height | 0 (right side, tip at or under `y_max`) | not calibrated: the row's own `tip_at` `{side, y_max}` (either may be left out), copied into the sheet; a stance without it is reported skipped. Promoted 2026-12-19 from two stance reviews |
 | `joint_range` (3) | channels (joint angles, root r / u / f) outside the shipped range widened by a tenth and 3° | 0 | 100 % by construction |
 | `floor` (3) | the lowest joint | ≥ −0.12 m | 95 % |
 | `rhythm` (2) | peak striker speed in S−3..S ÷ the startup's mean, S ≥ 10 | ≥ 2.0 | 84 % (median 5.4) |

@@ -57,7 +57,7 @@ rows.append(reuse("rukia/zero (stance, pointer 1 凍觸)", "ru-s-stance-1", 1.0,
     "the raised open left palm is already the touch theme's sign (canon's catch is the same hand, higher); kits.json zero core.stances[0] stays"))
 rows.append(stance("ru-z-stance-2",
     "Zero pointer 2 氷震: a wide, deep, square stance, the blade held low and across in front of her shins, the left palm open and turned down over it, as if pressing the cold into the ground (canon Ep411's wide low stance).",
-    "Feet wider than her shoulders, square to him, knees well bent, hips low, trunk upright. The sword hand low in front of her RIGHT thigh; the blade slants down to her left across the front of both shins, the tip just above the floor beyond her left foot. The left arm reaches down and forward, the open palm turned down over the blade's middle, in front of her left knee and below her navel (MEASURE with duel-tools clip-fk: the left wrist below hip height and within about 0.15 m of the blade's line; reading the arm's joint signs failed twice). Head level, eyes on him. (Director unblock 2026-12-19: the old beat, the hand in front of her LEFT hip, could not lay the blade across both shins.)",
+    "Feet wider than her shoulders, square to him, knees well bent, hips low, trunk upright. The hilt in front of her right thigh, the blade slanting down to her left in front of the left shin, the tip at her left foot (measured on the accepted cell: hilt-to-tip 0.72 m against feet 0.74 m apart, so a blade from the right thigh cannot cross both shins AND reach past the left foot; Director review 3). The left arm reaches down and forward, the open palm turned down over the blade's middle, in front of her left knee and below her navel (MEASURE with duel-tools clip-fk: the left wrist below hip height and within about 0.15 m of the blade's line; reading the arm's joint signs failed twice). Head level, eyes on him. (Director unblock 2026-12-19: the old beat, the hand in front of her LEFT hip, could not lay the blade across both shins.)",
     "The breath: the hips sink the smallest amount and the left palm drifts a little lower; the tip does not move.",
     "Against zero's other two: the only wide, low one, the blade across her shins IN FRONT (stance 1's tip is behind her, stance 3's behind and on the floor).",
     directions=["from ru-s-stance-2 (decompile): its square base widened and sunk; the upright blade brought down to lie across the shins; the left hand off the hilt, palm turned down over the blade",
@@ -100,8 +100,9 @@ rows.append(row("ru-z-j2", "rukia/zero/ru-z-j2", "link", "tip", E("ru-z-j1"), 8,
      ("11-23", "the left palm passes forward over the blade's line, then both ease back slower than the strike and settle to ru-z-j1's last pose (blade low on her left: the string's home, which ru-z-j3 starts from)")],
     ["the backhand turned from the elbow, the shoulders nearly still; the hit key starts from ru-s-shirafune key 6",
      "the backhand turned from the hips, the arm passive; the palm follow-through is the secondary action; the hit key starts from ru-s-j2 key 4 LOWERED to the waist and aimed at her right front, not out to her side"],
-    library=['{"clip": "ru-s-shirafune", "key": 6}: the tip to her right front 0.83 m up; art 1.53 m (root forward 0.36)',
-             '{"clip": "ru-s-j2", "key": 4}: the Shikai J2\'s hit, the tip high to her right front (1.29 m up: lower it to the waist); art 1.47 m (root forward 0.24): passes by 0.02 only']))
+    library=['{"clip": "ru-kikon", "frame": 59}: the tip at her right front 0.62 m up; art 1.45 (root 0.21 forward): the slide-in carries it to about 1.6 (branch 0)',
+             '{"clip": "ru-s-shimochiri", "frame": 9}: the tip at her right front 0.58 m up; art 1.24 with the root still: the full slide-in (about 0.40) carries it to about 1.55 (branch 1)',
+             'MEASURE (clip-fk on the active frames): the tip at most about 0.65 m up, pointing to her right front (sideways x between about 0.4 and 1.0 times the forward distance), art 1.45-1.75 from a slide-in of 0.35-0.50 m. The old seeds (ru-s-shirafune key 6 at 0.83 m, ru-s-j2 key 4 at 1.29 m) sat above J1\'s line (0.72-0.77 m) and every refine inherited it (Director review 3).']))
 rows.append(row("ru-z-j3", "rukia/zero/ru-z-j3", "link", "tip", E("ru-z-j2"), 9, 3, 14,
     "aim: the tip 1.6 m from her centre on f9-11 (the audit passes 1.45-1.75; moves.json ru-z-j3 is 9/3/14 vol 1.6), drawn by " + SLIDE + "; the thrust straight at him",
     "Link 3 of 5, the point: the hips join the arm. From low on her right the blade comes level at her right hip, point at him; one short straight thrust at chest height, the weight sliding in behind it; the open left palm rides above the blade's spine.",
@@ -617,6 +618,38 @@ groups = [
  {"group": 9, "clips": ["ru-b-n2a", "ru-b-n2b", "ru-b-n2c", "ru-b-as2"], "why": "白霞の波. SERIAL: n2a then n2b then n2c (after ru-b-stance-2, group 6); ru-b-as2 after ru-b-j4 (group 7)"},
  {"group": 10, "clips": ["ru-b-n3a", "ru-b-n3b", "ru-b-n3c", "ru-b-as3", "ru-b-as3b"], "why": "風化 (blade, not palm). Two chains, each SERIAL: n3a then n3b then n3c (after ru-b-stance-3, group 6); as3 then as3b (after ru-b-j5, group 7)"}
 ]
+# Audit bands (audit.py `aim`, `tip_at`; the sheet copies the row's `frames.aim` / `tip_at`). height: the striker's height above the
+# floor (m) over the active frames; side: |sideways| / forward from her centre in frame 0's facing. A key may be left out (unbounded).
+# MEASURED = from the accepted cell's clip-fk active samples with 0.05 m margin; the rest INFERRED from the row's beats (her standing
+# pelvis 0.72, chest 0.96, shoulder 1.07 m), loose on purpose: a band says "waist, not overhead", not a pose.
+AIM = {
+    "ru-z-j1": {"height": [0.72, 0.82], "side": [0.0, 0.09]},      # MEASURED: tip 0.77 m, side 0.03
+    "ru-z-j2": {"height": [0.45, 0.65], "side": [0.4, 1.0]},       # the Director's J2 band (review 3): waist, to her right front
+    "ru-z-j3": {"height": [0.61, 0.96], "side": [0.0, 0.06]},      # MEASURED: tip 0.66-0.91 m rising through the thrust, side 0.01
+    "ru-z-j4": {"height": [0.25, 0.80]},                           # INFERRED "knee-to-hip height" sweep (side sweeps across: unbounded)
+    "ru-z-j5": {"height": [0.85, 1.30]},                           # INFERRED "shoulder height" sweep
+    "ru-z-as1": {"height": [0.50, 0.95], "side": [0.0, 0.25]},     # INFERRED striker hand-l "at his waist", straight ahead
+    "ru-z-as2": {"height": [0.10, 0.55]},                          # INFERRED the wrench "to knee height"
+    "ru-b-j1": {"height": [0.85, 1.30]},                           # INFERRED "shoulder height" level sweep
+    "ru-b-j2": {"height": [0.75, 1.15]},                           # INFERRED "chest height" sweep
+    "ru-b-j4": {"height": [0.10, 0.60]},                           # INFERRED "knee height" sweep
+    "ru-b-as1": {"height": [1.30, 2.80], "side": [0.0, 0.25]},     # INFERRED vertical pillar in front of her face, tip overhead
+    "ru-b-as2": {"height": [0.55, 1.30]},                          # INFERRED "waist height", rising toward shoulder at the end
+}
+# tip_at (stances, frame 0): side of her body plane (through the pelvis) and the tip's height ceiling.
+TIP_AT = {
+    "ru-z-stance-2": {"side": "front", "y_max": 0.30},             # MEASURED on the accepted cell: tip 0.24 m, 0.09 m in front
+    "ru-z-stance-3": {"side": "behind"},                           # the blade trails behind her leg (accepted cell: 0.32 m behind, tip 0.01 m)
+    "ru-b-stance-1": {"y_max": 0.30},                              # INFERRED: "tip resting just above the plaza" (side not stated)
+    "ru-b-stance-2": {"side": "front"},                            # INFERRED: the blade level pointing at him
+    "ru-b-stance-3": {"side": "front"},                            # INFERRED: the point aims ahead at his chest
+}
+for r in rows:
+    if r.get("clip") in AIM:
+        r["frames"]["aim"] = AIM[r["clip"]]
+    if r.get("clip") in TIP_AT:
+        r["tip_at"] = TIP_AT[r["clip"]]
+assert set(AIM) | set(TIP_AT) <= {r.get("clip") for r in rows}
 new = [r["clip"] for r in rows if "clip" in r]
 reused = [r for r in rows if "reuse" in r]
 plan = {"batch": "rukia zero + bankai (DUEL_RUKIA_CORE §15.2, §16, §17; plan 「可以」 2026-12-18; revised 2026-12-19 after 「特效補＋卍解長冰刀」「也改 5 段」「每招各自新做」)",

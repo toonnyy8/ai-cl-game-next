@@ -202,7 +202,7 @@
    "beats": [
     {
      "f": "0",
-     "pose": "Feet wider than her shoulders, square to him, knees well bent, hips low, trunk upright. The sword hand low in front of her RIGHT thigh; the blade slants down to her left across the front of both shins, the tip just above the floor beyond her left foot. The left arm reaches down and forward, the open palm turned down over the blade's middle, in front of her left knee and below her navel (MEASURE with duel-tools clip-fk: the left wrist below hip height and within about 0.15 m of the blade's line; reading the arm's joint signs failed twice). Head level, eyes on him. (Director unblock 2026-12-19: the old beat, the hand in front of her LEFT hip, could not lay the blade across both shins.)"
+     "pose": "Feet wider than her shoulders, square to him, knees well bent, hips low, trunk upright. The hilt in front of her right thigh, the blade slanting down to her left in front of the left shin, the tip at her left foot (measured on the accepted cell: hilt-to-tip 0.72 m against feet 0.74 m apart, so a blade from the right thigh cannot cross both shins AND reach past the left foot; Director review 3). The left arm reaches down and forward, the open palm turned down over the blade's middle, in front of her left knee and below her navel (MEASURE with duel-tools clip-fk: the left wrist below hip height and within about 0.15 m of the blade's line; reading the arm's joint signs failed twice). Head level, eyes on him. (Director unblock 2026-12-19: the old beat, the hand in front of her LEFT hip, could not lay the blade across both shins.)"
     },
     {
      "f": "72",
@@ -218,7 +218,11 @@
     "from ru-s-stance-2 (decompile): its square base widened and sunk; the upright blade brought down to lie across the shins; the left hand off the hilt, palm turned down over the blade",
     "from the zero pose: the wide low base first (feet, knees, hips), then the blade laid across in front, then the palm",
     "from ru-s-stance f0 (the neutral idle): she sinks into the base and the sword hand comes across to her left hip, the blade falling across her shins"
-   ]
+   ],
+   "tip_at": {
+    "side": "front",
+    "y_max": 0.3
+   }
   },
   {
    "clip": "ru-z-stance-3",
@@ -254,7 +258,10 @@
     "from ru-s-stance-3 (decompile; its pommel circle is the motion wanted): the tip moved from the floor in front to trailing behind her right leg; the body sunk and leaning a little forward",
     "from ru-s-stance-1 (decompile; its blade already trails low behind): the left palm dropped from the face to hang by the thigh, the body sunk and squared, the tip lowered to the floor",
     "from the zero pose: legs and lean first, then the hanging sword arm and the trailing blade, then the pommel circle"
-   ]
+   ],
+   "tip_at": {
+    "side": "behind"
+   }
   },
   {
    "clip": "ru-z-j1",
@@ -272,7 +279,17 @@
     "A": 3,
     "R": 12,
     "length": 29,
-    "reach": "aim: the tip 1.6 m from her centre on f14-16 (the audit passes 1.45-1.75), drawn by a slide-in on the release: the root eased forward about 0.35-0.50 m from the held coil (S-3) to the hit key (S), the front knee taking it (as the library seeds carry it: eased over those 3 frames they measure foot_slide 0.05-0.15), back near the stance's by the last key; the arm and blade one straight line AT him at the hit. Measured: planted, her tip tops out at 1.39 m; a hit pose with the sword arm across her chest loses about 0.3 m"
+    "reach": "aim: the tip 1.6 m from her centre on f14-16 (the audit passes 1.45-1.75), drawn by a slide-in on the release: the root eased forward about 0.35-0.50 m from the held coil (S-3) to the hit key (S), the front knee taking it (as the library seeds carry it: eased over those 3 frames they measure foot_slide 0.05-0.15), back near the stance's by the last key; the arm and blade one straight line AT him at the hit. Measured: planted, her tip tops out at 1.39 m; a hit pose with the sword arm across her chest loses about 0.3 m",
+    "aim": {
+     "height": [
+      0.72,
+      0.82
+     ],
+     "side": [
+      0.0,
+      0.09
+     ]
+    }
    },
    "intent": "Zero's first cut: from stillness, one low-to-level rising draw cut, one-handed; the upper body barely moves, the blade does, and the weight slides in under it.",
    "beats": [
@@ -334,7 +351,17 @@
     "A": 3,
     "R": 13,
     "length": 24,
-    "reach": "aim: the tip 1.6 m from her centre on f8-10 (the audit passes 1.45-1.75), drawn by a slide-in on the release: the root eased forward about 0.35-0.50 m from the held coil (S-3) to the hit key (S), the front knee taking it (as the library seeds carry it: eased over those 3 frames they measure foot_slide 0.05-0.15), back near the stance's by the last key; at the hit the arm and blade one straight line to her right front, never across her chest"
+    "reach": "aim: the tip 1.6 m from her centre on f8-10 (the audit passes 1.45-1.75), drawn by a slide-in on the release: the root eased forward about 0.35-0.50 m from the held coil (S-3) to the hit key (S), the front knee taking it (as the library seeds carry it: eased over those 3 frames they measure foot_slide 0.05-0.15), back near the stance's by the last key; at the hit the arm and blade one straight line to her right front, never across her chest",
+    "aim": {
+     "height": [
+      0.45,
+      0.65
+     ],
+     "side": [
+      0.4,
+      1.0
+     ]
+    }
    },
    "intent": "The return: a flat backhand cut on a LOWER line than J1 (waist height), left to right; the open left palm follows over the blade's path as if touching where it passed.",
    "beats": [
@@ -364,8 +391,9 @@
     "the backhand turned from the hips, the arm passive; the palm follow-through is the secondary action; the hit key starts from ru-s-j2 key 4 LOWERED to the waist and aimed at her right front, not out to her side"
    ],
    "library": [
-    "{\"clip\": \"ru-s-shirafune\", \"key\": 6}: the tip to her right front 0.83 m up; art 1.53 m (root forward 0.36)",
-    "{\"clip\": \"ru-s-j2\", \"key\": 4}: the Shikai J2's hit, the tip high to her right front (1.29 m up: lower it to the waist); art 1.47 m (root forward 0.24): passes by 0.02 only"
+    "{\"clip\": \"ru-kikon\", \"frame\": 59}: the tip at her right front 0.62 m up; art 1.45 (root 0.21 forward): the slide-in carries it to about 1.6 (branch 0)",
+    "{\"clip\": \"ru-s-shimochiri\", \"frame\": 9}: the tip at her right front 0.58 m up; art 1.24 with the root still: the full slide-in (about 0.40) carries it to about 1.55 (branch 1)",
+    "MEASURE (clip-fk on the active frames): the tip at most about 0.65 m up, pointing to her right front (sideways x between about 0.4 and 1.0 times the forward distance), art 1.45-1.75 from a slide-in of 0.35-0.50 m. The old seeds (ru-s-shirafune key 6 at 0.83 m, ru-s-j2 key 4 at 1.29 m) sat above J1's line (0.72-0.77 m) and every refine inherited it (Director review 3)."
    ]
   },
   {
@@ -384,7 +412,17 @@
     "A": 3,
     "R": 14,
     "length": 26,
-    "reach": "aim: the tip 1.6 m from her centre on f9-11 (the audit passes 1.45-1.75; moves.json ru-z-j3 is 9/3/14 vol 1.6), drawn by a slide-in on the release: the root eased forward about 0.35-0.50 m from the held coil (S-3) to the hit key (S), the front knee taking it (as the library seeds carry it: eased over those 3 frames they measure foot_slide 0.05-0.15), back near the stance's by the last key; the thrust straight at him"
+    "reach": "aim: the tip 1.6 m from her centre on f9-11 (the audit passes 1.45-1.75; moves.json ru-z-j3 is 9/3/14 vol 1.6), drawn by a slide-in on the release: the root eased forward about 0.35-0.50 m from the held coil (S-3) to the hit key (S), the front knee taking it (as the library seeds carry it: eased over those 3 frames they measure foot_slide 0.05-0.15), back near the stance's by the last key; the thrust straight at him",
+    "aim": {
+     "height": [
+      0.61,
+      0.96
+     ],
+     "side": [
+      0.0,
+      0.06
+     ]
+    }
    },
    "intent": "Link 3 of 5, the point: the hips join the arm. From low on her right the blade comes level at her right hip, point at him; one short straight thrust at chest height, the weight sliding in behind it; the open left palm rides above the blade's spine.",
    "beats": [
@@ -438,7 +476,13 @@
     "A": 3,
     "R": 13,
     "length": 24,
-    "reach": "the tip 1.6 m from her centre on f8-10 (within 0.15); proposed reach 1.6 (as J3)"
+    "reach": "the tip 1.6 m from her centre on f8-10 (within 0.15); proposed reach 1.6 (as J3)",
+    "aim": {
+     "height": [
+      0.25,
+      0.8
+     ]
+    }
    },
    "intent": "Link 4 of 5, the low line: the knees join. A half step in with the front foot and one flat backhand sweep at knee-to-hip height, left to right; the blade lives low.",
    "beats": [
@@ -488,7 +532,13 @@
     "A": 3,
     "R": 20,
     "length": 35,
-    "reach": "the tip 1.8 m from her centre on f12-14 (within 0.15): the old J3's reach moves to the ender"
+    "reach": "the tip 1.8 m from her centre on f12-14 (within 0.15): the old J3's reach moves to the ender",
+    "aim": {
+     "height": [
+      0.85,
+      1.3
+     ]
+    }
    },
    "intent": "Link 5 of 5, the NA's stagger: the whole body. A full step with the left foot and a quarter turn of the hips; the blade rises to shoulder height and sweeps right to left at full arm, the widest of the five; the end pose freezes.",
    "beats": [
@@ -765,7 +815,17 @@
     "A": 3,
     "R": 22,
     "length": 35,
-    "reach": "hit volume 2.4 m; the palm at full extension"
+    "reach": "hit volume 2.4 m; the palm at full extension",
+    "aim": {
+     "height": [
+      0.5,
+      0.95
+     ],
+     "side": [
+      0.0,
+      0.25
+     ]
+    }
    },
    "intent": "AS1 (凍觸) out of J1 / J2: the catch thrown from a cut. The blade stays where the J left it; only the left palm snaps forward LOW, at his waist, fingers spread, and holds there (it drains). Unlike n1a: no glide, no raise to head height.",
    "beats": [
@@ -997,7 +1057,13 @@
     "A": 3,
     "R": 18,
     "length": 33,
-    "reach": "hit volume 2.6 m; the tip in the plaza ahead of her"
+    "reach": "hit volume 2.6 m; the tip in the plaza ahead of her",
+    "aim": {
+     "height": [
+      0.1,
+      0.55
+     ]
+    }
    },
    "intent": "AS2 (氷震) out of J3 / J4: one hand, fast. The point jabbed down into the plaza just ahead of her front foot, then wrenched up in one short pull: the spike throws him up. Unlike n2a: one hand, no slow lift, and it comes back up.",
    "beats": [
@@ -1345,7 +1411,10 @@
      "pose": "Exactly the f0 pose: copy f0's from and set verbatim (loop seam)."
     }
    ],
-   "apart": "Against the Bankai's other two: the only one with the blade low across her legs; stance 2's is level at shoulder height side-on, stance 3's slants down from high on her right. Run `anim.py apart` on [ru-b-stance-1, ru-b-stance-2, ru-b-stance-3] with the W1 weapon."
+   "apart": "Against the Bankai's other two: the only one with the blade low across her legs; stance 2's is level at shoulder height side-on, stance 3's slants down from high on her right. Run `anim.py apart` on [ru-b-stance-1, ru-b-stance-2, ru-b-stance-3] with the W1 weapon.",
+   "tip_at": {
+    "y_max": 0.3
+   }
   },
   {
    "clip": "ru-b-stance-2",
@@ -1376,7 +1445,10 @@
      "pose": "Exactly the f0 pose: copy f0's from and set verbatim (loop seam)."
     }
    ],
-   "apart": "The only Bankai stance with the blade level at shoulder height pointing at him: one horizontal line from the back hand to the tip."
+   "apart": "The only Bankai stance with the blade level at shoulder height pointing at him: one horizontal line from the back hand to the tip.",
+   "tip_at": {
+    "side": "front"
+   }
   },
   {
    "clip": "ru-b-stance-3",
@@ -1407,7 +1479,10 @@
      "pose": "Exactly the f0 pose: copy f0's from and set verbatim (loop seam)."
     }
    ],
-   "apart": "Against stance 2 (level, side-on, the left arm back): square, the blade slanting from high, the left palm at the chest. Against stance 1 (low across the legs): the blade high. A new clip, not ru-s-stance-1: the W1 blade held low behind would cross the plaza."
+   "apart": "Against stance 2 (level, side-on, the left arm back): square, the blade slanting from high, the left palm at the chest. Against stance 1 (low across the legs): the blade high. A new clip, not ru-s-stance-1: the W1 blade held low behind would cross the plaza.",
+   "tip_at": {
+    "side": "front"
+   }
   },
   {
    "clip": "ru-hakka-in",
@@ -1479,7 +1554,13 @@
     "A": 3,
     "R": 11,
     "length": 28,
-    "reach": "the tip 1.8 m from her centre on f14-16 (within 0.15): no skip: the W1 blade (len 1.4, drawn 1.12 m at her scale 0.8) carries this reach; the Shikai cut's own slide-in (root forward 0.22-0.40 m, as the keyed Shikai cuts carry it: the W1 numbers were measured WITH it; at root 0 the W1 tip falls short of the band), no lean beyond it (a lean overshoots 1.95)"
+    "reach": "the tip 1.8 m from her centre on f14-16 (within 0.15): no skip: the W1 blade (len 1.4, drawn 1.12 m at her scale 0.8) carries this reach; the Shikai cut's own slide-in (root forward 0.22-0.40 m, as the keyed Shikai cuts carry it: the W1 numbers were measured WITH it; at root 0 the W1 tip falls short of the band), no lean beyond it (a lean overshoots 1.95)",
+    "aim": {
+     "height": [
+      0.85,
+      1.3
+     ]
+    }
    },
    "intent": "Link 1 of 5, the arm alone: a wide level sweep at full arm, the long blade rising from low behind to shoulder height and crossing the whole front right to left in one arc; the end held frozen.",
    "beats": [
@@ -1533,7 +1614,13 @@
     "A": 3,
     "R": 12,
     "length": 23,
-    "reach": "the tip 1.8 m on f8-10 (within 0.15): no skip: the W1 blade (len 1.4, drawn 1.12 m at her scale 0.8) carries this reach; the Shikai cut's own slide-in (root forward 0.22-0.40 m, as the keyed Shikai cuts carry it: the W1 numbers were measured WITH it; at root 0 the W1 tip falls short of the band), no lean beyond it (a lean overshoots 1.95)"
+    "reach": "the tip 1.8 m on f8-10 (within 0.15): no skip: the W1 blade (len 1.4, drawn 1.12 m at her scale 0.8) carries this reach; the Shikai cut's own slide-in (root forward 0.22-0.40 m, as the keyed Shikai cuts carry it: the W1 numbers were measured WITH it; at root 0 the W1 tip falls short of the band), no lean beyond it (a lean overshoots 1.95)",
+    "aim": {
+     "height": [
+      0.75,
+      1.15
+     ]
+    }
    },
    "intent": "Link 2 of 5: the return sweep, level, left to right, a little lower (chest height), at full arm; frozen at the end.",
    "beats": [
@@ -1637,7 +1724,13 @@
     "A": 3,
     "R": 12,
     "length": 23,
-    "reach": "the tip 1.8 m on f8-10 (within 0.15): no skip: the W1 blade (len 1.4, drawn 1.12 m at her scale 0.8) carries this reach; proposed reach 1.8"
+    "reach": "the tip 1.8 m on f8-10 (within 0.15): no skip: the W1 blade (len 1.4, drawn 1.12 m at her scale 0.8) carries this reach; proposed reach 1.8",
+    "aim": {
+     "height": [
+      0.1,
+      0.6
+     ]
+    }
    },
    "intent": "Link 4 of 5, the wave low: the knees join. The long blade swept level right to left at knee height across the whole front, the body lowered; frozen low on her left.",
    "beats": [
@@ -1966,7 +2059,17 @@
     "A": 3,
     "R": 20,
     "length": 33,
-    "reach": "hit volume 2.6 m; the W1 tip about 1.9 m as the cut passes in front"
+    "reach": "hit volume 2.6 m; the W1 tip about 1.9 m as the cut passes in front",
+    "aim": {
+     "height": [
+      1.3,
+      2.8
+     ],
+     "side": [
+      0.0,
+      0.25
+     ]
+    }
    },
    "intent": "AS1 (霞の柱) out of J1 / J2: the pillar as one cut. One hand, a vertical rising cut at full arm in front of her from low to straight overhead, rising onto her toes; frozen tall at the top. Unlike n1b: one hand, at arm's length in front, fast.",
    "beats": [
@@ -2186,7 +2289,13 @@
     "A": 3,
     "R": 16,
     "length": 31,
-    "reach": "hit volume 3.5 m; the W1 tip about 1.9-2.0 m"
+    "reach": "hit volume 3.5 m; the W1 tip about 1.9-2.0 m",
+    "aim": {
+     "height": [
+      0.55,
+      1.3
+     ]
+    }
    },
    "intent": "AS2 (白霞の波) out of J3 / J4: the wave that lifts. The long blade level at full arm sweeps left to right at waist height and, at the end of the sweep, flicks up to shoulder height: the wave throws him up. Unlike n2b: lower, the other way, and it rises at the end.",
    "beats": [

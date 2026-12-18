@@ -40,6 +40,8 @@ from a sibling that scored higher on a check you fail (say which in the proposal
  "role": "opener",
  "enter": {"clip": "<the clip this one is entered from>", "frame": 0},
  "marks": {"s": <the move's S>, "a": <the last active frame + 1>},
+ "aim": <the plan row's frames.aim, copied as is; omit when the row has none>,
+ "tip_at": <a stance row's tip_at, copied as is; omit when none>,
  "keys": [
   {"f": 0, "from": "enter", "note": "stance"},
   {"f": 6, "set": {"chest": [0, -25, 0], "upper-arm-r": {"flex": 20, "side": 40}, "root": {"u": -0.10, "f": -0.05}}, "note": "coil: weight back, blade drawn to the left hip"},
