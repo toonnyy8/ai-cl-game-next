@@ -3,7 +3,8 @@
 //! - 85001 / 85002 / 85003: set P1 pointer 1 / 2 / 3 (with switch unlocked & full FS)
 //! - 85004: set distance to 5.0 m (for ranged / hazard checks)
 //! - 85005: probe line (awaken, ptr, tmp, circle_t, slow_t)
-//! - 85006: awaken P1 now (absolute zero, cold 0); 85007: cold 260 (zero); 85008: the Bankai now
+//! - 85006: awaken P1 now (absolute zero, cold 0); 85007: cold 260 (zero); 85008: the Bankai now (the first of a match plays its release cinematic);
+//!   85009: the release cinematic RU-HAKKA-CINE now (any time, any count)
 use super::state::ru_ref;
 use crate::cl::fmt_fixed_f32 as f2;
 use crate::components::{Character, Form};
@@ -63,7 +64,7 @@ pub fn rukia_debug(m: &mut Match, s: &mut Search, c: i64) {
             }
         }
         85005 => {}
-        85006..=85008 => {
+        85006..=85009 => {
             if m.fighter.get(m.p1).is_none() {
                 scene(m, s, Character::Ichigo, 2.5);
             }
@@ -76,6 +77,8 @@ pub fn rukia_debug(m: &mut Match, s: &mut Search, c: i64) {
                 m.gauges.get_mut(p1).unwrap().meter = 260.0;
             } else if c == 85008 && fighter(m, p1).form == Form::Zero {
                 super::hooks::bankai_in(m, p1);
+            } else if c == 85009 {
+                super::hooks::release_cine(m, p1);
             }
         }
         _ => {

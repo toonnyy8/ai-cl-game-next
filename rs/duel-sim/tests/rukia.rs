@@ -460,22 +460,107 @@ fn reishi_f(n: duel_sim::cl::Num) -> f32 {
     }
 }
 
-/// §15.1: cold 273 and free -> the Bankai, the entry pose, invulnerable, cold pinned; 10 s later: zero at cold 0 (R12: no cost).
+/// §15.1 / R21: cold 273 with both free -> the Bankai through RU-HAKKA-CINE (192 f, the match paused inside, cold pinned); the 10 s
+/// starts after it; 10 s later: zero at cold 0 (R12: no cost).
 #[test]
-fn full_cold_enters_the_bankai_and_it_times_out() {
+fn full_cold_enters_the_bankai_through_the_cine_and_it_times_out() {
     let (mut m, mut s) = zero_match();
     let p1 = m.p1;
     m.gauges.get_mut(p1).unwrap().meter = 273.0;
     step_n(&mut m, &mut s, 1);
     assert_eq!(form(&m), Form::Bankai);
+    assert_eq!(m.cine.as_ref().map(|c| (c.name, c.len)), Some((duel_sim::cine::CineName::Rukia(duel_sim::rukia::cine::RuCine::Hakka), 192)));
+    assert_eq!(m.cine.as_ref().unwrap().name.lisp(), "RU-HAKKA-CINE");
+    assert_eq!(cold(&m), 273.0);
+    let (clock, left) = (m.timer, m.gauges.get(p1).unwrap().form_left);
+    step_n(&mut m, &mut s, 100);
+    assert!(m.cine.is_some(), "still inside it");
+    assert_eq!((m.timer, m.gauges.get(p1).unwrap().form_left), (clock, left), "the round clock and the Bankai's timer wait");
+    let mut n = 0;
+    while m.cine.is_some() {
+        step_n(&mut m, &mut s, 1);
+        n += 1;
+        assert!(n < 200);
+    }
+    assert!(m.gauges.get(p1).unwrap().form_left >= 599, "the 10 s starts after it");
+    assert_eq!((form(&m), cold(&m)), (Form::Bankai, 273.0));
+    assert_eq!(m.fighter.get(p1).unwrap().state, State::Idle);
+    step_n(&mut m, &mut s, 610);
+    assert_eq!((form(&m), cold(&m)), (Form::Zero, 0.0));
+}
+
+/// R22: a second Bankai in the same match keeps the 23 f entry pose (invulnerable), no cinematic; the first one's flag survives the
+/// reset.
+#[test]
+fn a_second_bankai_plays_the_entry_pose() {
+    let (mut m, mut s) = zero_match();
+    let p1 = m.p1;
+    m.gauges.get_mut(p1).unwrap().meter = 273.0;
+    step_n(&mut m, &mut s, 1);
+    while m.cine.is_some() {
+        step_n(&mut m, &mut s, 1);
+    }
+    duel_sim::gauges::set_form(&mut m, p1, Form::Zero);
+    m.gauges.get_mut(p1).unwrap().meter = 273.0;
+    step_n(&mut m, &mut s, 2);
+    assert_eq!(form(&m), Form::Bankai);
+    assert!(m.cine.is_none());
     let f = m.fighter.get(p1).unwrap();
     assert_eq!(mv(&m, f.mv.unwrap()).name, "ru-hakka-in");
     assert!(f.invuln > 0);
-    assert_eq!(cold(&m), 273.0);
-    step_n(&mut m, &mut s, 100);
-    assert_eq!((form(&m), cold(&m)), (Form::Bankai, 273.0));
-    step_n(&mut m, &mut s, 520);
-    assert_eq!((form(&m), cold(&m)), (Form::Zero, 0.0));
+}
+
+/// R21: the release waits while he is in hitstun (her combo's launch / knockdown is never erased), cold stays full; then it starts.
+#[test]
+fn the_release_waits_for_him_to_be_free() {
+    let (mut m, mut s) = zero_match();
+    let (p1, p2) = (m.p1, m.p2);
+    m.gauges.get_mut(p1).unwrap().meter = 273.0;
+    // (set again each step: he stays in hitstun for these 20 steps)
+    for _ in 0..20 {
+        let f = m.fighter.get_mut(p2).unwrap();
+        (f.state, f.stun, f.state_t) = (State::Stun, 100, 0);
+        step_n(&mut m, &mut s, 1);
+        assert_eq!((form(&m), m.cine.is_none(), cold(&m)), (Form::Zero, true, 273.0));
+    }
+    duel_sim::fighter::to_idle(&mut m, p2, 0.0);
+    step_n(&mut m, &mut s, 1);
+    assert_eq!(form(&m), Form::Bankai);
+    assert!(m.cine.is_some());
+    // staged at 6.5 m for the shots, given back at the end
+    let (a, b) = (duel_sim::fighter::pos_of(&m, p1), duel_sim::fighter::pos_of(&m, p2));
+    assert!(((a[0] - b[0]).hypot(a[2] - b[2]) - 6.5).abs() < 0.01);
+    while m.cine.is_some() {
+        step_n(&mut m, &mut s, 1);
+    }
+    let (a, b) = (duel_sim::fighter::pos_of(&m, p1), duel_sim::fighter::pos_of(&m, p2));
+    assert!(((a[0] - b[0]).hypot(a[2] - b[2]) - 4.0).abs() < 0.01, "back at 4 m");
+}
+
+/// The release is deterministic: two runs give the same hash line at every step through it, and the debug 85009 plays it.
+#[test]
+fn the_release_is_deterministic() {
+    let run = || {
+        let (mut m, mut s) = zero_match();
+        let p1 = m.p1;
+        m.gauges.get_mut(p1).unwrap().meter = 273.0;
+        let mut lines = Vec::new();
+        for _ in 0..200 {
+            step_n(&mut m, &mut s, 1);
+            lines.push(duel_sim::hashline::state_hash_line(&m));
+        }
+        (lines, m.cine.is_none())
+    };
+    let (a, done) = run();
+    assert!(done);
+    assert_eq!(a, run().0);
+    let mut m = Match::new(data());
+    let mut s = Search::new();
+    duel_sim::flow::go_title(&mut m);
+    for c in [85000, 85006, 85009] {
+        duel_sim::debug::ranges::dispatch(&mut m, &mut s, c);
+    }
+    assert_eq!((form(&m), m.cine.as_ref().map(|c| c.name.lisp())), (Form::Bankai, Some("RU-HAKKA-CINE")));
 }
 
 /// R7: her own Kikon in the Bankai ends it at the reset (zero, cold 0); the opponent's does not.
@@ -554,6 +639,9 @@ fn awakened_hazards_fire_and_frost_melee_chills() {
         let (p1, p2) = (m.p1, m.p2);
         if n.starts_with("ru-b") {
             duel_sim::rukia::hooks::bankai_in(&mut m, p1);
+            while m.cine.is_some() {
+                step_n(&mut m, &mut s, 1);
+            }
             step_n(&mut m, &mut s, 30);
             duel_sim::fighter::to_idle(&mut m, p1, 0.0);
         }
@@ -575,6 +663,9 @@ fn awakened_hazards_fire_and_frost_melee_chills() {
         let (p1, p2) = (m.p1, m.p2);
         if n.starts_with("ru-b") {
             duel_sim::rukia::hooks::bankai_in(&mut m, p1);
+            while m.cine.is_some() {
+                step_n(&mut m, &mut s, 1);
+            }
             step_n(&mut m, &mut s, 30);
             duel_sim::fighter::to_idle(&mut m, p1, 0.0);
         }

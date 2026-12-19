@@ -66,9 +66,16 @@ fn cold_tick(m: &mut Match, e: Entity) {
     if started {
         g.meter = cold_after(g.meter, cool, paid);
     }
-    if g.meter >= COLD_MAX && free_p(m, e) {
+    if g.meter >= COLD_MAX && free_p(m, e) && (ru_ref(m, e).is_some_and(|r| r.hakka_seen) || opp_free_p(m, e)) {
         bankai_in(m, e);
     }
+}
+
+/// Is her opponent grounded and out of hitstun, knockdown and any move (neutral, guarding or running)? The first Bankai's release
+/// waits for it so the cinematic never erases her combo's launch or knockdown (R21).
+fn opp_free_p(m: &Match, e: Entity) -> bool {
+    let o = crate::fighter::opp_of(m, e);
+    matches!(fighter(m, o).state, State::Idle | State::Guard | State::Run) && pos_of(m, o)[1] <= 0.0
 }
 
 /// Can she act (neutral, guarding or running, no input lock)? The Bankai waits for it (as Yamamoto's 爆炎).
@@ -77,8 +84,26 @@ fn free_p(m: &Match, e: Entity) -> bool {
     matches!(f.state, State::Idle | State::Guard | State::Run) && f.lock == 0
 }
 
-/// The cold gauge is full and she is free: the Bankai, the gauge pinned, the entry pose, invulnerable for its frames.
+/// The cold gauge is full and she is free: the Bankai, the gauge pinned. The first one of a match plays the release cinematic
+/// (R21, `RU-HAKKA-CINE`, the 10 s starts after it: the match is paused inside); later ones the 23 f entry pose, invulnerable (R22).
 pub fn bankai_in(m: &mut Match, e: Entity) {
+    if ru_ref(m, e).is_some_and(|r| r.hakka_seen) {
+        return bankai_pose(m, e);
+    }
+    release_cine(m, e);
+}
+
+/// R21: the Bankai through its release cinematic (debug 85009 plays it at any time), both fighters idle after it.
+pub fn release_cine(m: &mut Match, e: Entity) {
+    crate::gauges::set_form(m, e, Form::Bankai);
+    m.gauges.get_mut(e).unwrap().meter = COLD_MAX;
+    ru_mut(m, e).hakka_seen = true;
+    crate::gauges::start_kit_cine(m, e, "RU-HAKKA-CINE");
+    crate::clog!(m, "{} HAKKA NO TOGAME: the release cinematic", crate::fighter::side_name(m, e));
+}
+
+/// R22: the Bankai's short entry (the second time in a match).
+fn bankai_pose(m: &mut Match, e: Entity) {
     crate::gauges::set_form(m, e, Form::Bankai);
     m.gauges.get_mut(e).unwrap().meter = COLD_MAX;
     let pose = crate::kit::find_move(m.data, "ru-hakka-in").expect("the entry pose");
@@ -99,7 +124,7 @@ pub fn reset(m: &mut Match, e: Entity) {
     let kikons = m.gauges.get(e).map_or(0, |g| g.kikons);
     let hers = m.rus.get(e).is_some_and(|r| kikons > r.kikons);
     let r = ru_mut(m, e);
-    *r = super::state::Rus { ptr: r.ptr, kikons, ..Default::default() };
+    *r = super::state::Rus { ptr: r.ptr, kikons, hakka_seen: r.hakka_seen, ..Default::default() };
     if hers && fighter(m, e).form == Form::Bankai {
         crate::gauges::set_form(m, e, Form::Zero);
     }
