@@ -363,7 +363,7 @@ fn ichigo_draw(c: &mut Ctx, shake: Shake, m: &Match, e: Entity, sides: &Sides, d
 #[allow(clippy::too_many_arguments)]
 fn ru_draw(c: &mut Ctx, _shake: Shake, m: &Match, e: Entity, sides: &Sides, di: &mut DrawIn, _d: &Data, rdt: f32) {
     let Some(f) = m.fighter.get(e) else { return };
-    if di.md.alpha > 0.5 && di.md.weapon == "sode-no-shirayuki" {
+    if di.md.alpha > 0.5 && matches!(di.md.weapon, "sode-no-shirayuki" | "ru-ice") {
         rukia::ru_draw(c, &mut di.ks.ru[f.side as usize], &di.md.joints, sides.at(m, e).1, rdt)
     }
 }

@@ -3,7 +3,7 @@
   "len": 192, "hold": 112,
   "let": [["dx", "qx-px"], ["dz", "qz-pz"], ["d", "hypot(dx, dz)"], ["dd", "max(d, 1)"]],
   "events": [
-    {"f": 0, "do": "swap", "weapon": "sode-no-shirayuki"},
+    {"f": 0, "do": "swap", "body": "rukia", "weapon": "sode-no-shirayuki"},
     {"f": 0, "do": "lens", "v": [40, 0]},
     {"f": 0, "do": "clip", "name": "ru-s-stance-3", "v": [0, 1, 0]},
     {"f": 0, "do": "clip", "who": "v", "name": "$stance", "v": [0, 1, 0]},
@@ -14,6 +14,7 @@
     {"f": 36, "do": "shot_on", "v": [10, 3, 0.5, 1.4, 0, 0]},
     {"f": 36, "do": "lens", "v": [50, 0]},
     {"f": 36, "do": "sfx", "name": "awaken-rise", "v": [1.3, 1]},
+    {"f": 46, "do": "swap", "body": "rukia-bankai", "weapon": "ru-ice"},
     {"f": 46, "do": "flash", "v": [1, 1, 1, 1, 0]},
     {"f": 46, "do": "sfx", "name": "awaken-boom", "v": [1, 1]},
     {"f": 46, "do": "silence", "v": [24]},

@@ -122,9 +122,9 @@ fn mesh_table_matches_key() {
     let d = Data::embedded();
     let mut table: BTreeMap<u32, (String, u32)> = d.mesh_ids().into_iter().map(|(id, p, v)| (id, (p, v))).collect();
     let key = key_names();
-    // Rukia's 96 meshes (DUEL_RUKIA_CORE batch 1) have ids 670..766 and no key: the frozen build has no Rukia
+    // Rukia's 201 meshes (DUEL_RUKIA_CORE batch 1's 96 and the zero / Bankai bodies' and the ice blade's 105) have ids 670..871 and no key: the frozen build has no Rukia
     let rukia = table.split_off(&670);
-    assert!(rukia.len() == 96 && rukia.keys().copied().eq(670..766) && rukia.values().all(|(p, _)| p.contains("RU-") || p.contains("RUKIA") || p.contains("SODE-NO-SHIRAYUKI")), "{} meshes above the key", rukia.len());
+    assert!(rukia.len() == 201 && rukia.keys().copied().eq(670..871) && rukia.values().all(|(p, _)| p.contains("RU-") || p.contains("RUKIA") || p.contains("SODE-NO-SHIRAYUKI")), "{} meshes above the key", rukia.len());
     assert_eq!(table.len(), 670);
     // a retired mesh keeps its id and path; its vertex count is the rebuilt one
     let strip = |t: &BTreeMap<u32, (String, u32)>| -> BTreeMap<u32, (String, u32)> {
@@ -145,7 +145,7 @@ fn meshes_match_key() {
     // the filled ids are exactly the in-scope names
     let want: Vec<u32> = names.iter().filter(|(_, (n, _))| in_scope(n)).map(|(id, _)| *id).collect();
     let got: Vec<u32> = m.filled().filter(|&id| id < 670).collect(); // (Rukia's 670.. have no key: mesh_table_matches_key)
-    assert_eq!(m.filled().count() - got.len(), 96, "Rukia's meshes");
+    assert_eq!(m.filled().count() - got.len(), 201, "Rukia's meshes");
     assert_eq!(want.len(), 670, "368 before M4a, Hisagi's 85, Yamamoto's and the skeleton's 217 (M4b): the whole registry");
     let extra: Vec<_> = got.iter().filter(|id| !want.contains(id)).map(|id| &names[id].0).collect();
     let missing: Vec<_> = want.iter().filter(|id| !got.contains(id)).map(|id| &names[id].0).collect();
@@ -195,7 +195,7 @@ fn drop_mesh_sources_and_take_mesh_preserve_scene() {
     let mut m = Meshes::build(&d);
     let ids = m.ids.clone();
     let total = m.filled().count();
-    assert!(total >= 766);
+    assert!(total >= 871);
     let first_id = m.filled().next().unwrap();
     assert!(m.take_mesh(first_id).is_some());
     assert!(m.get(first_id).is_none());
