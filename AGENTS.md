@@ -60,6 +60,14 @@ Read this first. It is the map; the detail lives in the files it points to. The 
   judged against this.
 - Ask with `AskUserQuestion` (2–4 options, recommended first) only when the answer changes the design; small clear
   requests get no questions.
+- **Prototype first, finalize after** (the user, 2026-12-20: 「能不能先用腳本語言實作，在確認需求都完成後再轉換成 rust 版本？」, then
+  「好 就這樣」 to the lead's counter-proposal, DEVLOG §921): no scripting layer; a new feature is built in two stages. **Prototype**:
+  tune data through a `web-dev` dist and `?data=dev` (no compile), build logic with `build-web.sh … web-dev`, run only `cargo test` on
+  the touched crates, and put a playable build on the playtest Artifact fast for the user to confirm the requirement. **Finalize** (after
+  the user confirms): the full gates (clippy, alloc, `cvc --check`, the gate fixture, draw / stills as they apply), the docs, the release
+  build, then commit / push. **Before saying a feature is done**, list what the player must see and do (how to reach it, what is on
+  screen, the feel) and check each item on the real page with shots: a form that does not change its look, or a gauge that is not drawn,
+  is not done.
 - **Playtest first, gates after** (the user, 2026-10-10, DEVLOG §165): once a change passes the fast checks (`cargo test`,
   clippy, `build-web.sh`, `page-smoke.sh`), publish the playtest Artifact, then run the sim gates, so the user's playtest and the automated
   gates run at the same time; report the gates when they finish.
