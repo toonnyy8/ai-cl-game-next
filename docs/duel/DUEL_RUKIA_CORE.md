@@ -689,6 +689,20 @@ The user, 2026-12-18, on §15–§16: 「可以」. Then (AskUserQuestion, 2026-
 
 And on the pipeline: 「記得要參照 /duel-anim-pipeline 的流程」 (the forms' own clips go through skill `duel-anim-pipeline`).
 
+After the motion research (`docs/research/rukia-awaken-anim/refs/`, SYNTHESIS.md; the user: 「你設計動作時有先對相關的武術與遊戲/動畫的動作進行分析嗎？」, 「好」), AskUserQuestion 2026-12-19:
+
+| # | Question | Answer (verbatim) | Offered, not taken |
+|---|---|---|---|
+| R19 | Canon's long hold → one burst does not fit a 14 f startup | 「做成類似快慢刀的風格」, then 「按住蓄勢、放開出手」: in absolute zero, holding J / SP keeps her in the held tell (up to about 1 s), releasing strikes; a tap is the fast blade; the CPU uses it too | keep every S, stillness in stances / R / Kikon (recommended); lengthen some startups |
+| R20 | Zero's NA has sim slide 0, so the drawn slide-in rocks back and forth over 5 links | 「每段給一點實際前移」, 「每段 0.3 m」 | keep 0, judge in play (recommended); 0.15 m; 0.3 then more on J4 / J5 |
+| R21 | The Bankai entry is 23 f against canon's ~6 s release | 「做成獨立的解放過場」: a release cinematic on entering the Bankai (storyboard first) | keep 23 f, the full release later as a Kikon (recommended) |
+| R22 | The release storyboard (`docs/research/rukia-awaken-anim/hakka-cine.md`, RU-HAKKA-CINE 192 f) and repeats | 「可以，第二次起播短版」: the full cinematic on her first Bankai of the match, the 23 f `ru-hakka-in` after | the full one every time; ~300 f |
+| R23 | Which moves hold (R19) | 「普攻 J 續力，SP 則是本身就帶有不同節奏」: only J holds; the SP segments carry fast / slow rhythm in their own motion | NA + NS / AS holds (recommended: NA only) |
+| R24 | Does a held strike gain anything | 「沒有，純騙時機」 | damage by hold; a guard break when full |
+| R25 | Can Step cancel the hold | 「可以」 | no |
+
+The lead's calls with them (design, not feel): the hold freezes the move in its held tell inside her own tick hook (no shared sim code), up to 60 f, then strikes; she is counter-hittable while holding (it is startup); the phone reads a J hold inside strings and from neutral; the CPU holds on its own rolls in absolute zero only (so no other pairing's stream moves); the Bankai cinematic starts when both fighters are free (never erasing her combo's launch or knockdown). R20 is done honestly: each zero J link moves her 0.3 m in the sim and its hit volume's reach drops by 0.3 m, so the threat range from where she started is unchanged; the clips' drawn root slide is re-cut to match.
+
 ### 18.1 Rules
 
 - **Forms**: `kits.rukia.zero` (ABSOLUTE ZERO, `awaken_form` of all three forms, Kikon base 2) and `kits.rukia.bankai` (HAKKA NO TOGAME,
