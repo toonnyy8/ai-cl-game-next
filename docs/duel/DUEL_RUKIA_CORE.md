@@ -700,6 +700,9 @@ After the motion research (`docs/research/rukia-awaken-anim/refs/`, SYNTHESIS.md
 | R23 | Which moves hold (R19) | 「普攻 J 續力，SP 則是本身就帶有不同節奏」: only J holds; the SP segments carry fast / slow rhythm in their own motion | NA + NS / AS holds (recommended: NA only) |
 | R24 | Does a held strike gain anything | 「沒有，純騙時機」 | damage by hold; a guard break when full |
 | R25 | Can Step cancel the hold | 「可以」 | no |
+| R26 | The awakened motion redesign (「絕對零度跟卍解動作請根據原版風格與戰鬥特色重新設計」; `docs/research/rukia-awaken-anim/table.zh-TW.md`, 46 slots, fast / slow per SP segment, every S kept) | 「可以」 | the slow segments' S +4 f |
+| R27 | The Bankai's J links also move in the sim | 「要」: ru-b-j1..j5 `slide` 0.3, reach −0.3 (as R20) | keep |
+| R28 | A fast segment stands still 6–12 f before its strike | 「第 0 幀用特效提示」: an f0 look cue (frost on the palm or tip, the ribbon lifting), the body still (look task L4) | a small head / shoulder move on f0 |
 
 The lead's calls with them (design, not feel): the hold freezes the move in its held tell inside her own tick hook (no shared sim code), up to 60 f, then strikes; she is counter-hittable while holding (it is startup); the phone reads a J hold inside strings and from neutral; the CPU holds on its own rolls in absolute zero only (so no other pairing's stream moves); the Bankai cinematic starts when both fighters are free (never erasing her combo's launch or knockdown). R20 is done honestly: each zero J link moves her 0.3 m in the sim and its hit volume's reach drops by 0.3 m, so the threat range from where she started is unchanged; the clips' drawn root slide is re-cut to match.
 
