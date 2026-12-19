@@ -489,12 +489,68 @@ impl<'d> Hud<'d> {
         }
     }
 
+    /// Rukia's cold strip from X (MIR: the right) centred on CY (kind 6 / 7, rukia.rs): the zero form's 冷 and a bar filling with the
+    /// cold (0-273, ticks at the rungs 18 / 50 / 150), "-N°C" beside it, the bar pulsing white once it is full (the Bankai is due at
+    /// her next neutral); the Bankai's 白霞罸 and a full white bar (the Bankai's time left is not in the model: ponytail, add a
+    /// webhud value if wanted).
+    fn cold(&mut self, out: &mut FrameOut, side: usize, mir: bool, mut x: f32, cy: f32, u: f32) {
+        let (now, o, dpr) = (self.now(), side_o(side), self.lay.dpr());
+        let bk = self.sides[side].kind == 7;
+        let v = self.model.hv(o + 15).max(0);
+        let mx = self.model.hv(o + 16).max(1);
+        let k = if bk { 1.0 } else { f_min(1.0, v as f32 / mx as f32) };
+        let dir = if mir { -1.0 } else { 1.0 };
+        let (kz, bw, bh) = (1.15 * u, 6.5 * u, 0.55 * u);
+        let by = cy - 0.5 * bh;
+        let kn = if bk { "卍解" } else { "ZERO" };
+        let kf = if bk { F_KANJI } else { F_DISPLAY };
+        let kw = self.p.text_w(kn, kf, kz, 0.0);
+        let ky = (cy - 0.5 * kz) + self.p.line_baseline(kf, kz, 1.0);
+        let pulse = 0.5 - 0.5 * f_cos(7.854 * now);
+        let (p, c) = (&mut self.p, &self.c);
+        p.pen(ffl(if mir { x - kw } else { x }), ffl(ky) + dpr, kz);
+        p.text(out, kn, kf, c.shade);
+        p.pen(ffl(if mir { x - kw } else { x }), ffl(ky), kz);
+        p.text(out, kn, kf, if bk { c.white } else { c.burst_b });
+        x += dir * (kw + 0.7 * u);
+        let bx = if mir { x - bw } else { x };
+        p.rect(out, bx, by, bw, bh, c.cell, None);
+        if k > 0.001 {
+            let col = if bk { c.white } else if v >= mx { col_mix(c.burst_b, c.white, 0.3 + 0.6 * pulse) } else { col_mix(c.burst_b, c.white, 0.35 * k) };
+            p.rect(out, if mir { bx + bw * (1.0 - k) } else { bx }, by, bw * k, bh, col, None);
+        }
+        if !bk {
+            // the rungs
+            for r in [18, 50, 150] {
+                p.rect(out, (bx + bw * (if mir { 1.0 - r as f32 / mx as f32 } else { r as f32 / mx as f32 })) - 0.5 * dpr, by, dpr, bh, c.ink, None);
+            }
+            // "-N C" (no ° either): the pieces measured, then laid from the bar's far end
+            let sz = 0.7 * u;
+            let ty = (cy - 0.5 * sz) + p.line_baseline(F_MONO, sz, 1.0);
+            p.pen(0.0, 0.0, sz).spacing(0.12);
+            let wm = p.text_w("-", F_MONO, sz, 0.12);
+            p.measure_int_tab(v, F_MONO, 1);
+            let wn = p.pen.width;
+            let wc = p.text_w(" C", F_MONO, sz, 0.12);
+            let tw = wm + wn + wc;
+            let tx = x + dir * (bw + 0.6 * u);
+            let col = col_mix(c.steel, c.white, if v >= mx { 0.5 + 0.5 * pulse } else { 0.0 });
+            p.pen(ffl(if mir { tx - tw } else { tx }), ffl(ty), sz).spacing(0.12);
+            p.text(out, "-", F_MONO, col);
+            p.int_tab(out, v, F_MONO, col, 1);
+            p.text(out, " C", F_MONO, col);
+        }
+    }
+
     /// port: LHUD-KIT — Kenpachi's kit strip from X0 (MIR: the right) centred on CY: KAIHO (解, three pips, L n / MAX) or UDE (腕, four
     /// claw pips); Yamamoto's heat (kinds 4 / 5: LHUD-HEAT).
     pub fn kit(&mut self, out: &mut FrameOut, side: usize, mir: bool, x0: f32, cy: f32, u: f32) {
         let kind = self.sides[side].kind;
         if kind == 4 || kind == 5 {
             return self.heat(out, side, mir, x0, cy, u);
+        }
+        if kind == 6 || kind == 7 {
+            return self.cold(out, side, mir, x0, cy, u);
         }
         if kind != 2 && kind != 3 {
             return;
@@ -571,7 +627,7 @@ impl<'d> Hud<'d> {
         let n = self.model.hv(o + 9);
         let kind = self.sides[side].kind;
         let (whoh, _) = self.p.row_h(&[(F_DISPLAY, 2.3 * u, 0.9), (F_KANJI, 1.25 * u, 1.0), (F_MONO, 0.72 * u, 1.0)]);
-        let strip = (2..=6).contains(&kind);
+        let strip = (2..=7).contains(&kind);
         let srowh = if strip { 1.5 * u } else { 1.45 * u };
         let ph = whoh + 0.55 * u + 1.55 * u + 0.55 * u + srowh + 0.55 * u + 0.42 * u + if n > 0 { (0.55 * u + 0.25 * u) + sealz } else { 0.0 };
         let top = if !phone {

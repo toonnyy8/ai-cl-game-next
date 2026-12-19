@@ -818,3 +818,13 @@ Absolute zero's J1–J3 and pointer 2 / 3 stances, through the pipeline (Haiku B
 - Tests: `j_hold_freezes_at_the_tell_then_strikes`, `zero_j_links_move_her_03_m`, `cpu_holds_j_only_in_zero`,
   `phone_finger_holds_the_tell`; `touch.rs` `j_hold_pad`. Gates: 631 passed / 0 failed, clippy 0 / 0 / 0, alloc 11, check-data PASS
   (e449e99b38623e8d), cvc 88 / 193 / 224 equal, page-smoke 18/18; `gate-rows-2113` re-pinned for Rukia's pairings only.
+
+### 18.6 The cold strip in the HUD (2026-12-20, DEVLOG §920)
+
+The user: 「從哪裡看出目前的冷度？」 — the cold was not drawn (the kit strip had only Kenpachi's 腕 / 解 and Yamamoto's 炎 / 爆炎).
+- Zero: "ZERO" then a bar filling with the cold (meter / 273), ticks at 18 / 50 / 150, the value as "-N C"; at 273 the bar pulses white (the
+  Bankai at her next neutral). Bankai: 卍解 and the bar full and white (no countdown yet: `form_left` is not in the HUD model).
+- Keyed through the meter's `label` hook `RU-HUD-LABEL` ("COLD" / "HAKKA" → strip kinds 6 / 7); `hud/plate.rs` `cold()`, the phone deck's
+  strip range widened to 2..=7. Presentation only: draw check 2 OK + 137 RETIRED, allocs 0 in all 139.
+- The baked HUD font has no 冷, 白霞罸 or °, so the label is "ZERO", the Bankai's 卍解 and the unit "C"; the SDF baker is on
+  `lisp-archive` (`tools/sdf-bake.py`), so a rebake would bring the kanji back.

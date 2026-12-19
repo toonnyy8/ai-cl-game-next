@@ -149,6 +149,7 @@ pub static LOOKS: &[(&str, Look)] = &[
     ("YAMA-BK-TAG", Look::HudTag(crate::hud::yama::bk_tag)),
     // Rukia (DUEL_RUKIA_CORE batch 2: Shikai hazard looks; RU-DRAW: Sode no Shirayuki's ribbon, DEVLOG §909)
     ("RU-DRAW", Look::Draw(ru_draw)),
+    ("RU-HUD-LABEL", Look::MeterLabel(crate::hud::rukia::hud_label)),
     ("RU-BYAKURAI-LOOK", Look::HzLook(rukia::hz_byakurai)),
     ("RU-SOKATSUI-LOOK", Look::HzLook(rukia::hz_sokatsui)),
     ("RU-RIKUJO-LOOK", Look::HzLook(rukia::hz_rikujo)),

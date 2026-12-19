@@ -24,6 +24,7 @@ pub mod menu_set;
 pub mod model;
 pub mod overlay;
 pub mod plate;
+pub mod rukia;
 pub mod paint;
 pub mod shapes;
 pub mod text;
