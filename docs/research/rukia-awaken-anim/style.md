@@ -28,6 +28,9 @@ The hit is pinned on S, so 快 / 慢 is what the opponent sees: **how long betwe
 - **Alternation** (no S change): inside each NS route a → b → c alternate, and the routes start differently, so no one rule times
   them. Zero: 凍觸 慢快慢 · AS1 快; 氷震 快慢快 · AS2 慢; 静止 快慢快 · AS3 慢 → AS3b 快. Bankai: 霞の柱 慢快慢 · AS1 快; 白霞の波
   快慢快 · AS2 慢; 風化 慢快慢 · AS3 快 → AS3b 慢. SAs are 快 (gap punishes). Totals: zero 6 慢 / 8 快 (with SA), Bankai 7 慢 / 7 快.
+- **A frozen tell shows the strike's line and height** (Director review of the re-cut, 2026-12-20, named on J2 and J3): the blade never
+  hangs at rest or points at the floor unless that is the strike's own line; a blade still where the previous link's recovery left it is
+  not a tell.
 - **Zero's J (R19)**: one clip, two rhythms: tapped it is 快 (the coil passes through S−3), held it freezes at S−3 (J1 f11, J2 f5, J3 f6,
   J4 f5, J5 f9) up to 60 f. So **the pose on the frame S−3 is reached and still** (body speed under 0.05 m a frame on S−4..S−3, measured
   with clip-fk), and it must read frozen as a loaded threat aimed at him. The five frozen tells are five silhouettes (line, height), so
