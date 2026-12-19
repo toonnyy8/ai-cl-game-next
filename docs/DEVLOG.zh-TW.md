@@ -11793,3 +11793,11 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
 - 先做露琪亞：六個 hazard 外觀與 RU-HAKKA-CINE 搬進 JSON，沿用原本的 hook 名稱（`kits.json`、sim 都沒動）；舊的 Rust 已刪。其他角色不動。
 - 搬前搬後逐幀比對：過場 192 幀 × 橫直兩種螢幕，鏡頭、閃白、去色、音效、字幕、武器、頂點數與頂點總和都一致；六個 hazard 在多個年齡 / frost / delay 下頂點差最大不到 2e-4。唯一差別：JSON 是一層一層畫（舊版一臂一臂畫），加色線條混色結果相同。
 - 用 `?data=dev` 改 JSON 重新整理即可調整；`check-data` 會編譯兩個檔案，錯字會指出特效與圖層。文件：`docs/style/FX_JSON.md`。純外觀：不跑對戰測試。
+
+## 924. 資料格式寫成文件（2026-12-20）
+
+使用者：「你之後把 json 的格式寫成文件紀錄起來」
+
+- 特效與過場：`docs/style/FX_JSON.md`（§923 一起寫的：運算式、變數、圖層、事件、`?data=dev` 調整、怎麼新增）。
+- 其他資料檔（moves、kits、clips、poses、rig、bodies、weapons、tables、tuning、debug_ranges、glyphs、manifest）原本沒有格式文件，只能讀 Rust 型別；新增 `docs/bevy/DATA_FORMAT.md`，依 `rs/duel-data/src/` 的型別逐檔列出欄位、單位、意義與讀取者（Sonnet 撰寫）。
+- AGENTS.md 加固定規則：改到資料檔格式（欄位、鍵、單位、新的圖層或事件）時，同一次修改更新對應文件。

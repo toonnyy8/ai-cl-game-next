@@ -68,6 +68,9 @@ Read this first. It is the map; the detail lives in the files it points to. The 
   build, then commit / push. **Before saying a feature is done**, list what the player must see and do (how to reach it, what is on
   screen, the feel) and check each item on the real page with shots: a form that does not change its look, or a gauge that is not drawn,
   is not done.
+- **Data formats are documented** (the user, 2026-12-20: 「你之後把 json 的格式寫成文件紀錄起來」, DEVLOG §924): `docs/bevy/DATA_FORMAT.md`
+  (every file in `rs/duel-data/data/`) and `docs/style/FX_JSON.md` (`fx.json`, `cines.json`: expressions, layers, events). A change to a
+  data file's format (a field, a key, a unit, a new primitive or event) updates its doc in the same pass.
 - **Playtest first, gates after** (the user, 2026-10-10, DEVLOG §165): once a change passes the fast checks (`cargo test`,
   clippy, `build-web.sh`, `page-smoke.sh`), publish the playtest Artifact, then run the sim gates, so the user's playtest and the automated
   gates run at the same time; report the gates when they finish.
