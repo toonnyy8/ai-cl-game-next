@@ -4,10 +4,12 @@
 //! - `opp_speed_mult`: ×0.7 walk/run slow when opponent stands inside 月白 circle or is chilled by 氷縛;
 //! - `tick` / `reset` / `hit` / `hash`: `Rus` timer lifecycle and frost-hit trigger.
 use super::state::{
-    circle_contains, cold_after, kikon_n_for, opp_slow_mult, ru_mut, ru_ref, sp_mult, switch_route_name, tick_rus, AW_MULT, BANKAI_INVULN, COLD_MAX,
+    circle_contains, cold_after, tell_frame, TELL_MAX, kikon_n_for, opp_slow_mult, ru_mut, ru_ref, sp_mult, switch_route_name, tick_rus, AW_MULT, BANKAI_INVULN, COLD_MAX,
     COOL_AS, COOL_SWITCH, FROST_MELEE, FROST_SLOW_FRAMES, TSUKISHIRO_R,
 };
-use crate::components::{Cls, Form, HzData, MoveId, State};
+use crate::components::{Button, Cls, Form, HzData, MoveId, Phase, State};
+use crate::look::LookEvent;
+use crate::vpad::Mod;
 use crate::ecs::Entity;
 use crate::fighter::{fighter, fighter_mut, id_of, kit_of, pos_of};
 use crate::kit::{kit_move, HitCx};
@@ -33,6 +35,47 @@ pub fn opp_speed_mult(m: &Match, owner: Entity, target: Entity) -> f32 {
         circle_contains(c, TSUKISHIRO_R, q[0], q[2])
     });
     opp_slow_mult(r.slow_t, in_circle)
+}
+
+/// Is J held now (the key, the pad's finger resting in the attack zone on the phone)?
+fn j_held_p(m: &Match, e: Entity) -> bool {
+    m.pilot.get(e).is_some_and(|p| p.vpad.down(Button::Quick as usize)) || (m.settings.one_hand && e == m.p1 && m.thumb.atk)
+}
+
+/// `RU-TELL` (R19, R23-R25; tick of ru-z-j1..j5): at the tell frame, while J is down, hold the move there (the frame counter put back, the
+/// slide stopped, the clip's speed 0) for up to `TELL_MAX` frames; the release, or the cap, strikes. Held, a Step cancels it. No reward
+/// for the hold; she is plain startup, so a hit ends it. A tap is up before the tell frame and never freezes.
+pub fn tell(m: &mut Match, e: Entity) {
+    let f = fighter(m, e);
+    let Some(id) = f.mv else { return };
+    let mvd = crate::fighter::mv(m, id);
+    if f.phase != Some(Phase::Main) || f.sf != tell_frame(mvd.s as i64) {
+        return;
+    }
+    let hold = f.hold;
+    let held = hold < TELL_MAX && j_held_p(m, e);
+    if held || hold > 0 {
+        let step = m.pilot.get(e).is_some_and(|p| p.vpad.command_pressed_p(Button::Step as usize, Mod::No));
+        if step {
+            m.pilot.get_mut(e).unwrap().vpad.consume(Button::Step as usize);
+            fighter_mut(m, e).hold = 0;
+            crate::fighter::try_command(m, e, crate::fighter::Cmd::Step, Some(Button::Step));
+            return;
+        }
+    }
+    if held {
+        let f = fighter_mut(m, e);
+        f.hold += 1;
+        f.sf -= 1;
+        let first = f.hold == 1;
+        m.motion.get_mut(e).unwrap().vel = [0.0; 3];
+        if first {
+            m.look(LookEvent::AnimSpeed { e, speed: 0.0 });
+        }
+    } else if hold > 0 {
+        fighter_mut(m, e).hold = 0;
+        m.look(LookEvent::AnimSpeed { e, speed: mvd.clip_speed });
+    }
 }
 
 /// `RU-TICK`: advance her `Rus` timers once per sim step; in absolute zero, the cold gauge (§15.1).

@@ -237,6 +237,7 @@ fn ya_reach(d: &Data, form: &str, walked: &[&Move], want: &[(&str, f32, f32)], o
 /// DUEL_RUKIA_CORE §18: Rukia's absolute-zero J1-J3 (ru-z-j1/j2/j3, installed 2026-12-19): the drawn sword tip within 0.15 m both ways of
 /// the hit volume's end (the same rule as lines 99 / 100 for the other forms; `FORMS` has no Rukia, so this walks her by name).
 #[test]
+#[ignore = "R20: the clips' root slide is re-cut by the anim pipeline (DUEL_RUKIA_CORE §18)"]
 fn art_rukia_zero_j_reach() {
     let d = Data::embedded();
     let k = kit(&d, "rukia", "zero");

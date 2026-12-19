@@ -233,6 +233,7 @@ impl TouchDeck {
         let (tr, dk) = (&self.tr, &self.deck);
         let t = &mut m.thumb;
         t.sp = tr.active_p() && tr.hi_at_p(tr.ox, tr.oy);
+        t.atk = tr.atk_p();
         (t.active, t.resting, t.ox, t.oy, t.dpx) = (tr.active_p(), tr.resting_p(), tr.ox, tr.oy, tr.dpx);
         t.tap = tr.tapped.then_some([tr.tap_x, tr.tap_y]);
         (t.glyph, t.glyph_t, t.glyph_x, t.glyph_y, t.fx, t.fy) = (tr.glyph, tr.glyph_t, tr.glyph_x, tr.glyph_y, tr.fx, tr.fy);

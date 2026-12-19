@@ -43,6 +43,30 @@ fn pulse(tr: &mut Touch, bit: u32) -> bool {
     take(tr).pulse_p(bit)
 }
 
+/// DUEL_RUKIA_CORE §18 (R19): a J hold on the phone. `press_tap_lo` fires the tap in the attack zone after press_ms with the finger
+/// still down (`atk_p`), never in the upper zone; a drag is no hold.
+#[test]
+fn j_hold_pad() {
+    let mut tr = new();
+    tr.press_tap_lo = true;
+    feed(&mut tr, 16.0, &[[0., 0., 100., 760., 0.]]);
+    assert!(!pulse(&mut tr, TP_TAP) && tr.atk_p());
+    feed(&mut tr, 45.0, &[]);
+    assert!(pulse(&mut tr, TP_TAP) && tr.atk_p());
+    feed(&mut tr, 500.0, &[]);
+    assert!(tr.atk_p(), "a resting finger still holds");
+    feed(&mut tr, 520.0, &[[2., 0., 100., 760., 520.]]);
+    assert!(!tr.atk_p());
+    let mut tr = new(); // the upper zone: no early tap, no hold
+    tr.press_tap_lo = true;
+    feed(&mut tr, 16.0, &[[0., 0., 100., 650., 0.]]);
+    feed(&mut tr, 45.0, &[]);
+    assert!(!pulse(&mut tr, TP_TAP) && !pulse(&mut tr, TP_TAP_HI) && !tr.atk_p());
+    let mut tr = new(); // a drag (stick) is no hold
+    feed(&mut tr, 16.0, &[[0., 0., 100., 760., 0.], [1., 0., 112., 760., 20.], [1., 0., 125., 760., 200.], [1., 0., 140., 760., 260.]]);
+    assert!(!tr.atk_p());
+}
+
 #[test]
 fn touch_test() {
     let mut t = T { checks: 0, fails: Vec::new() };

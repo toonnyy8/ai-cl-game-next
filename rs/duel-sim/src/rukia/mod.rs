@@ -36,7 +36,7 @@ fn form_hooks(form: &str) -> Hooks {
     }
 }
 
-const MOVE_HOOKS: [(&str, MoveHook); 20] = [
+const MOVE_HOOKS: [(&str, MoveHook); 21] = [
     ("RU-HAINAWA-PULL", hazards::hainawa_pull),
     ("RU-BYAKURAI-FIRE", hazards::byakurai_fire),
     ("RU-BYAKURAI-THRU", hazards::byakurai_thru),
@@ -57,6 +57,7 @@ const MOVE_HOOKS: [(&str, MoveHook); 20] = [
     ("RU-PILLAR-SELF", hazards::pillar_self_fire),
     ("RU-FAN", hazards::fan_fire),
     ("RU-BANKAI-EXIT", hooks::bankai_exit),
+    ("RU-TELL", hooks::tell),
 ];
 
 static HZ_HOOKS: [(&str, HzHooks); 1] = [("RUKIA-HZ", HzHooks { step: Some(hazards::hz_step), touches: Some(hazards::hz_touches) })];

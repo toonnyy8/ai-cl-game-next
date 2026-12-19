@@ -77,6 +77,8 @@ pub struct Touch {
     pub rest_up_ok: bool,
     pub up_hoho: bool,
     pub press_tap: bool,
+    /// Like `press_tap`, but only for a contact that went down in the attack (lower) zone: Rukia's J hold from neutral (DUEL_RUKIA_CORE §18).
+    pub press_tap_lo: bool,
     pub pressed: i64,
     pub gid: i64,
     pub phase: i64,
@@ -142,6 +144,7 @@ impl Touch {
             rest_up_ok: false,
             up_hoho: false,
             press_tap: false,
+            press_tap_lo: false,
             pressed: 0,
             gid: -1,
             phase: 0,
@@ -329,7 +332,7 @@ impl Touch {
     /// port: %TOUCH-CLOCK — the time-based transitions at NOW (ms).
     fn clock(&mut self, now: f32) {
         if self.gid >= 0 {
-            if self.press_tap && self.phase == 1 && self.pressed == 0 && now - self.t0 >= self.cfg.press_ms {
+            if (self.press_tap || (self.press_tap_lo && !self.hi_at_p(self.ox, self.oy))) && self.phase == 1 && self.pressed == 0 && now - self.t0 >= self.cfg.press_ms {
                 self.pressed = 1;
                 self.tap(now);
             }
@@ -460,6 +463,10 @@ impl Touch {
     }
     pub fn active_p(&self) -> bool {
         self.gid >= 0
+    }
+    /// A finger down (pending or resting, not dragging) that went down in the attack (lower) zone: a J hold (`Thumb.atk`).
+    pub fn atk_p(&self) -> bool {
+        self.active_p() && matches!(self.phase, 1 | 3) && !self.hi_at_p(self.ox, self.oy)
     }
     pub fn resting_p(&self) -> bool {
         self.phase == 3

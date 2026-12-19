@@ -12,7 +12,8 @@ use super::strategy::{self, Now};
 use super::{glue, perceive, style, Brain, Search};
 use glue::strat_reach;
 use crate::cl::{floor_f32, fmt_fixed_f32, max_f32, min_f32, Num};
-use crate::components::{Button, Cls, Contact, Phase, State, Sym};
+use crate::components::{Button, Cls, Contact, Form, Phase, State, Sym};
+use crate::rukia::state::{cpu_hold_extra, tell_frame, CPU_HOLD_P};
 use crate::core::core_as_sa_out_p;
 use crate::core_sim::{core_next_as, core_seg_cancelled_p, core_switch_open_p};
 use crate::ecs::Entity;
@@ -255,6 +256,19 @@ pub(crate) fn cai_own_rolls(m: &mut Match, b: &mut Brain, cls_t: i64) {
         b.r_turn = m.rng.rnd01();
         b.r_cont = m.rng.rnd01();
         b.r_kikon = m.rng.rnd01();
+    }
+}
+
+/// Rukia's absolute zero (R19): the frames J is held on to keep the tell, rolled once per own J from neutral (one draw, and only in form
+/// zero, so no other kit's stream moves). The press covers the move's frames to its tell frame, then the extra.
+fn cai_tell_hold(m: &mut Match, e: Entity, b: &Brain) -> i64 {
+    if fighter(m, e).form != Form::Zero {
+        return 0;
+    }
+    let extra = cpu_hold_extra(m.rng.rnd01(), CPU_HOLD_P[b.difficulty as usize]);
+    match (extra, cpu_q_move(m, e)) {
+        (x, Some(q)) if x > 0 => tell_frame(q.s as i64) + x,
+        _ => 0,
     }
 }
 
@@ -634,7 +648,8 @@ pub(crate) fn cai_neutral(m: &mut Match, e: Entity, b: &mut Brain, kit: &'static
             b.r_kikon = m.rng.rnd01();
             cai_sp(m, e, b, 1, false);
         } else if !finish || cpu_q_move(m, e).is_some_and(|q| mv_min_reach(m, q, Some(e)) <= d) {
-            cai_press(b, QUICK, 1, false);
+            let hold = cai_tell_hold(m, e, b);
+            cai_press(b, QUICK, 1 + hold, false);
         }
     }
 }

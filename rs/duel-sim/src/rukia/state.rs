@@ -17,6 +17,20 @@ pub const FROST_SLOW_FRAMES: i64 = 120;
 /// Duration (frames) of 六杖光牢's mark before the six rods fire (placed at f2, hits at f18: §11.2).
 pub const RIKUJO_DELAY: i64 = 16;
 
+/// R19 (§18): a J move of absolute zero holds at its tell frame `S - TELL_LEAD` while J is down, up to `TELL_MAX` frames (a tap, up
+/// before the tell frame, is the fast blade); the CPU's hold chance by EASY / NORMAL / HARD and its 15..44 extra frames.
+pub const TELL_LEAD: i64 = 3;
+pub const TELL_MAX: i64 = 60;
+pub const CPU_HOLD_P: [f32; 3] = [0.15, 0.30, 0.50];
+/// The frame of a move with startup S where the hold freezes.
+pub fn tell_frame(s: i64) -> i64 {
+    s - TELL_LEAD
+}
+/// The CPU's hold, from ONE draw R in [0,1): none when R >= P, else 15 + a spread over 30 more frames.
+pub fn cpu_hold_extra(r: f32, p: f32) -> i64 {
+    if p > 0.0 && r < p { 15 + (30.0 * r / p) as i64 } else { 0 }
+}
+
 /// Per-fighter Shikai state stored in `Match.rus`. Attached lazily on first write (`ru_mut`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Rus {

@@ -7,6 +7,8 @@
 pub struct Thumb {
     /// CORE-TOUCH-SP-P: a gesture contact is down and went down in the pad's SP zone.
     pub sp: bool,
+    /// A finger is down (pending or resting, not dragging) and went down in the pad's attack zone: a J hold (Rukia's, DUEL_RUKIA_CORE §18).
+    pub atk: bool,
     /// TOUCH-ACTIVE-P, TOUCH-RESTING-P, the stick's origin (window px), TOUCH-DPX.
     pub active: bool,
     pub resting: bool,
@@ -36,6 +38,7 @@ impl Default for Thumb {
     fn default() -> Thumb {
         Thumb {
             sp: false,
+            atk: false,
             active: false,
             resting: false,
             ox: 0.0,

@@ -604,3 +604,133 @@ fn debug_script_awakens_and_enters_the_bankai() {
     assert_eq!((form(&m), cold(&m)), (Form::Bankai, 273.0));
     assert!(m.log.iter().any(|l| l.contains("form=BANKAI cold=273.0")), "{:?}", m.log);
 }
+
+// ---------------------------------------------------------------- R19 / R20: the J hold and the 0.3 m link (§18)
+
+fn quick(m: &mut Match, down: bool) {
+    m.pilot.get_mut(m.p1).unwrap().vpad.set(Button::Quick as usize, down);
+}
+
+/// Zero, a still foe 1.5 m away, J pressed now and held for `held` steps (None: held to the end of the run). Returns (the step her J1
+/// first hits, the most `hold` seen, the sf seen while frozen).
+fn j1_run(held: usize, steps: usize, step_at: Option<usize>) -> (Option<usize>, i64, Option<i64>, bool) {
+    let (mut m, mut s) = zero_match();
+    let (p1, p2) = (m.p1, m.p2);
+    m.fighter.get_mut(p2).unwrap().brain = None;
+    duel_sim::debug::place(&mut m, 1.5);
+    step_n(&mut m, &mut s, 2);
+    quick(&mut m, true);
+    let (mut hit, mut top, mut frozen_sf, mut stepped) = (None, 0, None, false);
+    for i in 0..steps {
+        if i == held {
+            quick(&mut m, false);
+        }
+        if step_at == Some(i) {
+            m.pilot.get_mut(p1).unwrap().vpad.set(Button::Step as usize, true);
+        }
+        step_n(&mut m, &mut s, 1);
+        let f = m.fighter.get(p1).unwrap();
+        top = top.max(f.hold);
+        stepped |= f.state == State::Step;
+        if f.hold > 3 && frozen_sf.is_none() {
+            frozen_sf = Some(f.sf);
+        }
+        if hit.is_none() && f.contact == Some(duel_sim::components::Contact::Hit) {
+            hit = Some(i);
+        }
+    }
+    (hit, top, frozen_sf, stepped)
+}
+
+/// R19: a tap strikes at S; a hold freezes J1 at its tell frame (S - 3) and strikes `hold` frames later; the cap is 60; J is held
+/// for no reward (the same hit); Step cancels the hold (R25).
+#[test]
+fn j_hold_freezes_at_the_tell_then_strikes() {
+    let (tap, top, _, _) = j1_run(3, 60, None);
+    let tap = tap.expect("a tap hits at S");
+    assert_eq!(top, 0, "a tap never freezes");
+    let (held, top, frozen_sf, _) = j1_run(40, 120, None);
+    let held = held.expect("the hold strikes on release");
+    assert!((26..=40).contains(&top), "held 40 steps from a press: the freeze is the rest after the tell frame: {top}");
+    assert_eq!(held, tap + top as usize, "hit frame = the tap's + the frames held");
+    assert_eq!(frozen_sf, Some(10), "J1 (S 14) waits at its tell frame 11 (the counter put back to 10 after the step)");
+    let (auto, top, _, _) = j1_run(1000, 200, None);
+    assert_eq!(top, 60, "the cap");
+    assert_eq!(auto, Some(tap + 60), "still held at the cap: it strikes");
+    let (hit, _, _, stepped) = j1_run(1000, 60, Some(20));
+    assert!(hit.is_none() && stepped, "Step cancels the hold");
+}
+
+/// R20: each zero J link slides her 0.3 m over its startup (less one frame) from a distance, none inside the lunge stop; the data says it.
+#[test]
+fn zero_j_links_move_her_03_m() {
+    let k = find_kit(data(), "rukia", "zero");
+    for (n, reach) in [("ru-z-j1", 1.3), ("ru-z-j2", 1.3), ("ru-z-j3", 1.3), ("ru-z-j4", 1.3), ("ru-z-j5", 1.5)] {
+        let x = kit_move(data(), k, n).unwrap();
+        assert_eq!((x.slide, x.reach, x.hits[0].vols[0][1], x.tick.as_deref()), (0.3, reach, reach, Some("RU-TELL")), "{n}");
+        for (dist, want) in [(3.0f32, 0.3 * (x.s as f32 - 1.0) / x.s as f32), (0.9, 0.0)] {
+            let (mut m, mut s) = zero_match();
+            let (p1, p2) = (m.p1, m.p2);
+            m.fighter.get_mut(p2).unwrap().brain = None;
+            duel_sim::debug::place(&mut m, dist);
+            step_n(&mut m, &mut s, 2);
+            let x0 = pos_of(&m, p1)[0];
+            let id = id_of(&m, x);
+            assert!(duel_sim::core_sim::core_start(&mut m, p1, id, Some(Button::Quick)), "{n}");
+            step_n(&mut m, &mut s, x.s as usize);
+            let moved = pos_of(&m, p1)[0] - x0;
+            assert!((moved - want).abs() < 0.02, "{n} from {dist} m: moved {moved}, want {want}");
+        }
+    }
+}
+
+/// R19 CPU: in zero her neutral J is sometimes held on (the press outlasts the tell frame by 15..44), and never held in the Shikai.
+#[test]
+fn cpu_holds_j_only_in_zero() {
+    let longest = |zero: bool| {
+        let mut best = 0;
+        for seed in [7u64, 11, 3] {
+            let mut m = Match::new(data());
+            duel_sim::flow::go_title(&mut m);
+            let s = &mut Search::new();
+            duel_sim::gate::start_cvc(&mut m, s, seed as _, Some([Character::Rukia, Character::Ichigo]));
+            let p1 = m.p1;
+            if zero {
+                duel_sim::gauges::awaken(&mut m, p1);
+            }
+            let mut run = 0;
+            for _ in 0..4000 {
+                duel_sim::flow::sim_step(&mut m, s, &mut Null, &mut duel_sim::look::NoLook);
+                let vp = &m.pilot.get(p1).unwrap().vpad;
+                run = if vp.down(Button::Quick as usize) && !vp.modded_p(Button::Quick as usize) { run + 1 } else { 0 };
+                best = best.max(run);
+            }
+        }
+        best
+    };
+    let (z, b) = (longest(true), longest(false));
+    println!("longest plain J press: zero {z}, Shikai {b}");
+    assert!(z >= 25, "zero holds J now and then: {z}");
+    assert!(b <= 12, "the Shikai's presses stay taps: {b}");
+}
+
+/// R19 on the phone: the tap pulse (J down one step) with a finger still resting in the attack zone (`Thumb.atk`) holds the tell; the
+/// lift strikes.
+#[test]
+fn phone_finger_holds_the_tell() {
+    let (mut m, mut s) = zero_match();
+    let (p1, p2) = (m.p1, m.p2);
+    m.fighter.get_mut(p2).unwrap().brain = None;
+    m.settings.one_hand = true;
+    duel_sim::debug::place(&mut m, 1.5);
+    step_n(&mut m, &mut s, 2);
+    quick(&mut m, true);
+    m.thumb.atk = true;
+    step_n(&mut m, &mut s, 1);
+    quick(&mut m, false); // the pad's pulse is one step; the finger stays
+    step_n(&mut m, &mut s, 40);
+    assert!(m.fighter.get(p1).unwrap().hold >= 20, "the finger holds the tell");
+    m.thumb.atk = false;
+    step_n(&mut m, &mut s, 2);
+    assert_eq!(m.fighter.get(p1).unwrap().hold, 0, "the lift lets it go");
+}

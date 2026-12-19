@@ -210,6 +210,10 @@ pub fn frame(tr: &mut Touch, m: &mut Match, n: usize) {
     let perfect = perfect_up_p(m, p1, st);
     tr.up_hoho = st.is_some_and(|s| duel_sim::control::up_flick_hoho_p(s, branch, perfect));
     tr.press_tap = st == Some(State::Move);
+    // her J hold from neutral: in absolute zero a finger in the attack zone fires J after press_ms, not on the lift (ponytail: a thumb
+    // resting there for 40 ms is a J now, so in zero the rest-flick Hoho needs the upper zone)
+    tr.press_tap_lo = st.is_some_and(|s| matches!(s, State::Idle | State::Run | State::Guard))
+        && m.fighter.get(m.p1).is_some_and(|f| f.form == duel_sim::components::Form::Zero);
     if m.settings.one_hand {
         tr.chip_hold_set(7, if rv_ready_p(m) { 300.0 } else { 0.0 });
     }

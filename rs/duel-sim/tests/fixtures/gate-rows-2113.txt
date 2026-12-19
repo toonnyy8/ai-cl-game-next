@@ -16,20 +16,20 @@ duel gate row seed 2 KENPACHI KENPACHI secs 181.7 winner P1 forms NOZARASHI NOZA
 duel evo seed 2 P1 94.2 P2 85.8 secs 181.7
 duel cups seed 2 P1 vs KENPACHI frames 8764 0 0 0 0 up12 0 up23 0 dn32 0 dn21 0 cash 0 far 0 0 guard 0 0
 duel cups seed 2 P2 vs KENPACHI frames 9152 0 0 0 0 up12 0 up23 0 dn32 0 dn21 0 cash 0 far 0 0 guard 0 0
-duel gate row seed 1 RUKIA YAMAMOTO secs 300.0 winner P1 forms ZERO BANKAI blow 0 ko 0
+duel gate row seed 1 RUKIA YAMAMOTO secs 300.0 winner P2 forms ZERO BANKAI blow 0 ko 0
 duel evo seed 1 P1 111.1 P2 151.8 secs 300.0
-duel gate row seed 2 RUKIA YAMAMOTO secs 300.0 winner P1 forms ZERO BANKAI blow 0 ko 0
-duel evo seed 2 P1 128.8 P2 135.4 secs 300.0
-duel gate row seed 1 RUKIA KENPACHI secs 209.8 winner P2 forms ZERO NOZARASHI blow 0 ko 1
-duel evo seed 1 P1 87.2 P2 109.7 secs 209.8
-duel cups seed 1 P2 vs RUKIA frames 9870 0 0 0 0 up12 0 up23 0 dn32 0 dn21 0 cash 0 far 0 0 guard 0 0
-duel gate row seed 2 RUKIA KENPACHI secs 266.9 winner P2 forms ZERO NOZARASHI blow 0 ko 1
-duel evo seed 2 P1 92.5 P2 129.6 secs 266.9
-duel cups seed 2 P2 vs RUKIA frames 13178 0 0 0 0 up12 0 up23 0 dn32 0 dn21 0 cash 0 far 0 0 guard 0 0
+duel gate row seed 2 RUKIA YAMAMOTO secs 273.7 winner P2 forms ZERO BANKAI blow 0 ko 1
+duel evo seed 2 P1 128.8 P2 135.4 secs 273.7
+duel gate row seed 1 RUKIA KENPACHI secs 255.8 winner P2 forms ZERO NOZARASHI blow 0 ko 1
+duel evo seed 1 P1 87.2 P2 109.7 secs 255.8
+duel cups seed 1 P2 vs RUKIA frames 13429 0 0 0 0 up12 0 up23 0 dn32 0 dn21 0 cash 0 far 0 0 guard 0 0
+duel gate row seed 2 RUKIA KENPACHI secs 204.0 winner P2 forms ZERO NOZARASHI blow 0 ko 1
+duel evo seed 2 P1 92.5 P2 121.5 secs 204.0
+duel cups seed 2 P2 vs RUKIA frames 7264 0 0 0 0 up12 0 up23 0 dn32 0 dn21 0 cash 0 far 0 0 guard 0 0
 duel gate row seed 1 RUKIA RUKIA secs 300.0 winner P1 forms ZERO ZERO blow 0 ko 0
 duel evo seed 1 P1 132.8 P2 137.4 secs 300.0
 duel gate row seed 2 RUKIA RUKIA secs 300.0 winner P1 forms ZERO ZERO blow 0 ko 0
-duel evo seed 2 P1 141.2 P2 93.3 secs 300.0
+duel evo seed 2 P1 130.0 P2 93.3 secs 300.0
 duel gate row seed 1 ICHIGO YAMAMOTO secs 275.5 winner P1 forms KESSA BANKAI blow 0 ko 1
 duel evo seed 1 P1 158.7 P2 154.1 secs 275.5
 duel ichigo P1 seed 1 awakened T ic-k-n1b-blk 1 ic-k-as1-blk 3 kikon-kessa-2 2 ic-k-as1-whf 1 ic-k-n1b-hit 14 ic-k-n1c-hit 8 ic-k-n1c 8 ic-k-n1b-whf 2 ic-k-n1b 17 ic-k-n1a-whf 26 ic-k-n2c-whf 1 ic-k-n2c 1 ic-k-n2b-whf 1 ic-k-n2b 1 ic-k-n2a-whf 4 ic-k-n2a 4 ic-k-as2b-whf 3 ic-k-as2b 3 ic-k-as2-hit 5 ic-k-as2 5 ic-k-n3a-whf 1 clone-whiff-strings 1 ic-k-n3a 1 ic-k-as3b-hit 1 ic-k-as3b 1 ic-k-as3-hit 1 clone-hit 2 ic-k-as3 1 ic-k-j3-hit 1 ic-k-j3 1 ic-k-na4-hit 2 ic-k-na4 2 ic-k-na3-hit 6 ic-k-na3 6 ic-k-j2-hit 10 ic-k-j2 10 ic-k-j1-whf 17 ic-k-sa1-hit 7 ic-k-sa1 7 ic-k-n1a-hit 28 ic-k-n1a 54 ic-k-as1-hit 16 ic-k-as1 21 ic-k-j1-hit 18 ic-k-j1 35 kessa-ticks 8990 kikon-base-1 2 ic-as2-whf 1 ic-as1-whf 2 ic-n1c-whf 1 ic-sa-hit 2 ic-sa 2 ic-n1b-hit 2 ic-n1a-hit 11 ic-as1-hit 6 ic-n1c-hit 3 ic-n1c 4 ic-n1b-whf 4 ic-n1b 6 ic-n1a-whf 6 ic-n1a 17 ic-as1-blk 3 ic-as1 11 ic-n2c-whf 2 juji-wave-hit 6 ic-n2c 2 ic-n2b-whf 3 ic-n2b 3 ic-n2a-whf 4 ic-n2a 4 ic-as2b-whf 1 getsuga-wave-hit 1 ic-as2b 1 ic-as2-hit 4 ic-as2 5 ic-na4-hit 1 ic-na4 1 ic-na3-hit 4 ic-na3 4 ic-j2-hit 5 ic-j2 5 ic-j1-hit 13 ic-j1-whf 13 ic-j1 26
@@ -44,12 +44,12 @@ duel gate row seed 2 ICHIGO KENPACHI secs 177.5 winner P1 forms KESSA NOZARASHI 
 duel evo seed 2 P1 126.2 P2 137.1 secs 177.5
 duel cups seed 2 P2 vs ICHIGO frames 6724 0 0 0 0 up12 0 up23 0 dn32 0 dn21 0 cash 0 far 0 0 guard 0 0
 duel ichigo P1 seed 2 awakened T ic-k-sa-g1-hit 1 ic-k-sa-g1 1 ic-k-n1a-whf 4 ic-k-n1b-whf 2 ic-k-as1-whf 3 clones-vanished 2 ic-k-j1-whf 7 ic-k-as3c-hit 2 ic-k-as3c 2 ic-k-as3b-hit 2 ic-k-as3b 2 ic-k-as3-hit 2 ic-k-as3 2 ic-k-j3-hit 2 ic-k-j3 2 ic-k-sa1-hit 4 ic-k-sa1 4 ic-k-as1-blk 1 ic-k-n2a-hit 2 ic-k-n2a 2 ic-k-as2b-whf 2 juji-wave-hit 3 ic-k-as2b 3 ic-k-as2-hit 3 ic-k-as2 3 ic-k-na4-hit 3 ic-k-na4 3 ic-k-na3-hit 7 ic-k-na3 7 ic-k-j1-hit 13 ic-k-j1 20 ic-k-n1c-hit 2 ic-k-n1c 2 ic-k-n1b-hit 2 ic-k-n1b 4 ic-k-n1a-hit 11 ic-k-n1a 15 ic-k-as1-hit 7 ic-k-as1 11 ic-k-j2-hit 11 ic-k-j2 11 ic-k-sa-hit 3 ic-k-sa 3 ic-k-n3b-hit 1 clone-whiff-strings 3 ic-k-n3a-hit 4 kikon-kessa-1 1 ic-k-n3c-whf 1 ic-k-n3c 1 ic-k-n3b-whf 2 ic-k-n3b 3 ic-k-n3a-whf 1 clone-hit 24 ic-k-n3a 5 kessa-ticks 5041 ic-n3b-hit 1 ic-n3b 1 ic-n3a-whf 1 ic-n3a 1 ic-as3c-hit 3 ic-as3c 3 ic-as3b-hit 3 ic-as3b 3 ic-as3-hit 3 ic-as3 3 ic-j3-hit 3 ic-j3 3 ic-na4-hit 3 ic-n1b-blk 1 ic-sa-hit 5 ic-sa 5 ic-n1a-whf 3 ic-na4-whf 5 ic-na4 8 ic-n2b-whf 1 ic-n2b 1 ic-n2a-whf 1 ic-n2a 1 ic-j1-whf 5 ic-as2-whf 1 ic-as2 1 ic-na3-hit 9 ic-na3 9 ic-j2-hit 9 ic-j2 9 ic-as1-hit 16 ic-as1-blk 4 ic-as1 20 ic-j1-hit 24 ic-j1 29 ic-n1b-whf 5 ic-n1b 6 ic-n1a-hit 11 ic-n1a 14
-duel gate row seed 1 ICHIGO RUKIA secs 234.4 winner P1 forms KESSA ZERO blow 0 ko 1
-duel evo seed 1 P1 129.6 P2 100.0 secs 234.4
-duel ichigo P1 seed 1 awakened T ic-k-as2-hit 1 ic-k-as2 2 ic-k-n1b-blk 1 ic-k-n1c-hit 3 clone-whiff-strings 1 ic-k-n3c-whf 1 ic-k-n3c 1 ic-k-n3b-whf 1 ic-k-n3b 1 ic-k-n3a-whf 5 ic-k-n3a-hit 1 clones-vanished 3 ic-k-n3a 6 ic-k-as3-hit 1 clone-hit 6 ic-k-as3 1 ic-k-j3-hit 1 ic-k-j3 1 ic-k-na4-hit 1 ic-k-na4 1 ic-k-na3-hit 2 ic-k-na3 2 ic-k-j2-hit 4 ic-k-j2 4 ic-k-as1-blk 1 ic-k-n1b-hit 4 kikon-kessa-2 3 ic-k-as1-whf 3 ic-k-n1c-whf 1 ic-k-n1c 4 ic-k-n1b-whf 5 ic-k-n1b 10 ic-k-sa1-hit 5 ic-k-sa1 5 ic-k-n1a-whf 25 ic-k-n1a-hit 16 ic-k-n1a 41 ic-k-as1-hit 13 ic-k-as1 17 ic-k-j1-hit 11 ic-k-j1-whf 11 ic-k-j1 22 kessa-ticks 6785 ic-sa-blk 1 kikon-base-1 1 ic-as1-whf 1 ic-n1b-whf 1 ic-n2c-whf 1 juji-wave-hit 1 ic-n2c 1 ic-n2b-whf 1 ic-n2b 1 ic-n2a-whf 2 ic-n2a 2 ic-as2b-whf 2 getsuga-wave-hit 2 ic-as2b 2 ic-as2-hit 2 ic-as2 2 ic-n1a-whf 11 ic-j2-whf 2 ic-as1-blk 2 ic-n1c-hit 5 ic-n1c 5 ic-n1b-hit 7 ic-n1b 8 ic-sa-hit 1 ic-sa 2 ic-n3a-hit 1 ic-n3a 1 ic-as3b-hit 1 ic-as3b 1 ic-as3-hit 1 ic-as3 1 ic-j3-hit 1 ic-j3 1 ic-na4-hit 3 ic-na4 3 ic-na3-hit 3 ic-na3 3 ic-j2-hit 6 ic-j2 8 ic-n1a-hit 10 ic-n1a 21 ic-as1-hit 16 ic-as1 19 ic-j1-hit 22 ic-j1-whf 12 ic-j1 34
+duel gate row seed 1 ICHIGO RUKIA secs 300.0 winner P1 forms KESSA ZERO blow 0 ko 0
+duel evo seed 1 P1 147.1 P2 100.0 secs 300.0
+duel ichigo P1 seed 1 awakened T ic-k-n3b-whf 1 clone-whiff-strings 2 ic-k-n3b 1 clones-vanished 1 ic-k-n3a-whf 3 ic-k-n3a 3 ic-k-as3c-hit 1 ic-k-as3c 1 ic-k-as3b-hit 1 ic-k-as3b 1 ic-k-as3-hit 1 clone-hit 5 ic-k-as3 1 ic-k-j3-hit 1 ic-k-j3 1 ic-k-as2-whf 1 ic-k-n1c-hit 3 ic-k-n1b-hit 4 ic-k-n1c-whf 1 ic-k-n1c 4 ic-k-n1b-blk 1 kikon-kessa-2 2 ic-k-as1-whf 1 ic-k-n1b-whf 2 ic-k-n1b 7 ic-k-n2c-whf 1 ic-k-n2c 1 ic-k-n2b-whf 1 ic-k-n2b 1 ic-k-n2a-whf 5 ic-k-n2a 5 ic-k-as2b-whf 1 ic-k-as2b 1 ic-k-na4-hit 2 ic-k-na4 2 ic-k-as1-hit 13 ic-k-as2-hit 5 ic-k-as2 6 ic-k-na3-hit 6 ic-k-na3 6 ic-k-as1-blk 4 ic-k-as1 18 ic-k-j2-blk 1 ic-k-j1-hit 19 ic-k-j2-hit 12 ic-k-j2 13 ic-k-sa1-hit 6 ic-k-sa1 6 ic-k-n1a-whf 25 ic-k-j1-whf 27 ic-k-j1 46 ic-k-n1a-hit 21 ic-k-n1a 46 kessa-ticks 10724 kikon-base-1 1 ic-as1-whf 1 ic-n1b-whf 2 ic-n2c-whf 1 juji-wave-hit 3 ic-n2c 1 ic-n2b-whf 1 ic-n2b 1 ic-n2a-whf 2 ic-n2a 2 ic-as2b-whf 2 getsuga-wave-hit 2 ic-as2b 2 ic-as2-hit 2 ic-as2 2 ic-n1a-whf 9 ic-j2-whf 2 ic-as1-blk 2 ic-n1c-hit 5 ic-n1c 5 ic-n1b-hit 10 ic-n1b 12 ic-sa-hit 1 ic-sa 1 ic-n3a-hit 1 ic-n3a 1 ic-as3b-hit 1 ic-as3b 1 ic-as3-hit 1 ic-as3 1 ic-j3-hit 1 ic-j3 1 ic-na4-hit 3 ic-na4 3 ic-na3-hit 3 ic-na3 3 ic-j2-hit 7 ic-j2 9 ic-n1a-hit 17 ic-n1a 26 ic-as1-hit 16 ic-as1 19 ic-j1-hit 23 ic-j1-whf 14 ic-j1 37
 duel gate row seed 2 ICHIGO RUKIA secs 300.0 winner P1 forms KESSA ZERO blow 0 ko 0
-duel evo seed 2 P1 160.7 P2 145.2 secs 300.0
-duel ichigo P1 seed 2 awakened T kikon-kessa-3 1 ic-k-n2b-whf 2 ic-k-n2b 2 ic-k-n1c-whf 1 ic-k-n2a-whf 3 ic-k-n2a 3 ic-k-as2b-whf 1 juji-wave-hit 1 ic-k-as2b 1 ic-k-as2-hit 2 ic-k-as2 2 ic-k-n1c-hit 3 ic-k-n1c 4 ic-k-n1b-whf 2 kikon-kessa-2 1 ic-k-as1-whf 2 ic-k-n3a-whf 1 ic-k-n3c-whf 1 clones-vanished 2 ic-k-n3c 1 ic-k-n3b-hit 1 clone-whiff-strings 1 ic-k-n3b 1 ic-k-n3a-hit 1 ic-k-n3a 2 ic-k-as3c-hit 1 ic-k-as3c 1 ic-k-as3b-hit 2 ic-k-as3b 2 ic-k-as3-hit 2 clone-hit 7 ic-k-as3 2 ic-k-j3-hit 2 ic-k-j3 2 ic-k-na4-hit 2 ic-k-na4 2 ic-k-na3-hit 4 ic-k-na3 4 ic-k-n1b-hit 4 ic-k-n1b 7 ic-k-as1-blk 5 ic-k-j1-hit 14 ic-k-n1a-whf 25 ic-k-sa1-blk 1 ic-k-j1-whf 9 ic-k-j1 23 ic-k-as1-hit 9 ic-k-as1 16 ic-k-j2-hit 6 ic-k-j2 6 ic-k-sa1-hit 4 ic-k-sa1 5 ic-k-n1a-hit 17 ic-k-n1a 42 kessa-ticks 6935 ic-as2b-whf 1 getsuga-wave-hit 1 ic-as2b 1 ic-na4-hit 1 ic-na4 1 ic-n2a-whf 8 ic-n2a 8 ic-as2-hit 2 ic-as2 2 ic-na3-hit 2 ic-na3 2 ic-n1b-whf 4 ic-sa-hit 6 ic-sa 6 ic-n1b-blk 1 ic-n1c-hit 5 ic-j2-whf 2 ic-j1-blk 1 kikon-base-1 2 ic-as1-whf 1 ic-j2-hit 6 ic-j2 8 ic-n1c-whf 3 ic-n1c 8 ic-n1b-hit 8 ic-n1b 13 ic-as1-blk 2 ic-j1-whf 15 ic-n1a-whf 21 ic-as1-hit 20 ic-as1 23 ic-j1-hit 21 ic-j1 37 ic-n1a-hit 27 ic-n1a 48
+duel evo seed 2 P1 166.7 P2 145.2 secs 300.0
+duel ichigo P1 seed 2 awakened T ic-k-as1-blk 1 ic-k-j2-whf 1 ic-k-as1-whf 1 ic-k-sa1-hit 4 ic-k-sa1 4 ic-k-n1c-hit 5 ic-k-n1c 5 ic-k-n2a-hit 1 ic-k-na3-blk 1 ic-k-as2b-whf 3 ic-k-as2b 3 ic-k-n1b-whf 4 ic-k-sa-g1-hit 2 ic-k-sa-g1 2 ic-k-n2c-whf 1 juji-wave-hit 4 ic-k-n2c 1 ic-k-n2b-whf 3 ic-k-n2b 3 ic-k-n2a-whf 13 ic-k-n2a 14 ic-k-as2-hit 4 ic-k-as2 4 ic-k-as3b-hit 1 ic-k-as3b 1 ic-k-as3-hit 1 clone-hit 2 ic-k-as3 1 ic-k-j3-hit 1 ic-k-j3 1 ic-k-na4-hit 2 ic-k-na4 2 ic-k-na3-hit 5 ic-k-na3 6 ic-k-j2-hit 10 ic-k-j2 11 kikon-kessa-2 3 ic-k-as1-hit 15 ic-k-as1 17 ic-k-j1-hit 17 ic-k-j1-whf 10 ic-k-j1 27 ic-k-n1b-hit 8 ic-k-n1b 12 ic-k-n1a-hit 21 ic-k-n1a-whf 43 ic-k-n1a 64 kessa-ticks 10102 ic-n1b-whf 2 ic-sa-hit 2 ic-sa 2 ic-n1b-blk 1 ic-n1c-hit 3 ic-j2-whf 1 ic-j1-blk 1 kikon-base-1 1 ic-as1-whf 1 ic-j2-hit 4 ic-j2 5 ic-n1c-whf 3 ic-n1c 6 ic-n1b-hit 6 ic-n1b 9 ic-as1-blk 2 ic-j1-whf 13 ic-n1a-whf 16 ic-as1-hit 12 ic-as1 15 ic-j1-hit 14 ic-j1 28 ic-n1a-hit 15 ic-n1a 31
 duel gate row seed 1 ICHIGO ICHIGO secs 232.3 winner P2 forms KESSA KESSA blow 0 ko 1
 duel evo seed 1 P1 96.3 P2 96.5 secs 232.3
 duel ichigo P1 seed 1 awakened T ic-k-j1-blk 1 kikon-kessa-2 1 ic-k-n1c-whf 1 ic-k-n1a-hit 9 ic-k-as1-whf 2 ic-k-n3a-hit 1 clones-vanished 1 ic-k-n3a 1 ic-k-na3-whf 1 ic-k-sa1-hit 2 ic-k-sa1 2 ic-k-n1c-hit 4 ic-k-n1c 5 ic-k-n1b-hit 6 ic-k-n1b 6 ic-k-as1-blk 3 ic-k-n1a-whf 5 ic-k-n1a 14 ic-k-as1-hit 8 ic-k-as1 13 ic-k-j1-whf 26 ic-k-as3c-hit 5 ic-k-as3c 5 ic-k-as3b-hit 5 ic-k-as3b 5 ic-k-as3-hit 5 clone-hit 20 ic-k-as3 5 ic-k-j3-hit 5 ic-k-j3 5 ic-k-na4-hit 5 ic-k-na4 5 ic-k-na3-hit 6 ic-k-na3 7 ic-k-j2-hit 12 ic-k-j2 12 ic-k-j1-hit 17 ic-k-j1 44 kessa-ticks 9010 ic-as1-blk 1 ic-sa-hit 2 ic-sa 2 ic-n1a-hit 4 ic-n1a 4 kikon-base-1 1 ic-as1-whf 1 ic-n3b-hit 2 ic-n3b 2 ic-n3a-hit 2 ic-n3a-whf 6 ic-n3a 8 ic-as3c-hit 5 ic-as3c 5 ic-as3b-hit 5 ic-as3b 5 ic-as3-hit 5 ic-as3 5 ic-j3-hit 5 ic-j3 5 ic-na4-hit 5 ic-na4 5 ic-na3-hit 5 ic-na3 5 ic-j2-hit 7 ic-j2 7 ic-j1-whf 15 ic-as1-hit 6 ic-as1 8 ic-j1-hit 10 ic-j1 25
@@ -72,12 +72,12 @@ duel gate row seed 2 HISAGI KENPACHI secs 296.0 winner P2 forms BANKAI-BIND NOZA
 duel evo seed 2 P1 138.3 P2 116.8 secs 296.0
 duel cups seed 2 P2 vs HISAGI frames 16813 0 0 0 0 up12 0 up23 0 dn32 0 dn21 0 cash 0 far 0 0 guard 0 0
 duel hisagi P1 seed 2 form BANKAI-BIND bind-even 40 b-near 4910 bind-frames 6637 binds 1 bind-arm 1 j3-push 1 r-mid 1141 r-near 2985 r-frames 4939 kin-hit 14 as1-hop 13 at-close 922 kin 74 at-mid 3580 at-far 1623 at-out 60
-duel gate row seed 1 HISAGI RUKIA secs 190.4 winner P1 forms BANKAI ZERO blow 0 ko 1
-duel evo seed 1 P1 116.6 P2 100.3 secs 190.4
-duel hisagi P1 seed 1 form BANKAI r-near 1150 kin-hit 9 r-mid 2362 r-frames 5032 as1-hop 11 at-close 1539 kin 30 at-mid 2812 at-far 1845 at-out 194
-duel gate row seed 2 HISAGI RUKIA secs 300.0 winner P1 forms BANKAI-BIND ZERO blow 0 ko 0
-duel evo seed 2 P1 127.2 P2 86.1 secs 300.0
-duel hisagi P1 seed 2 form BANKAI-BIND bind-even 19 b-near 1504 bind-frames 3526 binds 1 bind-arm 1 j3-push 1 kin-hit 12 r-near 1192 r-mid 3654 r-frames 7247 as1-hop 17 kin 45 at-close 1354 at-mid 3815 at-far 1870 at-out 188
+duel gate row seed 1 HISAGI RUKIA secs 236.9 winner P1 forms BANKAI-BIND ZERO blow 0 ko 1
+duel evo seed 1 P1 116.6 P2 100.3 secs 236.9
+duel hisagi P1 seed 1 form BANKAI-BIND bind-even 8 b-near 504 bind-frames 1544 binds 1 bind-arm 1 j3-push 1 kin-hit 11 r-near 1735 r-mid 3150 r-frames 6281 as1-hop 11 at-close 1539 kin 47 at-mid 2812 at-far 1846 at-out 192
+duel gate row seed 2 HISAGI RUKIA secs 281.9 winner P1 forms BANKAI-BIND ZERO blow 0 ko 1
+duel evo seed 2 P1 129.6 P2 86.1 secs 281.9
+duel hisagi P1 seed 2 form BANKAI-BIND bind-even 36 b-near 4615 bind-frames 7959 binds 1 bind-arm 1 j3-push 1 r-mid 1020 kin-hit 3 r-near 292 r-frames 1629 as1-hop 15 kin 44 at-close 1724 at-mid 3836 at-far 1528 at-out 240
 duel gate row seed 1 HISAGI ICHIGO secs 243.4 winner P1 forms BANKAI-BIND KESSA blow 0 ko 1
 duel evo seed 1 P1 108.0 P2 157.4 secs 243.4
 duel ichigo P2 seed 1 awakened T ic-k-n1b-hit 1 ic-k-n1b 1 ic-k-n3c-whf 1 ic-k-n3c 1 ic-k-j2-whf 3 ic-k-as2b-whf 1 juji-wave-hit 1 ic-k-as2b 1 ic-k-as2-hit 1 ic-k-as2 1 ic-k-as1-blk 5 kikon-kessa-2 1 ic-k-as1-whf 3 ic-k-n3b-whf 2 ic-k-n3b 2 ic-k-n3a-hit 4 clones-vanished 6 ic-k-as3c-hit 3 ic-k-as3c 3 ic-k-as3b-hit 3 ic-k-as3b 3 ic-k-as3-hit 3 ic-k-as3 3 ic-k-j3-hit 3 ic-k-j3 3 ic-k-na4-hit 4 ic-k-na4 4 ic-k-na3-hit 4 ic-k-na3 4 ic-k-j2-hit 4 ic-k-j2 7 ic-k-sa1-hit 4 ic-k-sa1 4 ic-k-n1a-hit 5 ic-k-j1-whf 28 ic-k-n1a-whf 4 ic-k-n1a 9 ic-k-as1-hit 7 ic-k-as1 15 ic-k-j1-hit 17 ic-k-j1 45 ic-k-n3a-whf 6 clone-hit 20 ic-k-n3a 10 kessa-ticks 7326 ic-na4-whf 1 ic-n3b-hit 1 ic-as1-blk 1 ic-n1b-hit 1 ic-n1b 1 kikon-base-1 2 ic-as1-whf 2 ic-n1a-hit 4 ic-n3b-whf 1 ic-n3b 2 ic-j2-whf 1 ic-sa-hit 7 ic-sa 7 ic-n3a-hit 7 ic-n3a-whf 8 ic-n3a 15 ic-j1-whf 28 ic-as3c-hit 7 ic-as3c 7 ic-as3b-hit 7 ic-as3b 7 ic-as3-hit 7 ic-as3 7 ic-j3-hit 7 ic-j3 7 ic-na4-hit 7 ic-na4 8 ic-na3-hit 8 ic-na3 8 ic-as1-hit 12 ic-as1 15 ic-j2-hit 13 ic-j2 14 ic-j1-hit 16 ic-j1 44 ic-n1a-whf 6 ic-n1a 10
@@ -97,15 +97,15 @@ duel hisagi P2 seed 2 form BANKAI kin-hit 5 j3-push 3 r-mid 4648 r-near 826 r-fr
 duel gate YAMAMOTO YAMAMOTO: 2 matches, KOs 0, median 300.0 s, min 300.0, max 300.0 | 300. 300.
 duel gate YAMAMOTO KENPACHI: 2 matches, KOs 2, median 291.5 s, min 282.8, max 291.5 | 283. 292.
 duel gate KENPACHI KENPACHI: 2 matches, KOs 2, median 202.0 s, min 181.7, max 202.0 | 182. 202.
-duel gate RUKIA YAMAMOTO: 2 matches, KOs 0, median 300.0 s, min 300.0, max 300.0 | 300. 300.
-duel gate RUKIA KENPACHI: 2 matches, KOs 2, median 266.9 s, min 209.8, max 266.9 | 210. 267.
+duel gate RUKIA YAMAMOTO: 2 matches, KOs 1, median 300.0 s, min 273.7, max 300.0 | 274. 300.
+duel gate RUKIA KENPACHI: 2 matches, KOs 2, median 255.8 s, min 204.0, max 255.8 | 204. 256.
 duel gate RUKIA RUKIA: 2 matches, KOs 0, median 300.0 s, min 300.0, max 300.0 | 300. 300.
 duel gate ICHIGO YAMAMOTO: 2 matches, KOs 1, median 300.0 s, min 275.5, max 300.0 | 275. 300.
 duel gate ICHIGO KENPACHI: 2 matches, KOs 2, median 177.5 s, min 157.7, max 177.5 | 158. 177.
-duel gate ICHIGO RUKIA: 2 matches, KOs 1, median 300.0 s, min 234.4, max 300.0 | 234. 300.
+duel gate ICHIGO RUKIA: 2 matches, KOs 0, median 300.0 s, min 300.0, max 300.0 | 300. 300.
 duel gate ICHIGO ICHIGO: 2 matches, KOs 2, median 232.3 s, min 192.1, max 232.3 | 192. 232.
 duel gate HISAGI YAMAMOTO: 2 matches, KOs 1, median 300.0 s, min 284.1, max 300.0 | 284. 300.
 duel gate HISAGI KENPACHI: 2 matches, KOs 2, median 296.0 s, min 278.9, max 296.0 | 279. 296.
-duel gate HISAGI RUKIA: 2 matches, KOs 1, median 300.0 s, min 190.4, max 300.0 | 190. 300.
+duel gate HISAGI RUKIA: 2 matches, KOs 2, median 281.9 s, min 236.9, max 281.9 | 237. 282.
 duel gate HISAGI ICHIGO: 2 matches, KOs 2, median 283.8 s, min 243.4, max 283.8 | 243. 284.
 duel gate HISAGI HISAGI: 2 matches, KOs 2, median 281.8 s, min 253.0, max 281.8 | 253. 282.
