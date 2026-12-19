@@ -11801,3 +11801,10 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
 - 特效與過場：`docs/style/FX_JSON.md`（§923 一起寫的：運算式、變數、圖層、事件、`?data=dev` 調整、怎麼新增）。
 - 其他資料檔（moves、kits、clips、poses、rig、bodies、weapons、tables、tuning、debug_ranges、glyphs、manifest）原本沒有格式文件，只能讀 Rust 型別；新增 `docs/bevy/DATA_FORMAT.md`，依 `rs/duel-data/src/` 的型別逐檔列出欄位、單位、意義與讀取者（Sonnet 撰寫）。
 - AGENTS.md 加固定規則：改到資料檔格式（欄位、鍵、單位、新的圖層或事件）時，同一次修改更新對應文件。
+
+## 925. 卍解普攻每段實際前移 0.3 m（2026-12-20）
+
+使用者：「要」（R27：卍解的 J 也比照絕對零度 R20）
+
+- `ru-b-j1..j5` `slide` 0.3、判定距離 −0.3（J1–J4 1.8 → 1.5、J5 2.2 → 1.9）；新測試 `bankai_j_links_move_her_03_m`。
+- 閘門：check-data PASS（d326126f5dd3c376 → 21faf8365878920c）、duel-data / duel-sim 測試全過、對戰基準檔不變（她在那幾場很少進卍解）、cvc 88 / 193 / 224 相等、clippy 乾淨。Haiku 實作，主線核對。

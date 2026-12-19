@@ -775,6 +775,35 @@ fn zero_j_links_move_her_03_m() {
     }
 }
 
+/// R27: the Bankai J links move her 0.3 m like the zero ones (R20): ru-b-j1..j5 slide 0.3, reach -0.3.
+#[test]
+fn bankai_j_links_move_her_03_m() {
+    let k = find_kit(data(), "rukia", "bankai");
+    for (n, reach) in [("ru-b-j1", 1.5), ("ru-b-j2", 1.5), ("ru-b-j3", 1.5), ("ru-b-j4", 1.5), ("ru-b-j5", 1.9)] {
+        let x = kit_move(data(), k, n).unwrap();
+        assert_eq!((x.slide, x.reach, x.hits[0].vols[0][1], x.tick.as_deref()), (0.3, reach, reach, None), "{n}");
+        for (dist, want) in [(3.0f32, 0.3 * (x.s as f32 - 1.0) / x.s as f32), (0.9, 0.0)] {
+            let (mut m, mut s) = zero_match();
+            let (p1, p2) = (m.p1, m.p2);
+            duel_sim::rukia::hooks::bankai_in(&mut m, p1);
+            while m.cine.is_some() {
+                step_n(&mut m, &mut s, 1);
+            }
+            step_n(&mut m, &mut s, 30);
+            duel_sim::fighter::to_idle(&mut m, p1, 0.0);
+            m.fighter.get_mut(p2).unwrap().brain = None;
+            duel_sim::debug::place(&mut m, dist);
+            step_n(&mut m, &mut s, 2);
+            let x0 = pos_of(&m, p1)[0];
+            let id = id_of(&m, x);
+            assert!(duel_sim::core_sim::core_start(&mut m, p1, id, Some(Button::Quick)), "{n}");
+            step_n(&mut m, &mut s, x.s as usize);
+            let moved = pos_of(&m, p1)[0] - x0;
+            assert!((moved - want).abs() < 0.02, "{n} from {dist} m: moved {moved}, want {want}");
+        }
+    }
+}
+
 /// R19 CPU: in zero her neutral J is sometimes held on (the press outlasts the tell frame by 15..44), and never held in the Shikai.
 #[test]
 fn cpu_holds_j_only_in_zero() {
