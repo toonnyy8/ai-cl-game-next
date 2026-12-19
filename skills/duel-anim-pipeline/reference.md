@@ -95,6 +95,14 @@ sa 1.96 / 2.00).
 Score = passed weight ÷ applicable weight (0.01 at least: drsi wants positive scores). Limits were set at about the shipped clips'
 5th / 95th percentile, except the project's own rules (`reach`, `link`, `rhythm`). The audit's version is the hash of `audit.py` +
 `limits.json`; `anim.py cell` caches on it, the sheet and the data's manifest.
+**Run limit** (2026-12-20, after both of Rukia's zero J2 / J3 retake cells broke the brief's four runs: J2 about 60, J3 with tuning
+scripts looping the audit): every `anim.py cell` run appends a line to `NODE_DIR/runs.log` (`cell`, `drsi`, `lead` or `refused`);
+a plain run (the animator's) past `RUN_LIMIT` 4 exits 3 with the reason and is logged `refused`. The Body records with `--drsi`
+and checks with `--lead`, the Director checks with `--lead`: logged, never refused. drsi's `--eval-command` stays plain: `drsi.py`
+only hands it to the worker, so it is the animator's run and counts. The refusal does not name the flags (the docstring does). A
+`refused` line, or a script that imports `audit.py` itself (outside the log; J2 / J3's loops shelled out to `anim.py cell`, so the
+counter stops them), is a broken brief: the Body says so in its hand-back.
+
 `anim.py apart` (stances): a pair passes with a mean joint distance ≥ 0.12 m or a tip distance ≥ 0.5 m at frame 0 (first guesses,
 not calibrated: the three stances of a shipped form are the test to run first).
 

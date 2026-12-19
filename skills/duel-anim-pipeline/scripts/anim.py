@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """The clip pipeline's one command (skills/duel-anim-pipeline). Run with python3; every path is absolute or relative to the cwd.
 
-  anim.py cell NODE_DIR [--drsi]   compile NODE_DIR/sheet.json, audit it, draw strip.png; prints the score line (the evaluator);
-                                   --drsi prints `drsi.py record`'s arguments instead: record --cell C $(anim.py cell NODE --drsi)
+  anim.py cell NODE_DIR [--drsi | --lead]   compile NODE_DIR/sheet.json, audit it, draw strip.png; prints the score line (the
+                                   evaluator); --drsi prints `drsi.py record`'s arguments instead: record --cell C $(anim.py cell NODE --drsi).
+                                   Every run is logged in NODE_DIR/runs.log; a plain run (the animator's) is refused past RUN_LIMIT;
+                                   --drsi (the Body's record) and --lead (the Body's or the Director's check) are logged, never refused
   anim.py decompile CLIP --body B --weapon W [--move ID | --speed S]     a shipped clip as a sheet on stdout
   anim.py apart NODE_DIR...        how far apart loop clips (stances) read: pairwise joint and tip distance
   anim.py sheet NODE_DIR... -o PNG [--blind]   one contact sheet of several cells' strips, for one review call
@@ -24,6 +26,24 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import audit as A  # noqa: E402
 import sheet as S  # noqa: E402
+
+
+RUN_LIMIT = 4  # assets/cell_brief.md: an animator runs the evaluator at most four times a cell
+
+
+def log_run(node, mode):
+    """One `cell` run into NODE/runs.log (a line: cell, drsi, lead or refused). None, or why a plain run is refused."""
+    log = Path(node) / "runs.log"
+    if not Path(node).is_dir():
+        return None
+    n = log.read_text().split().count("cell") if log.exists() else 0
+    refuse = mode == "cell" and n >= RUN_LIMIT
+    with log.open("a") as f:
+        f.write(("refused" if refuse else mode) + "\n")
+    if refuse:
+        return (f"run limit: this cell has had its {RUN_LIMIT} runs ({log}); stop now and write proposal.md with the last "
+                "run's score and failed checks as printed")
+    return None
 
 
 def cell(node):
@@ -202,6 +222,7 @@ def main():
     p = sub.add_parser("cell")
     p.add_argument("node")
     p.add_argument("--drsi", action="store_true")
+    p.add_argument("--lead", action="store_true", help="the Body's or the Director's run: logged, not counted against RUN_LIMIT")
     for name in ("apart", "sheet"):
         p = sub.add_parser(name)
         p.add_argument("nodes", nargs="+")
@@ -224,6 +245,10 @@ def main():
     p.add_argument("out")
     a = ap.parse_args()
     if a.cmd == "cell":
+        refused = log_run(a.node, "drsi" if a.drsi else "lead" if a.lead else "cell")
+        if refused:
+            print(refused, file=sys.stderr)
+            return 3
         r = cell(a.node)
         if a.drsi:
             # The arguments of `drsi.py record --cell C`, so the recorded score is the measured one and no hand copies it.

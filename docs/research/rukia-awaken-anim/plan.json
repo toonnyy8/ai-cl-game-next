@@ -303,7 +303,7 @@
    "directions": [
     "RECUT, a refine of accepted/ru-z-j2/sheet.json: root f 0.0 on every key after f0 (f8 / f10's 0.4 and f15's 0.2 go). Measured: 1.0, art 1.236, aim pass"
    ],
-   "measure": "clip-fk: joint speed under 0.05 m on f4-f5; the free (left) wrist within 0.25 m of the blade's line on f8-f10",
+   "measure": "clip-fk: joint speed under 0.05 m on f4-f5; the release's point passes in front of her at waist height: on f7 the tip 0.2 m or more forward of her centre and 0.40-0.80 m up (round 2: 0.53 m behind her, 0.08 m up: a scoop round her back that the page's ink trail, sampled S-4..S+A+2, paints); the free (left) hand at her line (C6)",
    "why": "accepted §18.4.1, the card's model link; R20 re-cut only. Z2"
   },
   {
@@ -347,10 +347,19 @@
       "what": "wrist_to_blade",
       "part": "hand-l",
       "frames": [
+       5,
+       6
+      ],
+      "max": 0.25
+     },
+     {
+      "what": "wrist_to_blade",
+      "part": "hand-l",
+      "frames": [
        9,
        15
       ],
-      "max": 0.25
+      "max": 0.4
      }
     ]
    },
@@ -376,7 +385,7 @@
     },
     {
      "f": "9-12",
-     "pose": "the hit: arm straight; the left palm stays over the spine or at her belly (never swung out behind her)"
+     "pose": "the hit: arm straight; the left palm stays over the spine or in front of her sternum / belly on her centre line (never out to her side or behind her)"
     },
     {
      "f": "12-15",
@@ -390,7 +399,7 @@
    "directions": [
     "RECUT, a refine of accepted/ru-z-j3/sheet.json: root f 0.0 on every key after f0 (the seed's forward root goes; the one-frame 0.42 m slide goes with it) AND the left hand pinned over the blade's spine (or at her belly) on f9-f15 (group1_rereview.json fix 2). Measured with the root alone: 1.0, art 1.267, aim pass"
    ],
-   "measure": "clip-fk: joint speed under 0.05 m on f5-f6; the left wrist within 0.25 m of the blade's line on f9-f15",
+   "measure": "clip-fk: joint speed under 0.05 m on f5-f6; the left wrist within 0.25 m of the blade's line on f5-f6 (the palm over the spine of the drawn-back blade); within 0.40 m on f9-f15 (over the spine, or in front of her sternum / belly on her centre line: C6). On f5-f6 hand-r 0.0-0.15 m behind her centre (forward -0.15..0.0), the tip 0.55-0.75 m forward, 0.70-0.85 m up, |side| ≤ 0.2; the tip's |side| ≤ 0.2 on every frame f5-f9 (a straight thrust, no hook)",
    "why": "accepted §18.4.1; the re-review's retake (one-frame slide, free hand thrown behind) folded into the R20 re-cut. Z2, C6"
   },
   {

@@ -115,7 +115,9 @@ rows.append(zrow("ru-z-j2", "rukia/zero/ru-z-j2", "link", "tip", E("ru-z-j1"), 8
      ("8-10", "the hit: arm out to her right front, blade level"), ("11-23", "the palm passes over the blade's line; eased back to J1's last pose (no root return)")],
     ["RECUT, a refine of accepted/ru-z-j2/sheet.json: root f 0.0 on every key after f0 (f8 / f10's 0.4 and f15's 0.2 go). Measured: 1.0, art 1.236, aim pass"],
     tempo="按住", status="recut", aim={"height": [0.45, 0.65], "side": [0.4, 1.0]},
-    measure="clip-fk: joint speed under 0.05 m on f4-f5; the free (left) wrist within 0.25 m of the blade's line on f8-f10",
+    measure=("clip-fk: joint speed under 0.05 m on f4-f5; the release's point passes in front of her at waist height: on f7 the "
+             "tip 0.2 m or more forward of her centre and 0.40-0.80 m up (round 2: 0.53 m behind her, 0.08 m up: a scoop round her "
+             "back that the page's ink trail, sampled S-4..S+A+2, paints); the free (left) hand at her line (C6)"),
     tell=5, checks=[{"what": "body_speed", "frames": [4, 5], "max": 0.05}],  # (no wrist line on J2: a waist backhand to her right front; C6 keeps the hand at her line — the lead, 2026-12-20)
     why="accepted §18.4.1, the card's model link; R20 re-cut only. Z2"))
 rows.append(zrow("ru-z-j3", "rukia/zero/ru-z-j3", "link", "tip", E("ru-z-j2"), 9, 3, 14,
@@ -124,12 +126,27 @@ rows.append(zrow("ru-z-j3", "rukia/zero/ru-z-j3", "link", "tip", E("ru-z-j2"), 9
     [("0", "J2's last pose"), ("2-5", "the blade drawn in level beside her right hip, point at him, elbow back; the left palm over the blade's spine"),
      ("5-6", ZTELL(6) + " The frozen pose: the point at him, drawn back: the clearest threat of the string"),
      ("7-9", "the right hip turns in, then the arm drives the point straight forward at chest height, arriving on f9"),
-     ("9-12", "the hit: arm straight; the left palm stays over the spine or at her belly (never swung out behind her)"),
+     ("9-12", "the hit: arm straight; the left palm stays over the spine or in front of her sternum / belly on her centre line (never out to her side or behind her)"),
      ("12-15", "held (zanshin)"), ("16-25", "eased: the blade laid low across to her left hip, edge out: J4's f0 (unchanged)")],
     ["RECUT, a refine of accepted/ru-z-j3/sheet.json: root f 0.0 on every key after f0 (the seed's forward root goes; the one-frame 0.42 m slide goes with it) AND the left hand pinned over the blade's spine (or at her belly) on f9-f15 (group1_rereview.json fix 2). Measured with the root alone: 1.0, art 1.267, aim pass"],
     tempo="按住", status="recut", aim={"height": [0.61, 0.96], "side": [0.0, 0.06]},
-    measure="clip-fk: joint speed under 0.05 m on f5-f6; the left wrist within 0.25 m of the blade's line on f9-f15",
-    tell=6, checks=[{"what": "body_speed", "frames": [5, 6], "max": 0.05}, {"what": "wrist_to_blade", "part": "hand-l", "frames": [9, 15], "max": 0.25}],
+    measure=("clip-fk: joint speed under 0.05 m on f5-f6; the left wrist within 0.25 m of the blade's line on f5-f6 (the palm over "
+             "the spine of the drawn-back blade); within 0.40 m on f9-f15 (over the spine, or in front of her sternum / belly on her centre line: C6). On f5-f6 "
+             "hand-r 0.0-0.15 m behind her centre (forward -0.15..0.0), the tip 0.55-0.75 m forward, 0.70-0.85 m up, |side| ≤ 0.2; "
+             "the tip's |side| ≤ 0.2 on every frame f5-f9 (a straight thrust, no hook)"),
+    # wrist_to_blade on the hit: 0.25 -> 0.40 (the Director's unblock, 2026-12-20), measured on the hit key (kept unchanged since
+    # R20; the hand-r -> tip segment is the same in every round). Acceptable (C6): round 3's hand in front of her belly-left 0.283,
+    # round 2's at her sternum on her centre line 0.355, a palm 0.15 m in front of her chest 0.368. Failed by the Director: round 1's
+    # hand 0.39 m out to her left, 0.396-0.469 (max 0.469); a balance arm out to her left 0.61; the old behind-her hand 0.98. A palm
+    # ON her belly measures 0.433, inside the failed band, so the metric cannot carry "at her belly": the beat now says "in front of
+    # her sternum / belly on her centre line". Why 0.25 was wrong: the sword hand is 0.57 m from her left shoulder at the hit (her
+    # left arm 0.46 m), so 0.25 admitted only the spine with the left arm reaching across nearly straight, against the beat and C6.
+    # The tell line (f5-f6, 0.25) is beat 2-5 "the left palm over the blade's spine": her left shoulder is 0.54-0.56 m from a blade
+    # drawn back beside her right hip (hand 0.0-0.15 m behind her centre), so the palm needs 0.29-0.31 m of a 0.46 m arm (the elbow
+    # about square); round 3's tell measures 0.516 (the palm up at her face).
+    tell=6, checks=[{"what": "body_speed", "frames": [5, 6], "max": 0.05},
+                    {"what": "wrist_to_blade", "part": "hand-l", "frames": [5, 6], "max": 0.25},
+                    {"what": "wrist_to_blade", "part": "hand-l", "frames": [9, 15], "max": 0.40}],
     why="accepted §18.4.1; the re-review's retake (one-frame slide, free hand thrown behind) folded into the R20 re-cut. Z2, C6"))
 rows.append(zrow("ru-z-j4", "rukia/zero/ru-z-j4", "link", "tip", E("ru-z-j3"), 8, 3, 13,
     "the tip 1.3 m on f8-10 (audit 1.15-1.45); " + ZJ_ROOT + " The half step is the front foot gliding ≤ 0.15 m ahead of the back one; the root does not lunge. Measured (NOTES J4/J5): hips 0.15 down, root 0.1, the ru-s-hyoreki key-1 hit key draws 1.284 m with the tip 0.69 m up: angle the blade a little down to sit in the band",
