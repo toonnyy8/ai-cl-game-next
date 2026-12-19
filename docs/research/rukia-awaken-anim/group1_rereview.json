@@ -1,0 +1,27 @@
+{
+ "what": "Group 1 re-reviewed against the research card (style.md, 2026-12-19), by the Director, on the accepted strips and their clip-fk dumps (duel-tools clip-fk at each move's clip_speed). Verdicts in assets/review_brief.md form: spans and parts, no angles. A retake is a new round that refines the accepted sheet (accepted/<clip>/sheet.json); its brief quotes these fixes verbatim.",
+ "clips": [
+  {"clip": "ru-z-j1", "verdict": "keep",
+   "measured": "tell held f8-f11; root 0.38 m over f12-f14 (0.13 m a frame), the arm moving on the same frames and arriving with it on f14; hit held f14-f16; carried past his line and decelerating to f21, held f20-f21; a return over f22-f28",
+   "against_card": "C1 snap in (pass), C2 (root no later than the arm, 3 f: pass), C3, C4 (zanshin f14-f21), C5, C6 (the free hand in front at her chest line, the canon sight: pass)",
+   "polish_not_retake": "the hips and the arm leave the coil on the same frame; a frame of hips first would read as the push more (martial §2.1 B). D-grade taste: not a reason to reopen an accepted clip"},
+  {"clip": "ru-z-j2", "verdict": "keep",
+   "measured": "the hips move at f6 before the tip (0.06 m), the root 0.29 m over f6-f8, hit held f8-f10, a decelerating drift and hold to f15, the return f16-f21; free hand in front of her chest on the active frames",
+   "against_card": "the model link for C2 / C4 / C5 / C6"},
+  {"clip": "ru-z-j3", "verdict": "retake",
+   "measured": "dead hold f5-f8, then the pelvis 0.42 m between f8 and f9 (one frame; the audit's jump check excludes the hit frame, so it passed); the left hand 0.40 m behind her chest and 0.35 m to the side on f10-f12 (it was over the blade on f9)",
+   "fixes": [
+    {"frames": "f6-f9", "part": "whole", "defect": "other", "what": "the weight arrives in one frame: a teleport, not a push (C2; martial §2.1 B)",
+     "want": "the hips lead and the weight slides in across the last three or four frames of the startup, the arm held back until the last two and arriving with the weight on the hit"},
+    {"frames": "f10-f12", "part": "free arm", "defect": "off-style", "what": "the open left hand is swung out behind her on the active frames (C6, zero Z6; the row's own beat: the palm above the spine)",
+     "want": "the left hand stays over the blade's spine or at her belly through the active frames and the hold after them"}],
+   "keep_unchanged": "f0 (= J2's last pose), the coil pose, the hit key (the reach 1.666 and the aim band 0.61-0.96 m), the last pose (J4's enter)",
+   "order": "before group 2's ru-z-j4 cells (they enter from J3's last pose, which must not move)"},
+  {"clip": "ru-z-stance-2", "verdict": "keep",
+   "measured": "the whole body moves 2.4 cm with the breath (hand, pelvis, head and tip alike); no pommel circle",
+   "check_on_page": "rung 5: if the ribbon hangs dead through the loop, amend the row's f72 beat with C8's pommel circle (the tip kept on its spot) and re-run it as a one-cell round; if it stirs, nothing"},
+  {"clip": "ru-z-stance-3", "verdict": "keep",
+   "measured": "body and head dead still; the sword hand alone moves 4.7 cm round the loop, the tip 12 cm",
+   "against_card": "C8, Z1, canon −273's figure"}
+ ]
+}
