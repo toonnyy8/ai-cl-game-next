@@ -11802,9 +11802,17 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
 - 其他資料檔（moves、kits、clips、poses、rig、bodies、weapons、tables、tuning、debug_ranges、glyphs、manifest）原本沒有格式文件，只能讀 Rust 型別；新增 `docs/bevy/DATA_FORMAT.md`，依 `rs/duel-data/src/` 的型別逐檔列出欄位、單位、意義與讀取者（Sonnet 撰寫）。
 - AGENTS.md 加固定規則：改到資料檔格式（欄位、鍵、單位、新的圖層或事件）時，同一次修改更新對應文件。
 
+
 ## 925. 卍解普攻每段實際前移 0.3 m（2026-12-20）
 
 使用者：「要」（R27：卍解的 J 也比照絕對零度 R20）
 
 - `ru-b-j1..j5` `slide` 0.3、判定距離 −0.3（J1–J4 1.8 → 1.5、J5 2.2 → 1.9）；新測試 `bankai_j_links_move_her_03_m`。
 - 閘門：check-data PASS（d326126f5dd3c376 → 21faf8365878920c）、duel-data / duel-sim 測試全過、對戰基準檔不變（她在那幾場很少進卍解）、cvc 88 / 193 / 224 相等、clippy 乾淨。Haiku 實作，主線核對。
+
+## 926. 卍解的布料：裙擺、袖子、背後緞帶（2026-12-20）
+
+使用者：「過場跟卍解布料，然後絕對零度跟卍解動作請根據原版風格與戰鬥特色重新設計」（這一段是卍解布料）
+
+- 卍解身體原本沒有布料（Lisp 的 `ru-bk-gore` / `ru-bk-sleeve` 與背後緞帶在移植瘦身時一起拿掉）。新增 `draw/rukia.rs` `bk_cloth`：8 片及踝裙擺（用 Yamamoto / Ichigo 那條 `hem.rs` 的衣擺彈簧撐開）、兩片及膝袖子（前臂掛下的阻尼擺）、背後三條緞帶（10 節 verlet 鏈，落在場地上拖著）；全部是朝向鏡頭的白色 toon 長條，純外觀，沒有新資料欄位與旋鈕，絕對零度（黑死霸裝）不加。
+- 設計與數字：`DUEL_RUKIA_CORE.md` §18.8。測試：`bankai_ribbon_chain_stays_finite_on_the_plaza`、`rukia_bankai_cloth_allocates_nothing`。

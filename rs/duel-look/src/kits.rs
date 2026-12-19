@@ -340,11 +340,13 @@ pub struct KitState<'d> {
     pub ya_cine: crate::cine::yama::YaCineLook,
     /// Rukia's ribbon per side (draw/rukia.rs).
     pub ru: rukia::RuLook,
+    /// Rukia's Bankai cloth per side (draw/rukia.rs, DUEL_RUKIA_CORE §18.8).
+    pub ru_cloth: [rukia::BkCloth; 2],
 }
 
 impl KitState<'_> {
     pub fn new(kn: &KitKnobs) -> Self {
-        KitState { ke_look: [0.0; 32], ic: ichigo::IcState::new(), hs: hisagi::HsLook::new(&kn.hs), hs_cine: [0.0; 4], ya: yama::YaLook::default(), ya_cine: Default::default(), ru: Default::default() }
+        KitState { ke_look: [0.0; 32], ic: ichigo::IcState::new(), hs: hisagi::HsLook::new(&kn.hs), hs_cine: [0.0; 4], ya: yama::YaLook::default(), ya_cine: Default::default(), ru: Default::default(), ru_cloth: Default::default() }
     }
 }
 
@@ -365,6 +367,9 @@ fn ru_draw(c: &mut Ctx, _shake: Shake, m: &Match, e: Entity, sides: &Sides, di: 
     let Some(f) = m.fighter.get(e) else { return };
     if di.md.alpha > 0.5 && matches!(di.md.weapon, "sode-no-shirayuki" | "ru-ice") {
         rukia::ru_draw(c, &mut di.ks.ru[f.side as usize], &di.md.joints, sides.at(m, e).1, rdt)
+    }
+    if di.md.alpha > 0.5 && di.md.body == "rukia-bankai" {
+        rukia::bk_cloth(c, &mut di.ks.ru_cloth[f.side as usize], &mut di.md.joints, &di.kn.kits.ic.hem, c.clock, rdt)
     }
 }
 

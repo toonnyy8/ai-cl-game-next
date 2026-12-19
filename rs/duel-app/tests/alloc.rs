@@ -551,6 +551,35 @@ fn rukia_frames_allocate_nothing() {
     assert_eq!(n, 0);
 }
 
+/// DEVLOG §925: Rukia in the Bankai (debug 85000 then 85008: the gores, sleeves and three ribbons of `bk_cloth`) drawn through
+/// `Game::frame` and `copy_frame` for 300 frames after a 300-frame warm-up allocates nothing.
+#[test]
+fn rukia_bankai_cloth_allocates_nothing() {
+    let data: &'static Data = Box::leak(Box::new(Data::embedded()));
+    let inputs = SceneInputs { width: 640, height: 360, density: 1.0, msaa: 4, render_scale: 1.0, pixel_lights: 8, coarse: false, scene_scale_cap: 1.0, safe_top: 0.0, safe_bottom: 0.0 };
+    let mut g = Game::new(data, inputs);
+    let mut out = FrameOut::default();
+    let mut mir = Mirror::default();
+    g.queue_cmd(85000);
+    let (mut n, mut frames) = (0u64, 0u64);
+    for f in 1..=600 {
+        if f == 10 {
+            g.queue_cmd(85008);
+        }
+        let a0 = count();
+        assert!(g.frame(&mut out, duel_sim::flow::raw_dt(f)), "stopped: {:?}", g.stopped);
+        copy_frame(&out, &mut mir);
+        if f > 300 {
+            n += count() - a0;
+            frames += 1;
+        }
+    }
+    let cloth = g.sc.fl.kits.ru_cloth.iter().any(|c| c.rib[0].live);
+    println!("rukia bankai cloth: {n} allocations in {frames} frames after the warm-up (cloth stepped: {cloth})");
+    assert!(cloth, "bk_cloth stepped her ribbons");
+    assert_eq!(n, 0);
+}
+
 /// R21: Rukia's Bankai release cinematic (debug 85009 after 85000: the bloom, the pillar, the snow, the caption, the flashes) drawn
 /// through `Game::frame` and `copy_frame` for its whole 192 frames allocates nothing (the cinematic's first frames included).
 #[test]

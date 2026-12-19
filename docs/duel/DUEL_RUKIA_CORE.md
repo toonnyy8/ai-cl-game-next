@@ -841,3 +841,16 @@ the ice blade `ru-ice` (len 1.34 against the Shikai's 0.9; the plan's W1 asked 1
 white-out (f46). Not restored: `ru-bk-gore` / `ru-bk-sleeve` and the other cloth attachments (the Rust port draws no gore / sleeve cloth).
 Presentation only (the sim reads only `hurt_r` / `hurt_h`, identical in the three bodies): draw 2 OK + 137 RETIRED, allocs 0; 636 passed /
 0 failed. Heap: `?p1=rukia&p2=ichigo` 109.6 → 114.8 MB (cap 116.6), the default page 112.6 → 111.8.
+
+### 18.8 The Bankai's cloth (2026-12-20, DEVLOG §926)
+
+The user (2026-12-20): 「過場跟卍解布料，然後絕對零度跟卍解動作請根據原版風格與戰鬥特色重新設計」 (this is the cloth part).
+`rukia-bankai` had no cloth (the Lisp `ru-bk-gore` / `ru-bk-sleeve` and the ribbons went with the pruning, da2b87be). Now
+`draw/rukia.rs` `bk_cloth` (called from the `RU-DRAW` adapter in `kits.rs` when the drawn body is `rukia-bankai`) draws, as camera-facing
+toon strips on the posed body, the Lisp's three pieces: 8 **gores** (0.9 m, half-width 0.06 to 0.125, hinged 0.15 m out from the pelvis
+and opened by `hem.rs`'s hem spring: rest 0.1 rad + 1.6 per rad of yaw lag + the back / side swing), two knee-long **sleeve panels**
+(damped pendulums from the forearms' middles, 0.56 m, 0.92 of the speed kept a step) and three **ribbons** from the bow at her back
+(10 verlet segments of 0.22 m, gravity, drag 0.03, three length passes, the plaza a floor taking half the speed of a lying point).
+Cosmetic state `KitState.ru_cloth` (fixed arrays, ~2 KB; no heap), no data-file change (`DATA_FORMAT.md` untouched), no new knob (the hem
+spring reads Ichigo's / Yamamoto's `*YA-HEM-*`). The zero body (`rukia-zero`, the black shihakusho) is not given the hem: it has none in
+the Shikai either. Tests: `bankai_ribbon_chain_stays_finite_on_the_plaza`, `rukia_bankai_cloth_allocates_nothing`.

@@ -8,7 +8,7 @@ use crate::fxjson;
 use crate::rig::{body_weapon_point, Mat4, NJ};
 use duel_sim::components::{Hazard, HzData};
 use duel_sim::ecs::Entity;
-use duel_sim::math::{f_max, f_min, fwd_x, fwd_z};
+use duel_sim::math::{f_abs, f_cos, f_max, f_min, f_sin, fwd_x, fwd_z};
 use duel_sim::state::Match;
 
 // ---------------------------------------------------------------- Sode no Shirayuki's ribbon (DEVLOG §909)
@@ -103,6 +103,167 @@ pub fn ru_draw(c: &mut Ctx, r: &mut RibbonTrail, jm: &[Mat4; NJ], yaw: f32, rdt:
     }
 }
 
+// ---------------------------------------------------------------- the Bankai's cloth (DUEL_RUKIA_CORE §18.8)
+// The 白霞罸 kimono is drawn as cosmetic cloth on the posed body (the old `ru-bk-gore` / `ru-bk-sleeve` of the Lisp, as camera-facing
+// toon strips): a bell of GORES hinged round the waist and opened by the hem spring (`hem.rs`, Yamamoto's and Ichigo's), two knee-long
+// SLEEVE panels hanging from the forearms (damped pendulums), and three RIBBONS from the bow at her back (verlet chains on the plaza).
+// A look: no random number, the sim reads none of it, no heap (fixed arrays).
+pub const GORES: usize = 8;
+const GORE_LEN: f32 = 0.9;
+const GORE_W: [f32; 2] = [0.06, 0.125];
+const GORE_HINGE: [f32; 2] = [-0.03, 0.15];
+const GORE_REST: f32 = 0.1;
+const GORE_FLARE: f32 = 1.6;
+const SLEEVE_DROP: f32 = 0.56;
+const SLEEVE_HALF_W: f32 = 0.135;
+const SLEEVE_MID: f32 = 0.12;
+const SLEEVE_KEEP: f32 = 0.92;
+const LOWER_ARM: [usize; 2] = [7, 12];
+pub const BK_RIB_N: usize = 10;
+const BK_RIB_SEG: f32 = 0.22;
+const BK_RIB_W: f32 = 0.03;
+const BK_RIB_DRAG: f32 = 0.03;
+const BK_RIB_PINS: [[f32; 3]; 3] = [[-0.07, 0.08, 0.15], [0.0, 0.05, 0.16], [0.07, 0.08, 0.15]];
+const FLOOR: f32 = 0.03;
+
+/// One chain: a point's position and its last (verlet), the pin first.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Chain {
+    pub p: [[f32; 6]; BK_RIB_N + 1],
+    pub live: bool,
+}
+
+/// One side's Bankai cloth state: the hem spring (hem.rs's layout), the sleeves' feet (x y z, last x y z, primed) and the ribbons.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct BkCloth {
+    pub hem: [f32; 16],
+    pub pend: [[f32; 7]; 2],
+    pub rib: [Chain; 3],
+}
+
+fn col(m: &Mat4, k: usize) -> [f32; 3] {
+    [m[4 * k], m[4 * k + 1], m[4 * k + 2]]
+}
+
+/// One verlet substep of a chain pinned at PIN: gravity, drag, three length passes, the plaza (a point on it loses half its speed).
+fn chain_step(ch: &mut Chain, pin: [f32; 3], back: [f32; 3], dt: f32) {
+    if !ch.live || f_hypot3(pin[0] - ch.p[0][0], pin[1] - ch.p[0][1], pin[2] - ch.p[0][2]) > 1.5 {
+        for (i, q) in ch.p.iter_mut().enumerate() {
+            let d = 0.9 * BK_RIB_SEG * i as f32;
+            let at = [pin[0] + back[0] * d, if i == 0 { pin[1] } else { FLOOR }, pin[2] + back[2] * d];
+            *q = [at[0], at[1], at[2], at[0], at[1], at[2]];
+        }
+        ch.live = true;
+        return;
+    }
+    let n = (duel_sim::cl::floor_f32(0.999 + 60.0 * dt).clamp(1, 4)) as usize;
+    let sdt = dt / n as f32;
+    let keep = 1.0 - BK_RIB_DRAG * 60.0 * sdt;
+    for _ in 0..n {
+        ch.p[0][..3].copy_from_slice(&pin);
+        for q in ch.p.iter_mut().skip(1) {
+            for j in 0..3 {
+                let x = q[j];
+                q[j] += keep * (x - q[3 + j]);
+                q[3 + j] = x;
+            }
+            q[1] -= 9.8 * sdt * sdt;
+        }
+        for _ in 0..3 {
+            for i in 1..=BK_RIB_N {
+                let (a, b) = (ch.p[i - 1], ch.p[i]);
+                let (dx, dy, dz) = (b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+                let k = BK_RIB_SEG / f_max(1e-5, f_hypot3(dx, dy, dz));
+                let (px, py, pz) = (a[0] + dx * k, a[1] + dy * k, a[2] + dz * k);
+                ch.p[i][..3].copy_from_slice(&[px, py, pz]);
+            }
+            for q in ch.p.iter_mut().skip(1) {
+                if q[1] < FLOOR {
+                    q[1] = FLOOR;
+                    for j in [0, 2] {
+                        q[3 + j] = q[j] - 0.5 * (q[j] - q[3 + j]);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// One step of the sleeve at joint J's pendulum: its foot hangs SLEEVE_DROP (x the body scale) from the forearm's middle. Returns
+/// (middle, foot).
+fn pend_step(st: &mut [f32; 7], jm: &[Mat4; NJ], j: usize, dt: f32) -> ([f32; 3], [f32; 3]) {
+    let ax = col(&jm[j], 1);
+    let s = f_max(1e-5, f_hypot3(ax[0], ax[1], ax[2]));
+    let len = s * SLEEVE_DROP;
+    let mid = [0, 1, 2].map(|k| jm[j][12 + k] - SLEEVE_MID * ax[k]);
+    let fix = |st: &mut [f32; 7]| {
+        let d = [0, 1, 2].map(|k| st[k] - mid[k]);
+        let l = f_max(1e-5, f_hypot3(d[0], d[1], d[2]));
+        for k in 0..3 {
+            st[k] = mid[k] + len * d[k] / l;
+        }
+    };
+    let far = f_hypot3(st[0] - mid[0], st[1] - mid[1], st[2] - mid[2]) > 3.0 * len;
+    if st[6] < 0.5 || far {
+        *st = [mid[0], mid[1] - len, mid[2], mid[0], mid[1] - len, mid[2], 1.0];
+    }
+    if dt > 0.0 {
+        let n = (duel_sim::cl::floor_f32(0.999 + 60.0 * dt).clamp(1, 4)) as usize;
+        let sdt = dt / n as f32;
+        for _ in 0..n {
+            for k in 0..3 {
+                let x = st[k];
+                st[k] += SLEEVE_KEEP * (x - st[3 + k]);
+                st[3 + k] = x;
+            }
+            st[1] -= 9.8 * sdt * sdt;
+            fix(st);
+        }
+    }
+    fix(st);
+    (mid, [st[0], st[1], st[2]])
+}
+
+/// The Bankai's cloth for one side from the posed joints (the pelvis swing is not applied: the hem spring only follows the obi).
+pub fn bk_cloth(c: &mut Ctx, cl: &mut BkCloth, jm: &mut [Mat4; NJ], hem: &super::hem::HemKnobs, clock: f32, rdt: f32) {
+    let pk = toon_a(INK + PAL_ASH, 1.0);
+    let paper = |seed: f32, h: f32| Toon { heat: [h, h], wob: 0.05, segs: 1, ..Toon::new(seed, pk) };
+    super::hem::hem_pose(jm, &mut cl.hem, 0, false, clock);
+    super::hem::hem_step(&mut cl.hem, 0, rdt, hem);
+    let (px, py, pz) = (col(&jm[0], 0), col(&jm[0], 1), col(&jm[0], 2));
+    let o = [jm[0][12], jm[0][13], jm[0][14]];
+    let lag = cl.hem[8];
+    for i in 0..GORES {
+        let a = lag + 6.2831855 / GORES as f32 * i as f32;
+        let (sa, ca) = (f_sin(a), f_cos(a));
+        let phi = f_clamp(GORE_REST + GORE_FLARE * f_abs(lag) + cl.hem[6] * sa + cl.hem[4] * ca, 0.0, 1.15);
+        let (sp, cp) = (f_sin(phi), f_cos(phi));
+        let r = [0, 1, 2].map(|k| sa * px[k] + ca * pz[k]);
+        let hinge = [0, 1, 2].map(|k| o[k] + GORE_HINGE[0] * py[k] + GORE_HINGE[1] * r[k]);
+        let down = [0, 1, 2].map(|k| GORE_LEN * (-cp * py[k] + sp * r[k]));
+        let s = f_hypot3(py[0], py[1], py[2]);
+        toon_ribbon(c, hinge, down, GORE_W[0] * s, GORE_W[1] * s, &paper(-821.0 - i as f32, 1.0));
+    }
+    for (side, &j) in LOWER_ARM.iter().enumerate() {
+        let (mid, foot) = pend_step(&mut cl.pend[side], jm, j, rdt);
+        let s = f_hypot3(jm[j][4], jm[j][5], jm[j][6]);
+        let d = [0, 1, 2].map(|k| foot[k] - mid[k]);
+        toon_ribbon(c, mid, d, SLEEVE_HALF_W * s, SLEEVE_HALF_W * s * 1.05, &paper(-831.0 - side as f32, 0.9));
+    }
+    let hz = f_hypot3(pz[0], 0.0, pz[2]);
+    let back = if hz > 1e-4 { [pz[0] / hz, 0.0, pz[2] / hz] } else { [0.0, 0.0, -1.0] };
+    for (b, pin) in BK_RIB_PINS.iter().enumerate() {
+        let at = [0, 1, 2].map(|k| o[k] + pin[0] * px[k] + pin[1] * py[k] + pin[2] * pz[k]);
+        chain_step(&mut cl.rib[b], at, back, f_clamp(rdt, 0.0, 0.05));
+        for i in 0..BK_RIB_N {
+            let (p, q) = (cl.rib[b].p[i], cl.rib[b].p[i + 1]);
+            let d = [0, 1, 2].map(|k| 1.08 * (q[k] - p[k]));
+            let h = 1.0 - 0.4 * i as f32 / BK_RIB_N as f32;
+            toon_ribbon(c, [p[0], p[1], p[2]], d, BK_RIB_W, BK_RIB_W * 0.9, &paper(-841.0 - b as f32, h));
+        }
+    }
+}
+
 fn is_frost(hz: &Hazard) -> bool {
     matches!(hz.data, HzData::Ru(r) if r.frost != 0)
 }
@@ -144,6 +305,21 @@ mod tests {
 
     /// Stance 3 (`ru-s-stance-3`, blade point-down, the pommel circling a few cm) played three times at 60 Hz: over the last loop the
     /// ribbon's tail sweeps a loop many times the pommel's (both horizontal axes and the height), and stays finite.
+    /// DUEL_RUKIA_CORE §18.8: a ribbon chain pinned at a moving point keeps its segment lengths and never sinks under the plaza.
+    #[test]
+    fn bankai_ribbon_chain_stays_finite_on_the_plaza() {
+        let mut ch = Chain::default();
+        for f in 0..600 {
+            let x = 3.0 * (f as f32 / 60.0 * 2.0).sin();
+            chain_step(&mut ch, [x, 1.0, 0.0], [0.0, 0.0, 1.0], 1.0 / 60.0);
+        }
+        for q in &ch.p {
+            assert!(q[..3].iter().all(|v| v.is_finite()) && q[1] >= FLOOR - 1e-4);
+        }
+        let seg = f_hypot3(ch.p[3][0] - ch.p[2][0], ch.p[3][1] - ch.p[2][1], ch.p[3][2] - ch.p[2][2]);
+        assert!((seg - BK_RIB_SEG).abs() < 0.05, "segment {seg}");
+    }
+
     #[test]
     fn stance_3_loops_the_ribbon() {
         let d = duel_data::Data::embedded();
