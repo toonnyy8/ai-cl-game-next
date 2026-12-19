@@ -70,7 +70,8 @@ What +30 degrees does on each axis of this body, measured from the zero pose (si
 ## Work
 
 1. Write the sheet. Run `python3 skills/duel-anim-pipeline/scripts/anim.py cell {{NODE_DIR}}`. It prints the score and the
-   failed checks; `{{NODE_DIR}}/audit.json` gives each failed check's number, its limit and what it means.
+   failed checks; `{{NODE_DIR}}/audit.json` gives each failed check's number, its limit and what it means. Run it exactly so, with no
+   flag: `--drsi` and `--lead` are the Body's and the Director's, and the tool counts your runs (4 at most).
 2. Fix what failed and run again. Four runs at most, then stop: a cell that stops at 0.8 with a clear note is worth more than
    one that thrashes.
 3. Look at `{{NODE_DIR}}/strip.png` once, at the end (rows: side, front, from behind; red boxes the active frames; the right
