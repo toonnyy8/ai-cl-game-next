@@ -2,8 +2,8 @@
 //! It is data now (cines.json `ru-hakka-cine`, effects in fx.json `ru-hakka-*`; docs/style/FX_JSON.md) played by `fxjson`: the sim side
 //! only stages the pair (`duel_sim::rukia::cine`, ran first). Deferred, not built yet (each is the storyboard's own): RU-HAKKA-BREATH's
 //! mouth mist, RU-HAKKA-RIME up the blade, the closed-eyes `Face::Closed`, RU-HAKKA-GATHER's crystals as shards (stars stand in), the
-//! rime on him, the Bankai body `rukia-bankai` and the long ice blade W1 `ru-hakka-blade` (the white-out will swap them: one `swap`
-//! event), the ribbons' updraft, the clip `ru-hakka-slide` (`ru-hakka` stands in) and the entry clip `ru-hakka-in`'s f0-11
+//! rime on him, the long ice blade W1 `ru-hakka-blade` (the white-out swaps `rukia-bankai` + `ru-ice`:
+//! the `swap` event at f46), the ribbons' updraft, the clip `ru-hakka-slide` (`ru-hakka` stands in) and the entry clip `ru-hakka-in`'s f0-11
 //! (`ru-s-stance-3` stands in).
 use crate::draw::FrameOut;
 use crate::scene::Scene;
