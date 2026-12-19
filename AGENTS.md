@@ -128,13 +128,13 @@ build/ dist/   outputs (ignored); build/oracle = the answer key (local only, M6_
 ```sh
 tools/port/build-web.sh duel-app dist/rs-release release   # the page -> dist/rs-release/ (web-dev: a fast unoptimised build)
 python3 -m http.server -d dist/rs-release 8000             # file:// cannot load wasm
-node tools/run.mjs dist/rs-release --fixed-dt 16.666667 --secs 8 --shot s.png   # headless Chrome; exit 1 = JS / WebGPU error, or startup heap > --max-heap (116.6 MB)
+node tools/run.mjs dist/rs-release --fixed-dt 16.666667 --secs 8 --shot s.png   # headless Chrome; exit 1 = JS / WebGPU error, or startup heap > --max-heap (128 MB since 2026-12-20, DEVLOG §929)
 cd rs && cargo test --workspace --release                  # the host tests (ORACLE: below)
 cd rs && cargo test --workspace --profile fast             # day to day: same results, ~40x faster rebuilds (target/fast/); final gates and the page stay --release
 ```
 
 - Data without a compile (dev only, BEVY_PORT §7.3): a `web-dev` dist links `data/` to `rs/duel-data/data`, so edit the JSON and
-  reload with `?data=dev` (`tools/port/data-sync.sh DIST` makes it a copy); natively `DUEL_DATA_DIR=<dir> duel-tools cvc|replay|draw`.
+  reload with `?data=dev` (`tools/port/data-sync.sh DIST` makes it a copy; the playtest Artifact loads its `data/` folder whenever `data/manifest.json` is served, no query: `tools/port/artifact-data.sh DIST` fills it, BEVY_PORT §7.3); natively `DUEL_DATA_DIR=<dir> duel-tools cvc|replay|draw`.
   Both print `data: dev …, checksum X (manifest Y)`. The shipped page, the tools by default and the gates use the embedded copy.
 - sccache (optional, `~/.cargo/config.toml` `rustc-wrapper`) shares dependency builds across worktrees: without it every new lane
   worktree builds from zero (~18 min). The linker is already LLD (Rust 1.99's default). README「加速開發迭代」, DEVLOG §904.

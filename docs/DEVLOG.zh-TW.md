@@ -11824,3 +11824,20 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
 - 分鏡裡先前延後的細節做成資料：閉眼（`Face::Closed`，身體的 `face-closed` 部件，過場 f0–30 用 `face` 事件撐住）、嘴邊吐息（f6–22、f26–46）、霜從刀鐔爬上刀身（f0–30）、雪晶螺旋聚向刀（f36–46，6 角星加拖尾）、霧湖（及踝高的環與低牆，隨雪花蔓延）、飄雪（f90–192，40 片）、對手腳下結霜（f80）與肩上結霜、吐氣（f156 後）、緞帶被柱的上升氣流托起（f90–140，`ribbon_lift`）、長冰刀成形（f126–156，始解刀維持到 f126 才換成 `ru-ice`，沿刀長結晶）。
 - 新增：fx 變數 `mox/moy/moz`（嘴）、`gux/guy/guz`（刀鐔）、`tpx/tpy/tpz`（刀尖），取自上一幀的關節；cines.json 事件 `face`、`ribbon_lift`；`Hide.face` 多一個 `face-closed`。文件：`docs/style/FX_JSON.md`。
 - 純外觀，不跑對戰測試。
+
+## 928. 試玩頁依 data/ 是否存在載入資料（2026-12-20）
+
+使用者：「幫我改試玩頁的處理方式」
+
+- Artifact 的網址 query 不可靠，所以 `?data=dev` 改成「有 `data/manifest.json` 就載入」：index.html 與 wasm 下載平行探測（`dataProbe`，no-store），200 且是含 `counts` 的 JSON 就抓全部資料檔給 wasm 用；404 或不是 JSON 就用內嵌副本（GitHub Pages 的 dist 沒有 `data/`，行為不變）。`?data=dev` 照舊可用（沒有 `data/` 則 fatal）。
+- checksum 與內嵌 manifest 不符不會停，只印 `data: dev …` 那行；檔案壞掉會 panic 並指出檔名。
+- sw.js：`/data/` 的請求不走快取（直接網路）。
+- release dist 不含 `data/`；新增 `tools/port/artifact-data.sh DIST`（複製 14 個 JSON；hud-font 留在 wasm）。調參＝上傳改過的 JSON 到 Artifact 的 `data/`、重新整理。
+- 測試：`duel-data` `files_as_bytes_equal_the_embedded_copy`（檔案路徑與內嵌副本 checksum 相同、壞檔回 Err 指名）。文件：BEVY_PORT §7.3、DATA_FORMAT、AGENTS.md。
+
+## 929. 啟動記憶體上限 116.6 → 128 MB（2026-12-20）
+
+使用者：「可以超過上限」
+
+- 卍解外觀、布料、過場細節與試玩頁的 `data/` 載入後實測：預設頁 111.9 MB、露琪亞對一護 112.0 MB；試玩頁有 `data/` 時 118.1 / 121.1 MB。
+- `run.mjs` 的 `--max-heap` 預設與 `page-smoke.sh` 改為 128 MB（121.1 + 約 7 MB 餘裕）。這個檢查是 2026-10-26 使用者感到卡頓後加的；調高後要在試玩頁實際玩一場確認沒有卡頓。

@@ -14,7 +14,7 @@ mkdir -p /tmp/claude-1000; tmp=$(mktemp -d /tmp/claude-1000/page-smoke.XXXXXX); 
 row() { if [ "$2" = 0 ]; then echo "PASS $1"; else echo "FAIL $1 (logs: $tmp)"; fails=$((fails + 1)); fi; }
 # the startup heap's gate (run.mjs --max-heap, its default since M6; 110 before, the frozen page's): 116.6 MB (M4b-R2: 112.6 + 4, Yamamoto's meshes,
 # M4B_NOTES §5.5; 113.3 before: M4a-R2, 109.3 + 4, Hisagi's 85 meshes, M4A_NOTES §6.4); never above 128.0
-heap=116.6
+heap=128   # (2026-12-20, the user: 「可以超過上限」, DEVLOG §929; was 116.6)
 run() { local n=$1; shift; timeout 600 node "$root/tools/run.mjs" "$dist" --max-heap "$heap" "$@" > "$tmp/$n.log" 2>&1; }   # bounded wait
 clean() { ! grep -qE 'DeviceLost|Caught rendering error|engine fatal:' "$tmp/$1.log"; }
 

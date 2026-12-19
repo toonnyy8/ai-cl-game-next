@@ -99,16 +99,28 @@ pub fn query() -> String {
     }
 }
 
-/// The page's data, its one seam: the embedded copy, or under `?data=dev` (dev only; docs/bevy/BEVY_PORT.md §7.3) the files fetched
-/// before the wasm started from `data/` beside index.html (globalThis.devData), so a data edit is a page reload; natively the
-/// files of `DUEL_DATA_DIR` (else rs/duel-data/data). A dev Data prints its `data: dev` line; a missing file panics (the fatal veil).
+/// The page's data, its one seam: the embedded copy, or (docs/bevy/BEVY_PORT.md §7.3) the files index.html fetched before the wasm
+/// started from `data/` beside it (globalThis.devData, set when data/manifest.json is served: the Artifact's data/ folder, a web-dev
+/// dist, `?data=dev`), so a data edit is a page reload; natively `?data=dev` reads the files of `DUEL_DATA_DIR` (else
+/// rs/duel-data/data). A file-loaded Data prints its `data: dev` line (a checksum differing from the manifest's does not stop it); a
+/// missing or malformed file panics (the fatal veil).
 pub fn page_data(q: &str) -> duel_data::Data {
-    if !q.trim_start_matches('?').split('&').any(|kv| kv == "data=dev") {
+    if !(q.trim_start_matches('?').split('&').any(|kv| kv == "data=dev") || files_served()) {
         return duel_data::Data::embedded();
     }
     let d = duel_data::Data::load_with(dev_file).unwrap_or_else(|e| panic!("data=dev: {e}"));
     say(&d.dev_line(DEV_SRC));
     d
+}
+
+/// The page fetched a data/ folder (index.html's presence rule).
+#[cfg(target_arch = "wasm32")]
+fn files_served() -> bool {
+    js_sys::Reflect::get(&js_sys::global(), &"devData".into()).is_ok_and(|v| v.is_object())
+}
+#[cfg(not(target_arch = "wasm32"))]
+fn files_served() -> bool {
+    false
 }
 
 #[cfg(target_arch = "wasm32")]

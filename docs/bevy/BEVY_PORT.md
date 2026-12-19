@@ -276,9 +276,16 @@ The shipped page, the tools by default and every gate keep the embedded data (`D
 - **Native** (`duel-tools` `tool_data`): `--data DIR` / check-data's DIR first, then the env `DUEL_DATA_DIR=<dir>`, then the embedded
   copy. It covers `check-data`, `replay`, `cvc` and `draw`; the `data: dev` line goes to stderr. Host tests never read the env (the
   tests that spawn `duel-tools` remove it). Unset it before a gate run.
-- **Page** (`duel-app` `page::page_data`): `?data=dev` makes index.html fetch `data/manifest.json` and the files its `counts` name (the
+- **Presence rule (the user, 2026-12-20: 「幫我改試玩頁的處理方式」).** index.html probes `data/manifest.json` in parallel with the wasm
+  download (`dataProbe`, uncached): served (200 and a JSON with `counts`) -> the page loads every data file from `data/` as below, with no
+  query switch, so the playtest Artifact (whose URL query cannot be relied on) takes a data-only change as an upload of the JSON into its
+  `data/` folder (`tools/port/artifact-data.sh DIST`, a copy of the 14 files; hud-font/ stays in the wasm); 404 or not JSON -> the embedded
+  copy (the GitHub Pages dist has no `data/`). A checksum differing from the embedded manifest's only prints the `data: dev` line; a
+  malformed file panics naming it (`data=dev: fx.json: ...`). `page_data` takes the files when `globalThis.devData` exists. sw.js never
+  answers `/data/` requests from its cache (network, as the page asks no-store). `?data=dev` demands `data/` (fatal veil without).
+- **Page** (`duel-app` `page::page_data`): `?data=dev` (or the presence rule) makes index.html fetch `data/manifest.json` and the files its `counts` name (the
   11 FILES) from `data/` beside the page, uncached, into `globalThis.devData` before the wasm starts; `main` builds its Data from them.
-  A missing file is the fatal veil (`data=dev: ...`). Without the switch the page never fetches and plays the embedded copy.
+  A missing file is the fatal veil (`data=dev: ...`). Without `data/` and the switch the page plays the embedded copy.
 - **The dist.** `tools/port/build-web.sh duel-app <dist> web-dev` adds `<dist>/data`, a symlink to `rs/duel-data/data`
   (`python3 -m http.server` follows it), so the loop is: edit `rs/duel-data/data/*.json`, reload with `?data=dev`. A release dist
   has no `data/`, and sw.js's file list skips the directory anyway. `tools/port/data-sync.sh <dist>` replaces the link with a copy
