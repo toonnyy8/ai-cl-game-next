@@ -102,7 +102,7 @@ impl<'d> Scene<'d> {
             }
             140 => {
                 let mut b = self.bcap("卍解");
-                (b.kanji2, b.reading, b.sub, b.side, b.ink, b.hanko) = (Some("白霞罸"), Some("BANKAI"), Some("HAKKA NO TOGAME"), 1, true, true);
+                (b.kanji2, b.reading, b.sub, b.side, b.ink, b.hanko) = (Some("白霞罸"), Some("BANKAI"), Some("HAKKA NO TOGAME"), 1, true, false); // (no seal: the only one drawn is 鬼, not hers)
                 self.caption(b);
             }
             146 => self.sfx("freeze", 1.6, 1.0),
