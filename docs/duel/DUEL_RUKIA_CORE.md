@@ -828,3 +828,13 @@ The user: 「從哪裡看出目前的冷度？」 — the cold was not drawn (th
   strip range widened to 2..=7. Presentation only: draw check 2 OK + 137 RETIRED, allocs 0 in all 139.
 - The baked HUD font has no 冷, 白霞罸 or °, so the label is "ZERO", the Bankai's 卍解 and the unit "C"; the SDF baker is on
   `lisp-archive` (`tools/sdf-bake.py`), so a rebake would bring the kanji back.
+
+### 18.7 The awakened looks restored (2026-12-20, DEVLOG §922)
+
+The user: 「你卍解連角色外觀都沒換」. The Lisp-era rows pruned in da2b87be come back: bodies `rukia-zero` (white hair, the ice keyline, the
+black shihakushō: the user's 2026-09-28 call that −273 borrows the Bankai's colouring) and `rukia-bankai` (white kimono, white hair), and
+the ice blade `ru-ice` (len 1.34 against the Shikai's 0.9; the plan's W1 asked 1.4). `kits.rukia.zero` / `.bankai` body + weapon; mesh ids
+766–870 (105). The ribbon (`RU-DRAW`) also draws on `ru-ice`. RU-HAKKA-CINE shows the Shikai body and blade from f0 and swaps at the
+white-out (f46). Not restored: `ru-bk-gore` / `ru-bk-sleeve` and the other cloth attachments (the Rust port draws no gore / sleeve cloth).
+Presentation only (the sim reads only `hurt_r` / `hurt_h`, identical in the three bodies): draw 2 OK + 137 RETIRED, allocs 0; 636 passed /
+0 failed. Heap: `?p1=rukia&p2=ichigo` 109.6 → 114.8 MB (cap 116.6), the default page 112.6 → 111.8.

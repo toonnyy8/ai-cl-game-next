@@ -1046,7 +1046,7 @@ impl<'d> Scene<'d> {
     }
 
     /// `(setf (model-body (model e)) (find-body NAME))`.
-    fn set_body(&mut self, e: Entity, name: &str) {
+    pub(crate) fn set_body(&mut self, e: Entity, name: &str) {
         let data: &'d duel_data::Data = self.data;
         let b = data.bodies.get_key_value(name).map(|(k, _)| k.as_str()).unwrap_or_else(|| panic!("no body {name}"));
         if let Some(md) = self.model_mut(e) {

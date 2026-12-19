@@ -2,8 +2,8 @@
 //! Its AT forms are the shots, clips, caption, flashes and sounds; its DURING forms the camera moves and the effects, built from the
 //! existing fx primitives only (0 allocations). The sim side only stages the pair (`duel_sim::rukia::cine`, ran first).
 //! Deferred, not built yet (each is the storyboard's own): RU-HAKKA-BREATH's mouth mist, RU-HAKKA-RIME up the blade, the closed-eyes
-//! `Face::Closed`, RU-HAKKA-GATHER's crystals as shards (stars stand in), the rime on him, the Bankai body `rukia-bankai` and the long
-//! ice blade W1 `ru-hakka-blade` (the white-out swaps neither; a line stands in for the blade's growth), the ribbons' updraft, the clip
+//! `Face::Closed`, RU-HAKKA-GATHER's crystals as shards (stars stand in), the rime on him, the long ice blade W1 `ru-hakka-blade` (the white-out swaps
+//! in `ru-ice` (1.34 m); a line stands in for the blade's growth), the ribbons' updraft, the clip
 //! `ru-hakka-slide` (`ru-hakka` stands in) and the entry clip `ru-hakka-in`'s f0-11 (`ru-s-stance-3` stands in).
 use super::during;
 use crate::draw::FrameOut;
@@ -46,10 +46,11 @@ impl<'d> Scene<'d> {
         }
     }
 
-    /// RU-HAKKA-CINE's AT forms (the beat table). She keeps the Shikai's weapon and body until the white-out (neither Bankai asset exists).
+    /// RU-HAKKA-CINE's AT forms (the beat table). She keeps the Shikai's body and blade until the white-out, where the Bankai's `rukia-bankai` and `ru-ice` replace them (`set_form` ran first).
     fn ru_hakka_at(&mut self, m: &Match, cf: i64, a: Entity, v: Entity) {
         match cf {
             0 => {
+                self.set_body(a, "rukia");
                 self.set_weapon(a, "sode-no-shirayuki");
                 self.lens(40.0, 0.0);
                 self.clip(m, a, "ru-s-stance-3", 0.0, 1.0, 0.0);
@@ -67,6 +68,8 @@ impl<'d> Scene<'d> {
                 self.sfx("awaken-rise", 1.3, 1.0);
             }
             WHITE => {
+                self.set_body(a, "rukia-bankai");
+                self.set_weapon(a, "ru-ice");
                 self.ui_flash(1.0, 1.0, 1.0, 1.0, 0.0);
                 self.sfx("awaken-boom", 1.0, 1.0);
                 self.silence(24.0);
