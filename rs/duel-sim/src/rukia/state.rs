@@ -50,6 +50,8 @@ pub struct Rus {
     pub seg: Option<i64>,
     /// `Gauges.kikons` at her last reset: a higher count at the next one means that Kikon / Soul Break was hers (R7).
     pub kikons: i64,
+    /// The release cinematic has played this match (R22: later Bankais use the 23 f pose); a reset keeps it.
+    pub hakka_seen: bool,
 }
 
 /// Attach `Rus` to E on first use and return a mutable reference.

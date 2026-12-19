@@ -550,3 +550,35 @@ fn rukia_frames_allocate_nothing() {
     assert!(rib, "RU-DRAW stepped her ribbon");
     assert_eq!(n, 0);
 }
+
+/// R21: Rukia's Bankai release cinematic (debug 85009 after 85000: the bloom, the pillar, the snow, the caption, the flashes) drawn
+/// through `Game::frame` and `copy_frame` for its whole 192 frames allocates nothing (the cinematic's first frames included).
+#[test]
+fn rukia_hakka_cine_allocates_nothing() {
+    let data: &'static Data = Box::leak(Box::new(Data::embedded()));
+    let inputs = SceneInputs { width: 640, height: 360, density: 1.0, msaa: 4, render_scale: 1.0, pixel_lights: 8, coarse: false, scene_scale_cap: 1.0, safe_top: 0.0, safe_bottom: 0.0 };
+    let mut g = Game::new(data, inputs);
+    let mut out = FrameOut::default();
+    let mut mir = Mirror::default();
+    g.queue_cmd(85000);
+    let (mut n, mut cine_frames) = (0u64, 0u64);
+    for f in 1..=700 {
+        if f == 200 {
+            g.queue_cmd(85009);
+        }
+        let a0 = count();
+        assert!(g.frame(&mut out, duel_sim::flow::raw_dt(f)), "stopped: {:?}", g.stopped);
+        copy_frame(&out, &mut mir);
+        if f == 1 {
+            g.m.log_on = false;
+            g.m.log.clear();
+        }
+        if f > 202 && g.m.cine.is_some() {
+            n += count() - a0;
+            cine_frames += 1;
+        }
+    }
+    println!("rukia hakka cine: {n} allocations in {cine_frames} cinematic frames");
+    assert!(cine_frames > 150, "the cinematic ran");
+    assert_eq!(n, 0);
+}

@@ -413,7 +413,7 @@ pub fn bankai(m: &mut Match, e: Entity, form: Form, restore: bool, cine: bool) {
 }
 
 /// START-CINE of E's form's :cine C, both fighters idle after it (every :cine of the data resolves: `KitTable::new` checks it).
-fn start_kit_cine(m: &mut Match, e: Entity, c: &'static str) {
+pub(crate) fn start_kit_cine(m: &mut Match, e: Entity, c: &'static str) {
     let name = crate::cine::CineName::from_lisp(c).unwrap_or_else(|| unreachable!("cinematic {c}: checked at load (KitTable::new)"));
     let o = opp_of(m, e);
     crate::cine::start_cine(m, name, e, o, Some(crate::cine::After::IdleBoth(e, o)));

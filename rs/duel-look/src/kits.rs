@@ -411,6 +411,7 @@ pub(crate) fn cine_at(sc: &mut Scene, m: &Match, name: CineName, cf: i64, a: Ent
         CineName::Ichigo(k) => sc.ichigo_at(m, k, cf, a, v),
         CineName::Hisagi(k) => sc.hisagi_at(m, k, cf, a, v),
         CineName::Yama(k) => sc.yama_at(m, k, cf, a, v),
+        CineName::Rukia(k) => sc.rukia_at(m, k, cf, a, v),
         CineName::SoulBreak | CineName::Intro | CineName::Ko | CineName::Time => unreachable!("a generic cinematic: cine/mod.rs"),
     }
 }
@@ -423,6 +424,7 @@ pub(crate) fn cine_during(sc: &mut Scene, m: &Match, name: CineName, cf: i64, a:
         CineName::Ichigo(k) => sc.ichigo_during(m, k, cf, a, v, out, dt),
         CineName::Hisagi(k) => sc.hisagi_during(m, k, cf, a, v, out),
         CineName::Yama(k) => sc.yama_during(m, k, cf, a, v, out, dt),
+        CineName::Rukia(k) => sc.rukia_during(m, k, cf, a, v, out),
         CineName::SoulBreak | CineName::Intro | CineName::Ko | CineName::Time => unreachable!("a generic cinematic: cine/mod.rs"),
     }
 }

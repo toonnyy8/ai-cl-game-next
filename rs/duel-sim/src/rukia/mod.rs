@@ -1,12 +1,14 @@
 //! Rukia Kuchiki's sim side (DUEL_RUKIA_CORE, a core kit built straight in Rust: no Lisp to port).
 //! Batch 2: the Shikai with awakening ×1.15 (`aw_mult`), the six bespoke temporary-switch routes (`switch_route`),
 //! Shikai hazards (白雷, 六杖光牢, 月白 circle + pillar, 白漣 fan), AS1 pull, and frost slow (`opp_speed_mult`).
+pub mod cine;
 pub mod debug;
 pub mod hazards;
 pub mod hooks;
 pub mod state;
 
 use crate::components::Character;
+use crate::cine::CineName;
 use crate::kit::{Cines, Hooks, HzHooks, MoveHook, Reg};
 
 fn form_hooks(form: &str) -> Hooks {
@@ -69,6 +71,15 @@ pub static REG: Reg = Reg {
     move_hooks: &MOVE_HOOKS,
     segs: &[],
     hz_hooks: &HZ_HOOKS,
-    cines: Cines { from_lisp: |_| None, info: |_| None, script: |_, _, _, _, _| {}, draw: |_, _, _, _, _| {} },
+    cines: Cines {
+        from_lisp: |s| cine::RuCine::from_lisp(s).map(CineName::Rukia),
+        info: |c| if let CineName::Rukia(k) = c { Some((k.lisp(), k.frames(), k.hold_frame())) } else { None },
+        script: |c, cf, a, v, m| {
+            if let CineName::Rukia(k) = c {
+                cine::script(k, cf, a, v, m)
+            }
+        },
+        draw: |_, _, _, _, _| {},
+    },
     looks: &["RU-DRAW"], // the look-key symbols kits.json names (validation only; draw/rukia.rs, DEVLOG §909)
 };

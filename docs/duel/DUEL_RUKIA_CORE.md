@@ -716,8 +716,13 @@ The lead's calls with them (design, not feel): the hold freezes the move in its 
 - **Rungs**: SP damage (her NS / AS moves and the hazards they fire) ×1.10 / ×1.20 / ×1.35 at cold ≥ 18 / 50 / 150, read at hit time
   (`RU-DMG-MULT`); Kikon +1 at cold ≥ 50 (`RU-KIKON-N`, cap 5). The Bankai: ×1.50, its data's 4 (no rung bonus). **Deferred**: rung 3's
   Kikon follow speed ×1.15 (no existing hook).
-- **Into the Bankai**: cold ≥ 273 and free (idle, guard or run, no lock): `set_form(Bankai)`, meter pinned 273, `ru-hakka-in`
-  (23 f) invulnerable 23 f.
+- **Into the Bankai** (R21 / R22, built 2026-12-19): cold ≥ 273 and free (idle, guard or run, no lock): `set_form(Bankai)`, meter
+  pinned 273. The FIRST Bankai of a match (`Rus.hakka_seen`, kept by `reset`) waits until he is free too (idle, guard or run, on the
+  ground), then plays **RU-HAKKA-CINE** (`rukia/cine.rs`, 192 f, hold 112; `kits.rukia.bankai.cine`; both idle after): the match is
+  paused inside (hits, hazards, gauges and the clock are skipped while `m.cine` runs), so the 10 s starts after it and cold stays 273;
+  frame 0 stages both at the arena's centre 6.5 m apart (`cine_stage` + `cine_place`), given back at the end. Later Bankais keep the 23 f
+  `ru-hakka-in`, invulnerable 23 f. Look: `duel-look/src/cine/rukia.rs` (the storyboard's beats with existing fx primitives; deferred
+  effects are listed in its header). Debug 85009 plays it now.
 - **Out of the Bankai** (R7, R12: no cost): the generic 10 s `form_left`, or a reset after HER Kikon / Soul Break (her `Gauges.kikons`
   rose since the last reset; the opponent's Kikon leaves it running), so never inside the cinematic. Every exit lands in zero at cold 0
   (`RU-BANKAI-EXIT`).

@@ -425,7 +425,7 @@ fn no_kit_arm_in_generic_modules() {
         ("state.rs", include_str!("../src/state.rs")),
         ("hashline.rs", include_str!("../src/hashline.rs")),
     ];
-    const ALLOWED: [(&str, &str); 15] = [
+    const ALLOWED: [(&str, &str); 16] = [
         // the registry: the one place that names the kits
         ("kit.rs", "pub static REGISTRY: &[&Reg] = &[&crate::ken::REG, &crate::ichigo::REG, &crate::hisagi::REG, &crate::yama::REG, &crate::rukia::REG];"),
         // CineName's declaration: a kit's cinematic id held in Match.cine (as state.rs holds Icc); duel-look and debug.rs match these
@@ -434,6 +434,7 @@ fn no_kit_arm_in_generic_modules() {
         ("cine.rs", "Ichigo(crate::ichigo::cine::IcCine),"),
         ("cine.rs", "Hisagi(crate::hisagi::cine::HsCine),"),
         ("cine.rs", "Yama(crate::yama::cine::YaCine),"),
+        ("cine.rs", "Rukia(crate::rukia::cine::RuCine),"),
         // the kits' state stores in the match (the Lisp's components on his entity / ICC structs shared by hazards): the snapshot
         // (`match_clone!`) and `destroy` need them by type
         ("state.rs", "pub hss: Store<crate::hisagi::state::Hss>,"),

@@ -8,6 +8,7 @@ pub mod hisagi;
 pub mod hisagi_stills;
 pub mod ichigo;
 pub mod ken;
+pub mod rukia;
 pub mod yama;
 
 use crate::canvas::Bcap;
