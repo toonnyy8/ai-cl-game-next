@@ -795,3 +795,21 @@ Absolute zero's J1–J3 and pointer 2 / 3 stances, through the pipeline (Haiku B
   two new audit checks `aim` and `tip_at` (audit 639c719d).
 - Gates (presentation only): 628 passed / 0 failed, clippy 0 / 0 / 0, alloc 11, `rukia` 19, `gate-rows-2113` unchanged, check-data PASS
   (51a7686612937fe5), page-smoke all pass; the real page (`?p1=rukia&p2=ichigo`, debug 85000 → 85006 → J J J) exit 0, no engine error.
+
+### 18.5 The J hold and the 0.3 m link as built (2026-12-19, DEVLOG §918; R19–R20, R23–R25)
+
+- **The hold** (`RU-TELL`, a move `tick` on ru-z-j1..j5; no shared sim code): at the tell frame S−3 (J1 11, J2 5, J3 6, J4 5, J5 9) with
+  J down, the move's frame counter holds (`f.hold` counts, `TELL_MAX` 60), the slide stops and the clip freezes (`AnimSpeed` 0); a
+  release or 60 f strikes (`AnimSpeed` back to the move's `clip_speed`); a tap released before the tell is the fast blade. Step cancels
+  the hold (R25). No reward (R24); she is plain startup, so a hit ends it. A finger still down at the next link's tell holds that link too.
+- **Phone**: a new contact bit `Thumb.atk` (a lower-zone finger resting); the phone holds inside strings (J2–J5). From neutral it does
+  not (the lead): firing J 40 ms after a lower-zone touch would take the rest-flick Hoho out of the lower zone; `press_tap_lo` stays,
+  off, for a later choice.
+- **CPU** (`cai_tell_hold`, rolled once per own neutral J, only in absolute zero, so no other pairing's stream moves): hold chance
+  0.15 / 0.30 / 0.50 (EASY / NORMAL / HARD), 15–44 f. Not yet: holds inside strings; the light MCTS model ignores the freeze.
+- **The link** (R20): ru-z-j1..j5 `slide` 0.3, reach −0.3 (J1–J4 1.6 → 1.3, J5 1.8 → 1.5). The sim slides `60 × slide / S` m/s over
+  S−1 frames, above the lunge stop (0.95 m), so a link moves 0.3 × (S−1)/S (J1 0.279, J2 0.263, J3 0.267): the threat range from her
+  start is 0.02–0.04 m under the old one (0.32 would restore it). `art_rukia_zero_j_reach` is ignored until the clips' root slide is re-cut.
+- Tests: `j_hold_freezes_at_the_tell_then_strikes`, `zero_j_links_move_her_03_m`, `cpu_holds_j_only_in_zero`,
+  `phone_finger_holds_the_tell`; `touch.rs` `j_hold_pad`. Gates: 631 passed / 0 failed, clippy 0 / 0 / 0, alloc 11, check-data PASS
+  (e449e99b38623e8d), cvc 88 / 193 / 224 equal, page-smoke 18/18; `gate-rows-2113` re-pinned for Rukia's pairings only.
