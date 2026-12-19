@@ -1,759 +1,614 @@
-import json
-# Director plan pass 2 (2026-12-19), after the user's answers (verbatim choices):
-#   plan 「可以」; reach 「特效補＋卍解長冰刀」; NA 「也改 5 段」; shared clips 「每招各自新做」.
-# Director research pass (2026-12-19, after the user's 「你設計動作時有先對相關的武術與遊戲/動畫的動作進行分析嗎？」 and 「好」):
-#   style.md rewritten with sources (refs/martial.md, refs/games.md, refs/anime.md, rukia-rework/style-refs.md); every row of
-#   groups 2-10 re-beaten and given a `why` naming its source (card rule ids C*, Z*, B* are style.md's); group 1 re-reviewed
-#   (group1_rereview.json: J3 retake, the rest kept). Synthesis: refs/SYNTHESIS.md. No S / A / R changed (the sim's).
-OUT = __import__("os").path.join(__import__("os").path.dirname(__file__), "plan.json")
-B, W = "rukia", "sode-no-shirayuki"
-BW = "ru-hakka-blade"   # the Bankai's own longer ice blade (task W1): weapons.json len 1.4, base 0.25 (measured: notes REACH CEILING)
-STANCE_SKIP = {"link": "a stance is reached by the anim player's crossfade, never by a cut; frame 0 is the stance pose itself, as in the shipped per-pointer stances"}
-AS_SKIP_LINK = "an AS cancels out of a J's recovery at whichever frame the press lands, so no single enter pose exists; it is installed with blend 3 (as Kenpachi's ke-kr-as*), and its frame 0 starts from the J's last active frame (enter)"
-L1 = "drawn by look L1 (zero's frost bloom off the left palm); the palm itself at full extension"
-L2 = "drawn by look L2 (zero's frost trail off the tip / the spike or shatter on him); the tip at the farthest the body allows, about the pilot's 1.9 m"
-L3 = "drawn by look L3 (the Bankai's mist trail off the long blade, or the ice dust on him); the W1 blade's tip at the farthest the body allows, about 2.3 m at a full glide-lunge, 1.8-2.0 m otherwise"
-BLADE = "no skip: the W1 blade (len 1.4, drawn 1.12 m at her scale 0.8) carries this reach"
-# Director unblock pass (2026-12-19, group 1 blocked on ru-z-j1 `reach`): every shipped Rukia pose whose tip draws 1.45 m or more
-# carries 0.24-0.66 m of root forward; with the root zeroed her tip tops out at 1.39 m (all 1.17-1.28 for the Shikai J1-J3 hit
-# keys). So a 1.6 m link is drawn by a slide-in on the release, never planted (notes REACH BY SLIDE-IN).
-SLIDE = ("a slide-in on the release (style C2): the root eased forward about 0.35-0.50 m from the held coil to the hit key (S), over at least 3 frames "
-         "at no more than about 0.15 m a frame (never in one frame: ru-z-j3's 0.42 m in one frame was retaken), starting no later than the arm and "
-         "arriving with it on S; the front knee takes it, the feet glide (摺り足), the head stays level; an opener's slide starts after its held "
-         "tell (or creeps under 0.05 m a frame inside it, so the audit's tell still holds); back near the stance's by the last key (as the library "
-         "seeds carry it: eased over those 3 frames they measure foot_slide 0.05-0.15). Not for a move with a sim slide (n1a, n3a, n3b, b-n3a)")
-B_SLIDE = "the Shikai cut's own slide-in (root forward 0.22-0.40 m, as the keyed Shikai cuts carry it: the W1 numbers were measured WITH it; at root 0 the W1 tip falls short of the band), no lean beyond it (a lean overshoots 1.95)"
+import json, os
+# Director redesign pass (2026-12-20), after the user's 「絕對零度跟卍解動作請根據原版風格與戰鬥特色重新設計」.
+# Replaces the 2026-12-19 plan (research pass). The canon sources stay; what changed is the combat features added since:
+#   R19 / R23 快慢刀 (zero's J hold freezes the clip at S-3; the SP segments carry their own fast / slow rhythm), R20 (each zero J link
+#   glides her 0.3 m in the sim, reach -0.3), the 10 s brittle Bankai with its long blade `ru-ice` (len 1.34, §18.7) and long cloth,
+#   RU-HAKKA-CINE's `ru-hakka-slide`. Style card: style.md (rule ids C*, Z*, B*, K*). User's table: table.zh-TW.md.
+# Each row: `tempo` (慢 / 快 for SP segments and SAs, 按住 for zero's J, "-" for the Bankai's J), `status` (keep / recut / new),
+# `why` (sources, for the Director and the review). The animator reads the beats; the tempo is also written into them.
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "plan.json")
+DATA = os.path.join(HERE, "..", "..", "..", "rs", "duel-data", "data")
+ZB, BB = "rukia-zero", "rukia-bankai"          # bodies (same rig, scale 0.8 and hurt volume as `rukia`: the looks only)
+W, BW = "sode-no-shirayuki", "ru-ice"          # zero keeps the Shikai blade (len 0.9); the Bankai's ice blade len 1.34 (§18.7)
+BANKAI_J_SIM_SLIDE = False                     # question 2: True if the user gives the Bankai's J the zero J's 0.3 m sim glide
 
-def row(clip, move, role, striker, enter, S, A, R, reach, intent, beats, directions, frm=None, skip=None, apart=None, weapon=W, library=None, why=None):
-    r = {"clip": clip, "body": B, "weapon": weapon, "move": move, "role": role, "striker": striker,
-         "enter": enter, "frames": {"S": S, "A": A, "R": R, "length": S + A + R, "reach": reach},
+STANCE_SKIP = {"link": "a stance is reached by the anim player's crossfade, never by a cut; frame 0 is the stance pose itself"}
+AS_LINK = "an AS cancels out of a J's recovery wherever the press lands; installed with blend 3; frame 0 starts from the J's last active frame"
+L1 = "drawn by look L1 (zero's frost bloom off the left palm); the palm itself at full extension"
+L2 = "drawn by look L2 (zero's frost trail off the tip, the spike or the shatter on him); the tip at the farthest the body allows"
+L3 = "drawn by look L3 (the Bankai's mist off the ice blade, or the ice dust on him); the ru-ice tip at the farthest the body allows"
+HAZ = "a hazard carries the hit (DUEL_RUKIA_CORE §18.1): no melee reach"
+FAST_TELL = "R23 fast segment: no coil by design; the entry stance is the held threat (style §1)"
+FLOOR = "the point is set into the plaza on purpose (the body's own floor check still applies)"
+
+# Zero J (R19, R20): the sim glides her 0.3 x (S-1)/S m over the startup and stops while J is held.
+ZJ_ROOT = ("THE SIM MOVES HER (R20): 0.3 m over the startup. In the clip the root stays within 0.1 m forward of the stance's "
+           "(J5 within 0.15), never a lunge and never a return to the stance's at the end: the feet glide with the sim (摺り足), the "
+           "head level.")
+ZJ_MEAS = " Measured (NOTES RECUT): with the root at 0 the accepted J1-J3 hit keys draw 1.24-1.31 m, inside the 1.3 band."
+def ZTELL(f):
+    return (f"THE FROZEN TELL (R19): holding J freezes this clip on f{f} for up to 60 f. On f{f-1}-f{f} the coil is fully reached and "
+            "still (MEASURE with duel-tools clip-fk: every joint under 0.05 m a frame), aimed at him, and reads as a loaded threat; "
+            f"the release is f{f+1}-f{f+3} only. A tap plays straight through (the fast blade).")
+
+B_SLIDE = ("THE SIM MOVES HER 0.3 m (question 2, yes): the root stays within 0.1 m of the stance's (J5: its half step); planted, the "
+           "ru-ice tip draws 1.50-1.66 m (NOTES ICE): J1, J3, J4 inside the 1.5 band (1.35-1.65), J2 1.656 a hair over (trim the arm)" if BANKAI_J_SIM_SLIDE else
+           "the reach comes from a slide-in on the release: the root eased forward 0.22-0.40 m over the last 3 startup frames (no more "
+           "than 0.15 m a frame), arriving with the tip on S; no lean beyond it; back to the stance's over the last third of R (as "
+           "the keyed Shikai cuts carry it: measured with them, NOTES ICE)")
+
+def SLOW(s, coil, hold_to=None):
+    hold_to = hold_to or s - 3
+    return (f"TEMPO 慢 (style §1): the coil is reached by f{coil} (eased) and HELD still to f{hold_to} (breath-sized only), then a "
+            f"2-3 f snap lands on f{s}. The threat is on screen from f{coil}.")
+def FAST(s, go):
+    return (f"TEMPO 快 (style §1): no coil. The entry pose is held still to f{go} (breath-sized; the look starts at f0, L4), then ONE "
+            f"unbroken strike f{go}-f{s}, accelerating, lands on f{s}. Nothing in front of the strike.")
+
+def row(clip, move, role, striker, enter, S, A, R, reach, intent, beats, directions, *, tempo, status, body=ZB, weapon=W,
+        aim=None, frm=None, skip=None, why=None, measure=None):
+    r = {"clip": clip, "body": body, "weapon": weapon, "move": move, "role": role, "striker": striker, "enter": enter,
+         "frames": {"S": S, "A": A, "R": R, "length": S + A + R, "reach": reach}, "tempo": tempo, "status": status,
          "intent": intent, "beats": [{"f": f, "pose": p} for f, p in beats], "directions": directions}
+    if aim: r["frames"]["aim"] = aim
+    if measure: r["measure"] = measure
     if frm: r["from"] = frm
     if skip: r["skip"] = skip
-    if apart: r["apart"] = apart
-    if library: r["library"] = library   # the brief's LIBRARY slot, verbatim: `from` seeds with their measured art
-    if why: r["why"] = why               # the research behind the beats (style.md rule ids, refs § + grade): for the Director, not the animator
-    return r
-
-def brow(*a, **k):
-    return row(*a, weapon=BW, **k)
-
-def stance(clip, intent, f0, f72, apart, frm=None, weapon=W, directions=None, why=None):
-    r = {"clip": clip, "body": B, "weapon": weapon, "role": "stance", "enter": {"clip": "ru-s-stance", "frame": 0},
-         "dur": 2.4, "loop": True, "skip": STANCE_SKIP, "intent": intent,
-         "beats": [{"f": "0", "pose": f0}, {"f": "72", "pose": f72},
-                   {"f": "144", "pose": "Exactly the f0 pose: copy f0's from and set verbatim (loop seam)."}],
-         "apart": apart}
-    if frm: r["from"] = frm
-    if directions: r["directions"] = directions   # DEVLOG §907: rows without directions gave three identical branch briefs
     if why: r["why"] = why
     return r
 
-def reuse(move, clip, speed, why, note=None):
-    r = {"move": move, "reuse": {"clip": clip, "clip_speed": speed, "why": why}}
-    if note: r["reuse"]["note"] = note
+def zrow(*a, **k): return row(*a, body=ZB, weapon=W, **k)
+def brow(*a, **k): return row(*a, body=BB, weapon=BW, **k)
+
+def stance(clip, body, weapon, intent, f0, f72, apart, tip_at, directions, why, status="new"):
+    return {"clip": clip, "body": body, "weapon": weapon, "role": "stance", "status": status, "tempo": "-",
+            "enter": {"clip": "ru-s-stance", "frame": 0}, "dur": 2.4, "loop": True, "skip": STANCE_SKIP, "tip_at": tip_at,
+            "intent": intent, "beats": [{"f": "0", "pose": f0}, {"f": "72", "pose": f72},
+                                        {"f": "144", "pose": "Exactly the f0 pose: copy f0's from and set verbatim (loop seam)."}],
+            "apart": apart, "directions": directions, "why": why}
+
+def kept(clip, source, intent, why, extra=None):
+    r = {"clip": clip, "status": "keep", "source": source, "intent": intent, "why": why}
+    if extra: r.update(extra)
     return r
 
-def E(clip, frame="last"):
-    # "last" (or -1) is read by both sheet.py and the audit since audit f318e07b; never {clip, key} here (the audit refuses it)
-    return {"clip": clip, "frame": frame}
-
-def AE(clip, f):
-    return {"clip": clip, "frame": f"{f} (its last active frame, at its installed clip_speed)"}
+def E(clip, frame="last"): return {"clip": clip, "frame": frame}
+def AE(clip, f): return {"clip": clip, "frame": f"{f} (its last active frame, at its installed clip_speed)"}
 
 rows = []
-# ---------------- ZERO (weapon sode-no-shirayuki) ----------------
-rows.append(reuse("rukia/zero (stance, pointer 1 凍觸)", "ru-s-stance-1", 1.0,
-    "the raised open left palm is already the touch theme's sign (canon's catch is the same hand, higher); kits.json zero core.stances[0] stays"))
-rows.append(stance("ru-z-stance-2",
-    "Zero pointer 2 氷震: a wide, deep, square stance, the blade held low and across in front of her shins, the left palm open and turned down over it, as if pressing the cold into the ground (canon Ep411's wide low stance).",
-    "Feet wider than her shoulders, square to him, knees well bent, hips low, trunk upright. The hilt in front of her right thigh, the blade slanting down to her left in front of the left shin, the tip at her left foot (measured on the accepted cell: hilt-to-tip 0.72 m against feet 0.74 m apart, so a blade from the right thigh cannot cross both shins AND reach past the left foot; Director review 3). The left arm reaches down and forward, the open palm turned down over the blade's middle, in front of her left knee and below her navel (MEASURE with duel-tools clip-fk: the left wrist below hip height and within about 0.15 m of the blade's line; reading the arm's joint signs failed twice). Head level, eyes on him. (Director unblock 2026-12-19: the old beat, the hand in front of her LEFT hip, could not lay the blade across both shins.)",
-    "The breath: the hips sink the smallest amount and the left palm drifts a little lower; the tip does not move.",
-    "Against zero's other two: the only wide, low one, the blade across her shins IN FRONT (stance 1's tip is behind her, stance 3's behind and on the floor).",
-    directions=["from ru-s-stance-2 (decompile): its square base widened and sunk; the upright blade brought down to lie across the shins; the left hand off the hilt, palm turned down over the blade",
-                "from the zero pose: the wide low base first (feet, knees, hips), then the blade laid across in front, then the palm",
-                "from ru-s-stance f0 (the neutral idle): she sinks into the base and the sword hand comes across to her left hip, the blade falling across her shins"],
-    why="ACCEPTED and installed (§18.4.1); research re-review 2026-12-19: KEEP. The pose holds (C8; anime §2 A: the figure still, the ribbon moving); its loop moves the whole body 2.4 cm with the breath and no pommel circle, so the ribbon may hang dead: check it on the real page (rung 5) and add C8's pommel circle only if it does (group1_rereview.json)"))
-rows.append(stance("ru-z-stance-3",
-    "Zero pointer 3 静止: canon −273's figure: low and utterly still, leaning a little forward, the blade held low behind her with the tip trailing on the plaza, the left arm hanging loose. Nothing breathes; the only motion is a tiny circle of the sword hand so the ribbon stirs.",
-    "Feet a short step apart, the right foot back, knees deeply bent, the trunk leaning slightly forward, square to him. The right arm hangs back and down, nearly straight; the blade trails behind her right leg, the tip touching or just above the floor well behind her (never through it). The left arm hangs loose in front of the left thigh, palm open and down. Head level, eyes on him.",
-    "No breath: body, head and left arm hold f0 exactly. Only the sword hand turns a circle of a few centimetres (quarters at f36 / f72 / f108, as ru-s-stance-3 does), the blade pivoting about its tip so the tip stays on its spot: the ribbon's look is driven by the pommel's motion (DUEL_RUKIA_CORE §13.1), a dead-still pommel gives a dead-still ribbon.",
-    "Against ru-s-stance-1 (zero's pointer 1): the left palm is DOWN by the thigh not at the face, the body is low not upright, the tip is on the floor farther behind. Against ru-z-stance-2: the blade behind her, not across in front. Run `anim.py apart` on all three zero stances.",
-    directions=["from ru-s-stance-3 (decompile; its pommel circle is the motion wanted): the tip moved from the floor in front to trailing behind her right leg; the body sunk and leaning a little forward",
-                "from ru-s-stance-1 (decompile; its blade already trails low behind): the left palm dropped from the face to hang by the thigh, the body sunk and squared, the tip lowered to the floor",
-                "from the zero pose: legs and lean first, then the hanging sword arm and the trailing blade, then the pommel circle"],
-    why="ACCEPTED and installed (§18.4.1); research re-review 2026-12-19: KEEP (canon −273's figure A; the sword hand alone moves 4.7 cm round the loop: C8; Azami's held back-turned pose, games §2 C)"))
+# ============================== ABSOLUTE ZERO (body rukia-zero, blade sode-no-shirayuki) ==============================
+rows.append(kept("ru-s-stance-1", "rs/duel-data/data/clips.json (shipped)",
+    "Zero pointer 1 凍觸: the raised open left palm at the face, the blade low behind: canon's catch, one hand higher.",
+    "the touch theme's sign already (canon A, the catch); kits.json zero core.stances[0]", {"tempo": "-", "role": "stance"}))
+rows.append(kept("ru-z-stance-2", "accepted/ru-z-stance-2/sheet.json (installed §18.4.1)",
+    "Zero pointer 2 氷震: wide, deep, square; the blade low across in front of the shins, the left palm down over it (Ep411's stance).",
+    "canon Ep411 A; it is also n2a's held threat (n2a is 快 out of it). Rung 5 check still open: if the ribbon hangs dead through the loop, "
+    "add C8's pommel circle (group1_rereview.json)", {"tempo": "-", "role": "stance"}))
+rows.append(kept("ru-z-stance-3", "accepted/ru-z-stance-3/sheet.json (installed §18.4.1)",
+    "Zero pointer 3 静止: canon −273's figure, low and utterly still, the tip trailing on the plaza behind her; only the sword hand circles.",
+    "canon −273 A; it is n3a's held threat (n3a is 快 out of it)", {"tempo": "-", "role": "stance"}))
 
-rows.append(row("ru-z-j1", "rukia/zero/ru-z-j1", "opener", "tip", E("ru-s-stance", 0), 14, 3, 12,
-    "aim: the tip 1.6 m from her centre on f14-16 (the audit passes 1.45-1.75), drawn by " + SLIDE + "; the arm and blade one straight line AT him at the hit. Measured: planted, her tip tops out at 1.39 m; a hit pose with the sword arm across her chest loses about 0.3 m",
-    "Zero's first cut: from stillness, one low-to-level rising draw cut, one-handed; the upper body barely moves, the blade does, and the weight slides in under it.",
-    [("0", "the stance she is entered from"),
-     ("2-9", "the sword hand slides back and down behind the right hip, the blade low behind her; the chest turns a little away; the open left palm rises in front at chest height like a sight (slow, eased)"),
-     ("9-11", "held dead still (the tell): calm, no tremble"),
-     ("11-14", "release: hips first, the weight sliding in (the slide-in), then the arm; the blade rises from low behind her right to level, the arm straightening at him"),
-     ("14-16", "the hit: arm and blade one straight line pointed at him at waist-to-chest height, the tip at its farthest; held through the active frames"),
-     ("17-21", "the cut carries on across to her LEFT at chest height, eased and slower than the release (settle; peak_on_hit: the fastest frame stays in f10-16)"),
-     ("22-28", "she stays a beat, then the weight eases back near the stance's and the blade settles low on her left: this last pose is where ru-z-j2 starts")],
-    ["from the stance: the arm coils back by the hip; on the release she slides in and the hit key starts from ru-s-k3 key 4 (a stepped level cut at him); the diagonal finishes across her left only after f16",
-     "from the Shikai's J1 (decompile ru-s-j1 --move rukia/base/ru-j1): its coil keys slowed and held for the tell; the hit key starts from ru-s-hyoreki key 1 (the tip at him, low); the follow-through cut short",
-     "the left palm leads: the palm goes forward first as the tell, the cut passes under it; the hit key starts from ru-drop key 3 (the tip at him, low)"],
-    library=['{"clip": "ru-s-k3", "key": 4}: a stepped level cut, the tip straight at him 0.77 m up; art 1.65 m (its root forward 0.42)',
-             '{"clip": "ru-s-hyoreki", "key": 1}: the tip straight at him 0.66 m up; art 1.54 m (root forward 0.42)',
-             'NOT a hit seed: {"clip": "ru-s-j1", "key": 3} (the Shikai J1\'s farthest key, art 1.48): eased in from its own coil it fails foot_slide (0.32-0.46 m in one frame, as keyed or with the root carried to 0.40-0.45)',
-             '{"clip": "ru-drop", "key": 3}: the tip at him 0.73 m up; art 1.60 m (root forward 0.36)',
-             'not a hit pose: {"clip": "ru-s-j1", "key": 1} or 2 (its coil, the blade drawn back by the hip)'],
-    why="ACCEPTED and installed (§18.4.1); research re-review 2026-12-19: KEEP. Measured: the tell held f8-f11 (C3), the root slides 0.38 m over f12-f14 (0.13 m a frame) with the arm, arriving together (C2: no later than the arm; martial §2.2 C 気剣体), the hit held f14-f16, then carried past his line and decelerating to f21 (C5, games P2.3 C) and a return slower than the strike (C4). The free hand at her own line (C6)"))
-rows.append(row("ru-z-j2", "rukia/zero/ru-z-j2", "link", "tip", E("ru-z-j1"), 8, 3, 13,
-    "aim: the tip 1.6 m from her centre on f8-10 (the audit passes 1.45-1.75), drawn by " + SLIDE + "; at the hit the arm and blade one straight line to her right front, never across her chest",
-    "The return: a flat backhand cut on a LOWER line than J1 (waist height), left to right; the open left palm follows over the blade's path as if touching where it passed.",
-    [("0", "ru-z-j1's last pose (blade low on her left)"),
-     ("2-5", "the forearm turns over; the blade gathers at her left hip, level, the elbow bent"),
-     ("6-8", "release: the weight slides in and the hips turn a little into the backhand (J2 shows more body than J1's arm: the string rises), the backhand sweeps flat left to right at waist height, BELOW J1's line, the arm straightening; the free hand stays over the blade, never thrown out the other way"),
-     ("8-10", "arm straight out to her right front, blade level at waist height, the tip at its farthest"),
-     ("11-23", "the left palm passes forward over the blade's line, then both ease back slower than the strike and settle to ru-z-j1's last pose (blade low on her left: the string's home, which ru-z-j3 starts from)")],
-    ["the backhand turned from the elbow, the shoulders nearly still; the hit key starts from ru-s-shirafune key 6",
-     "the backhand turned from the hips, the arm passive; the palm follow-through is the secondary action; the hit key starts from ru-s-j2 key 4 LOWERED to the waist and aimed at her right front, not out to her side"],
-    library=['{"clip": "ru-kikon", "frame": 59}: the tip at her right front 0.62 m up; art 1.45 (root 0.21 forward): the slide-in carries it to about 1.6 (branch 0)',
-             '{"clip": "ru-s-shimochiri", "frame": 9}: the tip at her right front 0.58 m up; art 1.24 with the root still: the full slide-in (about 0.40) carries it to about 1.55 (branch 1)',
-             'MEASURE (clip-fk on the active frames): the tip at most about 0.65 m up, pointing to her right front (sideways x between about 0.4 and 1.0 times the forward distance), art 1.45-1.75 from a slide-in of 0.35-0.50 m. The old seeds (ru-s-shirafune key 6 at 0.83 m, ru-s-j2 key 4 at 1.29 m) sat above J1\'s line (0.72-0.77 m) and every refine inherited it (Director review 3).'],
-    why="ACCEPTED and installed (§18.4.1); research re-review 2026-12-19: KEEP, the model link of the card: the hips move a frame before the arm (f6), the slide 0.29 m over 3 frames (C2; martial §2.1 B: the push, the arm last), the hit held f8-f10, a decelerating drift and hold to f15, then a slow return (C4, C5)"))
-rows.append(row("ru-z-j3", "rukia/zero/ru-z-j3", "link", "tip", E("ru-z-j2"), 9, 3, 14,
-    "aim: the tip 1.6 m from her centre on f9-11 (the audit passes 1.45-1.75; moves.json ru-z-j3 is 9/3/14 vol 1.6), drawn by " + SLIDE + "; the thrust straight at him",
-    "Link 3 of 5, the point: the hips join the arm. From low on her right the blade comes level at her right hip, point at him; one short straight thrust at chest height, the weight sliding in behind it; the open left palm rides above the blade's spine.",
-    [("0", "ru-z-j2's last pose = ru-z-j1's last (blade low on her left)"),
-     ("2-5", "the blade carried across and drawn in level beside her right hip, point at him, the elbow back; the left palm comes over the blade, open, a hand above its spine (slow)"),
-     ("5-6", "held (tame): the point on him"),
-     ("6-9", "the push (RETAKE fix 1), moving on f7-f9: the right hip turns in and the weight slides in across these frames, never in one; the arm stays drawn back through f7, then drives the point straight forward at chest height on f8-f9, arriving with the weight on f9"),
-     ("9-12", "the arm straight, the point at him; the left palm stays above the blade's spine or at her belly (RETAKE fix 2: never swung out behind her)"),
-     ("12-15", "held (zanshin), the point on him"),
-     ("16-25", "eased back: the blade drawn back and laid low across to her LEFT hip, edge out, the root back to the stance's: the pose ru-z-j4 starts from (UNCHANGED from the accepted cell: J4's enter)")],
-    ["RETAKE, a refine of the accepted cell docs/research/rukia-awaken-anim/accepted/ru-z-j3/sheet.json: keep its f0, coil, hit key and last key; add push keys so the root moves on f7-f9 (at most about 0.15 m a frame) with the arm held back through f7; pin the left hand over the blade's spine on f9-f15",
-     "RETAKE, the same refine, the left hand at her belly (not over the spine) on f9-f15"],
-    library=['{"clip": "ru-thrust", "key": 4}: a straight thrust at him 0.91 m up; art 1.665 m (root forward 0.50) (the accepted cell\'s hit key seed: keep it)'],
-    why="RETAKE (research re-review 2026-12-19, group1_rereview.json). Measured on the accepted cell: the pelvis 0.42 m between f8 and f9 after a dead hold f5-f8 (a teleport: martial §2.1 B, the push is the long part, §7.2 D; C2), and the left hand 0.40 m behind her chest on f10-f12 (C6, zero Z6; martial §1.3 C/D). Both fit inside S 9 (J1 and J2 already slide over 3 frames): a craft defect, not a frame limit"))
-rows.append(row("ru-z-j4", "rukia/zero/ru-z-j4", "link", "tip", E("ru-z-j3"), 8, 3, 13,
-    "the tip 1.6 m from her centre on f8-10 (within 0.15); proposed reach 1.6 (as J3)",
-    "Link 4 of 5, the low line: the knees join. A half step in with the front foot and one flat backhand sweep at knee-to-hip height, left to right; the blade lives low.",
-    [("0", "ru-z-j3's last pose (blade low across her left hip)"),
-     ("2-4", "the coil: the knees bend and the weight settles onto the back leg, the blade sinking to knee height on her left, edge out; the left hand at her belly"),
-     ("4-5", "held low (tame): the edge toward his shins"),
-     ("5-8", "the push, moving on f6-f8: the hips lead; the front foot slides out a half step, lifting only in its last 2 frames and landing ON f8 with the hit, not before; the blade arrives last, sweeping flat left to right at knee-to-hip height as the hips turn (a low 胴 line)"),
-     ("8-10", "the arm straight out to her right front, the blade level and low; the left hand at her belly"),
-     ("11-14", "the blade carries on past his line to her right, decelerating, and stops low (no bounce back)"),
-     ("14-17", "held low (zanshin), the gaze on him"),
-     ("18-23", "eased: the blade settles low out to her RIGHT, the root back near the stance's: the pose ru-z-j5 starts from")],
-    ["the half step and the knees: the body sinks into the cut",
-     "no lifted foot: the knees lower her and the slide-in (about 0.4 m, eased; not yet measured at knee height: group 2 measures) carries the reach, the sweep from the hips"],
-    why="martial §5 J4 (C/D: the first lift, a half step whose foot lands on the hit, S5 / S11; the low 胴 line with the hips' turn); C2 (martial §2.1 B: the push, the arm last); C5 (games P2.3 C: the weight in the deceleration past the line); C4 (a link's zanshin, anime §7.1 D)"))
-rows.append(row("ru-z-j5", "rukia/zero/ru-z-j5", "ender", "tip", E("ru-z-j4"), 12, 3, 20,
-    "the tip 1.8 m from her centre on f12-14 (within 0.15): the old J3's reach moves to the ender",
-    "Link 5 of 5, the NA's stagger: the whole body. A full step with the left foot and a quarter turn of the hips; the blade rises to shoulder height and sweeps right to left at full arm, the widest of the five; the end pose freezes.",
-    [("0", "ru-z-j4's last pose (blade low out to her right, the body low)"),
-     ("2-7", "she rises; the blade lifts to shoulder height out to her right, the chest turned away, the weight on the back leg (slow)"),
-     ("7-9", "held (tame): the blade's line on him, nothing else moving"),
-     ("9-12", "the push: the hips lead and the left foot steps through (a full step, landing on f12 with the hit, not before); the straight arm sweeps right to left at shoulder height last"),
-     ("12-14", "the arc's middle on the hit, at full arm"),
-     ("15-18", "the hips' quarter turn finishes after the arm (a 抜き胴 finish): the blade carries on past his line to her left, decelerating and sinking a little, and stops dead"),
-     ("18-26", "frozen (zanshin, the longest of the five); the head arrives last, along the blade to him (見得)"),
-     ("27-34", "a slow ease back to ru-s-stance's f0")],
-    ["a step and a quarter turn: the reach comes from the step",
-     "no lifted foot: the slide-in at its longest (root forward about 0.6-0.7 m, eased; ru-s-shirafune key 4 draws 1.74 at 0.66 as keyed; not yet probed in a clip: group 2 measures), the chest turn and a lean carry the arc"],
-    why="martial §5 J5 (B/C: a real take-off travel, the quarter turn as the finish after the arm, then the longest zanshin; S2, S6); buyō style-refs §2 C (見得: the head last); games P2.5 D (the longest settle; its 8-12 f held wind-up does not fit S 12: the frame limit); anime §5 D (J5's long frozen end, compressed to R 20)"))
-rows.append(row("ru-z-sa", "rukia/zero/ru-z-sa", "opener", "tip", E("ru-s-stance", 0), 14, 4, 20,
-    "hit volume 2.2 m; the tip at full arm about 1.8-1.9 m on f14-17",
-    "A turn led by the open left palm: the palm sweeps out at waist height first, the body turns behind it, the blade follows at full arm in the same level arc. It must land on ru-z-j2's first pose (strings: SA > J2).",
-    [("0", "the stance (an NS gap's end in play)"),
-     ("2-9", "coil: hips and chest turn away from him, the left palm drawn back across her body to the right hip, the blade low behind (slow, eased)"),
-     ("9-12", "held (the tell)"),
-     ("12-14", "release, a chain: the hips turn back through him first, the palm sweeps out at waist height a frame later, the blade follows last, level at full arm"),
-     ("14-17", "active: the blade level sweeping across the front, the palm leading it"),
-     ("18-21", "the blade carries on past his line, decelerating, and stops; held"),
-     ("22-37", "an ease into ru-z-j2's f0 (= ru-z-j1's last pose: blade low on her left)")],
-    ["a half turn on the spot, the palm leading by two or three frames",
-     "no turn: the hips open a quarter away and close back through him; the palm sweeps out and the blade follows level (one step's worth of weight shift)"],
-    skip={"reach": L2},
-    why="zero Z1 (no spin for show): the old full-turn direction dropped (martial §5 SA D: a small re-arrival, no flourish; anime §2 A: restraint); the chain hips, palm, blade (martial §1.1 B, S3: the root and hand fast, the body steady); C5 (games P2.3 C)"))
-rows.append(row("ru-z-n1a", "rukia/zero/ru-z-n1a", "opener", "hand-l", E("ru-s-stance-1", 0), 18, 3, 18,
-    "hit volume 2.0 m (+ the sim's 2.0 m slide); the palm at full extension",
-    "凍觸 opener, canon's catch: a Shunpo glide in, the left arm rising forward-high, the palm open to him, fingers spread. She touches; she does not punch. The blade stays low and back.",
+rows.append(zrow("ru-z-j1", "rukia/zero/ru-z-j1", "opener", "tip", E("ru-s-stance", 0), 14, 3, 12,
+    "the tip 1.3 m from her centre on f14-16 (audit 1.15-1.45); " + ZJ_ROOT + ZJ_MEAS,
+    "Link 1, the arm: from stillness one low-to-level rising draw cut, one-handed, the left palm a sight; she glides, she does not lunge.",
+    [("0", "the stance"), ("2-9", "the sword hand slides back and down behind the right hip, the blade low behind; the left palm rises in front at chest height (eased)"),
+     ("9-11", ZTELL(11) + " The frozen pose: the blade low behind the right hip, point trailing, the left palm forward: a draw about to happen"),
+     ("12-14", "release: hips, then the arm; the blade rises from low behind to level, the arm and blade one line at him"),
+     ("14-16", "the hit, held"), ("17-21", "carried across to her left, decelerating, a dead stop (C5)"),
+     ("22-28", "eased: the blade low on her left; the root where it is (no return): J2's f0")],
+    ["RECUT, a refine of accepted/ru-z-j1/sheet.json: set root f to 0.0 on every key after f0 (the f21 key's 0.35 and the f14 seed's 0.42 go); keep every other channel. Measured: 1.0, art 1.313, aim pass (NOTES RECUT)"],
+    tempo="按住", status="recut", aim={"height": [0.72, 0.82], "side": [0.0, 0.09]},
+    measure="clip-fk: joint speed under 0.05 m on f10-f11 (the frozen frame)",
+    why="accepted §18.4.1 (canon-grounded rising draw); R20 re-cut: the 0.38 m slide-in and its return were the rocking (core R20). Z2"))
+rows.append(zrow("ru-z-j2", "rukia/zero/ru-z-j2", "link", "tip", E("ru-z-j1"), 8, 3, 13,
+    "the tip 1.3 m on f8-10 (audit 1.15-1.45), to her right front; " + ZJ_ROOT + ZJ_MEAS,
+    "Link 2, arm and hip: a flat backhand at waist height, lower than J1, left to right; the left palm follows over the blade's path.",
+    [("0", "J1's last pose"), ("2-5", "the forearm turns over; the blade gathers level at her left hip, edge out"),
+     ("4-5", ZTELL(5) + " The frozen pose: the backhand gathered at the left hip, the hips turned away: loaded"),
+     ("6-8", "release: the hips turn in, the backhand sweeps flat at waist height, the arm straightening; the free hand over the blade"),
+     ("8-10", "the hit: arm out to her right front, blade level"), ("11-23", "the palm passes over the blade's line; eased back to J1's last pose (no root return)")],
+    ["RECUT, a refine of accepted/ru-z-j2/sheet.json: root f 0.0 on every key after f0 (f8 / f10's 0.4 and f15's 0.2 go). Measured: 1.0, art 1.236, aim pass"],
+    tempo="按住", status="recut", aim={"height": [0.45, 0.65], "side": [0.4, 1.0]},
+    measure="clip-fk: joint speed under 0.05 m on f4-f5",
+    why="accepted §18.4.1, the card's model link; R20 re-cut only. Z2"))
+rows.append(zrow("ru-z-j3", "rukia/zero/ru-z-j3", "link", "tip", E("ru-z-j2"), 9, 3, 14,
+    "the tip 1.3 m on f9-11 (audit 1.15-1.45), straight at him; " + ZJ_ROOT + ZJ_MEAS,
+    "Link 3, the hips: the point drawn back level at the right hip, aimed; one short straight thrust at chest height; the left palm rides above the blade's spine.",
+    [("0", "J2's last pose"), ("2-5", "the blade drawn in level beside her right hip, point at him, elbow back; the left palm over the blade's spine"),
+     ("5-6", ZTELL(6) + " The frozen pose: the point at him, drawn back: the clearest threat of the string"),
+     ("7-9", "the right hip turns in, then the arm drives the point straight forward at chest height, arriving on f9"),
+     ("9-12", "the hit: arm straight; the left palm stays over the spine or at her belly (never swung out behind her)"),
+     ("12-15", "held (zanshin)"), ("16-25", "eased: the blade laid low across to her left hip, edge out: J4's f0 (unchanged)")],
+    ["RECUT, a refine of accepted/ru-z-j3/sheet.json: root f 0.0 on every key after f0 (the seed's forward root goes; the one-frame 0.42 m slide goes with it) AND the left hand pinned over the blade's spine (or at her belly) on f9-f15 (group1_rereview.json fix 2). Measured with the root alone: 1.0, art 1.267, aim pass"],
+    tempo="按住", status="recut", aim={"height": [0.61, 0.96], "side": [0.0, 0.06]},
+    measure="clip-fk: joint speed under 0.05 m on f5-f6; the left wrist within 0.25 m of the blade's line on f9-f15",
+    why="accepted §18.4.1; the re-review's retake (one-frame slide, free hand thrown behind) folded into the R20 re-cut. Z2, C6"))
+rows.append(zrow("ru-z-j4", "rukia/zero/ru-z-j4", "link", "tip", E("ru-z-j3"), 8, 3, 13,
+    "the tip 1.3 m on f8-10 (audit 1.15-1.45); " + ZJ_ROOT + " The half step is the front foot gliding ≤ 0.15 m ahead of the back one; the root does not lunge. Measured (NOTES J4/J5): hips 0.15 down, root 0.1, the ru-s-hyoreki key-1 hit key draws 1.284 m with the tip 0.69 m up: angle the blade a little down to sit in the band",
+    "Link 4, the knees: she sinks into Ep411's wide low stance and sweeps the blade backhand at knee height, left to right.",
+    [("0", "J3's last pose (the blade low across to her left hip, edge out)"),
+     ("1-4", "she sinks: knees bend, the hips drop up to 0.15 m, the front foot glides a little ahead; the blade cocked low on her left, the point forward and down; the left palm over the blade's spine"),
+     ("4-5", ZTELL(5) + " The frozen pose: low and wide, the blade cocked low-left: a loaded low sweep"),
+     ("6-8", "release: the hips turn in, the backhand sweeps at shin-to-knee height, the arm straightening"),
+     ("8-10", "the hit: the blade at knee height to her right front, the tip at its farthest"),
+     ("11-16", "carried on to her right, decelerating, a dead stop low on her right; held"),
+     ("17-23", "eased up a little: the blade low on her right, point back: J5's f0")],
+    ["from J3's last pose: sink first (knees, hips), then the cocked blade, then the sweep; the hit key from ru-s-hyoreki key 1 with the hips 0.15 down and the root 0.1 forward, the blade angled a little lower",
+     "the hit key from ru-drop key 3 the same way (measured 1.393 m, the tip 0.77 m up: lower it more); not ru-s-enbu (a 400° spin: root_yaw)",
+     "the Ep411 still first: build the f5 frozen pose as a held low stance, then key the release into it"],
+    tempo="按住", status="new", aim={"height": [0.3, 0.7]},
+    measure="clip-fk: joint speed under 0.05 m on f4-f5",
+    why="canon A, Ep411's wide deep stance with the blade low and across; Z2 (knees), Z4, C5"))
+rows.append(zrow("ru-z-j5", "rukia/zero/ru-z-j5", "ender", "tip", E("ru-z-j4"), 12, 3, 20,
+    "the tip 1.5 m on f12-14 (audit 1.35-1.65); " + ZJ_ROOT + " J5 needs its 0.15: measured (NOTES J4/J5) the ru-s-k3 key-4 hit key draws 1.313 m at root 0 (fails) and 1.433 m at root 0.15 (passes, aim inside). If no cell reaches 1.35 with the diagonal, hand back: the Director allows root 0.25 or L2",
+    "Link 5, the whole body: canon's overhead raise vs Tatarforas, then a descending diagonal from high right to low left, frozen longest.",
+    [("0", "J4's last pose (the blade low on her right)"),
+     ("1-7", "the raise: the right arm lifts the blade up and back over her right shoulder, the point behind her head; she rises tall onto the balls of the feet; the left palm forward at chest height (the sight)"),
+     ("8-9", ZTELL(9) + " The frozen pose: the blade high over the right shoulder, the palm at him: the biggest threat of the string"),
+     ("10-12", "release: the heels come down and the knees give, the blade cuts high-right to low-left through his chest line, the arm straight at him on f12"),
+     ("12-14", "the hit: the tip passing his chest-to-waist in front of her"),
+     ("15-24", "carried down to low left, a dead stop; held 8-10 f (zanshin); the left hand back to her belly; the head arrives last (見得)"),
+     ("25-34", "a slow return, slower than the cut: the blade low on her left")],
+    ["from J4's last pose: the raise as one eased arc (keys at f3 / f7), the cut snapped",
+     "seed the raise from ru-s-j1's coil mirrored upward; the hit key from ru-s-k3 key 4 (1.433 m at root 0.15) turned into the diagonal"],
+    tempo="按住", status="new", aim={"height": [0.6, 1.25]},
+    measure="clip-fk: joint speed under 0.05 m on f8-f9",
+    why="canon A (vs Tatarforas: the blade raised overhead, then the cut; SodeNoShirayuki.gif 25.8-27.0 s); Z2, Z4 (the one overhead), C4, C7"))
+rows.append(zrow("ru-z-sa", "rukia/zero/ru-z-sa", "opener", "tip", E("ru-s-stance", 0), 14, 4, 20,
+    "hit volume 2.2 m; the tip at full arm about 1.4 m; the rest by L2",
+    "Canon's cooling turn: a quarter turn on the spot, both arms opening like a fan, the blade sweeping out level at full arm, the left arm out to her side at the end.",
+    [("0", "the stance"), ("1-8", FAST(14, 8) + " Held: the frost spirals at her feet (look)"),
+     ("8-14", "one unbroken opening: a quarter turn on the spot (no step), the blade sweeping out level from her left hip to his line at full arm, the left arm opening to her side"),
+     ("14-18", "the hit: the blade level at him, chest-to-waist height"),
+     ("19-28", "carried past, decelerating into canon's end shape (the left arm out to the side, the blade level on her right); held"),
+     ("29-37", "eased into J1's last pose (the blade low on her left): J2's f0")],
+    ["from the stance: the turn and the opening arms as one motion, keyed every ~45° of the turn",
+     "from ru-spin (decompile), its turn cut to a quarter, the coil keys removed"],
+    tempo="快", status="new", aim={"height": [0.55, 1.1]},
+    skip={"reach": L2, "tell": FAST_TELL},
+    why="canon A (the cooling: SodeNoShirayuki.gif 0.0-1.5 s, the quarter turn, the arms opening, the cloak's bell); Z10; style §1 (SA 快)"))
+
+# ---- 凍觸 (pointer 1): 慢 快 慢, AS1 快 ----
+rows.append(zrow("ru-z-n1a", "rukia/zero/ru-z-n1a", "opener", "hand-l", E("ru-s-stance-1", 0), 18, 3, 18,
+    "hit volume 2.0 m (+ the sim's 2.0 m glide); the palm at full extension",
+    "Canon's catch: the palm drawn back and held as she glides in, then the arm extends forward-high, palm open, fingers spread: a touch.",
     [("0", "ru-s-stance-1 (palm at the face, blade low behind)"),
-     ("3-12", "the palm draws back to the left shoulder, the body sinks a little and turns the left shoulder toward him (slow, barely moving)"),
-     ("12-16", "held still, low (the tell): the palm's line on him"),
-     ("16-18", "release: the arm extends forward-high, palm open toward him at head height, the trunk leaning in behind it; the touch lands as the sim's glide ends (the touch IS the end of the slide)"),
-     ("18-21", "held ON him through the active frames, fingers spread; the blade low and back in the right hand, still"),
-     ("22-30", "still held on him: the freeze climbs (L1 changes, she does not)"),
-     ("31-38", "the palm lowers to chest height, still reaching forward: the pose ru-z-n1b starts from")],
-    ["from the stance: the raised palm simply extends forward-high, the body follows",
-     "from ru-palm (decompile, seed only): re-aim its driven palm forward-high, slow its charge, add the hold",
-     "Ep411's crouched run: body low and forward, the blade trailing level behind, the palm reaching ahead"],
-    frm=["ru-palm"], skip={"reach": L1},
-    why="canon's catch A (anime §5: SodeNoShirayuki.gif 9.45-12.55 s, the raised palm held ~3 s while the ice grows); games P2.5 D (the palm key held 8-10 f past the hit, the VFX changing while she holds); martial §5 per-pointer C/D (the touch is the end of the slide; zanshin on the palm); the sim's slide 2.0 carries the glide, so no slide-in (C2's exception)"))
-rows.append(row("ru-z-n1b", "rukia/zero/ru-z-n1b", "link", "hand-l", E("ru-z-n1a"), 13, 3, 18,
+     ("2-6", SLOW(18, 6, 15) + " The coil: the palm draws back to her left shoulder, fingers spread, the left shoulder turned to him, the body a little lower"),
+     ("6-15", "held while the sim glides her in (feet gliding, head level); the palm's line on him"),
+     ("16-18", "the snap: the arm extends forward-high, palm open at his head-to-chest height: the touch lands as the glide ends"),
+     ("18-21", "held ON him"), ("22-30", "still on him: the freeze climbs (L1); she does not move"),
+     ("31-38", "the palm lowers to chest height, still reaching: n1b's f0")],
+    ["from the stance: the raised palm drawn back, held, then extended", "from ru-palm (seed only): re-aimed forward-high, its charge replaced by the hold"],
+    tempo="慢", status="new", frm=["ru-palm"], skip={"reach": L1},
+    why="canon A (the catch: the left arm raised forward-high, the palm toward him, held ~3 s while the ice grows, anime §2/§5); Z3; style §1"))
+rows.append(zrow("ru-z-n1b", "rukia/zero/ru-z-n1b", "link", "hand-l", E("ru-z-n1a"), 13, 3, 18,
     "hit volume 2.0 m; the palm at full extension",
-    "The freeze grip: the palm, already forward, closes on him: fingers curl as if gripping his chest, then one short drive forward and the hand locks there while the cold climbs.",
-    [("0", "ru-z-n1a's last pose (palm forward at chest height)"),
-     ("2-9", "the palm draws back a hand's width, fingers spreading wider, the shoulders squaring to him (slow)"),
-     ("9-11", "held"),
-     ("11-13", "release, two snapped keys: the palm driven forward a hand's width, then the fingers curl to grip"),
-     ("13-16", "gripping, the arm straight, still"),
-     ("17-25", "held gripping: the cold climbs"),
-     ("26-33", "the hand opens and comes back flat in front of her chest, the sword hand bringing the pommel close: the pose ru-z-n1c starts from")],
-    ["from ru-palm (decompile, seed only): its driven palm, f0 re-keyed to n1a's end, the grip added",
-     "both hands: the blade laid flat along the left forearm, the right hand behind the left wrist"],
-    frm=["ru-palm"], skip={"reach": L1},
-    why="games §3 C (Rimururu: seed, bloom, solidify: the grip is the seed, the hold the solidifying); games P2.1 C (distinct keys, snapped); zero Z4 (a touch, not a punch); C4 (zanshin on contact, martial §5 C)"))
-rows.append(row("ru-z-n1c", "rukia/zero/ru-z-n1c", "ender", "hand-l", E("ru-z-n1b"), 16, 3, 32,
+    "The grip: the palm is already on him; nothing moves, then the fingers clamp and the arm drives in a short way.",
+    [("0", "n1a's last pose (the palm at chest height, reaching)"),
+     ("1-8", FAST(13, 8) + " Held: the frost thickens on the palm (L1)"),
+     ("8-13", "one unbroken drive: the fingers close into a grip, the arm drives in, the trunk leans in behind it, the hips turn in"),
+     ("13-16", "the hit: the grip on him at full extension"), ("17-24", "held gripping (he is frozen: stun)"),
+     ("25-33", "the hand opens flat a hand's width from him, at chest height: n1c's f0")],
+    ["from n1a's last pose: the hold, then one drive", "from ru-palm's drive (seed only), its wind-up removed"],
+    tempo="快", status="new", frm=["ru-palm"], skip={"reach": L1},
+    why="canon A ('freezes it solid from the point of contact'); Z3; style §1 (b of a 慢快慢 route)"))
+rows.append(zrow("ru-z-n1c", "rukia/zero/ru-z-n1c", "ender", "hand-l", E("ru-z-n1b"), 16, 3, 32,
     "hit volume 2.4 m; the palm at full extension",
-    "The zero-palm shatter: the palm laid flat on him and held while the freeze climbs, then one short sharp push that shatters it; the knockdown.",
-    [("0", "ru-z-n1b's last pose (palm flat before her chest)"),
-     ("2-10", "the left palm turns flat forward at chest height; the sword hand keeps the pommel in close"),
-     ("10-13", "held, palm flat, dead still (the tell)"),
-     ("13-16", "release: a short sharp push forward, the hips leading by a frame and sinking behind it (a small 落とし), the head level"),
-     ("16-19", "arm extended, palm flat, through the active frames"),
-     ("20-32", "frozen in the push (the shatter is L1's)"),
-     ("33-50", "a slow return to ru-s-stance-1's f0")],
-    ["one palm, the blade low and back",
-     "both palms: the blade laid along the left forearm, the right hand joining the push"],
-    skip={"reach": L1},
-    why="games §3 C (Rimururu's boulder: it solidifies, then shatters: the hold before, the shatter on the push); anime §5 A/D (contact, then a 10-20 f hold); buyō style-refs §1 C (落とし behind the push); C4 (an ender's zanshin in R 32)"))
-rows.append(row("ru-z-as1", "rukia/zero/ru-z-as1", "link", "hand-l", AE("ru-z-j2", 10), 10, 3, 22,
+    "The zero palm: laid flat toward him and held, the longest visible threat of the route, then one short sharp push: he shatters.",
+    [("0", "n1b's last pose"),
+     ("2-5", SLOW(16, 5) + " The coil: the palm flat toward him at chest height, the elbow drawn back a little, the body sinking"),
+     ("5-13", "held: the palm on his line"), ("14-16", "the snap: a short push to full extension, the hips behind it"),
+     ("16-19", "held at full extension"), ("20-34", "held (zanshin): the palm on the shattered spot, the ice falling (look); the head last"),
+     ("35-50", "the palm lowers slowly to her side, into ru-s-stance-1's pose")],
+    ["from n1b's last pose: flatten, sink, hold, push", "from ru-s-sokatsui's palm (seed only), the cast's flourish removed"],
+    tempo="慢", status="new", skip={"reach": L1},
+    why="canon A (the frozen chunks fall); Z3, C4 (an ender's zanshin); style §1"))
+rows.append(zrow("ru-z-as1", "rukia/zero/ru-z-as1", "link", "hand-l", AE("ru-z-j2", 10), 10, 3, 22,
     "hit volume 2.4 m; the palm at full extension",
-    "AS1 (凍觸) out of J1 / J2: the catch thrown from a cut. The blade stays where the J left it; only the left palm snaps forward LOW, at his waist, fingers spread, and holds there (it drains). Unlike n1a: no glide, no raise to head height.",
-    [("0", "J2's pose at its last active frame (blade out to her right at waist height)"),
-     ("1-6", "the left palm drawn back to the left hip, the left shoulder turning in a little; the sword arm stays where J2 left it"),
-     ("6-7", "held"),
-     ("7-10", "the weight slides in a short way (about 0.2-0.3 m, hips first), the palm laid forward at his waist last, fingers spread: a touch, not a throw"),
-     ("10-13", "palm on him, the arm straight"),
-     ("14-21", "held (the drain)"),
-     ("22-34", "the palm lowers; a slow ease into ru-s-stance-1's f0 (AS1 writes pointer 1)")],
-    ["from J2's recovery: only the left arm and the trunk move, the sword arm stays",
-     "from ru-s-hainawa (decompile, seed only): its snap forward kept, the rope-throw turned into an open palm held low"],
-    frm=["ru-s-hainawa"], skip={"reach": L1, "link": AS_SKIP_LINK},
-    why="martial §5 AS1 (D: a close palm lay, the weight sliding in 0.2-0.3 m, the palm touching at his waist and staying, no arm wing); games §5 D (an AS: a shorter gesture, not a shorter hold); zero Z4"))
-rows.append(row("ru-z-n2a", "rukia/zero/ru-z-n2a", "opener", "tip", E("ru-z-stance-2", 0), 18, 3, 20,
-    "hazard RU-LINE fires at f18 (5.5 m ground crack): no melee reach",
-    "氷震 opener: the stillness, then the blade's point set into the plaza in front of her; the crack runs from the tip toward him.",
-    [("0", "ru-z-stance-2 (wide and low, blade across her shins)"),
-     ("3-12", "both hands on the hilt, the blade turned point-down and lifted before her chest, the knees straightening a little (slow)"),
-     ("12-16", "held, point-down above the floor in front of her (tame): nothing moves"),
-     ("16-18", "release, a 落とし: the hips and knees drop and carry the point down into the plaza just ahead of her front foot; the arms barely change; the head stays level"),
-     ("18-21", "the point in the floor, both hands on the hilt, still (RU-LINE fires at f18)"),
-     ("22-32", "held: the crack runs, she does not move"),
-     ("33-40", "she draws the point out a hand's width: the blade point-down in the right hand, the left palm open over the pommel: the pose ru-z-n2b starts from")],
-    ["the two-hand plunge from the wide stance",
-     "one hand, the blade point-down in the right hand, the open left palm pressed on the pommel's end"],
-    skip={"reach": "hazard: RU-LINE's look draws the crack", "tip_floor": "the point is set into the plaza on purpose (f16-21)"},
-    why="martial §5 per-pointer (C/D: a still tame, then the whole weight dropped onto the point, the drop vertical, the head not dipping); buyō style-refs §1 C (落とし, dropped); games §3 C and P2.5 D (Rimururu: set the source, hold, then it blooms; the point-set key, then a frozen 10-20 f); zero Z8"))
-rows.append(row("ru-z-n2b", "rukia/zero/ru-z-n2b", "link", "hand-l", E("ru-z-n2a"), 14, 3, 20,
-    "hazard RU-MARK placed at f2, fires at f14 (spikes under him, to 6.0 m): no melee reach",
-    "The call: the blade stays point-down; the open left palm, turned down over the pommel, presses once and lifts sharply, as if pulling the spikes up out of the ground under him. One small thing; the ground does the rest.",
-    [("0", "ru-z-n2a's last pose (point-down, the left palm over the pommel)"),
-     ("0-2", "the left fingers spread (the mark is placed at f2)"),
-     ("2-10", "the palm presses slowly down over the pommel, the knees sinking with it (a controlled 落とし, slow)"),
-     ("10-12", "held low, dead still"),
-     ("12-14", "release: the left palm lifts sharply a forearm's length, the wrist leading and the fingers trailing open (扇の手), the knees straightening a little"),
-     ("14-17", "the palm up, still (RU-MARK fires at f14)"),
-     ("18-26", "held: the spikes rise, she does not"),
-     ("27-33", "she kneels toward the plaza, the blade laid back along her right side, the left palm drawn to her chest: the pose ru-z-n2c starts from")],
-    ["from ru-s-tsurara (decompile, seed only): its rising gesture, the blade kept point-down",
-     "the lift with both hands: the blade drawn up a hand's width with the palm, then stopped"],
-    frm=["ru-s-tsurara"], skip={"reach": "hazard: RU-MARK's look draws the spikes", "tip_floor": "the point rests on the plaza on purpose (f0-12)"},
-    why="games §3 C (Rimururu: the source and the result apart in time and place); buyō style-refs §1-§2 C (落とし controlled; 扇の手: the wrist leads); C4"))
-rows.append(row("ru-z-n2c", "rukia/zero/ru-z-n2c", "ender", "hand-l", E("ru-z-n2b"), 18, 3, 34,
-    "hazard RU-RING fires at f18 (r 4.0 round her): no melee reach",
-    "−50's quake: she goes down on one knee and lays the open left palm on the plaza; the ground heaves round her. The body does one small thing; the ground does the rest.",
-    [("0", "ru-z-n2b's last pose (sinking, the palm at the chest)"),
-     ("3-14", "she sinks, one knee lowering toward the floor (a controlled 落とし), the left palm drawn up to her chest, the blade laid back along her right side (slow)"),
-     ("14-17", "held low, the palm hovering above the floor"),
-     ("17-18", "release: the palm drops flat onto the plaza"),
-     ("18-21", "palm on the floor, still (RU-RING fires at f18)"),
-     ("22-38", "held: the ground heaves, she is still (the longest hold of the route)"),
-     ("39-54", "she rises slowly into ru-z-stance-2's f0, the head lifting last")],
-    ["from ru-flower (decompile): its knee-down palm-on-the-plaza, f0 re-keyed to ru-z-n2b's end, re-timed to S 18",
-     "standing: no kneel; the blade point-down already in the floor, the left palm pressed onto the pommel so the cold goes down the blade"],
-    frm=["ru-flower"], skip={"reach": "hazard: RU-RING's look draws the quake"},
-    why="anime §2 / §5 A (−50's quake: the body does one small thing, then ~5 s still: R 34 holds about 17 f); buyō style-refs §2 C (見得: the head up last); zero Z8; C4"))
-rows.append(row("ru-z-as2", "rukia/zero/ru-z-as2", "link", "tip", AE("ru-z-j4", 10), 12, 3, 18,
-    "hit volume 2.6 m; the tip in the plaza ahead of her",
-    "AS2 (氷震) out of J3 / J4: one hand, fast. The point jabbed down into the plaza just ahead of her front foot, then wrenched up in one short pull: the spike throws him up. Unlike n2a: one hand, no slow lift, and it comes back up.",
-    [("0", "J4's pose at its last active frame (blade low out to her right, the body low)"),
-     ("1-6", "the blade turned point-down beside her front foot, the hand rising to hip height"),
-     ("6-8", "a short 落とし: the knees drop and the point is stabbed into the plaza"),
-     ("8-10", "held, the point in the floor, the knees bent (the cold goes in)"),
-     ("10-12", "release: the weight rises first and the blade is wrenched up and forward to knee height after it, in one short pull (引き)"),
-     ("12-16", "the blade low-forward, stopped dead, still"),
-     ("17-32", "a slow ease into ru-z-stance-2's f0 (AS2 writes pointer 2)")],
-    ["from J4's low end: the stab straight down where the blade already is",
-     "both hands: the left palm joins on the pommel for the stab and leaves for the pull"],
-    skip={"reach": L2, "tip_floor": "the point is set into the plaza on purpose (f6-10)", "link": AS_SKIP_LINK},
-    why="martial §5 AS2 (C/D: a stab, a dead stop, the return rising with the weight, 引き技); buyō style-refs §1 C (落とし); games §5 D (a shorter gesture, not a shorter hold); C5 (a point-set stops dead)"))
-rows.append(row("ru-z-n3a", "rukia/zero/ru-z-n3a", "opener", "tip", E("ru-z-stance-3", 0), 18, 3, 18,
-    "hit volume 2.2 m (+ the sim's 3.0 m slide); the tip as far as the lunge allows",
-    "−18's Shunpo cut: from the still low figure she glides through one low level draw cut; the body quiet, the slide does the travel.",
-    [("0", "ru-z-stance-3 (low, the blade trailing behind on the floor)"),
-     ("3-13", "the blade lifts off the floor to level, low behind her right hip; the body leans a little further forward, the left arm close (slow)"),
-     ("13-16", "held (the tell): nothing moves but the ribbon"),
-     ("16-18", "release in 2 snapped frames: the blade drawn forward and across at hip-to-chest height at full arm while the sim's glide carries her; the trunk quiet, the head level"),
-     ("18-21", "the arm extended across to her left, blade level"),
-     ("22-28", "held (zanshin)"),
-     ("29-38", "she straightens a little, the blade sinking low to her left: the pose ru-z-n3b starts from")],
-    ["the pilot's flash-step thrust (docs/research/anim-pipeline/pilot/b1_a1/sheet.json) as the lunge base, the strike turned into a level draw cut",
-     "upright glide, only the arm moves: the stillness reads in the trunk"],
-    frm=["docs/research/anim-pipeline/pilot/b1_a1"], skip={"reach": L2},
-    why="games §2 / §5 C→D (Genjuro: a brief pause, then the run; the standoff); anime §2 A (−18: the cut in 1-2 drawings); martial §1.1 B (S3: a steady body, the speed in the root and the hand); the sim's slide 3.0 carries the glide (C2's exception)"))
-rows.append(row("ru-z-n3b", "rukia/zero/ru-z-n3b", "link", "tip", E("ru-z-n3a"), 13, 3, 18,
-    "hit volume 2.4 m (+ 3.0 m slide, `through`)",
-    "The pass (canon −18 / −273): she cuts as she passes him and stops beyond, upright and still, the blade held low back, the ribbon trailing. The side swap is the sim's; the clip keeps her facing.",
-    [("0", "ru-z-n3a's last pose (blade low on her left)"),
-     ("2-9", "the blade drawn low across to her left hip, the body low"),
-     ("9-11", "held"),
-     ("11-13", "release, snapped: one flat cut at hip height sweeping out to her right and back as she passes (the sim carries her)"),
-     ("13-16", "the arm straight back, blade low behind her right"),
-     ("17-24", "held where the cut ended (zanshin): beyond him, she does not look back"),
-     ("25-33", "she rises slowly to upright, utterly still, the blade low back: the pose ru-z-n3c starts from")],
-    ["cut on the pass, then stillness",
-     "the blade never rises: one line from low in front to low behind (an iai draw)"],
-    skip={"reach": L2},
-    why="canon −18 / −273 A (anime §2: the pass under 0.1 s, then stillness; she does not look back: kendo's re-facing, martial §2.2 C, not taken); martial §5 静止 (C: nuki-dō plus zanshin); zero Z7; C4"))
-rows.append(row("ru-z-n3c", "rukia/zero/ru-z-n3c", "ender", "tip", E("ru-z-n3b"), 16, 3, 34,
-    "hazard RU-MARK placed at f2, fires at f16 (r 1.5 on him): no melee reach",
-    "静止's ender: she does almost nothing, then one small flick: the blade turned and dropped point-down at her side with a short sharp drop; behind her, he shatters.",
-    [("0", "ru-z-n3b's last pose (upright, still, blade low back)"),
-     ("0-2", "the left fingers open a little (the mark is placed at f2)"),
-     ("2-11", "the blade rises slowly to level behind her at hip height (displaced from f0, for the tell)"),
-     ("11-14", "held dead still"),
-     ("14-16", "release: one short flick, the wrist leading (扇の手): the blade turned and dropped point-down beside her right leg"),
-     ("16-19", "point-down, still"),
-     ("20-38", "held long, nothing moves (canon: she walks away as it shatters; the shatter is RU-MARK's look)"),
-     ("39-52", "an ease into ru-z-stance-3's f0")],
-    ["the flick from the hip: the forearm alone",
-     "a slow draw across the front, then the snap point-down"],
-    skip={"reach": "hazard: RU-MARK's look draws the shatter"},
-    why="buyō style-refs §2 C (地唄舞「雪」: one small gesture after a long stillness; 扇の手: the wrist leads, the flat flashes); games §3 C (Rimururu: solidify, then shatter); anime §5 A/D (after the pass 50+ f still: R 34 holds about 19); zero Z9"))
-rows.append(row("ru-z-as3", "rukia/zero/ru-z-as3", "link", "tip", AE("ru-z-j5", 14), 10, 3, 14,
-    "hit volume 3.0 m (`through`: the sim swaps sides); the tip as far as the glide allows",
-    "AS3 (静止) out of J5: the pass without a swing. The blade held low and level at her right side, edge forward, the arm still; she glides through him (the sim's travel) and the passing is the cut. She stops beyond, upright. Unlike n3b: the blade never sweeps.",
-    [("0", "J5's pose at its last active frame (blade sweeping at shoulder height across to her left)"),
-     ("1-6", "the blade brought down and back to her right side, low and level, edge forward; the body lowers and leans forward"),
-     ("6-8", "held low"),
-     ("8-10", "release: the trunk drives forward and the blade, still level at her side, is carried through; the arm does not swing; the left arm stays close"),
-     ("10-13", "low, level, the arm unmoved"),
-     ("14-26", "she rises to upright, still, the blade low back, the open left hand at her side: the pose ru-z-as3b starts from (its zanshin lives in as3b)")],
-    ["the pilot's flash-step thrust (docs/research/anim-pipeline/pilot/b1_a1) as the lunge base, the blade held level at the side instead of thrust",
-     "upright glide, the blade already low back at f0+6, only the trunk tilts through the pass"],
-    frm=["docs/research/anim-pipeline/pilot/b1_a1"], skip={"reach": L2, "link": AS_SKIP_LINK},
-    why="martial §5 AS3 (C/D: a nuki-dō pass, the cut made by the passing line, not a swing); martial §2.1 B (the push, not the arm); the chain's zanshin is as3b's (C4)"))
-rows.append(row("ru-z-as3b", "rukia/zero/ru-z-as3b", "ender", "hand-l", E("ru-z-as3"), 14, 4, 34,
-    "hit volume 3.0 m on him behind her: drawn by the shatter look (L2's burst), not a limb",
-    "The shatter, with her back to him: the blade does not move. The open left hand rises slowly to her chest, holds, then closes into a fist in one sharp beat; behind her he shatters. Unlike n3c: no flick of the blade.",
-    [("0", "ru-z-as3's last pose (upright, the blade low back)"),
-     ("2-10", "the left hand rises slowly to chest height, fingers open and spread, palm down"),
-     ("10-12", "held dead still"),
-     ("12-14", "release: the hand closes into a fist in one sharp beat, the fingers leading, a short drop of the forearm"),
-     ("14-18", "the fist held, still"),
-     ("19-36", "held long, she does not look back (the shatter is L2's)"),
-     ("37-51", "an ease into ru-z-stance-3's f0 (AS3 writes pointer 3)")],
-    ["the hand alone: the head and the blade still",
-     "the fist with a small turn of the head toward him at the release, the eyes only"],
-    skip={"reach": "drawn by L2's shatter on him: the hit is behind her, the striker's hand never goes there"},
-    why="buyō style-refs §2 C (「雪」: one small gesture after a long stillness); games §3 C (Rimururu: the shatter as the end); canon A (she does not look back); zero Z9; C4 (R 34)"))
+    "The low palm out of J1 / J2: the blade stays where it is; the left palm whips forward low to his waist and stays on him (the drain).",
+    [("0", "J2's f10 (the backhand out to her right front, blade level at waist height)"),
+     ("1-5", FAST(10, 5) + " The blade does not move again"),
+     ("5-10", "one unbroken reach: the left palm forward and LOW to his waist, fingers spread, the body leaning in a little"),
+     ("10-13", "the hit: the palm on him low"), ("14-24", "held on him (the drain; frost slow)"),
+     ("25-34", "the palm withdrawn slowly to her belly; one exhale (the shoulders settle: Z9); the blade lowered: ru-s-stance-1's pose")],
+    ["from J2's f10: only the left arm moves to the hit", "from ru-s-hainawa (seed only), aimed low and forward"],
+    tempo="快", status="new", frm=["ru-s-hainawa"], aim={"height": [0.5, 0.95], "side": [0.0, 0.25]},
+    skip={"reach": L1, "link": AS_LINK},
+    why="canon A (the touch); Z3 (low, unlike n1a's high), Z9 (the cooling); style §1"))
 
-# ---------------- BANKAI (weapon ru-hakka-blade, task W1: every row waits for at least its stub) ----------------
-rows.append(stance("ru-b-stance-1",
-    "Bankai pointer 1 霞の柱, canon's still figure: upright and tall, the long ice blade held point-down low across her legs, the left hand open by her side; only the ribbon moves.",
-    "Narrow footing, upright, tall, square to him, knees nearly straight. The sword hand low in front of her left hip; the long blade slants shallow down across the front of her legs (it is long: the slant is shallow), the tip resting just above the plaza out beyond her right foot (never through it). The left arm hangs a little away from the body, palm open toward him. Head level, chin slightly up.",
-    "The smallest breath: the chest rises a little; the sword hand turns a circle of a few centimetres (quarters at f36 / f72 / f108, as ru-s-stance-3 does), the blade pivoting about its tip so the tip stays put and the ribbon loops round her (the ribbon is driven by the pommel's motion, §13.1).",
-    "Against the Bankai's other two: the only one with the blade low across her legs; stance 2's is level at shoulder height side-on, stance 3's slants down from high on her right. Run `anim.py apart` on [ru-b-stance-1, ru-b-stance-2, ru-b-stance-3] with the W1 weapon.",
-    weapon=BW,
-    why="canon's still figure A (anime §2: the Bankai's end figure held ~2.3 s, only the ribbon moving; §6 the home pose); martial §6 C (居合腰: the waiting body); Bankai B6, C8"))
-rows.append(stance("ru-b-stance-2",
-    "Bankai pointer 2 白霞の波: the long blade held level toward him at shoulder height, the right arm extended, side-on: one long horizontal line, the wave's line (canon: 'raising her blade towards her opponent').",
-    "Side-on, the right shoulder toward him, feet apart in line, knees soft. The right arm straight forward at shoulder height, the blade level pointing at him. The left arm extended back and a little down, palm open. Head turned to look along the blade.",
-    "The breath: the tip sinks a fingerbreadth and returns; the sword hand turns a circle of a few centimetres about the tip's line (quarters at f36 / f72 / f108) so the ribbon stirs; the feet and the arm's line do not change.",
-    "The only Bankai stance with the blade level at shoulder height pointing at him: one horizontal line from the back hand to the tip.",
-    weapon=BW,
-    why="martial §2.2 C (seme / tame: the kensen on him, still, S8 / S9); games §4 / §6 C (Nioh: the stance height names the family); C8 (the ribbon carries the motion: anime §2 A; the pommel circle added, the old row had none)"))
-rows.append(stance("ru-b-stance-3",
-    "Bankai pointer 3 風化: the diagonal line. Square to him, the sword hand high by her right shoulder, the long blade slanting down and forward so the point aims at his chest; the open left palm before her own chest, turned to him. The blade is laid on him before it touches.",
-    "Feet a short step apart, the left foot forward, knees soft, upright, square to him. The right hand high beside the right shoulder, the elbow out; the blade slants down-forward, the point ahead of her at chest height. The left forearm across her chest, palm open toward him. Head level, eyes along the blade.",
-    "The breath: the point drifts a fingerbreadth down and back; the sword hand turns a circle of a few centimetres so the ribbon stirs (§13.1).",
-    "Against stance 2 (level, side-on, the left arm back): square, the blade slanting from high, the left palm at the chest. Against stance 1 (low across the legs): the blade high. A new clip, not ru-s-stance-1: the W1 blade held low behind would cross the plaza.",
-    weapon=BW,
-    why="martial §6 C (Sakudō S9: the kensen laid on him before the touch: 風化's seme); Bankai B4, C8"))
+# ---- 氷震 (pointer 2): 快 慢 快, AS2 慢 ----
+rows.append(zrow("ru-z-n2a", "rukia/zero/ru-z-n2a", "opener", "tip", E("ru-z-stance-2", 0), 18, 3, 20,
+    "hazard RU-LINE at f18 (5.5 m ground crack): " + HAZ,
+    "Out of the wide low stance, nothing; then a 落とし drives the point into the plaza a stride ahead and the crack runs to him.",
+    [("0", "ru-z-stance-2 (wide, low, the blade across the shins, the palm down over it)"),
+     ("1-12", FAST(18, 12) + " The stance is the loaded pose; the palm presses a hair lower; frost creeps from it (L4)"),
+     ("12-18", "one unbroken 落とし: the hips drop, the sword hand turns the blade point-down and drives the point into the plaza a stride ahead, the left palm onto the pommel, the head level"),
+     ("18-30", "held while the crack runs (she does nothing)"), ("31-40", "the point stays in: n2b's f0")],
+    ["from the stance: hips first, then the point", "from ru-s-tsukishiro's point-down set (seed only), its circle removed"],
+    tempo="快", status="new", skip={"reach": HAZ, "tip_floor": FLOOR, "tell": FAST_TELL},
+    why="canon A (−50: the ground works while she holds; Ep411 freezing the ground to pin him); Z7; style §1"))
+rows.append(zrow("ru-z-n2b", "rukia/zero/ru-z-n2b", "link", "hand-l", E("ru-z-n2a"), 14, 3, 20,
+    "hazard RU-MARK placed f2, spikes at f14 (r 1.5 on him): " + HAZ,
+    "The press: the palm bears down on the pommel and holds, the mark grows under him; then both hands wrench the blade up and the spikes erupt.",
+    [("0", "n2a's last pose (the point in the plaza, the palm on the pommel)"),
+     ("2-5", SLOW(14, 5) + " The coil: the palm presses down on the pommel, the hips sink further, the shoulders round over the hilt"),
+     ("5-11", "held, pressing (the mark under him grows: look)"),
+     ("12-14", "the snap: both hands wrench the blade up out of the plaza to knee height, the body rising"),
+     ("15-24", "held, the blade up at knee height, point forward"), ("25-36", "eased: upright-ish, the blade low on her right: n2c's f0")],
+    ["from n2a's last pose: press, hold, wrench", "from ru-s-tsurara (seed only), its lift turned into a two-hand wrench"],
+    tempo="慢", status="new", frm=["ru-s-tsurara"], skip={"reach": HAZ, "tip_floor": FLOOR},
+    why="canon A (Ep411: spikes erupting round Yhwach); Z7; style §1"))
+rows.append(zrow("ru-z-n2c", "rukia/zero/ru-z-n2c", "ender", "hand-l", E("ru-z-n2b"), 18, 3, 34,
+    "hazard RU-RING at f18 (r 4.0 round her): " + HAZ,
+    "The −50 quake: she stands still; then drops onto one knee and slaps the plaza flat with her palm; the ground heaves while she holds.",
+    [("0", "n2b's last pose"),
+     ("1-12", FAST(18, 12) + " The cold spreads under her feet (look)"),
+     ("12-18", "one unbroken 落とし: down onto the right knee, the left palm flat on the plaza beside her, the blade laid flat behind her, the head level"),
+     ("18-36", "held, the palm on the plaza: the quake (she does nothing)"), ("37-54", "she rises slowly into ru-z-stance-2's pose")],
+    ["from n2b's last pose: the knee and the palm arrive together on f18", "from ru-flower (seed only), its flourish removed"],
+    tempo="快", status="new", frm=["ru-flower"], skip={"reach": HAZ},
+    why="canon A (−50: the quake comes from her stillness); Z7, C4; style §1"))
+rows.append(zrow("ru-z-as2", "rukia/zero/ru-z-as2", "link", "tip", AE("ru-z-j4", 10), 12, 3, 18,
+    "hit volume 2.6 m; the tip in the plaza ahead; the rest by L2 (the spike)",
+    "Out of J3 / J4: the point lifted and held over a spot ahead, then stabbed in and ripped up: the spike throws him.",
+    [("0", "J4's f10 (the blade at knee height to her right front)"),
+     ("1-4", SLOW(12, 4) + " The coil: the blade turned point-down, a hand above the plaza ahead, the hips settling"),
+     ("4-9", "held over the spot"), ("10-12", "the snap: the point stabs the plaza"),
+     ("12-15", "the hit: the point in, the rip starting (the tip under 0.55 m)"),
+     ("15-20", "ripped up to chest height, held"), ("21-32", "eased down; one exhale (Z9): ru-z-stance-2's pose")],
+    ["from J4's f10: turn the point down, hold, stab", "from ru-s-hyoreki (seed only), its lift kept"],
+    tempo="慢", status="new", aim={"height": [0.1, 0.55]},
+    skip={"reach": L2, "tip_floor": FLOOR, "link": AS_LINK},
+    why="canon A (Ep411 spikes); Z7, Z9; style §1"))
+
+# ---- 静止 (pointer 3): 快 慢 快, AS3 慢 → AS3b 快 ----
+rows.append(zrow("ru-z-n3a", "rukia/zero/ru-z-n3a", "opener", "tip", E("ru-z-stance-3", 0), 18, 3, 18,
+    "hit volume 2.2 m (+ the sim's 3.0 m glide, turn-armor); the tip at full arm about 1.4 m; the rest by L2",
+    "Ep411's crouched run: utterly still in the −273 stance while the glide carries her, the blade trailing; then one low level draw cut on arrival.",
+    [("0", "ru-z-stance-3 (low, the blade trailing on the plaza behind her)"),
+     ("1-12", FAST(18, 12) + " Dead still while the sim glides her in (the armour holds); only the ribbon trails"),
+     ("12-18", "one unbroken draw: the blade comes from behind, low and level, across in front at his knee-to-waist height; she stays low"),
+     ("18-21", "the hit: the blade level at him, full arm"), ("22-30", "carried past to her left, a dead stop; held"),
+     ("31-38", "eased: the blade low on her left: n3b's f0")],
+    ["from the stance: the trailing blade as one arc to the front, keys every ~45° of the arm", "from the pilot's glide thrust (docs/research/anim-pipeline/pilot/b1_a1, seed only), the thrust turned into a level draw"],
+    tempo="快", status="new", aim={"height": [0.3, 0.8]}, skip={"reach": L2, "tell": FAST_TELL},
+    why="canon A (Ep411: body low and forward, the blade trailing level; the −18 pass is near instant, anime §2); Z1, Z6; style §1"))
+rows.append(zrow("ru-z-n3b", "rukia/zero/ru-z-n3b", "link", "tip", E("ru-z-n3a"), 13, 3, 18,
+    "hit volume 2.4 m (+ 3.0 m glide, `through`); the rest by L2",
+    "The −18 pass: the blade drawn to her left hip and held as she glides into him, released as she passes; she ends beyond him, upright and still.",
+    [("0", "n3a's last pose"),
+     ("2-4", SLOW(13, 4) + " The coil: the blade drawn level across to her left hip, edge out, the body low (an iai coil)"),
+     ("4-10", "held while the glide carries her"), ("11-13", "the snap: the cut released level across him as she passes (the sim swaps sides)"),
+     ("13-16", "the hit: the blade level out to her right"),
+     ("17-25", "beyond him: she rises upright and still, the blade lowered low behind her right side; she does not look back"),
+     ("26-33", "held: n3c's f0")],
+    ["from n3a's last pose: coil, hold, release, rise", "from ru-s-sojin (seed only), its swing shortened to the release"],
+    tempo="慢", status="new", skip={"reach": L2},
+    why="canon A (−18: 'moves past him with Shunpo, cuts deeply'; Ep385RukiaCutsAs.png: her figure behind him, back turned, still); Z6; style §1"))
+rows.append(zrow("ru-z-n3c", "rukia/zero/ru-z-n3c", "ender", "tip", E("ru-z-n3b"), 16, 3, 34,
+    "hazard RU-MARK placed f2, shatter at f16 (r 1.5 on him): " + HAZ,
+    "「雪」: beyond him, back turned, the form's longest stillness; then one small flick of the point downward and he shatters.",
+    [("0", "n3b's last pose (upright, the blade low behind)"),
+     ("1-11", FAST(16, 11) + " Dead still: he is frozen (the mark)"),
+     ("11-16", "one small unbroken gesture: the wrist turns the point down and flicks it a hand's width (扇の手, the wrist leads)"),
+     ("17-33", "held, utterly still"), ("34-52", "eased into ru-z-stance-3's pose")],
+    ["from n3b's last pose: only the wrist moves", "from ru-s-stance-3's pommel circle (seed only), one quarter turned into the flick"],
+    tempo="快", status="new", skip={"reach": HAZ},
+    why="canon A (−273: 'standing several meters behind Äs'; ch. 201: she walks away while the ice shatters); Z8; style §1"))
+rows.append(zrow("ru-z-as3", "rukia/zero/ru-z-as3", "link", "tip", AE("ru-z-j5", 14), 10, 3, 14,
+    "hit volume 3.0 m (`through`: the sim swaps sides); the rest by L2",
+    "Out of J5: the blade laid flat along her side and held; then she drops lower and is through him: the pass is the cut, no swing.",
+    [("0", "J5's f14 (the end of its hit: the blade mid-diagonal in front of her, on its way to low-left)"),
+     ("1-3", SLOW(10, 3) + " The coil: the blade laid flat along her left side, the point back, the body sinking low (canon −273's figure)"),
+     ("3-7", "held"), ("8-10", "the snap: she drops lower and leans in, the blade still flat: the pass"),
+     ("10-13", "the hit"), ("14-26", "beyond him: upright, still, back to him; the left hand rises to her chest, open: AS3b's f0; one exhale (Z9)")],
+    ["from J5's f14: lay the blade flat, sink, hold, drop", "from the pilot's glide (seed only), the thrust removed"],
+    tempo="慢", status="new", skip={"reach": L2, "link": AS_LINK},
+    why="canon A (−273: he freezes mid-run, she is behind him, low, blade low back); Z6, Z9; style §1"))
+rows.append(zrow("ru-z-as3b", "rukia/zero/ru-z-as3b", "ender", "hand-l", E("ru-z-as3"), 14, 4, 34,
+    "hit volume 3.0 m on him behind her: drawn by the shatter look (L2)",
+    "Back to him, still; then the open hand at her chest closes into a fist and he shatters behind her.",
+    [("0", "AS3's last pose (back to him, the left hand open at her chest)"),
+     ("1-10", FAST(14, 10) + " Dead still"),
+     ("10-14", "one unbroken gesture: the fingers close hard into a fist, the forearm turning a little (the wrist leads)"),
+     ("14-18", "held"), ("19-36", "held (zanshin), no look back"), ("37-51", "the hand lowers slowly into ru-z-stance-3's pose")],
+    ["from AS3's last pose: only the hand and forearm move", "the fist as a 4 f snap from the open hand, the rest of the body frozen"],
+    tempo="快", status="new", skip={"reach": L2},
+    why="D (canon has no fist: the gesture is 「雪」's one small motion, buyō C); Z8; style §1"))
+
+# ============================== BANKAI (body rukia-bankai, blade ru-ice) ==============================
+rows.append(stance("ru-b-stance-1", BB, BW,
+    "Bankai pointer 1 霞の柱, canon's still figure: upright and tall, the long ice blade point-down low across her legs; only the ribbon and the hem move.",
+    "Narrow footing, upright, tall, square to him, knees nearly straight. The sword hand low in front of her left hip; the blade slants shallow down across the front of her legs, the tip just above the plaza beyond her right foot (never through it). The left arm hangs a little away from her body, palm open toward him. Head level, chin slightly up.",
+    "The smallest breath; the sword hand turns a circle of a few centimetres (quarters at f36 / f72 / f108), the blade pivoting about its tip so the tip stays put and the ribbon loops round her.",
+    "The only Bankai stance with the blade low across her legs. Run `anim.py apart` on the three Bankai stances.",
+    {"y_max": 0.3},
+    ["from ru-s-stance-1 (decompile): the blade brought from behind to low across the front; upright", "from ru-hakka's end figure (seed only)"],
+    "canon A (the end figure held ~2.3 s, the blade point-down low across her, the ribbons looping; anime §2); B5, C8, K1"))
+rows.append(stance("ru-b-stance-2", BB, BW,
+    "Bankai pointer 2 白霞の波: side-on, the long blade level at shoulder height pointed at him: one horizontal line from the back hand to the tip (the wave's line).",
+    "Side-on, the right shoulder toward him, feet apart in line, knees soft. The right arm straight forward at shoulder height, the blade level at him. The left arm back and a little down, palm open. Head turned to look along the blade.",
+    "The breath: the tip sinks a fingerbreadth and returns; the sword hand circles a few centimetres about the tip's line so the ribbon stirs; the right sleeve hangs from the level arm.",
+    "The only Bankai stance with the blade level at shoulder height pointing at him.",
+    {"side": "front"},
+    ["from ru-s-stance-2 (decompile), turned side-on, the blade lowered to level", "from ru-hakka's level slide (seed only), held"],
+    "canon A ('raising her blade towards her opponent'; the blade held level, HakkaNoTogame.gif 10.2-11.4 s); B4; it is n2a's held threat (n2a is 快)"))
+rows.append(stance("ru-b-stance-3", BB, BW,
+    "Bankai pointer 3 風化: the diagonal. Square, the sword hand high by her right shoulder, the long blade slanting down and forward, the point at his chest; the open left palm before her chest.",
+    "Feet a short step apart, the left foot forward, knees soft, upright, square to him. The right hand high beside the right shoulder, the elbow out; the blade slants down-forward, the point ahead at chest height. The left forearm across her chest, palm open toward him. Head level, eyes along the blade.",
+    "The breath: the point drifts a fingerbreadth down and back; the sword hand circles a few centimetres so the ribbon stirs.",
+    "Against stance 2 (level, side-on): square, the blade slanting from high. Against stance 1 (low across the legs): the blade high.",
+    {"side": "front"},
+    ["from ru-s-stance-3 (decompile), the sword hand raised to the shoulder", "from the zero stance-3 pose turned upright and the blade brought high"],
+    "canon A (the blade 'laid on' what it crumbles; the official 「氷の塵となって風化」); B4, B7"))
 rows.append(brow("ru-hakka-in", "rukia/bankai/ru-hakka-in", "beat", "tip", E("ru-s-stance", 0), 23, 1, 0,
     "no hit (reach 0)",
-    "The release (canon Ep385): she holds the blade up before her in both hands, eyes closed, perfectly still, while the cold pillar rises from where she stands (and the blade grows into the long ice blade: look L3a); then she opens into the Bankai's still figure. Length 23 f (blend 4 in).",
-    [("0", "the stance she is entered from (zero's)"),
-     ("1-6", "both hands bring the blade up vertical before her face (Ep411's guard), the head bows; the hands rise high enough that the long blade's tip clears the plaza (eased)"),
-     ("6-9", "held dead still, eyes closed, head bowed"),
-     ("9-11", "the hinge: one hard 2-frame cut (`snap`) to the risen figure: up onto the toes, the head lifted, the blade still vertical (the white-out, look L3a, covers the cut)"),
-     ("11-18", "held tall and still: the pillar rises and the blade grows into W1 (looks); she is the still centre"),
-     ("18-23", "eased, slower: the heels down, the blade turns down and across into ru-b-stance-1's pose"),
-     ("23", "ru-b-stance-1's f0")],
-    ["from ru-hakka (raise, then level: canon's), re-ended on the still figure",
-     "from ru-s-stance-2's two-hand vertical guard, held, then opened down and across"],
-    frm=["ru-hakka", "ru-s-stance-2"],
-    skip={"reach": "no hit", "link": "entered with blend 4 from any of zero's stances (the weapon changes at the form switch; L3a covers it)",
-          "peak_on_hit": "no strike: the fastest motion is the f9-11 hinge cut under the white-out (B11), not a hit at S",
-          "rhythm": "no strike at S: the release is the f9-11 hinge cut (B11), the settle into the stance at S is eased on purpose"},
-    why="anime §2 / §6 / §7.3 A (Ep385: eyes closed and still, a one-frame white-out at the hinge, then the bloom while she is still; at 23 f about 8 still, 2 cut, 8 bloom, 5 settle); games P2.4 C and §1 B (Brave Souls: the pillar ground to sky with her at its centre); Bankai B11"))
+    "The short release (every Bankai after the first; the cine's spine): the blade held up before her face, eyes closed, still; a 2 f snap up onto the toes under the white-out; still; then down into the still figure.",
+    [("0", "zero's stance (she enters from any of the three)"),
+     ("1-6", "both hands bring the blade up vertical before her face (Ep411's guard), the head bows; the hands high enough that the long blade's tip clears the plaza (eased)"),
+     ("6-9", "held dead still, eyes closed"), ("9-11", "the hinge: ONE 2 f snap to the risen figure (onto the toes, the head lifted, the blade still vertical): the white-out covers it"),
+     ("11-18", "held tall and still: the pillar rises (look); the sleeves have fallen to the elbows (K2)"),
+     ("18-23", "eased, slower: the heels down, the blade turns down and across into ru-b-stance-1's f0")],
+    ["from ru-hakka (raise, then level), re-ended on the still figure", "from ru-s-stance-2's two-hand vertical guard, held, then opened down and across"],
+    tempo="-", status="new", frm=["ru-hakka", "ru-s-stance-2"],
+    skip={"reach": "no hit", "link": "entered with blend 4 from any of zero's stances",
+          "peak_on_hit": "no strike: the fastest frames are the f9-11 hinge under the white-out (B9)",
+          "rhythm": "no strike at S: the settle into the stance is eased on purpose"},
+    why="canon A (Ep385: eyes closed and still, the one-frame white-out, the bloom while she is still; anime §2, §6); B9, K2. Authored on ru-ice: the re-entry plays it whole in the Bankai, the floor's worst case (the cine swaps the blade at f46)"))
+rows.append({"clip": "ru-hakka-slide", "body": BB, "weapon": BW, "move": None, "role": "beat", "striker": "tip",
+    "enter": E("ru-hakka-in", 11), "frames": {"length": 30, "reach": "no hit (cine only, RU-HAKKA-CINE f126-156)"},
+    "tempo": "-", "status": "new",
+    "intent": "Canon's level slide-out: from the risen figure the heels come down, the long blade turns down to level at shoulder height and slides out at full arm to her front-right; a dead stop, held.",
+    "beats": [{"f": "0", "pose": "ru-hakka-in f11 (risen, the blade vertical before her)"},
+              {"f": "1-10", "pose": "the heels come down; the right hand turns the blade down to level at shoulder height, the left hand leaves the hilt to her own line (C6)"},
+              {"f": "10-20", "pose": "slid out level at full arm to her front-right, the right sleeve trailing (K3); a dead stop on f20"},
+              {"f": "20-30", "pose": "held: the body still, the sleeve and ribbon settling (K1)"}],
+    "directions": ["from ru-hakka (raise, then level), re-timed to stop on f20", "from ru-b-stance-2's level line, reached from the vertical"],
+    "from": ["ru-hakka"], "skip": {"reach": "no hit", "link": "a cine cut from ru-hakka-in f11"},
+    "why": "canon A (HakkaNoTogame.gif 10.15-11.6 s: the blade slid out level); hakka-cine.md; B1, B3, B9, K1, K3"})
 
-# NA: J1-J4 with only the Shikai cuts' own slide-in (B_SLIDE), J5 the half step. Proposed reach J1-J4 1.8, J5 2.2 (the old J3's moves to the ender).
-SWEEP_WHY = "games P2.6 C (the arc fast through the line, carried past it decelerating, into a 2-4 f freeze); anime §6 D (arm-led, 2-3 drawings, the end held ~10 f @60, compressed to the link's R); martial §6 C (the Shikai's slide-in, the long blade last; a big stroke needs a clear stop); games §4 / §6 C (Nioh: each link its own height); Bankai B3, B10"
-rows.append(brow("ru-b-j1", "rukia/bankai/ru-b-j1", "opener", "tip", E("ru-s-stance", 0), 14, 3, 11,
-    "the tip 1.8 m from her centre on f14-16 (within 0.15): " + BLADE + "; " + B_SLIDE,
-    "Link 1 of 5, the arm alone: a wide level sweep at full arm, the long blade rising from low behind to shoulder height and crossing the whole front right to left in one arc; the end held frozen.",
-    [("0", "the stance"),
-     ("2-7", "the blade drawn back low to her right and behind, the chest turned away, the left hand at her belly (slow, eased)"),
-     ("7-10", "held (tame, the opener's tell: 3 frames or more nearly still): the long blade the one still line"),
-     ("10-14", "the push, moving on f11-f14: the root slides in, the chest turns back through him, the straight arm sweeps last: the arc right to left across the front at shoulder height in 2-3 frames"),
-     ("14-16", "active: the arc's middle on the hit"),
-     ("17-19", "the blade carries on past his line to her left, decelerating, and stops dead"),
-     ("19-22", "frozen"),
-     ("23-27", "a slow thaw into the pose ru-b-j2 starts from (blade level on her left)")],
-    ["the feet square, the Shikai cut's slide-in only: the chest turn and the straight arm carry the sweep",
-     "from ru-s-j1 (decompile, seed only): its path widened to full arm, the end held"],
-    why=SWEEP_WHY + "; shoulder height for J1"))
-rows.append(brow("ru-b-j2", "rukia/bankai/ru-b-j2", "link", "tip", E("ru-b-j1"), 8, 3, 12,
-    "the tip 1.8 m on f8-10 (within 0.15): " + BLADE + "; " + B_SLIDE,
-    "Link 2 of 5: the return sweep, level, left to right, a little lower (chest height), at full arm; frozen at the end.",
-    [("0", "ru-b-j1's last pose"),
-     ("2-4", "the forearm turns over, the blade level on her left (eased)"),
-     ("4-5", "held"),
-     ("5-8", "the push, moving on f6-f8: the slide-in under it, the backhand sweeps level left to right at chest height last, arm straight"),
-     ("8-10", "active"),
-     ("11-13", "carried past his line to her right, decelerating, stopped dead"),
-     ("13-16", "frozen to her right"),
-     ("17-22", "a slow thaw: the blade rises a little out to her right, the hilt at shoulder height: the pose ru-b-j3 starts from")],
-    ["one hand, the arm straight, the trunk upright", "two hands join on the hilt for the return"],
-    why=SWEEP_WHY + "; chest height for J2"))
-rows.append(brow("ru-b-j3", "rukia/bankai/ru-b-j3", "link", "tip", E("ru-b-j2"), 9, 3, 13,
-    "the tip 1.8 m on f9-11 (within 0.15): " + BLADE + " (the old row's skip.reach L3 is dropped); proposed reach 1.8 (was 2.2: the stagger's reach moves to J5). If the lead keeps 2.2, use direction 2",
-    "Link 3 of 5, the pillar line as a cut: the trunk joins. Both hands swing the long blade up to vertical beside her right shoulder and cut it straight down in front of her; it stops with the point at knee height, above the plaza, frozen a beat.",
-    [("0", "ru-b-j2's last pose (blade out to her right, the hilt at shoulder height)"),
-     ("2-5", "the left hand joins the hilt; the blade swung up to vertical beside her right shoulder, the body rising a little, the weight back"),
-     ("5-6", "held, tall"),
-     ("6-9", "the cut, moving on f7-f9, comes down as the weight arrives: the slide-in starts with it and both end on f9 (the blade up as the back foot pushes, down as the front lands), the trunk bending a little behind it"),
-     ("9-11", "active: the blade passing level in front of her chest"),
-     ("12-15", "stopped dead, the point at knee height in front (above the plaza), frozen; no bounce"),
-     ("16-24", "a thaw: the blade drawn out low to her right, the knees softening: the pose ru-b-j4 starts from")],
-    ["the Shikai cut's slide-in only: two hands, the arms straightening as the blade comes down",
-     "a half step in with the front foot as the blade falls (for 2.2 m if the lead keeps the old reach)"],
-    why="martial §2.2 / §6 C (S11: the men line, the blade up as the back foot pushes, down as the front lands; 気剣体: they end together); anime §3 D (brittle: a hard stop at the extreme); games §6 C (Nioh: a high-to-low link of its own height); Bankai B10"))
-rows.append(brow("ru-b-j4", "rukia/bankai/ru-b-j4", "link", "tip", E("ru-b-j3"), 8, 3, 12,
-    "the tip 1.8 m on f8-10 (within 0.15): " + BLADE + "; proposed reach 1.8",
-    "Link 4 of 5, the wave low: the knees join. The long blade swept level right to left at knee height across the whole front, the body lowered; frozen low on her left.",
-    [("0", "ru-b-j3's last pose (blade low out to her right)"),
-     ("2-5", "the knees bend, the blade sinks to knee height behind her right (the long tip kept above the plaza), the chest turned away"),
-     ("5-6", "held low"),
-     ("6-8", "release: the hips turn and the sweep arrives at the end of the turn, right to left at knee height, the arm straight, the slide-in under it"),
-     ("8-10", "active"),
-     ("11-13", "carried past his line to her left, decelerating, stopped dead low"),
-     ("13-16", "frozen low on her left"),
-     ("17-22", "a thaw: she stays low, both hands gathering the hilt by her left knee: the pose ru-b-j5 starts from")],
-    ["the knees, the chest turn and the Shikai cut's slide-in", "one hand, the left palm at her belly, the hips' turn carrying the sweep (no balance arm)"],
-    why="martial §6 C (the low 胴 line: the hips turn, the knees bend, the sweep arrives at the end of the turn); the old balance-arm direction dropped (C6; martial §1.3 C/D); " + SWEEP_WHY))
-rows.append(brow("ru-b-j5", "rukia/bankai/ru-b-j5", "ender", "tip", E("ru-b-j4"), 12, 3, 18,
-    "the tip 2.2 m on f12-14 (within 0.15): " + BLADE + " with the half step and the lean (ru-s-k3's step-cut drew 2.00 with W1: the half step and lean add the last 0.05-0.1)",
-    "Link 5 of 5, the frost arc, the NA's stagger: the whole body. A half step in and a wide two-hand rising arc from low left to high right, the body lifting onto the toes; it ends raised above her right shoulder, frozen longest of the five.",
-    [("0", "ru-b-j4's last pose (low, both hands by her left knee)"),
-     ("2-8", "the knees soften further, the blade drawn low behind her left (the long tip kept above the plaza), the weight back (slow)"),
-     ("8-9", "held"),
-     ("9-12", "the push: the hips first, the front foot lifts and lands the half step on f12 with the hit (not before); the blade rises last in a wide arc low-left to high-right, the body lifting onto the toes"),
-     ("12-14", "active: the arc's middle on the hit, the trunk leaning in"),
-     ("15-17", "the arc carries on up past his line and stops dead, raised above her right shoulder"),
-     ("17-25", "frozen, the longest of the five; the head arrives last, looking at him under the raised blade (見得)"),
-     ("26-32", "a slow thaw into ru-s-stance's f0")],
-    ["the half step and the lean carry the last 0.15 m", "one hand, the left palm pushing the pommel, the half step kept"],
-    why="martial §6 C (J5: the longest travel, then the longest zanshin, 25-40 f in the source: compressed to R 18); games P2.6 C (heavy: its 15-24 f held anticipation does not fit S 12: the frame limit); buyō style-refs §2 C (見得); C2 (martial §2.1 C, S5: the foot lands at or after the hit)"))
+def bj(clip, move, role, enter, S, A, R, reach, intent, beats, directions, aim=None, skip=None, why=None):
+    return brow(clip, move, role, "tip", enter, S, A, R, reach + "; " + B_SLIDE, intent, beats, directions, tempo="-",
+                status="new", aim=aim, skip=skip, why=why)
+
+rows.append(bj("ru-b-j1", "rukia/bankai/ru-b-j1", "opener", E("ru-s-stance", 0), 14, 3, 11,
+    "the tip 1.8 m on f14-16 (audit 1.65-1.95); measured: ru-s-j1 as keyed on ru-ice 1.755",
+    "A level sweep at full arm at shoulder height, right to left; the right sleeve trailing; a dead stop, frozen.",
+    [("0", "the stance"), ("2-8", "eased: the blade drawn back level behind her right shoulder, the body turning a little away, the left hand to her belly"),
+     ("8-11", "held (the tell)"), ("11-14", "release: the level sweep at full arm across at shoulder height"),
+     ("14-16", "the hit"), ("17-21", "carried past to her left, decelerating, a dead stop; held (the sleeve carries on: K1)"),
+     ("22-27", "a slow thaw: the blade level on her left: J2's f0")],
+    ["from ru-s-j1 (decompile at rukia/bankai/ru-b-j1, weapon ru-ice): its arc raised to shoulder height and held at the end", "from the stance: the coil and the sweep keyed every ~45°"],
+    aim={"height": [0.85, 1.3]}, why="B1, B3, B8, K1, K3"))
+rows.append(bj("ru-b-j2", "rukia/bankai/ru-b-j2", "link", E("ru-b-j1"), 8, 3, 12,
+    "the tip 1.8 m on f8-10; measured: ru-s-j2 on ru-ice 1.822",
+    "The return: a level backhand at chest height, left to right; a dead stop, frozen.",
+    [("0", "J1's last pose"), ("2-5", "the forearm turns over, the blade level at her left"),
+     ("6-8", "release: the backhand at chest height"), ("8-10", "the hit"),
+     ("11-15", "a dead stop on her right; held"), ("16-22", "a slow thaw: J3's f0")],
+    ["from ru-s-j2 (decompile, weapon ru-ice), raised to chest height", "from J1's last pose: the backhand turned from the hips"],
+    aim={"height": [0.75, 1.15]}, why="B1, B3, B8"))
+rows.append(bj("ru-b-j3", "rukia/bankai/ru-b-j3", "link", E("ru-b-j2"), 9, 3, 13,
+    "the tip 1.8 m on f9-11; measured: ru-s-j3 on ru-ice 1.882",
+    "The vertical cut, two hands: the blade up at her right shoulder on the push (the sleeves fall), down on the arrival straight ahead, stopping at knee height.",
+    [("0", "J2's last pose"), ("2-5", "both hands take the hilt and raise the blade vertical by her right shoulder; the sleeves fall down the forearms (K2)"),
+     ("6-9", "release: straight down ahead"), ("9-12", "the hit: the blade passing his chest to waist"),
+     ("12-16", "a dead stop at knee height; held"), ("17-24", "a slow thaw: the blade low ahead: J4's f0")],
+    ["from ru-s-j3 (decompile, weapon ru-ice), two-handed", "from J2's last pose: raise, then cut; no step"],
+    aim={"height": [0.5, 1.4]}, why="canon A (two hands for the big stance); B3, B8, K2"))
+rows.append(bj("ru-b-j4", "rukia/bankai/ru-b-j4", "link", E("ru-b-j3"), 8, 3, 12,
+    "the tip 1.8 m on f8-10; measured: ru-s-enbu on ru-ice 1.738",
+    "The low sweep at knee height, right to left, the hips turning; the knees bend moderately (the long hem); a dead stop low-left.",
+    [("0", "J3's last pose"), ("2-5", "the knees bend (the hips no more than 0.2 m low: K5), the blade carried low to her right"),
+     ("6-8", "release: the sweep at knee height to her left"), ("8-10", "the hit"),
+     ("11-15", "a dead stop low on her left; held"), ("16-22", "a slow thaw, the hips rising: J5's f0")],
+    ["from ru-s-enbu (decompile, weapon ru-ice), its crouch capped at 0.2 m", "from J3's last pose: the hips turn the sweep"],
+    aim={"height": [0.1, 0.6]}, why="B2, B3, B8, K5"))
+rows.append(bj("ru-b-j5", "rukia/bankai/ru-b-j5", "ender", E("ru-b-j4"), 12, 3, 18,
+    "the tip 2.2 m on f12-14 (audit 2.05-2.35); measured: ru-s-k3 (a step-cut) on ru-ice 1.95, so the half step plus a lean must add about 0.15 m; if no cell reaches 2.05, hand back (the Director then gives it L3)",
+    "The rising diagonal: a half step and the rise onto the toes, the blade from low-left to high-right; frozen longest (the hem lifts).",
+    [("0", "J4's last pose (low on her left)"), ("2-8", "eased: the blade low on her left, the wrist cocked; held from f6 (the tell)"),
+     ("9-12", "release: the half step and the rising diagonal, onto the toes (K6)"), ("12-14", "the hit: the tip passing his chest upward"),
+     ("15-24", "a dead stop high on her right; held (zanshin); the head last (見得)"), ("25-32", "the thaw: the heels down slowly")],
+    ["from ru-s-k3 (decompile, weapon ru-ice): its step kept, the arc turned to rise", "from J4's last pose: the step and the rise as one push"],
+    aim={"height": [0.7, 1.6]}, why="B2 (the one step of the NA), B3, B8, C4, K6"))
 rows.append(brow("ru-b-sa", "rukia/bankai/ru-b-sa", "opener", "tip", E("ru-s-stance", 0), 12, 4, 18,
-    "hit volume 2.6 m; the W1 tip at full arm about 1.9-2.0 m",
-    "A mist turn: a turn with the long blade held level at arm's length, a wide circle round her. It must land on ru-b-j2's first pose (strings: SA > J2).",
-    [("0", "the stance (an NS gap's end in play)"),
-     ("2-7", "coil: the chest turned away, the blade level low behind (eased)"),
-     ("7-10", "held (the opener's tell: 3 frames or more nearly still)"),
-     ("10-12", "release: the hips turn through first, the blade level at full arm last"),
-     ("12-16", "active: the arc sweeping across the front"),
-     ("17-19", "carried past his line, decelerating, stopped dead"),
-     ("19-24", "frozen"),
-     ("25-33", "a thaw into ru-b-j2's f0 (= ru-b-j1's last pose)")],
-    ["a half turn and the arc (回り: the hem bells and the ribbon rings)", "a full turn pivoting on the spot, no stepping (Bankai B2), a key every quarter (root yaw under the limit)"],
-    why="buyō style-refs §2 C (回り: a turn on the spot read by the hem and the ribbon); Bankai B2 (the old direction's two steps dropped: she barely steps); B3 (games P2.6 C: carried past, then frozen)",
-    skip={"reach": L3}))
+    "hit volume 2.6 m; the ru-ice tip at full arm about 1.6-1.8 m; the rest by L3",
+    "The 回り: from rest, one pivot on the spot with the blade level at full arm drawing a ring of mist; the hem bells out (canon's cooling flare).",
+    [("0", "the stance"), ("1-6", FAST(12, 6)),
+     ("6-12", "one unbroken pivot on the spot (no step, ≤ 270°), the blade level at full arm at chest height, the hem belling (K4)"),
+     ("12-16", "the hit: the blade crossing his line"), ("17-24", "a dead stop; held while the hem settles (K1)"),
+     ("25-33", "eased into J1's last pose (the blade level on her left): J2's f0")],
+    ["from ru-spin (decompile, weapon ru-ice): its coil removed, a key every ~90° of the turn", "from the stance: the feet turning in place, the arm level"],
+    tempo="快", status="new", aim={"height": [0.7, 1.3]}, skip={"reach": L3, "tell": FAST_TELL},
+    why="canon A (the cooling turn's bell, SodeNoShirayuki.gif 0-1.5 s; buyō 回り C); B2, K4; style §1"))
 
-# 霞の柱 (pointer 1): the vertical line
+# ---- 霞の柱 (pointer 1): 慢 快 慢, AS1 快 ----
 rows.append(brow("ru-b-n1a", "rukia/bankai/ru-b-n1a", "opener", "tip", E("ru-b-stance-1", 0), 16, 3, 18,
-    "hazard RU-RING fires at f16 (r 2.6 round her): no melee reach",
-    "霞の柱 opener: from the still figure she lifts the long blade straight up point-down, holds, and drives it into the plaza at her feet; a ring of mist spreads round her.",
-    [("0", "ru-b-stance-1"),
-     ("2-10", "both hands on the hilt, the blade rising vertical and point-down, the hands to head height so the long point clears the plaza; she rises onto her toes (slow, eased)"),
-     ("10-14", "held at the top (tame): the point the one still thing"),
-     ("14-16", "release, a 落とし: the heels and knees drop and carry the point straight down beside her front foot, the arms nearly fixed, the head level"),
-     ("16-19", "the point in the floor, both hands on the hilt, still"),
-     ("20-30", "held: the ring of mist spreads, she is the still centre"),
-     ("31-36", "she sinks a little, hands still on the hilt: the pose ru-b-n1b starts from")],
-    ["two-hand vertical plunge", "one hand, reversed grip, the left palm open above the pommel"],
-    skip={"reach": "hazard: RU-RING's look", "tip_floor": "the point is set into the plaza on purpose (f14-19)"},
-    why="martial §6 C (furikaburi: the blade up as the heels rise, held at the top, the cut is the arrival); games §3 / P2.6 C (Rimururu: plant, hold 10-20 f, then it erupts) and P2.2 B (a still figure, a moving world); buyō style-refs §1 C (落とし); Bankai B4"))
+    "hazard RU-RING at f16 (r 2.6 round her): " + HAZ,
+    "Canon's battle stance: both hands raise the blade vertical before her face and hold; then drive it point-down at her feet: the ring.",
+    [("0", "ru-b-stance-1"), ("2-6", SLOW(16, 6) + " The coil: both hands raise the blade vertical before her face; the sleeves fall to the elbows (K2)"),
+     ("6-13", "held"), ("14-16", "the snap: the blade driven point-down at her feet, the heels down"),
+     ("17-25", "held, the point in the plaza at her feet, both hands on the pommel"), ("26-36", "n1b's f0 (unchanged)")],
+    ["from the stance: raise, hold, drive", "from ru-hakka-in's raise (row above), the drive added"],
+    tempo="慢", status="new", skip={"reach": HAZ, "tip_floor": FLOOR},
+    why="canon A ('hold up Sode no Shirayuki in a battle stance'; Ep411's vertical guard); B4, K2; style §1"))
 rows.append(brow("ru-b-n1b", "rukia/bankai/ru-b-n1b", "link", "tip", E("ru-b-n1a"), 13, 3, 18,
-    "hazard RU-PILLAR-SELF fires at f13 (r 2.8 round her): no melee reach",
-    "The pillar rises: from the point in the floor she draws the long blade straight up overhead in one line close to her body, rising onto her toes; arm and blade one vertical line to the sky.",
-    [("0", "ru-b-n1a's last pose"),
-     ("2-9", "sink a little, both hands low on the hilt, the point still near the floor (eased)"),
-     ("9-11", "held"),
-     ("11-13", "release: the blade drawn straight up overhead in one line close to her body, the body rising onto the toes with it"),
-     ("13-16", "full height, arm and blade one vertical line, stopped dead (no overshoot)"),
-     ("17-26", "frozen tall: the pillar rises round her"),
-     ("27-33", "both hands high on the hilt, the blade still overhead: the pose ru-b-n1c starts from")],
-    ["two hands all the way up", "the right hand alone goes up, the left palm open at the chest"],
-    skip={"reach": "hazard: RU-PILLAR-SELF's look"},
-    why="games §1 B and P2.4 C (Brave Souls: the pillar from the ground to the sky with her at its centre); anime §6 D (the pillar: rising on the toes, a hard stop, the ribbon trailing); C4"))
+    "hazard RU-PILLAR-SELF at f13 (r 2.8 round her): " + HAZ,
+    "From the planted point, nothing; then the blade ripped straight up along her body to overhead, onto the toes: the pillar.",
+    [("0", "n1a's last pose"), ("1-8", FAST(13, 8) + " The mist ring spreads (look)"),
+     ("8-13", "one unbroken rip: the blade drawn up along her body to overhead, onto the toes, one line from the feet to the tip"),
+     ("13-16", "the pillar"), ("17-24", "held tall (the sleeves at the shoulders, the hem lifted: K2, K6)"), ("25-33", "the arms stay high: n1c's f0")],
+    ["from n1a's last pose: one rip, keyed at the hip, the chest, the head and overhead", "from ru-s-tsurara's lift (seed only), carried to overhead"],
+    tempo="快", status="new", skip={"reach": HAZ},
+    why="canon A (the pillar rising from where she stands); B4, K2, K6; style §1"))
 rows.append(brow("ru-b-n1c", "rukia/bankai/ru-b-n1c", "ender", "tip", E("ru-b-n1b"), 16, 3, 30,
-    "hazard RU-PILLAR-SELF fires at f16 (r 3.4 round her, the sky pillar): no melee reach",
-    "The sky pillar driven down: both hands raised high, held, then the blade brought straight down point-first to her feet in one fall, the body dropping with it; frozen low.",
-    [("0", "ru-b-n1b's last pose (both hands high, the blade overhead)"),
-     ("2-10", "the blade turned point-down above her head, the arms straight up, onto the toes (slow)"),
-     ("10-14", "held, the highest she gets"),
-     ("14-16", "release, a 落とし: the knees drop and carry the blade straight down point-first to her feet"),
-     ("16-19", "the point at the plaza by her front foot, low, still"),
-     ("20-32", "frozen low"),
-     ("33-48", "a slow rise into ru-b-stance-1's f0, the head lifting last")],
-    ["from ru-drop (decompile, seed only): its raise-and-bring-down, f0 re-keyed to n1b's end, re-timed to S 16",
-     "one hand: the left palm stays open up at the sky as the blade falls"],
-    frm=["ru-drop"], skip={"reach": "hazard: RU-PILLAR-SELF's look", "tip_floor": "the point is driven to the plaza on purpose (f16-26)"},
-    why="martial §6 C (the drop is the arrival); buyō style-refs §1 C (落とし) and §2 C (見得: the head last); C4 (an ender's R 30)"))
+    "hazard RU-PILLAR-SELF at f16 (r 3.4 round her, the sky pillar): " + HAZ,
+    "Both hands high, held: the battle stance's raise shown long; then the whole blade dropped point-down to her feet: the pillar to the sky. She is the still centre.",
+    [("0", "n1b's last pose (high)"), ("2-5", SLOW(16, 5) + " The coil: both hands on the hilt high above her head, the head lifting, the point up"),
+     ("5-13", "held"), ("14-16", "the snap: the blade dropped point-down to her feet, the heels down"),
+     ("17-30", "held (the still centre); the ribbons loop round her"), ("31-48", "eased into ru-b-stance-1's pose")],
+    ["from n1b's last pose: hold high, drop", "from ru-drop (seed only)"],
+    tempo="慢", status="new", frm=["ru-drop"], skip={"reach": HAZ, "tip_floor": FLOOR},
+    why="canon A (the release's pillar; the end figure with the ribbons looping); B4, B5, C4; style §1"))
 rows.append(brow("ru-b-as1", "rukia/bankai/ru-b-as1", "link", "tip", AE("ru-b-j2", 10), 10, 3, 20,
-    "hit volume 2.6 m; the W1 tip about 1.9 m as the cut passes in front",
-    "AS1 (霞の柱) out of J1 / J2: the pillar as one cut. One hand, a vertical rising cut at full arm in front of her from low to straight overhead, rising onto her toes; frozen tall at the top. Unlike n1b: one hand, at arm's length in front, fast.",
-    [("0", "J2's pose at its last active frame (blade level at chest height to her right front)"),
-     ("1-6", "the blade dropped low in front of her right knee, the knees softening"),
-     ("6-8", "held"),
-     ("8-10", "release: the body rises onto the toes first, the arm swings the blade straight up in front last"),
-     ("10-13", "active: the blade passing vertical in front of her face"),
-     ("14-20", "stopped dead overhead, frozen tall"),
-     ("21-32", "a slow thaw down into ru-b-stance-1's f0 (AS1 writes pointer 1)")],
-    ["one hand, the arm straight, the left palm open at the chest",
-     "two hands for the start, the left letting go at the top"],
-    skip={"reach": L3, "link": AS_SKIP_LINK},
-    why="games §5 D (an AS: a shorter gesture, not a shorter hold); martial §1.1 B (the body before the hand); Bankai B3"))
+    "hit volume 2.6 m; the ru-ice tip about 1.8 m as the cut passes in front; the rest by L3",
+    "Out of J1 / J2: one-handed, the blade rises in front from low to overhead, onto the toes, frozen at the top.",
+    [("0", "J2's f10 (the blade level out to her right at chest height)"), ("1-5", FAST(10, 5)),
+     ("5-10", "one unbroken rising cut in front, one hand, onto the toes"), ("10-13", "the hit"),
+     ("14-22", "frozen at the top (the sleeve falls: K2)"), ("23-32", "the thaw: down into ru-b-stance-1's pose")],
+    ["from J2's f10: the arm alone rises, then the toes", "from ru-s-hainawa (seed only), re-aimed upward in front"],
+    tempo="快", status="new", aim={"height": [1.3, 2.8], "side": [0.0, 0.25]}, skip={"reach": L3, "link": AS_LINK},
+    why="B4 (the vertical line), K2, K6; style §1"))
 
-# 白霞の波 (pointer 2): the horizontal line
+# ---- 白霞の波 (pointer 2): 快 慢 快, AS2 慢 ----
 rows.append(brow("ru-b-n2a", "rukia/bankai/ru-b-n2a", "opener", "tip", E("ru-b-stance-2", 0), 16, 3, 18,
-    "hazard RU-FAN fires at f16 (0-8 m): no melee reach",
-    "白霞の波 opener, canon's release of the wave: she raises the long blade toward him, then levels it and slides it straight out; the wave leaves the tip.",
-    [("0", "ru-b-stance-2 (blade level at him)"),
-     ("2-10", "the blade rises from level to raised up-forward, the left hand coming to the pommel (slow)"),
-     ("10-13", "held raised"),
-     ("14-16", "release: the blade brought down to level and slid straight out at shoulder height, the arm straight; the body does not travel"),
-     ("16-19", "level, extended, still"),
-     ("20-29", "held: the wave leaves the tip (RU-FAN), the arm and blade one frozen line"),
-     ("30-36", "the blade drawn back level to her right side: the pose ru-b-n2b starts from")],
-    ["from ru-hakka (decompile: raise, then level), f0 re-keyed to ru-b-stance-2",
-     "two hands raised overhead, then levelled"],
-    frm=["ru-hakka"], skip={"reach": "hazard: RU-FAN's look"},
-    why="anime §2 / §6 / §7.2 A (Ep385: the wave is camera- and effect-led; the body slides the blade out and freezes 10-20 f); games §6 C (Rimururu's mirror: the flat plane first, then it leaves); Bankai B1"))
+    "hazard RU-FAN at f16 (0-8 m): " + HAZ,
+    "Canon's slide-out: from the level stance, nothing; then the blade drawn back a hand's width and slid out level at full arm; a dead stop: the wave.",
+    [("0", "ru-b-stance-2 (side-on, the blade level at him)"), ("1-10", FAST(16, 10) + " Frost runs along the blade (L4)"),
+     ("10-16", "one unbroken slide-out: back a hand's width, then out level at full arm, the right sleeve trailing (K3), the left hand to her line"),
+     ("16-19", "a dead stop: the wave"), ("20-26", "held (the sleeve settles: K1)"), ("27-36", "eased: n2b's f0")],
+    ["from the stance: only the sword arm and shoulder move", "from ru-hakka's level slide (seed only)"],
+    tempo="快", status="new", frm=["ru-hakka"], skip={"reach": HAZ, "tell": FAST_TELL},
+    why="canon A (the blade held level, slid out horizontally, then the wave; HakkaNoTogame.gif 10.2-11.4 s); B1, K3; style §1"))
 rows.append(brow("ru-b-n2b", "rukia/bankai/ru-b-n2b", "link", "tip", E("ru-b-n2a"), 14, 3, 18,
-    "hazard RU-FAN fires at f14 (0-9 m): no melee reach",
-    "The surge widens: a level sweep across the front at shoulder height, right to left, at full arm; the widening is RU-FAN's look, the body's arc no wider than J1's.",
-    [("0", "ru-b-n2a's last pose (blade level on her right)"),
-     ("2-10", "the chest turned away, the blade drawn further back level (eased)"),
-     ("10-12", "held"),
-     ("12-14", "release: the hips turn through first, the sweep right to left last, level, full arm"),
-     ("14-17", "the arc across the front"),
-     ("18-20", "carried past his line, decelerating, stopped dead to her left"),
-     ("20-26", "frozen"),
-     ("27-34", "both hands gather the hilt at her right hip, blade level pointing at him: the pose ru-b-n2c starts from")],
-    ["one arm, full extension", "both arms, the left hand on the pommel"],
-    skip={"reach": "hazard: RU-FAN's look"},
-    why="anime §7.2 A (the wave's width is the effect's and the camera's, not the body's: the intent narrowed); games P2.6 C (carried past, then frozen); Bankai B1, B3"))
+    "hazard RU-FAN at f14 (0-9 m): " + HAZ,
+    "Hakuren's high guard: both hands raise the blade vertical high and hold; then cut down and forward to level at shoulder height: the wave off the tip.",
+    [("0", "n2a's last pose"), ("2-5", SLOW(14, 5) + " The coil: both hands take the hilt and raise the blade vertical high before her; the sleeves fall (K2)"),
+     ("5-11", "held"), ("12-14", "the snap: down and forward to level at shoulder height, pointed at him"),
+     ("14-17", "a dead stop, level"), ("18-24", "held"), ("25-34", "eased: n2c's f0 (the blade level forward, both hands)")],
+    ["from n2a's last pose: raise two-handed, hold, cut to level", "from ru-s-hakuren's high guard (seed only)"],
+    tempo="慢", status="new", frm=["ru-s-hakuren"], skip={"reach": HAZ},
+    why="canon A (the wave 'similar to Hakuren'; Hakuren's two-hand high guard, ch. 235); B1, K2; style §1"))
 rows.append(brow("ru-b-n2c", "rukia/bankai/ru-b-n2c", "ender", "tip", E("ru-b-n2b"), 16, 3, 32,
-    "hazard RU-FAN fires at f16 (0-10 m): no melee reach",
-    "The full wave (canon: 'the ice blade held level, slid out horizontally'): both hands hold the long blade level beside her right hip, point at him; she holds, then slides it straight out at full stretch; a long frozen end. Straight, no arc: unlike n2a (raised then out) and n2b (sweep).",
-    [("0", "ru-b-n2b's last pose"),
-     ("2-11", "the hilt drawn back to the right hip, the blade level pointing at him, the body sinking a little"),
-     ("11-14", "held (tame): the point on him"),
-     ("14-16", "release: the blade slid straight forward, the arms extending, level; the root eases in under it, the body otherwise still"),
-     ("16-19", "extended, still"),
-     ("20-34", "frozen long; the head arrives last, along the blade (見得)"),
-     ("35-50", "a slow thaw into ru-b-stance-2's f0")],
-    ["the level slide, thrust-like, straight", "the slide with a small rising lift at the end"],
-    skip={"reach": "hazard: RU-FAN's look"},
-    why="canon A ('the ice blade held level, slid out horizontally'); anime §6 A/D (the arm freezes extended; the camera and the effect do the rush); buyō style-refs §2 C (見得); C4 (R 32)"))
+    "hazard RU-FAN at f16 (0-10 m): " + HAZ,
+    "From the level blade, nothing; then both hands drive it straight out at full arm, rising onto the toes; frozen longest while the cloth settles.",
+    [("0", "n2b's last pose"), ("1-10", FAST(16, 10)),
+     ("10-16", "one unbroken drive: the hilt to the chest and straight out at full arm, onto the toes (K6)"),
+     ("16-19", "a dead stop: the full wave"), ("20-34", "frozen longest (the hem, sleeves and ribbon settle: K1)"), ("35-50", "the thaw into ru-b-stance-2's pose")],
+    ["from n2b's last pose: pull and drive as one motion", "from ru-s-byakurai's push (seed only), two-handed"],
+    tempo="快", status="new", skip={"reach": HAZ},
+    why="canon A (the wave over the city); B1, B3, K1, K6; style §1"))
 rows.append(brow("ru-b-as2", "rukia/bankai/ru-b-as2", "link", "tip", AE("ru-b-j4", 10), 12, 3, 16,
-    "hit volume 3.5 m; the W1 tip about 1.9-2.0 m",
-    "AS2 (白霞の波) out of J3 / J4: the wave that lifts. The long blade level at full arm sweeps left to right at waist height and, at the end of the sweep, flicks up to shoulder height: the wave throws him up. Unlike n2b: lower, the other way, and it rises at the end.",
-    [("0", "J4's pose at its last active frame (blade low, sweeping across to her left)"),
-     ("1-6", "the blade rises to waist height on her left, the chest turned toward it"),
-     ("6-9", "held"),
-     ("9-12", "release: the hips turn first, the sweep left to right at waist height last, the arm straight, rising at its end"),
-     ("12-15", "active: the blade lifting to shoulder height out to her right front"),
-     ("16-18", "stopped dead, raised"),
-     ("18-22", "frozen"),
-     ("23-30", "a slow thaw into ru-b-stance-2's f0 (AS2 writes pointer 2)")],
-    ["one hand, the sweep from the chest turn, the rise from the wrist and shoulder",
-     "both hands for the rise: the left joins on the pommel at the end of the sweep"],
-    skip={"reach": L3, "link": AS_SKIP_LINK},
-    why="games P2.6 C and §5 D (an AS: a shorter gesture, not a shorter hold); Bankai B3"))
+    "hit volume 3.5 m; the ru-ice tip about 1.8 m; the rest by L3",
+    "Out of J3 / J4: the blade carried low to her left and held, the wrist cocked; then the rising sweep left to right: the wave lifts him.",
+    [("0", "J4's f10 (the blade at knee height crossing to her left)"),
+     ("1-4", SLOW(12, 4) + " The coil: the blade low on her left, the wrist cocked, the edge up"),
+     ("4-9", "held"), ("10-12", "the snap: the rising sweep left to right, up to shoulder height"),
+     ("12-15", "the hit"), ("16-18", "a dead stop high on her right; held"), ("19-30", "the thaw into ru-b-stance-2's pose")],
+    ["from J4's f10: cock, hold, rise", "from ru-s-hyoreki (seed only), the arc widened"],
+    tempo="慢", status="new", aim={"height": [0.55, 1.3]}, skip={"reach": L3, "link": AS_LINK},
+    why="B1, B3; style §1"))
 
-# 風化 (pointer 3): the diagonal line; touch, lock, crumble with the long blade (not zero's palm)
+# ---- 風化 (pointer 3): 慢 快 慢, AS3 快 → AS3b 慢 ----
 rows.append(brow("ru-b-n3a", "rukia/bankai/ru-b-n3a", "opener", "tip", E("ru-b-stance-3", 0), 16, 3, 18,
-    "the tip 2.4 m on f16-18 (within 0.15; + the sim's 3.0 m slide): " + BLADE + " at the full glide-lunge (the pilot's 1.90 m becomes about 2.30 with W1)",
-    "風化's touch: from the diagonal stance she glides in and lays the long blade's tip on his chest at full arm. A touch, not a stab: the tip arrives and stops.",
-    [("0", "ru-b-stance-3 (the blade slanting down from high on her right)"),
-     ("2-11", "the sword hand lowers to shoulder height and draws back, the point still aimed at him; the body leans forward a little (slow)"),
-     ("11-14", "held (the tell): the point on his chest from afar (seme)"),
-     ("14-16", "release, snapped: the arm extends straight forward at shoulder height as the sim's glide ends, the blade slanting a little down to his chest; the trunk quiet"),
-     ("16-19", "the tip on him, stopped dead: a touch, no push"),
-     ("20-28", "held on him (the touch key)"),
-     ("29-36", "the back foot steps up and the left hand comes to the pommel: the pose ru-b-n3b starts from")],
-    ["the pilot's flash-step thrust (docs/research/anim-pipeline/pilot/b1_a1) as the lunge base, the thrust ending in a held touch",
-     "upright glide, only the arm extends: the stillness in the trunk"],
-    frm=["docs/research/anim-pipeline/pilot/b1_a1"],
-    why="martial §6 C (Sakudō S9: the kensen touches lightly, no push); games P2.6 C (touch, press, crumble: three keys, snapped between); anime §6 D (the tip touches and stops); the sim's slide 3.0 carries the glide (C2's exception); Bankai B8"))
+    "the tip 2.4 m on f16-18 (audit 2.25-2.55; + the sim's 3.0 m glide). Measured: the pilot's glide thrust on ru-ice draws 2.254 (passes by 0.004): full arm and a lean at the touch",
+    "The touch: the hilt drawn back along the diagonal and held while she glides in, the point on his chest line; then the point laid on his chest: a touch, not a stab.",
+    [("0", "ru-b-stance-3"), ("2-5", SLOW(16, 5) + " The coil: the hilt drawn back along the diagonal to her right shoulder, the point still on his chest line"),
+     ("5-13", "held while the sim glides her in (the hem trails: K1)"),
+     ("14-16", "the snap: the point extended along the diagonal onto his chest at full arm, a lean"),
+     ("16-19", "held ON him"), ("20-27", "held"), ("28-36", "eased: the tip still at him: n3b's f0")],
+    ["from the pilot's glide thrust (docs/research/anim-pipeline/pilot/b1_a1, seed only; weapon ru-ice) re-aimed along the diagonal", "from the stance: only the arms and the lean move"],
+    tempo="慢", status="new",
+    why="canon A (the official 「氷の塵となって風化」: the touch first); B7; style §1"))
 rows.append(brow("ru-b-n3b", "rukia/bankai/ru-b-n3b", "link", "tip", E("ru-b-n3a"), 12, 3, 18,
-    "hit volume 2.6 m; the W1 tip about 2.3 m at most (0.15-0.3 short)",
-    "The deep freeze (the lock, stun 28): the tip still on him, both hands on the hilt; she turns the long blade flat and presses it across him in one short push. Small, close, held.",
-    [("0", "ru-b-n3a's last pose (the tip on him, the left hand at the pommel)"),
-     ("2-8", "the wrists turn the blade flat, the elbows bending, the body sinking a little (slow)"),
-     ("8-10", "held"),
-     ("10-12", "release: a short push forward with both arms, the hips first (the press key, snapped)"),
-     ("12-15", "pressed, still"),
-     ("16-24", "held pressed (a tame on contact: the lock)"),
-     ("25-32", "the right hand alone keeps the hilt and the blade is drawn back toward her right shoulder, still slanting at him: the pose ru-b-n3c starts from")],
-    ["two hands, the blade flat", "the left palm on the blade's spine, pressing it down on him"],
-    skip={"reach": L3},
-    why="martial §6 C (the press is a tame on contact); anime §6 D (the press held 15-30 f @60: R 18 holds about 9); games P2.6 C; Bankai B8"))
+    "hit volume 2.6 m; the ru-ice tip about 2.2 m pressed in; the rest by L3",
+    "The press: the tip on him, nothing; then both hands turn the blade flat and press it in a short way: he freezes.",
+    [("0", "n3a's last pose"), ("1-7", FAST(12, 7) + " The frost spreads from the tip (look)"),
+     ("7-12", "one unbroken press: both hands on the hilt, the blade turned flat, pressed in a short way, the body leaning in"),
+     ("12-15", "the hit"), ("16-24", "held pressing (stun)"), ("25-32", "eased: the blade withdrawn a little along the diagonal: n3c's f0")],
+    ["from n3a's last pose: the second hand joins, turn, press", "the press as a 5 f push from the held touch"],
+    tempo="快", status="new", skip={"reach": L3},
+    why="B7 (the press, a tame on contact); style §1"))
 rows.append(brow("ru-b-n3c", "rukia/bankai/ru-b-n3c", "ender", "tip", E("ru-b-n3b"), 16, 3, 32,
     "hit volume 3.2 m: drawn by L3's ice dust on him",
-    "The crumble to dust: no swing through him. She draws the long blade slowly back up to her right shoulder along the diagonal, holds it there, then one short sharp turn of the wrist turns the edge up; he crumbles to ice dust. Unlike AS3b: the blade never passes through him.",
-    [("0", "ru-b-n3b's last pose"),
-     ("2-11", "the blade drawn slowly back and up along the diagonal to her right shoulder"),
-     ("11-14", "held, dead still"),
-     ("14-16", "release: one short sharp turn of the wrist, the edge up: the wrist leads, the arm stays, the flat flashing as it turns (扇の手)"),
-     ("16-19", "still"),
-     ("20-34", "frozen (the crumble is L3's dust)"),
-     ("35-50", "a slow thaw into ru-b-stance-3's f0")],
-    ["the wrist alone at the release", "the wrist and a small rise onto the toes"],
-    skip={"reach": L3},
-    why="buyō style-refs §2 C (扇の手: the wrist leads, the arm stays, the flat flashes); anime §6 D (the crumble a 2-3 f wrist burst, the end frozen); games §3 C (Rimururu: solidify, then shatter); Bankai B8; C4 (R 32)"))
+    "The crumble: the blade withdrawn slowly along the diagonal to her right shoulder and held; then one wrist turn and he crumbles to ice dust.",
+    [("0", "n3b's last pose"), ("2-6", SLOW(16, 6) + " The coil: the blade withdrawn along the diagonal to her right shoulder, the point still toward him"),
+     ("6-13", "held"), ("14-16", "the snap: the wrist turns (扇の手, the wrist leads, the flat flashes)"),
+     ("17-31", "held (zanshin), the head last (見得)"), ("32-50", "eased into ru-b-stance-3's pose")],
+    ["from n3b's last pose: withdraw, hold, turn the wrist", "from ru-s-k2 (seed only), its cut replaced by the wrist turn"],
+    tempo="慢", status="new", skip={"reach": L3},
+    why="canon A (「氷の塵となって風化」); B7, C4; style §1"))
 rows.append(brow("ru-b-as3", "rukia/bankai/ru-b-as3", "link", "tip", AE("ru-b-j5", 14), 10, 3, 14,
-    "hit volume 3.4 m; the W1 tip about 2.0-2.1 m with the half step",
-    "AS3 (風化) out of J5: from J5's raised end the long blade comes down the diagonal, high right to low left, through him at full arm with a half step; frozen low on her left.",
-    [("0", "J5's pose at its last active frame (the blade rising past her right shoulder)"),
-     ("1-6", "the blade lifted the rest of the way above her right shoulder, the weight back"),
-     ("6-7", "held"),
-     ("7-10", "the push: the front foot lands the half step on f10 as the blade cuts down the diagonal high-right to low-left last, the arm straight"),
-     ("10-13", "active"),
-     ("14-17", "carried past his line, decelerating, stopped dead low on her left"),
-     ("17-26", "frozen low on her left: the pose ru-b-as3b starts from")],
-    ["one hand, the half step", "two hands, no step, the lean"],
-    skip={"reach": L3, "link": AS_SKIP_LINK},
-    why="martial §2.2 C (S11: the blade up as the back foot pushes, down as the front lands; S5: the foot at or after the hit); games P2.6 C; Bankai B3"))
+    "hit volume 3.4 m; the ru-ice tip about 2.0 m with the half step; the rest by L3",
+    "Out of J5: the blade still high, nothing; then the diagonal cut from high right to low left through him with a half step; a dead stop.",
+    [("0", "J5's f14 (the blade high on her right)"), ("1-5", FAST(10, 5)),
+     ("5-10", "one unbroken diagonal cut, high-right to low-left, with a half step"), ("10-13", "the hit"),
+     ("14-26", "a dead stop low on her left; held (the sleeves swing on: K1): AS3b's f0")],
+    ["from J5's f14: the cut as one motion", "from ru-s-sojin (seed only), its swing kept, the coil removed"],
+    tempo="快", status="new", skip={"reach": L3, "link": AS_LINK},
+    why="B4 (the diagonal), B2 (the half step), K1; style §1"))
 rows.append(brow("ru-b-as3b", "rukia/bankai/ru-b-as3b", "ender", "tip", E("ru-b-as3"), 14, 4, 32,
     "hit volume 3.4 m: drawn by L3's ice dust on him",
-    "The second stroke: from low left the long blade cut back up the same diagonal, low-left to high-right, through him again (an X with AS3); it stops dead high on her right, frozen, and he crumbles to dust.",
-    [("0", "ru-b-as3's last pose (low on her left)"),
-     ("2-10", "the knees soften, both hands on the hilt low by her left knee (slow)"),
-     ("10-12", "held"),
-     ("12-14", "release: the body lifts first, the rising diagonal cut last"),
-     ("14-18", "active: through him, stopping dead high on her right"),
-     ("19-32", "frozen; the head arrives last (見得)"),
-     ("33-49", "a slow thaw into ru-b-stance-3's f0 (AS3 writes pointer 3)")],
-    ["two hands, the lift onto the toes", "one hand, the left palm opening toward him at the stop"],
-    skip={"reach": L3},
-    why="anime §3 D (brittle: a dead stop at the extreme); buyō style-refs §2 C (見得); C4 (R 32)"))
+    "From low-left the wrist cocks and holds; then the reverse rising diagonal crosses AS3's line into an X, frozen high right; he crumbles.",
+    [("0", "AS3's last pose"), ("2-5", SLOW(14, 5) + " The coil: the wrist cocked, the blade edge-up, the body coiled low-left"),
+     ("5-11", "held"), ("12-14", "the snap: the reverse rising diagonal, low-left to high-right"),
+     ("14-18", "the hit"), ("19-35", "frozen high on her right (the hem lifted: K6)"), ("36-49", "the thaw into ru-b-stance-3's pose")],
+    ["from AS3's last pose: cock, hold, rise", "from ru-s-shirafune (seed only), its arc mirrored to rise"],
+    tempo="慢", status="new", skip={"reach": L3},
+    why="B4, B7, C4, K6; style §1"))
+
+# ------------------------------ groups (the pipeline's batches) ------------------------------
+groups = [
+ {"group": 1, "clips": ["ru-z-j1", "ru-z-j2", "ru-z-j3"], "why": "RE-CUT (R20): one refine cell each on the accepted sheet, in parallel (the root is 0 in every key, so J1's last = J2's f0 and J2's last = J3's f0 do not move). After install the lead un-ignores duel-look/tests/art.rs art_rukia_zero_j_reach. Rung 5: hold J on the page and look at each frozen tell"},
+ {"group": 2, "clips": ["ru-z-j4", "ru-z-j5", "ru-z-sa"], "why": "the NA's tail: j4 then j5 (serial); sa in parallel. The review shows the five J strips and the five frozen tells side by side: five silhouettes?"},
+ {"group": 3, "clips": ["ru-z-n1a", "ru-z-n1b", "ru-z-n1c", "ru-z-as1"], "why": "凍觸 慢快慢 + AS1 快. Serial n1a > n1b > n1c; as1 after group 1"},
+ {"group": 4, "clips": ["ru-z-n2a", "ru-z-n2b", "ru-z-n2c", "ru-z-as2"], "why": "氷震 快慢快 + AS2 慢. Serial n2a > n2b > n2c; as2 after ru-z-j4"},
+ {"group": 5, "clips": ["ru-z-n3a", "ru-z-n3b", "ru-z-n3c", "ru-z-as3", "ru-z-as3b"], "why": "静止 快慢快 + AS3 慢 > AS3b 快. Two serial chains; as3 after ru-z-j5"},
+ {"group": 6, "clips": ["ru-b-stance-1", "ru-b-stance-2", "ru-b-stance-3", "ru-hakka-in", "ru-hakka-slide"], "why": "the Bankai's stances in parallel (`apart` on the three); ru-hakka-in after stance-1; ru-hakka-slide after ru-hakka-in. ru-ice is in the data already (no stub). Audit the Bankai idle ru-s-stance once with ru-ice for tip_floor"},
+ {"group": 7, "clips": ["ru-b-j1", "ru-b-j2", "ru-b-j3", "ru-b-j4", "ru-b-j5", "ru-b-sa"], "why": "after question 2 is answered (it decides B_SLIDE). Serial j1 > j5; sa after j1"},
+ {"group": 8, "clips": ["ru-b-n1a", "ru-b-n1b", "ru-b-n1c", "ru-b-as1"], "why": "霞の柱 慢快慢 + AS1 快. Serial n1a > n1c (after ru-b-stance-1); as1 after ru-b-j2"},
+ {"group": 9, "clips": ["ru-b-n2a", "ru-b-n2b", "ru-b-n2c", "ru-b-as2"], "why": "白霞の波 快慢快 + AS2 慢. Serial (after ru-b-stance-2); as2 after ru-b-j4"},
+ {"group": 10, "clips": ["ru-b-n3a", "ru-b-n3b", "ru-b-n3c", "ru-b-as3", "ru-b-as3b"], "why": "風化 慢快慢 + AS3 快 > AS3b 慢. Two serial chains (after ru-b-stance-3; as3 after ru-b-j5)"},
+]
 
 notes = [
- "ANSWERS (the user, 2026-12-19): plan 「可以」; reach 「特效補＋卍解長冰刀」 (zero's gaps by looks L1/L2; the Bankai gets its own longer ice blade, W1; the rest by L3); NA 「也改 5 段」 (zero and the Bankai J1>J2>J3>J4>J5, as-by-press [1,1,2,2,3], J5 the stagger ender, J3 a flinch link); clips 「每招各自新做」 (every move its own new clip: AS1-AS3b in both forms, the Bankai's 風化 and every former verbatim reuse; library clips only seed a new clip through `from`).",
- "MOVE DATA (done, 2026-12-19, DUEL_RUKIA_CORE §18): moves.json carries every row's move with the S / A / R the rows use (zero J1-J5 14/3/12, 8/3/13, 9/3/14, 8/3/13, 12/3/20; Bankai J1-J5 14/3/11, 8/3/12, 9/3/13, 8/3/12, 12/3/18; checked row by row against moves.json by the research pass). The audit reads frames, the hit volume and clip_speed from moves.json through the row's `move` id, never from the row's prose; the sheet's f are game frames and the compiler scales them by the move's clip_speed.",
- "FRAMES: f is game frames at 60 Hz; length = S + A + R as in the pilot row (not `whiff`); the hit key on S. Stances: dur 2.4 s = f 144, beats 0-144 (docs/research/rukia-stances/plan.json notes: do NOT rescale). The NA frames (in moves.json since §18, mirroring the Shikai §17): zero J3 9/3/14, J4 8/3/13, J5 12/3/20; Bankai J3 9/3/13, J4 8/3/12, J5 12/3/18.",
- "NA REACH (proposed to the lead, a sim number): the ender keeps the long reach, J3 drops to the links' reach. Zero J1-J4 1.6, J5 1.8 (J3 was 1.8); Bankai J1-J4 1.8, J5 2.2 (J3 was 2.2). If the lead keeps J3's old reach (and gives J4 the same), only the J3 / J4 rows' reach line changes and each row's direction 2 (a lean / half step) is the one to open with.",
- "NA AS ONE RISING STRING: each link adds a part of the body. Zero: J1 the arm (rising draw), J2 the arm and a light hip (waist backhand), J3 the hips (the point), J4 the knees and a half step (the low line), J5 a full step and a quarter turn (shoulder sweep, frozen). Bankai: J1 / J2 the arm (level sweeps, planted), J3 the trunk (the vertical cut, two hands), J4 the knees (the low sweep), J5 a half step and the rise onto the toes (the rising diagonal, frozen longest).",
- "REACH CEILING (measured 2026-12-19 with anim.py cell on the decompiled Shikai clips, DUEL_DATA_DIR = a scratch copy with a stub ru-hakka-blade; CORRECTED by the unblock pass: the 'planted' cuts are not planted, they carry 0.22-0.40 m of root forward, and every number below is AS KEYED, with that slide-in): sode-no-shirayuki (len 0.9 x scale 0.8 = 0.72 m drawn): the Shikai's cuts as keyed 1.42-1.54 m (ru-s-j1 / j2 / j3, ru-s-enbu; with the root zeroed 1.17-1.28), a cut with a step 1.62 (ru-s-k3), ru-thrust 1.66, the pilot's flash-step thrust 1.90. The same clips with the stub at len 1.4: planted 1.78 / 1.87 / 1.93 / 1.80, the step-cut 2.00, ru-thrust 2.06 (so the pilot's lunge about 2.30); at len 1.5: planted 1.88 / 1.95 / 2.01 / 1.86 (the top overshoots J1-J4's 1.95), the step-cut 2.07. W1 is len 1.4. tip_floor with W1: worst -0.20 (ru-s-k3's low start; limit -0.5): low beats keep the long tip above the plaza.",
- "REACH BY SLIDE-IN (the unblock pass, 2026-12-19, after group 1's ru-z-j1 round 1 blocked on reach, 3 of 3 cells at art 0.86-1.31 m): no tool or data-copy fault (ru-s-j1 on ru-j1 1.5: art 1.418, -0.08, passes; on ru-z-j1 1.6: -0.18; the same on both duel-tools builds and on the repo data and the scratch copy; zero uses the Shikai's weapon). Every shipped Rukia key whose tip draws 1.45 m or more carries 0.24-0.66 m of root forward; with the root zeroed no shipped Rukia key draws more than 1.39 m. So zero's 1.6 m links are drawn by a slide-in on the release (SLIDE), seeded from a shipped hit key with its art measured (each row's `library`, the brief's LIBRARY slot verbatim). Measured with from-only probe sheets (f0 the stance, ru-s-j1 key 2 at S-6 held to S-3, the seed eased in at S and held to the last active frame, back to the stance at the end; audit f318e07b): on ru-z-j1 ru-s-k3 key 4 (art 1.65), ru-drop key 3 (1.60), ru-s-hyoreki key 1 (1.54), ru-s-k1 key 4 (1.64) all 1.0; ru-s-j1 key 3 0.95 (foot_slide 0.38), with its root at 0.40 / 0.45 0.95 (foot_slide 0.43 / 0.46); on ru-z-j3 ru-drop key 3 and ru-thrust key 4 1.0; on ru-z-j2 ru-s-shirafune key 6 (1.53) and ru-s-j2 key 4 (1.47) 0.94, failing only peak_on_hit (weight 1; the probe enters from the stance, not from ru-z-j1's last pose, and its recovery is a straight return, so that is the probe's, not the seed's). Not a skip: L2 is for reach past what the body draws (about 1.9 m). If the lead prefers zero's J1-J4 at the Shikai's 1.5 (a sim number, the lead's), the slide-in shrinks to the Shikai's own 0.24-0.40.",
- "STANCES (the unblock pass): a stance audits 8 floor checks and shipped stances score 1.0, so the audit cannot rank them. Round: attempt 0 on the row's three directions; a refine cell only for a cell under 1.0 (§907: refines on 1.0 sheets were waste). Rank by `anim.py apart`: for every pair (a ru-z-stance-2 cell at 1.0, a ru-z-stance-3 cell at 1.0) run `anim.py apart docs/research/rukia-stances/finalists/ru-s-stance-1 <s2 cell> <s3 cell>` (the installed pointer-1 stance zero keeps); a pair is eligible when all three rows are ok; the finalists are the eligible pair with the largest smallest `joints` over its three rows, plus a second pair only if within 0.02 of it and not sharing both cells. No eligible pair: hand back blocked with the apart rows. apart's limits (joints 0.12 / tip 0.5) are first guesses, not calibrated (§907: the Shikai's 2 and 3 passed at joints 0.063 on the tip rule alone), so the group review decides the look.",
- "HAZARDS: their reach is skipped; their beats are keyed to the hazard's frames (RU-MARK placed at f2, fires at S; RU-LINE / RU-RING / RU-PILLAR-SELF / RU-FAN fire at S). A point set into the plaza may skip tip_floor with the row's reason; floor (the body) still applies.",
- "LINKS: links start with blend 0. A row's last beat names the pose its successor starts from. SA ends on J2's f0 (strings [sa, q, j2]). AS rows (all new now): `enter` is the J they follow at its last active frame (AS1 from J2, AS2 from J4, AS3 from J5, the later of each as-by-press pair), `link` skipped with its reason, installed with blend 3; AS1 / AS2 end on their pointer's stance f0, AS3 on AS3b's f0 and AS3b on stance 3's. `enter` in a sheet is {clip, frame}: frame 'last' (or -1) for a link's predecessor, as the rows write it; an AS row's 'N (its last active frame…)' becomes {clip, frame: N, speed: that move's clip_speed in moves.json}. Never {clip, key} in `enter`: the audit refuses it since f318e07b (before, it was silently read as frame 0). The predecessor must be in the data the tools read: install its accepted node into the scratch copy first (DUEL_DATA_DIR=<copy> anim.py install <node>).",
- "REUSE: one only: zero's pointer-1 stance plays ru-s-stance-1 (the Shikai's, same weapon). Every other move is a new clip. ru-palm, ru-drop, ru-s-tsurara, ru-s-hainawa, ru-flower, ru-hakka, ru-s-j1 and the pilot's b1_a1 are `from` seeds only (decompile, re-key f0, re-time); no move keeps them verbatim.",
- "DISTINCT FROM ITS SIBLING: each AS row's intent names how it differs from its pointer's NS segments; the group review shows the AS strip beside them (they are in the same group).",
- "STILLNESS vs THE AUDIT: zero's 'still' is a held pose away from frame 0 (tell) and a short sharp beat at S (rhythm, peak_on_hit); never a body that does not move at S.",
- "FRAME LIMIT (research pass, 2026-12-19; style.md 'The frame limit'): canon's hold : burst of about 4-5 : 1 (refs/anime.md §2, A) does not fit inside a startup; a row never asks for a hold its S / A / R cannot carry, and never changes S / A / R (the sim's; the user decides). The long stillness is placed in the stances (144 f), the held tell inside S, the hit pose and the R after it (longest on the enders: the next press eats a link's R), ru-hakka-in, and the Kikon cines (not this batch). Where a source asked for more than the frames allow, the row's `why` says so (J5, ru-b-j5, the 凍觸 hold).",
- "WHY: every row of groups 2-10 carries `why`: the sources behind its beats (style.md rule ids C* / Z* / B*, refs/<file> § and grade). It is for the Director and the review, not the animator's brief (the brief carries the beats, which already say it).",
- "BANKAI WEAPON: every Bankai row (groups 6-10) is authored with weapon ru-hakka-blade (W1). The pipeline needs only W1's `len` and `base` (clip-fk draws the tip at len x scale from the hand; sheet.py honours DUEL_DATA_DIR): a stub entry (sode-no-shirayuki's mesh with len 1.4) in a scratch copy of rs/duel-data/data unblocks groups 6-10 before the mesh is done (proved: clip-fk reads the un-repinned copy). CACHE: `anim.py cell` keys its cache on the sheet, the audit and manifest.json only, so after editing weapons.json, moves.json or clips.json in a copy without repinning (an `anim.py install` of a predecessor into the scratch copy rewrites clips.json only), delete audit.json in every node that reads it (every downstream link's nodes) before re-running; `anim.py apart` on the Bankai stances also uses it. The Bankai's neutral idle (ru-s-stance) with W1 is audited once in group 6 for tip_floor; if the tip sinks into the plaza, a ru-b-stance idle row is added (the Director).",
- "INSTALL (the lead, after review): kits.json zero core.stances -> [ru-s-stance-1, ru-z-stance-2, ru-z-stance-3], bankai -> [ru-b-stance-1, ru-b-stance-2, ru-b-stance-3]; kits.json bankai `weapon` -> ru-hakka-blade (W1); zero / bankai NA 5 links, as-by-press [1,1,2,2,3] (the lead's sim batch); each move's clip / clip_speed per its row; AS moves blend 3; then duel-tools repin-data and the fast checks. A row whose reach is skipped for a look (L1-L3) is installed only with its look, or with the user's acceptance of the gap: Rukia has no art.rs reach row, so nothing else catches it."
+ "REDESIGN (the user, 2026-12-20): 「絕對零度跟卍解動作請根據原版風格與戰鬥特色重新設計」. style.md §5 lists what changed. The 2026-12-19 answers still hold: 「可以」, 「特效補＋卍解長冰刀」, 「也改 5 段」, 「每招各自新做」; and R19-R25 (DUEL_RUKIA_CORE §18).",
+ "RECUT (measured 2026-12-20, audit 639c719d, the repo data: zero J reach 1.3, slide 0.3): the accepted J1-J3 sheets with root f set to 0.0 on every key after f0 score 1.0 with no failed check; art 1.313 / 1.236 / 1.267 (were 1.649 / 1.549 / 1.666 with the slide-in, which now fail reach at 1.3); aim inside the old bands (J1 0.72-0.82, J2 0.45-0.65 to her right front, J3 0.61-0.96); the frozen frames f11 / f5 / f6 fall inside each sheet's held coil. Body rukia-zero gives the same numbers (same rig and scale).",
+ "ICE (measured 2026-12-20, ru-ice len 1.34, body rukia-bankai, Shikai clips decompiled at the Bankai moves, as keyed with their 0.22-0.40 m slide-in): ru-s-j1 1.755 (J1 band 1.65-1.95), ru-s-j2 1.822, ru-s-j3 1.882, ru-s-enbu 1.738: J1-J4 pass. ru-s-k3 (step-cut) 1.951 vs J5's 2.05-2.35: 0.1 short, so J5 needs its half step and a lean. ru-thrust 2.007; the pilot's glide thrust (b1_a1) 2.254 vs n3a's 2.25-2.55: passes at the edge. tip_floor worst -0.17 (limit -0.5). With the root zeroed (question 2's planted case): 1.502 / 1.656 / 1.565 / 1.566, J5's step-cut 1.599 (it would need its half step for 1.9).",
+ "TEMPO (R23, style §1): each SP row carries `tempo` and its beats say it. 慢 passes the audit as written; 快 passes rhythm and peak_on_hit (the peak is in the last frames); a 快 opener (zero sa, n2a, n3a; Bankai sa, n2a) skips `tell` (FAST_TELL). The Body never turns a 快 row into a 慢 one to pass `tell`.",
+ "ZERO J (R19): the `measure` line of each J row is checked by the Body with clip-fk on the finalist (the audit's `tell` runs on openers only): the coil still on S-4..S-3. A finalist that moves there is not a finalist.",
+ "FRAMES: f is game frames at 60 Hz; length = S + A + R; the hit key on S. Stances: dur 2.4 s = f 144. The rows were checked against moves.json by build_plan.py's check (below).",
+ "HAZARDS: reach skipped; beats keyed to the hazard's frames (RU-MARK placed f2, fires at S; RU-LINE / RU-RING / RU-PILLAR-SELF / RU-FAN at S). A point set into the plaza skips tip_floor; floor (the body) still applies.",
+ "LINKS: links start with blend 0; a row's last beat names its successor's f0. SA ends on J2's f0. AS rows enter at their J's last active frame (AS1 from J2 f10, AS2 from J4 f10, AS3 from J5 f14), link skipped, installed with blend 3. `enter` frame 'last' for a predecessor; install the predecessor into the scratch data copy first (DUEL_DATA_DIR=<copy> anim.py install <node>); delete audit.json in downstream nodes after.",
+ "J4/J5 (measured 2026-12-20, probe sheets on the repo data, body rukia-zero): J5 (reach 1.5, aim 0.6-1.25) with the ru-s-k3 key-4 hit key: root 0 → 1.313 (fails reach), root 0.15 → 1.433 (1.0). J4 (reach 1.3) with the hips 0.15 down: ru-s-hyoreki key 1 at root 0.1 → 1.284, tip 0.69 m up; ru-drop key 3 → 1.393, 0.77 m; ru-s-k3 key 4 → 1.393, 0.83 m: reach passes, so J4's band is 0.3-0.7 and the blade is angled a little down. The recut J1-J3's frozen frames measure 0.000 / 0.002 / 0.001 m of joint motion (clip-fk at each clip_speed, S-4 → S-3).",
+ "STANCES (the Bankai's three, group 6; the rule group 1 used): a stance audits floor checks only and shipped stances score 1.0, so the audit cannot rank them. Round: attempt 0 on the row's directions; a refine cell only for a cell under 1.0. Rank by `anim.py apart`: for every triple (a ru-b-stance-1, -2 and -3 cell, each at 1.0) run `anim.py apart <s1 cell> <s2 cell> <s3 cell>`; a triple is eligible when all three pair rows are ok; the finalists are the eligible triple with the largest smallest `joints` over its rows, plus a second triple only if within 0.02 of it and not sharing all three cells. No eligible triple: hand back blocked with the apart rows. apart's limits (joints 0.12 / tip 0.5) are first guesses, so the group review decides the look.",
+ "CLOTH: the Bankai body's long hem and sleeves are in work; the pipeline cannot see cloth, so K1-K6 live in the beats and the review. Before installing any Bankai clip, look at it on the real page with the cloth (rung 5).",
+ "INSTALL SCOPE: ru-ice is already the Bankai's weapon in every clip it plays (§18.7); the new clips only replace the borrowed ones.",
 ]
+
 look_tasks = {
- "L1": "zero 凍觸: a frost bloom off the left palm that carries a palm strike from about 1 m to the hit volume (ru-z-n1a, ru-z-n1b, ru-z-n1c, ru-z-as1). Look hook in duel-look draw/rukia.rs; presentation only.",
- "L2": "zero: a frost trail off the tip, the spike from the ground, and the shatter on him, carrying 0.3-1.1 m past the drawn tip (ru-z-sa, ru-z-as2, ru-z-n3a, ru-z-n3b, ru-z-as3, ru-z-as3b).",
- "L3": "Bankai: the mist trail off the W1 blade's path and the ice dust on him, carrying what W1 cannot reach (ru-b-sa 2.6, ru-b-as1 2.6, ru-b-n3b 2.6, ru-b-n3c 3.2, ru-b-as2 3.5, ru-b-as3 3.4, ru-b-as3b 3.4). L3a: the blade growing into W1 over ru-hakka-in's hold (f8-18), so the form switch's weapon change does not pop.",
- "W1": {
-   "what": "The Bankai's own weapon `ru-hakka-blade` (weapons.json) and kits.json rukia.bankai.weapon -> it. The user's choice 2026-12-19 (「特效補＋卍解長冰刀」); canon's Bankai blade is 'composed of transparent ice' and 'still resembles its Shikai form' (canon-looks.md), so the length is the game's, not canon's.",
-   "look": "Sode no Shirayuki's shape in ice: a straight, single-edged blade tapering to a fine point, translucent near-white ice (the Bankai's #F0F0F0-#F3FCFC range) with the ice keyline; the hilt white with the diamond wrap; a small bar-shaped guard (the anime close-up, canon-looks.md row 19's default); the long ribbon from the pommel kept, tied where it is today (the pommel cap, base 0.25 behind the blade's base, DUEL_RUKIA_CORE §13.1).",
-   "len": 1.4, "base": 0.25, "drawn": "1.12 m blade at her scale 0.8 (the Shikai's 0.72 m); about 1.3 m with the hilt, a little under her height",
-   "why_this_length": "measured (notes REACH CEILING): at len 1.4 the four planted Shikai cuts draw 1.78-1.93 m, all inside J1-J4's 1.8 band (1.65-1.95); the step-cut draws 2.00, so J5's 2.2 (2.05-2.35) needs only its half step and lean; the pilot's lunge becomes about 2.30, inside n3a's 2.4 band (2.25-2.55). At len 1.5 the planted cuts reach 2.01 and overshoot J1-J4. Nothing a blade can be reaches 2.6 m without a lunge.",
-   "covers": ["ru-b-j1 1.8", "ru-b-j2 1.8", "ru-b-j3 1.8 (its old skip.reach L3 is dropped)", "ru-b-j4 1.8", "ru-b-j5 2.2", "ru-b-n3a 2.4"],
-   "still_L3": ["ru-b-sa 2.6", "ru-b-as1 2.6", "ru-b-n3b 2.6 (0.3 short)", "ru-b-n3c 3.2", "ru-b-as2 3.5", "ru-b-as3 3.4", "ru-b-as3b 3.4"],
-   "blocks": "groups 6-10 need a stub (len and base only) in a scratch data copy; the install of any Bankai clip needs the real mesh in rs/duel-data/data (repin-data, the art viewer's still, the ribbon's tie point checked)",
-   "install_scope": "switching kits.rukia.bankai.weapon puts W1 in EVERY clip the Bankai form plays, not only the new ones: idle, walk, guard, hurt, knockdown, dash, the Kikon cines. Before install, run a tip_floor sweep with W1 over every clip the form references (decompile at its move speed, `anim.py cell`, read tip_floor); a clip that sinks the tip gets a row. Also the startup heap: Rukia's port is recorded at 115.8 of the 116.6 MB --max-heap ceiling, and a new weapon mesh adds to it (run.mjs --max-heap after install).",
-   "guard": "the bar is a default (the anime close-up); canon-looks row 19 leaves the guard to the user, and no clip depends on it: the user can change it when the mesh is shown"
- }
+ "L1": "zero 凍觸: the frost bloom off the left palm, carrying a palm from ~1 m to the hit volume (n1a, n1b, n1c, as1).",
+ "L2": "zero: the frost trail off the tip, the ground spike, the shatter on him (sa, as2, n3a, n3b, as3, as3b).",
+ "L3": "Bankai: the mist off the ice blade's path and the ice dust on him (sa 2.6, as1 2.6, n3b 2.6, n3c 3.2, as2 3.5, as3 / as3b 3.4).",
+ "L4": "NEW: a 快 segment's f0 cue, so the quiet start reads as a taken press: frost on the palm or the tip, the ribbon lifting (zero sa, n1b, as1, n2a, n2c, n3a, n3c, as3b; Bankai sa, n1b, as1, n2a, n2c, n3b, as3). Presentation only.",
 }
-groups = [
- {"group": 1, "clips": ["ru-z-j1", "ru-z-j2", "ru-z-j3", "ru-z-stance-2", "ru-z-stance-3"], "why": "INSTALLED 2026-12-19 (DUEL_RUKIA_CORE §18.4.1). Research re-review (group1_rereview.json): ru-z-j3 RETAKE (a one-frame slide, the free hand thrown behind; a new round that refines the accepted sheet, keeping f0 and the last pose so J4's enter does not move); J1, J2, the two stances KEEP (stance-2's ribbon checked on the real page). The J3 retake runs before group 2's ru-z-j4 cells read J3's last pose"},
- {"group": 2, "clips": ["ru-z-j4", "ru-z-j5", "ru-z-sa"], "why": "the NA's tail, after group 1 and the lead's ru-z-j4 / ru-z-j5 move rows. SERIAL: j4 then j5; ru-z-sa in parallel (it ends on ru-z-j2's f0). The review shows all five J strips in order: does the string rise?"},
- {"group": 3, "clips": ["ru-z-n1a", "ru-z-n1b", "ru-z-n1c", "ru-z-as1"], "why": "凍觸 (L1). SERIAL: n1a then n1b then n1c; ru-z-as1 in parallel (it enters from ru-z-j2, group 1). Can start beside group 2"},
- {"group": 4, "clips": ["ru-z-n2a", "ru-z-n2b", "ru-z-n2c", "ru-z-as2"], "why": "氷震 (hazards; AS2 by L2). SERIAL: n2a then n2b then n2c (n2a starts on ru-z-stance-2, group 1); ru-z-as2 after ru-z-j4 (group 2)"},
- {"group": 5, "clips": ["ru-z-n3a", "ru-z-n3b", "ru-z-n3c", "ru-z-as3", "ru-z-as3b"], "why": "静止 (L2). Two chains in parallel, each SERIAL: n3a then n3b then n3c (n3a starts on ru-z-stance-3, group 1); as3 then as3b (as3 after ru-z-j5, group 2)"},
- {"group": 6, "clips": ["ru-b-stance-1", "ru-b-stance-2", "ru-b-stance-3", "ru-hakka-in"], "why": "the Bankai starts here, after W1's stub. The three stances in parallel; ru-hakka-in after ru-b-stance-1 (it ends on its f0); `apart` on [ru-b-stance-1, ru-b-stance-2, ru-b-stance-3]; audit ru-s-stance with W1 once (tip_floor). Can run beside groups 2-5"},
- {"group": 7, "clips": ["ru-b-j1", "ru-b-j2", "ru-b-j3", "ru-b-j4", "ru-b-j5", "ru-b-sa"], "why": "the Bankai NA and SA, after W1's stub and the lead's ru-b-j3 / j4 / j5 move rows (independent of group 6: J1 and SA enter from ru-s-stance). SERIAL: j1 > j2 > j3 > j4 > j5 (the longest chain of the batch); ru-b-sa after ru-b-j1 (it ends on ru-b-j2's f0 = ru-b-j1's last pose). The review shows the five J strips in order"},
- {"group": 8, "clips": ["ru-b-n1a", "ru-b-n1b", "ru-b-n1c", "ru-b-as1"], "why": "霞の柱. SERIAL: n1a then n1b then n1c (after ru-b-stance-1, group 6); ru-b-as1 after ru-b-j2 (group 7)"},
- {"group": 9, "clips": ["ru-b-n2a", "ru-b-n2b", "ru-b-n2c", "ru-b-as2"], "why": "白霞の波. SERIAL: n2a then n2b then n2c (after ru-b-stance-2, group 6); ru-b-as2 after ru-b-j4 (group 7)"},
- {"group": 10, "clips": ["ru-b-n3a", "ru-b-n3b", "ru-b-n3c", "ru-b-as3", "ru-b-as3b"], "why": "風化 (blade, not palm). Two chains, each SERIAL: n3a then n3b then n3c (after ru-b-stance-3, group 6); as3 then as3b (after ru-b-j5, group 7)"}
-]
-# Audit bands (audit.py `aim`, `tip_at`; the sheet copies the row's `frames.aim` / `tip_at`). height: the striker's height above the
-# floor (m) over the active frames; side: |sideways| / forward from her centre in frame 0's facing. A key may be left out (unbounded).
-# MEASURED = from the accepted cell's clip-fk active samples with 0.05 m margin; the rest INFERRED from the row's beats (her standing
-# pelvis 0.72, chest 0.96, shoulder 1.07 m), loose on purpose: a band says "waist, not overhead", not a pose.
-AIM = {
-    "ru-z-j1": {"height": [0.72, 0.82], "side": [0.0, 0.09]},      # MEASURED: tip 0.77 m, side 0.03
-    "ru-z-j2": {"height": [0.45, 0.65], "side": [0.4, 1.0]},       # the Director's J2 band (review 3): waist, to her right front
-    "ru-z-j3": {"height": [0.61, 0.96], "side": [0.0, 0.06]},      # MEASURED: tip 0.66-0.91 m rising through the thrust, side 0.01
-    "ru-z-j4": {"height": [0.25, 0.80]},                           # INFERRED "knee-to-hip height" sweep (side sweeps across: unbounded)
-    "ru-z-j5": {"height": [0.85, 1.30]},                           # INFERRED "shoulder height" sweep
-    "ru-z-as1": {"height": [0.50, 0.95], "side": [0.0, 0.25]},     # INFERRED striker hand-l "at his waist", straight ahead
-    "ru-z-as2": {"height": [0.10, 0.55]},                          # INFERRED the wrench "to knee height"
-    "ru-b-j1": {"height": [0.85, 1.30]},                           # INFERRED "shoulder height" level sweep
-    "ru-b-j2": {"height": [0.75, 1.15]},                           # INFERRED "chest height" sweep
-    "ru-b-j4": {"height": [0.10, 0.60]},                           # INFERRED "knee height" sweep
-    "ru-b-as1": {"height": [1.30, 2.80], "side": [0.0, 0.25]},     # INFERRED vertical pillar in front of her face, tip overhead
-    "ru-b-as2": {"height": [0.55, 1.30]},                          # INFERRED "waist height", rising toward shoulder at the end
-}
-# tip_at (stances, frame 0): side of her body plane (through the pelvis) and the tip's height ceiling.
-TIP_AT = {
-    "ru-z-stance-2": {"side": "front", "y_max": 0.30},             # MEASURED on the accepted cell: tip 0.24 m, 0.09 m in front
-    "ru-z-stance-3": {"side": "behind"},                           # the blade trails behind her leg (accepted cell: 0.32 m behind, tip 0.01 m)
-    "ru-b-stance-1": {"y_max": 0.30},                              # INFERRED: "tip resting just above the plaza" (side not stated)
-    "ru-b-stance-2": {"side": "front"},                            # INFERRED: the blade level pointing at him
-    "ru-b-stance-3": {"side": "front"},                            # INFERRED: the point aims ahead at his chest
-}
-for r in rows:
-    if r.get("clip") in AIM:
-        r["frames"]["aim"] = AIM[r["clip"]]
-    if r.get("clip") in TIP_AT:
-        r["tip_at"] = TIP_AT[r["clip"]]
-assert set(AIM) | set(TIP_AT) <= {r.get("clip") for r in rows}
-new = [r["clip"] for r in rows if "clip" in r]
-reused = [r for r in rows if "reuse" in r]
-plan = {"batch": "rukia zero + bankai (DUEL_RUKIA_CORE §15.2, §16, §17; plan 「可以」 2026-12-18; revised 2026-12-19 after 「特效補＋卍解長冰刀」「也改 5 段」「每招各自新做」; research pass 2026-12-19 after 「好」)",
-        "style": "see style.md (rewritten 2026-12-19 with sources: shared craft C1-C8; zero Z1-Z11, stillness that strikes; Bankai B1-B11, wide, slow, brittle, with its own long ice blade)",
-        "notes": notes, "look_tasks": look_tasks, "groups": groups,
-        "dropped_reach_skips": {"ru-b-j3": "was L3; W1 covers it (1.8 proposed, or 2.2 with its direction 2's half step)"},
-        "now_checked_by_W1": ["ru-b-j1", "ru-b-j2", "ru-b-j3", "ru-b-j4", "ru-b-j5", "ru-b-n3a"],
-        "totals": {"new": len(new), "reused": len(reused), "slots": len(rows),
-                   "zero_new": sum(c.startswith("ru-z-") for c in new), "bankai_new": sum(c.startswith(("ru-b-", "ru-hakka")) for c in new)},
-        "rows": rows}
+
+plan = {"batch": "rukia zero + bankai, redesign 2026-12-20 (DUEL_RUKIA_CORE §15-§18; R19-R25)", "style": "style.md (2026-12-20)",
+        "notes": notes, "look_tasks": look_tasks, "groups": groups, "rows": rows}
+
+# ------------------------------ checks (run on every build) ------------------------------
+built = [r for r in rows if r["status"] != "keep"]
 grouped = sum((g["clips"] for g in groups), [])
-assert sorted(grouped) == sorted(new) and len(grouped) == len(set(grouped)), (set(new) ^ set(grouped))
-assert all(r.get("weapon") == BW for r in rows if r.get("clip", "").startswith(("ru-b-", "ru-hakka")))
+assert sorted(grouped) == sorted(r["clip"] for r in built) and len(grouped) == len(set(grouped)), "every built row in one group"
+try:
+    moves = {m["id"]: m for m in json.load(open(os.path.join(DATA, "moves.json")))}
+    names = lambda f: set(json.load(open(os.path.join(DATA, f))))
+    bodies, weapons = names("bodies.json"), names("weapons.json")
+except FileNotFoundError:
+    moves = None
+if moves is not None:
+    for r in built:
+        assert r["body"] in bodies and r["weapon"] in weapons, r["clip"]
+        if r.get("move"):
+            m, fr = moves[r["move"]], r["frames"]
+            assert (m["s"], m["a"], m["r"]) == (fr["S"], fr["A"], fr["R"]), (r["clip"], m["s"], m["a"], m["r"])
+tempo = {}
+for r in built:
+    tempo[r["tempo"]] = tempo.get(r["tempo"], 0) + 1
+plan["totals"] = {"slots": len(rows), "keep": len(rows) - len(built),
+                  "recut": sum(r["status"] == "recut" for r in rows), "new": sum(r["status"] == "new" for r in rows),
+                  "tempo": tempo, "groups": len(groups)}
 json.dump(plan, open(OUT, "w"), ensure_ascii=False, indent=1)
-print(plan["totals"])
+print(json.dumps(plan["totals"], ensure_ascii=False))
