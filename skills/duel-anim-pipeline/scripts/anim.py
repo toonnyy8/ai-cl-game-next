@@ -95,7 +95,7 @@ def calibrate(write):
     lim["channel_range"] = [[round(a - 0.1 * (b - a) - 0.0524, 4), round(b + 0.1 * (b - a) + 0.0524, 4)] for a, b in zip(lo, hi)]
     if write:
         A.LIMITS.write_text(json.dumps(lim, indent=1) + "\n")
-    vals, passed, total = {}, {}, 0
+    vals, passed, total, raw = {}, {}, 0, {}
     for name, body, weapon, m in shipped():
         sh = {"clip": name, "body": body, "weapon": weapon, "move": m["id"]}
         try:
@@ -103,7 +103,11 @@ def calibrate(write):
         except S.SheetError:
             continue
         total += 1
+        if m["s"] >= 6:
+            sh["tell"] = m["s"] - 3  # every shipped strike through tell_hold's measure: its raw numbers feed the floors below
         for c in A.judge(A.measure(d, clips[name], sh, m))["checks"]:
+            if c["id"] in ("tell_hold", "trunk_release"):
+                raw.setdefault(c["id"], []).append(c)
             vals.setdefault(c["id"], []).append(c["value"])
             passed[c["id"]] = passed.get(c["id"], 0) + bool(c["ok"])
     print(f"{total} shipped move clips, audit {A.version()}")
@@ -111,6 +115,12 @@ def calibrate(write):
         xs = sorted(xs)
         q = [xs[min(len(xs) - 1, int(p * len(xs)))] for p in (0.05, 0.25, 0.5, 0.75, 0.95)]
         print(f"{cid:12} n {len(xs):3}  pass {passed[cid] / len(xs):4.0%}  p5 {q[0]:<8} p25 {q[1]:<8} p50 {q[2]:<8} p75 {q[3]:<8} p95 {q[4]}")
+    # The floors of tell_hold (release_move_min) and trunk_release (trunk_turn_min / trunk_drop_min) come from these raw numbers
+    # (release_move_min = the median of the S-2..S min step, trunk_*_min = the p25 of the strikes that move that channel at all). tell_hold's still side is hold_speed (the project's).
+    for cid, key, label in (("tell_hold", "move_min", "S-2..S min step (m)"), ("trunk_release", "turn_deg", "pelvis turn S-3..S (deg)"), ("trunk_release", "drop", "pelvis drop S-3..S (m)")):
+        xs = sorted(c[key] for c in raw.get(cid, []))
+        if xs:
+            print(f"  {label:26} n {len(xs):3}  p5 {xs[int(.05 * len(xs))]}  p10 {xs[int(.10 * len(xs))]}  p25 {xs[int(.25 * len(xs))]}  p50 {xs[len(xs) // 2]}")
 
 
 def vocab(body, weapon):

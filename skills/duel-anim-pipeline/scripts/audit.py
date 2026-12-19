@@ -32,6 +32,9 @@ CHECKS = {
     "root_yaw": (1, "the root yaws near a full turn inside the clip: it unwinds through the next clip's blend"),
     "aim": (3, "the striker, in the active frames, is outside the row's height or side band: the hit is on the wrong line (overhead, sideways, too low)"),
     "tip_at": (3, "the blade's tip at frame 0 is on the wrong side of her body plane, or higher than the row allows: the stance does not hold the blade where the row puts it"),
+    "tell_hold": (3, "the frozen tell is not a held pose: the body still drifts on S-4..S-3, or does not move on every one of S-2..S (a still, then a one-frame pop)"),
+    "trunk_release": (2, "the pelvis neither turns nor drops on the release (S-3..S): the arm alone strikes (weight 2, not 3: arm-only strikes are legal, 30 % of shipped strikes have no trunk move; the check is a floor the Director's two reviews justify)"),
+    "measure": (3, "a measure line of the row (a part's distance to the blade, height band, root forward, joint speed on frames) is outside its bound"),
     "tip_floor": (1, "the weapon's tip goes under the floor"),
 }
 
@@ -64,6 +67,40 @@ def hit_window(move, frames):
 def _row(sheet, key):
     """The row's band: the sheet's own field, or the row's `frames` copied whole."""
     return sheet.get(key) or (sheet.get("frames") or {}).get(key)
+
+
+def _measure_rows(d, rows):
+    """The row's machine-readable measure lines. Each: {what, frames: [a, b], min? max? band?, part?}; value = the number of lines
+    outside their bound, each line's worst value reported. what: wrist_to_blade (part's distance to the hand-r -> tip line, m),
+    part_y (part's height, m), root_forward (the root's f channel, m), body_speed (the fastest joint's step, m a frame)."""
+    names, n = d["joints"], d["frames"]
+    out = []
+    for r in rows:
+        a, b = r["frames"]
+        fs = range(max(0, a), min(b, n - 1) + 1)
+        w, part = r["what"], r.get("part")
+        if w == "wrist_to_blade":
+            def val(f):
+                o, tip, p = d["pos"][f][names.index("hand-r")], d["tip"][f], d["pos"][f][names.index(part)]
+                ab = [x - y for x, y in zip(tip, o)]
+                k = max(0.0, min(1.0, sum((q - y) * x for q, y, x in zip(p, o, ab)) / max(sum(x * x for x in ab), 1e-9)))
+                return _d(p, [y + k * x for y, x in zip(o, ab)])
+        elif w == "part_y":
+            val = lambda f: d["pos"][f][names.index(part)][1]
+        elif w == "root_forward":
+            val = lambda f: d["pose"][f][65]
+        elif w == "body_speed":
+            val = lambda f: max(_d(p, q) for p, q in zip(d["pos"][f], d["pos"][f - 1])) if f else 0.0
+        else:
+            raise S.SheetError(f"measure: unknown what {w!r}")
+        lo, hi = r.get("band") or (r.get("min"), r.get("max"))
+        vs = [(val(f), f) for f in fs]
+        worst = max((v, f) for v, f in vs)[0] if hi is not None else None
+        low = min((v, f) for v, f in vs)[0] if lo is not None else None
+        bad = (hi is not None and worst > hi) or (lo is not None and low < lo)
+        out.append({"what": w, "part": part, "frames": [a, b], "min": lo, "max": hi, "lowest": None if low is None else round(low, 3),
+                    "highest": None if worst is None else round(worst, 3), "ok": not bad})
+    return {"value": sum(not r["ok"] for r in out), "lines": out}
 
 
 def measure(d, clip, sheet, move=None, enter=None):
@@ -102,6 +139,24 @@ def measure(d, clip, sheet, move=None, enter=None):
         bad_side = {"front": max(0.0, -off), "behind": max(0.0, off)}.get(ta.get("side"), 0.0)
         bad_h = max(0.0, tip[1] - ta["y_max"]) if "y_max" in ta else 0.0
         out["tip_at"] = {"value": round(max(bad_side, bad_h), 3), "forward": round(off, 3), "y": round(tip[1], 3), "want": ta}
+    if win and sheet.get("role") in (None, "opener", "link", "ender"):
+        s = win[0]
+        # The release (S-3..S): the pelvis turns (the hip line's heading) or drops. Floors: limits.json trunk_* (calibrate).
+        t0 = max(0, s - 3)
+        hip = lambda f: math.atan2(*(d["pos"][f][ji("thigh-r")][i] - d["pos"][f][ji("thigh-l")][i] for i in (0, 2)))
+        turn = max(abs((hip(f) - hip(t0) + math.pi) % (2 * math.pi) - math.pi) for f in range(t0, min(s, n - 1) + 1))
+        drop = d["pos"][t0][ji("pelvis")][1] - min(d["pos"][f][ji("pelvis")][1] for f in range(t0, min(s, n - 1) + 1))
+        out["trunk_release"] = {"value": round(max(math.degrees(turn) / limits()["trunk_turn_min"], drop / limits()["trunk_drop_min"]), 2),
+                                "turn_deg": round(math.degrees(turn), 1), "drop": round(drop, 3)}
+    if (t := _row(sheet, "tell")) is not None and n > t + 3:
+        # The frozen tell at frame T (= S-3): still on T-1..T, moving on each of T+1..T+3 (= S-2..S). Floor: the shipped releases.
+        lim = limits()
+        drift = max(body[t - 1], body[t])
+        stall = min(body[t + 1 : t + 4])
+        out["tell_hold"] = {"value": round(min(99.0, max(drift / lim["hold_speed"], lim["release_move_min"] / max(stall, 1e-6))), 2),
+                            "still_max": round(drift, 3), "move_min": round(stall, 3)}
+    if (ms := _row(sheet, "measure")):
+        out["measure"] = _measure_rows(d, ms)
     if win:
         s, t = win
         peak = max(range(1, n), key=lambda f: v[f])
@@ -177,6 +232,9 @@ def _ok(cid, m, lim):
         "aim": lambda: x <= 0,
         "tip_at": lambda: x <= 0,
         "tip_floor": lambda: x >= -lim["tip_floor_tol"],
+        "tell_hold": lambda: x <= 1,
+        "trunk_release": lambda: x >= 1,
+        "measure": lambda: x == 0,
         "foot_slide": lambda: x <= lim["foot_slide_max"],
         "twinning": lambda: x <= lim["twin_frac_max"],
         "root_yaw": lambda: x <= lim["root_yaw_max"],

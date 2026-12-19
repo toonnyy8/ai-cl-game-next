@@ -180,7 +180,18 @@
       0.0,
       0.09
      ]
-    }
+    },
+    "tell": 11,
+    "measure": [
+     {
+      "what": "body_speed",
+      "frames": [
+       10,
+       11
+      ],
+      "max": 0.05
+     }
+    ]
    },
    "tempo": "按住",
    "status": "recut",
@@ -247,7 +258,18 @@
       0.4,
       1.0
      ]
-    }
+    },
+    "tell": 5,
+    "measure": [
+     {
+      "what": "body_speed",
+      "frames": [
+       4,
+       5
+      ],
+      "max": 0.05
+     }
+    ]
    },
    "tempo": "按住",
    "status": "recut",
@@ -281,7 +303,7 @@
    "directions": [
     "RECUT, a refine of accepted/ru-z-j2/sheet.json: root f 0.0 on every key after f0 (f8 / f10's 0.4 and f15's 0.2 go). Measured: 1.0, art 1.236, aim pass"
    ],
-   "measure": "clip-fk: joint speed under 0.05 m on f4-f5",
+   "measure": "clip-fk: joint speed under 0.05 m on f4-f5; the free (left) wrist within 0.25 m of the blade's line on f8-f10",
    "why": "accepted §18.4.1, the card's model link; R20 re-cut only. Z2"
   },
   {
@@ -310,7 +332,27 @@
       0.0,
       0.06
      ]
-    }
+    },
+    "tell": 6,
+    "measure": [
+     {
+      "what": "body_speed",
+      "frames": [
+       5,
+       6
+      ],
+      "max": 0.05
+     },
+     {
+      "what": "wrist_to_blade",
+      "part": "hand-l",
+      "frames": [
+       9,
+       15
+      ],
+      "max": 0.25
+     }
+    ]
    },
    "tempo": "按住",
    "status": "recut",
@@ -373,7 +415,18 @@
       0.3,
       0.7
      ]
-    }
+    },
+    "tell": 5,
+    "measure": [
+     {
+      "what": "body_speed",
+      "frames": [
+       4,
+       5
+      ],
+      "max": 0.05
+     }
+    ]
    },
    "tempo": "按住",
    "status": "new",
@@ -438,7 +491,18 @@
       0.6,
       1.25
      ]
-    }
+    },
+    "tell": 9,
+    "measure": [
+     {
+      "what": "body_speed",
+      "frames": [
+       8,
+       9
+      ],
+      "max": 0.05
+     }
+    ]
    },
    "tempo": "按住",
    "status": "new",

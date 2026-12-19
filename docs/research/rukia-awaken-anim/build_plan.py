@@ -47,11 +47,15 @@ def FAST(s, go):
             f"unbroken strike f{go}-f{s}, accelerating, lands on f{s}. Nothing in front of the strike.")
 
 def row(clip, move, role, striker, enter, S, A, R, reach, intent, beats, directions, *, tempo, status, body=ZB, weapon=W,
-        aim=None, frm=None, skip=None, why=None, measure=None):
+        aim=None, frm=None, skip=None, why=None, measure=None, tell=None, checks=None):
     r = {"clip": clip, "body": body, "weapon": weapon, "move": move, "role": role, "striker": striker, "enter": enter,
          "frames": {"S": S, "A": A, "R": R, "length": S + A + R, "reach": reach}, "tempo": tempo, "status": status,
          "intent": intent, "beats": [{"f": f, "pose": p} for f, p in beats], "directions": directions}
     if aim: r["frames"]["aim"] = aim
+    # tell: the frozen frame (S-3), audited by tell_hold; checks: machine-readable measure lines (audit.py `measure`), the prose
+    # `measure` stays for the animator. Both are copied whole into the sheet with `frames`.
+    if tell is not None: r["frames"]["tell"] = tell
+    if checks: r["frames"]["measure"] = checks
     if measure: r["measure"] = measure
     if frm: r["from"] = frm
     if skip: r["skip"] = skip
@@ -100,6 +104,7 @@ rows.append(zrow("ru-z-j1", "rukia/zero/ru-z-j1", "opener", "tip", E("ru-s-stanc
     ["RECUT, a refine of accepted/ru-z-j1/sheet.json: set root f to 0.0 on every key after f0 (the f21 key's 0.35 and the f14 seed's 0.42 go); keep every other channel. Measured: 1.0, art 1.313, aim pass (NOTES RECUT)"],
     tempo="按住", status="recut", aim={"height": [0.72, 0.82], "side": [0.0, 0.09]},
     measure="clip-fk: joint speed under 0.05 m on f10-f11 (the frozen frame)",
+    tell=11, checks=[{"what": "body_speed", "frames": [10, 11], "max": 0.05}],
     why="accepted §18.4.1 (canon-grounded rising draw); R20 re-cut: the 0.38 m slide-in and its return were the rocking (core R20). Z2"))
 rows.append(zrow("ru-z-j2", "rukia/zero/ru-z-j2", "link", "tip", E("ru-z-j1"), 8, 3, 13,
     "the tip 1.3 m on f8-10 (audit 1.15-1.45), to her right front; " + ZJ_ROOT + ZJ_MEAS,
@@ -110,7 +115,8 @@ rows.append(zrow("ru-z-j2", "rukia/zero/ru-z-j2", "link", "tip", E("ru-z-j1"), 8
      ("8-10", "the hit: arm out to her right front, blade level"), ("11-23", "the palm passes over the blade's line; eased back to J1's last pose (no root return)")],
     ["RECUT, a refine of accepted/ru-z-j2/sheet.json: root f 0.0 on every key after f0 (f8 / f10's 0.4 and f15's 0.2 go). Measured: 1.0, art 1.236, aim pass"],
     tempo="按住", status="recut", aim={"height": [0.45, 0.65], "side": [0.4, 1.0]},
-    measure="clip-fk: joint speed under 0.05 m on f4-f5",
+    measure="clip-fk: joint speed under 0.05 m on f4-f5; the free (left) wrist within 0.25 m of the blade's line on f8-f10",
+    tell=5, checks=[{"what": "body_speed", "frames": [4, 5], "max": 0.05}],  # (no wrist line on J2: a waist backhand to her right front; C6 keeps the hand at her line — the lead, 2026-12-20)
     why="accepted §18.4.1, the card's model link; R20 re-cut only. Z2"))
 rows.append(zrow("ru-z-j3", "rukia/zero/ru-z-j3", "link", "tip", E("ru-z-j2"), 9, 3, 14,
     "the tip 1.3 m on f9-11 (audit 1.15-1.45), straight at him; " + ZJ_ROOT + ZJ_MEAS,
@@ -123,6 +129,7 @@ rows.append(zrow("ru-z-j3", "rukia/zero/ru-z-j3", "link", "tip", E("ru-z-j2"), 9
     ["RECUT, a refine of accepted/ru-z-j3/sheet.json: root f 0.0 on every key after f0 (the seed's forward root goes; the one-frame 0.42 m slide goes with it) AND the left hand pinned over the blade's spine (or at her belly) on f9-f15 (group1_rereview.json fix 2). Measured with the root alone: 1.0, art 1.267, aim pass"],
     tempo="按住", status="recut", aim={"height": [0.61, 0.96], "side": [0.0, 0.06]},
     measure="clip-fk: joint speed under 0.05 m on f5-f6; the left wrist within 0.25 m of the blade's line on f9-f15",
+    tell=6, checks=[{"what": "body_speed", "frames": [5, 6], "max": 0.05}, {"what": "wrist_to_blade", "part": "hand-l", "frames": [9, 15], "max": 0.25}],
     why="accepted §18.4.1; the re-review's retake (one-frame slide, free hand thrown behind) folded into the R20 re-cut. Z2, C6"))
 rows.append(zrow("ru-z-j4", "rukia/zero/ru-z-j4", "link", "tip", E("ru-z-j3"), 8, 3, 13,
     "the tip 1.3 m on f8-10 (audit 1.15-1.45); " + ZJ_ROOT + " The half step is the front foot gliding ≤ 0.15 m ahead of the back one; the root does not lunge. Measured (NOTES J4/J5): hips 0.15 down, root 0.1, the ru-s-hyoreki key-1 hit key draws 1.284 m with the tip 0.69 m up: angle the blade a little down to sit in the band",
@@ -139,6 +146,7 @@ rows.append(zrow("ru-z-j4", "rukia/zero/ru-z-j4", "link", "tip", E("ru-z-j3"), 8
      "the Ep411 still first: build the f5 frozen pose as a held low stance, then key the release into it"],
     tempo="按住", status="new", aim={"height": [0.3, 0.7]},
     measure="clip-fk: joint speed under 0.05 m on f4-f5",
+    tell=5, checks=[{"what": "body_speed", "frames": [4, 5], "max": 0.05}],
     why="canon A, Ep411's wide deep stance with the blade low and across; Z2 (knees), Z4, C5"))
 rows.append(zrow("ru-z-j5", "rukia/zero/ru-z-j5", "ender", "tip", E("ru-z-j4"), 12, 3, 20,
     "the tip 1.5 m on f12-14 (audit 1.35-1.65); " + ZJ_ROOT + " J5 needs its 0.15: measured (NOTES J4/J5) the ru-s-k3 key-4 hit key draws 1.313 m at root 0 (fails) and 1.433 m at root 0.15 (passes, aim inside). If no cell reaches 1.35 with the diagonal, hand back: the Director allows root 0.25 or L2",
@@ -154,6 +162,7 @@ rows.append(zrow("ru-z-j5", "rukia/zero/ru-z-j5", "ender", "tip", E("ru-z-j4"), 
      "seed the raise from ru-s-j1's coil mirrored upward; the hit key from ru-s-k3 key 4 (1.433 m at root 0.15) turned into the diagonal"],
     tempo="按住", status="new", aim={"height": [0.6, 1.25]},
     measure="clip-fk: joint speed under 0.05 m on f8-f9",
+    tell=9, checks=[{"what": "body_speed", "frames": [8, 9], "max": 0.05}],
     why="canon A (vs Tatarforas: the blade raised overhead, then the cut; SodeNoShirayuki.gif 25.8-27.0 s); Z2, Z4 (the one overhead), C4, C7"))
 rows.append(zrow("ru-z-sa", "rukia/zero/ru-z-sa", "opener", "tip", E("ru-s-stance", 0), 14, 4, 20,
     "hit volume 2.2 m; the tip at full arm about 1.4 m; the rest by L2",
