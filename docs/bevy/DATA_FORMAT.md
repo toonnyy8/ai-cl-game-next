@@ -305,6 +305,9 @@ Integer tokens and string contents do not count; so an edit that only touches in
 5. **Without a compile** (BEVY_PORT §7.3): a `web-dev` dist links `data/` to `rs/duel-data/data`; edit, reload with `?data=dev`
    (`tools/port/data-sync.sh DIST` makes it a copy); natively `DUEL_DATA_DIR=<dir> duel-tools cvc|replay|draw`. Both print
    `data: dev ..., checksum X (manifest Y)`; the checksums differ until `repin-data`.
+   **On the playtest Artifact** (BEVY_PORT §7.3, presence rule): `tools/port/artifact-data.sh DIST` copies the 14 JSON files into
+   `DIST/data/`; publish them as the Artifact's `data/` folder beside index.html. To tune, upload the edited file(s) (a whole file; keep
+   `manifest.json` and every other file there) and reload: no query needed, no wasm rebuild. Delete `data/` to play the embedded copy.
 6. The shipped page, the tools by default and the gates use the **embedded** copy (`include_bytes!`, `data.rs` `EMBEDDED`): an edited
    JSON reaches them only after a rebuild (`tools/port/build-web.sh duel-app dist/rs-release release`).
 7. Kit hooks are Rust: a new `hooks` / `on_frame` / `tick` symbol needs its function in the kit's module and an entry in its `REG`

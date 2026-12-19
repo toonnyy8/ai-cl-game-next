@@ -172,3 +172,16 @@ fn params_typed_for_every_move() {
     assert_eq!(d.kits.kits["hisagi"]["bankai"].core.range, Some([3.0, 4.5]));
     assert!(d.kits.kits.values().flat_map(|f| f.values()).all(|k| !k.core.as_segs.is_empty() && k.core.mult > 0.0));
 }
+
+/// The page's file path (docs/bevy/BEVY_PORT.md §7.3): the repo's files handed in as bytes (index.html's `devData`) load to the same Data
+/// as the embedded copy, and a malformed file is an Err naming the file, not a stop at a checksum.
+#[test]
+fn files_as_bytes_equal_the_embedded_copy() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data");
+    let rd = |f: &str| std::fs::read(dir.join(f)).map_err(|e| format!("{f}: {e}"));
+    let a = duel_data::Data::load_with(rd).unwrap();
+    assert_eq!(checksum::floats(&a), checksum::floats(&duel_data::Data::embedded()));
+    assert!(a.dev_line("data/").contains(&format!("(manifest {})", a.manifest.float_checksum)));
+    let bad = duel_data::Data::load_with(|f| if f == "fx.json" { Ok(b"{".to_vec()) } else { rd(f) });
+    assert!(bad.err().unwrap().contains("fx.json"));
+}

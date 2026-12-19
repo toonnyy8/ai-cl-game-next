@@ -43,6 +43,9 @@ window.loadProgress = (f, label) => {
   document.getElementById('fill').style.width = Math.round(Math.max(0, Math.min(1, f)) * 100) + '%';
   if (label) document.getElementById('stage').textContent = label;
 };
+// the data/ probe (see the data block below) starts with the wasm download, so it costs no wait
+const dataProbe = fetch('data/manifest.json', { cache: 'no-store' }).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(b => new Uint8Array(b));
+dataProbe.catch(() => {});   // (no data/: the embedded copy)
 window.wasmSrc = (async () => {
   if (!navigator.gpu || location.search.includes('nogpu')) return 'index.wasm';
   try {
@@ -145,20 +148,23 @@ for (const k of ['log', 'info', 'warn', 'error']) {
   let device;
   try { device = await adapter.requestDevice(); } catch (e) { fatal('no WebGPU device: ' + e); return; }
   Module.preinitializedWebGPUDevice = { device, queue: { onSubmittedWorkDone: caughtUp } };
-  // `?data=dev` (dev only, docs/bevy/BEVY_PORT.md §7.3): the data files from data/ beside this page (a web-dev dist's: build-web.sh), which
-  // the wasm's start reads instead of its embedded copy (page.rs page_data), so a data edit is a reload. The names: manifest.json and
-  // its counts' keys (duel-data FILES). Uncached: a reload reads the files as they are now.
-  if (new URLSearchParams(location.search).get('data') === 'dev') {
-    const get = async f => {
-      const r = await fetch('data/' + f, { cache: 'no-store' });
-      if (!r.ok) throw new Error(`data/${f}: HTTP ${r.status}`);
-      return new Uint8Array(await r.arrayBuffer());
-    };
-    try {
-      const man = await get('manifest.json'), names = Object.keys(JSON.parse(new TextDecoder().decode(man)).counts);
-      globalThis.devData = Object.fromEntries([['manifest.json', man], ...await Promise.all(names.map(async f => [f, await get(f)]))]);
-    } catch (e) { fatal('data=dev: ' + e); return; }
-  }
+  // The data files (docs/bevy/BEVY_PORT.md §7.3): when data/manifest.json is served beside this page (the playtest Artifact's data/ folder,
+  // tools/port/artifact-data.sh; a web-dev dist's link; `?data=dev` demands it), every data file is fetched from data/ before the wasm starts
+  // and the wasm reads them instead of its embedded copy (page.rs page_data); no data/ (the GitHub Pages dist), the embedded copy. The
+  // probe started with the script (dataProbe, beside the wasm download); the names are manifest.json's counts' keys (duel-data FILES).
+  // Uncached: a reload reads the files as they are now.
+  const dev = new URLSearchParams(location.search).get('data') === 'dev';
+  const get = async f => {
+    const r = await fetch('data/' + f, { cache: 'no-store' });
+    if (!r.ok) throw new Error(`data/${f}: HTTP ${r.status}`);
+    return new Uint8Array(await r.arrayBuffer());
+  };
+  let man = null, names = [];
+  try { man = await dataProbe; names = Object.keys(JSON.parse(new TextDecoder().decode(man)).counts); } catch (e) { man = null; }   // (a 404, or an HTML page in its place: no data/)
+  if (man) {
+    try { globalThis.devData = Object.fromEntries([['manifest.json', man], ...await Promise.all(names.map(async f => [f, await get(f)]))]); }
+    catch (e) { fatal('data files: ' + e); return; }
+  } else if (dev) { fatal('data=dev: no data/manifest.json'); return; }
   setTimeout(() => { const c = document.getElementById('bevy'); console.log(`page: canvas ${c.width}x${c.height} css ${c.clientWidth}x${c.clientHeight} dpr ${devicePixelRatio}`); }, 6000);
   loadProgress(0.7, 'STARTING');
   try { await init({ module_or_path: await wasmSrc }); }

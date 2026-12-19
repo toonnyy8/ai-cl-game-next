@@ -134,7 +134,7 @@ cd rs && cargo test --workspace --profile fast             # day to day: same re
 ```
 
 - Data without a compile (dev only, BEVY_PORT §7.3): a `web-dev` dist links `data/` to `rs/duel-data/data`, so edit the JSON and
-  reload with `?data=dev` (`tools/port/data-sync.sh DIST` makes it a copy); natively `DUEL_DATA_DIR=<dir> duel-tools cvc|replay|draw`.
+  reload with `?data=dev` (`tools/port/data-sync.sh DIST` makes it a copy; the playtest Artifact loads its `data/` folder whenever `data/manifest.json` is served, no query: `tools/port/artifact-data.sh DIST` fills it, BEVY_PORT §7.3); natively `DUEL_DATA_DIR=<dir> duel-tools cvc|replay|draw`.
   Both print `data: dev …, checksum X (manifest Y)`. The shipped page, the tools by default and the gates use the embedded copy.
 - sccache (optional, `~/.cargo/config.toml` `rustc-wrapper`) shares dependency builds across worktrees: without it every new lane
   worktree builds from zero (~18 min). The linker is already LLD (Rust 1.99's default). README「加速開發迭代」, DEVLOG §904.

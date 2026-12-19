@@ -20,6 +20,7 @@ self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
   var u = new URL(e.request.url);
   if (u.origin !== location.origin) return;
+  if (/\/data\//.test(u.pathname)) return;   // the data files (BEVY_PORT §7.3): never the cache, always the network (the page fetches them no-store); no data/ is a plain 404
   e.respondWith(caches.open(VERSION).then(function (c) {
     return c.match(e.request, { ignoreSearch: true }).then(function (r) { return r || fetch(e.request); });
   }));

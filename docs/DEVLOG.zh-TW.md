@@ -11801,3 +11801,13 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
 - 特效與過場：`docs/style/FX_JSON.md`（§923 一起寫的：運算式、變數、圖層、事件、`?data=dev` 調整、怎麼新增）。
 - 其他資料檔（moves、kits、clips、poses、rig、bodies、weapons、tables、tuning、debug_ranges、glyphs、manifest）原本沒有格式文件，只能讀 Rust 型別；新增 `docs/bevy/DATA_FORMAT.md`，依 `rs/duel-data/src/` 的型別逐檔列出欄位、單位、意義與讀取者（Sonnet 撰寫）。
 - AGENTS.md 加固定規則：改到資料檔格式（欄位、鍵、單位、新的圖層或事件）時，同一次修改更新對應文件。
+
+## 925. 試玩頁依 data/ 是否存在載入資料（2026-12-20）
+
+使用者：「幫我改試玩頁的處理方式」
+
+- Artifact 的網址 query 不可靠，所以 `?data=dev` 改成「有 `data/manifest.json` 就載入」：index.html 與 wasm 下載平行探測（`dataProbe`，no-store），200 且是含 `counts` 的 JSON 就抓全部資料檔給 wasm 用；404 或不是 JSON 就用內嵌副本（GitHub Pages 的 dist 沒有 `data/`，行為不變）。`?data=dev` 照舊可用（沒有 `data/` 則 fatal）。
+- checksum 與內嵌 manifest 不符不會停，只印 `data: dev …` 那行；檔案壞掉會 panic 並指出檔名。
+- sw.js：`/data/` 的請求不走快取（直接網路）。
+- release dist 不含 `data/`；新增 `tools/port/artifact-data.sh DIST`（複製 14 個 JSON；hud-font 留在 wasm）。調參＝上傳改過的 JSON 到 Artifact 的 `data/`、重新整理。
+- 測試：`duel-data` `files_as_bytes_equal_the_embedded_copy`（檔案路徑與內嵌副本 checksum 相同、壞檔回 Err 指名）。文件：BEVY_PORT §7.3、DATA_FORMAT、AGENTS.md。
