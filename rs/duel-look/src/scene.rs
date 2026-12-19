@@ -147,6 +147,8 @@ pub enum Face {
     Neutral,
     Shout,
     Hurt,
+    /// Eyes shut (the body's `face-closed` parts; Rukia's RU-HAKKA-CINE f0-30, cines.json `face`).
+    Closed,
 }
 
 impl<'d> Model<'d> {

@@ -10,8 +10,9 @@ use duel_sim::math::{f_cos, f_floor, f_sin, f_sqrt, hypot};
 // ---------------------------------------------------------------- variables
 
 /// The builtin variable slots (an expression's names; lets take the slots after them).
-pub const VARS: [&str; 20] = [
+pub const VARS: [&str; 29] = [
     "t", "age", "life", "delay", "size", "x", "z", "yaw", "fx", "fz", "frost", "i", "j", "cf", "fr", "px", "pz", "qx", "qz", "portrait",
+    "mox", "moy", "moz", "gux", "guy", "guz", "tpx", "tpy", "tpz",
 ];
 pub const NB: usize = VARS.len();
 const NV: usize = 48;
@@ -602,6 +603,8 @@ enum Act {
     Caption(&'static duel_data::fx::Cap),
     CaptionExit,
     Fx(usize),
+    Face(crate::scene::Face, Tape),
+    RibbonLift(Tape),
 }
 
 struct Ev {
@@ -744,6 +747,18 @@ fn compile_event(e: &duel_data::fx::Event, sc: &mut Scope, d: &Data, fx_names: &
         "unsilhouette" => Act::Unsilhouette,
         "caption" => Act::Caption(Box::leak(Box::new(e.cap.clone().ok_or("needs cap")?))),
         "caption_exit" => Act::CaptionExit,
+        "face" => {
+            use crate::scene::Face;
+            let face = match name()? {
+                "neutral" => Face::Neutral,
+                "shout" => Face::Shout,
+                "hurt" => Face::Hurt,
+                "closed" => Face::Closed,
+                n => return Err(format!("no face {n}")),
+            };
+            Act::Face(face, v(1)?.remove(0))
+        }
+        "ribbon_lift" => Act::RibbonLift(v(1)?.remove(0)),
         "fx" => {
             let n = name()?;
             Act::Fx(fx_names.iter().position(|x| x == n).ok_or_else(|| format!("no fx {n}"))?)
@@ -812,6 +827,16 @@ impl<'d> crate::scene::Scene<'d> {
         let mut e = Env::default();
         e.0[5..10].copy_from_slice(&[p[0], p[2], yaw, duel_sim::math::fwd_x(yaw), duel_sim::math::fwd_z(yaw)]);
         e.0[13..20].copy_from_slice(&[cf as f32, 0.0, p[0], p[2], q[0], q[2], bf(self.portrait_p())]);
+        // the actor's posed points (last drawn joints): the mouth, the blade's guard and its tip (zeros before it is first drawn)
+        if let Some(md) = self.model(a) {
+            use crate::rig::{body_weapon_point, joint_index, joint_point};
+            let mo = joint_point(&md.joints[joint_index(&self.data.rig, "head")], [0.0, 0.07, 0.07]);
+            e.0[20..23].copy_from_slice(&mo);
+            if let Some(wd) = self.data.weapons.get(md.weapon) {
+                e.0[23..26].copy_from_slice(&body_weapon_point(&md.joints, wd.base));
+                e.0[26..29].copy_from_slice(&body_weapon_point(&md.joints, wd.len));
+            }
+        }
         e
     }
 
@@ -859,6 +884,17 @@ impl<'d> crate::scene::Scene<'d> {
                 self.caption(bc);
             }
             Act::CaptionExit => self.caption_exit(),
+            Act::Face(face, secs) => {
+                let secs = e(secs);
+                if let Some(md) = self.model_mut(who) {
+                    crate::draw::fighter::face_beat(md, *face, secs, false);
+                }
+            }
+            Act::RibbonLift(u) => {
+                if let Some(f) = m.fighter.get(who) {
+                    self.fl.kits.ru[f.side as usize].lift = e(u);
+                }
+            }
             Act::Fx(i) => {
                 if let Some(out) = out {
                     // the anchor: the actor (or the other) for x z yaw fx fz

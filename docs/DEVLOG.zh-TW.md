@@ -11816,3 +11816,11 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
 
 - 卍解身體原本沒有布料（Lisp 的 `ru-bk-gore` / `ru-bk-sleeve` 與背後緞帶在移植瘦身時一起拿掉）。新增 `draw/rukia.rs` `bk_cloth`：8 片及踝裙擺（用 Yamamoto / Ichigo 那條 `hem.rs` 的衣擺彈簧撐開）、兩片及膝袖子（前臂掛下的阻尼擺）、背後三條緞帶（10 節 verlet 鏈，落在場地上拖著）；全部是朝向鏡頭的白色 toon 長條，純外觀，沒有新資料欄位與旋鈕，絕對零度（黑死霸裝）不加。
 - 設計與數字：`DUEL_RUKIA_CORE.md` §18.8。測試：`bankai_ribbon_chain_stays_finite_on_the_plaza`、`rukia_bankai_cloth_allocates_nothing`。
+
+## 927. 卍解過場的細節：閉眼、吐息、霜、雪、冰刀成形（2026-12-20）
+
+使用者：「過場跟卍解布料，然後絕對零度跟卍解動作請根據原版風格與戰鬥特色重新設計」（本節是過場的部分；原型階段，還沒跑完整閘門）
+
+- 分鏡裡先前延後的細節做成資料：閉眼（`Face::Closed`，身體的 `face-closed` 部件，過場 f0–30 用 `face` 事件撐住）、嘴邊吐息（f6–22、f26–46）、霜從刀鐔爬上刀身（f0–30）、雪晶螺旋聚向刀（f36–46，6 角星加拖尾）、霧湖（及踝高的環與低牆，隨雪花蔓延）、飄雪（f90–192，40 片）、對手腳下結霜（f80）與肩上結霜、吐氣（f156 後）、緞帶被柱的上升氣流托起（f90–140，`ribbon_lift`）、長冰刀成形（f126–156，始解刀維持到 f126 才換成 `ru-ice`，沿刀長結晶）。
+- 新增：fx 變數 `mox/moy/moz`（嘴）、`gux/guy/guz`（刀鐔）、`tpx/tpy/tpz`（刀尖），取自上一幀的關節；cines.json 事件 `face`、`ribbon_lift`；`Hide.face` 多一個 `face-closed`。文件：`docs/style/FX_JSON.md`。
+- 純外觀，不跑對戰測試。

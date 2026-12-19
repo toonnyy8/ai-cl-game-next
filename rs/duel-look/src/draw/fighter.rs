@@ -66,7 +66,7 @@ impl Ji {
 /// The look knobs DRAW-FIGHTER and the hooks read (tuning.json / tables.json, never retyped; computed constants made once).
 pub struct Knobs<'d> {
     /// `*face-hides*`: per face (neutral shout hurt) the two face tags DRAW-BODY hides.
-    pub face_hides: [[&'d str; 2]; 3],
+    pub face_hides: [[&'d str; 3]; 4],
     /// `*ghost-ink*`, `*hurt-cines*`, tables.json `grip_clips` (`*grip-clips*`), `*super-flash*` (frames).
     pub ghost_ink: [f32; 3],
     pub hurt_cines: Vec<&'d str>,
@@ -97,9 +97,10 @@ impl<'d> Knobs<'d> {
         let t = |k: &str| d.tuning.get(k).unwrap_or_else(|| panic!("tuning {k}"));
         let f = |k: &str| t(k).as_f64().unwrap_or_else(|| panic!("tuning {k}: a number")) as f32;
         let fh = t("*FACE-HIDES*").as_array().expect("*FACE-HIDES*");
-        let row = |face: &str| -> [&'d str; 2] {
+        // the data's rows hide the other two faces; every row also hides `face-closed` but the closed row (no data row: it hides all three)
+        let row = |face: &str| -> [&'d str; 3] {
             let r = fh.iter().map(|r| r.as_array().unwrap()).find(|r| r[0].as_str() == Some(face)).expect("*FACE-HIDES* row");
-            [r[1].as_str().unwrap(), r[2].as_str().unwrap()]
+            [r[1].as_str().unwrap(), r[2].as_str().unwrap(), "face-closed"]
         };
         let f3 = |v: &duel_data::tuning::Value| -> [f32; 3] {
             let a = v.as_array().expect("3 floats");
@@ -109,7 +110,7 @@ impl<'d> Knobs<'d> {
         // (deg 90): (* 90.0 #.(float (/ pi 180) 1f0)); the roll (f32 pi)
         let weapon_m = crate::mesh::meshgen::m4_euler(0.0, 0.0, 0.0, 0.0, 90.0 * (std::f64::consts::PI / 180.0) as f32, std::f64::consts::PI as f32, 1.0, 1.0, 1.0);
         Knobs {
-            face_hides: [row("neutral"), row("shout"), row("hurt")],
+            face_hides: [row("neutral"), row("shout"), row("hurt"), ["face-neutral", "face-shout", "face-hurt"]],
             ghost_ink: f3(t("*GHOST-INK*")),
             hurt_cines: strs(t("*HURT-CINES*")),
             grip_clips: strs(d.tables.get("grip_clips").expect("tables.json grip_clips")).into_iter().map(|n| &d.clips[n]).collect(),
@@ -212,7 +213,7 @@ const PART_INK: [f32; 4] = [3.0, 0.012, 0.2, 1.8];
 pub struct Hide<'a> {
     pub tags: &'a [String],
     pub extra: &'a [&'a str],
-    pub face: [&'a str; 2],
+    pub face: [&'a str; 3],
 }
 
 impl Hide<'_> {
@@ -626,7 +627,7 @@ fn face_accent(c: &mut Ctx, m: &Match, md: &mut Model, ji: &Ji, face: Face) -> F
     if face != md.face_was {
         (md.face_was, md.looks[1]) = (face, c.clock);
     }
-    if !(m.cine.is_some() || face == Face::Neutral) {
+    if !(m.cine.is_some() || matches!(face, Face::Neutral | Face::Closed)) {
         let ms = floor_f32(1000.0 * (c.clock - md.looks[1]));
         if ms < 400 {
             vfx_face_accent(c, &md.joints, ji, if face == Face::Shout { 1 } else { 2 }, ms);
@@ -938,6 +939,7 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
             Face::Neutral => 0,
             Face::Shout => 1,
             Face::Hurt => 2,
+            Face::Closed => 3,
         };
         let args = BodyArgs {
             body: b,
