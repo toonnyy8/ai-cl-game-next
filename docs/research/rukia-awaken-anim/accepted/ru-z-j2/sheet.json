@@ -1,12 +1,363 @@
-{"clip":"ru-z-j2","body":"rukia","weapon":"sode-no-shirayuki","move":"rukia/zero/ru-z-j2","role":"link",
-"enter":{"clip":"ru-z-j1","frame":"last"},
-"marks":{"s":8,"a":11},
-"keys":[
-{"f":0,"from":"enter","note":"j1 last"},
-{"f":3,"from":{"clip":"ru-s-shimochiri","frame":9},"set":{"root":{"f":0.0},"chest":[0,-30,0],"upper-arm-r":{"twist":40,"side":-10,"flex":-10}},"note":"gather at left hip"},
-{"f":5,"set":{"chest":[0,-32,0]},"note":"held coil"},
-{"f":8,"snap":true,"from":{"clip":"ru-s-shimochiri","frame":9},"set":{"root":{"f":0.4}},"note":"hit"},
-{"f":10,"from":{"clip":"ru-s-shimochiri","frame":9},"set":{"root":{"f":0.4}},"note":"hit hold"},
-{"f":15,"set":{"upper-arm-l":{"flex":30},"root":{"f":0.2}},"note":"palm follow"},
-{"f":23,"from":{"clip":"ru-z-j1","frame":"last"},"note":"home"}
-]}
+{
+ "clip": "ru-z-j2",
+ "body": "rukia-zero",
+ "weapon": "sode-no-shirayuki",
+ "move": "rukia/zero/ru-z-j2",
+ "role": "link",
+ "enter": {
+  "clip": "ru-z-j1",
+  "frame": "last"
+ },
+ "marks": {
+  "s": 8,
+  "a": 11
+ },
+ "keys": [
+  {
+   "f": 0,
+   "from": "enter",
+   "note": "j1 last"
+  },
+  {
+   "f": 1,
+   "snap": true,
+   "set": {
+    "pelvis": [
+     0.0,
+     11.0,
+     0.0
+    ],
+    "spine": [
+     7.2,
+     0.0,
+     -1.5
+    ],
+    "chest": [
+     0.0,
+     -0.6,
+     0.0
+    ],
+    "neck": [
+     0.0,
+     -7.8,
+     0.0
+    ],
+    "head": [
+     -4.0,
+     -10.0,
+     0.0
+    ],
+    "upper-arm-r": [
+     -27.9,
+     12.6,
+     -14.8
+    ],
+    "lower-arm-r": [
+     35.8,
+     8.1,
+     0.0
+    ],
+    "hand-r": [
+     -103.8,
+     -1.6,
+     0.0
+    ],
+    "upper-arm-l": [
+     37.9,
+     0.0,
+     22.8
+    ],
+    "lower-arm-l": [
+     99.5,
+     0.0,
+     0.0
+    ],
+    "hand-l": [
+     -11.5,
+     0.0,
+     0.0
+    ],
+    "thigh-r": [
+     29.3,
+     0.0,
+     2.6
+    ],
+    "shin-r": [
+     40.5,
+     0.0,
+     0.0
+    ],
+    "thigh-l": [
+     1.1,
+     0.0,
+     4.1
+    ],
+    "shin-l": [
+     39.2,
+     0.0,
+     0.0
+    ],
+    "root": {
+     "u": -0.09,
+     "yaw": -8.1
+    }
+   },
+   "note": "gather begins, free hand with it"
+  },
+  {
+   "f": 2,
+   "snap": true,
+   "set": {
+    "pelvis": [
+     0.0,
+     0.5,
+     0.0
+    ],
+    "spine": [
+     8.6,
+     0.0,
+     -3.2
+    ],
+    "chest": [
+     0.0,
+     -15.3,
+     0.0
+    ],
+    "neck": [
+     0.0,
+     -9.9,
+     0.0
+    ],
+    "head": [
+     -4.0,
+     -10.0,
+     0.0
+    ],
+    "upper-arm-r": [
+     -42.9,
+     27.3,
+     -2.9
+    ],
+    "lower-arm-r": [
+     37.9,
+     17.6,
+     0.0
+    ],
+    "hand-r": [
+     -119.9,
+     8.2,
+     0.0
+    ],
+    "upper-arm-l": [
+     42.4,
+     0.0,
+     28.4
+    ],
+    "lower-arm-l": [
+     80.2,
+     0.0,
+     0.0
+    ],
+    "hand-l": [
+     -13.3,
+     0.0,
+     0.0
+    ],
+    "thigh-r": [
+     33.1,
+     0.0,
+     3.3
+    ],
+    "shin-r": [
+     52.8,
+     0.0,
+     0.0
+    ],
+    "thigh-l": [
+     14.0,
+     0.0,
+     5.3
+    ],
+    "shin-l": [
+     54.6,
+     0.0,
+     0.0
+    ],
+    "root": {
+     "u": -0.1,
+     "yaw": -17.6
+    }
+   },
+   "note": "gather mid"
+  },
+  {
+   "f": 3,
+   "from": {
+    "clip": "ru-s-shimochiri",
+    "frame": 9
+   },
+   "set": {
+    "root": {
+     "f": 0.0
+    },
+    "chest": [
+     0,
+     -30,
+     0
+    ],
+    "upper-arm-r": {
+     "flex": -58,
+     "twist": 42,
+     "side": 9
+    },
+    "lower-arm-r": {
+     "flex": 40,
+     "twist": 27
+    },
+    "hand-r": {
+     "flex": -136,
+     "twist": 18
+    },
+    "pelvis": [
+     0,
+     -10,
+     0
+    ]
+   },
+   "note": "gather at left hip"
+  },
+  {
+   "f": 5,
+   "set": {
+    "chest": [
+     0,
+     -32,
+     0
+    ]
+   },
+   "note": "held coil"
+  },
+  {
+   "f": 6,
+   "snap": true,
+   "set": {
+    "pelvis": [
+     0,
+     5,
+     0
+    ]
+   },
+   "note": "hips turn in first"
+  },
+  {
+   "f": 7,
+   "snap": true,
+   "set": {
+    "chest": [
+     0,
+     5,
+     0
+    ],
+    "upper-arm-r": {
+     "flex": 25,
+     "twist": 0,
+     "side": 65
+    },
+    "lower-arm-r": {
+     "flex": 24,
+     "twist": 0
+    },
+    "hand-r": {
+     "flex": -88,
+     "twist": 0
+    }
+   },
+   "note": "mid sweep, forearm across belly, blade forward-left at waist"
+  },
+  {
+   "f": 8,
+   "snap": true,
+   "from": {
+    "clip": "ru-s-shimochiri",
+    "frame": 9
+   },
+   "set": {
+    "root": {
+     "f": 0.0
+    }
+   },
+   "note": "hit"
+  },
+  {
+   "f": 10,
+   "from": {
+    "clip": "ru-s-shimochiri",
+    "frame": 9
+   },
+   "set": {
+    "root": {
+     "f": 0.0
+    }
+   },
+   "note": "hit hold"
+  },
+  {
+   "f": 15,
+   "set": {
+    "upper-arm-l": {
+     "flex": 30
+    },
+    "root": {
+     "f": 0.0
+    }
+   },
+   "note": "palm follow"
+  },
+  {
+   "f": 23,
+   "from": {
+    "clip": "ru-z-j1",
+    "frame": "last"
+   },
+   "note": "home"
+  }
+ ],
+ "aim": {
+  "height": [
+   0.45,
+   0.65
+  ],
+  "side": [
+   0.4,
+   1.0
+  ]
+ },
+ "frames": {
+  "S": 8,
+  "A": 3,
+  "R": 13,
+  "length": 24,
+  "reach": "the tip 1.3 m on f8-10 (audit 1.15-1.45), to her right front; THE SIM MOVES HER (R20): 0.3 m over the startup. In the clip the root stays within 0.1 m forward of the stance's (J5 within 0.15), never a lunge and never a return to the stance's at the end: the feet glide with the sim (\u647a\u308a\u8db3), the head level. Measured (NOTES RECUT): with the root at 0 the accepted J1-J3 hit keys draw 1.24-1.31 m, inside the 1.3 band.",
+  "aim": {
+   "height": [
+    0.45,
+    0.65
+   ],
+   "side": [
+    0.4,
+    1.0
+   ]
+  },
+  "tell": 5,
+  "measure": [
+   {
+    "what": "body_speed",
+    "frames": [
+     4,
+     5
+    ],
+    "max": 0.05
+   }
+  ]
+ }
+}
