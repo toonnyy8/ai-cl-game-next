@@ -11801,3 +11801,11 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
 - 特效與過場：`docs/style/FX_JSON.md`（§923 一起寫的：運算式、變數、圖層、事件、`?data=dev` 調整、怎麼新增）。
 - 其他資料檔（moves、kits、clips、poses、rig、bodies、weapons、tables、tuning、debug_ranges、glyphs、manifest）原本沒有格式文件，只能讀 Rust 型別；新增 `docs/bevy/DATA_FORMAT.md`，依 `rs/duel-data/src/` 的型別逐檔列出欄位、單位、意義與讀取者（Sonnet 撰寫）。
 - AGENTS.md 加固定規則：改到資料檔格式（欄位、鍵、單位、新的圖層或事件）時，同一次修改更新對應文件。
+
+## 925. 卍解過場的細節：閉眼、吐息、霜、雪、冰刀成形（2026-12-20）
+
+使用者：「過場跟卍解布料，然後絕對零度跟卍解動作請根據原版風格與戰鬥特色重新設計」（本節是過場的部分；原型階段，還沒跑完整閘門）
+
+- 分鏡裡先前延後的細節做成資料：閉眼（`Face::Closed`，身體的 `face-closed` 部件，過場 f0–30 用 `face` 事件撐住）、嘴邊吐息（f6–22、f26–46）、霜從刀鐔爬上刀身（f0–30）、雪晶螺旋聚向刀（f36–46，6 角星加拖尾）、霧湖（及踝高的環與低牆，隨雪花蔓延）、飄雪（f90–192，40 片）、對手腳下結霜（f80）與肩上結霜、吐氣（f156 後）、緞帶被柱的上升氣流托起（f90–140，`ribbon_lift`）、長冰刀成形（f126–156，始解刀維持到 f126 才換成 `ru-ice`，沿刀長結晶）。
+- 新增：fx 變數 `mox/moy/moz`（嘴）、`gux/guy/guz`（刀鐔）、`tpx/tpy/tpz`（刀尖），取自上一幀的關節；cines.json 事件 `face`、`ribbon_lift`；`Hide.face` 多一個 `face-closed`。文件：`docs/style/FX_JSON.md`。
+- 純外觀，不跑對戰測試。

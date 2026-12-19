@@ -1,10 +1,9 @@
 //! Rukia's cinematic's look: RU-HAKKA-CINE, the Bankai's release (docs/research/rukia-awaken-anim/hakka-cine.md, DUEL_RUKIA_CORE §18 R21).
 //! It is data now (cines.json `ru-hakka-cine`, effects in fx.json `ru-hakka-*`; docs/style/FX_JSON.md) played by `fxjson`: the sim side
-//! only stages the pair (`duel_sim::rukia::cine`, ran first). Deferred, not built yet (each is the storyboard's own): RU-HAKKA-BREATH's
-//! mouth mist, RU-HAKKA-RIME up the blade, the closed-eyes `Face::Closed`, RU-HAKKA-GATHER's crystals as shards (stars stand in), the
-//! rime on him, the long ice blade W1 `ru-hakka-blade` (the white-out swaps `rukia-bankai` + `ru-ice`:
-//! the `swap` event at f46), the ribbons' updraft, the clip `ru-hakka-slide` (`ru-hakka` stands in) and the entry clip `ru-hakka-in`'s f0-11
-//! (`ru-s-stance-3` stands in).
+//! only stages the pair (`duel_sim::rukia::cine`, ran first). The storyboard's details are data too (DEVLOG §925): the closed eyes
+//! (`face` op, `Face::Closed`), BREATH, RIME, GATHER, LAKE, SNOW, FROST-V, the ribbon's updraft (`ribbon_lift`) and the blade forming
+//! (`ru-hakka-forge`; the Shikai blade stays through the pillar, `ru-ice` swaps in at f126). Still stand-ins: the clip `ru-hakka-slide`
+//! (`ru-hakka` stands in) and the entry clip `ru-hakka-in`'s f0-11 (`ru-s-stance-3` stands in).
 use crate::draw::FrameOut;
 use crate::scene::Scene;
 use duel_sim::ecs::Entity;

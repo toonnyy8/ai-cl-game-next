@@ -29,6 +29,8 @@ pub struct RibbonTrail {
     pub p: [[f32; 3]; RIB_N + 1],
     pub lp: [f32; 3],
     pub live: bool,
+    /// The updraft (0..1) asked for this drawing (cines.json `ribbon_lift`); one-shot: the next drawing must ask again.
+    pub lift: f32,
 }
 
 /// Both sides' ribbons (`KitState.ru`).
@@ -42,7 +44,7 @@ fn rib_rest(a: [f32; 3], axis: [f32; 3], back: [f32; 3], s: f32) -> [f32; 3] {
 
 /// One step of the ribbon (pure but for R): the tail trails the anchor's motion (its high-pass, x -GAIN, capped), each point eases to
 /// its target slower toward the tail (a lag, not simulated cloth), and no segment stretches past 1.25 of its rest length.
-pub fn ribbon_step(r: &mut RibbonTrail, a: [f32; 3], axis: [f32; 3], back: [f32; 3], dt: f32) {
+pub fn ribbon_step(r: &mut RibbonTrail, a: [f32; 3], axis: [f32; 3], back: [f32; 3], lift: f32, dt: f32) {
     if !r.live || f_hypot3(a[0] - r.p[0][0], a[1] - r.p[0][1], a[2] - r.p[0][2]) > 1.0 {
         r.lp = a;
         for (i, p) in r.p.iter_mut().enumerate() {
@@ -66,7 +68,11 @@ pub fn ribbon_step(r: &mut RibbonTrail, a: [f32; 3], axis: [f32; 3], back: [f32;
     let smax = 1.25 * RIB_LEN / RIB_N as f32;
     for i in 1..=RIB_N {
         let s = i as f32 / RIB_N as f32;
-        let t = rib_rest(a, axis, back, s);
+        let mut t = rib_rest(a, axis, back, s);
+        // the updraft: the fall turned into a climb, curling over toward her back at the tail
+        t[1] += lift * RIB_LEN * s * (0.9 * s + 0.9);
+        t[0] += lift * RIB_LEN * 0.3 * s * s * back[0];
+        t[2] += lift * RIB_LEN * 0.3 * s * s * back[2];
         let k = f_min(1.0, (30.0 - 24.0 * s) * dt);
         let q = r.p[i - 1];
         let mut p = [0, 1, 2].map(|j| r.p[i][j] + (t[j] + s * hp[j] - r.p[i][j]) * k);
@@ -92,7 +98,8 @@ pub fn ribbon_anchor(jm: &[Mat4; NJ]) -> ([f32; 3], [f32; 3]) {
 /// TOON-RIBBON per segment (each 8 % long so the joints overlap), the load drying from 1 at the pommel to 0.5 at the tail.
 pub fn ru_draw(c: &mut Ctx, r: &mut RibbonTrail, jm: &[Mat4; NJ], yaw: f32, rdt: f32) {
     let (a, axis) = ribbon_anchor(jm);
-    ribbon_step(r, a, axis, [-fwd_x(yaw), 0.0, -fwd_z(yaw)], rdt);
+    let lift = std::mem::take(&mut r.lift);
+    ribbon_step(r, a, axis, [-fwd_x(yaw), 0.0, -fwd_z(yaw)], lift, rdt);
     let pk = toon_a(INK + PAL_ASH, 0.9);
     for i in 0..RIB_N {
         let (s0, s1) = (i as f32 / RIB_N as f32, (i + 1) as f32 / RIB_N as f32);
@@ -157,7 +164,7 @@ mod tests {
             sample(clip, (f % n) as f32 / 60.0, d.rig.key_ease as u8, &mut pose);
             pose_fk(&pose, &props, 0.0, 0.0, 0.0, 0.0, body.scale, body.hunch, &mut jm);
             let (a, axis) = ribbon_anchor(&jm);
-            ribbon_step(&mut r, a, axis, [0.0, 0.0, -1.0], 1.0 / 60.0);
+            ribbon_step(&mut r, a, axis, [0.0, 0.0, -1.0], 0.0, 1.0 / 60.0);
             if f >= 2 * n {
                 for j in 0..3 {
                     (lo[j], hi[j]) = (lo[j].min(r.p[RIB_N][j]), hi[j].max(r.p[RIB_N][j]));

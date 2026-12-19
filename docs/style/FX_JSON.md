@@ -21,7 +21,9 @@ Every number is a JSON number or a string expression: `+ - * / %`, comparisons (
 and the palettes (`fire ember reiatsu ink steel hit smoke dust ash soul blood black_smoke blue jade gold flame ink_core ink_wash`).
 Variables: `t` (0..1: a hazard's age / life, an event's range), `age life delay size x z yaw fx fz` (the anchor; `fx fz` its forward),
 `frost` (the kit's flag), `i j` (repeat indices), `cf` (cinematic frame), `fr` (frames since the event's start), `px pz` (actor),
-`qx qz` (the other fighter), `portrait` (1 on a portrait screen). `let` (pairs `[name, expr]`, in order, each reads the earlier ones) at
+`qx qz` (the other fighter), `portrait` (1 on a portrait screen),
+and, in a cinematic, the actor's posed points from his last drawn joints (zeros before the first drawing): `mox moy moz` (the mouth), `gux guy guz`
+(the held blade's guard, the weapon's `base`) and `tpx tpy tpz` (its tip, the weapon's `len`). `let` (pairs `[name, expr]`, in order, each reads the earlier ones) at
 the effect, the cinematic, or a layer (per iteration, after `i j`, before `when`).
 
 ## fx.json
@@ -76,6 +78,8 @@ numeric arguments, in order:
 | `impact` | `name` the kind | frames |
 | `silhouette` `unsilhouette` `caption_exit` | | |
 | `caption` | `cap`: `kanji` `kanji2` `reading` `sub` `mark` `side` `ink` `hanko` | |
+| `face` | `name` neutral / shout / hurt / closed (`who`'s expression, held `v[0]` s from this drawing: use a range event to hold it; closed shows the body's `face-closed` parts, `Hide.face` in `draw/fighter.rs`) | secs |
+| `ribbon_lift` | (Rukia's ribbon: an updraft 0..1 for this drawing only, `RibbonTrail.lift`; ask every drawing) | lift |
 | `fx` | `name` an fx.json effect; `who` anchors x z yaw (default the actor) | |
 
 ## Rules and how to add one
