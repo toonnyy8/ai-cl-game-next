@@ -10,6 +10,7 @@ use std::path::Path;
 pub mod body;
 pub mod checksum;
 pub mod clips;
+pub mod fx;
 pub mod kits;
 pub mod moves;
 pub mod tables;
@@ -22,10 +23,12 @@ pub use moves::{AdvBlock, HitWin, Move, Params};
 pub use tables::{DebugRange, Glyph};
 
 /// The data files, in the checksum's order (by name). manifest.json is read apart; hud-font/ is raw bytes for the HUD.
-pub const FILES: [&str; 11] = [
+pub const FILES: [&str; 13] = [
     "bodies.json",
     "clips.json",
+    "cines.json",
     "debug_ranges.json",
+    "fx.json",
     "glyphs.json",
     "kits.json",
     "moves.json",
@@ -45,8 +48,8 @@ pub static HUD_METRICS: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"
 /// uploads it; outside the checksum).
 pub static HUD_ATLAS: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/hud-font/atlas.r8"));
 
-static EMBEDDED: [(&str, &[u8]); 12] = embed!(
-    "bodies.json", "clips.json", "debug_ranges.json", "glyphs.json", "kits.json", "moves.json", "poses.json", "rig.json",
+static EMBEDDED: [(&str, &[u8]); 14] = embed!(
+    "bodies.json", "clips.json", "cines.json", "debug_ranges.json", "fx.json", "glyphs.json", "kits.json", "moves.json", "poses.json", "rig.json",
     "tables.json", "tuning.json", "weapons.json", "manifest.json"
 );
 
@@ -68,6 +71,9 @@ pub struct Data {
     pub rig: Rig,
     pub bodies: BTreeMap<String, Body>,
     pub weapons: BTreeMap<String, Weapon>,
+    /// fx.json / cines.json (docs/style/FX_JSON.md).
+    pub fx: fx::FxFile,
+    pub cines: fx::CineFile,
     pub glyphs: Vec<Glyph>,
     pub debug_ranges: Vec<DebugRange>,
     pub tables: tables::Tables,
@@ -154,6 +160,8 @@ impl Data {
             rig: de("rig.json", at("rig.json"))?,
             bodies: de("bodies.json", at("bodies.json"))?,
             weapons: de("weapons.json", at("weapons.json"))?,
+            fx: de("fx.json", at("fx.json"))?,
+            cines: de("cines.json", at("cines.json"))?,
             glyphs: de("glyphs.json", at("glyphs.json"))?,
             debug_ranges: de("debug_ranges.json", at("debug_ranges.json"))?,
             tables: de("tables.json", at("tables.json"))?,
@@ -177,7 +185,9 @@ impl Data {
         let n = [
             self.bodies.len(),
             self.clips.len(),
+            self.cines.len(),
             self.debug_ranges.len(),
+            self.fx.fx.len(),
             self.glyphs.len(),
             self.kits.kits.values().map(|c| c.len()).sum(),
             self.moves.len(),

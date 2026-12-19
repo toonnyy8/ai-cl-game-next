@@ -11775,3 +11775,13 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
 - 原型階段：資料用 web-dev 頁面加 `?data=dev` 改完即生效，邏輯用 web-dev 快速建置，只跑相關 crate 的測試，盡快放上試玩頁讓使用者確認需求。
 - 定稿階段（使用者確認後）：補齊全部閘門（clippy、alloc、cvc、對戰基準檔、draw / stills）、文件、release 建置，再 commit / push。
 - 交付前先列「玩家要看到與做到什麼」（怎麼進入、畫面上有什麼、手感），用實際頁面截圖逐項對過；形態沒換外觀、量表沒畫出來，都不算完成。寫進 AGENTS.md 的固定規則。
+
+## 922. 特效與過場做成 JSON：fx.json / cines.json（2026-12-20）
+
+使用者：「能將角色動畫與特效也做成這種 json 形式嗎」→「開工」
+
+- 動畫本來就是 JSON（clips / poses / bodies / weapons）；這次把特效與過場時間軸也變成資料：`fx.json`（圖層：ring / disc / shard / star / line / wall，數值是數字或小型運算式，可用曲線）、`cines.json`（事件時間軸：鏡頭、播放動作、特效、閃白、字幕、音效、換外觀 `swap`）。一個通用播放器 `duel-look/src/fxjson.rs`，載入時編譯成運算序列，每幀不配置。
+- 先做露琪亞：六個 hazard 外觀與 RU-HAKKA-CINE 搬進 JSON，沿用原本的 hook 名稱（`kits.json`、sim 都沒動）；舊的 Rust 已刪。其他角色不動。
+- 搬前搬後逐幀比對：過場 192 幀 × 橫直兩種螢幕，鏡頭、閃白、去色、音效、字幕、武器、頂點數與頂點總和都一致；六個 hazard 在多個年齡 / frost / delay 下頂點差最大不到 2e-4。唯一差別：JSON 是一層一層畫（舊版一臂一臂畫），加色線條混色結果相同。
+- 用 `?data=dev` 改 JSON 重新整理即可調整；`check-data` 會編譯兩個檔案，錯字會指出特效與圖層。文件：`docs/style/FX_JSON.md`。純外觀：不跑對戰測試。
+

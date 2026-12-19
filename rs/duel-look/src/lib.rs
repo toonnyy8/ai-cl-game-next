@@ -19,6 +19,7 @@ pub mod canvas;
 pub mod cine;
 pub mod draw;
 pub mod fx;
+pub mod fxjson;
 pub mod hud;
 pub mod kits;
 pub mod mesh;

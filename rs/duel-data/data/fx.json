@@ -1,0 +1,86 @@
+{
+"curves": {
+  "fade": [[0, 0.96], [0.04, 0.96], [0.95, 0.05], [1, 0.05]]
+},
+"fx": {
+"ru-byakurai": {
+  "let": [["k", "curve(fade, t)"]],
+  "layers": [
+    {"p": "line", "a": ["x-1.6*fx", 1.15, "z-1.6*fz"], "b": ["x+0.6*fx", 1.15, "z+0.6*fz"], "w0": 0.22, "rgb": [0.72, 0.9, 1.0], "a0": "0.9*k", "mode": "add", "w1": 0.14, "a1": "0.95*k"},
+    {"p": "shard", "at": ["x", 1.15, "z"], "dir": ["fx", 0, "fz"], "len": 1.8, "w": 0.26, "wob": 0.08, "seed": 11, "pal": "select(frost, steel, blue)", "k": "k", "push": 0.05},
+    {"p": "star", "at": ["x", 1.15, "z"], "r0": 0.12, "r1": 0.42, "n": 4, "rot": "age*0.3", "wob": 0.05, "seed": 7, "pal": "hit", "k": "k", "push": 0.05}
+  ]
+},
+"ru-sokatsui": {
+  "let": [["k", "curve(fade, t)"], ["r", "size*(0.55+0.45*(1-k))"]],
+  "layers": [
+    {"p": "disc", "at": ["x", 1.05, "z"], "r": "r*0.65", "wob": 0.14, "seed": 17, "pal": "blue", "k": "k", "push": 0.08},
+    {"p": "shard", "at": ["x", 1.05, "z"], "dir": ["fx", 0.05, "fz"], "len": "r*1.1", "w": "r*0.45", "wob": 0.12, "seed": 23, "pal": "blue", "k": "k", "push": 0.06},
+    {"p": "ring", "at": ["x", 0.08, "z"], "r": "r", "w": 0.22, "pal": "blue", "k": "k*0.85", "seed": 19, "n": 16}
+  ]
+},
+"ru-rikujo": {
+  "let": [["k", "curve(fade, t)"], ["pal", "select(frost, steel, gold)"], ["p", "clamp(1-delay/16, 0.2, 0.92)"]],
+  "layers": [
+    {"p": "ring", "when": "delay>0", "at": ["x", 0.06, "z"], "r": "size*(1.15-0.15*p)", "w": 0.14, "pal": "pal", "k": "p", "seed": 31, "n": 18},
+    {"p": "ring", "when": "delay<=0", "at": ["x", 0.08, "z"], "r": "size", "w": 0.2, "pal": "pal", "k": "k", "seed": 33, "n": 18},
+    {"p": "shard", "when": "delay<=0", "rep": [6], "let": [["a", "i*1.0471976+0.2"], ["dx", "cos(a)"], ["dz", "sin(a)"]],
+     "at": ["x+size*0.85*dx", 1.05, "z+size*0.85*dz"], "dir": ["-dx", 0, "-dz"], "len": "size*0.95", "w": 0.18, "wob": 0.04, "seed": "40+i", "pal": "pal", "k": "k", "push": 0.04}
+  ]
+},
+"ru-tsukishiro": {
+  "let": [["k", "clamp(curve(fade, t)*1.3, 0.18, 0.92)"]],
+  "layers": [
+    {"p": "ring", "at": ["x", 0.05, "z"], "r": "size", "w": 0.24, "pal": "steel", "k": "k", "seed": 51, "n": 24},
+    {"p": "ring", "at": ["x", 0.06, "z"], "r": "size*0.72", "w": 0.1, "pal": "ink_core", "k": "k*0.8", "seed": 53, "n": 20}
+  ]
+},
+"ru-pillar": {
+  "let": [["k", "curve(fade, t)"], ["h", "4.6*(0.65+0.35*(1-k))"]],
+  "layers": [
+    {"p": "wall", "shape": "circle", "n": 12, "at": ["x", "z"], "r": "size", "h": "h", "scal": 6, "wob": 0.12, "seed": 61, "pal": "steel", "k": "k"},
+    {"p": "ring", "at": ["x", 0.07, "z"], "r": "size*1.15", "w": 0.26, "pal": "hit", "k": "k", "seed": 63, "n": 20}
+  ]
+},
+"ru-hakuren": {
+  "let": [["k", "curve(fade, t)"]],
+  "layers": [
+    {"p": "wall", "shape": "arc", "n": 6, "at": ["x", "z"], "r": "size", "bow": 0.55, "h": 1.9, "scal": 4, "wob": 0.14, "seed": 71, "pal": "steel", "k": "k"},
+    {"p": "shard", "at": ["x", 1.0, "z"], "dir": ["fx", 0, "fz"], "len": 1.4, "w": "size*0.7", "wob": 0.12, "seed": 73, "pal": "hit", "k": "k*0.85", "push": 0.05}
+  ]
+},
+"ru-hakka-glint": {
+  "layers": [
+    {"p": "star", "rep": [2], "let": [["s", "i*2-1"]], "at": ["x+0.1*fx-s*0.045*fz", 1.5, "z+0.1*fz+s*0.045*fx"], "r0": 0.01, "r1": 0.07, "n": 4, "seed": 3, "pal": "hit", "k": "1-t", "push": 0.02}
+  ]
+},
+"ru-hakka-gather": {
+  "layers": [
+    {"p": "star", "rep": [12], "let": [["r", "3*(1-t)+0.2"], ["th", "i*0.5235988+4*t"]],
+     "at": ["x+r*cos(th)", "0.5+t+0.05*i", "z+r*sin(th)"], "r0": 0.02, "r1": 0.06, "n": 4, "rot": "th", "seed": "5+i", "pal": "hit", "k": 0.9, "push": 0.02}
+  ]
+},
+"ru-hakka-bloom": {
+  "let": [["base", "atan2(qz-pz, qx-px)"], ["r", "7*ease(fr/40)"], ["fade", "0.9-0.35*(cf>=156)"], ["rise", "clamp((cf-90)/16, 0, 1)"],
+          ["pk", "0.8-0.8*clamp((cf-150)/30, 0, 1)*(cf>=126)"], ["pr", "select(cf>=126, 1.6-1.45*clamp((cf-126)/30, 0, 1), 1.6)"]],
+  "layers": [
+    {"p": "line", "rep": [6], "let": [["th", "base+i*1.0471976"]], "a": ["px", 0.06, "pz"], "b": ["px+r*cos(th)", 0.06, "pz+r*sin(th)"], "w0": 0.14, "rgb": [0.8, 0.95, 1.0], "a0": "fade", "mode": "add", "w1": 0.04, "a1": "0.4*fade"},
+    {"p": "line", "rep": [6, 6], "let": [["th", "base+i*1.0471976"], ["br", "2+2*floor(j/2)"], ["s", "(j%2)*2-1"], ["n", "0.35*min(r-br, 1)*(1+0.4*(6-br)/4)"], ["bt", "th+s*1.0471976"], ["bx", "px+br*cos(th)"], ["bz", "pz+br*sin(th)"]],
+     "when": "r>br", "a": ["bx", 0.06, "bz"], "b": ["bx+n*cos(bt)*2", 0.06, "bz+n*sin(bt)*2"], "w0": 0.09, "rgb": [0.8, 0.95, 1.0], "a0": "0.8*fade", "mode": "add", "w1": 0.03, "a1": 0.3},
+    {"p": "ring", "at": ["px", 0.2, "pz"], "r": "r", "w": 0.35, "pal": "ash", "k": "0.5*fade", "seed": 81, "n": 36},
+    {"p": "ring", "at": ["px", 0.1, "pz"], "r": "0.6*r", "w": 0.3, "pal": "steel", "k": "0.4*fade", "seed": 83, "n": 28},
+    {"p": "disc", "when": "(cf>=80)*(cf<156)", "at": ["qx", 0.15, "qz"], "r": 0.5, "wob": 0.1, "seed": 85, "pal": "hit", "k": 0.5, "push": 0.05},
+    {"p": "wall", "when": "(cf>=90)*(cf<180)", "shape": "circle", "n": 12, "at": ["px", "pz"], "r": "pr", "h": "30*rise", "scal": 6, "wob": 0.12, "seed": 91, "pal": "steel", "k": "pk"},
+    {"p": "ring", "when": "(cf>=106)*(cf<180)", "at": ["px", 26, "pz"], "r": "9*ease((cf-106)/20)", "w": 0.5, "pal": "ash", "k": "pk", "seed": 93, "n": 36},
+    {"p": "star", "when": "cf>=90", "rep": [24], "let": [["th", "i*2.4"], ["rad", "1+(i%7)*0.9"], ["y", "14-(0.06*(cf-90)+0.9*(i%9))%14"]],
+     "at": ["px+rad*cos(th)", "y", "pz+rad*sin(th)"], "r0": 0.02, "r1": 0.05, "n": 4, "rot": "th", "seed": "95+i", "pal": "hit", "k": "0.8*clamp((cf-90)/12, 0, 1)", "push": 0.02}
+  ]
+},
+"ru-hakka-blade": {
+  "let": [["u", "ease(clamp((cf-126)/20, 0, 1))"], ["x0", "px+0.5*fx"], ["z0", "pz+0.5*fz"]],
+  "layers": [
+    {"p": "line", "a": ["x0", 1.3, "z0"], "b": ["x0+1.6*u*fx", 1.3, "z0+1.6*u*fz"], "w0": 0.05, "rgb": [0.8, 0.95, 1.0], "a0": 0.9, "mode": "add", "w1": 0.02, "a1": 0.5}
+  ]
+}
+}
+}

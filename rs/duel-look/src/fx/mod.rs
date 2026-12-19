@@ -79,6 +79,8 @@ pub struct FxState<'d> {
     pub ui_flash: [f32; 5],
     pub knobs: Knobs,
     pub ken: hazard::KenKnobs,
+    /// fx.json / cines.json compiled (fxjson.rs); an Arc so a player can hold it while it draws through `&mut Ctx` (a clone allocates nothing).
+    pub json: std::sync::Arc<crate::fxjson::Table>,
 }
 
 /// The FX knobs read from tuning.json (never retyped).
@@ -194,6 +196,7 @@ impl<'d> FxState<'d> {
             ui_flash: [0.0; 5],
             knobs: Knobs::new(d),
             ken: hazard::KenKnobs::new(d),
+            json: std::sync::Arc::new(crate::fxjson::Table::compile(d).unwrap_or_else(|e| panic!("{e}"))),
         }
     }
 }

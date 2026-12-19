@@ -83,6 +83,7 @@ Lisp 引擎的實作紀錄：程式碼 2026-12 起在分支 `lisp-archive`，遊
 | [STYLE_STORM_RESEARCH.md](style/STYLE_STORM_RESEARCH.md) | 《究極風暴》畫風解析，加上久保帶人畫風與千年血戰篇動畫的研究：角色著色、墨線、手繪式特效、鏡頭、舞台，附來源與可信度標記（英文，開頭有中文摘要） |
 | [STYLE_STORM_DESIGN.md](style/STYLE_STORM_DESIGN.md) | SOUL DUEL 改成《究極風暴》畫風的設計 v4（究極風暴技術 × 久保帶人的黑白語言）：引擎算圖改動、特效系統、各招式重新設計、奧義鏡頭、舞台、預算、分階段計畫與驗收、辯論紀錄（英文，開頭有中文摘要與待決事項） |
 | [STYLE_INKWASH.md](style/STYLE_INKWASH.md) | 戰鬥特效改成水墨暈染：墨色濃淡、暈開、飛白、紙紋，範圍是全部戰鬥特效（2026-12-14 起；英文） |
+| [FX_JSON.md](style/FX_JSON.md) | 特效與過場做成 JSON（`fx.json` / `cines.json`）：運算式、圖層種類、事件種類、用 `?data=dev` 調整、怎麼新增（2026-12-20；英文） |
 | [FACES.md](style/FACES.md) | 角色臉部照原作重做（2026-12-17）：一護、檜佐木的 M 形凹下巴改成 V 字下巴，劍八的長臉下半往下收窄；原作臉型研究在 `research/faces/`（英文） |
 
 ## Babylon 移植版（已停止）

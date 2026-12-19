@@ -91,6 +91,14 @@ fn check(d: &Data) -> bool {
         ok &= want == Some(n);
         println!("{f:<18} {n:>6}{}", if want == Some(n) { "" } else { "  MISMATCH manifest" });
     }
+    // fx.json / cines.json: every expression, name and primitive compiles (docs/style/FX_JSON.md)
+    match duel_look::fxjson::Table::compile(d) {
+        Ok(_) => println!("fx.json + cines.json compile"),
+        Err(e) => {
+            ok = false;
+            println!("fx data: {e}");
+        }
+    }
     let sum = format!("{:016x}", checksum::floats(d));
     ok &= sum == d.manifest.float_checksum;
     println!("float_checksum {sum} manifest {}", d.manifest.float_checksum);
