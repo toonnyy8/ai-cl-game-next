@@ -124,7 +124,7 @@ const GORE_FLARE: f32 = 1.6;
 const SLEEVE_DROP: f32 = 0.56;
 const SLEEVE_HALF_W: f32 = 0.135;
 const SLEEVE_MID: f32 = 0.12;
-const SLEEVE_KEEP: f32 = 0.92;
+const SLEEVE_KEEP: f32 = 0.959; // (0.92 a step at ~60 Hz; per 1/120 s substep since the fixed step: 0.92^0.5)
 const LOWER_ARM: [usize; 2] = [7, 12];
 pub const BK_RIB_N: usize = 10;
 const BK_RIB_SEG: f32 = 0.22;
@@ -132,19 +132,41 @@ const BK_RIB_W: f32 = 0.03;
 const BK_RIB_DRAG: f32 = 0.03;
 const BK_RIB_PINS: [[f32; 3]; 3] = [[-0.07, 0.08, 0.15], [0.0, 0.05, 0.16], [0.07, 0.08, 0.15]];
 const FLOOR: f32 = 0.03;
+/// The cloth's fixed substep (s). Verlet keeps the last step's displacement as the velocity, so a substep that changes length (the
+/// browser's frame dt jitters around 16.7 ms and `floor(0.999 + 60 dt)` flipped between 1 and 2 substeps) pumps energy in: the
+/// ribbons bounced on the page (the user, 2026-12-20: 「卍解後的緞帶一直來回彈」). A time accumulator steps at this fixed length.
+const CLOTH_SUB: f32 = 1.0 / 120.0;
+/// At most this many substeps a frame (a long hitch drops the rest of the time, not the cloth's stability).
+const CLOTH_MAX_SUBS: u32 = 8;
+
+/// The fixed substeps owed after a frame of DT, from the accumulator ACC (kept below one substep).
+fn cloth_subs(acc: &mut f32, dt: f32) -> u32 {
+    *acc += f_max(0.0, dt);
+    let mut n = 0;
+    while *acc >= CLOTH_SUB && n < CLOTH_MAX_SUBS {
+        *acc -= CLOTH_SUB;
+        n += 1;
+    }
+    if n == CLOTH_MAX_SUBS {
+        *acc = 0.0;
+    }
+    n
+}
 
 /// One chain: a point's position and its last (verlet), the pin first.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Chain {
     pub p: [[f32; 6]; BK_RIB_N + 1],
     pub live: bool,
+    /// Time not yet stepped (s), below one `CLOTH_SUB`.
+    pub acc: f32,
 }
 
 /// One side's Bankai cloth state: the hem spring (hem.rs's layout), the sleeves' feet (x y z, last x y z, primed) and the ribbons.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct BkCloth {
     pub hem: [f32; 16],
-    pub pend: [[f32; 7]; 2],
+    pub pend: [[f32; 8]; 2],
     pub rib: [Chain; 3],
 }
 
@@ -163,9 +185,10 @@ fn chain_step(ch: &mut Chain, pin: [f32; 3], back: [f32; 3], dt: f32) {
         ch.live = true;
         return;
     }
-    let n = (duel_sim::cl::floor_f32(0.999 + 60.0 * dt).clamp(1, 4)) as usize;
-    let sdt = dt / n as f32;
+    let n = cloth_subs(&mut ch.acc, dt);
+    let sdt = CLOTH_SUB;
     let keep = 1.0 - BK_RIB_DRAG * 60.0 * sdt;
+    ch.p[0][..3].copy_from_slice(&pin);
     for _ in 0..n {
         ch.p[0][..3].copy_from_slice(&pin);
         for q in ch.p.iter_mut().skip(1) {
@@ -176,13 +199,19 @@ fn chain_step(ch: &mut Chain, pin: [f32; 3], back: [f32; 3], dt: f32) {
             }
             q[1] -= 9.8 * sdt * sdt;
         }
-        for _ in 0..3 {
+        // Symmetric length passes (each segment's error split between its ends; the pin never moves). The old one-sided pass dragged
+        // each point to its parent, and verlet kept that drag as speed: the chain overshot and swung for ever.
+        for _ in 0..4 {
             for i in 1..=BK_RIB_N {
                 let (a, b) = (ch.p[i - 1], ch.p[i]);
                 let (dx, dy, dz) = (b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-                let k = BK_RIB_SEG / f_max(1e-5, f_hypot3(dx, dy, dz));
-                let (px, py, pz) = (a[0] + dx * k, a[1] + dy * k, a[2] + dz * k);
-                ch.p[i][..3].copy_from_slice(&[px, py, pz]);
+                let l = f_max(1e-5, f_hypot3(dx, dy, dz));
+                let e = (l - BK_RIB_SEG) / l;
+                let (wa, wb) = if i == 1 { (0.0, 1.0) } else { (0.5, 0.5) };
+                for (j, d) in [dx, dy, dz].into_iter().enumerate() {
+                    ch.p[i - 1][j] += wa * e * d;
+                    ch.p[i][j] -= wb * e * d;
+                }
             }
             for q in ch.p.iter_mut().skip(1) {
                 if q[1] < FLOOR {
@@ -198,12 +227,12 @@ fn chain_step(ch: &mut Chain, pin: [f32; 3], back: [f32; 3], dt: f32) {
 
 /// One step of the sleeve at joint J's pendulum: its foot hangs SLEEVE_DROP (x the body scale) from the forearm's middle. Returns
 /// (middle, foot).
-fn pend_step(st: &mut [f32; 7], jm: &[Mat4; NJ], j: usize, dt: f32) -> ([f32; 3], [f32; 3]) {
+fn pend_step(st: &mut [f32; 8], jm: &[Mat4; NJ], j: usize, dt: f32) -> ([f32; 3], [f32; 3]) {
     let ax = col(&jm[j], 1);
     let s = f_max(1e-5, f_hypot3(ax[0], ax[1], ax[2]));
     let len = s * SLEEVE_DROP;
     let mid = [0, 1, 2].map(|k| jm[j][12 + k] - SLEEVE_MID * ax[k]);
-    let fix = |st: &mut [f32; 7]| {
+    let fix = |st: &mut [f32; 8]| {
         let d = [0, 1, 2].map(|k| st[k] - mid[k]);
         let l = f_max(1e-5, f_hypot3(d[0], d[1], d[2]));
         for k in 0..3 {
@@ -212,11 +241,13 @@ fn pend_step(st: &mut [f32; 7], jm: &[Mat4; NJ], j: usize, dt: f32) -> ([f32; 3]
     };
     let far = f_hypot3(st[0] - mid[0], st[1] - mid[1], st[2] - mid[2]) > 3.0 * len;
     if st[6] < 0.5 || far {
-        *st = [mid[0], mid[1] - len, mid[2], mid[0], mid[1] - len, mid[2], 1.0];
+        *st = [mid[0], mid[1] - len, mid[2], mid[0], mid[1] - len, mid[2], 1.0, 0.0];
     }
     if dt > 0.0 {
-        let n = (duel_sim::cl::floor_f32(0.999 + 60.0 * dt).clamp(1, 4)) as usize;
-        let sdt = dt / n as f32;
+        let mut acc = st[7];
+        let n = cloth_subs(&mut acc, dt);
+        st[7] = acc;
+        let sdt = CLOTH_SUB;
         for _ in 0..n {
             for k in 0..3 {
                 let x = st[k];
@@ -325,6 +356,40 @@ mod tests {
         }
         let seg = f_hypot3(ch.p[3][0] - ch.p[2][0], ch.p[3][1] - ch.p[2][1], ch.p[3][2] - ch.p[2][2]);
         assert!((seg - BK_RIB_SEG).abs() < 0.05, "segment {seg}");
+    }
+
+    /// The page's frame dt jitters around 16.7 ms: with a still pin the ribbons settle and stay still (they bounced while the substep
+    /// count followed dt: 「卍解後的緞帶一直來回彈」, 2026-12-20).
+    #[test]
+    fn bankai_ribbon_settles_under_a_jittery_frame_rate() {
+        let mut ch = Chain::default();
+        let mut motion = 0.0f32;
+        for f in 0..360 {
+            let dt = if f % 2 == 0 { 0.0165 } else { 0.0169 } + if f % 7 == 0 { 0.0167 } else { 0.0 };
+            let before = ch.p;
+            chain_step(&mut ch, [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], dt);
+            if f >= 180 {
+                let m = (1..=BK_RIB_N).map(|i| f_hypot3(ch.p[i][0] - before[i][0], ch.p[i][1] - before[i][1], ch.p[i][2] - before[i][2]));
+                motion = motion.max(m.fold(0.0, f32::max));
+            }
+        }
+        assert!(motion < 0.002, "the ribbon still moves {motion} m a frame after 3 s");
+        let mut st = [0.0f32; 8];
+        let mut jm: [Mat4; NJ] = [[0.0; 16]; NJ];
+        for m in jm.iter_mut() {
+            *m = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.2, 0.0, 1.0];
+        }
+        let mut last = [0.0f32; 3];
+        let mut sleeve = 0.0f32;
+        for f in 0..360 {
+            let dt = if f % 2 == 0 { 0.0165 } else { 0.0169 };
+            let (_, foot) = pend_step(&mut st, &jm, LOWER_ARM[0], dt);
+            if f >= 180 {
+                sleeve = sleeve.max(f_hypot3(foot[0] - last[0], foot[1] - last[1], foot[2] - last[2]));
+            }
+            last = foot;
+        }
+        assert!(sleeve < 0.002, "the sleeve still moves {sleeve} m a frame after 3 s");
     }
 
     #[test]
