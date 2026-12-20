@@ -703,6 +703,7 @@ After the motion research (`docs/research/rukia-awaken-anim/refs/`, SYNTHESIS.md
 | R26 | The awakened motion redesign (「絕對零度跟卍解動作請根據原版風格與戰鬥特色重新設計」; `docs/research/rukia-awaken-anim/table.zh-TW.md`, 46 slots, fast / slow per SP segment, every S kept) | 「可以」 | the slow segments' S +4 f |
 | R27 | The Bankai's J links also move in the sim | 「要」: ru-b-j1..j5 `slide` 0.3, reach −0.3 (as R20) | keep |
 | R28 | A fast segment stands still 6–12 f before its strike | 「第 0 幀用特效提示」: an f0 look cue (frost on the palm or tip, the ribbon lifting), the body still (look task L4) | a small head / shoulder move on f0 |
+| R29 | Zero's SA draws ~1.4 m against its 2.2 m hit (a quarter turn on the spot, no step) | 「先裝，之後補刀尖冰霜特效」: install the clip with `skip.reach` (L2), add the tip-frost look (L2) later | wait for L2; cut the hit reach to ~1.5 m |
 
 The lead's calls with them (design, not feel): the hold freezes the move in its held tell inside her own tick hook (no shared sim code), up to 60 f, then strikes; she is counter-hittable while holding (it is startup); the phone reads a J hold inside strings and from neutral; the CPU holds on its own rolls in absolute zero only (so no other pairing's stream moves); the Bankai cinematic starts when both fighters are free (never erasing her combo's launch or knockdown). R20 is done honestly: each zero J link moves her 0.3 m in the sim and its hit volume's reach drops by 0.3 m, so the threat range from where she started is unchanged; the clips' drawn root slide is re-cut to match.
 
