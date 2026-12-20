@@ -72,3 +72,69 @@ an impasto ridge and a loaded head; the families map as the ink wash's did (STYL
 1. The STYLE setting and the oil filter (3.1): the prototype on the playtest Artifact, stills for the user.
 2. Speed strokes (3.2) and the STROKES setting.
 3. The effects (3.3), family by family.
+
+## 5. PAINT FLAKES (reopened 2026-12-20, particles only)
+
+The user (2026-12-20): 「重開原型，只加粒子」, with 「你的片狀粒子應該要跟身體揮動時的體表顏色一樣」 and 「讓下一個動作變化越劇烈，就主動向尖端與行動的
+反方向飛散出越多顏料片」. The look stays the ink wash; only the flakes are added, behind a setting.
+
+- **Setting**: PAINT FLAKES (ON / OFF, ON by default): `tuning.json` `*SETTINGS*` row `flakes`, `state::SETTINGS_N` 11 → 12, pwa.js's
+  storage name `soulduel.flakes`.
+- **The colour is the body's own**: `mesh::BodyIds::samples` holds 24 points per joint on its solid surface (triangle centroids of the
+  part and its untagged solid extras, in the joint's frame: position, normal, sRGB colour). A flake is the mesh `*PAINT-FLAKE*` (id 875,
+  `tables.json` `mesh_ids`: a flat flat-brush mark, square start, broken dry end, every normal +Y, white, both windings) drawn with
+  `draw_mesh` through the body's toon pipeline: its Y axis is the sample's world normal, its tint the sample's colour (× the body's
+  own tint), its toon lanes the body's (feet height): so it is shaded as the surface point it left.
+- **When and where** (`draw::flakes`, per fighter in `Model.flakes`): each part's tip (its sample farthest from the joint) is tracked;
+  its acceleration (the change of its motion: the snap out of a coil, a dead stop) above 30 m/s² sets the rate (0.35 flakes a second
+  per m/s² above it). Flakes leave from the part's far half, flung toward the tip and against the motion (0.7 tip + 0.9 back + 0.25
+  normal), 0.8 + 0.025 a m/s (≤ 4.5), drag 6 /s, gravity 3 m/s², 0.3–0.45 s, shrinking over the last 40 %; length 4.5–15 cm growing
+  with the acceleration, width 2.4–4 cm. 128 per fighter; the randomness is a hash (never the cosmetic stream).
+- **Long axis along the flight** (the user, 2026-12-20: 「請讓粒子的長軸與飛行的切線方向平行」): each frame a flake's long axis is its
+  velocity's direction (bent by drag and gravity), its face the surface normal made perpendicular to it (the nearest to the surface's,
+  so the shading stays the point's).
+- **Flight across the motion, an afterimage** (the user, 2026-12-20: 「飛行方向應該要與身體的移動方向垂直，呈現如拖動遺留的殘影才對」):
+  a flake now leaves at 0.3 + 0.006 a m/s (≤ 1.4) in the direction of (0.8 tip + 0.5 normal) made perpendicular to the part's motion,
+  so the flakes stay where the part passed and drift out across its path; life 0.35–0.55 s, gravity 1 m/s² (the earlier "against the
+  motion" fling is gone).
+- **Faster lingers longer, and the weapon too** (the user, 2026-12-20: 「速度越快遺留實際越久，然後武器也要遺留殘影」): a flake's life is
+  min(1.4, 0.3 + 0.035 v) s (v the part tip's speed when it leaves, ×0.8–1.2). The weapon in the hand is a part of its own (the parts
+  are the 21 joints and the weapon, posed at `joints[weapon-r] × weapon_m` as `draw_body` draws it); its samples are its solid
+  sections' (`Ids::weapon_samples`, 24 per weapon); its tip is the blade's point. 192 flakes per fighter.
+- **Drift away against the swing, no gravity** (the user, 2026-12-20: 「不要讓他受重力影響飄落，讓其朝著的身體揮動軌跡的反方向飄走消失」):
+  a flake leaves along the reverse of its part's motion (with a little spread across the path, toward the tip and off the surface),
+  no gravity, drag 2.5 /s; its long axis follows that flight, so the flakes line up along the swing's path and drift back off it.
+- **A continuous trail** (the user, 2026-12-20: 「增加產出的密度使其變成連續軌跡」): besides the acceleration burst, a part's tip faster
+  than 2.5 m/s lays one flake every 4 cm it travels, and the flakes of one frame are spread along the path the point took from the
+  last frame (no gaps between frames). 384 flakes per fighter (each a draw record: the phone's cost to watch).
+- **A dense weapon trail** (the user, 2026-12-20: 「武器的軌跡怎麼這麼稀疏？」): the samples were spread evenly over triangles, and a
+  blade is a few long ones beside a many-triangle hilt and guard, so most flakes left from the hilt. Weapons now get 96 samples, the
+  far-half pick retries 8 times, and the weapon lays one flake every 1.5 cm (a blade sweeps an area, not a line). 512 per fighter.
+- **Samples by area** (the user, 2026-12-20: 「不能以面積為單位取樣嗎？面積越大取樣數量越高」): `surface_samples` now spreads points by
+  area: one per 15 cm² of a part's (or weapon's) surface, 8 to 192 per part, stratified along the cumulative triangle area, each at its
+  own place inside its triangle (a low-discrepancy pair), with the triangle's mean normal. The weapon's special 96-sample count is gone
+  (a blade gets the samples its area earns); its 1.5 cm spacing and the 8 far-half retries stay.
+- **Not when hit, and only the outermost surface** (the user, 2026-12-20: 「受攻擊不要飄散顏料塊」「只有最外層的表面會飄散顏料塊」): a
+  fighter in GUARD-HIT, STUN, AIR, DOWN or WAKEUP sheds nothing (the tips' speeds start over after). At start each body is posed at
+  rest and a ray goes 15 cm out along every sample's normal; a sample whose ray meets another solid triangle of the body is covered (a
+  robe over the shihakusho, a sleeve over the arm) and is dropped (`mesh::outer_only`, an 8 cm grid; weapons are not filtered).
+
+### 5.1 Open (2026-12-20, at the session's context limit)
+
+The prototype is uncommitted in the working tree (`rs/duel-look/src/draw/flakes.rs`, `mesh/mod.rs` samples + `outer_only` + the flake
+mesh, `draw/fighter.rs` call, `draw/mod.rs` `flakes_on`, `scene.rs` `Model.flakes`, `tables.json` mesh 875, `tuning.json` row `flakes`,
+`state.rs` `SETTINGS_N` 12, `pwa.js`, `tests/control.rs`); the playtest Artifact holds it (version 1797757775-76e6).
+
+1. The user: 「如果打中對手或是發生相消就加速顏料塊消失的速度」. Plan: at a hitstop's onset (`m.time.hitstop > 0` this frame, not the
+   last; pass it into `Flakes::draw` with a `was_stop` latch), every live flake of both fighters gets `life = min(life, age + 0.12)`.
+   Check that a clash (相消) also starts a hitstop; if not, also trigger on the fighters' `Phase::Clash`.
+2. The user: 「檜佐木卍解降下的鎖鏈你忘記加顏料塊了」. The chains are fx shards, not meshes: `draw/hisagi/chain.rs` `vfx_hs_chain`
+   (each link a black kite at (px, py, pz) along (ux, uy, uz)), called from `bankai.rs` (`%HS-CURTAIN-DRAW` the eight hanging chains,
+   `cubic_chain`, `%HS-BK-STRIKE`, `grip_chain`). Plan: a fx-side flake pool in `FxState` (`fx/mod.rs`) with a per-frame call counter
+   and each call's link positions a frame back (`[[f32; 3]; 48]` × ~16 calls); a link moving faster than 2.5 m/s lays a flake every
+   4 cm along its path (same rules as `Flakes`: drift against the motion, long axis along the flight, life by speed); colour the
+   chain's black; draw the pool once a frame (after the fighters in `draw_frame`) with the flake mesh id kept in `FxState`.
+3. Finalize after the user's word: `duel-tools draw` (and the key's checks) with PAINT FLAKES OFF, the 0-allocation tests, clippy, the
+   CPU-match check (`SETTINGS_N` is shared sim state), page-smoke, page-log-check (the settings line now has 12 values: retire that
+   row with a PARITY_RETIRED line), `docs/bevy/DATA_FORMAT.md` (tables.json mesh 875, the settings row), the manual's settings list,
+   then commit / push.
