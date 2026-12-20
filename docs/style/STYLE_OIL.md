@@ -186,6 +186,10 @@ The user (2026-12-20): 「重開原型，只加粒子」, with 「你的片狀�
   many flakes, each √2 the size (the same area covered): `SHED` 12 → 24 cm, size 1 → 1.41; `HANG` 3 → 6 cm, 4 → 2 a point a frame,
   size 1.3 → 1.84; `HANG_SPREAD` 1 → 2 cm, 12 → 6. The chain pool 2048 → 1024 (3072 flake records at worst; `DQ_RESERVE` 6144 and
   `R_MAX_DRAWS` 8192 kept as headroom). Startup heap 118.6 → 115.5 MB.
+- **Halved again, bodies and chains** (the user, 2026-12-21: 「請把角色跟鏈放出的顏料片再減半」): the same way, half the flakes and each
+  √2 the size. Bodies: `SPACING` 4 → 8 cm, `SPACING_WEAPON` 1.5 → 3 cm, `RATE` 0.35 → 0.175, length and width ×1.41, the pool 512 →
+  256. Chains: `SHED` 24 → 48 cm, size 1.41 → 2; `HANG` 6 → 12 cm, 2 → 1 a point a frame, size 1.84 → 2.6; `HANG_SPREAD` 2 → 4 cm,
+  6 → 3; the chain pool 1024 → 512. 1536 flake records at worst. Startup heap 115.4 MB.
 
 ### 5.1 Open (2026-12-20)
 
