@@ -180,6 +180,8 @@ The user (2026-12-20): 「重開原型，只加粒子」, with 「你的片狀�
 - **Twice as fast, half the range again** (the user, 2026-12-20: 「鏈上的粒子消失速度加倍，且範圍再次砍半」): every chain flake's life is
   halved: a hanging chain's 0.4 s × (0.02 + 0.98 v²) (0.8 s before), the strike and cinematic chains' min(0.35, 0.1 + 0.01 v) s
   × 0.8–1.2; a hanging chain sheds only from 3/4 of the way down to its tip (`HANG.from` 0.5 → 0.75, v now 0 there .. 1 at the tip).
+- **The bodies' flakes halved too** (the user, 2026-12-20: 「所有角色身上（含武器）的顏料塊消失時間也一同減半」): a body or weapon flake's
+  life is min(0.7, 0.15 + 0.0175 v) s × 0.8–1.2 (min(1.4, 0.3 + 0.035 v) before), every fighter.
 
 ### 5.1 Open (2026-12-20)
 
