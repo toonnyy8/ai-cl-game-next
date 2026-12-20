@@ -203,10 +203,38 @@ The user (2026-12-20): 「重開原型，只加粒子」, with 「你的片狀�
 The prototype is uncommitted in the working tree (`rs/duel-look/src/draw/flakes.rs`, `mesh/mod.rs` samples + `outer_only` + the flake
 mesh, `draw/fighter.rs` call, `draw/mod.rs` `flakes_on`, `scene.rs` `Model.flakes`, `draw/hisagi/{mod,bankai}.rs` and `cine/hisagi.rs`
 the chain flakes, `draw/frame.rs` `DQ_RESERVE` 6144, `duel-app/src/render/mod.rs` `R_MAX_DRAWS` 8192, `duel-app/src/render/frame.rs` the instanced runs, `tests/mesh.rs` the flake mesh counted above the key, `tables.json` mesh 875, `tuning.json` row `flakes`, `state.rs`
-`SETTINGS_N` 12, `pwa.js`, `duel-sim/tests/control.rs`). §5's hit fade and chain flakes are built and on the playtest Artifact,
-waiting for the user's word.
+`SETTINGS_N` 12, `pwa.js`, `duel-sim/tests/control.rs`; §6's `fx/paint.rs` and its call sites). §5's hit fade and chain flakes
+and §6's paint flames are built and on the playtest Artifact, waiting for the user's word.
 
 Finalize after the user's word: `duel-tools draw` (and the key's checks) with PAINT FLAKES OFF, the 0-allocation tests, clippy, the
 CPU-match check (`SETTINGS_N` is shared sim state), page-smoke, page-log-check (the settings line now has 12 values: retire that row
 with a PARITY_RETIRED line), `docs/bevy/DATA_FORMAT.md` (tables.json mesh 875, the settings row), the manual's settings list, then
 commit / push.
+
+## 6. PAINT FLAMES (2026-12-21)
+
+The user (2026-12-21): 「很好，你能把焰氣特效也都改成用這種顏料片呈現嗎？讓每種特效由 1~3 種顏料組成。」 Asked (AskUserQuestion): the scope,
+「火焰＋氣場全部」 (every fighter's flames and auras: Ichigo's black flame on the slab, his Getsuga flame sheets and KESSA's neck flames,
+Yamamoto's fire (blade, fist, 爆炎, the Bankai's garb, 西's flame and ring, the cinematics' fire), the reiatsu auras (Kenpachi's yellow,
+the bursts' white / blue / orange, the evolution aura), GOKUI GAESHI's wisps, the soul flame); the make, 「完全換成顏料片」 (the
+ribbon is not drawn; its strip becomes flakes; the rejected option kept a thin ribbon core).
+
+- **One primitive** (`rs/duel-look/src/fx/paint.rs`): `flame_ribbon` stands in for TOON-RIBBON at every flame / aura site (`tongue`,
+  Yamamoto's `rib` (so `ya_tongue` / `ya_seg`), `brush_aura_x` (every aura, the garb), the garb's wings, 西's flame and ring, the
+  soul flame, GOKUI GAESHI's wisps); `paint_crescent` takes the black flame's crescents. A strip's flakes come from its seed and
+  the fx clock alone: each flows from the base to the tip (1 m/s, at most 3 strip lengths a second) along the ribbon's own centre
+  line (its sway, bend and width wobble), its size growing over the first tenth and shrinking to a third at the tip, spread across
+  the strip and in depth (not one file down a thin tongue), its face toward the eye turned ±0.8 rad so the toon light splits the
+  flakes into two tones. 4 .. 40 a strip (about twice its area), flakes 5 .. 20 cm (2 × the strip's width). No pool, no state,
+  nothing allocated; one instanced draw a run (§5's batching).
+- **1–3 paints an effect** (`paints_of`, by the ribbon's palette with the ink / flame / glass flags stripped; fx-toon-pal.wgsl's core,
+  body and shade): the base paint first, the tip paint last, the borders jittered. FIRE 3 (yellow, orange, red), EMBER 2, FLAME 3
+  (Yamamoto's Bankai orange), REIATSU 3 (paper, yellow, gold), BLOOD 3 (crimson, dark red, black), HIT 2, BLUE 3, INK / BLACK SMOKE 2,
+  the rest 2–3; Ichigo's black flame `BLACK_FLAME` 3 (ink black, charcoal, crimson). Fire and energy glow (the toon shader's emissive
+  0.25–0.45), ink does not.
+- Layers that only coloured a ribbon go: Yamamoto's ember backing and white core (`ya_tongue`, `ya_seg`), an aura's white core
+  lines; the paints carry those colours.
+- **PAINT FLAKES off** (the settings) draws every ribbon as before (`FxState::paint_mesh` 0; set each frame from `flakes_on`).
+- Shots: 爆炎 (87030 + 87600), KESSA (86103), the 東 Kikon (87451), Kenpachi's aura in each. Tests: duel-look + duel-app 183 passed
+  (`overlays_draw` wants the same draw count frame to frame: every flake is drawn, however small); clippy host and wasm 0; the
+  busiest shot 1123 draw records.
