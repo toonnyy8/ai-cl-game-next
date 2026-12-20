@@ -163,6 +163,13 @@ The user (2026-12-20): 「重開原型，只加粒子」, with 「你的片狀�
   A new flake takes the first dead slot of the next 32 in its pool (`Flakes::slot`) before overwriting the oldest, so a burst of
   short-lived flakes does not wipe out the tip's long trail. Seen from behind him a lash's wedge is edge-on (a band dense at the tip);
   a swing across the view opens it.
+- **Only a swinging chain's lower half; the oldest go first** (the user, 2026-12-20: 「我希望上半部不要飄出顏料塊，然後消失是先現出的顏料先消失，
+  遠離尖端的消失速度再次加快」): a colour-coded build showed the cloud over the upper half was the eight hanging chains following him
+  as he lunges. A hanging chain now sheds only while it lashes (`HsLook::lashing`, set by `curtain_draw` for a chain with a lash this
+  frame), and only from its middle to its tip (`Shed::from` 0.5). Its flakes' life has no randomness and falls as a square:
+  0.8 s × (0.02 + 0.98 v²), v 0 at the middle .. 1 at the tip, with a shrink of at most 0.12 s, so the trail wears away in the order
+  it was laid, from the swing's start, faster the farther from the tip. Shots: J's lunges shed nothing from the chains; SP 輪 (WA)
+  drags fans off the swinging chains' lower halves.
 
 ### 5.1 Open (2026-12-20)
 
