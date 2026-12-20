@@ -156,6 +156,13 @@ The user (2026-12-20): 「重開原型，只加粒子」, with 「你的片狀�
   frame (a slow stretch sheds nothing), so they fill the area it swept. A body flake leaves from a random place within 3.5 cm of its
   sample in the surface's plane (the weapon's 1.4 cm: a blade is thin), at a random point of this frame's path. And every flake keeps
   its own tilt off the flight, ±20° round its face (`Flake::tw`), so a crowd of them no longer reads as combed parallel strips.
+- **The hanging chains drag a wedge** (the user, 2026-12-20: 「垂下的鎖鏈請設定更密集的顏料塊，並讓消失的速度差異變更大，使鎖鏈的揮舞能拖曳出
+  一個三角區塊」): `HANG` is now one flake every 3 cm, up to 4 a point a frame, 1.3× the size, drifting at 0.15× (they stay where they
+  were laid, so the swept area keeps its outline), and its life is by place alone: 0.8 s × (0.03 + 0.97 u) × 0.9–1.1 (u 0 under the
+  orb .. 1 the tip; no speed term, so the wedge's edge is straight: from the orb, where the flakes last two frames, to the tip's 0.8 s).
+  A new flake takes the first dead slot of the next 32 in its pool (`Flakes::slot`) before overwriting the oldest, so a burst of
+  short-lived flakes does not wipe out the tip's long trail. Seen from behind him a lash's wedge is edge-on (a band dense at the tip);
+  a swing across the view opens it.
 
 ### 5.1 Open (2026-12-20)
 
