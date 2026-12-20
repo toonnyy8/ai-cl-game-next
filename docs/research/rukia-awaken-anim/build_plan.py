@@ -247,7 +247,7 @@ rows.append(zrow("ru-z-as1", "rukia/zero/ru-z-as1", "link", "hand-l", AE("ru-z-j
      ("10-13", "the hit: the palm on him low"), ("14-24", "held on him (the drain; frost slow)"),
      ("25-34", "the palm withdrawn slowly to her belly; one exhale (the shoulders settle: Z9); the blade lowered: ru-s-stance-1's pose")],
     ["from J2's f10: only the left arm moves to the hit", "from ru-s-hainawa (seed only), aimed low and forward"],
-    tempo="快", status="new", frm=["ru-s-hainawa"], aim={"height": [0.5, 0.95], "side": [0.0, 0.25]},
+    tempo="快", status="new", frm=["ru-s-hainawa"], aim={"height": [0.5, 0.95], "side": [0.0, 0.3]},  # DEVLOG §936: his torso half-width ~0.2 m; a palm 0.28 m right of her line lands on his waist
     skip={"reach": L1, "link": AS_LINK},
     why="canon A (the touch); Z3 (low, unlike n1a's high), Z9 (the cooling); style §1"))
 
