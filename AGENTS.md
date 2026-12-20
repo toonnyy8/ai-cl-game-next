@@ -45,7 +45,9 @@ Read this first. It is the map; the detail lives in the files it points to. The 
   DEVLOG §911; it replaces 2026-11-12's "the rest myself or Opus subagents", §719): the main session is Opus 5.5. It plans, splits the
   implementation into moderate subtasks (by file ownership, one brief each) and gives them to Sonnet 5.5 (judgement-heavy pieces:
   a diagnosis, a fix, a retirement sweep) or Haiku 5.5 (mechanical edits, fixed gate commands, tabulation); no Opus implementation
-  agents. It checks every hand-back itself (reads the diff, re-runs the key gate), merges, commits / pushes, publishes the Artifact
+  agents, **except visual code** (the user, 2026-12-20: 「以後跟視覺相關的程式還是由 opus 5.5 親自處理」, DEVLOG §930): looks, animation
+  code, effects, cinematics, HUD, cloth and their data are written by Opus 5.5 (the main session, or an Opus agent when the main
+  session's context is short); Sonnet / Haiku keep sim, data plumbing, tools, gates and the anim pipeline's cells. It checks every hand-back itself (reads the diff, re-runs the key gate), merges, commits / pushes, publishes the Artifact
   and asks the user. For a hard design question it may still call the newer Fable model as advisor or reviewer (the `advisor` tool,
   or an Agent with `model: "fable"` for a read that must not be anchored on its own). A dream-rsi round keeps an
   Opus 5.5 coordinator that hands back after the held-out rescoring; the main session reviews it before the split test and the refit
