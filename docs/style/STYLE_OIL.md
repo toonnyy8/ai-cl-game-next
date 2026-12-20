@@ -262,5 +262,7 @@ its own `data/` folder: `data/kits.json` went with the page.
   蓄力跟釋放時，刀身軌跡的顏料片顏色也使用跟刀上焰氣一樣的顏色」): `Gush` carries its rate (the Shikai 440; KESSA's first / second charge
   450 / 600 a second, ~255 alive at most, inside the pool of 384). In a charge and in the release (`ic-n2c` / `ic-k-n2c`, NS2's third
   segment: a `Gush` of rate 0, no gush, the body sheds as ever) the weapon's trail flakes take the gush's paints (the Shikai's reiatsu
-  paper / yellow / gold, KESSA's ink black / charcoal / crimson) in place of the blade's own colours. The charge's follow-ups that keep
-  it (`CHARGE_KEEP`: J2, J3, AS1, AS3 …) keep the blade's colours.
+  paper / yellow / gold, KESSA's ink black / charcoal / crimson) in place of the blade's own colours.
+- **The charged follow-ups too** (the user, 2026-12-21: 「也改成焰氣色」): a `CHARGE_KEEP` move (J2, J3, NA3 / NA4, AS1, AS3 …) while the
+  charge is carried (`IcState.charged` > 0: the blade still wears the flame) is a `Gush` of rate 0 as well: its trail in the flame's
+  paints. `kits::GushFn` takes the `KitState` for it.
