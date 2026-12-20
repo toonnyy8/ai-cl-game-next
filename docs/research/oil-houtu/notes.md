@@ -30,6 +30,12 @@ Studio's Brushstroke Tools (`bs.jpg`) and PaintKit's stroke cards (`pk*.png`); c
 - So: **flat cards lying on the surface** (tangent-aligned, not camera-facing), a flat-brush alpha, coloured by the light at their
   spot (light tone, shadow tone or the terminator's saturated tone), denser at the silhouette where they overhang it, and released
   into the air when the part moves fast.
+- **The user's rule (2026-12-20, after the cancel)**: 「你的片狀粒子應該要跟身體揮動時的體表顏色一樣」: a flake's colour is the body
+  surface's own drawn colour at the spot it leaves, at that moment (its plane: light, half tone or shadow, with the same warm / cool
+  shift and saturation as `fs_toon` paints it there), so the swing reads as the body's paint flung off. The third prototype got it
+  wrong: it guessed three tones on the CPU from the part's palette colour, which did not match what the surface showed. Doing it right
+  means the flakes run the surface's shading (the same function, the same light and the same stroke under the point), e.g. by
+  shading the flakes in their own shader with the part's colour and normal passed per vertex, not by a CPU guess.
 
 ## Real-time 厚塗 anime rendering (the user: 「還有請調查厚涂风格实时二次元渲染」)
 
