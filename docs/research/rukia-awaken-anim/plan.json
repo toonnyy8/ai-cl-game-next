@@ -1590,7 +1590,16 @@
       0,
       144
      ],
-     "min": 1.0
+     "min": 1.2
+    },
+    {
+     "what": "forward",
+     "part": "hand-r",
+     "frames": [
+      0,
+      144
+     ],
+     "max": 0.3
     },
     {
      "what": "forward",
@@ -1607,8 +1616,8 @@
       144
      ],
      "band": [
-      0.85,
-      1.2
+      0.8,
+      1.0
      ]
     }
    ]
@@ -1629,7 +1638,17 @@
     "A": 1,
     "R": 0,
     "length": 24,
-    "reach": "no hit (reach 0)"
+    "reach": "no hit (reach 0)",
+    "measure": [
+     {
+      "what": "tip_speed",
+      "frames": [
+       12,
+       23
+      ],
+      "max": 0.75
+     }
+    ]
    },
    "tempo": "-",
    "status": "new",
@@ -1652,12 +1671,12 @@
      "pose": "the hinge: ONE 2 f snap to the risen figure (onto the toes, the head lifted, the blade still vertical): the white-out covers it"
     },
     {
-     "f": "11-18",
+     "f": "11-15",
      "pose": "held tall and still: the pillar rises (look); the sleeves have fallen to the elbows (K2)"
     },
     {
-     "f": "18-23",
-     "pose": "eased, slower: the heels down, the blade turns down and across into ru-b-stance-1's f0"
+     "f": "15-23",
+     "pose": "eased, slower (8 frames: the long blade's tip travels about 3 m, so no frame over 0.75 m): the heels down, the blade turns down and across into ru-b-stance-1's f0"
     }
    ],
    "directions": [

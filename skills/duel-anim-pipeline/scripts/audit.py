@@ -74,7 +74,7 @@ def _measure_rows(d, rows):
     outside their bound, each line's worst value reported. what: wrist_to_blade (part's distance to the hand-r -> tip line, m),
     part_y (part's height, m; no part: the tip's), root_forward (the root's f channel, m), body_speed (the fastest joint's step, m a
     frame), side / tip_side (the part's, default the tip's, offset to her right of the pelvis in the fighter's
-    facing, m: + her right, - her left), forward (the same toward him, m)."""
+    facing, m: + her right, - her left), forward (the same toward him, m), tip_speed (the tip's step, m a frame)."""
     names, n = d["joints"], d["frames"]
     out = []
     for r in rows:
@@ -100,6 +100,8 @@ def _measure_rows(d, rows):
                 val = lambda f: d["pos"][f][pel][2] - at(f)[2]
             else:
                 val = lambda f: at(f)[0] - d["pos"][f][pel][0]
+        elif w == "tip_speed":
+            val = lambda f: _d(d["tip"][f], d["tip"][f - 1]) if f else 0.0
         elif w == "body_speed":
             val = lambda f: max(_d(p, q) for p, q in zip(d["pos"][f], d["pos"][f - 1])) if f else 0.0
         else:
