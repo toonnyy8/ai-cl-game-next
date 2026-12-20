@@ -866,7 +866,7 @@ The user (2026-12-20): 「繼續」 (group 2 of §18.4's plan), then 「先裝�
   of it until the L2 tip frost carries its last ~0.8 m.
 - J5 (`ru-z-j5`) is not installed and keeps its borrowed clip: the best cell (round 1, b1_a3) raises to 1.92 m, slows the raise and
   peaks on the hit (1.41 m), but its cut does not cross her body (the f14 tip +0.10 m on her right, the end +0.82 m right). Two cells
-  failed on that diagonal, so the batch is blocked for a Director unblock (more trunk / upper-arm twist, or a sign check).
+  failed on that diagonal. Director unblock (DEVLOG §933): the side is a measure line now (`tip_side`, audit 0d3404f5: f14 ≤ 0, f17–f22 ≤ −0.35 m), and the cut's second half comes from `ru-z-j1` f12–f16 (its tip −0.07 → −0.60 m, 0.72 → 0.24 m high).
 - Gates: check-data PASS (checksum 8e33ee4c585fd01d → f8f6840708e73901, clips 456 → 458); duel-data / duel-look / duel-app tests 0
   failed (`fk.rs` Rukia's unkeyed clips 56 → 58); `rukia` + `gate` tests pass, the fixture unchanged; alloc test, clippy (host and
   wasm32) clean; draw 2 OK + 137 RETIRED, allocs 0; page-smoke all pass. Presentation only: no match test.

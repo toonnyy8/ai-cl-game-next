@@ -172,14 +172,20 @@ rows.append(zrow("ru-z-j5", "rukia/zero/ru-z-j5", "ender", "tip", E("ru-z-j4"), 
      ("1-7", "the raise: the right arm lifts the blade up and back over her right shoulder, the point behind her head; she rises tall onto the balls of the feet; the left palm forward at chest height (the sight)"),
      ("8-9", ZTELL(9) + " The frozen pose: the blade high over the right shoulder, the palm at him: the biggest threat of the string"),
      ("10-12", "release: the heels come down and the knees give, the blade cuts high-right to low-left through his chest line, the arm straight at him on f12"),
-     ("12-14", "the hit: the tip passing his chest-to-waist in front of her"),
-     ("15-24", "carried down to low left, a dead stop; held 8-10 f (zanshin); the left hand back to her belly; the head arrives last (見得)"),
+     ("12-14", "the hit: the tip passing his chest-to-waist in front of her, already crossing her centre line to her left on f14: the chest has turned to her left and keeps turning, the right elbow comes across in front of her belly (the cut is the trunk's, not the arm's)"),
+     ("15-24", "carried down to low left (the tip beside her left knee, outside her left hip), a dead stop; nothing turns back before f24; held 8-10 f (zanshin); the left hand back to her belly; the head arrives last (見得)"),
      ("25-34", "a slow return, slower than the cut: the blade low on her left")],
-    ["from J4's last pose: the raise as one eased arc (keys at f3 / f7), the cut snapped",
-     "seed the raise from ru-s-j1's coil mirrored upward; the hit key from ru-s-k3 key 4 (1.433 m at root 0.15) turned into the diagonal"],
+    # Director unblock 2026-12-20 (DEVLOG §933): round 1's best (b1_a3, audit 1.0) raised, held and hit right but its cut never crossed
+    # her body (tip_side f14 +0.10, f16-22 +0.44: her chest stayed turned right and the arm's crossing was undone on f14). Two cells failed
+    # there, so the side is a measure line now (tip_side, promoted) and the cut's half comes from a clip that does cross: ru-z-j1 f12-f16
+    # (its tip -0.07 -> -0.60 m, 0.72 -> 0.24 m high).
+    ["from round 1's b1_a3 (copy its sheet): keep f0-f11 (the raise, the coil, the frozen tell pass); re-key f12 onward from ru-z-j1's f12-f16 (decompile: its chest turn to her left and its arm across her body), raised to start from the overhead coil",
+     "from ru-z-j1 whole (decompile): its descending cut to low left kept, its wind-up replaced by the overhead raise and the f8-f9 frozen tell"],
     tempo="按住", status="new", aim={"height": [0.6, 1.25]},
-    measure="clip-fk: joint speed under 0.05 m on f8-f9",
-    tell=9, checks=[{"what": "body_speed", "frames": [8, 9], "max": 0.05}],
+    measure="clip-fk: joint speed under 0.05 m on f8-f9; the tip across to her left from f14, low left on f17-f22",
+    tell=9, checks=[{"what": "body_speed", "frames": [8, 9], "max": 0.05},
+                    {"what": "tip_side", "frames": [14, 14], "max": 0.0},
+                    {"what": "tip_side", "frames": [17, 22], "max": -0.35}],
     why="canon A (vs Tatarforas: the blade raised overhead, then the cut; SodeNoShirayuki.gif 25.8-27.0 s); Z2, Z4 (the one overhead), C4, C7"))
 rows.append(zrow("ru-z-sa", "rukia/zero/ru-z-sa", "opener", "tip", E("ru-s-stance", 0), 14, 4, 20,
     "hit volume 2.2 m; the tip at full arm about 1.4 m; the rest by L2",

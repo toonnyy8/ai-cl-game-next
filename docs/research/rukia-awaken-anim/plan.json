@@ -510,6 +510,22 @@
        9
       ],
       "max": 0.05
+     },
+     {
+      "what": "tip_side",
+      "frames": [
+       14,
+       14
+      ],
+      "max": 0.0
+     },
+     {
+      "what": "tip_side",
+      "frames": [
+       17,
+       22
+      ],
+      "max": -0.35
      }
     ]
    },
@@ -535,11 +551,11 @@
     },
     {
      "f": "12-14",
-     "pose": "the hit: the tip passing his chest-to-waist in front of her"
+     "pose": "the hit: the tip passing his chest-to-waist in front of her, already crossing her centre line to her left on f14: the chest has turned to her left and keeps turning, the right elbow comes across in front of her belly (the cut is the trunk's, not the arm's)"
     },
     {
      "f": "15-24",
-     "pose": "carried down to low left, a dead stop; held 8-10 f (zanshin); the left hand back to her belly; the head arrives last (見得)"
+     "pose": "carried down to low left (the tip beside her left knee, outside her left hip), a dead stop; nothing turns back before f24; held 8-10 f (zanshin); the left hand back to her belly; the head arrives last (見得)"
     },
     {
      "f": "25-34",
@@ -547,10 +563,10 @@
     }
    ],
    "directions": [
-    "from J4's last pose: the raise as one eased arc (keys at f3 / f7), the cut snapped",
-    "seed the raise from ru-s-j1's coil mirrored upward; the hit key from ru-s-k3 key 4 (1.433 m at root 0.15) turned into the diagonal"
+    "from round 1's b1_a3 (copy its sheet): keep f0-f11 (the raise, the coil, the frozen tell pass); re-key f12 onward from ru-z-j1's f12-f16 (decompile: its chest turn to her left and its arm across her body), raised to start from the overhead coil",
+    "from ru-z-j1 whole (decompile): its descending cut to low left kept, its wind-up replaced by the overhead raise and the f8-f9 frozen tell"
    ],
-   "measure": "clip-fk: joint speed under 0.05 m on f8-f9",
+   "measure": "clip-fk: joint speed under 0.05 m on f8-f9; the tip across to her left from f14, low left on f17-f22",
    "why": "canon A (vs Tatarforas: the blade raised overhead, then the cut; SodeNoShirayuki.gif 25.8-27.0 s); Z2, Z4 (the one overhead), C4, C7"
   },
   {

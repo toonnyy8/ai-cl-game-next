@@ -72,7 +72,8 @@ def _row(sheet, key):
 def _measure_rows(d, rows):
     """The row's machine-readable measure lines. Each: {what, frames: [a, b], min? max? band?, part?}; value = the number of lines
     outside their bound, each line's worst value reported. what: wrist_to_blade (part's distance to the hand-r -> tip line, m),
-    part_y (part's height, m), root_forward (the root's f channel, m), body_speed (the fastest joint's step, m a frame)."""
+    part_y (part's height, m), root_forward (the root's f channel, m), body_speed (the fastest joint's step, m a frame),
+    tip_side (the tip's offset to her right of the pelvis in f0's facing, m: + her right, - her left; a cut across the body)."""
     names, n = d["joints"], d["frames"]
     out = []
     for r in rows:
@@ -89,6 +90,10 @@ def _measure_rows(d, rows):
             val = lambda f: d["pos"][f][names.index(part)][1]
         elif w == "root_forward":
             val = lambda f: d["pose"][f][65]
+        elif w == "tip_side":
+            c0, s0 = math.cos(d["pose"][0][66]), math.sin(d["pose"][0][66])
+            pel = names.index("pelvis")
+            val = lambda f: (d["tip"][f][0] - d["pos"][f][pel][0]) * c0 - (d["tip"][f][2] - d["pos"][f][pel][2]) * s0
         elif w == "body_speed":
             val = lambda f: max(_d(p, q) for p, q in zip(d["pos"][f], d["pos"][f - 1])) if f else 0.0
         else:
