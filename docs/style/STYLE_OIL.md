@@ -256,3 +256,5 @@ on the second charge; KESSA's slab) gush 220 flakes a second, flung off them on 
 body sheds nothing meanwhile (the weapon's own trail still does). Bound as a look hook so the generic draw names no kit: `hooks.gush`
 (`ICHIGO-GUSH` on both his forms, kits.json; DATA_FORMAT.md) → `kits::GushFn` → `Flakes::draw`'s `gush`. The playtest Artifact serves
 its own `data/` folder: `data/kits.json` went with the page.
+- **Twice the gush** (the user, 2026-12-21: 「讓噴湧的數量再增加」): `GUSH_RATE` 220 → 440 a second (~190 alive); a fighter's pool 256 → 384
+  so the gush does not overwrite itself (1792 flake records at worst). Startup heap 115.4 MB.
