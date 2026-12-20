@@ -38,6 +38,7 @@ from a sibling that scored higher on a check you fail (say which in the proposal
  "clip": "<plan row's clip>", "body": "<body>", "weapon": "<weapon>",
  "move": "<plan row's move id>",
  "role": "opener",
+ "striker": <the plan row's striker (tip, hand-l, …), copied as is: the audit times the hit on it>,
  "enter": {"clip": "<the clip this one is entered from>", "frame": 0},
  "marks": {"s": <the move's S>, "a": <the last active frame + 1>},
  "aim": <the plan row's frames.aim, copied as is; omit when the row has none>,

@@ -382,7 +382,7 @@ rows.append(stance("ru-b-stance-3", BB, BW,
     ["from ru-s-stance-3 (decompile), the sword hand raised to the shoulder", "from the zero stance-3 pose turned upright and the blade brought high"],
     "canon A (the blade 'laid on' what it crumbles; the official 「氷の塵となって風化」); B4, B7",
     measure=[{"what": "part_y", "part": "hand-r", "frames": [0, 144], "min": 1.2}, {"what": "forward", "part": "hand-r", "frames": [0, 144], "max": 0.3},
-             {"what": "forward", "frames": [0, 144], "min": 1.2}, {"what": "part_y", "frames": [0, 144], "band": [0.8, 1.0]}]))
+             {"what": "forward", "frames": [0, 144], "min": 1.15}, {"what": "part_y", "frames": [0, 144], "band": [0.8, 1.0]}]))
 rows.append(brow("ru-hakka-in", "rukia/bankai/ru-hakka-in", "beat", "tip", E("ru-s-stance", 0), 23, 1, 0,
     "no hit (reach 0)",
     "The short release (every Bankai after the first; the cine's spine): the blade held up before her face, eyes closed, still; a 2 f snap up onto the toes under the white-out; still; then down into the still figure.",

@@ -120,7 +120,8 @@ def measure(d, clip, sheet, move=None, enter=None):
     """Raw values by check id; None where a check does not apply. D clip-fk's dump, ENTER the dump frame the clip starts from."""
     names, n = d["joints"], d["frames"]
     ji = names.index
-    strike = d["tip"] if sheet.get("striker", "tip") == "tip" else [f[ji(sheet["striker"])] for f in d["pos"]]
+    sk = _row(sheet, "striker") or "tip"  # the row's striker; a palm strike scored on the blade read its recovery as the hit (n1c)
+    strike = d["tip"] if sk == "tip" else [f[ji(sk)] for f in d["pos"]]
     v = [0.0] + [_d(strike[f], strike[f - 1]) for f in range(1, n)]
     body = [0.0] + [max(_d(a, b) for a, b in zip(d["pos"][f], d["pos"][f - 1])) for f in range(1, n)]
     win, out = hit_window(move, n), dict.fromkeys(CHECKS)
