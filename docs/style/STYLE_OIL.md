@@ -177,6 +177,9 @@ The user (2026-12-20): 「重開原型，只加粒子」, with 「你的片狀�
   the renderer's `R_MAX_DRAWS` 4096 → 8192 (its draws buffer 512 KB → 1 MB): two fighters' pools and a Hisagi mirror's two chain pools
   are 5120 flake records at worst. Shots: TABA / UCHI drag the bundle's trail; 輪's fans much denser (2557 draws at the busiest shot).
   Each flake is a draw: the phone's cost to watch.
+- **Twice as fast, half the range again** (the user, 2026-12-20: 「鏈上的粒子消失速度加倍，且範圍再次砍半」): every chain flake's life is
+  halved: a hanging chain's 0.4 s × (0.02 + 0.98 v²) (0.8 s before), the strike and cinematic chains' min(0.35, 0.1 + 0.01 v) s
+  × 0.8–1.2; a hanging chain sheds only from 3/4 of the way down to its tip (`HANG.from` 0.5 → 0.75, v now 0 there .. 1 at the tip).
 
 ### 5.1 Open (2026-12-20)
 
