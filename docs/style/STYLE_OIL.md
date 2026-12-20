@@ -170,12 +170,19 @@ The user (2026-12-20): 「重開原型，只加粒子」, with 「你的片狀�
   0.8 s × (0.02 + 0.98 v²), v 0 at the middle .. 1 at the tip, with a shrink of at most 0.12 s, so the trail wears away in the order
   it was laid, from the swing's start, faster the farther from the tip. Shots: J's lunges shed nothing from the chains; SP 輪 (WA)
   drags fans off the swinging chains' lower halves.
+- **聚 sheds again, 散 ×3** (the user, 2026-12-20: 「怎麼聚的時候沒有顏料塊了？然後請將散的顏料塊數量乘3」): in 聚 the chains are bound into
+  the bundle (`car[7]` > 0) and the lash is the bundle's (slot 8), so no chain had its own lash bit; a bound chain now counts the
+  bundle's lash as its own. In 散 (`car[7]` < 0.5) the hanging chains shed by `HANG_SPREAD`: one flake every 1 cm, up to 12 a point a
+  frame (`HANG`'s 3 cm and 4, three times the flakes). The chain pool 1024 → 2048; the frame queue's reserve `DQ_RESERVE` 3072 → 6144;
+  the renderer's `R_MAX_DRAWS` 4096 → 8192 (its draws buffer 512 KB → 1 MB): two fighters' pools and a Hisagi mirror's two chain pools
+  are 5120 flake records at worst. Shots: TABA / UCHI drag the bundle's trail; 輪's fans much denser (2557 draws at the busiest shot).
+  Each flake is a draw: the phone's cost to watch.
 
 ### 5.1 Open (2026-12-20)
 
 The prototype is uncommitted in the working tree (`rs/duel-look/src/draw/flakes.rs`, `mesh/mod.rs` samples + `outer_only` + the flake
 mesh, `draw/fighter.rs` call, `draw/mod.rs` `flakes_on`, `scene.rs` `Model.flakes`, `draw/hisagi/{mod,bankai}.rs` and `cine/hisagi.rs`
-the chain flakes, `draw/frame.rs` `DQ_RESERVE` 3072, `tests/mesh.rs` the flake mesh counted above the key, `tables.json` mesh 875, `tuning.json` row `flakes`, `state.rs`
+the chain flakes, `draw/frame.rs` `DQ_RESERVE` 6144, `duel-app/src/render/mod.rs` `R_MAX_DRAWS` 8192, `tests/mesh.rs` the flake mesh counted above the key, `tables.json` mesh 875, `tuning.json` row `flakes`, `state.rs`
 `SETTINGS_N` 12, `pwa.js`, `duel-sim/tests/control.rs`). §5's hit fade and chain flakes are built and on the playtest Artifact,
 waiting for the user's word.
 
