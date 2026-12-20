@@ -1,0 +1,435 @@
+{
+ "clip": "ru-b-stance-1",
+ "body": "rukia-bankai",
+ "weapon": "ru-ice",
+ "speed": 1.0,
+ "loop": true,
+ "marks": {},
+ "keys": [
+  {
+   "f": 0,
+   "from": "zero",
+   "set": {
+    "pelvis": [
+     0,
+     -8,
+     0
+    ],
+    "spine": [
+     2,
+     -6,
+     0
+    ],
+    "chest": [
+     -3,
+     -8,
+     0
+    ],
+    "neck": [
+     0,
+     -6,
+     0
+    ],
+    "head": [
+     -4,
+     -8,
+     0
+    ],
+    "upper-arm-r": [
+     -45,
+     0,
+     -25
+    ],
+    "lower-arm-r": [
+     -10,
+     0,
+     0
+    ],
+    "hand-r": [
+     -20,
+     -60,
+     0
+    ],
+    "upper-arm-l": [
+     10,
+     0,
+     18
+    ],
+    "lower-arm-l": [
+     10,
+     0,
+     0
+    ],
+    "thigh-r": [
+     -6,
+     0,
+     2
+    ],
+    "shin-r": [
+     8,
+     0,
+     0
+    ],
+    "thigh-l": [
+     6,
+     0,
+     3
+    ],
+    "shin-l": [
+     8,
+     0,
+     0
+    ],
+    "root": {
+     "u": 0
+    }
+   }
+  },
+  {
+   "f": 36,
+   "from": "prev",
+   "set": {
+    "pelvis": [
+     0,
+     -8,
+     0
+    ],
+    "spine": [
+     2,
+     -6,
+     0
+    ],
+    "chest": [
+     -3,
+     -8,
+     0
+    ],
+    "neck": [
+     0,
+     -6,
+     0
+    ],
+    "head": [
+     -4,
+     -8,
+     0
+    ],
+    "upper-arm-r": [
+     -45,
+     0,
+     -26
+    ],
+    "lower-arm-r": [
+     -10,
+     0,
+     0
+    ],
+    "hand-r": [
+     -20,
+     -58,
+     0
+    ],
+    "upper-arm-l": [
+     10,
+     0,
+     18
+    ],
+    "lower-arm-l": [
+     10,
+     0,
+     0
+    ],
+    "thigh-r": [
+     -6,
+     0,
+     2
+    ],
+    "shin-r": [
+     8,
+     0,
+     0
+    ],
+    "thigh-l": [
+     6,
+     0,
+     3
+    ],
+    "shin-l": [
+     8,
+     0,
+     0
+    ],
+    "root": {
+     "u": 0
+    }
+   }
+  },
+  {
+   "f": 72,
+   "from": "prev",
+   "set": {
+    "pelvis": [
+     0,
+     -8,
+     0
+    ],
+    "spine": [
+     2,
+     -6,
+     0
+    ],
+    "chest": [
+     -3,
+     -8,
+     0
+    ],
+    "neck": [
+     0,
+     -6,
+     0
+    ],
+    "head": [
+     -4,
+     -8,
+     0
+    ],
+    "upper-arm-r": [
+     -43,
+     0,
+     -24
+    ],
+    "lower-arm-r": [
+     -10,
+     0,
+     0
+    ],
+    "hand-r": [
+     -20,
+     -62,
+     0
+    ],
+    "upper-arm-l": [
+     10,
+     0,
+     18
+    ],
+    "lower-arm-l": [
+     10,
+     0,
+     0
+    ],
+    "thigh-r": [
+     -6,
+     0,
+     2
+    ],
+    "shin-r": [
+     8,
+     0,
+     0
+    ],
+    "thigh-l": [
+     6,
+     0,
+     3
+    ],
+    "shin-l": [
+     8,
+     0,
+     0
+    ],
+    "root": {
+     "u": -0.01
+    }
+   }
+  },
+  {
+   "f": 108,
+   "from": "prev",
+   "set": {
+    "pelvis": [
+     0,
+     -8,
+     0
+    ],
+    "spine": [
+     2,
+     -6,
+     0
+    ],
+    "chest": [
+     -3,
+     -8,
+     0
+    ],
+    "neck": [
+     0,
+     -6,
+     0
+    ],
+    "head": [
+     -4,
+     -8,
+     0
+    ],
+    "upper-arm-r": [
+     -47,
+     0,
+     -25
+    ],
+    "lower-arm-r": [
+     -10,
+     0,
+     0
+    ],
+    "hand-r": [
+     -22,
+     -60,
+     0
+    ],
+    "upper-arm-l": [
+     10,
+     0,
+     18
+    ],
+    "lower-arm-l": [
+     10,
+     0,
+     0
+    ],
+    "thigh-r": [
+     -6,
+     0,
+     2
+    ],
+    "shin-r": [
+     8,
+     0,
+     0
+    ],
+    "thigh-l": [
+     6,
+     0,
+     3
+    ],
+    "shin-l": [
+     8,
+     0,
+     0
+    ],
+    "root": {
+     "u": 0
+    }
+   }
+  },
+  {
+   "f": 144,
+   "from": "prev",
+   "set": {
+    "pelvis": [
+     0,
+     -8,
+     0
+    ],
+    "spine": [
+     2,
+     -6,
+     0
+    ],
+    "chest": [
+     -3,
+     -8,
+     0
+    ],
+    "neck": [
+     0,
+     -6,
+     0
+    ],
+    "head": [
+     -4,
+     -8,
+     0
+    ],
+    "upper-arm-r": [
+     -45,
+     0,
+     -25
+    ],
+    "lower-arm-r": [
+     -10,
+     0,
+     0
+    ],
+    "hand-r": [
+     -20,
+     -60,
+     0
+    ],
+    "upper-arm-l": [
+     10,
+     0,
+     18
+    ],
+    "lower-arm-l": [
+     10,
+     0,
+     0
+    ],
+    "thigh-r": [
+     -6,
+     0,
+     2
+    ],
+    "shin-r": [
+     8,
+     0,
+     0
+    ],
+    "thigh-l": [
+     6,
+     0,
+     3
+    ],
+    "shin-l": [
+     8,
+     0,
+     0
+    ],
+    "root": {
+     "u": 0
+    }
+   }
+  }
+ ],
+ "role": "stance",
+ "tip_at": {
+  "y_max": 0.3
+ },
+ "skip": {
+  "link": "a stance is reached by the anim player's crossfade, never by a cut; frame 0 is the stance pose itself"
+ },
+ "enter": {
+  "clip": "ru-s-stance",
+  "frame": 0
+ },
+ "measure": [
+  {
+   "what": "side",
+   "frames": [
+    0,
+    144
+   ],
+   "min": 0.2
+  },
+  {
+   "what": "side",
+   "part": "hand-r",
+   "frames": [
+    0,
+    144
+   ],
+   "max": 0.0
+  }
+ ]
+}

@@ -1,0 +1,158 @@
+{
+ "clip": "ru-z-as2",
+ "body": "rukia-zero",
+ "weapon": "sode-no-shirayuki",
+ "move": "rukia/zero/ru-z-as2",
+ "role": "link",
+ "enter": {
+  "clip": "ru-z-j4",
+  "frame": 10
+ },
+ "marks": {
+  "s": 12,
+  "a": 15
+ },
+ "aim": {
+  "height": [
+   0.1,
+   0.55
+  ]
+ },
+ "frames": {
+  "S": 12,
+  "A": 3,
+  "R": 18,
+  "length": 33,
+  "reach": "hit volume 2.6 m; the tip in the plaza ahead; the rest by L2 (the spike)",
+  "aim": {
+   "height": [
+    0.1,
+    0.55
+   ]
+  }
+ },
+ "skip": {
+  "reach": "drawn by look L2 (zero's frost trail off the tip, the spike or the shatter on him); the tip at the farthest the body allows",
+  "tip_floor": "the point is set into the plaza on purpose (the body's own floor check still applies)",
+  "link": "an AS cancels out of a J's recovery wherever the press lands; installed with blend 3; frame 0 starts from the J's last active frame"
+ },
+ "keys": [
+  {
+   "f": 0,
+   "from": "enter",
+   "note": "J4 f10"
+  },
+  {
+   "f": 4,
+   "set": {
+    "pelvis": [
+     0,
+     14,
+     0
+    ],
+    "spine": [
+     10,
+     0,
+     0
+    ],
+    "chest": [
+     0,
+     -6,
+     0
+    ],
+    "upper-arm-r": [
+     150,
+     0,
+     0
+    ],
+    "lower-arm-r": [
+     20,
+     0,
+     0
+    ],
+    "hand-r": [
+     -150,
+     -10,
+     0
+    ],
+    "upper-arm-l": [
+     40,
+     0,
+     30
+    ],
+    "lower-arm-l": [
+     60,
+     0,
+     0
+    ],
+    "root": {
+     "u": -0.15,
+     "f": 0.42
+    }
+   },
+   "note": "coil: point down, held over the spot",
+   "snap": true
+  },
+  {
+   "f": 9,
+   "set": {
+    "upper-arm-r": [
+     152,
+     0,
+     0
+    ],
+    "root": {
+     "u": -0.16,
+     "f": 0.42
+    }
+   },
+   "note": "held"
+  },
+  {
+   "f": 12,
+   "snap": true,
+   "set": {
+    "chest": [
+     10,
+     -10,
+     0
+    ],
+    "upper-arm-r": [
+     100,
+     0,
+     0
+    ],
+    "lower-arm-r": [
+     0,
+     0,
+     0
+    ],
+    "hand-r": [
+     -155,
+     -10,
+     0
+    ],
+    "root": {
+     "u": -0.26,
+     "f": 0.52
+    }
+   },
+   "note": "stab"
+  },
+  {
+   "f": 20,
+   "set": {},
+   "note": "point stays in, held"
+  },
+  {
+   "f": 32,
+   "from": {
+    "clip": "ru-z-stance-2",
+    "frame": 0
+   },
+   "note": "drawn out and eased up: stance"
+  }
+ ],
+ "striker": "tip",
+ "tempo": "慢"
+}

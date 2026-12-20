@@ -11905,3 +11905,13 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
 
 - n1c 四個 cell 都卡在「最快的一幀在收招」，查出原因：sheet 沒有 `striker`，audit 預設用刀尖計時，掌擊被當成刀擊，收招時刀一動就變成「最快」。手掌本身最快的一幀其實在 f16（0.29 m），正落在命中範圍。修正：audit 從 sheet 或 `frames` 讀列的 `striker`（稽核版本 → c873487b），cell brief 的 sheet 範本加上 `striker`。帶上 `hand-l` 重算：n1b 仍 1.0；n1c 有三個 1.0；n1a 選定的 b1_a0 掉到 0.95，掌從構え收回的第 1 幀（0.33 m）比推掌快，交給 Haiku 只放慢 f1–6，f6 之後不動（n1b 從它的最後一幀接）。§934 選 n1a 時看的「峰值 0.77」其實是刀，不是掌。
 - 第 6 組：stance-3 選 ws3 b1_a0（手在肩旁、刀往前下斜，和 stance-2 分得開）；它只差「刀尖往前 ≥ 1.2」1.2 cm，而手收到肩旁本來就會少一點距離、目視通過，所以下限改 1.15 m。hakka-in 選 ws3 的 refine（f11–15 靜止，f15–23 放慢，刀尖最快 0.50 m/幀）；hakka-slide 選 b0_a0（刀與肩同高、平伸）。
+
+## 938. 第 2–6 組裝入：零 J5、凍觸、氷震、卍解三構え、解放動作（2026-12-20）
+
+使用者：「繼續」
+
+- 裝入 14 支 clip（`clips.json` 458 → 472）：零的 J5、凍觸 n1a/n1b/n1c + AS1、氷震 n2a/n2b/n2c + AS2；卍解構え 1/2/3（`kits.json` 卍解 `core.stances`）；`ru-hakka-in`、`ru-hakka-slide`。
+- 動作流程的 `install` 只寫 `clips.json`，不改 `moves.json`；九個零的招式改由主線把 clip 從借用的始解 clip 換成自己的（`clip_speed` 不變，sheet 是照它編的），`ru-hakka-in` 招式改播 `ru-hakka-in`（23 幀，與 `BANKAI_INVULN` 相同）。
+- 解放過場（主線親自改 `cines.json`）：f0 起以 0.375 倍速播 `ru-hakka-in` f0–9（24 幀）後停住，白光下 f46–48 以原速做 f9–11 的踮起後停住，f126 起播新做的 `ru-hakka-slide`（原本暫代：`ru-s-stance-3`、`ru-hakka`）。
+- J5 畫出刀尖 1.458 m，判定末端 1.5 m（`art_rukia_zero_j_reach` 納入 J1–J5）。checksum → d7f574ce1b7be7fe。DUEL_RUKIA_CORE §18.10。
+- 剩下：第 5 組（静止 + AS3/AS3b）、第 7–10 組（卍解普攻、霞の柱、白霞の波、風化），以及 L1 / L2 / L4 特效。

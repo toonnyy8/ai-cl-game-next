@@ -870,3 +870,19 @@ The user (2026-12-20): 「繼續」 (group 2 of §18.4's plan), then 「先裝�
 - Gates: check-data PASS (checksum 8e33ee4c585fd01d → f8f6840708e73901, clips 456 → 458); duel-data / duel-look / duel-app tests 0
   failed (`fk.rs` Rukia's unkeyed clips 56 → 58); `rukia` + `gate` tests pass, the fixture unchanged; alloc test, clippy (host and
   wasm32) clean; draw 2 OK + 137 RETIRED, allocs 0; page-smoke all pass. Presentation only: no match test.
+
+### 18.10 Groups 2–6 installed: zero J5, 凍觸, 氷震, the Bankai stances and the release clips (2026-12-20, DEVLOG §933–§938)
+
+The user (2026-12-20): 「繼續」. Installed from the pipeline (sources in `docs/research/rukia-awaken-anim/accepted/<clip>/`):
+- zero `ru-z-j5` (§18.9's block undone by `tip_side`, DEVLOG §933); 凍觸 `ru-z-n1a`, `ru-z-n1b`, `ru-z-n1c`, AS1 `ru-z-as1`; 氷震 `ru-z-n2a`,
+  `ru-z-n2b`, `ru-z-n2c`, AS2 `ru-z-as2`. Each move's clip switched from its borrowed Shikai clip; `clip_speed` unchanged (the sheets are
+  compiled against it). J5's drawn tip 1.458 m against its 1.5 m edge (`art_rukia_zero_j_reach` now walks J1-J5).
+- The Bankai's pointer stances `ru-b-stance-1/2/3` (kits.json `bankai.core.stances`; they borrowed the Shikai's and zero's), measured where
+  the blade sits (stance 1: the tip beyond her right foot; 2: level at shoulder height at him, 1.50 m ahead; 3: the hand by the shoulder
+  at 1.23 m, the blade slanting down to 0.93 m); `apart` joints 0.16-0.24 m, tips 0.96-2.34 m.
+- `ru-hakka-in` (23 f, = `BANKAI_INVULN`): the move plays it (it played `ru-s-stance-3`); RU-HAKKA-CINE plays its f0-9 at 0.375 (24 f)
+  then holds, its f9-11 snap under the white-out (f46-48) then holds, and the new `ru-hakka-slide` from f126 (it played `ru-hakka`).
+- Audit changes that came out of the reviews: measure kinds `tip_side` / `side` / `forward` / `tip_speed` and the tip's `part_y`; the
+  hit timed on the row's `striker` (a palm strike was timed on the blade); the brief's sheet carries the row's `striker`, `skip` and a
+  stance's `measure`. Row changes: as2's rip moved to the spike (L2); as1's aim side 0–0.25 → 0–0.3 m; stance-3's tip forward ≥ 1.15 m.
+- Left: groups 5 and 7–10 (静止 + AS3/AS3b, the Bankai NA, 霞の柱, 白霞の波, 風化); the L1 / L2 / L4 looks.

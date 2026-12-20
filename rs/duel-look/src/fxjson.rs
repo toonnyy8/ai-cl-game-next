@@ -961,7 +961,9 @@ mod tests {
         let e = Table::compile(&d).err().expect("an error");
         assert!(e.contains("ru-pillar") && e.contains("layer 1"), "{e}");
         let mut d = Data::embedded();
-        d.cines.get_mut("ru-hakka-cine").unwrap().events[5].name = Some("no-such-sound".into());
-        assert!(Table::compile(&d).err().unwrap().contains("event 5"));
+        let ev = &mut d.cines.get_mut("ru-hakka-cine").unwrap().events;
+        let i = ev.iter().position(|e| e.op == "sfx").expect("a sound event");
+        ev[i].name = Some("no-such-sound".into());
+        assert!(Table::compile(&d).err().unwrap().contains(&format!("event {i}")));
     }
 }

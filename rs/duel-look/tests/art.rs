@@ -234,14 +234,14 @@ fn ya_reach(d: &Data, form: &str, walked: &[&Move], want: &[(&str, f32, f32)], o
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
-/// DUEL_RUKIA_CORE §18: Rukia's absolute-zero J1-J4 (ru-z-j1..j4, J1-J3 installed 2026-12-19, J4 2026-12-20; the SA is reach-skipped, R29: the L2 tip frost carries the rest): the drawn sword tip within 0.15 m both ways of
+/// DUEL_RUKIA_CORE §18: Rukia's absolute-zero J1-J5 (ru-z-j1..j5, J1-J3 installed 2026-12-19, J4 and J5 2026-12-20; the SA is reach-skipped, R29: the L2 tip frost carries the rest): the drawn sword tip within 0.15 m both ways of
 /// the hit volume's end (the same rule as lines 99 / 100 for the other forms; `FORMS` has no Rukia, so this walks her by name).
 #[test]
 fn art_rukia_zero_j_reach() {
     let d = Data::embedded();
     let k = kit(&d, "rukia", "zero");
     let mut bad = Vec::new();
-    for n in ["ru-z-j1", "ru-z-j2", "ru-z-j3", "ru-z-j4"] {
+    for n in ["ru-z-j1", "ru-z-j2", "ru-z-j3", "ru-z-j4", "ru-z-j5"] {
         let mv = d.moves.iter().find(|m| m.clip == n).unwrap_or_else(|| panic!("no move plays {n}"));
         // the clip's root travels `slide` (0.3 m) and the sim slides the fighter the same, so the volume is measured from where he ends
         let (art, edge) = ya_tip(&d, k, mv, Striker::Tip);

@@ -1,0 +1,147 @@
+{
+ "clip": "ru-z-as1",
+ "body": "rukia-zero",
+ "weapon": "sode-no-shirayuki",
+ "move": "rukia/zero/ru-z-as1",
+ "role": "link",
+ "striker": "hand-l",
+ "enter": {
+  "clip": "ru-z-j2",
+  "frame": 10
+ },
+ "marks": {
+  "s": 10,
+  "a": 13
+ },
+ "aim": {
+  "height": [
+   0.5,
+   0.95
+  ],
+  "side": [
+   0.0,
+   0.3
+  ]
+ },
+ "skip": {
+  "reach": "drawn by look L1 (zero's frost bloom off the left palm); the palm itself at full extension",
+  "link": "an AS cancels out of a J's recovery wherever the press lands; installed with blend 3; frame 0 starts from the J's last active frame"
+ },
+ "frames": {
+  "S": 10,
+  "A": 3,
+  "R": 22,
+  "length": 35,
+  "reach": "hit volume 2.4 m; the palm at full extension",
+  "aim": {
+   "height": [
+    0.5,
+    0.95
+   ],
+   "side": [
+    0.0,
+    0.3
+   ]
+  }
+ },
+ "keys": [
+  {
+   "f": 0,
+   "from": "enter",
+   "note": "entry: J2 f10"
+  },
+  {
+   "f": 5,
+   "from": "enter",
+   "note": "hold"
+  },
+  {
+   "f": 8,
+   "snap": true,
+   "set": {
+    "upper-arm-l": {
+     "flex": 25,
+     "side": -15
+    },
+    "pelvis": [
+     0,
+     8,
+     0
+    ]
+   },
+   "note": "strike start"
+  },
+  {
+   "f": 10,
+   "snap": true,
+   "set": {
+    "shoulder-l": {
+     "flex": 25
+    },
+    "upper-arm-l": {
+     "flex": 62,
+     "side": -70
+    },
+    "lower-arm-l": {
+     "flex": 5
+    },
+    "hand-l": {
+     "flex": -10
+    },
+    "chest": [
+     10,
+     10,
+     0
+    ],
+    "pelvis": [
+     0,
+     25,
+     0
+    ],
+    "root": {
+     "f": 0.6,
+     "u": -0.2
+    }
+   },
+   "note": "hit: low palm forward"
+  },
+  {
+   "f": 13,
+   "set": {
+    "upper-arm-l": {
+     "flex": 64,
+     "side": -70
+    }
+   },
+   "note": "palm on him"
+  },
+  {
+   "f": 24,
+   "set": {
+    "upper-arm-l": {
+     "flex": 62,
+     "side": -70
+    }
+   },
+   "note": "held drain"
+  },
+  {
+   "f": 34,
+   "from": "enter",
+   "set": {
+    "upper-arm-l": {
+     "flex": 15
+    },
+    "lower-arm-l": {
+     "flex": 60
+    },
+    "chest": [
+     -3,
+     0,
+     0
+    ]
+   },
+   "note": "palm to belly, exhale"
+  }
+ ]
+}

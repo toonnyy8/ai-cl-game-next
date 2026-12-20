@@ -1,0 +1,135 @@
+{
+ "clip": "ru-z-n1c",
+ "body": "rukia-zero",
+ "weapon": "sode-no-shirayuki",
+ "move": "rukia/zero/ru-z-n1c",
+ "role": "ender",
+ "enter": {
+  "clip": "ru-z-n1b",
+  "frame": "last"
+ },
+ "marks": {
+  "s": 16,
+  "a": 19
+ },
+ "skip": {
+  "reach": "drawn by look L1 (zero's frost bloom off the left palm); the palm itself at full extension"
+ },
+ "frames": {
+  "S": 16,
+  "A": 3,
+  "R": 32,
+  "length": 51,
+  "reach": "hit volume 2.4 m; the palm at full extension"
+ },
+ "keys": [
+  {
+   "f": 0,
+   "from": "enter",
+   "note": "n1b last"
+  },
+  {
+   "f": 5,
+   "set": {
+    "spine": [
+     10,
+     0,
+     0
+    ],
+    "chest": [
+     6,
+     -10,
+     0
+    ],
+    "upper-arm-l": {
+     "flex": 15,
+     "side": 10
+    },
+    "lower-arm-l": {
+     "flex": 100
+    },
+    "root": {
+     "u": -0.1
+    }
+   },
+   "note": "coil: palm flat toward him, elbow back, sinking"
+  },
+  {
+   "f": 14,
+   "set": {
+    "spine": [
+     12,
+     0,
+     0
+    ],
+    "upper-arm-l": {
+     "flex": 17,
+     "side": 10
+    }
+   },
+   "note": "held coil (the snap starts at f14)"
+  },
+  {
+   "f": 16,
+   "snap": true,
+   "set": {
+    "pelvis": [
+     0,
+     35,
+     0
+    ],
+    "spine": [
+     0,
+     10,
+     0
+    ],
+    "chest": [
+     0,
+     25,
+     0
+    ],
+    "upper-arm-l": {
+     "flex": 85
+    },
+    "lower-arm-l": {
+     "flex": 0
+    },
+    "root": {
+     "u": -0.16,
+     "f": 0.32
+    }
+   },
+   "note": "hit: palm at full extension"
+  },
+  {
+   "f": 19,
+   "set": {
+    "root": {
+     "u": -0.16,
+     "f": 0.32
+    }
+   },
+   "note": "held at extension"
+  },
+  {
+   "f": 35,
+   "set": {
+    "head": [
+     5,
+     0,
+     0
+    ]
+   },
+   "note": "zanshin end: the one lowering ease starts here"
+  },
+  {
+   "f": 50,
+   "from": {
+    "clip": "ru-s-stance-1",
+    "frame": 0
+   },
+   "note": "stance"
+  }
+ ],
+ "striker": "hand-l"
+}

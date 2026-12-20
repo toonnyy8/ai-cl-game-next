@@ -68,7 +68,7 @@ fn fk_matches_key() {
     // Rukia's clips (`ru-`, extracted from retired-kits after the freeze, DUEL_RUKIA_CORE §3.1) have no key: the frozen build has no
     // Rukia (§4). Every other clip of clips.json has its key file.
     let keyed: Vec<String> = d.clips.keys().filter(|n| !n.starts_with("ru-")).cloned().collect();
-    assert_eq!(d.clips.len() - keyed.len(), 58, "Rukia's 58 clips (the Shikai's, after the pruning, + her three stances ru-s-stance-1/2/3, DEVLOG §908, + the absolute-zero group 1: ru-z-j1/j2/j3 and ru-z-stance-2/3, 2026-12-19, + ru-z-j4 and ru-z-sa, 2026-12-20)");
+    assert_eq!(d.clips.len() - keyed.len(), 72, "Rukia's 72 clips (the Shikai's, after the pruning, + her three stances ru-s-stance-1/2/3, DEVLOG §908, + the absolute-zero group 1: ru-z-j1/j2/j3 and ru-z-stance-2/3, 2026-12-19, + ru-z-j4 and ru-z-sa, 2026-12-20, + 14 awakened clips: ru-z-j5, n1a/b/c, as1, n2a/b/c, as2, ru-b-stance-1/2/3, ru-hakka-in, ru-hakka-slide, 2026-12-20)");
     assert_eq!(names, keyed, "the key's clip files are clips.json's clips (Rukia's but)");
     assert_eq!(files.len(), 400);
     let joint_names: Vec<&str> = d.rig.joints.iter().map(|j| j.name.as_str()).collect();

@@ -2,8 +2,8 @@
 //! It is data now (cines.json `ru-hakka-cine`, effects in fx.json `ru-hakka-*`; docs/style/FX_JSON.md) played by `fxjson`: the sim side
 //! only stages the pair (`duel_sim::rukia::cine`, ran first). The storyboard's details are data too (DEVLOG §925): the closed eyes
 //! (`face` op, `Face::Closed`), BREATH, RIME, GATHER, LAKE, SNOW, FROST-V, the ribbon's updraft (`ribbon_lift`) and the blade forming
-//! (`ru-hakka-forge`; the Shikai blade stays through the pillar, `ru-ice` swaps in at f126). Still stand-ins: the clip `ru-hakka-slide`
-//! (`ru-hakka` stands in) and the entry clip `ru-hakka-in`'s f0-11 (`ru-s-stance-3` stands in).
+//! (`ru-hakka-forge`; the Shikai blade stays through the pillar, `ru-ice` swaps in at f126). The clips are the pipeline's (DEVLOG §938):
+//! `ru-hakka-in` f0-9 at 0.375 (24 f) then held, its f9-11 snap under the white-out (f46-48) then held, `ru-hakka-slide` from f126.
 use crate::draw::FrameOut;
 use crate::scene::Scene;
 use duel_sim::ecs::Entity;

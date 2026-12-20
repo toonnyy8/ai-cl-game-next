@@ -1,0 +1,14 @@
+{
+ "clip": "ru-z-n2c", "body": "rukia-zero", "weapon": "sode-no-shirayuki",
+ "move": "rukia/zero/ru-z-n2c", "role": "ender", "striker": "hand-l",
+ "enter": {"clip": "ru-z-n2b", "frame": "last"},
+ "marks": {"s": 18, "a": 21},
+ "frames": {"S": 18, "A": 3, "R": 34, "length": 55, "reach": "hazard RU-RING at f18 (r 4.0 round her): a hazard carries the hit (DUEL_RUKIA_CORE §18.1): no melee reach"},
+ "keys": [
+  {"f": 0, "from": "enter", "note": "n2b last pose"},
+  {"f": 12, "from": "enter", "note": "held still"},
+  {"f": 18, "snap": true, "set": {"pelvis": [0, 0, 0], "spine": [46, 0, 0], "chest": [0, -16, 0], "neck": [0, 10, 0], "head": [-16, 6, 0], "upper-arm-r": [-30, 0, 40], "lower-arm-r": [26, 0, 0], "upper-arm-l": [36, 0, 4], "lower-arm-l": [0, 0, 0], "hand-l": [50, 0, 0], "thigh-r": [74, 0, 8], "shin-r": [116, 0, 0], "thigh-l": [-4, 0, 12], "shin-l": [100, 0, 0], "root": {"u": -0.5, "f": 0.26}}, "note": "kneel, palm on the plaza"},
+  {"f": 36, "from": "prev", "note": "quake hold"},
+  {"f": 54, "from": {"clip": "ru-z-stance-2", "frame": 0}, "note": "rise into stance-2"}
+ ]
+}

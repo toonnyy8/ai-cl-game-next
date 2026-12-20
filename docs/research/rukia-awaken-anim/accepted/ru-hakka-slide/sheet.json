@@ -1,0 +1,13 @@
+{
+ "clip": "ru-hakka-slide", "body": "rukia-bankai", "weapon": "ru-ice",
+ "move": null, "role": "beat", "striker": "tip",
+ "enter": {"clip": "ru-hakka-in", "frame": 11},
+ "frames": {"length": 30, "reach": "no hit (cine only, RU-HAKKA-CINE f126-156)"},
+ "skip": {"reach": "a beat with no hit volume", "link": "a cine cut from ru-hakka-in f11"},
+ "keys": [
+  {"f": 0, "from": "enter", "note": "risen"},
+  {"f": 10, "from": {"clip": "ru-b-stance-2", "frame": 0}, "set": {"root": {"u": 0.0}}, "note": "level, heels down"},
+  {"f": 20, "from": {"clip": "ru-b-stance-2", "frame": 0}, "set": {"root": {"u": -0.02}}, "note": "slid out, dead stop"},
+  {"f": 30, "set": {"root": {"u": -0.02}}, "note": "held"}
+ ]
+}

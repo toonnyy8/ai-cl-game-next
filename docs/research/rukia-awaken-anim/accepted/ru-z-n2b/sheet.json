@@ -1,0 +1,12 @@
+{"clip":"ru-z-n2b","body":"rukia-zero","weapon":"sode-no-shirayuki","move":"rukia/zero/ru-z-n2b","role":"link",
+"enter":{"clip":"ru-z-n2a","frame":"last"},
+"marks":{"s":14,"a":17},
+"frames":{"S":14,"A":3,"R":20,"length":37,"reach":"hazard RU-MARK placed f2, spikes at f14 (r 1.5 on him): a hazard carries the hit (DUEL_RUKIA_CORE §18.1): no melee reach"},
+"keys":[
+{"f":0,"from":"enter","note":"n2a last"},
+{"f":5,"from":"enter","set":{"spine":{"flex":18},"chest":{"flex":14},"root":{"u":-0.08}},"note":"press coil: palm bears down, hips sink"},
+{"f":11,"set":{"spine":{"flex":20},"chest":{"flex":16},"root":{"u":-0.09}},"note":"held press"},
+{"f":14,"snap":true,"from":{"clip":"ru-s-tsurara","frame":14},"set":{"root":{"u":0.0}},"note":"wrench: blade up to knee height"},
+{"f":24,"set":{"root":{"u":0.0}},"note":"held up"},
+{"f":36,"from":"enter","set":{"chest":{"flex":-4}},"note":"ease to n2c"}
+]}

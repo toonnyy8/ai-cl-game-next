@@ -1,0 +1,241 @@
+{
+ "clip": "ru-b-stance-3",
+ "body": "rukia-bankai",
+ "weapon": "ru-ice",
+ "role": "stance",
+ "enter": {
+  "clip": "ru-s-stance",
+  "frame": 0
+ },
+ "skip": {
+  "link": "a stance is reached by the anim player's crossfade, never by a cut; frame 0 is the stance pose itself"
+ },
+ "tip_at": {
+  "side": "front"
+ },
+ "measure": [
+  {
+   "what": "part_y",
+   "part": "hand-r",
+   "frames": [
+    0,
+    144
+   ],
+   "min": 1.2
+  },
+  {
+   "what": "forward",
+   "part": "hand-r",
+   "frames": [
+    0,
+    144
+   ],
+   "max": 0.3
+  },
+  {
+   "what": "forward",
+   "frames": [
+    0,
+    144
+   ],
+   "min": 1.15
+  },
+  {
+   "what": "part_y",
+   "frames": [
+    0,
+    144
+   ],
+   "band": [
+    0.8,
+    1.0
+   ]
+  }
+ ],
+ "keys": [
+  {
+   "f": 0,
+   "from": {
+    "clip": "ru-s-stance-3",
+    "frame": 0
+   },
+   "set": {
+    "pelvis": [
+     0,
+     0,
+     0
+    ],
+    "spine": [
+     2,
+     0,
+     0
+    ],
+    "chest": [
+     0,
+     -8,
+     0
+    ],
+    "neck": [
+     0,
+     8,
+     0
+    ],
+    "head": [
+     -4,
+     0,
+     0
+    ],
+    "upper-arm-r": {
+     "flex": 70,
+     "side": 22
+    },
+    "lower-arm-r": {
+     "flex": 96
+    },
+    "hand-r": {
+     "flex": -184
+    },
+    "upper-arm-l": [
+     30,
+     0,
+     -10
+    ],
+    "lower-arm-l": [
+     90,
+     0,
+     0
+    ],
+    "hand-l": [
+     -10,
+     0,
+     0
+    ],
+    "thigh-l": [
+     24,
+     0,
+     3
+    ],
+    "shin-l": [
+     28,
+     0,
+     0
+    ],
+    "thigh-r": [
+     -8,
+     0,
+     -3
+    ],
+    "shin-r": [
+     18,
+     0,
+     0
+    ],
+    "root": {
+     "u": -0.02
+    }
+   },
+   "note": "stance 3: sword hand high by the shoulder, blade slanting down to his chest"
+  },
+  {
+   "f": 72,
+   "set": {
+    "upper-arm-r": {
+     "flex": 72,
+     "side": 24
+    },
+    "lower-arm-r": {
+     "flex": 96
+    },
+    "hand-r": {
+     "flex": -187
+    },
+    "root": {
+     "u": -0.01
+    }
+   },
+   "note": "breath"
+  },
+  {
+   "f": 144,
+   "from": {
+    "clip": "ru-s-stance-3",
+    "frame": 0
+   },
+   "set": {
+    "pelvis": [
+     0,
+     0,
+     0
+    ],
+    "spine": [
+     2,
+     0,
+     0
+    ],
+    "chest": [
+     0,
+     -8,
+     0
+    ],
+    "neck": [
+     0,
+     8,
+     0
+    ],
+    "head": [
+     -4,
+     0,
+     0
+    ],
+    "upper-arm-r": {
+     "flex": 70,
+     "side": 22
+    },
+    "lower-arm-r": {
+     "flex": 96
+    },
+    "hand-r": {
+     "flex": -184
+    },
+    "upper-arm-l": [
+     30,
+     0,
+     -10
+    ],
+    "lower-arm-l": [
+     90,
+     0,
+     0
+    ],
+    "hand-l": [
+     -10,
+     0,
+     0
+    ],
+    "thigh-l": [
+     24,
+     0,
+     3
+    ],
+    "shin-l": [
+     28,
+     0,
+     0
+    ],
+    "thigh-r": [
+     -8,
+     0,
+     -3
+    ],
+    "shin-r": [
+     18,
+     0,
+     0
+    ],
+    "root": {
+     "u": -0.02
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,210 @@
+{
+ "clip": "ru-hakka-in",
+ "body": "rukia-bankai",
+ "weapon": "ru-ice",
+ "move": "rukia/bankai/ru-hakka-in",
+ "role": "beat",
+ "striker": "tip",
+ "enter": {
+  "clip": "ru-s-stance",
+  "frame": 0
+ },
+ "marks": {
+  "s": 23,
+  "a": 23
+ },
+ "frames": {
+  "S": 23,
+  "A": 1,
+  "R": 0,
+  "length": 24,
+  "reach": "no hit (reach 0)",
+  "measure": [
+   {
+    "what": "tip_speed",
+    "frames": [
+     12,
+     23
+    ],
+    "max": 0.75
+   }
+  ]
+ },
+ "skip": {
+  "reach": "a beat with no hit volume",
+  "link": "entered with blend 4 from any of zero's stances",
+  "peak_on_hit": "no strike: the fastest frames are the f9-11 hinge under the white-out (B9)",
+  "rhythm": "no strike at S: the settle into the stance is eased on purpose"
+ },
+ "keys": [
+  {
+   "f": 0,
+   "from": "enter",
+   "note": "zero stance"
+  },
+  {
+   "f": 6,
+   "from": {
+    "clip": "ru-s-stance-2",
+    "frame": 0
+   },
+   "set": {
+    "head": [
+     18,
+     0,
+     0
+    ],
+    "neck": [
+     10,
+     0,
+     0
+    ],
+    "root": {
+     "u": -0.04
+    }
+   },
+   "note": "vertical guard, head bowed"
+  },
+  {
+   "f": 9,
+   "set": {
+    "root": {
+     "u": -0.04
+    }
+   },
+   "note": "held still"
+  },
+  {
+   "f": 11,
+   "snap": true,
+   "set": {
+    "head": [
+     -6,
+     0,
+     0
+    ],
+    "neck": [
+     0,
+     0,
+     0
+    ],
+    "thigh-r": [
+     0,
+     0,
+     2
+    ],
+    "shin-r": [
+     0,
+     0,
+     0
+    ],
+    "thigh-l": [
+     0,
+     0,
+     3
+    ],
+    "shin-l": [
+     0,
+     0,
+     0
+    ],
+    "root": {
+     "u": 0.1
+    }
+   },
+   "note": "risen figure on the toes"
+  },
+  {
+   "f": 15,
+   "set": {
+    "root": {
+     "u": 0.1
+    }
+   },
+   "note": "held tall"
+  },
+  {
+   "f": 23,
+   "from": {
+    "pose": "zero"
+   },
+   "set": {
+    "pelvis": [
+     0,
+     -8,
+     0
+    ],
+    "spine": [
+     2,
+     -6,
+     0
+    ],
+    "chest": [
+     -3,
+     -8,
+     0
+    ],
+    "neck": [
+     0,
+     -6,
+     0
+    ],
+    "head": [
+     -4,
+     -8,
+     0
+    ],
+    "upper-arm-r": [
+     -45,
+     0,
+     -25
+    ],
+    "lower-arm-r": [
+     -10,
+     0,
+     0
+    ],
+    "hand-r": [
+     -20,
+     -60,
+     0
+    ],
+    "upper-arm-l": [
+     10,
+     0,
+     18
+    ],
+    "lower-arm-l": [
+     10,
+     0,
+     0
+    ],
+    "thigh-r": [
+     -6,
+     0,
+     2
+    ],
+    "shin-r": [
+     8,
+     0,
+     0
+    ],
+    "thigh-l": [
+     6,
+     0,
+     3
+    ],
+    "shin-l": [
+     8,
+     0,
+     0
+    ],
+    "root": {
+     "u": 0
+    }
+   },
+   "note": "into ru-b-stance-1 f0",
+   "snap": true
+  }
+ ]
+}

@@ -1,0 +1,111 @@
+{
+ "clip": "ru-z-n1b",
+ "body": "rukia-zero",
+ "weapon": "sode-no-shirayuki",
+ "move": "rukia/zero/ru-z-n1b",
+ "role": "link",
+ "enter": {
+  "clip": "ru-z-n1a",
+  "frame": "last"
+ },
+ "marks": {
+  "s": 13,
+  "a": 16
+ },
+ "frames": {
+  "S": 13,
+  "A": 3,
+  "R": 18,
+  "length": 34,
+  "reach": "hit volume 2.0 m; the palm at full extension"
+ },
+ "keys": [
+  {
+   "f": 0,
+   "from": "enter",
+   "note": "n1a last pose"
+  },
+  {
+   "f": 8,
+   "from": "enter",
+   "note": "held, breath-sized"
+  },
+  {
+   "f": 11,
+   "from": "enter",
+   "set": {
+    "pelvis": [
+     0,
+     8,
+     0
+    ],
+    "spine": [
+     6,
+     4,
+     0
+    ],
+    "upper-arm-l": {
+     "flex": 40
+    },
+    "root": {
+     "f": 0.15
+    }
+   },
+   "note": "drive begins"
+  },
+  {
+   "f": 13,
+   "snap": true,
+   "from": {
+    "clip": "ru-palm",
+    "key": 3
+   },
+   "set": {
+    "pelvis": [
+     0,
+     25,
+     0
+    ],
+    "spine": [
+     22,
+     12,
+     0
+    ],
+    "upper-arm-l": {
+     "flex": 95
+    },
+    "lower-arm-l": {
+     "flex": 0
+    },
+    "hand-l": {
+     "flex": -10
+    },
+    "root": {
+     "f": 0.8,
+     "u": -0.1
+    }
+   },
+   "note": "grip hit: full extension, lunge"
+  },
+  {
+   "f": 24,
+   "set": {
+    "spine": [
+     24,
+     12,
+     0
+    ]
+   },
+   "note": "held gripping"
+  },
+  {
+   "f": 33,
+   "from": "enter",
+   "note": "open palm, n1c f0"
+  }
+ ],
+ "skip": {
+  "reach": "drawn by look L1 (zero's frost bloom off the left palm); the palm itself at full extension"
+ },
+ "striker": "hand-l"
+}

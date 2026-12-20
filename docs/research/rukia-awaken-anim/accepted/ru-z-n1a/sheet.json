@@ -1,0 +1,195 @@
+{
+ "clip": "ru-z-n1a",
+ "body": "rukia-zero",
+ "weapon": "sode-no-shirayuki",
+ "move": "rukia/zero/ru-z-n1a",
+ "role": "opener",
+ "striker": "hand-l",
+ "enter": {
+  "clip": "ru-s-stance-1",
+  "frame": 0
+ },
+ "marks": {
+  "s": 18,
+  "a": 21
+ },
+ "frames": {
+  "S": 18,
+  "A": 3,
+  "R": 18,
+  "length": 39,
+  "reach": "hit volume 2.0 m (+ the sim's 2.0 m glide); the palm at full extension"
+ },
+ "keys": [
+  {
+   "f": 0,
+   "from": "enter",
+   "note": "stance"
+  },
+  {
+   "f": 1,
+   "set": {
+    "chest": [
+     -4,
+     -10.0,
+     0
+    ],
+    "upper-arm-l": {
+     "flex": 54.17,
+     "side": 10.83
+    },
+    "lower-arm-l": {
+     "flex": 74.17
+    }
+   }
+  },
+  {
+   "f": 2,
+   "set": {
+    "chest": [
+     -4,
+     -5.0,
+     0
+    ],
+    "upper-arm-l": {
+     "flex": 38.33,
+     "side": 11.67
+    },
+    "lower-arm-l": {
+     "flex": 68.33
+    }
+   }
+  },
+  {
+   "f": 3,
+   "set": {
+    "chest": [
+     -4,
+     0.0,
+     0
+    ],
+    "upper-arm-l": {
+     "flex": 22.5,
+     "side": 12.5
+    },
+    "lower-arm-l": {
+     "flex": 62.5
+    }
+   }
+  },
+  {
+   "f": 4,
+   "set": {
+    "chest": [
+     -4,
+     5.0,
+     0
+    ],
+    "upper-arm-l": {
+     "flex": 6.67,
+     "side": 13.33
+    },
+    "lower-arm-l": {
+     "flex": 56.67
+    }
+   }
+  },
+  {
+   "f": 5,
+   "set": {
+    "chest": [
+     -4,
+     10.0,
+     0
+    ],
+    "upper-arm-l": {
+     "flex": -9.17,
+     "side": 14.17
+    },
+    "lower-arm-l": {
+     "flex": 50.83
+    }
+   }
+  },
+  {
+   "f": 6,
+   "set": {
+    "chest": [
+     0,
+     15,
+     0
+    ],
+    "upper-arm-l": {
+     "flex": -25,
+     "side": 15
+    },
+    "lower-arm-l": {
+     "flex": 45
+    }
+   },
+   "note": "coil: palm drawn back by left shoulder (small)"
+  },
+  {
+   "f": 15,
+   "set": {
+    "chest": [
+     0,
+     16,
+     0
+    ]
+   },
+   "note": "held coil"
+  },
+  {
+   "f": 18,
+   "snap": true,
+   "from": {
+    "clip": "ru-palm",
+    "key": 3
+   },
+   "set": {
+    "upper-arm-l": {
+     "flex": 100,
+     "side": 5
+    },
+    "lower-arm-l": {
+     "flex": 0
+    },
+    "chest": [
+     0,
+     -15,
+     0
+    ],
+    "root": {
+     "f": 0.2
+    }
+   },
+   "note": "touch: arm forward-high, palm open"
+  },
+  {
+   "f": 21,
+   "set": {},
+   "note": "held on him"
+  },
+  {
+   "f": 30,
+   "set": {},
+   "note": "held"
+  },
+  {
+   "f": 38,
+   "set": {
+    "upper-arm-l": {
+     "flex": 70
+    },
+    "lower-arm-l": {
+     "flex": 15
+    }
+   },
+   "note": "palm lowers to chest height"
+  }
+ ],
+ "skip": {
+  "reach": "drawn by look L1 (zero's frost bloom off the left palm); the palm itself at full extension"
+ }
+}

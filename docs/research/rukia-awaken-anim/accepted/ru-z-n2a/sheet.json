@@ -1,0 +1,20 @@
+{
+ "clip": "ru-z-n2a", "body": "rukia-zero", "weapon": "sode-no-shirayuki",
+ "move": "rukia/zero/ru-z-n2a", "role": "opener",
+ "enter": {"clip": "ru-z-stance-2", "frame": 0},
+ "marks": {"s": 18, "a": 21},
+ "frames": {"S": 18, "A": 3, "R": 20, "length": 41,
+  "reach": "hazard RU-LINE at f18 (5.5 m ground crack): a hazard carries the hit (DUEL_RUKIA_CORE §18.1): no melee reach"},
+ "skip": {
+  "reach": "a hazard carries the hit (DUEL_RUKIA_CORE §18.1): no melee reach",
+  "tip_floor": "the point is set into the plaza on purpose (the body's own floor check still applies)",
+  "tell": "R23 fast segment: no coil by design; the entry stance is the held threat (style §1)"},
+ "keys": [
+  {"f": 0, "from": "enter", "note": "stance"},
+  {"f": 12, "from": "enter", "set": {"root": {"u": -0.01}}, "note": "held breath"},
+  {"f": 15, "set": {"root": {"u": -0.2}, "thigh-r": [50, 0, 20], "thigh-l": [44, 0, 20], "shin-r": [80, 0, 0], "shin-l": [78, 0, 0], "spine": [20, 0, 0]}, "note": "hips drop first"},
+  {"f": 18, "snap": true, "set": {"root": {"u": -0.30}, "spine": [30, 0, 0], "upper-arm-r": [30, 0, 64], "lower-arm-r": [6, 0, 0], "hand-r": [62, 160, 0], "upper-arm-l": [40, 0, 30], "lower-arm-l": [110, 0, 0], "hand-l": [-20, 0, 0], "head": [10, 0, 0]}, "note": "point driven into plaza, palm on pommel"},
+  {"f": 30, "from": "prev", "set": {"root": {"u": -0.31}}, "note": "held"},
+  {"f": 40, "from": "prev", "note": "point stays in"}
+ ]
+}
