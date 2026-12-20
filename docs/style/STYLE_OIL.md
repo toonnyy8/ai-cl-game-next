@@ -119,22 +119,47 @@ The user (2026-12-20): 「重開原型，只加粒子」, with 「你的片狀�
   rest and a ray goes 15 cm out along every sample's normal; a sample whose ray meets another solid triangle of the body is covered (a
   robe over the shihakusho, a sleeve over the arm) and is dropped (`mesh::outer_only`, an 8 cm grid; weapons are not filtered).
 
-### 5.1 Open (2026-12-20, at the session's context limit)
+- **A hit or a clash fades them** (the user, 2026-12-20: 「如果打中對手或是發生相消就加速顏料塊消失的速度」): every hit, guard and
+  clash starts a hitstop (`combat.rs`), so a rise of `m.time.hitstop` (`Flakes::stop`, each frame before the draw) cuts every live flake
+  with more than 0.12 s left to its last 0.12 s, shrinking on from the size it has (each flake keeps its own shrink window, `tail`:
+  0.4 × life at birth, 0.12 / its size at a cut). Both fighters' flakes and Hisagi's chain flakes. Host test
+  `draw::flakes::tests::a_hitstop_rise_cuts_live_flakes_to_the_fade`.
+- **A cinematic's victim sheds nothing** (the user's 「受攻擊不要飄散顏料塊」, found on KOSA's stills): `m.cine.v` is treated as hit.
+- **Hisagi's Bankai chains shed too** (the user, 2026-12-20: 「檜佐木卍解降下的鎖鏈你忘記加顏料塊了」): the chains are fx kites, not
+  meshes, so they get their own pool, `draw::flakes::ChainFlakes` in his `HsLook` (per side; the chain arrays stay out of `Model`: the
+  page's startup heap is capped at 128 MB, and eight models carrying them went 125.2 → 128.8 MB). Every chain primitive feeds it its
+  points each frame (`ChainFlakes::chain(slot, points, colour, fx clock)`): the eight hanging chains (`bankai::cubic_chain`, slots 0–7,
+  12 points each along the drawn curve), the strike chains (`bk_strike`, slots 8–15: the curtain's thrown chains, 鎖雨's and KOSA's
+  chains from the sky, half the points on each piece when bent) and his cinematics' chain calls (`cine/hisagi.rs` `Hs::chain` /
+  `chain2`, slots from 16 by call order, which is the same every frame of a look; one point every 0.3 m of a piece, so KOSA's helix's
+  short pieces get one or two). A point faster than 2.5 m/s lays one flake per 12 cm it travels, at most one a frame, drifting
+  against its motion with a little spread along the chain's own line; 6 cm × 2.2–3.4 cm; life min(0.7, 0.2 + 0.02 v) s; the chain's
+  near-black [0.06, 0.06, 0.08] through the toon pipeline. The speed is the point's move over the fx clock's step (a chain not drawn
+  last frame starts over; a frozen clock changes nothing). `hisagi_draw` sets the frame's setting, applies the hit fade and draws the
+  pool; 256 slots.
+- **The pools are on the heap, and bounded**: `Flakes::pool` and `ChainFlakes`' arrays are boxed slices made once. Built inline (1024
+  flakes, ~80–130 KB each) they overflowed the wasm stack: the release page died at start with `RuntimeError: memory access out of
+  bounds` (the user, 2026-12-20; the web-dev build did not show it: check a new big per-model state on the release page). `Scene`
+  makes 8 spare pools at start for slots not seen yet, and a respawn takes its slot's old pool, cleared (`Flakes::reset`): no
+  allocation per frame or per spawn (`duel-app/tests/alloc.rs` 13/13). Each flake is a draw record and the renderer draws at most
+  4096 a frame (`R_MAX_DRAWS`, the rest cut): a fighter's pool is 512 and a chain pool 1024 (two fighters and a Hisagi mirror's two
+  chain pools: at most 3072), and the frame queue's reserve `DQ_RESERVE` is 1024 → 3072 so it never grows.
+- **The hanging chains: denser, faster, the tip last** (the user, 2026-12-20: 「我希望卍解從鐵球腳下的鎖鏈能有更密集的顏料塊，且消失速度更快
+  （尖端最慢，離尖端越遠的鎖鏈產生的顏料塊消失越快）」): a chain sheds by a `Shed` (`draw::flakes`): the hanging chains under the orb
+  (`HANG`) take 20 points along the curve (orb end first, the free tip last), lay one flake every 5 cm a point travels (up to 2 a point
+  a frame, spread along its path), and a flake lives min(0.5, 0.15 + 0.015 v) s × (0.15 + 0.85 u²), u its point's place from the orb
+  (0) to the tip (1), × 0.8–1.2: the tip's linger, the ones near the orb go in a few frames. The strike chains and the cinematics'
+  (`SHED`) keep 12 cm, one a frame, min(0.7, 0.2 + 0.02 v) s.
+
+### 5.1 Open (2026-12-20)
 
 The prototype is uncommitted in the working tree (`rs/duel-look/src/draw/flakes.rs`, `mesh/mod.rs` samples + `outer_only` + the flake
-mesh, `draw/fighter.rs` call, `draw/mod.rs` `flakes_on`, `scene.rs` `Model.flakes`, `tables.json` mesh 875, `tuning.json` row `flakes`,
-`state.rs` `SETTINGS_N` 12, `pwa.js`, `tests/control.rs`); the playtest Artifact holds it (version 1797757775-76e6).
+mesh, `draw/fighter.rs` call, `draw/mod.rs` `flakes_on`, `scene.rs` `Model.flakes`, `draw/hisagi/{mod,bankai}.rs` and `cine/hisagi.rs`
+the chain flakes, `draw/frame.rs` `DQ_RESERVE` 3072, `tests/mesh.rs` the flake mesh counted above the key, `tables.json` mesh 875, `tuning.json` row `flakes`, `state.rs`
+`SETTINGS_N` 12, `pwa.js`, `duel-sim/tests/control.rs`). §5's hit fade and chain flakes are built and on the playtest Artifact,
+waiting for the user's word.
 
-1. The user: 「如果打中對手或是發生相消就加速顏料塊消失的速度」. Plan: at a hitstop's onset (`m.time.hitstop > 0` this frame, not the
-   last; pass it into `Flakes::draw` with a `was_stop` latch), every live flake of both fighters gets `life = min(life, age + 0.12)`.
-   Check that a clash (相消) also starts a hitstop; if not, also trigger on the fighters' `Phase::Clash`.
-2. The user: 「檜佐木卍解降下的鎖鏈你忘記加顏料塊了」. The chains are fx shards, not meshes: `draw/hisagi/chain.rs` `vfx_hs_chain`
-   (each link a black kite at (px, py, pz) along (ux, uy, uz)), called from `bankai.rs` (`%HS-CURTAIN-DRAW` the eight hanging chains,
-   `cubic_chain`, `%HS-BK-STRIKE`, `grip_chain`). Plan: a fx-side flake pool in `FxState` (`fx/mod.rs`) with a per-frame call counter
-   and each call's link positions a frame back (`[[f32; 3]; 48]` × ~16 calls); a link moving faster than 2.5 m/s lays a flake every
-   4 cm along its path (same rules as `Flakes`: drift against the motion, long axis along the flight, life by speed); colour the
-   chain's black; draw the pool once a frame (after the fighters in `draw_frame`) with the flake mesh id kept in `FxState`.
-3. Finalize after the user's word: `duel-tools draw` (and the key's checks) with PAINT FLAKES OFF, the 0-allocation tests, clippy, the
-   CPU-match check (`SETTINGS_N` is shared sim state), page-smoke, page-log-check (the settings line now has 12 values: retire that
-   row with a PARITY_RETIRED line), `docs/bevy/DATA_FORMAT.md` (tables.json mesh 875, the settings row), the manual's settings list,
-   then commit / push.
+Finalize after the user's word: `duel-tools draw` (and the key's checks) with PAINT FLAKES OFF, the 0-allocation tests, clippy, the
+CPU-match check (`SETTINGS_N` is shared sim state), page-smoke, page-log-check (the settings line now has 12 values: retire that row
+with a PARITY_RETIRED line), `docs/bevy/DATA_FORMAT.md` (tables.json mesh 875, the settings row), the manual's settings list, then
+commit / push.
