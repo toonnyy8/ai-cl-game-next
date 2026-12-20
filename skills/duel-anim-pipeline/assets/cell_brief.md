@@ -42,6 +42,8 @@ from a sibling that scored higher on a check you fail (say which in the proposal
  "marks": {"s": <the move's S>, "a": <the last active frame + 1>},
  "aim": <the plan row's frames.aim, copied as is; omit when the row has none>,
  "tip_at": <a stance row's tip_at, copied as is; omit when none>,
+ "measure": <a stance row's top-level measure, copied as is; omit when none>,
+ "skip": <the plan row's skip, copied whole; omit when none: without it the audit fails a check the row hands to a look (a palm's reach, a point set into the plaza)>,
  "frames": <the plan row's frames, copied whole: the audit reads frames.tell and frames.measure from it>,
  "keys": [
   {"f": 0, "from": "enter", "note": "stance"},
