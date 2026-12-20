@@ -182,6 +182,10 @@ The user (2026-12-20): 「重開原型，只加粒子」, with 「你的片狀�
   × 0.8–1.2; a hanging chain sheds only from 3/4 of the way down to its tip (`HANG.from` 0.5 → 0.75, v now 0 there .. 1 at the tip).
 - **The bodies' flakes halved too** (the user, 2026-12-20: 「所有角色身上（含武器）的顏料塊消失時間也一同減半」): a body or weapon flake's
   life is min(0.7, 0.15 + 0.0175 v) s × 0.8–1.2 (min(1.4, 0.3 + 0.035 v) before), every fighter.
+- **Half the chain flakes, each bigger** (the user, 2026-12-20: 「通過放大鎖鏈的顏料片來讓顏料片的需求減半」): every chain sheds half as
+  many flakes, each √2 the size (the same area covered): `SHED` 12 → 24 cm, size 1 → 1.41; `HANG` 3 → 6 cm, 4 → 2 a point a frame,
+  size 1.3 → 1.84; `HANG_SPREAD` 1 → 2 cm, 12 → 6. The chain pool 2048 → 1024 (3072 flake records at worst; `DQ_RESERVE` 6144 and
+  `R_MAX_DRAWS` 8192 kept as headroom). Startup heap 118.6 → 115.5 MB.
 
 ### 5.1 Open (2026-12-20)
 
