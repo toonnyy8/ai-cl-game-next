@@ -1079,7 +1079,7 @@
    },
    "tempo": "慢",
    "status": "new",
-   "intent": "Out of J3 / J4: the point lifted and held over a spot ahead, then stabbed in and ripped up: the spike throws him.",
+   "intent": "Out of J3 / J4: the point lifted and held over a spot ahead, then stabbed in and left there: the spike (L2) rips up and throws him.",
    "beats": [
     {
      "f": "0",
@@ -1099,20 +1099,20 @@
     },
     {
      "f": "12-15",
-     "pose": "the hit: the point in, the rip starting (the tip under 0.55 m)"
+     "pose": "the hit: the point in the plaza no deeper than a hand (her feet and hands stay above the floor), she leans her weight onto it; the stab's snap is the fastest motion of the clip"
     },
     {
      "f": "15-20",
-     "pose": "ripped up to chest height, held"
+     "pose": "held: the point stays in and she does nothing (the spike, L2, does the rip and throws him)"
     },
     {
      "f": "21-32",
-     "pose": "eased down; one exhale (Z9): ru-z-stance-2's pose"
+     "pose": "drawn out and eased up, slower than the stab; one exhale (Z9): ru-z-stance-2's pose"
     }
    ],
    "directions": [
-    "from J4's f10: turn the point down, hold, stab",
-    "from ru-s-hyoreki (seed only), its lift kept"
+    "from J4's f10: turn the point down, hold, stab, leave it in",
+    "from ru-s-hyoreki (seed only): its stab kept, its lift removed"
    ],
    "skip": {
     "reach": "drawn by look L2 (zero's frost trail off the tip, the spike or the shatter on him); the tip at the farthest the body allows",
@@ -1448,7 +1448,26 @@
     "from ru-s-stance-1 (decompile): the blade brought from behind to low across the front; upright",
     "from ru-hakka's end figure (seed only)"
    ],
-   "why": "canon A (the end figure held ~2.3 s, the blade point-down low across her, the ribbons looping; anime §2); B5, C8, K1"
+   "why": "canon A (the end figure held ~2.3 s, the blade point-down low across her, the ribbons looping; anime §2); B5, C8, K1",
+   "measure": [
+    {
+     "what": "side",
+     "frames": [
+      0,
+      144
+     ],
+     "min": 0.2
+    },
+    {
+     "what": "side",
+     "part": "hand-r",
+     "frames": [
+      0,
+      144
+     ],
+     "max": 0.0
+    }
+   ]
   },
   {
    "clip": "ru-b-stance-2",
@@ -1489,7 +1508,39 @@
     "from ru-s-stance-2 (decompile), turned side-on, the blade lowered to level",
     "from ru-hakka's level slide (seed only), held"
    ],
-   "why": "canon A ('raising her blade towards her opponent'; the blade held level, HakkaNoTogame.gif 10.2-11.4 s); B4; it is n2a's held threat (n2a is 快)"
+   "why": "canon A ('raising her blade towards her opponent'; the blade held level, HakkaNoTogame.gif 10.2-11.4 s); B4; it is n2a's held threat (n2a is 快)",
+   "measure": [
+    {
+     "what": "forward",
+     "frames": [
+      0,
+      144
+     ],
+     "min": 1.5
+    },
+    {
+     "what": "side",
+     "frames": [
+      0,
+      144
+     ],
+     "band": [
+      -0.35,
+      0.35
+     ]
+    },
+    {
+     "what": "part_y",
+     "frames": [
+      0,
+      144
+     ],
+     "band": [
+      0.9,
+      1.25
+     ]
+    }
+   ]
   },
   {
    "clip": "ru-b-stance-3",
@@ -1530,7 +1581,37 @@
     "from ru-s-stance-3 (decompile), the sword hand raised to the shoulder",
     "from the zero stance-3 pose turned upright and the blade brought high"
    ],
-   "why": "canon A (the blade 'laid on' what it crumbles; the official 「氷の塵となって風化」); B4, B7"
+   "why": "canon A (the blade 'laid on' what it crumbles; the official 「氷の塵となって風化」); B4, B7",
+   "measure": [
+    {
+     "what": "part_y",
+     "part": "hand-r",
+     "frames": [
+      0,
+      144
+     ],
+     "min": 1.0
+    },
+    {
+     "what": "forward",
+     "frames": [
+      0,
+      144
+     ],
+     "min": 1.2
+    },
+    {
+     "what": "part_y",
+     "frames": [
+      0,
+      144
+     ],
+     "band": [
+      0.85,
+      1.2
+     ]
+    }
+   ]
   },
   {
    "clip": "ru-hakka-in",
@@ -1588,7 +1669,7 @@
     "ru-s-stance-2"
    ],
    "skip": {
-    "reach": "no hit",
+    "reach": "a beat with no hit volume",
     "link": "entered with blend 4 from any of zero's stances",
     "peak_on_hit": "no strike: the fastest frames are the f9-11 hinge under the white-out (B9)",
     "rhythm": "no strike at S: the settle into the stance is eased on purpose"
@@ -1639,7 +1720,7 @@
     "ru-hakka"
    ],
    "skip": {
-    "reach": "no hit",
+    "reach": "a beat with no hit volume",
     "link": "a cine cut from ru-hakka-in f11"
    },
    "why": "canon A (HakkaNoTogame.gif 10.15-11.6 s: the blade slid out level); hakka-cine.md; B1, B3, B9, K1, K3"

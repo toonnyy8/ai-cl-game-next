@@ -65,12 +65,14 @@ def row(clip, move, role, striker, enter, S, A, R, reach, intent, beats, directi
 def zrow(*a, **k): return row(*a, body=ZB, weapon=W, **k)
 def brow(*a, **k): return row(*a, body=BB, weapon=BW, **k)
 
-def stance(clip, body, weapon, intent, f0, f72, apart, tip_at, directions, why, status="new"):
-    return {"clip": clip, "body": body, "weapon": weapon, "role": "stance", "status": status, "tempo": "-",
+def stance(clip, body, weapon, intent, f0, f72, apart, tip_at, directions, why, status="new", measure=None):
+    r = {"clip": clip, "body": body, "weapon": weapon, "role": "stance", "status": status, "tempo": "-",
             "enter": {"clip": "ru-s-stance", "frame": 0}, "dur": 2.4, "loop": True, "skip": STANCE_SKIP, "tip_at": tip_at,
             "intent": intent, "beats": [{"f": "0", "pose": f0}, {"f": "72", "pose": f72},
                                         {"f": "144", "pose": "Exactly the f0 pose: copy f0's from and set verbatim (loop seam)."}],
             "apart": apart, "directions": directions, "why": why}
+    if measure: r["measure"] = measure  # whole-loop lines (frames 0-144): where the blade sits, in metres (DEVLOG §934)
+    return r
 
 def kept(clip, source, intent, why, extra=None):
     r = {"clip": clip, "status": "keep", "source": source, "intent": intent, "why": why}
@@ -283,13 +285,16 @@ rows.append(zrow("ru-z-n2c", "rukia/zero/ru-z-n2c", "ender", "hand-l", E("ru-z-n
     why="canon A (−50: the quake comes from her stillness); Z7, C4; style §1"))
 rows.append(zrow("ru-z-as2", "rukia/zero/ru-z-as2", "link", "tip", AE("ru-z-j4", 10), 12, 3, 18,
     "hit volume 2.6 m; the tip in the plaza ahead; the rest by L2 (the spike)",
-    "Out of J3 / J4: the point lifted and held over a spot ahead, then stabbed in and ripped up: the spike throws him.",
+    "Out of J3 / J4: the point lifted and held over a spot ahead, then stabbed in and left there: the spike (L2) rips up and throws him.",
     [("0", "J4's f10 (the blade at knee height to her right front)"),
      ("1-4", SLOW(12, 4) + " The coil: the blade turned point-down, a hand above the plaza ahead, the hips settling"),
      ("4-9", "held over the spot"), ("10-12", "the snap: the point stabs the plaza"),
-     ("12-15", "the hit: the point in, the rip starting (the tip under 0.55 m)"),
-     ("15-20", "ripped up to chest height, held"), ("21-32", "eased down; one exhale (Z9): ru-z-stance-2's pose")],
-    ["from J4's f10: turn the point down, hold, stab", "from ru-s-hyoreki (seed only), its lift kept"],
+     ("12-15", "the hit: the point in the plaza no deeper than a hand (her feet and hands stay above the floor), she leans her weight onto it; the stab's snap is the fastest motion of the clip"),
+     ("15-20", "held: the point stays in and she does nothing (the spike, L2, does the rip and throws him)"),
+     ("21-32", "drawn out and eased up, slower than the stab; one exhale (Z9): ru-z-stance-2's pose")],
+    # Director unblock 2026-12-20 (DEVLOG §934): both round-1 cells failed peak_on_hit (fastest at f25 / f17, the window ends f16) and
+    # settle (1.20 / 1.52): the body's rip up to chest height after the hit was faster than the stab. The rip is the spike's (L2).
+    ["from J4's f10: turn the point down, hold, stab, leave it in", "from ru-s-hyoreki (seed only): its stab kept, its lift removed"],
     tempo="慢", status="new", aim={"height": [0.1, 0.55]},
     skip={"reach": L2, "tip_floor": FLOOR, "link": AS_LINK},
     why="canon A (Ep411 spikes); Z7, Z9; style §1"))
@@ -357,7 +362,8 @@ rows.append(stance("ru-b-stance-1", BB, BW,
     "The only Bankai stance with the blade low across her legs. Run `anim.py apart` on the three Bankai stances.",
     {"y_max": 0.3},
     ["from ru-s-stance-1 (decompile): the blade brought from behind to low across the front; upright", "from ru-hakka's end figure (seed only)"],
-    "canon A (the end figure held ~2.3 s, the blade point-down low across her, the ribbons looping; anime §2); B5, C8, K1"))
+    "canon A (the end figure held ~2.3 s, the blade point-down low across her, the ribbons looping; anime §2); B5, C8, K1",
+    measure=[{"what": "side", "frames": [0, 144], "min": 0.2}, {"what": "side", "part": "hand-r", "frames": [0, 144], "max": 0.0}]))
 rows.append(stance("ru-b-stance-2", BB, BW,
     "Bankai pointer 2 白霞の波: side-on, the long blade level at shoulder height pointed at him: one horizontal line from the back hand to the tip (the wave's line).",
     "Side-on, the right shoulder toward him, feet apart in line, knees soft. The right arm straight forward at shoulder height, the blade level at him. The left arm back and a little down, palm open. Head turned to look along the blade.",
@@ -365,7 +371,8 @@ rows.append(stance("ru-b-stance-2", BB, BW,
     "The only Bankai stance with the blade level at shoulder height pointing at him.",
     {"side": "front"},
     ["from ru-s-stance-2 (decompile), turned side-on, the blade lowered to level", "from ru-hakka's level slide (seed only), held"],
-    "canon A ('raising her blade towards her opponent'; the blade held level, HakkaNoTogame.gif 10.2-11.4 s); B4; it is n2a's held threat (n2a is 快)"))
+    "canon A ('raising her blade towards her opponent'; the blade held level, HakkaNoTogame.gif 10.2-11.4 s); B4; it is n2a's held threat (n2a is 快)",
+    measure=[{"what": "forward", "frames": [0, 144], "min": 1.5}, {"what": "side", "frames": [0, 144], "band": [-0.35, 0.35]}, {"what": "part_y", "frames": [0, 144], "band": [0.9, 1.25]}]))
 rows.append(stance("ru-b-stance-3", BB, BW,
     "Bankai pointer 3 風化: the diagonal. Square, the sword hand high by her right shoulder, the long blade slanting down and forward, the point at his chest; the open left palm before her chest.",
     "Feet a short step apart, the left foot forward, knees soft, upright, square to him. The right hand high beside the right shoulder, the elbow out; the blade slants down-forward, the point ahead at chest height. The left forearm across her chest, palm open toward him. Head level, eyes along the blade.",
@@ -373,7 +380,8 @@ rows.append(stance("ru-b-stance-3", BB, BW,
     "Against stance 2 (level, side-on): square, the blade slanting from high. Against stance 1 (low across the legs): the blade high.",
     {"side": "front"},
     ["from ru-s-stance-3 (decompile), the sword hand raised to the shoulder", "from the zero stance-3 pose turned upright and the blade brought high"],
-    "canon A (the blade 'laid on' what it crumbles; the official 「氷の塵となって風化」); B4, B7"))
+    "canon A (the blade 'laid on' what it crumbles; the official 「氷の塵となって風化」); B4, B7",
+    measure=[{"what": "part_y", "part": "hand-r", "frames": [0, 144], "min": 1.0}, {"what": "forward", "frames": [0, 144], "min": 1.2}, {"what": "part_y", "frames": [0, 144], "band": [0.85, 1.2]}]))
 rows.append(brow("ru-hakka-in", "rukia/bankai/ru-hakka-in", "beat", "tip", E("ru-s-stance", 0), 23, 1, 0,
     "no hit (reach 0)",
     "The short release (every Bankai after the first; the cine's spine): the blade held up before her face, eyes closed, still; a 2 f snap up onto the toes under the white-out; still; then down into the still figure.",
@@ -384,7 +392,7 @@ rows.append(brow("ru-hakka-in", "rukia/bankai/ru-hakka-in", "beat", "tip", E("ru
      ("18-23", "eased, slower: the heels down, the blade turns down and across into ru-b-stance-1's f0")],
     ["from ru-hakka (raise, then level), re-ended on the still figure", "from ru-s-stance-2's two-hand vertical guard, held, then opened down and across"],
     tempo="-", status="new", frm=["ru-hakka", "ru-s-stance-2"],
-    skip={"reach": "no hit", "link": "entered with blend 4 from any of zero's stances",
+    skip={"reach": "a beat with no hit volume", "link": "entered with blend 4 from any of zero's stances",
           "peak_on_hit": "no strike: the fastest frames are the f9-11 hinge under the white-out (B9)",
           "rhythm": "no strike at S: the settle into the stance is eased on purpose"},
     why="canon A (Ep385: eyes closed and still, the one-frame white-out, the bloom while she is still; anime §2, §6); B9, K2. Authored on ru-ice: the re-entry plays it whole in the Bankai, the floor's worst case (the cine swaps the blade at f46)"))
@@ -397,7 +405,7 @@ rows.append({"clip": "ru-hakka-slide", "body": BB, "weapon": BW, "move": None, "
               {"f": "10-20", "pose": "slid out level at full arm to her front-right, the right sleeve trailing (K3); a dead stop on f20"},
               {"f": "20-30", "pose": "held: the body still, the sleeve and ribbon settling (K1)"}],
     "directions": ["from ru-hakka (raise, then level), re-timed to stop on f20", "from ru-b-stance-2's level line, reached from the vertical"],
-    "from": ["ru-hakka"], "skip": {"reach": "no hit", "link": "a cine cut from ru-hakka-in f11"},
+    "from": ["ru-hakka"], "skip": {"reach": "a beat with no hit volume", "link": "a cine cut from ru-hakka-in f11"},
     "why": "canon A (HakkaNoTogame.gif 10.15-11.6 s: the blade slid out level); hakka-cine.md; B1, B3, B9, K1, K3"})
 
 def bj(clip, move, role, enter, S, A, R, reach, intent, beats, directions, aim=None, skip=None, why=None):
