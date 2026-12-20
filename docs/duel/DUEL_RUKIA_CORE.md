@@ -855,3 +855,18 @@ and opened by `hem.rs`'s hem spring: rest 0.1 rad + 1.6 per rad of yaw lag + the
 Cosmetic state `KitState.ru_cloth` (fixed arrays, ~2 KB; no heap), no data-file change (`DATA_FORMAT.md` untouched), no new knob (the hem
 spring reads Ichigo's / Yamamoto's `*YA-HEM-*`). The zero body (`rukia-zero`, the black shihakusho) is not given the hem: it has none in
 the Shikai either. Tests: `bankai_ribbon_chain_stays_finite_on_the_plaza`, `rukia_bankai_cloth_allocates_nothing`.
+
+### 18.9 Absolute zero group 2: J4 and the SA installed, J5 held back (2026-12-20, DEVLOG §932)
+
+The user (2026-12-20): 「繼續」 (group 2 of §18.4's plan), then 「先裝，之後補刀尖冰霜特效」 (R29).
+- `ru-z-j4` (accepted from round 2, cell b0_a0, audit score 1.0) replaces the borrowed `ru-s-enbu`; `ru-z-sa` (round 2, b0_a1, with
+  `skip.reach` L2, R29) replaces the borrowed `ru-spin`. `clip_speed` unchanged (J4 1.375, SA 0.786): the sheets were compiled against it.
+  Sources in `docs/research/rukia-awaken-anim/accepted/ru-z-j4/` and `ru-z-sa/` (sheet + strip).
+- `art_rukia_zero_j_reach` now walks J1-J4 (art vs edge 1.364 / 1.257 / 1.296 / 1.256 against 1.3, all inside ±0.15 m); the SA stays out
+  of it until the L2 tip frost carries its last ~0.8 m.
+- J5 (`ru-z-j5`) is not installed and keeps its borrowed clip: the best cell (round 1, b1_a3) raises to 1.92 m, slows the raise and
+  peaks on the hit (1.41 m), but its cut does not cross her body (the f14 tip +0.10 m on her right, the end +0.82 m right). Two cells
+  failed on that diagonal, so the batch is blocked for a Director unblock (more trunk / upper-arm twist, or a sign check).
+- Gates: check-data PASS (checksum 8e33ee4c585fd01d → f8f6840708e73901, clips 456 → 458); duel-data / duel-look / duel-app tests 0
+  failed (`fk.rs` Rukia's unkeyed clips 56 → 58); `rukia` + `gate` tests pass, the fixture unchanged; alloc test, clippy (host and
+  wasm32) clean; draw 2 OK + 137 RETIRED, allocs 0; page-smoke all pass. Presentation only: no match test.

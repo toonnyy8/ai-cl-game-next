@@ -1,0 +1,155 @@
+{
+ "clip": "ru-z-sa",
+ "body": "rukia-zero",
+ "weapon": "sode-no-shirayuki",
+ "move": "rukia/zero/ru-z-sa",
+ "role": "opener",
+ "enter": {
+  "clip": "ru-s-stance",
+  "frame": 0
+ },
+ "marks": {
+  "s": 14,
+  "a": 18
+ },
+ "aim": {
+  "height": [
+   0.55,
+   1.1
+  ]
+ },
+ "frames": {
+  "S": 14,
+  "A": 4,
+  "R": 20,
+  "length": 38,
+  "reach": "hit volume 2.2 m; the tip at full arm about 1.4 m; the rest by L2",
+  "aim": {
+   "height": [
+    0.55,
+    1.1
+   ]
+  }
+ },
+ "keys": [
+  {
+   "f": 0,
+   "from": "enter",
+   "note": "stance"
+  },
+  {
+   "f": 8,
+   "set": {},
+   "note": "held still"
+  },
+  {
+   "f": 11,
+   "set": {},
+   "note": "held still"
+  },
+  {
+   "f": 12,
+   "set": {
+    "upper-arm-r": [
+     15,
+     0,
+     5
+    ],
+    "upper-arm-l": [
+     5,
+     0,
+     4
+    ],
+    "root": {
+     "yaw": -2
+    }
+   },
+   "note": "fan begins",
+   "snap": true
+  },
+  {
+   "f": 14,
+   "snap": true,
+   "set": {
+    "upper-arm-r": [
+     92,
+     0,
+     30
+    ],
+    "lower-arm-r": [
+     0,
+     0,
+     0
+    ],
+    "hand-r": [
+     -90,
+     0,
+     0
+    ],
+    "upper-arm-l": [
+     30,
+     0,
+     85
+    ],
+    "lower-arm-l": [
+     10,
+     0,
+     0
+    ],
+    "spine": [
+     10,
+     -12,
+     0
+    ],
+    "chest": [
+     8,
+     -14,
+     0
+    ],
+    "root": {
+     "yaw": -62,
+     "pitch": 4,
+     "f": 0.08
+    }
+   },
+   "note": "hit: fan open, blade level right front"
+  },
+  {
+   "f": 18,
+   "set": {
+    "root": {
+     "yaw": -60,
+     "pitch": 4
+    }
+   },
+   "note": "hit carried"
+  },
+  {
+   "f": 22,
+   "set": {
+    "root": {
+     "yaw": -66,
+     "pitch": 4
+    },
+    "upper-arm-r": [
+     90,
+     0,
+     44
+    ]
+   },
+   "note": "carried further, end shape"
+  },
+  {
+   "f": 37,
+   "from": {
+    "clip": "ru-z-j1",
+    "frame": "last"
+   },
+   "note": "J2 entry"
+  }
+ ],
+ "skip": {
+  "reach": "drawn by look L2 (zero's frost trail off the tip, the spike or the shatter on him); the tip at the farthest the body allows",
+  "tell": "R23 fast segment: no coil by design; the entry stance is the held threat (style \u00a71)"
+ }
+}
