@@ -150,6 +150,12 @@ The user (2026-12-20): 「重開原型，只加粒子」, with 「你的片狀�
   a frame, spread along its path), and a flake lives min(0.5, 0.15 + 0.015 v) s × (0.15 + 0.85 u²), u its point's place from the orb
   (0) to the tip (1), × 0.8–1.2: the tip's linger, the ones near the orb go in a few frames. The strike chains and the cinematics'
   (`SHED`) keep 12 cm, one a frame, min(0.7, 0.2 + 0.02 v) s.
+- **No separate lines** (the user, 2026-12-20: 「你不要這樣讓顏料塊變成一條線一條線這樣分開來，不好看」): flakes left from a few fixed
+  points, so each point's path drew its own line. Now a chain's flakes are owed as before (its points' travel over the spacing, the
+  same cap) but each leaves from a random place along the chain and a random place along the way that place moved since the last
+  frame (a slow stretch sheds nothing), so they fill the area it swept. A body flake leaves from a random place within 3.5 cm of its
+  sample in the surface's plane (the weapon's 1.4 cm: a blade is thin), at a random point of this frame's path. And every flake keeps
+  its own tilt off the flight, ±20° round its face (`Flake::tw`), so a crowd of them no longer reads as combed parallel strips.
 
 ### 5.1 Open (2026-12-20)
 
