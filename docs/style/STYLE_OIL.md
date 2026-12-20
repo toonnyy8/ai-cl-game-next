@@ -190,12 +190,19 @@ The user (2026-12-20): 「重開原型，只加粒子」, with 「你的片狀�
   √2 the size. Bodies: `SPACING` 4 → 8 cm, `SPACING_WEAPON` 1.5 → 3 cm, `RATE` 0.35 → 0.175, length and width ×1.41, the pool 512 →
   256. Chains: `SHED` 24 → 48 cm, size 1.41 → 2; `HANG` 6 → 12 cm, 2 → 1 a point a frame, size 1.84 → 2.6; `HANG_SPREAD` 2 → 4 cm,
   6 → 3; the chain pool 1024 → 512. 1536 flake records at worst. Startup heap 115.4 MB.
+- **One draw call per run of flakes** (the user, 2026-12-21: 「我用手機玩檜佐木的卍解，在散發動多鏈攻擊時會有微妙的卡頓與破音感」): the
+  renderer issued one draw call per record, so hundreds of flakes were hundreds of calls through wasm-bindgen on the main thread; the
+  page's sound is a main-thread ScriptProcessorNode of 2048 frames (43 ms at 48 kHz), so a long frame starves it too (the crackle). Now
+  `duel-app/src/render/frame.rs` `draw_queue` draws a run of consecutive records with the same mesh and pipeline as one instanced draw
+  (`draws[instance_index]`, instances in order: the same pixels). Proof: `stills.py --base` (cvc-kh, cvc-hk, cine-hisagi, sheet-hisagi,
+  cvc-ii) 55 of 55 stills bytes identical; the perf line's `draws` still counts records. The flake code's three clippy warnings fixed
+  (`needless_range_loop`, `chunks_exact` → `as_chunks`).
 
 ### 5.1 Open (2026-12-20)
 
 The prototype is uncommitted in the working tree (`rs/duel-look/src/draw/flakes.rs`, `mesh/mod.rs` samples + `outer_only` + the flake
 mesh, `draw/fighter.rs` call, `draw/mod.rs` `flakes_on`, `scene.rs` `Model.flakes`, `draw/hisagi/{mod,bankai}.rs` and `cine/hisagi.rs`
-the chain flakes, `draw/frame.rs` `DQ_RESERVE` 6144, `duel-app/src/render/mod.rs` `R_MAX_DRAWS` 8192, `tests/mesh.rs` the flake mesh counted above the key, `tables.json` mesh 875, `tuning.json` row `flakes`, `state.rs`
+the chain flakes, `draw/frame.rs` `DQ_RESERVE` 6144, `duel-app/src/render/mod.rs` `R_MAX_DRAWS` 8192, `duel-app/src/render/frame.rs` the instanced runs, `tests/mesh.rs` the flake mesh counted above the key, `tables.json` mesh 875, `tuning.json` row `flakes`, `state.rs`
 `SETTINGS_N` 12, `pwa.js`, `duel-sim/tests/control.rs`). §5's hit fade and chain flakes are built and on the playtest Artifact,
 waiting for the user's word.
 

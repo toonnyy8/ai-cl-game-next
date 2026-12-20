@@ -12003,4 +12003,5 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
 - 角色身上：軌跡間距 4 → 8 cm、武器 1.5 → 3 cm，劇烈動作的甩出率 0.35 → 0.175，片長寬 ×1.41；每人的片池 512 → 256。
 - 鎖鏈：擲出與過場 24 → 48 cm、大小 1.41 → 2；垂鏈（聚）6 → 12 cm、每點每幀 2 → 1、大小 1.84 → 2.6；散 2 → 4 cm、6 → 3；鏈片池 1024 → 512。最壞同時 1536 片。
 - 拍照：露琪亞的 J、散的輪、聚的 TABA／UCHI，片變大變少，軌跡與扇形還在。duel-look 132、alloc 13/13，正式版起動 heap 115.4 MB。
-- 原型更新到試玩頁（1797783118-4899），等使用者確認；定稿步驟見 STYLE_OIL §5.1。設計：docs/style/STYLE_OIL.md §5。
+- 使用者：「我用手機玩檜佐木的卍解，在散發動多鏈攻擊時會有微妙的卡頓與破音感」：renderer 原本每筆繪製記錄各發一次 draw call，數百片顏料片就是主執行緒上數百次 wasm → JS 呼叫；頁面的聲音是主執行緒的 ScriptProcessorNode（2048 frames，48 kHz 下 43 ms），一幀拖長就供不上音訊，所以卡頓和破音同源。改成 `draw_queue` 把連續、同 mesh 同管線的記錄合成一次 instanced draw（shader 本來就讀 `draws[instance_index]`，instance 依序畫，像素不變）。驗證：`stills.py --base`（cvc-kh、cvc-hk、cine-hisagi、sheet-hisagi、cvc-ii）55 張全部 bytes identical；clippy（host、wasm）0；duel-look + duel-app 182 passed。順手修掉顏料片程式的三個 clippy 警告。
+- 原型更新到試玩頁（1797784909-9ac7），等使用者在手機上確認；定稿步驟見 STYLE_OIL §5.1。設計：docs/style/STYLE_OIL.md §5。
