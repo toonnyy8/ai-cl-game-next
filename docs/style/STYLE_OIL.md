@@ -203,7 +203,7 @@ The user (2026-12-20): 「重開原型，只加粒子」, with 「你的片狀�
 The prototype is uncommitted in the working tree (`rs/duel-look/src/draw/flakes.rs`, `mesh/mod.rs` samples + `outer_only` + the flake
 mesh, `draw/fighter.rs` call, `draw/mod.rs` `flakes_on`, `scene.rs` `Model.flakes`, `draw/hisagi/{mod,bankai}.rs` and `cine/hisagi.rs`
 the chain flakes, `draw/frame.rs` `DQ_RESERVE` 6144, `duel-app/src/render/mod.rs` `R_MAX_DRAWS` 8192, `duel-app/src/render/frame.rs` the instanced runs, `tests/mesh.rs` the flake mesh counted above the key, `tables.json` mesh 875, `tuning.json` row `flakes`, `state.rs`
-`SETTINGS_N` 12, `pwa.js`, `duel-sim/tests/control.rs`; §6's `fx/paint.rs` and its call sites). §5's hit fade and chain flakes
+`SETTINGS_N` 12, `pwa.js`, `duel-sim/tests/control.rs`; §6's `fx/paint.rs` and its call sites; §6.2's `gush` look hook: `kits.rs` `GushFn`, `draw/flakes.rs` `Gush` + `Flakes::gush`, `draw/ichigo.rs` `getsuga_gush`, `duel-sim` `kit.rs` `LOOK_KEYS` + `ichigo/mod.rs` `LOOKS`, `kits.json` Ichigo's two forms' `hooks.gush`). `duel-sim/tests/settings.rs` `saved_settings_roundtrip` fails on the 12-value settings line (the key's boot line): retire it with page-log-check's row. §5's hit fade and chain flakes
 and §6's paint flames are built and on the playtest Artifact, waiting for the user's word.
 
 Finalize after the user's word: `duel-tools draw` (and the key's checks) with PAINT FLAKES OFF, the 0-allocation tests, clippy, the
@@ -238,3 +238,21 @@ ribbon is not drawn; its strip becomes flakes; the rejected option kept a thin r
 - Shots: 爆炎 (87030 + 87600), KESSA (86103), the 東 Kikon (87451), Kenpachi's aura in each. Tests: duel-look + duel-app 183 passed
   (`overlays_draw` wants the same draw count frame to frame: every flake is drawn, however small); clippy host and wasm 0; the
   busiest shot 1123 draw records.
+
+### 6.1 Tighter tongues (2026-12-21)
+
+The user: 「我希望火舌能夠凝聚的更加緊實」. A strip's flakes now bunch toward its centre line (a triangular spread, 0.7 × the strip's half-width
+across, 0.25 × in depth, nothing outside it), follow its taper (a flake's size × the strip's width there over its widest, at least 0.45,
+after growing over the first tenth), line up with it (±10°), and overlap: 2.4 × the strip's width (5 .. 20 cm), 0.6 as wide, as many as
+cover the area about three times over and a flake every half a flake along it (6 .. 48 a strip). Shots: 爆炎's tongues read as solid
+flames (the first try, smaller flakes kept inside the strip, broke thin tongues into dotted lines and was dropped).
+
+### 6.2 The Getsuga charge gushes from the blade (2026-12-21)
+
+The user: 「然後一護的月牙天衝蓄力時我希望讓刀身噴湧出顏料片（此時身體停止放出顏料片以強調刀身特效）」. While Ichigo is in a charge move
+(`CHARGE_1` / `CHARGE_2`: NS2's charges, the SA charges, AS2 / AS2b), the charging blades (the glow's own: the Shikai's short blade, both
+on the second charge; KESSA's slab) gush 220 flakes a second, flung off them on every side at 1.6–3.8 m/s and up 0.6–1.6 m/s, 10–18 cm,
+0.3–0.55 s, in the charge's paints (the Shikai's reiatsu: paper, yellow, gold; KESSA's black flame: ink black, charcoal, crimson); his
+body sheds nothing meanwhile (the weapon's own trail still does). Bound as a look hook so the generic draw names no kit: `hooks.gush`
+(`ICHIGO-GUSH` on both his forms, kits.json; DATA_FORMAT.md) → `kits::GushFn` → `Flakes::draw`'s `gush`. The playtest Artifact serves
+its own `data/` folder: `data/kits.json` went with the page.

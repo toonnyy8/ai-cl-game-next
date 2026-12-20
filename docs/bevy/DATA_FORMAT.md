@@ -141,7 +141,7 @@ Meaning of one key = grep it in the owning kit (`rs/duel-sim/src/{ken,ichigo,his
 | `calm`, `run_awaken` | true / null | behaviour flags | `fighter`, CPU |
 | `stun_tolerance`, `gg_regen`, `push_reach`, `open_s`, `hs_dmg` | float / float / float / int / `[base,per,min,max,..]` | stun threshold, guard regen, push reach, chain-open startup, hit-stop-by-damage curve | `combat.rs`, `gauges.rs`, `fighter/moves.rs` |
 | `l_after_k`, `l_after_j` | move name / null | the move a follow-up resolves to | `fighter` |
-| `hooks` | `{point: SYMBOL}` | sim hook points (`armor dmg-mult tick ...`) and look keys (`draw pose hit-fx armored-fx planted victim-look hud-tag deck`) plus `soul-break-cine`; **checked against the kit's Rust table** (`kit::check_hooks`: a key the data names but the table does not set, or the reverse, fails the load) | `kit.rs` |
+| `hooks` | `{point: SYMBOL}` | sim hook points (`armor dmg-mult tick ...`) and look keys (`draw pose hit-fx armored-fx planted victim-look hud-tag deck gush`; `gush`, 2026-12-21: a charge's blades gushing PAINT FLAKES, Ichigo's `ICHIGO-GUSH`, STYLE_OIL §6.2) plus `soul-break-cine`; **checked against the kit's Rust table** (`kit::check_hooks`: a key the data names but the table does not set, or the reverse, fails the load) | `kit.rs` |
 | `clip_map`, `look_clips` | `{shared clip: this kit's clip}` | clip substitution | `kit_move_clip`, look |
 | `moves` | [move id] | this form's moves (sorted); `move_ix` is built at load | `kit_move` |
 | `cls` | `{move id: na/ns/as/sa}` | the triangle class of each move | `core.rs`, `core_sim.rs`, CPU |
