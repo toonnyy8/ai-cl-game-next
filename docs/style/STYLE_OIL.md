@@ -258,3 +258,9 @@ body sheds nothing meanwhile (the weapon's own trail still does). Bound as a loo
 its own `data/` folder: `data/kits.json` went with the page.
 - **Twice the gush** (the user, 2026-12-21: 「讓噴湧的數量再增加」): `GUSH_RATE` 220 → 440 a second (~190 alive); a fighter's pool 256 → 384
   so the gush does not overwrite itself (1792 flake records at worst). Startup heap 115.4 MB.
+- **KESSA's charges 450 / 600, the trail in the flame's paints** (the user, 2026-12-21: 「卍解兩段蓄力的顏料片數量改成 450 跟 600，然後月牙填充
+  蓄力跟釋放時，刀身軌跡的顏料片顏色也使用跟刀上焰氣一樣的顏色」): `Gush` carries its rate (the Shikai 440; KESSA's first / second charge
+  450 / 600 a second, ~255 alive at most, inside the pool of 384). In a charge and in the release (`ic-n2c` / `ic-k-n2c`, NS2's third
+  segment: a `Gush` of rate 0, no gush, the body sheds as ever) the weapon's trail flakes take the gush's paints (the Shikai's reiatsu
+  paper / yellow / gold, KESSA's ink black / charcoal / crimson) in place of the blade's own colours. The charge's follow-ups that keep
+  it (`CHARGE_KEEP`: J2, J3, AS1, AS3 …) keep the blade's colours.
