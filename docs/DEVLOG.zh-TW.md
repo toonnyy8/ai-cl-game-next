@@ -12041,3 +12041,14 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
 - 答案卷：draw 比對的場景以 PAINT FLAKES OFF 執行（凍結版沒有顏料片），所以 draw 列一個都不動；開機行的設定變成 12 個值，`saved_settings_roundtrip` 與 page-log-check 第 5 列改比 12 值（PARITY_RETIRED 一行）。
 - 文件：DATA_FORMAT（`*SETTINGS*`、mesh 875）、說明書的 SETTINGS 表加 PAINT FLAKES。
 - 檢查：host tests（release）647 passed、0 failed；clippy host／wasm／features 0／0／0；draw 比對 2 OK＋137 RETIRED，139 個 allocs 0；cvc --check 88／193／224 行相同；replay 83 OK；page-smoke 18/18；page-log-check 18/18；check-data PASS。
+
+## 949. 減輕運算負擔：沒有火焰時跳過火焰層，`?perf` 效能數字（2026-12-21）
+
+使用者：「目前還有什麼方式能進行優化來減輕運算負擔嗎？」，看了建議後：「好」（先做「沒有火焰時跳過火焰層」與「手機上看得到的效能數字」）。
+
+- 依據 M5_NOTES §8 的量測：遊戲邏輯不到一幀的 1%，時間花在 GPU 的畫面 pass。
+- 火焰層只在這一幀真的有火焰類特效時才跑（STYLE_STORM_DESIGN §15.6.1）：顏料焰氣之後這一層幾乎都是空的，卻每幀多一個 4× MSAA pass 和一次合成。stills.py --base 137 張逐 byte 相同；SwiftShader 每幀約 57 → 53 ms（約 8%）。
+- `?perf`（或手機上三指點一下）：畫面左上角顯示每 2 秒的 `perf:` 數字（平均／最大 ms、fps、自動畫質的解析度比例與燈光數、draws、畫布大小與 DPR）。
+- 更正：先前說「照手機原生解析度畫」是錯的。畫布是 CSS 像素大小（dpr 3 的手機畫布仍是 CSS 尺寸），所以「手機限制解析度」那項不需要做。
+- stills.py 的 Rust 頁面開機 heap 上限 116.6 → 128 MB，跟上 §929 使用者的「可以超過上限」（run.mjs 早已是 128；顏料片之後開機約 118 MB）。
+- 檢查：duel-app 51 passed；clippy 0／0／0；page-smoke 18/18；試玩頁更新到 1797847383-4752。

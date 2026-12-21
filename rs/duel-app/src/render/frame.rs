@@ -140,7 +140,9 @@ pub(super) fn duel_frame(view: ViewQuery<&ViewTarget>, gpu: Option<Res<Gpu>>, mi
     let enc = ctx.command_encoder();
 
     // scene: sky, opaque (+ ink hulls), transparent, toon fx, fx; MSAA resolves into the scene target
-    let layer = p[24] < 1.0 && nft > 0;
+    // the flame layer only when a flame-class shape is there to fill it (PAINT FLAMES draws the flames as flakes, so most frames have
+    // none): an empty layer composites to nothing and RP_BRIGHT_FL equals RP_BRIGHT where it is empty, so skipping it moves no pixel
+    let layer = p[24] < 1.0 && nft > 0 && mir.flame;
     let (sv, sr): (&WgpuTextureView, Option<&WgpuTextureView>) = if ms { (t.msaa.as_ref().unwrap(), Some(&t.scene)) } else { (&t.scene, None) };
     let resolve_store = if ms { StoreOp::Discard } else { StoreOp::Store };
     let depth = |load: LoadOp<f32>, store: StoreOp| {

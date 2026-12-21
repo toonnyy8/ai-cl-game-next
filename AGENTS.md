@@ -159,7 +159,7 @@ cd rs && cargo test --workspace --profile fast             # day to day: same re
   panics with how to get it (M6_NOTES §1: the backup tar, or regenerate it on `lisp-archive`); `ORACLE=none` skips every test that
   reads it, each saying so, so a fresh clone runs `ORACLE=none cargo test --workspace --release` green.
 - Page switches (the URL query): `?view` the art viewer, `?stills` the stills boot, `?lisp` the user's rulings off (the frozen page's
-  play, for the key's page checks), `?p2=<kit>`; `run.mjs` passes one with `RUN_QUERY=?view`.
+  play, for the key's page checks), `?p2=<kit>`, `?perf` the perf readout (the 2 s `perf:` line in a corner; a three-finger tap toggles it on a phone); `run.mjs` passes one with `RUN_QUERY=?view`.
 - `Module._debug_cmd(n)` (index.html → `duel-app` `page.rs` `debug_cmd`) drives debug scenarios; SOUL DUEL's integer ranges are in
   `docs/duel/DUEL_GAMEPLAY.md` "Debug commands". Claim a new range there first, then add its row to
   `rs/duel-data/data/debug_ranges.json` and its handler to `rs/duel-sim/src/debug/ranges.rs` (`RANGES`, or `LOOK_RANGES` for a look-only

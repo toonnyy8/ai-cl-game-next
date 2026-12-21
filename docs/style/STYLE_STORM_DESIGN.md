@@ -2042,6 +2042,18 @@ The user: 「火焰請用 80% 半透明來表示」. Read as opacity 0.8 (不透
   stance 1's fire, 城郭炎上's ring and dome, 爆炎's `:hellfire`, 西's garb from behind, Kenpachi's aura (84000) and 焱熱地獄's
   pillars. Sheets `duel-j0b-sheet[-phone].png` (untracked); scripts `tests/scripts/duel-j0b-a{10,08}[-phone].json`.
 
+### 15.6.1 The layer only when a flame is there (2026-12-21)
+
+The user asked for ways to lighten the load (「目前還有什麼方式能進行優化來減輕運算負擔嗎？」, then 「好」 to the lead's first two). Since
+PAINT FLAMES (docs/style/STYLE_OIL.md §6) draws the flames as paint flakes, a frame rarely has a flame-class toon fx shape, yet the
+layer path ran whenever any toon fx was drawn (`p[24] < 1 && nft > 0`): an extra 4x MSAA pass cleared and resolved, and the composite
+pass C, for an empty layer. Now `duel-app` `render/copy.rs` `copy_frame` sets `Mirror::flame` when some toon fx vertex is flame class
+(`soft_class`, fx-toon-io.wgsl's, ported and host-tested) and `frame.rs` takes the layer path only then. An empty layer composites to
+nothing and RP_BRIGHT_FL already equals RP_BRIGHT where the layer is empty, so no pixel moves: `stills.py --base` 137 of 137 bytes
+identical. SwiftShader 1280x720 (wall clock, load 12-17, two runs each, after-warm-up `perf:` means): 2005 57.1 / 57.9 -> 52.5 / 53.0 ms,
+Yamamoto's 爆炎 (87030 + 87600) 57.0 / 57.3 -> 53.7 / 54.5 ms, about 8 %. With PAINT FLAKES OFF the flames are ribbons again and the
+layer runs as before.
+
 ### 15.7 As built (the flow sweep, batch F1 phase 3, 2026-11-21)
 
 The last part of the user's 「保留平塗、只柔邊和流動」: the flow on the Lisp side. The shader already scrolled the flame class on the

@@ -165,6 +165,28 @@ for (const k of ['log', 'info', 'warn', 'error']) {
     try { globalThis.devData = Object.fromEntries([['manifest.json', man], ...await Promise.all(names.map(async f => [f, await get(f)]))]); }
     catch (e) { fatal('data files: ' + e); return; }
   } else if (dev) { fatal('data=dev: no data/manifest.json'); return; }
+  // The perf readout (docs/bevy/M5_NOTES.md §8's phone check): `?perf`, or a three-finger tap anywhere, shows the page's 2 s `perf:` line
+  // (page.rs) in a corner: the frame's mean / max ms, the auto ladder's render scale and lights, the draws, the canvas and DPR. Only a view
+  // of the console line: the game never reads it.
+  {
+    const pd = document.createElement('div');
+    pd.style.cssText = 'position:fixed;left:4px;top:4px;z-index:99;font:11px/1.3 monospace;color:#fff;background:rgba(0,0,0,.6);padding:2px 4px;pointer-events:none;white-space:pre;display:none';
+    document.body.appendChild(pd);
+    let shown = new URLSearchParams(location.search).has('perf');
+    const show = () => { pd.style.display = shown ? 'block' : 'none'; };
+    show();
+    addEventListener('touchstart', e => { if (e.touches.length === 3) { shown = !shown; show(); } }, { passive: true });
+    const log0 = console.log.bind(console);
+    console.log = (...a) => {
+      log0(...a);
+      const s = a[0];
+      if (shown && typeof s === 'string' && s.startsWith('perf:')) {
+        const m = s.match(/frame ([\d.]+) ms avg \(([\d.]+) fps\) max ([\d.]+) \| render-scale ([\d.]+) pixel-lights (\d+) \| draws (\d+)/);
+        const c = document.getElementById('bevy');
+        pd.textContent = m ? `${m[1]} ms (${m[2]} fps) max ${m[3]}\nscale ${m[4]} lights ${m[5]} draws ${m[6]}\n${c.width}x${c.height} dpr ${devicePixelRatio}` : s;
+      }
+    };
+  }
   setTimeout(() => { const c = document.getElementById('bevy'); console.log(`page: canvas ${c.width}x${c.height} css ${c.clientWidth}x${c.clientHeight} dpr ${devicePixelRatio}`); }, 6000);
   loadProgress(0.7, 'STARTING');
   try { await init({ module_or_path: await wasmSrc }); }

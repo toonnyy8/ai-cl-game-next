@@ -28,12 +28,14 @@ pub struct Mirror {
     pub(super) nft: u32,
     pub(super) nhb: u32,
     pub(super) nhk: u32,
+    /// Some toon fx vertex is flame class (fx-toon-io.wgsl `soft_class`): only then the flame layer has anything to draw.
+    pub(super) flame: bool,
     pub(super) live: bool,
 }
 
 impl Default for Mirror {
     fn default() -> Self {
-        Mirror { dq: Vec::with_capacity(R_MAX_DRAWS), p: [0.0; P_FLOATS], fu159: 0.0, nfa: 0, nfb: 0, nui: 0, nft: 0, nhb: 0, nhk: 0, live: false }
+        Mirror { dq: Vec::with_capacity(R_MAX_DRAWS), p: [0.0; P_FLOATS], fu159: 0.0, nfa: 0, nfb: 0, nui: 0, nft: 0, nhb: 0, nhk: 0, flame: false, live: false }
     }
 }
 
@@ -79,6 +81,18 @@ pub fn copy_frame(f: &FrameOut, mir: &mut Mirror) {
     mir.nhb = verts(&f.hb, HUD_STRIDE, HB_VERTS);
     mir.nhk = if f.p[22] != 0.0 { verts(&f.hk, HUD_STRIDE, HK_VERTS) } else { 0 }; // (the back layer shows only through a transparent scene)
     mir.live = f.p[4] > 0.0; // (no frame drawn yet: no 1x1 targets first)
+    mir.flame = f.ft[..mir.nft as usize * 9].as_chunks::<9>().0.iter().any(|v| soft_class(v[8], v[6]));
+}
+
+/// fx-toon-io.wgsl's `soft_class` (the flame class, STYLE_STORM_DESIGN §15.6 / §15.8) of a toon fx vertex's pk and seed lanes:
+/// the flame flag, or palette 0 FIRE / 1 EMBER / 15 FLAME, or 2 REIATSU as an along shape (seed < 0). Kept equal to the shader's.
+pub fn soft_class(pk: f32, seed: f32) -> bool {
+    if pk >= 256.0 {
+        return false;
+    }
+    let pk0 = pk - 32.0 * (pk / 32.0).floor();
+    let p = (if pk0 >= 16.0 { pk0 - 16.0 } else { pk0 }) as u32;
+    pk >= 128.0 || p == 0 || p == 1 || p == 15 || (p == 2 && seed < 0.0)
 }
 
 #[cfg(test)]
@@ -107,5 +121,23 @@ mod tests {
         f.p[22] = 1.0;
         copy_frame(&f, &mut m);
         assert_eq!((m.nhb, m.nhk), (3, 6));
+    }
+
+    #[test]
+    fn flame_layer_only_with_a_flame_class_shape() {
+        // soft_class as fx-toon-io.wgsl's: the flag, FIRE / EMBER / FLAME, REIATSU only along; ink (+256) never
+        assert!(soft_class(128.0 + 5.0, 1.0) && soft_class(0.5, 1.0) && soft_class(1.0 + 16.0, 1.0) && soft_class(15.0 + 32.0, 1.0));
+        assert!(soft_class(2.0, -1.0) && !soft_class(2.0, 1.0) && !soft_class(3.0, -1.0) && !soft_class(256.0 + 128.0, 1.0));
+        let mut f = FrameOut::default();
+        let mut v = [0.0f32; 9];
+        (v[6], v[8]) = (1.0, 3.0); // (a BLUE shape)
+        f.ft.extend_from_slice(&v);
+        let mut m = Mirror::default();
+        copy_frame(&f, &mut m);
+        assert!(m.nft == 1 && !m.flame, "no flame-class vertex: no layer");
+        v[8] = 0.0; // (a FIRE shape)
+        f.ft.extend_from_slice(&v);
+        copy_frame(&f, &mut m);
+        assert!(m.nft == 2 && m.flame);
     }
 }

@@ -275,7 +275,7 @@ def render(dist, name, steps, secs, extra, tag):
     log = os.path.join(d, f"{name}.log")
     args = ["node", os.path.join(ROOT, "tools/run.mjs"), dist, "--secs", str(secs), "--script", sp,
             "--size", "390x844" if "--mobile" in extra else "640x360", "--fixed-dt", "16.666667", "--timeout", "3000", *extra]
-    args += ["--max-heap", "116.6" if tag.startswith("rust") else "110"]   # M4b's gate (page-smoke's): the Rust page's startup heap is ~113 MB; the frozen page's 110
+    args += ["--max-heap", "128" if tag.startswith("rust") else "110"]   # M4b's gate, raised to run.mjs's 128 for the Rust page (the user, 2026-12-20: 「可以超過上限」, DEVLOG §929); the frozen page's 110
     # `?stills`: the title boot the looks gate's scripts expect (their debug command starts the fight), with the catch-up of title frames;
     # `lisp`: the user's rulings off (DIVERGENCES §1, `Rulings`), so the sheet compares the frozen behaviour as every key check does
     # (--base: `?stills` alone, the shipped page with the user's rulings on, on both sides)
