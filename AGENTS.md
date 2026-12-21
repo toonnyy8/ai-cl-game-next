@@ -28,7 +28,13 @@ Read this first. It is the map; the detail lives in the files it points to. The 
 - **Every user decision goes into the repo docs in the same pass**, never only a scratchpad: the feature's design doc §
   (quote the request verbatim, knobs old → new, tests, gate numbers), a new `docs/DEVLOG.zh-TW.md` § (`## N. 標題
   （YYYY-MM-DD）`, opening `使用者：「…」`), the manual / tutorial if players see it, and every place a changed reference
-  number is quoted.
+  number is quoted. A statement that reaches past the current feature (「以後…」「不用…」「每次…」, or a correction of a habit)
+  also becomes a rule here or a memory in the same turn: a DEVLOG § is a record, not a rule anyone reads (§462 stayed there 3 weeks).
+- **A replacement keeps what it replaces** (a port, rewrite, re-plan, re-collection, a subagent's plan): before it ships, list
+  the old thing's user-visible behaviours, the implicit ones too (startup and loading, audio, navigation, reachable from the menus),
+  and the user's verbatim requirements on it (grep its design doc and the DEVLOG for 使用者：「), and check the new one against the
+  list. Anything dropped, deferred or reinterpreted is asked as a question before work goes on, never left as an "add later" note. An
+  ambiguous mechanic is restated in your own words with one concrete example and confirmed before it is built.
 - **Commit and push `main` yourself at each gated milestone**, with the session's attribution trailers. Subject = the
   change, "(the user, YYYY-MM-DD)", key numbers, doc § refs.
 - **Never commit** `.claude/` (except `.claude/skills/`, the project's skill links), scratch files, `.refs/` (third-party reference art), `*.pyc`, or regenerable
@@ -67,9 +73,14 @@ Read this first. It is the map; the detail lives in the files it points to. The 
   tune data through a `web-dev` dist and `?data=dev` (no compile), build logic with `build-web.sh … web-dev`, run only `cargo test` on
   the touched crates, and put a playable build on the playtest Artifact fast for the user to confirm the requirement. **Finalize** (after
   the user confirms): the full gates (clippy, alloc, `cvc --check`, the gate fixture, draw / stills as they apply), the docs, the release
-  build, then commit / push. **Before saying a feature is done**, list what the player must see and do (how to reach it, what is on
-  screen, the feel) and check each item on the real page with shots: a form that does not change its look, or a gauge that is not drawn,
-  is not done.
+  build, then commit / push. **Before saying a feature is done**, close its requirement ledger: one row per clause of the request,
+  quoted verbatim, with what the player must see and do (how to reach it, what is on screen, the feel), the check that proves it on
+  the real page (a `run.mjs --script` step, `--mobile` touch steps for the phone, the play camera for a look), its negative case (a
+  mash is not a hold, a tap is not a hold, the second of two repeated inputs works too), the evidence (a log line or a shot) and a
+  status. A stand-in (a borrowed clip, look, reach or button) and every "not verified" line stay open rows; "done" means every row is
+  closed, and a row no script can drive goes to the user as one question saying what they should see. Each subagent brief carries the
+  rows it owns, the user's words verbatim, its stand-ins marked "replace". A form that does not change its look, or a gauge that is
+  not drawn, is not done.
 - **Data formats are documented** (the user, 2026-12-20: 「你之後把 json 的格式寫成文件紀錄起來」, DEVLOG §924): `docs/bevy/DATA_FORMAT.md`
   (every file in `rs/duel-data/data/`) and `docs/style/FX_JSON.md` (`fx.json`, `cines.json`: expressions, layers, events). A change to a
   data file's format (a field, a key, a unit, a new primitive or event) updates its doc in the same pass.
