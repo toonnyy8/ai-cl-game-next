@@ -2,6 +2,7 @@
 //! VFX-BREAKER-RING), draw.lisp's aura tail of DRAW-FIGHTER (DRAW-AURA, ONI-AURA-K, RUSH-LIFT, BODY-LIFT) and hud-screens.lisp
 //! AURA-CAP-UPDATE.
 use super::shapes::*;
+use super::paint::flame_ribbon;
 use super::{f_hypot3, Ctx, Em, P_T_BLOB};
 use duel_sim::math::{f_cos, f_hypot, f_max, f_min, f_mod, f_sin, f_sqrt};
 
@@ -79,8 +80,8 @@ fn brush_aura_x(c: &mut Ctx, x: f32, y: f32, z: f32, h: f32, k: f32, pal: f32, n
             let lean = 0.25 * (flow01(c.clock, f, 5.9) - 0.5);
             let (bx, bz, sd) = (x + rad * cs, z + rad * sn, -1.0 - f);
             let bend = shear.map_or([0.0; 3], |[sx, sz]| [sx * hh, 0.0, sz * hh]);
-            toon_ribbon(c, [bx, y, bz], [lean * cs, hh, lean * sn], w, 0.0, &Toon { ph: f + fp, sway: 0.12, bend, ..Toon::new(sd, pk) });
-            if white && ink.is_none() && front < -0.4 {
+            flame_ribbon(c, [bx, y, bz], [lean * cs, hh, lean * sn], w, 0.0, &Toon { ph: f + fp, sway: 0.12, bend, ..Toon::new(sd, pk) });
+            if white && ink.is_none() && front < -0.4 && c.fx.paint_mesh == 0 {
                 let wk = toon_a(wpal, 0.95 * k);
                 toon_ribbon(c, [bx, y + 0.1, bz], [0.7 * lean * cs, 0.6 * hh, 0.7 * lean * sn], 0.035, 0.0, &Toon { wob: 0.1, segs: 3, ..Toon::new(sd, wk) });
             }
@@ -140,14 +141,14 @@ pub fn garb_aura(c: &mut Ctx, x: f32, y: f32, z: f32, h: f32, k: f32, dt: f32, s
                     let cy = ay * tc - (dx * ax + dz * az) * ts;
                     let cz = (az * tc + dz * ay * ts) - dx * kv * u;
                     let (gbx, gby, gbz) = (-(kb * l * tc * dx), kb * l * ts, -(kb * l * tc * dz));
-                    toon_ribbon(c, [bx, by, bz], [cx - gbx, cy - gby, cz - gbz], w, 0.0, &t([gbx, gby, gbz]));
+                    flame_ribbon(c, [bx, by, bz], [cx - gbx, cy - gby, cz - gbz], w, 0.0, &t([gbx, gby, gbz]));
                 }
                 (Some([shx, shz]), _) => {
                     let sl = f_max(1e-3, f_hypot(shx, shz));
                     let wl = f_min(2.4, 0.9 / sl) * f_hypot3(ax, ay, az);
-                    toon_ribbon(c, [bx, by, bz], [ax, ay, az], w, 0.0, &t([shx * wl, 0.0, shz * wl]));
+                    flame_ribbon(c, [bx, by, bz], [ax, ay, az], w, 0.0, &t([shx * wl, 0.0, shz * wl]));
                 }
-                (None, _) => toon_ribbon(c, [bx, by, bz], [ax, ay, az], w, 0.0, &t([0.0; 3])),
+                (None, _) => flame_ribbon(c, [bx, by, bz], [ax, ay, az], w, 0.0, &t([0.0; 3])),
             }
         }
     }

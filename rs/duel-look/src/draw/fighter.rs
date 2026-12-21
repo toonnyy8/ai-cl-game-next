@@ -958,6 +958,23 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
             shadow: dsc == 1.0,
         };
         draw_body(c.out, &mut BodyCtx { ids, weapon_m: &kn.weapon_m, weapon_r: ji.weapon_r, toon_y }, &md.joints, x, y, z, &args);
+        if super::flakes_on(data, m) {
+            // PAINT FLAKES: a fast part flings flakes of its own surface (draw::flakes)
+            if let Some(bids) = ids.bodies.get(md.body) {
+                let tint = args.tint; // (the body's own tint: a mirror P2, a silhouette, a victim look)
+                let (joints, clock) = (md.joints, c.clock);
+                // the weapon in the hand leaves its afterimage too (its frame as draw_body poses it)
+                let wpn = args.weapon.is_some().then_some(md.weapon).and_then(|w| ids.weapon_samples.get(w)).map(|ws| {
+                    (ws.as_slice(), crate::draw::camera::m4_mul(&joints[ji.weapon_r], &kn.weapon_m))
+                });
+                // (and a cinematic's victim: the Kikon's blows land on him)
+                let hit = matches!(f.state, State::GuardHit | State::Stun | State::Air | State::Down | State::Wakeup) || m.cine.as_ref().is_some_and(|k| k.v == e);
+                models[mi].flakes.stop(m.time.hitstop);
+                // (Ichigo's Getsuga charge: the charging blades gush, the body sheds nothing)
+                let g = lh.gush.and_then(|h| h(m, e, &models[mi], kits, kn, data));
+                models[mi].flakes.draw(c.out, bids, wpn, !hit, g.as_ref(), ids.flake, &joints, y, tint, clock, rdt);
+            }
+        }
         if dsc != 1.0 {
             draw_shadow(c.out, ids, x, y, z, 1.2 * dsc * b.hurt_r);
         }

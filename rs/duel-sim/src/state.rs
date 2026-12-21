@@ -261,7 +261,7 @@ pub struct Settings {
 }
 
 /// `*settings*`' rows (the page saves them by place).
-pub const SETTINGS_N: usize = 11;
+pub const SETTINGS_N: usize = 12; // + PAINT FLAKES (docs/style/STYLE_OIL.md §5, 2026-12-20)
 
 impl Settings {
     /// port: control.lisp `*setting-ix*`'s initial value (each row's default index, `*settings*`' fourth column, from tuning.json).

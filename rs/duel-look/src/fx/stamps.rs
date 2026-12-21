@@ -761,7 +761,7 @@ fn st_wisps(c: &mut Ctx, s: &S) -> bool {
             let (cs, sn) = (f_cos(ang), f_sin(ang));
             let hh = es * (1.6 + 0.6 * hash01(f + dr, s.seed));
             let sd = -1201.0 - f - 6.0 * dmod(dr, 3);
-            toon_ribbon(c, [s.x + 0.55 * cs, s.y, s.z + 0.55 * sn], [0.1 * cs, hh, 0.1 * sn], 0.12, 0.01, &Toon { ph: f + dr, sway: 0.2, segs: 5, ..Toon::new(sd, toon_a(PAL_BLACK_SMOKE, k)) });
+            super::paint::flame_ribbon(c, [s.x + 0.55 * cs, s.y, s.z + 0.55 * sn], [0.1 * cs, hh, 0.1 * sn], 0.12, 0.01, &Toon { ph: f + dr, sway: 0.2, segs: 5, ..Toon::new(sd, toon_a(PAL_BLACK_SMOKE, k)) });
         }
     }
     ph == 5

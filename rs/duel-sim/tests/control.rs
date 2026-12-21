@@ -280,7 +280,7 @@ fn control_lisp_settings() {
     let m = Match::new(d);
     let ix = m.settings.ix;
     let labels: Vec<&str> = (0..rows.len()).map(|r| label(r, ix[r] as usize)).collect();
-    assert_eq!(labels, ["AUTO", "RIGHT", "50%", "3", "BEHIND", "ON", "OFF", "OFF", "OFF", "OFF", "5"], "175");
+    assert_eq!(labels, ["AUTO", "RIGHT", "50%", "3", "BEHIND", "ON", "OFF", "OFF", "OFF", "OFF", "5", "ON"], "175 (+ PAINT FLAKES, 2026-12-20)");
     let (ts, fl, cam) = (pos("tap-split"), pos("flick"), pos("camera"));
     assert!(value(ts, ix[ts] as usize) == 0.5 && value(fl, ix[fl] as usize) == 28.0 && label(cam, ix[cam] as usize) == "BEHIND", "176");
     assert!(rows.iter().all(|r| r[4].is_null() || r[4].as_array().unwrap().len() == r[2].as_array().unwrap().len()), "178");

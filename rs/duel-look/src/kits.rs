@@ -41,6 +41,9 @@ pub struct DrawIn<'a, 'd> {
     pub win: [u32; 2],
 }
 /// `:draw` (draw.lisp DRAW-FIGHTER, after the body): (e rdt), with the frame's context, the sides and `DrawIn`.
+/// `:gush` (PAINT FLAKES, after the body is drawn): the blades gushing paint flakes this frame (a charge), or None; its body then sheds
+/// none (the user, 2026-12-21, Ichigo's Getsuga charge).
+pub type GushFn = fn(&Match, Entity, &Model, &KitState, &Knobs, &Data) -> Option<crate::draw::flakes::Gush>;
 pub type DrawFn = fn(&mut Ctx, Shake, &Match, Entity, &Sides, &mut DrawIn, &Data, f32);
 /// `:pose` (DRAW-FIGHTER, right after the FK): (e m), the sides (the drawn places), the FK origin `*pose-at*` (x y z yaw), the fx clock
 /// and the frame's seconds.
@@ -85,6 +88,7 @@ pub enum Look {
     MeterLabel(MeterLabelFn),
     Aura(AuraFn),
     HzLook(HzLookFn),
+    Gush(GushFn),
 }
 
 /// The data's look symbols and their functions (the registry). A kit's rows sit together; a new kit adds its rows.
@@ -99,6 +103,7 @@ pub static LOOKS: &[(&str, Look)] = &[
     // Ichigo (ichigo-look.lisp, ichigo.lisp)
     ("ICHIGO-DRAW", Look::Draw(ichigo_draw)),
     ("ICHIGO-CLOAK-POSE", Look::Pose(ichigo_pose)),
+    ("ICHIGO-GUSH", Look::Gush(ichigo::getsuga_gush)),
     ("ICHIGO-HUD-TAG", Look::HudTag(ichigo::hud_tag)),
     ("ICHIGO-HUD-LABEL", Look::MeterLabel(ichigo::hud_label)),
     ("ICHIGO-DECK", Look::Deck(ichigo::deck)),
@@ -187,10 +192,11 @@ pub enum Key {
     Deck,
     HudTag,
     MeterLabel,
+    Gush,
 }
 
 /// The `:hooks` keys that are looks (the sim never calls them).
-const HOOK_KEYS: [(&str, Key); 10] = [
+const HOOK_KEYS: [(&str, Key); 11] = [
     ("draw", Key::Draw),
     ("pose", Key::Pose),
     ("hit-fx", Key::HitFx),
@@ -201,6 +207,7 @@ const HOOK_KEYS: [(&str, Key); 10] = [
     ("charge", Key::Charge),
     ("deck", Key::Deck),
     ("hud-tag", Key::HudTag),
+    ("gush", Key::Gush),
 ];
 
 /// One kit's look hooks. `None` is the generic rule (KIT-HOOK's NIL).
@@ -220,6 +227,7 @@ pub struct LookHooks {
     pub meter_label: Option<MeterLabelFn>,
     /// The kit's `:aura` function (a keyword kind, `oni` / `reiatsu` ..., is VFX-AURA's own: None).
     pub aura: Option<AuraFn>,
+    pub gush: Option<GushFn>,
 }
 
 impl LookHooks {
@@ -242,6 +250,7 @@ impl LookHooks {
                 (Key::Deck, Look::Deck(f)) => h.deck.replace(f).is_none(),
                 (Key::HudTag, Look::HudTag(f)) => h.hud_tag.replace(f).is_none(),
                 (Key::MeterLabel, Look::MeterLabel(f)) => h.meter_label.replace(f).is_none(),
+                (Key::Gush, Look::Gush(f)) => h.gush.replace(f).is_none(),
                 _ => false,
             };
             assert!(ok, "kit {} {}: look {key:?} names {sym}, a look of another hook point", kit.character, kit.form);

@@ -433,6 +433,10 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     deck.page = dev.page;
     deck.init(&mut m); // (ONEHAND-INIT: `*coarse*` from the page, then the saved SETTINGS and bindings)
     duel_sim::settings::init(&mut m, &mut s); // (its `duel page: …` line: the key's .log, not compared)
+    // PAINT FLAKES OFF: the frozen key has no flakes, so the key's scenes draw without them (STYLE_OIL §5.1)
+    if let Some(i) = data.tuning["*SETTINGS*"].as_array().and_then(|r| r.iter().position(|r| r[0] == "flakes")) {
+        m.settings.ix[i] = 1;
+    }
     let mut view = crate::draw_dev::View::start(inputs.width, inputs.height, inputs.density, dev.css);
     let mut vkey = crate::draw_dev::VpadKey::read(&std::path::Path::new(&o.file).with_extension("vpad"))?;
     let mut our_reads = vec![reading(&inputs, m.settings.one_hand)]; // (draw.lisp's `draw inputs start`, after SG-INIT)

@@ -245,6 +245,13 @@ pub struct HsLook {
     pub car: [f32; 10],
     pub car_clip: [usize; 2],
     pub cz: [f32; 9 * 14],
+    /// PAINT FLAKES off his chains (`draw::flakes::Flakes::chain`): the setting this frame, his pool, his cinematics' chain calls this
+    /// frame (their slots, from 16).
+    pub flakes_on: bool,
+    pub chains: crate::draw::flakes::ChainFlakes,
+    /// The hanging chains lashing this frame (bit j; `bankai::curtain_draw`): only they shed, not the ones just hanging after him.
+    pub lashing: u16,
+    pub ccall: usize,
     pub wv: [f32; 9 * 4],
     pub tg: f32,
 }
@@ -272,6 +279,10 @@ impl HsLook {
             car: [0.0; 10],
             car_clip: [0; 2],
             cz: [0.0; 9 * 14],
+            flakes_on: false,
+            chains: crate::draw::flakes::ChainFlakes::default(),
+            lashing: 0,
+            ccall: 0,
             wv: [0.0; 9 * 4],
             tg: 0.0,
         }
@@ -635,9 +646,19 @@ const KARI_CLIPS: [&str; 9] = ["hs-st-kari", "hs-kr-tan", "hs-kr-ren", "hs-kr-se
 /// chain, the windmill, the lightning, the stances' chains, 縛雷 / 放電 / 餘電 / §29; the Bankai's orb, curtain, bundle, noose and chain
 /// strikes (%HS-ORB-DRAW). Nothing while the sealed sword is in hand.
 #[allow(clippy::too_many_arguments)]
-pub fn hisagi_draw(c: &mut Ctx, _shake: Shake, m: &Match, e: Entity, sides: &Sides, di: &mut DrawIn, _d: &Data, rdt: f32) {
+pub fn hisagi_draw(c: &mut Ctx, _shake: Shake, m: &Match, e: Entity, sides: &Sides, di: &mut DrawIn, data: &Data, rdt: f32) {
     let kn = &di.kn.kits.hs;
     let s = &mut di.ks.hs;
+    // PAINT FLAKES off his chains (draw::flakes; the user, 2026-12-20: 「檜佐木卍解降下的鎖鏈你忘記加顏料塊了」): this frame's setting
+    // for every chain look (here and his cinematics'), and his pool drawn
+    s.flakes_on = crate::draw::flakes_on(data, m);
+    s.ccall = 0;
+    if s.flakes_on {
+        s.chains.flakes.stop(m.time.hitstop);
+        s.chains
+            .flakes
+            .draw_pool(c.out, di.ids.flake, di.toon_y, rdt);
+    }
     let md = &mut *di.md;
     let Some(f) = m.fighter.get(e) else { return };
     let st = duel_sim::hisagi::state::hs_ref(m, e);

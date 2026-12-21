@@ -96,7 +96,7 @@ static HZ_HOOKS: [(&str, HzHooks); 3] = [
 ];
 
 /// His looks the data names as hooks (`:draw`, `:pose`, `:deck`, `:hud-tag`): the sim never calls them.
-pub const LOOKS: [&str; 4] = ["ICHIGO-DRAW", "ICHIGO-CLOAK-POSE", "ICHIGO-DECK", "ICHIGO-HUD-TAG"];
+pub const LOOKS: [&str; 5] = ["ICHIGO-DRAW", "ICHIGO-CLOAK-POSE", "ICHIGO-DECK", "ICHIGO-HUD-TAG", "ICHIGO-GUSH"];
 
 fn cine_script(c: CineName, cf: i64, a: Entity, v: Entity, m: &mut Match) {
     if let CineName::Ichigo(k) = c {

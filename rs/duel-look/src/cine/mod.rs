@@ -604,16 +604,16 @@ pub(crate) fn world_to_screen(m: &[f32; 16], w: u32, h: u32, x: f32, y: f32, z: 
 
 /// port: vfx.lisp VFX-SOUL-FLAME — the red soul flame over a Kikon-able victim (x y z its base; AGE bobs it).
 pub(crate) fn vfx_soul_flame(c: &mut Ctx, x: f32, y: f32, z: f32, age: f32) {
-    use crate::fx::shapes::{flow01, flow_ph, toon_a, toon_ribbon, Toon, PAL_BLOOD, PAL_HIT, TOON_FLAME};
+    use crate::fx::shapes::{flow01, flow_ph, toon_a, Toon, PAL_BLOOD, PAL_HIT, TOON_FLAME};
     let y = y + 0.05 * f_sin(3.0 * age);
     let (fp, seed) = (flow_ph(c.clock), 11.0);
     let h = 0.9 + 0.12 * flow01(c.clock, 0.0, 2.7);
     let lean = 0.08 * (flow01(c.clock, 0.0, 4.1) - 0.5);
     let k = toon_a(PAL_BLOOD + TOON_FLAME, 0.95);
-    toon_ribbon(c, [x, y, z], [lean, h, 0.0], 0.22, 0.0, &Toon { ph: 2.0 * fp, sway: 0.07, ..Toon::new(-seed, k) });
-    toon_ribbon(c, [x + 0.1, y + 0.05, z], [0.1 + lean, 0.55 * h, 0.0], 0.1, 0.0, &Toon { ph: 1.0 + fp, sway: 0.05, segs: 4, ..Toon::new(-3.0 - seed, k) });
+    crate::fx::paint::flame_ribbon(c, [x, y, z], [lean, h, 0.0], 0.22, 0.0, &Toon { ph: 2.0 * fp, sway: 0.07, ..Toon::new(-seed, k) });
+    crate::fx::paint::flame_ribbon(c, [x + 0.1, y + 0.05, z], [0.1 + lean, 0.55 * h, 0.0], 0.1, 0.0, &Toon { ph: 1.0 + fp, sway: 0.05, segs: 4, ..Toon::new(-3.0 - seed, k) });
     let k2 = toon_a(PAL_HIT + TOON_FLAME, 0.95);
-    toon_ribbon(c, [x, y + 0.04, z], [0.5 * lean, 0.5 * h, 0.0], 0.035, 0.0, &Toon { wob: 0.1, ph: 2.0 * fp, sway: 0.03, segs: 3, ..Toon::new(-5.0 - seed, k2) });
+    crate::fx::paint::flame_ribbon(c, [x, y + 0.04, z], [0.5 * lean, 0.5 * h, 0.0], 0.035, 0.0, &Toon { wob: 0.1, ph: 2.0 * fp, sway: 0.03, segs: 3, ..Toon::new(-5.0 - seed, k2) });
 }
 
 /// port: vfx.lisp VFX-RAIN — the K.O.'s rain round (CX CZ), AGE s since it began, K presence.

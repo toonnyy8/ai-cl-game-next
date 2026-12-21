@@ -172,7 +172,7 @@ fn curve(cz: &mut [f32], o: usize, tp: [f32; 3], e: &[f32; 7], e2: &[f32; 7], po
 
 /// port: %HS-CUBIC-CHAIN — hanging chain J's cubic CZ[O..] link by link in black, tapered by its lash weight, bent into its body path
 /// (`*hs-wv*`), drawn onto the bundle's cubic by the bundle weight; on K1's tip a resting chain carries the flow.
-fn cubic_chain(c: &mut Ctx, s: &HsLook, kn: &Knobs, o: usize, j: usize) {
+fn cubic_chain(c: &mut Ctx, s: &mut HsLook, kn: &Knobs, o: usize, j: usize) {
     let cz = &s.cz;
     let bw = s.car[7];
     let ob = 112;
@@ -196,8 +196,8 @@ fn cubic_chain(c: &mut Ctx, s: &HsLook, kn: &Knobs, o: usize, j: usize) {
     let flow = s.tg == 1.0 && ((tp < 0.01 && bw < 0.01) || bw > 0.99);
     let pu = 0.35 + 0.65 * ((kn.flow_every * f_mod(c.clock / kn.flow_every + 0.37 * j as f32, 1.0)) / kn.flow_period);
     let ink = s.chain_ink;
-    for i in 0..n {
-        let u = (0.5 + i as f32) / n as f32;
+    // the chain's point and tangent at U along it
+    let at = |u: f32| -> ([f32; 3], [f32; 3]) {
         let v = 1.0 - u;
         let (a, b, cc, d) = (v * v * v, 3.0 * v * v * u, 3.0 * v * u * u, u * u * u);
         let (da, db, dc) = (3.0 * v * v, 6.0 * v * u, 3.0 * u * u);
@@ -253,20 +253,42 @@ fn cubic_chain(c: &mut Ctx, s: &HsLook, kn: &Knobs, o: usize, j: usize) {
             ty = cw * ty + bw * gy;
             tz = cw * tz + bw * gz;
         }
+        ([px, f_max(0.03, py), pz], [tx, ty, tz])
+    };
+    for i in 0..n {
+        let u = (0.5 + i as f32) / n as f32;
+        let ([px, py, pz], [tx, ty, tz]) = at(u);
         let tl = f_max(1e-4, f_hypot3(tx, ty, tz));
         let w = if i % 2 == 0 { 0.028 } else { 0.013 };
-        kite(c, ink, px, f_max(0.03, py), pz, tx / tl, ty / tl, tz / tl, 0.13, w * wx * (1.0 - 0.55 * tp * u), 0.1);
+        kite(c, ink, px, py, pz, tx / tl, ty / tl, tz / tl, 0.13, w * wx * (1.0 - 0.55 * tp * u), 0.1);
         if flow {
             let dd = f_abs(u - pu);
             if dd < 0.07 {
                 let fw = 0.045 * (1.0 - dd / 0.07);
                 if ink {
-                    kite(c, false, px, f_max(0.03, py), pz, tx / tl, ty / tl, tz / tl, 0.18, 1.5 * fw, 0.14);
+                    kite(c, false, px, py, pz, tx / tl, ty / tl, tz / tl, 0.18, 1.5 * fw, 0.14);
                 } else {
-                    fx_shard(c, px, f_max(0.03, py), pz, tx / tl, ty / tl, tz / tl, 0.16, fw, 0.02, jp + u, PAL_HIT, 0.95, 0.14);
+                    fx_shard(c, px, py, pz, tx / tl, ty / tl, tz / tl, 0.16, fw, 0.02, jp + u, PAL_HIT, 0.95, 0.14);
                 }
             }
         }
+    }
+    // PAINT FLAKES: its points at fixed places along it, for draw::flakes (`hisagi_draw` feeds them)
+    let mut pts = [[0.0f32; 3]; crate::draw::flakes::CS];
+    for (k, q) in pts.iter_mut().enumerate() {
+        *q = at((0.5 + k as f32) / crate::draw::flakes::CS as f32).0;
+    }
+    // (only a lashing chain: the user, 2026-12-20: 「我希望上半部不要飄出顏料塊」; one just hanging after him as he moves sheds nothing)
+    // (in 聚 the chains are bound into the bundle and the lash is the bundle's, slot 8: it counts for each of them; the user,
+    // 2026-12-20: 「怎麼聚的時候沒有顏料塊了？」)
+    if s.flakes_on && (s.lashing >> j & 1 != 0 || (bw > 0.001 && s.lashing >> 8 & 1 != 0)) {
+        s.chains.chain(
+            j,
+            &pts,
+            crate::draw::flakes::CHAIN_COL,
+            c.clock,
+            if bw < 0.5 { crate::draw::flakes::HANG_SPREAD } else { crate::draw::flakes::HANG },
+        );
     }
 }
 
@@ -325,6 +347,7 @@ fn wave_set(s: &mut HsLook, lk: &[[f32; 9]], j: usize) {
 #[allow(clippy::too_many_arguments)]
 fn curtain_draw(c: &mut Ctx, s: &mut HsLook, kn: &Knobs, pos: [f32; 3], yaw: f32, cc: [f32; 3], lk: &[Vec<f32>], mask: i64, waves: Option<&[[f32; 9]]>) {
     let (bot, cl1, bw) = (s.car[8], s.cl[1], s.car[7]);
+    s.lashing = 0;
     for jj in 0..9 {
         let j = if jj == 0 { 8 } else { jj - 1 };
         let kv = lash_of(lk, j, s.fr);
@@ -347,6 +370,7 @@ fn curtain_draw(c: &mut Ctx, s: &mut HsLook, kn: &Knobs, pos: [f32; 3], yaw: f32
                 let e2 = lash_tip(c, s, kn, kv, s.fr - 2.0, rank, j, pos, yaw);
                 let e = lash_tip(c, s, kn, kv, s.fr, rank, j, pos, yaw);
                 s.cz[o + 13] = kv[2];
+                s.lashing |= 1 << j;
                 if e[4] >= 0.99 {
                     s.tipv[0] = f_max(s.tipv[0], e[5]);
                     s.tipv[1] = f_max(s.tipv[1], e[5] * f_cos(0.017453292 * e[6]));
@@ -427,7 +451,7 @@ fn bk_mask(ks: &[[f32; 12]], f: f32) -> i64 {
 /// of the orb (CC its centre); hauled up taut or whirled in the windup, snapped out on S to its strike point, hooked in the victim's neck
 /// (OJM) on a hit when HK and the strike hooks; its farthest end on the strike / hold frames into `*hs-tipv*`.
 #[allow(clippy::too_many_arguments)]
-fn bk_strike(c: &mut Ctx, s: &mut HsLook, kn: &Knobs, kv: &[f32; 12], pos: [f32; 3], yaw: f32, cc: [f32; 3], jm: &[Mat4; NJ], ojm: &[Mat4; NJ], hk: bool) {
+fn bk_strike(c: &mut Ctx, s: &mut HsLook, kn: &Knobs, kv: &[f32; 12], pos: [f32; 3], yaw: f32, cc: [f32; 3], jm: &[Mat4; NJ], ojm: &[Mat4; NJ], hk: bool, slot: usize) {
     let f = s.fr;
     let (f0, f1, f2, f3, f4) = (kv[1], kv[2], kv[3], kv[4], kv[5]);
     if !(f >= f0 && f < f4) {
@@ -483,20 +507,45 @@ fn bk_strike(c: &mut Ctx, s: &mut HsLook, kn: &Knobs, kv: &[f32; 12], pos: [f32;
         }
     }
     let kn3 = [ax, ay, az];
-    if src == 9 {
-        if e[1] < 6.9 {
-            chain2(c, pen, kn3, e);
+    let mid = if src == 9 {
+        if e[1] >= 6.9 {
+            return;
         }
+        None
     } else if f < f1 {
-        chain2(c, pen, kn3, e);
+        None
     } else if src == 8 {
-        let q = jp(jm, kn.ji.upper_arm_r, 0.0, 0.1, 0.0);
-        chain2(c, pen, kn3, q);
-        chain2(c, pen, q, e);
+        Some(jp(jm, kn.ji.upper_arm_r, 0.0, 0.1, 0.0))
     } else {
-        let q = [rx, e[1], rz];
-        chain2(c, pen, kn3, q);
-        chain2(c, pen, q, e);
+        Some([rx, e[1], rz])
+    };
+    match mid {
+        None => chain2(c, pen, kn3, e),
+        Some(q) => {
+            chain2(c, pen, kn3, q);
+            chain2(c, pen, q, e);
+        }
+    }
+    // PAINT FLAKES: its points (half on each piece when bent), for draw::flakes in chain slot SLOT
+    if s.flakes_on {
+        let n = crate::draw::flakes::CS;
+        let lerp = |a: [f32; 3], b: [f32; 3], u: f32| [0, 1, 2].map(|i| a[i] + u * (b[i] - a[i]));
+        let mut pts = [[0.0f32; 3]; crate::draw::flakes::CS];
+        for (k, p) in pts.iter_mut().enumerate() {
+            let u = (0.5 + k as f32) / n as f32;
+            *p = match mid {
+                None => lerp(kn3, e, u),
+                Some(q) if u < 0.5 => lerp(kn3, q, 2.0 * u),
+                Some(q) => lerp(q, e, 2.0 * u - 1.0),
+            };
+        }
+        s.chains.chain(
+            slot,
+            &pts,
+            crate::draw::flakes::CHAIN_COL,
+            c.clock,
+            crate::draw::flakes::SHED,
+        );
     }
 }
 
@@ -577,8 +626,8 @@ pub fn orb_draw(c: &mut Ctx, s: &mut HsLook, kn: &Knobs, wp: &Wpn, jm: &[Mat4; N
         let v = jp(jm, kn.ji.spine, 0.12, -0.05, 0.2);
         vfx_hs_chain(c, pen, w, v, 0.15, 0.9);
     }
-    for kv in ks {
-        bk_strike(c, s, kn, kv, pos, yaw, cc, jm, ojm, hk);
+    for (i, kv) in ks.iter().enumerate() {
+        bk_strike(c, s, kn, kv, pos, yaw, cc, jm, ojm, hk, 8 + i);
     }
     let ink = pen.ink;
     if bound == 2 {

@@ -226,7 +226,7 @@ pub fn toon_ribbon(c: &mut Ctx, p: [f32; 3], a: [f32; 3], w0: f32, w1: f32, t: &
 #[allow(clippy::too_many_arguments)]
 pub fn tongue(c: &mut Ctx, p: [f32; 3], a: [f32; 3], w: f32, pal: f32, k: f32, seed: f32, ph: f32, sway: f32, segs: usize, wob: f32) {
     let (sd, pk) = (-1.0 - f_abs(seed), toon_a(pal, k));
-    toon_ribbon(c, p, a, w, 0.0, &Toon { wob, ph, sway, segs, ..Toon::new(sd, pk) });
+    super::paint::flame_ribbon(c, p, a, w, 0.0, &Toon { wob, ph, sway, segs, ..Toon::new(sd, pk) }); // (PAINT FLAMES)
 }
 
 /// port: fx-shapes.lisp TOON-GROUND-SEG — a flat toon strip on the ground from (x0 z0) to (x1 z1) at height Y.

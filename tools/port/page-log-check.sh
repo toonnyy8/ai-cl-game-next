@@ -201,7 +201,7 @@ moves() { sed -n "/$1/,/$2/p" "$tmp/saved-rust.log" | grep -cE '^\[ *[0-9]+\] P1
 nj=$(moves '^duel -> BATTLE' '^\[eval\] "J done"'); nk=$(moves '^\[eval\] "J done"' '^\[eval\] "K done"')
 echo "  rust storage equal: $(cmp -s "$tmp/save-frozen.store" "$tmp/save-rust.store" && echo yes || echo NO); from the frozen storage: $(grep '^duel page:' "$tmp/saved-rust.log"); P1 moves by J $nj, by K $nk; $(grep '^duel camera' "$tmp/saved-rust.log")"
 [ $ef = 0 ] && [ $er = 0 ] && [ $es = 0 ] && [ $e3 = 0 ] && clean save-rust && clean saved-rust && cmp -s "$tmp/save-frozen.store" "$tmp/save-rust.store" \
-  && grep -qx 'duel page: coarse NIL hand LEFT settings (0 0 2 2 1 0 0 0 0 0 0)' "$tmp/saved-rust.log" && [ "$nj" = 0 ] && [ "${nk:-0}" -ge 1 ] \
+  && grep -qx 'duel page: coarse NIL hand LEFT settings (0 0 2 2 1 0 0 0 0 0 0 0)' "$tmp/saved-rust.log" && [ "$nj" = 0 ] && [ "${nk:-0}" -ge 1 ] \
   && grep -qx 'duel camera CAMERA  BEHIND' "$tmp/saved-rust.log"
 row "saved data: the same soulduel.* storage as the frozen page's, and the Rust page plays the frozen page's saved camera and binding" $?
 fi

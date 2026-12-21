@@ -5,6 +5,7 @@
 pub mod crack;
 pub mod feedback;
 pub mod hazard;
+pub mod paint;
 pub mod screen;
 pub mod shapes;
 pub mod splat;
@@ -81,6 +82,9 @@ pub struct FxState<'d> {
     pub ken: hazard::KenKnobs,
     /// fx.json / cines.json compiled (fxjson.rs); an Arc so a player can hold it while it draws through `&mut Ctx` (a clone allocates nothing).
     pub json: std::sync::Arc<crate::fxjson::Table>,
+    /// PAINT FLAMES (`paint.rs`): the flake mesh the flames and auras are painted with this frame, 0 to draw their ribbons (PAINT FLAKES
+    /// off in the settings).
+    pub paint_mesh: u32,
 }
 
 /// The FX knobs read from tuning.json (never retyped).
@@ -197,6 +201,7 @@ impl<'d> FxState<'d> {
             knobs: Knobs::new(d),
             ken: hazard::KenKnobs::new(d),
             json: std::sync::Arc::new(crate::fxjson::Table::compile(d).unwrap_or_else(|e| panic!("{e}"))),
+            paint_mesh: 0,
         }
     }
 }

@@ -51,11 +51,37 @@ impl<'a> Hs<'a, '_> {
     fn chain(&mut self, a: [f32; 3], b: [f32; 3], sag: f32, k: f32) {
         let pen = self.pen();
         vfx_hs_chain(&mut self.c, pen, a, b, sag, k);
+        self.flakes(a, b);
     }
     /// %HS-CHAIN2 with the pen as it stands.
     fn chain2(&mut self, a: [f32; 3], b: [f32; 3]) {
         let pen = self.pen();
         chain2(&mut self.c, pen, a, b);
+        self.flakes(a, b);
+    }
+    /// PAINT FLAKES off a chain from A to B (draw::flakes): its slot this frame's call order from 16 (the same look draws the same chains
+    /// in the same order every frame; the sag left out: a sagging chain hardly moves).
+    fn flakes(&mut self, a: [f32; 3], b: [f32; 3]) {
+        if !self.s.flakes_on {
+            return;
+        }
+        // a point every 0.3 m of it (a helix's short pieces one or two)
+        let n = (f_hypot3(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 0.3)
+            .ceil()
+            .clamp(1.0, crate::draw::flakes::CS as f32) as usize;
+        let mut pts = [[0.0f32; 3]; crate::draw::flakes::CS];
+        for (k, p) in pts[..n].iter_mut().enumerate() {
+            let u = (0.5 + k as f32) / n as f32;
+            *p = [0, 1, 2].map(|i| a[i] + u * (b[i] - a[i]));
+        }
+        self.s.chains.chain(
+            16 + self.s.ccall,
+            &pts[..n],
+            crate::draw::flakes::CHAIN_COL,
+            self.c.clock,
+            crate::draw::flakes::SHED,
+        );
+        self.s.ccall += 1;
     }
     /// %HS-BLACK-KITE (`*hs-chain-ink*` read inside).
     #[allow(clippy::too_many_arguments)]

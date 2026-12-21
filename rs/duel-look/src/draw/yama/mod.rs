@@ -18,7 +18,7 @@ pub mod vfx;
 
 use crate::draw::fighter::Sides;
 use crate::draw::hem::{hem_pose, hem_step, HemKnobs};
-use crate::fx::shapes::{away_from_eye, toon_a, toon_ribbon, Toon, INK, PAL_EMBER, PAL_FIRE, PAL_HIT};
+use crate::fx::shapes::{away_from_eye, toon_a, Toon, INK, PAL_EMBER, PAL_FIRE, PAL_HIT};
 use crate::fx::Ctx;
 use crate::kits::{DrawIn, Shake};
 use crate::rig::{joint_index, joint_point, Mat4, Proportions, NJ};
@@ -236,19 +236,20 @@ pub fn heat_tier(paid: f32, blaze: bool) -> i64 {
 
 /// TOON-RIBBON with :PAL (both ends' presence (TOON-A PAL K)).
 pub(crate) fn rib(c: &mut Ctx, p: [f32; 3], a: [f32; 3], w0: f32, w1: f32, heat: [f32; 2], seed: f32, wob: f32, pal: f32, k: f32, ph: f32, sway: f32, segs: usize) {
-    toon_ribbon(c, p, a, w0, w1, &Toon { heat, wob, ph, sway, segs, ..Toon::new(seed, toon_a(pal, k)) });
+    crate::fx::paint::flame_ribbon(c, p, a, w0, w1, &Toon { heat, wob, ph, sway, segs, ..Toon::new(seed, toon_a(pal, k)) }); // (PAINT FLAMES)
 }
 
 /// port: yama-look.lisp %YA-TONGUE — one tongue of his fire from P along A, base half-width W: an EMBER backing behind it (BACK), the PAL
 /// mass, and for TIER 1 / 2 a white core over its lower half in front.
 pub(crate) fn ya_tongue(c: &mut Ctx, p: [f32; 3], a: [f32; 3], w: f32, tier: i64, k: f32, seed: f32, ph: f32, segs: usize, back: bool, pal: f32) {
     let (k, sd) = (ya_k(k), -1.0 - seed.abs());
-    if back {
+    let paint = c.fx.paint_mesh != 0; // (painted: one strip in the palette's paints, no backing, no core)
+    if back && !paint {
         let b = away_from_eye(c.cam, p, 0.05);
         rib(c, b, [1.12 * a[0], 1.12 * a[1], 1.12 * a[2]], 1.25 * w, 0.0, [0.3, 0.12], sd - 300.0, 0.3, PAL_EMBER, k, ph, 0.04, segs);
     }
     rib(c, p, a, w, 0.0, [0.3, 0.12], sd, 0.3, pal, k, ph, 0.04, segs);
-    if tier > 0 {
+    if tier > 0 && !paint {
         let cw = if tier == 1 { 0.3 } else { 0.6 };
         let cp = away_from_eye(c.cam, p, -0.03);
         rib(c, cp, [0.5 * a[0], 0.5 * a[1], 0.5 * a[2]], cw * w, 0.0, [0.3, 0.12], sd - 600.0, 0.2, PAL_HIT, k, ph, 0.04, 3);
@@ -267,7 +268,7 @@ pub(crate) fn ya_seg(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], w0: f32, w1: f32, 
     // (an ink strand carries its load in the heat lane: fire's low heat would read as a split dry tail end to end)
     let heat = if pal >= INK { [0.9, 0.6] } else { [0.3, 0.2] };
     rib(c, p0, a, w0, w1, heat, sd, 0.25, pal, k, ph, 0.02, 2);
-    if tier > 0 {
+    if tier > 0 && c.fx.paint_mesh == 0 {
         let cw = if tier == 1 { 0.3 } else { 0.6 };
         let cp = away_from_eye(c.cam, p0, -0.03);
         rib(c, cp, a, cw * w0, cw * w1, [0.3, 0.2], sd - 600.0, 0.15, PAL_HIT, k, ph, 0.02, 2);

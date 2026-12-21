@@ -198,18 +198,14 @@ The user (2026-12-20): 「重開原型，只加粒子」, with 「你的片狀�
   cvc-ii) 55 of 55 stills bytes identical; the perf line's `draws` still counts records. The flake code's three clippy warnings fixed
   (`needless_range_loop`, `chunks_exact` → `as_chunks`).
 
-### 5.1 Open (2026-12-20)
+### 5.1 Finalized (2026-12-21)
 
-The prototype is uncommitted in the working tree (`rs/duel-look/src/draw/flakes.rs`, `mesh/mod.rs` samples + `outer_only` + the flake
-mesh, `draw/fighter.rs` call, `draw/mod.rs` `flakes_on`, `scene.rs` `Model.flakes`, `draw/hisagi/{mod,bankai}.rs` and `cine/hisagi.rs`
-the chain flakes, `draw/frame.rs` `DQ_RESERVE` 6144, `duel-app/src/render/mod.rs` `R_MAX_DRAWS` 8192, `duel-app/src/render/frame.rs` the instanced runs, `tests/mesh.rs` the flake mesh counted above the key, `tables.json` mesh 875, `tuning.json` row `flakes`, `state.rs`
-`SETTINGS_N` 12, `pwa.js`, `duel-sim/tests/control.rs`; §6's `fx/paint.rs` and its call sites; §6.2's `gush` look hook: `kits.rs` `GushFn`, `draw/flakes.rs` `Gush` + `Flakes::gush`, `draw/ichigo.rs` `getsuga_gush`, `duel-sim` `kit.rs` `LOOK_KEYS` + `ichigo/mod.rs` `LOOKS`, `kits.json` Ichigo's two forms' `hooks.gush`). `duel-sim/tests/settings.rs` `saved_settings_roundtrip` fails on the 12-value settings line (the key's boot line): retire it with page-log-check's row. §5's hit fade and chain flakes
-and §6's paint flames are built and on the playtest Artifact, waiting for the user's word.
-
-Finalize after the user's word: `duel-tools draw` (and the key's checks) with PAINT FLAKES OFF, the 0-allocation tests, clippy, the
-CPU-match check (`SETTINGS_N` is shared sim state), page-smoke, page-log-check (the settings line now has 12 values: retire that row
-with a PARITY_RETIRED line), `docs/bevy/DATA_FORMAT.md` (tables.json mesh 875, the settings row), the manual's settings list, then
-commit / push.
+The user (2026-12-21), asked whether the prototype (§5–§6.2, playtest Artifact 1797795149-2501) ships as it is: 「可以」. Finalized
+and committed with: the draw key's scenes run with PAINT FLAKES OFF (`duel-tools draw` sets it after `settings::init`: the frozen key
+has no flakes), the settings line's 12th value retired in `saved_settings_roundtrip` and page-log-check row 5 (`docs/bevy/PARITY_RETIRED.md`),
+`docs/bevy/DATA_FORMAT.md` (`*SETTINGS*`, mesh 875), the manual's SETTINGS table (PAINT FLAKES). Gates: host tests 647 passed, 0
+failed (release); clippy host / wasm / features 0 / 0 / 0; draw key 2 OK + 137 RETIRED, `allocs 0` in all 139; `cvc --check`
+88 / 193 / 224 lines equal; replay 83 OK; page-smoke 18/18; page-log-check 18/18; check-data PASS (DEVLOG §948).
 
 ## 6. PAINT FLAMES (2026-12-21)
 

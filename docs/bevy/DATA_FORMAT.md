@@ -240,7 +240,7 @@ build), `rig.rs` (`len` / `base` for the tip, `body_weapon_tip`), sim (`len` for
 | `grip_clips` | clips drawn two-handed | `draw/fighter.rs` |
 | `mirror_rim`, `mirror_tint` | the mirror match's P2 rim (3 linear-rgb floats) and tint | `Data::mirror_rim`, `draw/fighter.rs` |
 | `plaza_cracks`, `stage_ruins` | the stage's cracks and ruins | `mesh/` `stage_init` (dropped after the build) |
-| `mesh_ids` | `[[id, path, verts]]` the frozen image's mesh registry (the draw key's ids) | `Data::mesh_ids`, `mesh/` (dropped after the build) |
+| `mesh_ids` | `[[id, path, verts]]` the frozen image's mesh registry (the draw key's ids) | `Data::mesh_ids`, `mesh/` (dropped after the build) ; ids above the key's are this build's own: 875 `*PAINT-FLAKE*` (54 verts, the paint flake of STYLE_OIL §5) |
 
 (Counts: manifest says 29 keys; the list above groups the `fz_*` and `strat_*` families. `jq 'keys' tables.json` is the exact list.)
 
@@ -257,6 +257,11 @@ token = i64, `true` / `null` = bool, **no int-to-float coercion**). List / plist
 wrapper types in the same file. A key without a field is simply unused data (many of the 1200 are look knobs read through
 `duel-look`'s own list or never ported, `retired: Names` in knobs.rs is a different thing: the retired roster names). A "RETIRED
 list" of knobs does not exist in the code (not confirmed); retired *parity rows* are in `docs/bevy/PARITY_RETIRED.md`.
+
+**`*SETTINGS*`** (the SETTINGS menu; the page saves each row's index by place, so a row is only ever appended, and
+`duel-sim` `state::SETTINGS_N` must equal the row count): `[[key, LABEL, [option labels], default index, [values] | null, help]]`,
+12 rows. The 12th, `flakes` (PAINT FLAKES, ON / OFF, default ON), is read by `duel-look` `draw::flakes_on` (STYLE_OIL §5);
+`*SETTINGS-HIDDEN*` lists the rows not shown.
 
 **To add a knob:** add the key to `tuning.json` (right token type), a field to `knobs!`, `repin-data`, and record old -> new,
 date, who decided in the feature's design doc and DEVLOG (the JSON has no docstrings).

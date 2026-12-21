@@ -237,6 +237,7 @@ impl<'d> View<'d> {
             cos: CosRng::default(),
             mirror_rim: [0, 1, 2].map(|i| rim[i].as_f64().expect("a float") as f32),
         };
+        v.fx.paint_mesh = v.fl.ids.flake; // (PAINT FLAMES in the viewer too)
         v.scene(0);
         v
     }

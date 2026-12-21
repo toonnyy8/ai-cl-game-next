@@ -38,10 +38,21 @@ fn scene_groups(rp: &mut wgpu::RenderPass, g: &Gpu) {
 /// port: r_draw_queue. Returns the records drawn and their triangles (r_tris' share).
 fn draw_queue(rp: &mut wgpu::RenderPass, g: &Gpu, pipes: &Pipes, dq: &[[f32; DQ_STRIDE]], transparent: bool) -> (u32, u32) {
     let (mut cur_pipe, mut cur_buf, mut drawn, mut tris) = (usize::MAX, u32::MAX, 0, 0);
-    for (i, q) in dq.iter().enumerate() {
-        let Some(pipe) = pipe_of(q, transparent) else { continue };
+    let mut i = 0;
+    while i < dq.len() {
+        let q = &dq[i];
         let id = q[23] as i32;
-        let Some(m) = (id >= 0).then(|| g.meshes.table.get(id as usize)).flatten().filter(|m| m.count > 0) else { continue };
+        let (Some(pipe), Some(m)) = (pipe_of(q, transparent), (id >= 0).then(|| g.meshes.table.get(id as usize)).flatten().filter(|m| m.count > 0)) else {
+            i += 1;
+            continue;
+        };
+        // A run of records with the same mesh and pipeline is one instanced draw (each instance reads draws[instance_index], so the
+        // pixels are the same as one draw per record): PAINT FLAKES queue hundreds of flake records in a row, and a draw call per
+        // record stalled the phone's main thread (the user, 2026-12-21: 「在散發動多鏈攻擊時會有微妙的卡頓與破音感」).
+        let mut j = i + 1;
+        while j < dq.len() && dq[j][23] == q[23] && pipe_of(&dq[j], transparent) == Some(pipe) {
+            j += 1;
+        }
         if pipe != cur_pipe {
             rp.set_pipeline(pipes[pipe].unwrap());
             cur_pipe = pipe;
@@ -50,9 +61,10 @@ fn draw_queue(rp: &mut wgpu::RenderPass, g: &Gpu, pipes: &Pipes, dq: &[[f32; DQ_
             rp.set_vertex_buffer(0, (*g.meshes.chunks[m.buf as usize]).slice(..));
             cur_buf = m.buf;
         }
-        rp.draw(m.first..m.first + m.count, i as u32..i as u32 + 1);
-        drawn += 1;
-        tris += m.count / 3;
+        rp.draw(m.first..m.first + m.count, i as u32..j as u32);
+        drawn += (j - i) as u32;
+        tris += m.count / 3 * (j - i) as u32;
+        i = j;
     }
     (drawn, tris)
 }

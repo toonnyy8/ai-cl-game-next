@@ -12032,3 +12032,12 @@ R15 會改行為的四個修正，每個各自一次提交、各自有證明（R
 
 - 回顧（§946）用模擬器步進量出：卍解每一段在格數上都接得上，但有三處因距離揮空：遠距 J3／J4 → AS2 在 4.95–6.4 m 揮空（J 連段打到 6.4 m，AS2 只到 4.5 m）；聚 SA → AS1 在 2.5–2.95 m 落在 AS1 的 3.0 m 死角；NS 最後一段 → SA 永遠接不上（最後一段擊倒，沒有硬直可接）。
 - 三個都維持現狀；第三個就是核心規則「路線最後一段結束連段」。連同 §30.5 的 NS2a → NS2b，記為卍解已知的距離落差。設計：docs/duel/DUEL_HISAGI.md §31。
+
+## 948. 顏料片與顏料焰氣定稿（2026-12-21）
+
+使用者：「可以」（問：顏料片＋焰氣原型照試玩頁 1797795149-2501 的樣子定稿嗎？）
+
+- 定稿 §944–§945 的原型（STYLE_OIL §5–§6.2）：身體與武器、檜佐木卍解鎖鏈的顏料片；全部焰氣與氣場改成顏料片（每種 1–3 色）；一護月牙蓄力刀身噴湧（始解 440、卍解 450／600 片／秒）與焰氣色的刀身軌跡；設定多一列 PAINT FLAKES（預設 ON）；繪製合併成 instanced 批次（手機卡頓與破音）。
+- 答案卷：draw 比對的場景以 PAINT FLAKES OFF 執行（凍結版沒有顏料片），所以 draw 列一個都不動；開機行的設定變成 12 個值，`saved_settings_roundtrip` 與 page-log-check 第 5 列改比 12 值（PARITY_RETIRED 一行）。
+- 文件：DATA_FORMAT（`*SETTINGS*`、mesh 875）、說明書的 SETTINGS 表加 PAINT FLAKES。
+- 檢查：host tests（release）647 passed、0 failed；clippy host／wasm／features 0／0／0；draw 比對 2 OK＋137 RETIRED，139 個 allocs 0；cvc --check 88／193／224 行相同；replay 83 OK；page-smoke 18/18；page-log-check 18/18；check-data PASS。

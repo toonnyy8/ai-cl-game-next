@@ -1296,12 +1296,12 @@ pub(crate) fn west_arc(c: &mut Ctx, kn: &Knobs, key_ease: u8, p: [f32; 3], yaw: 
         let w = wt * (0.45 + 0.55 * u);
         let pq = toon_a(PAL_FLAME, k * (0.55 + 0.45 * u));
         let kf = kk as f32;
-        toon_ribbon(c, r, [ax, ay, az], w, 0.0, &Toon { heat: [1.0, 0.1 + 0.15 * u], wob: 0.3, ph: fp + kf, sway: 0.05, segs: 5, bend: [cu * tx, cu * ty + 0.25 * al, cu * tz], ..Toon::new(-530.0 - kf, pq) });
-        toon_ribbon(c, r, [-0.38 * sx, -0.38 * sy, -0.38 * sz], 0.8 * w, 0.0, &Toon { heat: [1.0, 0.3], wob: 0.25, ph: fp + kf + 0.5, sway: 0.03, segs: 3, ..Toon::new(-590.0 - kf, pq) });
+        crate::fx::paint::flame_ribbon(c, r, [ax, ay, az], w, 0.0, &Toon { heat: [1.0, 0.1 + 0.15 * u], wob: 0.3, ph: fp + kf, sway: 0.05, segs: 5, bend: [cu * tx, cu * ty + 0.25 * al, cu * tz], ..Toon::new(-530.0 - kf, pq) });
+        crate::fx::paint::flame_ribbon(c, r, [-0.38 * sx, -0.38 * sy, -0.38 * sz], 0.8 * w, 0.0, &Toon { heat: [1.0, 0.3], wob: 0.25, ph: fp + kf + 0.5, sway: 0.03, segs: 3, ..Toon::new(-590.0 - kf, pq) });
     }
     let j = n - 1;
     let i0 = [pt(j, 0), pt(j, 1), pt(j, 2)];
-    toon_ribbon(c, i0, [pt(j, 6) - i0[0], pt(j, 7) - i0[1], pt(j, 8) - i0[2]], 1.2 * wt, 0.0, &Toon { wob: 0.25, ph: fp, sway: 0.04, segs: 6, ..Toon::new(-560.0, pk) });
+    crate::fx::paint::flame_ribbon(c, i0, [pt(j, 6) - i0[0], pt(j, 7) - i0[1], pt(j, 8) - i0[2]], 1.2 * wt, 0.0, &Toon { wob: 0.25, ph: fp, sway: 0.04, segs: 6, ..Toon::new(-560.0, pk) });
     c.light(pt(j, 3), pt(j, 4), pt(j, 5), 1.0, 0.58, 0.28, 3.5, k, 7);
 }
 
@@ -1326,7 +1326,7 @@ pub(crate) fn west_ring(c: &mut Ctx, p: [f32; 3], mv: &Move, sf: i64) {
             let an = 0.31416 * f + 0.2 * hash01(f, 5.3);
             let (co, si) = (f_cos(an), f_sin(an));
             let lk = 0.8 + 0.4 * flow01(c.clock, f, 2.7);
-            toon_ribbon(c, [x + b0 * co, 0.04, z + b0 * si], [0.45 * co, 0.6 * lk, 0.45 * si], 0.1, 0.0, &Toon { wob: 0.3, ph: fp + f, sway: 0.05, segs: 5, bend: [-0.18 * si, 0.15 * lk, 0.18 * co], ..Toon::new(-570.0 - f, pk) });
+            crate::fx::paint::flame_ribbon(c, [x + b0 * co, 0.04, z + b0 * si], [0.45 * co, 0.6 * lk, 0.45 * si], 0.1, 0.0, &Toon { wob: 0.3, ph: fp + f, sway: 0.05, segs: 5, bend: [-0.18 * si, 0.15 * lk, 0.18 * co], ..Toon::new(-570.0 - f, pk) });
         }
         c.light(x, 0.6, z, 1.0, 0.58, 0.28, r + 1.0, 0.9 * k, 7);
     }

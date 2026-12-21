@@ -32,6 +32,9 @@ pub struct BodyIds {
     pub parts: Vec<Option<u32>>,
     pub extras: Vec<ExtraId>,
     pub hulls: Vec<HullId>,
+    /// PAINT FLAKES (docs/style/STYLE_OIL.md §5): points on each joint's solid surface, in the joint's frame: position, normal, sRGB
+    /// colour (the triangle the flake leaves, so it is the colour that surface is drawn in).
+    pub samples: Vec<Vec<[f32; 9]>>,
 }
 /// BUILD-PARTS' EXTRAS #(joint mesh tint emissive tag): TINT None for a tagged solid part, the glow's colour for a glow.
 #[derive(Clone)]
@@ -75,6 +78,195 @@ pub struct Ids {
     pub weapons: BTreeMap<String, Vec<WeaponPartId>>,
     pub shadow: u32,
     pub stage: StageIds,
+    /// PAINT FLAKES: the flake's own mesh (a flat flat-brush flake, both faces facing +Y: shaded like the body point it left), and
+    /// each weapon's surface samples (its solid sections, in the weapon's frame) as `BodyIds::samples`.
+    pub flake: u32,
+    pub weapon_samples: BTreeMap<String, Vec<[f32; 9]>>,
+}
+
+/// PAINT FLAKES' surface samples: one per this many m² (15 cm²), at least / at most per part.
+const SAMPLE_AREA: f32 = 0.0015;
+const SAMPLES_MIN: usize = 8;
+const SAMPLES_MAX: usize = 192;
+
+/// Points spread over the triangles of MESHES (9 floats a vertex) by area (the user, 2026-12-20: 「不能以面積為單位取樣嗎？面積越大取樣數量
+/// 越高」): one per SAMPLE_AREA m² of surface (at least SAMPLES_MIN, at most SAMPLES_MAX), stratified along the cumulative area, each at
+/// its own place inside its triangle; position, normal (the triangle's mean), colour.
+fn surface_samples(meshes: &[&[f32]]) -> Vec<[f32; 9]> {
+    let tris: Vec<&[f32]> = meshes.iter().flat_map(|m| m.as_chunks::<27>().0.iter().map(|t| &t[..])).collect();
+    let area = |v: &[f32]| {
+        let (a, b) = (
+            [v[9] - v[0], v[10] - v[1], v[11] - v[2]],
+            [v[18] - v[0], v[19] - v[1], v[20] - v[2]],
+        );
+        let c = [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        ];
+        0.5 * (c[0] * c[0] + c[1] * c[1] + c[2] * c[2]).sqrt()
+    };
+    let areas: Vec<f32> = tris.iter().map(|v| area(v)).collect();
+    let total: f32 = areas.iter().sum();
+    if tris.is_empty() || total <= 0.0 {
+        return vec![];
+    }
+    let n = ((total / SAMPLE_AREA) as usize).clamp(SAMPLES_MIN, SAMPLES_MAX);
+    let mut out = Vec::with_capacity(n);
+    let (mut t, mut acc) = (0usize, areas[0]);
+    for k in 0..n {
+        let target = (k as f32 + 0.5) / n as f32 * total;
+        while acc < target && t + 1 < tris.len() {
+            t += 1;
+            acc += areas[t];
+        }
+        let v = tris[t];
+        // a point inside the triangle (a fixed low-discrepancy pair, folded into it)
+        let (mut a, mut b) = (
+            ((k as f32) * 0.618_034).fract(),
+            ((k as f32) * 0.381_966 + 0.5).fract(),
+        );
+        if a + b > 1.0 {
+            (a, b) = (1.0 - a, 1.0 - b);
+        }
+        let mut q = [0.0f32; 9];
+        for c in 0..3 {
+            q[c] = v[c] + a * (v[9 + c] - v[c]) + b * (v[18 + c] - v[c]);
+            q[3 + c] = (v[3 + c] + v[12 + c] + v[21 + c]) / 3.0;
+            q[6 + c] = v[6 + c];
+        }
+        out.push(q);
+    }
+    out
+}
+
+/// PAINT FLAKES (the user, 2026-12-20: 「只有最外層的表面會飄散顏料塊」): keep only the samples on a body's outermost surface. The body
+/// is posed at rest (JM); from each sample a ray goes 15 cm out along its normal; if it meets any other solid triangle of the body (a
+/// robe over the shihakusho, a sleeve over the arm) the point is covered and is dropped. A grid of 8 cm cells keeps it fast (at start).
+fn outer_only(
+    samples: &mut [Vec<[f32; 9]>],
+    solids: &[Vec<&[f32]>],
+    jm: &[crate::rig::Mat4; crate::rig::NJ],
+) {
+    use std::collections::HashMap;
+    const CELL: f32 = 0.08;
+    const REACH: f32 = 0.15;
+    let xf = |m: &crate::rig::Mat4, v: &[f32]| crate::rig::joint_point(m, [v[0], v[1], v[2]]);
+    let mut tris: Vec<[[f32; 3]; 3]> = vec![];
+    for (j, ms) in solids.iter().enumerate() {
+        for m in ms {
+            for t in m.as_chunks::<27>().0 {
+                tris.push([
+                    xf(&jm[j], &t[0..3]),
+                    xf(&jm[j], &t[9..12]),
+                    xf(&jm[j], &t[18..21]),
+                ]);
+            }
+        }
+    }
+    let key = |p: [f32; 3]| {
+        (
+            (p[0] / CELL).floor() as i32,
+            (p[1] / CELL).floor() as i32,
+            (p[2] / CELL).floor() as i32,
+        )
+    };
+    let mut grid: HashMap<(i32, i32, i32), Vec<u32>> = HashMap::new();
+    for (i, t) in tris.iter().enumerate() {
+        let lo = key([0, 1, 2].map(|c| t[0][c].min(t[1][c]).min(t[2][c])));
+        let hi = key([0, 1, 2].map(|c| t[0][c].max(t[1][c]).max(t[2][c])));
+        for x in lo.0..=hi.0 {
+            for y in lo.1..=hi.1 {
+                for z in lo.2..=hi.2 {
+                    grid.entry((x, y, z)).or_default().push(i as u32);
+                }
+            }
+        }
+    }
+    let sub = |a: [f32; 3], b: [f32; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    let cross = |a: [f32; 3], b: [f32; 3]| {
+        [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        ]
+    };
+    let dot = |a: [f32; 3], b: [f32; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    // Moller-Trumbore: the ray O + t D meets T at 0.004 < t < REACH (the start is off the sample's own face)
+    let hits = |o: [f32; 3], d: [f32; 3], t: &[[f32; 3]; 3]| {
+        let (e1, e2) = (sub(t[1], t[0]), sub(t[2], t[0]));
+        let pv = cross(d, e2);
+        let det = dot(e1, pv);
+        if det.abs() < 1e-9 {
+            return false;
+        }
+        let tv = sub(o, t[0]);
+        let u = dot(tv, pv) / det;
+        if !(0.0..=1.0).contains(&u) {
+            return false;
+        }
+        let qv = cross(tv, e1);
+        let v = dot(d, qv) / det;
+        if v < 0.0 || u + v > 1.0 {
+            return false;
+        }
+        let tt = dot(e2, qv) / det;
+        tt > 0.004 && tt < REACH
+    };
+    for (j, ss) in samples.iter_mut().enumerate() {
+        ss.retain(|s| {
+            let o = xf(&jm[j], &s[0..3]);
+            let n = [0, 1, 2].map(|c| jm[j][c] * s[3] + jm[j][4 + c] * s[4] + jm[j][8 + c] * s[5]);
+            let l = dot(n, n).sqrt().max(1e-6);
+            let d = n.map(|x| x / l);
+            let mut seen: Vec<u32> = vec![];
+            for k in 0..=((REACH / (CELL * 0.5)) as usize) {
+                let p = [0, 1, 2].map(|c| o[c] + d[c] * (k as f32 * CELL * 0.5));
+                if let Some(ix) = grid.get(&key(p)) {
+                    for &i in ix {
+                        if !seen.contains(&i) {
+                            seen.push(i);
+                            if hits(o, d, &tris[i as usize]) {
+                                return false;
+                            }
+                        }
+                    }
+                }
+            }
+            true
+        });
+    }
+}
+
+/// The flake: a flat-brush mark in the XZ plane (X along: the square loaded start at -0.5, the dry, broken end at +0.5; Z across),
+/// every vertex's normal +Y and colour white (the draw's tint is the surface colour), each triangle twice (both windings: seen from
+/// either side, shaded as the front).
+fn flake_mesh() -> Vec<f32> {
+    let rim: [[f32; 2]; 9] = [
+        [-0.5, -0.5],
+        [-0.5, 0.5],
+        [0.2, 0.5],
+        [0.5, 0.35],
+        [0.32, 0.17],
+        [0.48, 0.0],
+        [0.32, -0.17],
+        [0.5, -0.35],
+        [0.2, -0.5],
+    ];
+    let mut f = Vec::with_capacity(2 * 9 * 27);
+    let v = |f: &mut Vec<f32>, x: f32, z: f32| {
+        f.extend_from_slice(&[x, 0.0, z, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0])
+    };
+    for i in 0..9 {
+        let (a, b) = (rim[i], rim[(i + 1) % 9]);
+        v(&mut f, 0.0, 0.0);
+        v(&mut f, a[0], a[1]);
+        v(&mut f, b[0], b[1]);
+        v(&mut f, 0.0, 0.0);
+        v(&mut f, b[0], b[1]);
+        v(&mut f, a[0], a[1]);
+    }
+    f
 }
 
 /// The built meshes: a sparse table by Lisp mesh id, and the ids by piece.
@@ -113,7 +305,7 @@ impl Meshes {
         let n = table.iter().map(|t| t.0 as usize + 1).max().unwrap_or(0);
         let mut m = Meshes {
             meshes: (0..n).map(|_| None).collect(),
-            ids: Ids { bodies: BTreeMap::new(), weapons: BTreeMap::new(), shadow: 0, stage: StageIds { floor: 0, walls: 0, town: 0, burnt: 0, rocks: vec![] } },
+            ids: Ids { bodies: BTreeMap::new(), weapons: BTreeMap::new(), shadow: 0, stage: StageIds { floor: 0, walls: 0, town: 0, burnt: 0, rocks: vec![] }, flake: 0, weapon_samples: BTreeMap::new() },
         };
         let ported = |name: &str| PORTED.iter().any(|(c, _)| name == *c || name.starts_with(&format!("{c}-")));
 
@@ -127,6 +319,7 @@ impl Meshes {
             .collect();
         mb.poly_out(&disc, None, [0.0, -1.0, 0.0]);
         m.ids.shadow = m.put(&reg, "*SHADOW-MESH*", mb.data);
+        m.ids.flake = m.put(&reg, "*PAINT-FLAKE*", flake_mesh());
 
         // port: duel/lisp/body.lisp BUILD-WEAPON (the ported characters' kits' weapons)
         let default_ink = d.tuning.get("*BODY-INK*").expect("tuning *BODY-INK*");
@@ -144,6 +337,20 @@ impl Meshes {
         for name in weapons {
             let w = &d.weapons[name];
             let key = format!("*WEAPONS*{{:{}}}.MESHES", name.to_uppercase());
+            let solids: Vec<Vec<f32>> = w
+                .sections
+                .iter()
+                .filter_map(|s| match s {
+                    duel_data::Section::Solid { verts, .. } => {
+                        Some(verts.iter().flatten().copied().collect())
+                    }
+                    _ => None,
+                })
+                .collect();
+            let sl: Vec<&[f32]> = solids.iter().map(|v| v.as_slice()).collect();
+            m.ids
+                .weapon_samples
+                .insert(name.to_string(), surface_samples(&sl));
             let mut parts = vec![];
             for (i, s) in w.sections.iter().enumerate() {
                 let part = match s {
@@ -172,6 +379,20 @@ impl Meshes {
             let ink = b.ink.as_ref().map_or_else(|| body::Ink::from_value(default_ink), |rows| body::Ink::parse(rows));
             let p = body::build_body(b, &d.rig, &ink);
             let key = format!("*BODIES*{{:{}}}", name.to_uppercase());
+            let solids: Vec<Vec<&[f32]>> = (0..p.parts.len())
+                .map(|j| {
+                    let mut ms: Vec<&[f32]> = p.parts[j].iter().map(|f| f.as_slice()).collect();
+                    ms.extend(p.extras.iter().filter(|e| e.joint == j && e.tint.is_none() && e.tag.is_none()).map(|e| e.mesh.as_slice()));
+                    ms
+                })
+                .collect();
+            let mut samples: Vec<Vec<[f32; 9]>> = solids.iter().map(|ms| surface_samples(ms)).collect();
+            if solids.len() == crate::rig::NJ {
+                let mut jm = [[0.0f32; 16]; crate::rig::NJ];
+                let props = crate::rig::Proportions::of(&d.rig, b);
+                crate::rig::pose_fk(&[0.0; crate::anim::POSE_N], &props, 0.0, 0.0, 0.0, 0.0, b.scale, b.hunch, &mut jm);
+                outer_only(&mut samples, &solids, &jm);
+            }
             let parts = p.parts.into_iter().enumerate().map(|(j, mesh)| mesh.map(|f| m.put(&reg, &format!("{key}.PARTS[{j}]"), f))).collect();
             let extras = p
                 .extras
@@ -185,7 +406,7 @@ impl Meshes {
                 .enumerate()
                 .map(|(i, h)| HullId { joint: h.joint, id: m.put(&reg, &format!("{key}.HULLS[{i}][1]"), h.mesh), tag: h.tag })
                 .collect();
-            m.ids.bodies.insert(name.clone(), BodyIds { parts, extras, hulls });
+            m.ids.bodies.insert(name.clone(), BodyIds { parts, extras, hulls, samples });
         }
 
         // port: duel/lisp/stage.lisp STAGE-INIT

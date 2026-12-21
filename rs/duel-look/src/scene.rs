@@ -139,6 +139,8 @@ pub struct Model<'d> {
     pub brush: crate::fx::vfx::Brush,
     /// DUEL_HITFEEL §7 (B): the damage pose running (`draw::hurt`).
     pub dmg: crate::draw::hurt::Dmg,
+    /// PAINT FLAKES' state (`draw::flakes`).
+    pub flakes: crate::draw::flakes::Flakes,
 }
 
 /// An expression (draw.lisp FACE-OF; `*face-hides*`' rows).
@@ -162,7 +164,12 @@ impl<'d> Model<'d> {
     }
 
     /// port: fighter.lisp SPAWN-FIGHTER's MAKE-MODEL (the struct's defaults) and MAKE-BLADE.
-    fn new(e: Entity, body: &'d str, mirror: bool) -> Model<'d> {
+    fn new(
+        e: Entity,
+        body: &'d str,
+        mirror: bool,
+        flakes: crate::draw::flakes::Flakes,
+    ) -> Model<'d> {
         Model {
             e,
             body,
@@ -197,6 +204,7 @@ impl<'d> Model<'d> {
             hit_flash_n: 0,
             brush: [0.0; 13],
             dmg: crate::draw::hurt::Dmg::default(),
+            flakes,
         }
     }
 }
@@ -207,6 +215,8 @@ pub struct Scene<'d> {
     pub inputs: SceneInputs,
     /// The fighters' models (at most 2 live; a model of a cleared entity stays until its slot is spawned again).
     pub models: Vec<Model<'d>>,
+    /// PAINT FLAKES pools made at start for models in slots not seen yet (a model's pool is on the heap: spawning allocates nothing).
+    pub spare_flakes: Vec<crate::draw::flakes::Flakes>,
     /// SLOW-SNAPSHOT's `*slow-was*`: entity -> x y z yaw before the last sim frame.
     pub slow_was: Vec<(Entity, [f32; 4])>,
     /// `*cine-time-scale*` (CINE-SLOW; CINE-END resets it).
@@ -268,6 +278,9 @@ impl<'d> Scene<'d> {
             data,
             inputs,
             models: Vec::with_capacity(8),
+            spare_flakes: (0..8)
+                .map(|_| crate::draw::flakes::Flakes::default())
+                .collect(),
             slow_was: Vec::with_capacity(duel_sim::consts::MAX_ENTITIES),
             cine_time_scale: 1.0,
             cos: CosRng::default(),
@@ -364,8 +377,17 @@ impl<'d> Scene<'d> {
         match *ev {
             LookEvent::Model { e, kit: KitRef(kit), mirror } => {
                 // port: SPAWN-FIGHTER's MAKE-MODEL and MAKE-BLADE: the slot's earlier model goes
+                // (its PAINT FLAKES pool is the slot's earlier one, cleared: a respawn allocates nothing)
+                let flakes = match self.models.iter().position(|m| m.e.slot() == e.slot()) {
+                    Some(i) => {
+                        let mut f = self.models.remove(i).flakes;
+                        f.reset();
+                        f
+                    }
+                    None => self.spare_flakes.pop().unwrap_or_default(), // (a ninth slot: allocates)
+                };
                 self.models.retain(|m| m.e.slot() != e.slot());
-                self.models.push(Model::new(e, &kit.body, mirror));
+                self.models.push(Model::new(e, &kit.body, mirror, flakes));
             }
             LookEvent::RefreshLook { e, kit: KitRef(kit) } => self.refresh_look(e, kit),
             LookEvent::Alpha { e, a } => {

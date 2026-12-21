@@ -249,16 +249,22 @@ fn black_flame(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], big: bool, seed: f32, fx
     let fl = 0.8 + 0.3 * hash01(seed, 4.1);
     let w = fl * if big { 0.22 } else { 0.11 };
     let m = [0.5 * (x0 + x1), 0.05 + 0.5 * (y0 + y1), 0.5 * (z0 + z1)];
-    fx_crescent(c, p0, p1, m, w, false, 0.14, 620.0 + seed, INK_WASH, 0.85, 0.1);
-    fx_crescent(c, p0, p1, m, 0.4 * w, false, 0.06, 630.0 + seed, INK_CORE, 0.95, 0.14);
+    // (PAINT FLAMES: each wash + core pair one strip of the black flame's paints)
+    let bf = &crate::fx::paint::BLACK_FLAME;
+    if !crate::fx::paint::paint_crescent(c, p0, p1, m, w, 620.0 + seed, 0.85, bf) {
+        fx_crescent(c, p0, p1, m, w, false, 0.14, 620.0 + seed, INK_WASH, 0.85, 0.1);
+        fx_crescent(c, p0, p1, m, 0.4 * w, false, 0.06, 630.0 + seed, INK_CORE, 0.95, 0.14);
+    }
     let nt = if big { 5 } else { 3 };
     for i in 0..nt {
         let u = (0.5 + i as f32) / if big { 5.0 } else { 3.0 };
         let (px, py, pz) = (x0 + u * (x1 - x0), y0 + u * (y1 - y0), z0 + u * (z1 - z0));
         let h = if big { 0.55 } else { 0.3 } * (0.6 + 0.6 * hash01(seed + i as f32, 7.3));
         let sw = 0.15 * (hash01(seed + i as f32, 9.1) - 0.5);
-        fx_crescent(c, [px, py, pz], [px + sw * fz, py + h, pz - sw * fx], [px + 2.0 * sw * fz, py + 0.5 * h, pz - 2.0 * sw * fx], 0.45 * w, true, 0.1,
-                    640.0 + seed + i as f32, INK_WASH, 0.8, 0.12);
+        let (q1, qm) = ([px + sw * fz, py + h, pz - sw * fx], [px + 2.0 * sw * fz, py + 0.5 * h, pz - 2.0 * sw * fx]);
+        if !crate::fx::paint::paint_crescent(c, [px, py, pz], q1, qm, 0.45 * w, 640.0 + seed + i as f32, 0.8, bf) {
+            fx_crescent(c, [px, py, pz], q1, qm, 0.45 * w, true, 0.1, 640.0 + seed + i as f32, INK_WASH, 0.8, 0.12);
+        }
     }
     if big {
         let (bx, by, bz) = (x1 - x0, y1 - y0, z1 - z0);
@@ -273,13 +279,67 @@ fn black_flame(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], big: bool, seed: f32, fx
         (cx, cy, cz) = (cx / cl, cy / cl, cz / cl);
         let a = [ox - l * j0 * cx, oy - l * j0 * cy - tw, oz - l * j0 * cz];
         let e = [ox + l * j1 * cx, oy + l * j1 * cy + tw, oz + l * j1 * cz];
-        fx_crescent(c, a, e, [ox, oy + 0.06, oz], 0.9 * w, false, 0.16, 660.0 + seed, INK_WASH, 0.85, 0.1);
-        fx_crescent(c, a, e, [ox, oy + 0.06, oz], 0.35 * w, false, 0.06, 670.0 + seed, INK_CORE, 0.95, 0.14);
+        if !crate::fx::paint::paint_crescent(c, a, e, [ox, oy + 0.06, oz], 0.9 * w, 660.0 + seed, 0.85, bf) {
+            fx_crescent(c, a, e, [ox, oy + 0.06, oz], 0.9 * w, false, 0.16, 660.0 + seed, INK_WASH, 0.85, 0.1);
+            fx_crescent(c, a, e, [ox, oy + 0.06, oz], 0.35 * w, false, 0.06, 670.0 + seed, INK_CORE, 0.95, 0.14);
+        }
     }
 }
 
 /// The move names of ICHIGO-CHARGED-BLADES' three cases (the move's name: 1 the short blade charged, 2 both, the string after the SA
 /// keeping the side's charge).
+/// The Getsuga's charge (a move of CHARGE_1 / CHARGE_2): the charging blades (base, tip; the glow's blades, `charged_blades`) and their
+/// paints, for the blade's gush (`Flakes::draw`: the blades gush paint flakes and his body sheds none; the user, 2026-12-21:
+/// 「然後一護的月牙天衝蓄力時我希望讓刀身噴湧出顏料片（此時身體停止放出顏料片以強調刀身特效）」). None out of a charge.
+pub fn getsuga_gush(m: &Match, e: Entity, md: &Model, ks: &crate::kits::KitState, kn: &FKnobs, d: &Data) -> Option<super::flakes::Gush> {
+    let f = m.fighter.get(e)?;
+    let mv = (f.state == State::Move).then_some(f.mv).flatten().map(|id| duel_sim::fighter::mv(m, id))?;
+    let name = mv.name.as_str();
+    let ch = if CHARGE_1.contains(&name) {
+        1
+    } else if CHARGE_2.contains(&name) {
+        2
+    } else if RELEASE.contains(&name) || (CHARGE_KEEP.contains(&name) && ks.ic.charged[f.side as usize] > 0) {
+        0 // (the release, and a follow-up that keeps the charge: the trail painted; the user, 2026-12-21: 「也改成焰氣色」)
+    } else {
+        return None;
+    };
+    if md.weapon.is_empty() || md.alpha <= 0.5 {
+        return None;
+    }
+    let kessa = duel_sim::fighter::kit_of(m, e).form == "kessa";
+    let n = if kessa { ch.min(1) } else { ch };
+    let mut segs = [[[0.0; 3]; 2]; 2];
+    for (b, sg) in segs.iter_mut().enumerate().take(n) {
+        let (base, tip) = charged_blade(md, kn, d, b, kessa);
+        *sg = [base, tip];
+    }
+    let paints = if kessa { crate::fx::paint::BLACK_FLAME } else { crate::fx::paint::paints_of(crate::fx::shapes::PAL_REIATSU) };
+    // a flakes a second: the Shikai's 440 (「讓噴湧的數量再增加」); KESSA's two charges 450 / 600; the release none (its trail painted)
+    let rate = match (ch, kessa) {
+        (0, _) => 0.0,
+        (1, true) => 450.0,
+        (_, true) => 600.0,
+        (_, false) => GUSH_RATE,
+    };
+    Some(super::flakes::Gush { segs, n, paints, rate })
+}
+
+/// The Getsuga's release (NS2's third segment): no gush, the blade's trail in the flame's paints.
+const RELEASE: [&str; 2] = ["ic-n2c", "ic-k-n2c"];
+/// The Shikai's charges' gush (flakes a second).
+const GUSH_RATE: f32 = 440.0;
+
+/// Charged blade B's base and tip: the short blade in the left hand first (the Shikai), else the slab in the right.
+fn charged_blade(md: &Model, kn: &FKnobs, d: &Data, b: usize, kessa: bool) -> ([f32; 3], [f32; 3]) {
+    let jm = &md.joints;
+    if b == 0 && !kessa {
+        (joint_point(&jm[kn.ji.weapon_l], [0.0, 0.0, 0.0]), joint_point(&jm[kn.ji.weapon_l], [0.0, -0.9, 0.0]))
+    } else {
+        (joint_point(&jm[kn.ji.weapon_r], [0.0, 0.0, 0.0]), held_tip(&jm[kn.ji.weapon_r], d.weapons[md.weapon].len))
+    }
+}
+
 const CHARGE_1: [&str; 5] = ["ic-n2a", "ic-sa-g1", "ic-k-n2a", "ic-k-sa-g1", "ic-k-as2"];
 const CHARGE_2: [&str; 7] = ["ic-n2b", "ic-sa-g2", "ic-k-n2b", "ic-k-sa-g2", "ic-k-as2b", "ic-as2", "ic-as2b"];
 const CHARGE_KEEP: [&str; 16] = [
@@ -301,17 +361,12 @@ fn charged_blades(c: &mut Ctx, m: &Match, f: &duel_sim::components::Fighter, md:
         _ => 0,
     };
     let swing = mv.is_some_and(|mv| f.phase == Some(Phase::Main) && f.sf >= (mv.s - 4) as i64 && f.sf < (mv.s + mv.a + 3) as i64);
-    let jm = &md.joints;
     let dr = drawing_no(c.clock, 12.0);
     ic.charged[side] = ch;
     for b in 0..2 {
         let ti = 2 * side + b;
         if (b as i64) < (if kessa { ch.min(1) } else { ch }) && !md.weapon.is_empty() && md.alpha > 0.5 {
-            let (base, tip) = if b == 0 && !kessa {
-                (joint_point(&jm[kn.ji.weapon_l], [0.0, 0.0, 0.0]), joint_point(&jm[kn.ji.weapon_l], [0.0, -0.9, 0.0]))
-            } else {
-                (joint_point(&jm[kn.ji.weapon_r], [0.0, 0.0, 0.0]), held_tip(&jm[kn.ji.weapon_r], d.weapons[md.weapon].len))
-            };
+            let (base, tip) = charged_blade(md, kn, d, b, kessa);
             let ([x0, y0, z0], [x1, y1, z1]) = (base, tip);
             let mid = [0.5 * (x0 + x1), 0.06 + 0.5 * (y0 + y1), 0.5 * (z0 + z1)];
             let fl = 0.85 + 0.15 * hash01(dr + b as f32, 2.3);

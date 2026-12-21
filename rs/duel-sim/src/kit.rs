@@ -452,7 +452,7 @@ pub fn reg_of(c: Character) -> Option<&'static Reg> {
 }
 
 /// The :hooks keys that name a look (`Reg.looks` holds their symbols).
-const LOOK_KEYS: [&str; 8] = ["draw", "pose", "hit-fx", "armored-fx", "planted", "victim-look", "hud-tag", "deck"];
+const LOOK_KEYS: [&str; 9] = ["draw", "pose", "hit-fx", "armored-fx", "planted", "victim-look", "hud-tag", "deck", "gush"];
 
 /// A registered kit's table against its data (`Kit.hooks`, key → symbol): every sim key set and every set field named by the data,
 /// every look's symbol in `Reg.looks`, the Soul Break cinematic (:soul-break-cine) one of the kit's; else an error naming the kit,

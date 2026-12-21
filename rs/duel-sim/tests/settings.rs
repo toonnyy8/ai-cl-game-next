@@ -53,13 +53,14 @@ fn saved_settings_roundtrip() {
     assert!(!b.settings.cam_behind(), "CAMERA SIDE in force");
     assert_eq!(msg.to_string(), format!("duel page: coarse NIL hand LEFT settings ({})", m.settings.ix.map(|v| v.to_string()).join(" ")));
 
-    // nothing saved: the defaults, as the frozen key's boot line prints them
+    // nothing saved: the defaults, as the frozen key's boot line prints them, plus PAINT FLAKES ON (a 12th value: the key's line
+    // retired, docs/bevy/PARITY_RETIRED.md, STYLE_OIL §5)
     let (b, msg) = boot(&Default::default());
     assert_eq!((b.settings, b.binds), (Match::new(data()).settings, d));
-    assert_eq!(msg.to_string(), "duel page: coarse NIL hand RIGHT settings (0 1 2 2 0 0 0 0 0 0 5)");
+    assert_eq!(msg.to_string(), "duel page: coarse NIL hand RIGHT settings (0 1 2 2 0 0 0 0 0 0 5 0)");
     // settings-saved's page (INDEX: 11=1 HAND LEFT, 14=2 CAMERA SIDE, 16=1 HINT OFF, 20=3 VOLUME 2): its .log's line
     let page = [(11, 1), (14, 2), (16, 1), (20, 3)].into_iter().collect();
-    assert_eq!(boot(&page).1.to_string(), "duel page: coarse NIL hand LEFT settings (0 0 2 2 1 0 0 0 0 0 2)");
+    assert_eq!(boot(&page).1.to_string(), "duel page: coarse NIL hand LEFT settings (0 0 2 2 1 0 0 0 0 0 2 0)");
 }
 
 /// Review Focus 4: storage blocked (pwa.js answers 0), a value past a row's options, a negative one, a binding code that is no key or

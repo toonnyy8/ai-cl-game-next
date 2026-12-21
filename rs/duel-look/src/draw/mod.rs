@@ -4,6 +4,7 @@ pub mod camera;
 pub mod consing;
 pub mod debug;
 pub mod fighter;
+pub mod flakes;
 pub mod frame;
 pub mod hem;
 pub mod hurt;
@@ -185,6 +186,7 @@ pub fn draw_frame(sc: &mut Scene, m: &mut Match, rdt: f32, out: &mut FrameOut) {
     let aspect = sc.aspect();
     sc.draw.camera.update(aspect);
     mark!(0);
+    sc.fx.paint_mesh = if flakes_on(sc.data, m) { sc.fl.ids.flake } else { 0 }; // (PAINT FLAMES follow the PAINT FLAKES setting)
     if !m.turbo {
         let cdt = if fx_frozen_p(sc, m) { 0.0 } else { rdt }; // (CINE-DT: unscaled)
         draw_scene(sc, m, fdt, cdt, out);
@@ -313,4 +315,14 @@ fn end_frame(sc: &mut Scene, out: &mut FrameOut) {
     frame::fill_post(out, &d.env, &mut d.post, inp.width, inp.height, inp.render_scale, inp.scene_scale_cap);
     let nl = frame::select_lights(out, &d.camera);
     frame::fill_frame_uniforms(out, &d.env, &d.post, &d.camera, nl, inp.pixel_lights, inp.msaa);
+}
+
+/// The PAINT FLAKES setting is ON (docs/style/STYLE_OIL.md §5).
+pub fn flakes_on(d: &duel_data::Data, m: &Match) -> bool {
+    let rows = d.tuning["*SETTINGS*"]
+        .as_array()
+        .expect("tuning *SETTINGS*");
+    rows.iter()
+        .position(|r| r[0] == "flakes")
+        .is_some_and(|i| m.settings.ix[i] == 0)
 }

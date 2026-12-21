@@ -123,7 +123,10 @@ fn mesh_table_matches_key() {
     let mut table: BTreeMap<u32, (String, u32)> = d.mesh_ids().into_iter().map(|(id, p, v)| (id, (p, v))).collect();
     let key = key_names();
     // Rukia's 205 meshes (DUEL_RUKIA_CORE batch 1's 96, the zero / Bankai bodies' and the ice blade's 105, and the four bodies' `face-closed` extras, DEVLOG §925) have ids 670..875 and no key: the frozen build has no Rukia
-    let rukia = table.split_off(&670);
+    let mut rukia = table.split_off(&670);
+    // PAINT FLAKES' flake (875, docs/style/STYLE_OIL.md §5): no key either
+    let flake = rukia.split_off(&875);
+    assert!(flake.len() == 1 && flake[&875].0 == "*PAINT-FLAKE*", "the flake mesh: {flake:?}");
     assert!(rukia.len() == 205 && rukia.keys().copied().eq(670..875) && rukia.values().all(|(p, _)| p.contains("RU-") || p.contains("RUKIA") || p.contains("SODE-NO-SHIRAYUKI")), "{} meshes above the key", rukia.len());
     assert_eq!(table.len(), 670);
     // a retired mesh keeps its id and path; its vertex count is the rebuilt one
@@ -145,7 +148,7 @@ fn meshes_match_key() {
     // the filled ids are exactly the in-scope names
     let want: Vec<u32> = names.iter().filter(|(_, (n, _))| in_scope(n)).map(|(id, _)| *id).collect();
     let got: Vec<u32> = m.filled().filter(|&id| id < 670).collect(); // (Rukia's 670.. have no key: mesh_table_matches_key)
-    assert_eq!(m.filled().count() - got.len(), 205, "Rukia's meshes");
+    assert_eq!(m.filled().count() - got.len(), 206, "Rukia's meshes and PAINT FLAKES' flake (875)");
     assert_eq!(want.len(), 670, "368 before M4a, Hisagi's 85, Yamamoto's and the skeleton's 217 (M4b): the whole registry");
     let extra: Vec<_> = got.iter().filter(|id| !want.contains(id)).map(|id| &names[id].0).collect();
     let missing: Vec<_> = want.iter().filter(|id| !got.contains(id)).map(|id| &names[id].0).collect();
