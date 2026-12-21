@@ -5314,3 +5314,19 @@ does not want TABA to move the victim, 4 is the clean alternative and 2 the chea
 Asked with candidates 1–4 above (the drag to 3.0 m recommended), the user answered 「不變」: the ranges stay as they are. NS2 b 叩 TATAKI
 keeps its 3.0 m close-in push (§28.8); a 束 TABA landing at 3.5–4.95 m goes on as `a`, a whiffed `b`, `c`. Closed; reopen only on the
 user's word. The 7 f slack of §30.2 stays.
+
+## 31. Three reach gaps in the Bankai's routes: kept as they are (the user, 2026-12-21)
+
+The retrospection run of 2026-12-21 (DEVLOG §946) stepped the real sim over every Bankai link (a passive standing Kenpachi, d0 0.5–7 m,
+rulings off and `Rulings::ALL` the same). On frames every link is a true combo (−2 to −17 f); three are lost to distance:
+
+| Route | Where it fails | Why |
+|---|---|---|
+| Ranged J3 / J4 (`hs-r-na3` / `na4`) → AS2 | the victim at 4.95–6.4 m (4.9 against Ichigo) | the J string hits out to 6.4 m; AS2a's 90° arc reaches 4.5 m (about 4.9 with the body), so AS2 whiffs and AS2b lands on a free victim (+32 f). §28.6 once had AS2a "along the chain to 6.5"; the later reach table made it 4.5 |
+| Ranged SA-g (聚) → AS1 | the victim at 2.5–2.95 m | a 聚 NS2a landed at its near edge leaves him inside AS1's 3.0 m dead zone; §29 lifts the dead zone only after a cancel |
+| Any NS last segment (`hs-r-n1c`, `n2c`, `hs-b-n1c`, `n2c`) → SA | always | the c segments knock down, and a knockdown leaves no stun to link into; the knockdown ends the route (in the bind he also ends at 1.23–1.73 m, past `hs-b-sa`'s 1.5 m) |
+
+Asked with the options (AS2 to about 6.4 m or a chase after a J; AS1's dead zone lifted after a J / SA, or the SA pushing him out; the
+knockdown written down as the route's end), the user answered 「三個都不變，紀錄到文件中」: all three stay as they are. The third is the
+core system's rule that a route's last segment ends it (DUEL_CORE). With §30.5's NS2a → NS2b at 3.5–4.95 m, these are the Bankai's
+known reach gaps. Closed; reopen only on the user's word. The probe's tables: `~/.claude/rho-runs/20261220T193200Z-ai-cl-game-next/probe/cand_0_task_2.md`, `cand_1_task_2.md` (local, not in the repo).
