@@ -678,6 +678,24 @@ fn awakened_hazards_fire_and_frost_melee_chills() {
     }
 }
 
+/// The Bankai runs out inside its J string with the next J already latched: the string ends and the match goes on (it halted the game:
+/// absolute zero has no link from ru-b-j1; DEVLOG §959).
+#[test]
+fn the_bankai_runs_out_with_a_link_latched() {
+    let (mut m, mut s) = zero_match();
+    let (p1, p2) = (m.p1, m.p2);
+    duel_sim::gauges::set_form(&mut m, p1, Form::Bankai);
+    m.transform.get_mut(p2).unwrap().pos = [m.transform.get(p1).unwrap().pos[0] + 1.0, 0.0, m.transform.get(p1).unwrap().pos[2]];
+    let j1 = m.data.moves.iter().position(|x| x.name == "ru-b-j1").unwrap() as u16;
+    duel_sim::fighter::start_move(&mut m, p1, duel_sim::components::MoveId(j1), None);
+    step_n(&mut m, &mut s, 3);
+    m.fighter.get_mut(p1).unwrap().queued = Some(duel_sim::components::Queued::Q);
+    duel_sim::gauges::set_form(&mut m, p1, Form::Zero);
+    step_n(&mut m, &mut s, 60);
+    assert!(m.fatal.is_none() && form(&m) == Form::Zero);
+    assert_eq!(m.fighter.get(p1).unwrap().queued, None);
+}
+
 /// The debug script 85000 -> 85006 -> 85007 -> 85008 (and the probe line): awaken now, cold 260, the Bankai now.
 #[test]
 fn debug_script_awakens_and_enters_the_bankai() {

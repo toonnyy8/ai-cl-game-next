@@ -886,3 +886,67 @@ The user (2026-12-20): 「繼續」. Installed from the pipeline (sources in `do
   hit timed on the row's `striker` (a palm strike was timed on the blade); the brief's sheet carries the row's `striker`, `skip` and a
   stance's `measure`. Row changes: as2's rip moved to the spike (L2); as1's aim side 0–0.25 → 0–0.3 m; stance-3's tip forward ≥ 1.15 m.
 - Left: groups 5 and 7–10 (静止 + AS3/AS3b, the Bankai NA, 霞の柱, 白霞の波, 風化); the L1 / L2 / L4 looks.
+
+## 19. Her play, second look (2026-12-23)
+
+The user: 「你能再幫我改善露琪亞的遊戲性設計嗎？」, 「你先看一下放置在歷史 branch 中的原版露琪亞玩法，在思考要怎麼進行修改」.
+
+**What she really plays** (NORMAL, 40 matches against each of the other four (the one brain: three, the halt below cut its Yamamoto run); `duel-tools arena` on the branch `wip-one-stage2`, `--moves 1`;
+per match, today's CPU / the one brain, which looks for what pays):
+
+| | today's CPU | the one brain |
+|---|---|---|
+| Time in the Shikai / absolute zero / the Bankai | 128 / 228 / **0.2 s** | 30 / 70 / **0 %** |
+| The six switch routes, starts (18 moves) | **1.0** | **0** |
+| AS1 among her AS, Shikai / zero | 80 / 84 % | 81 / 83 % |
+| Wins against K / I / H | 2.5 / 22.5 / 2.5 % | 55 / 92.5 / 77.5 % |
+
+- **The Bankai is out of reach**: a match in zero pays about 100 SP segments x −12 against 273; only a new pointer cools (+33 net), and
+  J1-J2 > AS1 keeps writing pointer 1.
+- **The switch routes have no window**: they open when the awakening gauge has been full once, which is when she awakens and loses them.
+- **The numbers are not the fault**: played for what pays, the same kit wins; so no damage buff.
+- The frost slows and leads to nothing: no decision hangs on it.
+
+**What the old Rukia had and the port dropped** (DUEL_RUKIA, DUEL_RUKIA_TYBW §4): the Shikai built frost layers on him and each string's end
+burst its own number for its own benefit; absolute zero was a wager (colder: slower, stronger; guarding and blocked blades cooled her, a Hoho
++50, acting and time warmed her). The core system has no guard, so the cooling lost its source.
+
+**Found on the way**: the Bankai running out with a J latched halted the game (`kit_next` "a latched link"); fixed, `rukia.rs`
+`the_bankai_runs_out_with_a_link_latched`.
+
+### 19.1 Decided (the user, 2026-12-23: 「照你建議的處理」, to the lead's three questions)
+
+| # | Question | Decision | Replaces |
+|---|---|---|---|
+| R30 | Both old cores back on the two buttons: the frost layers (Shikai) and the cold wager (absolute zero)? | yes; absolute zero first, then the Shikai | the frost that only slows; §15.1's cooling |
+| R31 | The Shikai's switch routes open while he carries frost | yes | R11 「一樣要滿過一次」 (a full gauge still opens them too; the 1.15x gauge stays) |
+| R32 | Holding J in absolute zero cools her | yes | R24 「沒有，純騙時機」 (no damage or guard break: only the cold) |
+
+R1 and R6 stand: a new pointer cools, SP warms a little, the bottom is the Bankai.
+
+### 19.2 The rules to build (every number a knob for play)
+
+**Absolute zero, the cold wager** (`Gauges.meter`, 0-273; `rukia/state.rs`):
+
+| Event | Cold | Was |
+|---|---|---|
+| A cancel (相消) she takes part in, once an exchange | +30 | 0 |
+| A Hoho she makes | +20 | 0 |
+| J held past its tell, a step | +0.7 (at most 42 a hold) | 0 |
+| AS writes a new pointer / a temporary switch | +45 / +55 | same |
+| An SP segment paid | -4 | -12 |
+| Time, a second (not in a cinematic) | -3 | 0 |
+| A hit she takes | -0.1 x its damage | 0 |
+
+Rungs keep their SP and Kikon factors, and add at -18 / -50 / -150: her walk and run x 0.95 / 0.88 / 0.80; an opponent within 4 m who moves
+away from her x 0.85 / 0.75 / 0.65. The target is one or two Bankais a match (counted by `duel-tools arena --moves 1`); the lead tunes.
+
+**The Shikai, frost layers on him** (0-3, in her `Rus`):
+- Built by an NS or switch segment that lands: +1 a segment; the pillar of 月白 (`ru-n3b`) +2. A J hit adds none and restarts the thaw.
+- Thaw: one layer every 150 steps without a new one. His walk and run x 0.85 / 0.70 / 0.55 (the circle's and 氷縛's x0.7 stay; the slowest
+  counts).
+- Burst by a landed AS: **AS1 one layer**: +20 damage, and she leaps back 2.5 m in place of the rope's pull; **AS2 up to two**: +10
+  flash step a layer; **AS3's second hit all**: +35 damage a layer. No layer: as today.
+- With a layer on him the temporary switch is open. Her awakening leaves the layers to thaw; the awakened moves neither add nor burst.
+- To be drawn (the lead): the layers on his body and in the HUD.
+

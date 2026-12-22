@@ -464,7 +464,10 @@ pub fn move_commands(m: &mut Match, e: Entity, id: MoveId, sf: i64) -> bool {
     {
         return false;
     }
-    let n = kit_next(m.data, kit, name, queued_cmd(q)).expect("a latched link");
+    let Some(n) = kit_next(m.data, kit, name, queued_cmd(q)) else {
+        fighter_mut(m, e).queued = None; // (his form ran out inside the string: the new form has no link from this move, so it ends)
+        return false;
+    };
     let n = match hooks_of(m, e).link_move {
         Some(h) => h(m, e, n), // (a kit's :link-move may swap the link: Hisagi's gathered J)
         None => n,
