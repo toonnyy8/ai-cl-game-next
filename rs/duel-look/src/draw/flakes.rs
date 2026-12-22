@@ -85,6 +85,8 @@ struct Flake {
     dir: [f32; 3],
     n: [f32; 3],
     col: [f32; 3],
+    /// A flame's flake (a gush, a trail in its paints): its colour runs over them as it ages (STYLE_OIL §6.13), COL unused.
+    paints: Option<crate::fx::paint::Paints>,
     len: f32,
     wid: f32,
     age: f32,
@@ -333,11 +335,7 @@ impl Flakes {
                 unit(cross(n, [0.0, 1.0, 0.0]))
             };
             let col = [s[6], s[7], s[8]];
-            let col = match (paint, tint) {
-                (Some(p), _) => p.cols[((h(13.0) * p.n as f32) as usize).min(p.n - 1)], // (a gush's paints: the blade's flame)
-                (None, Some(k)) => [col[0] * k[0], col[1] * k[1], col[2] * k[2]],
-                (None, None) => col,
-            };
+            let col = tint.map_or(col, |k| [col[0] * k[0], col[1] * k[1], col[2] * k[2]]);
             let life = f_min(0.7, 0.15 + 0.0175 * len(v)) * (0.8 + 0.4 * h(6.0)); // (halved, the user 2026-12-20: 「所有角色身上（含武器）的顏料塊消失時間也一同減半」)
             let slot = self.slot();
             self.pool[slot] = Flake {
@@ -350,6 +348,7 @@ impl Flakes {
                 dir,
                 n,
                 col,
+                paints: paint.copied(),
                 len: 1.41 * f_min(0.15, 0.045 + a * 0.0006) * (0.8 + 0.4 * h(4.0)), // (×1.41 with half the flakes (the user, 2026-12-21: 「請把角色跟鏈放出的顏料片再減半」))
                 wid: 1.41 * (0.024 + 0.016 * h(5.0)),
                 age: 0.0,
@@ -386,7 +385,6 @@ impl Flakes {
             let v = [0, 1, 2].map(|c| n[c] * out + [0.0, up, 0.0][c] + along[c] * sl);
             let dir = unit(v);
             let fn_ = unit(cross(dir, if dir[1].abs() < 0.9 { [0.0, 1.0, 0.0] } else { [1.0, 0.0, 0.0] }));
-            let col = paints.cols[((h(7.0) * paints.n as f32) as usize).min(paints.n - 1)];
             let life = 0.3 + 0.25 * h(8.0);
             let slot = self.slot();
             self.pool[slot] = Flake {
@@ -394,7 +392,8 @@ impl Flakes {
                 v,
                 dir,
                 n: fn_,
-                col,
+                col: [0.0; 3],
+                paints: Some(*paints),
                 len: 0.1 + 0.08 * h(9.0),
                 wid: 0.05 + 0.03 * h(10.0),
                 age: 0.0,
@@ -518,7 +517,7 @@ impl Flakes {
                 flake,
                 &m,
                 &DrawOpts {
-                    tint: Some(f.col),
+                    tint: Some(f.paints.as_ref().map_or(f.col, |p| crate::fx::paint::ramp(p, f.age / f.life))),
                     toon: Some(toon),
                     ..DrawOpts::default()
                 },
@@ -667,6 +666,7 @@ impl ChainFlakes {
                     dir: back,
                     n: nn,
                     col,
+                    paints: None,
                     len: sh.size * 0.06 * (0.8 + 0.4 * h(4.0)),
                     wid: sh.size * (0.022 + 0.012 * h(5.0)),
                     age: 0.0,

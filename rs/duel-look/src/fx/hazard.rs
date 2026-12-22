@@ -2,6 +2,7 @@
 //! ground cut (vfx.lisp VFX-LINE-CUT, %CRACK); a kit's look hazards through the registry (`kits::hz_look`). The drawings of
 //! Kenpachi's (ken-art.lisp's chigiri / tategoto looks) and Ichigo's simpler ones (the crescent, the burst / zanzo / RENZAN looks) live
 //! here; their registry functions, and every other kit's hazard looks, are in the kits' modules.
+use super::paint::{paint_wave, paints_of, BLACK_CHARGE};
 use super::shapes::*;
 use super::vfx::{n_of, t_blob};
 use super::{Ctx, Mode, P_T_SHARD};
@@ -417,6 +418,15 @@ pub fn vfx_ic_crescent(c: &mut Ctx, x: f32, y: f32, z: f32, yaw: f32, w: f32, k:
     let (x0, z0, x1, z1) = (x - hw * px, z - hw * pz, x + hw * px, z + hw * pz);
     let (bx, bz, rw, ahead) = (x + 0.5 * w * fx, z + 0.5 * w * fz, 0.035 * w, 0.04 * w);
     let (p0, p1) = ([x0, y - dy, z0], [x1, y + dy, z1]);
+    // (STYLE_OIL §8.1: paint flakes on the plate's own crescent, its wake up to 0.3 x its width; the seed fixed, no redraw at 12 Hz)
+    let paints = match core {
+        3 => paints_of(PAL_REIATSU),
+        4 => BLACK_CHARGE,
+        _ => paints_of(PAL_BLOOD),
+    };
+    if paint_wave(c, p0, p1, [bx, y, bz], if core == 4 { 0.16 } else { 0.11 } * w, [fx, 0.0, fz], 0.3 * w, 300.0 + tilt, k, &paints) {
+        return;
+    }
     if core == 4 {
         fx_crescent(c, p0, p1, [bx + ahead * fx, y, bz + ahead * fz], 0.24 * w, false, 0.1, 330.0 + dr, INK + PAL_SMOKE, 0.55 * k, 0.06);
         fx_crescent(c, p0, p1, [bx + 2.5 * ahead * fx, y, bz + 2.5 * ahead * fz], 0.2 * w, false, 0.18, 340.0 + dr, INK + PAL_BLACK_SMOKE, 0.8 * k, 0.08);

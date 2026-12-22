@@ -336,7 +336,7 @@ The user, on 1797870003-22b6: 「我怎麼看像是組成劍八燄氣的顏料�
 - Shots: four moments of Kenpachi's reiatsu 0.15 s apart, the tongues' heights steady and the flakes streaming up. Clippy 0,
   page-smoke 18/18. Playtest Artifact 1797872959-cdce.
 
-### 6.8 A flake keeps its paint (2026-12-22, prototype)
+### 6.8 A flake keeps its paint (2026-12-22, prototype; replaced by §6.13 the same day)
 
 The user, on 1797872959-cdce: 「我知道哪裡還怪怪的了，每個顏料片產生後的顏色都應該要固定下來，但目前焰氣的顏料片會隨位置變化。應該要是所有顏色的顏料片都從基底一同生成，但是會分別在不同位置才消失來做到顏色區分」
 - A rising strip's (`u_end` > 1, every flame and aura) flake picks one paint at the base and keeps it. Paint j of N dies at
@@ -415,6 +415,21 @@ The user: 「然後卍解的月牙蓄力時，從刀噴發出的顏料片也請�
 - Shots: KESSA's NS2a (74001, 2441 pointer 2, Shift + J) gushing black and dark grey. Clippy 0, host tests 138 / 0, page-smoke 18/18.
   Playtest Artifact 1797884120-f990 (with §6.11's dark grey clones).
 
+### 6.13 A flake changes its paint as it rises (2026-12-22, final: 「可以」, the gates in DEVLOG §952)
+
+The user: 「我決定讓顏料片能改變顏色，請以此讓焰氣相關的視覺效果變得更整潔一些」. It replaces §6.8 (a flake's paint fixed at birth).
+- **One colour a height** (`paint::ramp`): a flake's paint follows how far it has risen, the same for every flake there, no jitter: an
+  even band a paint, each melting into the next over its last RAMP_BLEND 0.4. Before, every paint was mixed at the base.
+- **Every flake rises the whole way** (no paint dies low any more): one life, PUFFS puffs of it. `rising_paint` and the per-paint lives
+  are gone; the count is the same.
+- **The blade's gush and the flame-painted trails** (Ichigo's charge and release, Yamamoto's swings) run through their paints by age
+  (`Flake.paints`), where each flake took one at random.
+- **No round drops** among an aura's flakes (`flecks`, 殘日獄衣's scraps): with PAINT FLAKES on they are not made (§8 row 8, the auras' part).
+- **Deeper base paints**: the base is all the first paint now, so it read brighter. REIATSU and BLOOD: §8.1's table; FIRE and FLAME keep
+  their paints, glow 0.3 → 0.1.
+- Slash marks (§7) go through the same ramp: the dark tail melts into the blade's colour instead of a jittered border.
+- PAINT FLAKES off: unchanged. Test `a_ramp_runs_from_the_first_paint_to_the_last_without_a_jump`.
+
 ## 7. Paint slash marks, no ink smear (2026-12-21, prototype)
 
 The user (2026-12-21): 「我想將目前的水墨斬痕修改成顏料片風格，而且現在因為武器也會在軌道上留下顏料片的痕跡，很大程度已經能替代原本的斬痕了」.
@@ -458,7 +473,7 @@ The user (2026-12-22): 「幫我 commit 後依據 docs/style/STYLE_OIL.md 的內
 Artifact 1797884120-f990, with one fix the gates found: KESSA's Kikon with its coated clones queues 6390 draw records, past the frame
 queue's reserve, so `DQ_RESERVE` 6144 → 8192 (the renderer's own cap; nothing was dropped on screen). Gates: DEVLOG §950.
 
-## 8. Consistency audit of the effects (2026-12-22; a read-only check, nothing changed yet)
+## 8. Consistency audit of the effects (2026-12-22; the first batch: §8.1)
 
 The user (2026-12-22): 「你幫我檢查下目前的特效風格還有哪些地方不一致的」. Method: every effect primitive's callers in `rs/duel-look/src`, then 12
 scripted scenes on `dist/rs-release` (Artifact 1797884120-f990's build). Finding: two drawing methods share the screen. Flakes: the
@@ -481,7 +496,7 @@ swings' trails, the auras, the body's shed flakes, the hit's slash marks. Still 
 
 Not shot: Rukia's ice effects and the whole cinematics.
 
-**Proposed rule (the lead's; NOT approved by the user yet)**
+**The rule** (the lead's proposal; the user, 2026-12-22, told to go on by this document: 「依據 docs/style/STYLE_OIL.md 的內容繼續」)
 - Energy, fire and waves become flakes: rows 1, 2, 4, 5, 8, 9.
 - Impact signs stay ink (the hit star, the clash, focus lines, ground cracks): they last a few frames and a solid shape reads best. The
   fire hit's star (row 7) becomes flakes.
@@ -497,3 +512,20 @@ Not shot: Rukia's ice effects and the whole cinematics.
    size: judge it in stills. Cores 1 and 2 (the cinematics') need the same look decided.
 
 The stills: `build/fxaudit/sheet-{a,b,c,d}.jpg` (git-ignored, local); `gen.py OUTDIR` writes the 12 scene scripts for `tools/run.mjs`.
+
+### 8.1 The first batch: rows 1, 2, 3 (2026-12-22, final: 「可以」, the gates in DEVLOG §952)
+
+- **The flying Getsuga** (`paint::paint_wave`, called by `vfx_ic_crescent` for every core): WAVE_N 170 flakes a crescent on the plate's own
+  curve. WAVE_BODY 0.72 of them are the crescent: along it, bunched on its middle line, the first paint there and the later ones toward
+  the edges; the others its wake, left up to 0.3 x its width behind, turning to the flight and shrinking. Half-thickness 0.11 x the
+  width, KESSA's 0.16 (black needs the mass). A first version with every flake drifting back read as a scatter, not a crescent. The tips
+  are where they were (the hit size unchanged). JUJISHO in gold, KESSA's in ink black and dark grey.
+- **KESSA's release trail** takes BLACK_CHARGE: no crimson left in her Getsuga (`BLACK_FLAME` removed).
+- **Paints**, old → new:
+
+| Palette | Base | Middle | Tip | Glow |
+|---|---|---|---|---|
+| REIATSU (Kenpachi, Ichigo's Shikai Getsuga) | 1, .957, .78 → .84, .59, .08 | 1, .847, .227 → .72, .45, .05 | .784, .541, .039 → .42, .25, .03 | .35 → .02 |
+| BLOOD (Kenpachi's Bankai, blood marks) | .816, .063, .11 → .66, .04, .07 | .416, 0, .031 → .36, 0, .03 | .04, 0, .008 | .2 → .05 |
+
+- Open: rows 4, 5, 7, 8 (the smoke round other effects), 9; rows 6, 10, 11 have no proposal.

@@ -31,10 +31,12 @@ pub fn paints_of(pal: f32) -> Paints {
     let p = f_mod(q, 16.0);
     match p as i32 {
         // (STYLE_OIL §6.3, the user, 2026-12-21: 「山本的火焰焰氣跟殘日獄衣的火焰根基太亮的，我希望使用更加深沉濃烈的顏色來替代」: no
-        // pale yellow at the base; deep orange, crimson, a maroon tip; less glow. Was [1, .894, .514] [1, .353, .118] [.722, .102, .047], .45)
-        x if x == PAL_FIRE as i32 => p3([0.93, 0.36, 0.06], [0.72, 0.1, 0.035], [0.34, 0.03, 0.025], 0.3),
+        // pale yellow at the base; deep orange, crimson, a maroon tip; less glow. Was [1, .894, .514] [1, .353, .118] [.722, .102, .047], .45; §6.13: glow .3 → .1, the base all one paint now)
+        x if x == PAL_FIRE as i32 => p3([0.93, 0.36, 0.06], [0.72, 0.1, 0.035], [0.34, 0.03, 0.025], 0.1),
         x if x == PAL_EMBER as i32 => p2([0.91, 0.188, 0.102], [0.416, 0.039, 0.024], 0.35),
-        x if x == PAL_REIATSU as i32 => p3([1.0, 0.957, 0.78], [1.0, 0.847, 0.227], [0.784, 0.541, 0.039], 0.35),
+        // (STYLE_OIL §8.1: deep gold, amber, bronze; no pale yellow and less glow at the base. Was [1, .957, .78] [1, .847, .227]
+        // [.784, .541, .039], .35)
+        x if x == PAL_REIATSU as i32 => p3([0.84, 0.59, 0.08], [0.72, 0.45, 0.05], [0.42, 0.25, 0.03], 0.02),
         x if x == PAL_INK as i32 => p2([0.047, 0.047, 0.071], [0.149, 0.157, 0.2], 0.0),
         x if x == PAL_STEEL as i32 => p2([0.784, 0.831, 0.894], [0.478, 0.549, 0.659], 0.25),
         x if x == PAL_HIT as i32 => p2([1.0, 1.0, 1.0], [0.784, 0.8, 0.839], 0.4),
@@ -42,13 +44,15 @@ pub fn paints_of(pal: f32) -> Paints {
         x if x == PAL_DUST as i32 => p2([0.651, 0.667, 0.714], [0.416, 0.431, 0.486], 0.0),
         x if x == PAL_ASH as i32 => p2([0.816, 0.824, 0.847], [0.541, 0.557, 0.604], 0.1),
         x if x == PAL_SOUL as i32 => p2([0.902, 0.925, 0.957], [0.604, 0.659, 0.745], 0.3),
-        x if x == PAL_BLOOD as i32 => p3([0.816, 0.063, 0.11], [0.416, 0.0, 0.031], [0.04, 0.0, 0.008], 0.2),
+        // (§6.13: every flake at the base is the first paint now, so it went deeper and lost its glow. Was [.816, .063, .11]
+        // [.416, 0, .031] [.04, 0, .008], .2)
+        x if x == PAL_BLOOD as i32 => p3([0.66, 0.04, 0.07], [0.36, 0.0, 0.03], [0.04, 0.0, 0.008], 0.05),
         x if x == PAL_BLACK_SMOKE as i32 => p2([0.063, 0.063, 0.094], [0.228, 0.243, 0.298], 0.0),
         x if x == PAL_BLUE as i32 => p3([1.0, 1.0, 1.0], [0.38, 0.639, 1.0], [0.122, 0.314, 0.722], 0.4),
         x if x == PAL_JADE as i32 => p3([0.918, 0.957, 0.933], [0.612, 0.769, 0.675], [0.431, 0.604, 0.502], 0.3),
         x if x == PAL_GOLD as i32 => p3([1.0, 0.965, 0.863], [0.847, 0.753, 0.502], [0.722, 0.604, 0.353], 0.3),
-        // (STYLE_OIL §6.3: 殘日獄衣, deeper too. Was [.98, .859, .647] [.945, .514, .286] [.557, .278, .216], .45)
-        x if x == PAL_FLAME as i32 => p3([0.85, 0.3, 0.07], [0.58, 0.1, 0.05], [0.28, 0.04, 0.035], 0.3),
+        // (STYLE_OIL §6.3: 殘日獄衣, deeper too. Was [.98, .859, .647] [.945, .514, .286] [.557, .278, .216], .45; §6.13: glow .3 → .1)
+        x if x == PAL_FLAME as i32 => p3([0.85, 0.3, 0.07], [0.58, 0.1, 0.05], [0.28, 0.04, 0.035], 0.1),
         _ => p2([1.0, 1.0, 1.0], [0.784, 0.8, 0.839], 0.3),
     }
 }
@@ -60,11 +64,8 @@ pub fn tongue01(c: &Ctx, clock: f32, i: f32, seed: f32) -> f32 {
     if c.fx.paint_mesh != 0 { super::shapes::hash01(i, seed) } else { super::shapes::flow01(clock, i, seed) }
 }
 
-/// Ichigo's black flame on the slab: ink black, charcoal, a crimson tip.
-pub const BLACK_FLAME: Paints = p3([0.03, 0.03, 0.045], [0.15, 0.15, 0.19], [0.5, 0.02, 0.07], 0.0);
-
 /// KESSA's Getsuga charge (STYLE_OIL §6.12, the user, 2026-12-22: 「卍解的月牙蓄力時，從刀噴發出的顏料片也請去除紅色，改成以黑色、深灰為基本的顏色」):
-/// the blade's gush and its black flame in ink black and dark grey, no crimson.
+/// the blade's gush and its black flame in ink black and dark grey, no crimson; §8.1: the release's trail and the flying Getsuga too.
 pub const BLACK_CHARGE: Paints = p2([0.03, 0.03, 0.045], [0.2, 0.2, 0.23], 0.0);
 
 /// Yamamoto's Bankai blade (Zanka no Tachi, STYLE_OIL §7.1): ink black, charcoal, an ember red.
@@ -225,15 +226,16 @@ fn rise_tau(u: f32, v: f32) -> f32 {
     tb + t0 * (libm::powf(1.0 + 3.0 * (u - 1.0) / (4.0 * v * t0), 4.0 / 3.0) - 1.0)
 }
 
-/// §6.8: a rising flake's paint of N from R in [0, 1), paint j weighted j + 1.
-fn rising_paint(r: f32, n: usize) -> usize {
-    let mut r = r * (n * (n + 1) / 2) as f32;
-    let mut j = 0;
-    while j + 1 < n && r >= (j + 1) as f32 {
-        r -= (j + 1) as f32;
-        j += 1;
-    }
-    j
+/// STYLE_OIL §6.13 (the user, 2026-12-22: 「我決定讓顏料片能改變顏色，請以此讓焰氣相關的視覺效果變得更整潔一些」; it replaces §6.8's fixed
+/// paints): the paint at X (0 .. 1) of a flake's way, the same for every flake there: an even band a paint, each melting into the next
+/// over its last RAMP_BLEND.
+const RAMP_BLEND: f32 = 0.4;
+pub fn ramp(p: &Paints, x: f32) -> [f32; 3] {
+    let y = f_min(1.0, f_max(0.0, x)) * p.n as f32;
+    let j = (y as usize).min(p.n - 1);
+    let t = f_max(0.0, (y - j as f32 - (1.0 - RAMP_BLEND)) / RAMP_BLEND);
+    let (a, b) = (p.cols[j], p.cols[(j + 1).min(p.n - 1)]);
+    [0, 1, 2].map(|c| a[c] + (b[c] - a[c]) * f_min(1.0, t))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -261,33 +263,19 @@ fn strip(c: &mut Ctx, at: &dyn Fn(f32) -> ([f32; 3], f32), l: f32, w: f32, seed:
     // growing aura) then jumped every flake's phase by CLOCK x the change, more the longer the match ran (the user, 2026-12-22:
     // 「我發現還是有些焰氣會有還會抽動的情形」))
     let speed = FLOW;
-    let (eye, clock, mesh, puffs) = (c.cam.eye, c.clock, c.fx.paint_mesh, c.fx.paint_puffs);
-    let toon = [2.0, -10.0, 0.2, 0.0];
+    let (eye, clock, puffs) = (c.cam.eye, c.clock, c.fx.paint_puffs);
     let rising = u_end > 1.0;
-    let pn = paints.n as f32;
-    // (§6.10: each paint's life a whole number of puff periods, so its flakes are born on the puffs' beat)
+    // (§6.10: a flake's life PUFFS puff periods, so the flakes are born on the puffs' beat)
     let v = RISE_V * FLOW;
-    let per = rise_tau(u_end, v) / PUFFS;
-    let life = [0, 1, 2].map(|j| f_max(1.0, (rise_tau(u_end * (j + 1) as f32 / pn, v) / per + 0.5) as i32 as f32) * per);
+    let life = rise_tau(u_end, v);
+    let per = life / PUFFS;
     for i in 0..n {
         let h = |j: f32| hash01(i as f32 * 7.13 + j, seed);
-        // STYLE_OIL §6.8 (the user, 2026-12-22: 「每個顏料片產生後的顏色都應該要固定下來…應該要是所有顏色的顏料片都從基底一同生成，但是會分別在不同位置才消失來做到顏色區分」):
-        // a rising strip's flake keeps one paint from the base, and paint j of N dies at (j + 1) / N of U_END (the old bands' tops), so the
-        // first paint thins out low and only the last reaches past the tip; paint j drawn (j + 1) times as often, so each band is as dense
-        // as the one above it plus one paint's share. Every flake rises at one speed.
-        let (pj, end) = if rising {
-            let j = rising_paint(h(4.0), paints.n);
-            (j, u_end * (j + 1) as f32 / pn)
-        } else {
-            (0, u_end)
-        };
-        // (§6.10: a rising flake is born in one of its paint's puffs, PUFF_JIT of a period wide, and climbs `rise_u`; TL its age over
+        // (§6.10: a rising flake is born in one of the PUFFS, PUFF_JIT of a period wide, and climbs `rise_u`; TL its age over
         // its life)
         let (uu, tl, wander) = if rising {
-            let lj = life[pj];
-            let mj = (lj / per + 0.5) as i32 as f32;
-            let ph = if puffs { (ffloor(h(1.0) * mj) + PUFF_JIT * h(12.0)) / mj } else { h(1.0) };
-            let tau = lj * f_mod(ph + clock / lj, 1.0);
+            let ph = if puffs { (ffloor(h(1.0) * PUFFS) + PUFF_JIT * h(12.0)) / PUFFS } else { h(1.0) };
+            let tau = life * f_mod(ph + clock / life, 1.0);
             let uu = rise_u(tau, v);
             let puff = ffloor((clock - tau) / per + 0.5);
             let (th, pa) = (6.2831855 * hash01(puff, seed + 3.1), 0.5 + 0.5 * hash01(puff, seed + 5.3));
@@ -296,9 +284,9 @@ fn strip(c: &mut Ctx, at: &dyn Fn(f32) -> ([f32; 3], f32), l: f32, w: f32, seed:
             let wb = WOBBLE * w * f_min(1.0, uu);
             let ws = wa * f_cos(th) + wb * f_sin(3.0 * tau + 6.2831855 * h(13.0));
             let wd = wa * f_sin(th) + 0.6 * wb * f_cos(2.3 * tau + 6.2831855 * h(14.0));
-            (uu, tau / lj, (ws, wd))
+            (uu, tau / life, (ws, wd))
         } else {
-            (end * f_mod(h(1.0) + clock * speed / end, 1.0), 0.0, (0.0, 0.0))
+            (u_end * f_mod(h(1.0) + clock * speed / u_end, 1.0), 0.0, (0.0, 0.0))
         };
         let u = f_min(1.0, uu);
         let (p, wu) = at(u);
@@ -321,26 +309,81 @@ fn strip(c: &mut Ctx, at: &dyn Fn(f32) -> ([f32; 3], f32), l: f32, w: f32, seed:
         let grow = f_max(0.05, f_min(1.0, u / 0.1)) * f_max(0.45, f_min(1.0, wu / w)) * (1.0 - t);
         let fl = fl0 * (0.8 + 0.4 * h(3.0)) * grow * (0.4 + 0.6 * k) * if i + 1 == n { last } else { 1.0 };
         let fw = fw0 / fl0 * fl;
-        let col = if rising {
-            paints.cols[pj]
-        } else {
-            let x = u * pn + 0.9 * (h(4.0) - 0.5);
-            paints.cols[(f_max(0.0, x) as usize).min(paints.n - 1)]
-        };
+        let col = ramp(paints, uu / u_end); // (§6.13: by its height, no jitter: clean bands)
         // the face toward the eye, turned about the long axis (±0.8 rad) so the toon light splits the flakes into two tones
         let ang = 1.6 * (h(5.0) - 0.5);
-        let nn = [0, 1, 2].map(|j| to_eye[j] * f_cos(ang) + s[j] * f_sin(ang));
-        let d = nn[0] * dir[0] + nn[1] * dir[1] + nn[2] * dir[2];
-        let nrm = unit([nn[0] - dir[0] * d, nn[1] - dir[1] * d, nn[2] - dir[2] * d]);
-        let sd = cross(dir, nrm);
-        let tw = 0.35 * (h(6.0) - 0.5);
-        let (ct, st) = (f_cos(tw), f_sin(tw));
-        let (dr, sr) = ([0, 1, 2].map(|j| dir[j] * ct + sd[j] * st), [0, 1, 2].map(|j| sd[j] * ct - dir[j] * st));
-        let m = [
-            dr[0] * fl, dr[1] * fl, dr[2] * fl, 0.0, nrm[0], nrm[1], nrm[2], 0.0, sr[0] * fw, sr[1] * fw, sr[2] * fw, 0.0, pos[0], pos[1], pos[2], 1.0,
-        ];
-        draw_mesh(c.out, mesh, &m, &DrawOpts { tint: Some(col), toon: Some(toon), emissive: paints.glow, ..DrawOpts::default() });
+        flake(c, pos, dir, to_eye, s, [ang, 0.35 * (h(6.0) - 0.5)], [fl, fw], col, paints.glow);
     }
+}
+
+/// One paint flake at POS: SIZE long along DIR and wide across it, facing the eye (TO_EYE; S the unit across the strip) turned by
+/// TURN[0] about DIR and TURN[1] in its own plane.
+#[allow(clippy::too_many_arguments)]
+fn flake(c: &mut Ctx, pos: [f32; 3], dir: [f32; 3], to_eye: [f32; 3], s: [f32; 3], turn: [f32; 2], size: [f32; 2], col: [f32; 3], glow: f32) {
+    let ([ang, tw], [fl, fw]) = (turn, size);
+    let nn = [0, 1, 2].map(|j| to_eye[j] * f_cos(ang) + s[j] * f_sin(ang));
+    let d = nn[0] * dir[0] + nn[1] * dir[1] + nn[2] * dir[2];
+    let nrm = unit([nn[0] - dir[0] * d, nn[1] - dir[1] * d, nn[2] - dir[2] * d]);
+    let sd = cross(dir, nrm);
+    let (ct, st) = (f_cos(tw), f_sin(tw));
+    let (dr, sr) = ([0, 1, 2].map(|j| dir[j] * ct + sd[j] * st), [0, 1, 2].map(|j| sd[j] * ct - dir[j] * st));
+    let m = [
+        dr[0] * fl, dr[1] * fl, dr[2] * fl, 0.0, nrm[0], nrm[1], nrm[2], 0.0, sr[0] * fw, sr[1] * fw, sr[2] * fw, 0.0, pos[0], pos[1], pos[2], 1.0,
+    ];
+    let mesh = c.fx.paint_mesh;
+    draw_mesh(c.out, mesh, &m, &DrawOpts { tint: Some(col), toon: Some([2.0, -10.0, 0.2, 0.0]), emissive: glow, ..DrawOpts::default() });
+}
+
+/// STYLE_OIL §8.1: a flying wave's flakes at full density, the seconds a flake lives, their size (x the wave's half-thickness; the
+/// width x the length), and the part of them that make up the crescent itself (the rest its wake).
+const WAVE_N: f32 = 170.0;
+const WAVE_LIFE: f32 = 0.4;
+const WAVE_SIZE: [f32; 2] = [0.95, 0.5];
+const WAVE_BODY: f32 = 0.72;
+
+/// STYLE_OIL §8.1: a sword wave (the crescent from P0 through the control M to P1, W its half-thickness at the middle) flying along
+/// FWD as paint flakes; false when off. WAVE_BODY of the flakes are the
+/// crescent: lying along it, tight on its middle line, the first paint there and the later ones toward its edges (`ramp`); the others its
+/// wake: left up to TAIL metres behind as they age, turning to the flight, in the later paints, shrinking.
+#[allow(clippy::too_many_arguments)]
+pub fn paint_wave(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], m: [f32; 3], w: f32, fwd: [f32; 3], tail: f32, seed: f32, k: f32, paints: &Paints) -> bool {
+    if c.fx.paint_mesh == 0 {
+        return false;
+    }
+    let k = f_min(1.0, f_max(0.0, k));
+    if k < 0.02 {
+        return true;
+    }
+    let (eye, clock) = (c.cam.eye, c.clock);
+    let n = f_max(1.0, WAVE_N * c.fx.paint_density) as usize;
+    for i in 0..n {
+        let h = |j: f32| hash01(i as f32 * 7.13 + j, seed);
+        let ph = h(1.0) + clock / WAVE_LIFE;
+        let t = f_mod(ph, 1.0);
+        // (a new place on the crescent each life, one flake a slot of it, so the arc has no holes)
+        let r = hash01(i as f32 * 7.13 + 2.0, seed + 0.37 * f_mod(ffloor(ph), 64.0));
+        let u = (i as f32 + r) / n as f32;
+        let v = 1.0 - u;
+        let p = [0, 1, 2].map(|j| v * v * p0[j] + 2.0 * u * v * m[j] + u * u * p1[j]);
+        let tan = unit([0, 1, 2].map(|j| v * (m[j] - p0[j]) + u * (p1[j] - m[j])));
+        let lens = f_sin(std::f32::consts::PI * u);
+        let to_eye = unit([0, 1, 2].map(|j| eye[j] - p[j]));
+        let s = side(tan, to_eye, c.cam.right);
+        // (LT across the crescent, -1 .. 1, bunched on its middle line)
+        let (body, lt) = (h(9.0) < WAVE_BODY, h(2.5) + h(8.0) - 1.0);
+        let (lat, back) = (lt * w * lens, if body { 0.0 } else { tail * t * t });
+        let pos = [0, 1, 2].map(|j| p[j] + s[j] * lat - fwd[j] * back);
+        let (dir, x, sz) = if body {
+            (tan, 0.8 * lt.abs(), f_min(1.0, 5.0 * (1.0 - t)))
+        } else {
+            (unit([0, 1, 2].map(|j| tan[j] * (1.0 - t) - fwd[j] * t)), 0.5 + 0.5 * t, 0.7 * f_min(1.0, 1.6 * (1.0 - t)))
+        };
+        let grow = f_min(1.0, t / 0.1) * sz * f_max(0.35, lens) * f_min(1.0, 1.5 * k);
+        let fl = f_max(0.01, WAVE_SIZE[0] * w * (0.85 + 0.3 * h(3.0)) * grow);
+        let turn = [0.8 * (h(5.0) - 0.5), 0.2 * (h(6.0) - 0.5)];
+        flake(c, pos, dir, to_eye, side(dir, to_eye, c.cam.right), turn, [fl, WAVE_SIZE[1] * fl], ramp(paints, x), paints.glow);
+    }
+    true
 }
 
 #[cfg(test)]
@@ -362,16 +405,14 @@ mod tests {
     }
 
     #[test]
-    fn a_rising_flakes_paint_is_weighted_by_how_high_it_lives() {
-        let count = |n: usize| {
-            let mut c = [0usize; 3];
-            for i in 0..600 {
-                c[rising_paint(i as f32 / 600.0, n)] += 1;
+    fn a_ramp_runs_from_the_first_paint_to_the_last_without_a_jump() {
+        for p in [paints_of(PAL_FIRE), paints_of(PAL_INK)] {
+            assert_eq!((ramp(&p, 0.0), ramp(&p, 1.0)), (p.cols[0], p.cols[p.n - 1]));
+            for i in 0..1000 {
+                let (a, b) = (ramp(&p, i as f32 / 1000.0), ramp(&p, (i + 1) as f32 / 1000.0));
+                assert!((0..3).all(|c| (a[c] - b[c]).abs() < 0.01), "a jump at {i}: {a:?} {b:?}");
             }
-            c
-        };
-        assert_eq!(count(3), [100, 200, 300]);
-        assert_eq!(count(2), [200, 400, 0]);
+        }
     }
 
     /// STYLE_OIL §6.9: late in a match (clock 600) a tongue 0.2 % longer leaves every flake at the same fraction of it (the rate was

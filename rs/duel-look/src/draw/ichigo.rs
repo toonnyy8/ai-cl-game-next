@@ -314,12 +314,8 @@ pub fn getsuga_gush(m: &Match, e: Entity, md: &Model, ks: &crate::kits::KitState
         let (base, tip) = charged_blade(md, kn, d, b, kessa);
         *sg = [base, tip];
     }
-    // (§6.12: KESSA's charges gush ink black and dark grey; the release's painted trail keeps the black flame)
-    let paints = match (kessa, ch) {
-        (true, 0) => crate::fx::paint::BLACK_FLAME,
-        (true, _) => crate::fx::paint::BLACK_CHARGE,
-        _ => crate::fx::paint::paints_of(crate::fx::shapes::PAL_REIATSU),
-    };
+    // (§6.12, §8.1: KESSA's charges and the release's painted trail ink black and dark grey, no crimson)
+    let paints = if kessa { crate::fx::paint::BLACK_CHARGE } else { crate::fx::paint::paints_of(crate::fx::shapes::PAL_REIATSU) };
     // a flakes a second: the Shikai's 440 (「讓噴湧的數量再增加」); KESSA's two charges 450 / 600; the release none (its trail painted)
     let rate = match (ch, kessa) {
         (0, _) => 0.0,

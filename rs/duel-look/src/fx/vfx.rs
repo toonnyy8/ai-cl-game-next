@@ -173,7 +173,7 @@ pub fn garb_aura(c: &mut Ctx, x: f32, y: f32, z: f32, h: f32, k: f32, dt: f32, s
     tring(c, x, y, z, 0.48 * fr, 0.07, PAL_FLAME, 0.95 * kc, 0.0, 24);
     tring(c, x, y, z, 0.34 * fr, 0.03, PAL_FLAME, 0.8 * kc, 2.0, 24);
     let c2 = &mut c.em();
-    let n = n_of(c2, 14.0 * kc, dt);
+    let n = if c2.fx.paint_mesh != 0 { 0 } else { n_of(c2, 14.0 * kc, dt) }; // (§6.13: no round scraps among the flakes)
     for _ in 0..n {
         let px = x + c2.rr(-0.4, 0.4);
         let py = y + h * c2.rr(0.2, 0.9);
@@ -238,6 +238,9 @@ fn garb_robe_panels(c: &mut Ctx, x: f32, y: f32, z: f32, h: f32, k: f32, fr: f32
 /// White flecks rising (the reiatsu / burst / evolution / Kikon kinds' N-OF loops): `n` blobs of RAD spread, rising VY0..VY1.
 #[allow(clippy::too_many_arguments)]
 fn flecks(c: &mut Em, n: usize, x: f32, y: f32, z: f32, h: f32, rad: f32, hy: [f32; 2], vy: [f32; 2], life: [f32; 2], size: [f32; 2], wob: f32, pal: f32) {
+    if c.fx.paint_mesh != 0 {
+        return; // (STYLE_OIL §6.13: the aura's own flakes rise; no round drops among them)
+    }
     let pal = ink_of(pal).unwrap_or(pal); // (ink drops, drying as they rise; fire flecks stay fire)
     for _ in 0..n {
         let px = x + c.rr(-rad, rad);
