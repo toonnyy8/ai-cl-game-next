@@ -2,7 +2,7 @@
 //! %HS-SPARKS, %HS-BOLT-SEG / %HS-VOLT (縛雷's lightning along the binding chain), %HS-LO-TRAIL.
 use super::{jp, Knobs};
 use super::shikai::INK_JADE;
-use crate::fx::shapes::{drawing_no, f_clamp, fx_shard, fx_star, hash01, INK_CORE, PAL_HIT, PAL_INK, PAL_STEEL};
+use crate::fx::shapes::{drawing_no, f_clamp, fx_core, fx_shard, fx_star, hash01, INK_CORE, PAL_INK, PAL_STEEL};
 use crate::fx::stamps::envelope;
 use crate::fx::{f_hypot3, vtx, Ctx, Mode};
 use crate::rig::{Mat4, NJ};
@@ -154,7 +154,9 @@ pub fn sparks(c: &mut Ctx, a: [f32; 3], b: [f32; 3], n: i64) {
         let jig = 0.05 * g * f_sin(dr + 2.3 * fi);
         let (px, py, pz) = (b[0] + u * dx + jig * nx, b[1] + u * dy + jig * ny, b[2] + u * dz);
         fx_shard(c, px, py, pz, ux, uy, uz, 0.16 * g, 0.03 * g, 0.1, fi + 860.0 + dr, INK_JADE, 0.95, 0.14);
-        fx_shard(c, px, py, pz, nx, ny, 0.0, 0.1 * g, 0.012 * g, 0.08, fi + 880.0 + dr, PAL_HIT, 0.95, 0.18);
+        // (the toon spark's white bar lies across it; a white flake along it, or the chain reads as a ladder)
+        let (nx, ny, nz) = if c.fx.paint_mesh != 0 { (ux, uy, uz) } else { (nx, ny, 0.0) };
+        fx_core(c, px, py, pz, nx, ny, nz, 0.1 * g, 0.012 * g, 0.08, fi + 880.0 + dr, 0.95, 0.18);
     }
     if n > 4 {
         fx_star(c, a[0], a[1], a[2], 0.08, 0.34, 7, dr, 0.0, 0.0, 0.25, 890.0 + dr, INK_JADE, 0.9, 0.3);
@@ -183,7 +185,7 @@ pub fn bolt_seg(c: &mut Ctx, p: [f32; 3], q: [f32; 3], k0: i64, k1: i64, seed: i
         let jy = 0.07 * w * f_cos(1.7 * dr + sd + 3.1 * fi);
         let (x, y, z) = (p[0] + s * ux + j * sx, p[1] + s * uy + jy, p[2] + s * uz + j * sz);
         fx_shard(c, x, y, z, ux, uy, uz, 0.42, 0.05 * w, 0.12, fi + 800.0 + dr + sd, INK_JADE, kk, 0.12);
-        fx_shard(c, x, y, z, ux, uy, uz, 0.38, 0.016 * w, 0.08, fi + 840.0 + dr + sd, PAL_HIT, kk, 0.16);
+        fx_core(c, x, y, z, ux, uy, uz, 0.38, 0.016 * w, 0.08, fi + 840.0 + dr + sd, kk, 0.16);
     }
 }
 

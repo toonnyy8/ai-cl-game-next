@@ -336,7 +336,7 @@ impl Flakes {
             };
             let col = [s[6], s[7], s[8]];
             let col = tint.map_or(col, |k| [col[0] * k[0], col[1] * k[1], col[2] * k[2]]);
-            let life = f_min(0.7, 0.15 + 0.0175 * len(v)) * (0.8 + 0.4 * h(6.0)); // (halved, the user 2026-12-20: 「所有角色身上（含武器）的顏料塊消失時間也一同減半」)
+            let life = f_min(0.2, (0.075 + 0.00875 * len(v)) * (0.8 + 0.4 * h(6.0))); // (at most 0.2 s: the user, 2026-12-22: 「幫我調整到上限是 0.2s」; halved twice before: the user, 2026-12-20: 「所有角色身上（含武器）的顏料塊消失時間也一同減半」; 2026-12-22: 「我希望減少動作軌跡產生的顏料片的殘留時間」)
             let slot = self.slot();
             self.pool[slot] = Flake {
                 p: [

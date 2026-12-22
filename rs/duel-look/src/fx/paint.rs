@@ -3,7 +3,7 @@
 //! strip's flakes are placed from its seed and the fx clock alone, each flowing from the base to the tip and shrinking as it goes, so
 //! there is no pool, no state and nothing allocated; the flakes are draw records of the flake mesh (one instanced draw a run).
 //! `FxState::paint_mesh` 0 (PAINT FLAKES off in the settings, or no mesh) draws the ribbon as before.
-use super::shapes::{ffloor, hash01, toon_ribbon, Toon, PAL_ASH, PAL_BLACK_SMOKE, PAL_BLOOD, PAL_BLUE, PAL_DUST, PAL_EMBER, PAL_FIRE, PAL_FLAME, PAL_GOLD, PAL_HIT, PAL_INK, PAL_JADE, PAL_REIATSU, PAL_SMOKE, PAL_SOUL, PAL_STEEL};
+use super::shapes::{ffloor, hash01, toon_ribbon, toward_eye, Toon, PAL_ASH, PAL_BLACK_SMOKE, PAL_BLOOD, PAL_BLUE, PAL_DUST, PAL_EMBER, PAL_FIRE, PAL_FLAME, PAL_GOLD, PAL_HIT, PAL_INK, PAL_JADE, PAL_REIATSU, PAL_SMOKE, PAL_SOUL, PAL_STEEL};
 use super::{f_hypot3, Ctx};
 use crate::draw::queue::{draw_mesh, DrawOpts};
 use duel_sim::math::{f_cos, f_max, f_min, f_mod, f_sin, f_sqrt};
@@ -356,6 +356,8 @@ pub fn paint_wave(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], m: [f32; 3], w: f32, 
     }
     let (eye, clock) = (c.cam.eye, c.clock);
     let n = f_max(1.0, WAVE_N * c.fx.paint_density) as usize;
+    // (§8.2: a long thin wave's flakes by its length, or its WAVE_N read as dots)
+    let ws = f_max(w, f_hypot3(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]) / 9.5);
     for i in 0..n {
         let h = |j: f32| hash01(i as f32 * 7.13 + j, seed);
         let ph = h(1.0) + clock / WAVE_LIFE;
@@ -378,12 +380,134 @@ pub fn paint_wave(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], m: [f32; 3], w: f32, 
         } else {
             (unit([0, 1, 2].map(|j| tan[j] * (1.0 - t) - fwd[j] * t)), 0.5 + 0.5 * t, 0.7 * f_min(1.0, 1.6 * (1.0 - t)))
         };
-        let grow = f_min(1.0, t / 0.1) * sz * f_max(0.35, lens) * f_min(1.0, 1.5 * k);
-        let fl = f_max(0.01, WAVE_SIZE[0] * w * (0.85 + 0.3 * h(3.0)) * grow);
+        let grow = f_min(1.0, t / 0.1) * sz * f_max(0.35, lens) * f_min(1.0, 4.0 * (1.6 * k - h(15.0)));
+        // (§8.2: a fading wave loses its flakes one by one; all of them shrinking at once left a cloud of dots)
+        if grow <= 0.0 {
+            continue;
+        }
+        let fl = f_max(0.01, WAVE_SIZE[0] * ws * (0.85 + 0.3 * h(3.0)) * grow);
         let turn = [0.8 * (h(5.0) - 0.5), 0.2 * (h(6.0) - 0.5)];
         flake(c, pos, dir, to_eye, side(dir, to_eye, c.cam.right), turn, [fl, WAVE_SIZE[1] * fl], ramp(paints, x), paints.glow);
     }
     true
+}
+
+/// STYLE_OIL §8.2: PAL's paints when its shapes are drawn as flakes: the flakes on, and a fire or the jade lightning (ink signs, dust and
+/// smoke stay as they are).
+pub fn painted(c: &Ctx, pal: f32) -> Option<Paints> {
+    let p = f_mod(pal, 16.0);
+    (c.fx.paint_mesh != 0 && [PAL_FIRE, PAL_EMBER, PAL_FLAME, PAL_JADE].contains(&p)).then(|| paints_of(pal))
+}
+
+/// STYLE_OIL §8.2: FX-WALL on the ground polyline XS / ZS as two rows of flake tongues a scallop, overlapping, each its own height.
+#[allow(clippy::too_many_arguments)]
+pub fn paint_wall(c: &mut Ctx, xs: &[f32], zs: &[f32], height: f32, scallops: usize, seed: f32, k: f32, paints: &Paints) {
+    let (n, m) = (xs.len(), 2 * scallops);
+    let len: f32 = (1..n).map(|i| f_hypot3(xs[i] - xs[i - 1], 0.0, zs[i] - zs[i - 1])).sum();
+    for j in 0..m {
+        let u = (j as f32 + 0.5) / m as f32;
+        let q = (n - 1) as f32 * u;
+        let i = (q as usize).min(n - 2);
+        let f = q - i as f32;
+        let e = 2.0 * u - 1.0;
+        let h = height * (1.0 - 0.4 * e * e) * (0.55 + 0.4 * hash01(j as f32, seed));
+        let p = [xs[i] + f * (xs[i + 1] - xs[i]), 0.02, zs[i] + f * (zs[i + 1] - zs[i])];
+        let w = 0.8 * len / m as f32;
+        strip(c, &|t| ([p[0], p[1] + t * h, p[2]], w * (1.0 - 0.6 * t)), f_max(h, 0.05), w, seed + 1.7 * j as f32, k, paints, RISE_END);
+    }
+}
+
+/// STYLE_OIL §8.2: a shard's flake, x its length and x its half-width: a fire's, and the lightning's (the user, 2026-12-22:
+/// 「代表電擊的翡翠色顏料片請改成細長型」); a star's flakes' width / length for the two.
+pub const FIRE_SHARD: [f32; 2] = [1.0, 1.7];
+pub const BOLT_SHARD: [f32; 2] = [1.5, 0.7];
+const STAR_WIDE: [f32; 2] = [0.5, 0.1];
+fn bolt(pal: f32) -> bool {
+    f_mod(pal, 16.0) == PAL_JADE
+}
+pub fn shard_shape(pal: f32) -> [f32; 2] {
+    if bolt(pal) { BOLT_SHARD } else { FIRE_SHARD }
+}
+
+/// STYLE_OIL §8.2: a slit or stroke hanging in the air (FX-CRESCENT's quadratic, W its half-thickness) as CUT_N flakes lying along it, the
+/// first paint on its middle line; false when off. K shrinks them away.
+const CUT_N: usize = 22;
+#[allow(clippy::too_many_arguments)]
+pub fn paint_cut(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], m: [f32; 3], w: f32, seed: f32, k: f32, push: f32, paints: &Paints) -> bool {
+    if c.fx.paint_mesh == 0 {
+        return false;
+    }
+    let l = f_hypot3(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]);
+    for i in 0..CUT_N {
+        let h = |j: f32| hash01(i as f32 * 7.13 + j, seed);
+        let u = (i as f32 + h(1.0)) / CUT_N as f32;
+        let v = 1.0 - u;
+        let (x, y, z, sc) = toward_eye(c.cam, v * v * p0[0] + 2.0 * u * v * m[0] + u * u * p1[0], v * v * p0[1] + 2.0 * u * v * m[1] + u * u * p1[1], v * v * p0[2] + 2.0 * u * v * m[2] + u * u * p1[2], push);
+        let dir = unit([0, 1, 2].map(|j| v * (m[j] - p0[j]) + u * (p1[j] - m[j])));
+        let eye = c.cam.eye;
+        let to_eye = unit([eye[0] - x, eye[1] - y, eye[2] - z]);
+        let s = side(dir, to_eye, c.cam.right);
+        let (lens, lt) = (f_sin(std::f32::consts::PI * u), h(2.0) + h(3.0) - 1.0);
+        let pos = [x + s[0] * lt * w * lens, y + s[1] * lt * w * lens, z + s[2] * lt * w * lens];
+        let g = sc * (0.3 + 0.7 * lens) * f_min(1.0, 1.4 * k) * (0.8 + 0.4 * h(4.0));
+        let size = [g * f_max(3.2 * l / CUT_N as f32, 1.5 * w), g * 0.9 * w];
+        flake(c, pos, dir, to_eye, s, [0.8 * (h(5.0) - 0.5), 0.15 * (h(6.0) - 0.5)], size, ramp(paints, lt.abs()), paints.glow);
+    }
+    true
+}
+
+/// STYLE_OIL §8.2: FX-STAR as N flakes thrown out from its middle to R1 (further along the screen direction (DX DY)), the first paint in the
+/// middle and the last at the points.
+#[allow(clippy::too_many_arguments)]
+pub fn paint_star(c: &mut Ctx, p: [f32; 3], r1: f32, n: usize, dx: f32, dy: f32, seed: f32, k: f32, push: f32, pal: f32, paints: &Paints) {
+    let wide = STAR_WIDE[bolt(pal) as usize];
+    let (x, y, z, sc) = toward_eye(c.cam, p[0], p[1], p[2], push);
+    let (rt, up, eye, dl) = (c.cam.right, c.cam.upv, c.cam.eye, f_sqrt(dx * dx + dy * dy));
+    let to_eye = unit([eye[0] - x, eye[1] - y, eye[2] - z]);
+    for i in 0..n {
+        let h = |j: f32| hash01(i as f32 * 7.13 + j, seed);
+        let a = 6.2831855 * (i as f32 + h(1.0)) / n as f32;
+        let (ca, sa) = (f_cos(a), f_sin(a));
+        let along = if dl > 1e-4 { f_max(0.0, (ca * dx + sa * dy) / dl) } else { 0.0 };
+        let q = f_sqrt(h(2.0));
+        let r = r1 * sc * q * (1.0 + 0.6 * along);
+        let dir = [0, 1, 2].map(|j| ca * rt[j] + sa * up[j]);
+        let pos = [x + r * dir[0], y + r * dir[1], z + r * dir[2]];
+        let fl = r1 * sc * (0.62 - 0.3 * q) * (0.8 + 0.4 * h(3.0)) * (0.3 + 0.7 * k);
+        flake(c, pos, dir, to_eye, side(dir, to_eye, rt), [1.2 * (h(5.0) - 0.5), 0.3 * (h(6.0) - 0.5)], [fl, wide * fl], ramp(paints, q), paints.glow);
+    }
+}
+
+/// STYLE_OIL §8.2: FX-SHARD (centre P, unit direction D, LEN long, W its half-width) as one flake, its paint and its tilt (a jagged line of them) picked by SEED.
+#[allow(clippy::too_many_arguments)]
+pub fn paint_shard(c: &mut Ctx, p: [f32; 3], d: [f32; 3], len: f32, w: f32, shape: [f32; 2], seed: f32, k: f32, push: f32, paints: &Paints) {
+    let (x, y, z, sc) = toward_eye(c.cam, p[0], p[1], p[2], push);
+    let (h, g, eye) = (hash01(1.0, seed), sc * (0.3 + 0.7 * k), c.cam.eye);
+    let to_eye = unit([eye[0] - x, eye[1] - y, eye[2] - z]);
+    flake(c, [x, y, z], d, to_eye, side(d, to_eye, c.cam.right), [0.8 * (h - 0.5), 1.1 * (hash01(2.0, seed) - 0.5)], [g * shape[0] * len, g * shape[1] * w], ramp(paints, 0.3 + 0.7 * h), paints.glow);
+}
+
+/// STYLE_OIL §8.2: TRING (a flat ring on the ground, radius R, half-width W) as flakes lying on the ground along it: RING_N places round it, a
+/// flake at each for RING_LIFE seconds and then another, the first paint on the middle line.
+const RING_N: usize = 72;
+const RING_LIFE: f32 = 0.7;
+#[allow(clippy::too_many_arguments)]
+pub fn paint_ring(c: &mut Ctx, x: f32, y: f32, z: f32, r: f32, w: f32, k: f32, seed: f32, paints: &Paints) {
+    let fl = f_min(0.5, f_max(1.7 * 6.2831855 * r / RING_N as f32, 0.05));
+    let up = [0.0, 1.0, 0.0];
+    for i in 0..RING_N {
+        let h = |j: f32| hash01(i as f32 * 7.13 + j, seed);
+        let ph = h(1.0) + c.clock / RING_LIFE;
+        let (t, life) = (f_mod(ph, 1.0), 0.37 * f_mod(ffloor(ph), 64.0));
+        let a = 6.2831855 * (i as f32 + hash01(i as f32, seed + life)) / RING_N as f32;
+        let lt = hash01(i as f32 + 0.5, seed + life) + h(3.0) - 1.0;
+        let (ca, sa, rr) = (f_cos(a), f_sin(a), r + w * lt);
+        let g = fl * f_min(1.0, f_min(5.0 * t, 2.5 * (1.0 - t))) * (0.3 + 0.7 * k) * (0.8 + 0.4 * h(4.0));
+        // (each at its own height within 1.5 cm: the overlapping ones do not flicker)
+        let pos = [x + rr * ca, y + 0.02 + 0.015 * h(5.0), z + rr * sa];
+        let wide = f_max(0.35 * g, f_min(0.6 * g, 1.6 * w));
+        flake(c, pos, [-sa, 0.0, ca], up, [ca, 0.0, sa], [0.15 * (h(6.0) - 0.5), 0.3 * (h(7.0) - 0.5)], [f_max(0.005, g), f_max(0.003, wide)], ramp(paints, lt.abs()), paints.glow);
+    }
 }
 
 #[cfg(test)]

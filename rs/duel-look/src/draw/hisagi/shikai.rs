@@ -2,7 +2,7 @@
 //! %HS-KIN, %HS-TSUMUJI-CUTS (the Bankai's forms draw the sickles and the bolt through %HS-DRAW too).
 use super::chain::{chain2, coil, sparks, vfx_hs_chain, wound, Pen};
 use super::{jp, HsLook, Knobs, Wpn};
-use crate::fx::shapes::{drawing_no, f_clamp, fx_crescent, fx_disc, fx_shard, fx_star, hash01, tring, INK, INK_CORE, PAL_GOLD, PAL_HIT, PAL_JADE};
+use crate::fx::shapes::{drawing_no, f_clamp, fx_crescent, fx_disc, fx_core, fx_shard, fx_star, hash01, tring, INK, INK_CORE, PAL_GOLD, PAL_HIT, PAL_JADE};
 
 /// STYLE_INKWASH: Hisagi's spots inside ink (fx-toon-pal.wgsl IPAL 13 / 14): jade or gold with an ink rim and a paper core.
 pub(crate) const INK_JADE: f32 = INK + PAL_JADE;
@@ -295,7 +295,7 @@ pub fn hs_draw(c: &mut Ctx, s: &mut HsLook, kn: &Knobs, wp: &Wpn, jm: &[Mat4; NJ
             let jig = 0.12 * f_sin(dr + 2.3 * fi);
             let (px, pz) = (pos[0] + s * fx + jig * fz, (pos[2] + s * fz) - jig * fx);
             fx_shard(c, px, 1.1, pz, fx, 0.0, fz, 0.55, 0.05, 0.12, fi + 800.0 + dr, INK_JADE, 0.95, 0.12);
-            fx_shard(c, px, 1.1, pz, fx, 0.0, fz, 0.5, 0.016, 0.08, fi + 840.0 + dr, PAL_HIT, 0.95, 0.16);
+            fx_core(c, px, 1.1, pz, fx, 0.0, fz, 0.5, 0.016, 0.08, fi + 840.0 + dr, 0.95, 0.16);
         }
     }
 }
@@ -338,7 +338,7 @@ pub fn hoden_burst(c: &mut Ctx, s: &HsLook, kn: &Knobs, vjm: &[Mat4; NJ], age: i
             let (mx, my, mz) = (0.5 * (px + qx), 0.5 * (py + qy), 0.5 * (pz + qz));
             let sd = 960.0 + 3.0 * fi + j as f32 + dr;
             fx_shard(c, mx, my, mz, ex / el, ey / el, ez / el, 1.15 * el, 0.045, 0.1, sd, INK_JADE, k, 0.14);
-            fx_shard(c, mx, my, mz, ex / el, ey / el, ez / el, el, 0.014, 0.06, sd + 40.0, PAL_HIT, k, 0.18);
+            fx_core(c, mx, my, mz, ex / el, ey / el, ez / el, el, 0.014, 0.06, sd + 40.0, k, 0.18);
             (px, py, pz) = (qx, qy, qz);
         }
         fx_shard(c, px, py, pz, ux, uy, uz, 0.18 * r, 0.03, 0.2, 1000.0 + fi + dr, INK_JADE, k, 0.12);
@@ -375,7 +375,7 @@ pub fn zan(c: &mut Ctx, kn: &Knobs, vjm: &[Mat4; NJ], zan: i64) {
             let (ux, uy, uz) = (vx / ul, vy / ul, vz / ul);
             fx_shard(c, p[0], p[1], p[2], ux, uy, uz, 0.27, 0.045, 0.12, 1100.0 + fi + dr, INK_JADE, k, 0.22);
             fx_shard(c, p[0] + 0.11 * uz, p[1] + 0.07, p[2] - 0.11 * ux, -uz, 0.3, ux, 0.2, 0.035, 0.12, 1110.0 + fi + dr, INK_JADE, k, 0.22);
-            fx_shard(c, p[0], p[1], p[2], ux, uy, uz, 0.22, 0.014, 0.06, 1120.0 + fi + dr, PAL_HIT, k, 0.26);
+            fx_core(c, p[0], p[1], p[2], ux, uy, uz, 0.22, 0.014, 0.06, 1120.0 + fi + dr, k, 0.26);
         }
     }
 }

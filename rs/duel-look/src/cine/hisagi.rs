@@ -11,7 +11,7 @@ use crate::draw::hisagi::chain::{chain2, coil, kite, vfx_hs_chain, Pen};
 use crate::draw::hisagi::shikai::place;
 use crate::draw::hisagi::{jp, HsLook, Knobs as HsKnobs, Wpn};
 use crate::draw::FrameOut;
-use crate::fx::shapes::{drawing_no, f_clamp, fx_crescent, fx_line, fx_shard, fx_star, hash01, PAL_BLACK_SMOKE, PAL_BLOOD, PAL_DUST, PAL_HIT, PAL_INK, PAL_JADE};
+use crate::fx::shapes::{drawing_no, f_clamp, fx_crescent, fx_line, fx_core, fx_shard, fx_star, hash01, PAL_BLACK_SMOKE, PAL_BLOOD, PAL_DUST, PAL_HIT, PAL_INK, PAL_JADE};
 use crate::fx::stamps::{stamp, vfx_hit, vfx_shockwave, Kind};
 use crate::fx::{f_hypot3, Ctx, Mode};
 use crate::rig::{Mat4, NJ};
@@ -280,7 +280,7 @@ fn cine_bolt(c: &mut Ctx, p: [f32; 3], q: [f32; 3], k0: f32, k1: f32, seed: i64)
             let (x, y, z) = ((p[0] + s * ux) + j * sx, (p[1] + s * uy) + jy, (p[2] + s * uz) + j * sz);
             let k = ((i + 800) as f32 + dr) + seed as f32;
             fx_shard(c, x, y, z, ux, uy, uz, 0.42, 0.05, 0.12, k, PAL_JADE, 0.95, 0.12);
-            fx_shard(c, x, y, z, ux, uy, uz, 0.38, 0.016, 0.08, k + 40.0, PAL_HIT, 0.95, 0.16);
+            fx_core(c, x, y, z, ux, uy, uz, 0.38, 0.016, 0.08, k + 40.0, 0.95, 0.16);
         }
     }
 }

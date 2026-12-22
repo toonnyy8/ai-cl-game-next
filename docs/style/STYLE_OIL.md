@@ -182,6 +182,13 @@ The user (2026-12-20): 「重開原型，只加粒子」, with 「你的片狀�
   × 0.8–1.2; a hanging chain sheds only from 3/4 of the way down to its tip (`HANG.from` 0.5 → 0.75, v now 0 there .. 1 at the tip).
 - **The bodies' flakes halved too** (the user, 2026-12-20: 「所有角色身上（含武器）的顏料塊消失時間也一同減半」): a body or weapon flake's
   life is min(0.7, 0.15 + 0.0175 v) s × 0.8–1.2 (min(1.4, 0.3 + 0.035 v) before), every fighter.
+- **The motion trails halved again** (the user, 2026-12-22: 「我希望減少動作軌跡產生的顏料片的殘留時間」): a body or weapon
+  flake's life is min(0.35, 0.075 + 0.00875 v) s × 0.8–1.2 (min(0.7, 0.15 + 0.0175 v) before), so a faster swing still lingers longer.
+  The cap is now the strike chains' 0.35 s; the chains (halved for themselves above), the charge's gush, the auras and the flying waves
+  keep theirs. As many flakes are laid as before; fewer are alive at once.
+- **At most 0.2 s** (the user, 2026-12-22: 「幫我調整到上限是 0.2s」, then 「沒問題」): a body or weapon flake's life is
+  min(0.2, (0.075 + 0.00875 v) × 0.8–1.2) s: the cap holds for every flake, the random spread included, so a fast swing's trail wears
+  away in the order it was laid. The chains keep theirs (up to 0.42 s).
 - **Half the chain flakes, each bigger** (the user, 2026-12-20: 「通過放大鎖鏈的顏料片來讓顏料片的需求減半」): every chain sheds half as
   many flakes, each √2 the size (the same area covered): `SHED` 12 → 24 cm, size 1 → 1.41; `HANG` 3 → 6 cm, 4 → 2 a point a frame,
   size 1.3 → 1.84; `HANG_SPREAD` 1 → 2 cm, 12 → 6. The chain pool 2048 → 1024 (3072 flake records at worst; `DQ_RESERVE` 6144 and
@@ -528,4 +535,27 @@ The stills: `build/fxaudit/sheet-{a,b,c,d}.jpg` (git-ignored, local); `gen.py OU
 | REIATSU (Kenpachi, Ichigo's Shikai Getsuga) | 1, .957, .78 → .84, .59, .08 | 1, .847, .227 → .72, .45, .05 | .784, .541, .039 → .42, .25, .03 | .35 → .02 |
 | BLOOD (Kenpachi's Bankai, blood marks) | .816, .063, .11 → .66, .04, .07 | .416, 0, .031 → .36, 0, .03 | .04, 0, .008 | .2 → .05 |
 
-- Open: rows 4, 5, 7, 8 (the smoke round other effects), 9; rows 6, 10, 11 have no proposal.
+- Then: rows 4, 5, 7, 8, 9 in §8.2; rows 6, 10, 11 have no proposal.
+
+### 8.2 The second batch: rows 4, 5, 7, 8, 9 (2026-12-22, final: the user, 「沒問題」)
+
+One switch in the shared shapes: with the flakes on, `paint::painted(pal)` answers for FIRE, EMBER, FLAME and JADE, and `tring`, `fx_star`,
+`fx_shard`, `fx_wall` and the pool's fire blobs draw flakes for those palettes, whoever calls them. Every other palette (ink signs, dust,
+smoke) and the flakes-off look (the draw key) are as they were.
+
+| Row | Was | Now |
+|---|---|---|
+| 4 fire walls, ground fire rings | solid walls (an EMBER backing, FIRE, a white core), flat rings | `paint_wall`: two rows of the auras' rising tongues a scallop, no backing or core; `paint_ring`: 72 flakes lying on the ground, renewed every 0.7 s |
+| 5 Kenpachi's waves, slits, streaks | ink strokes | the flying ones `paint_wave` as the Getsuga (blood in the Bankai, ink in the Shikai); `ink_cut` (千切, 盾ごと, the streaks, Ichigo's RENZAN) `paint_cut`: 22 flakes along the slit |
+| 7 the fire hit's star, the blast's stars | flat orange stars | `paint_star`: flakes thrown outward, not reshuffled every drawing; the first drawing's white flash stays |
+| 8 fire blobs | round blobs | one flake along the flight; dust and smoke stay ink washes (matter, not energy) |
+| 9 Hisagi's lightning | jade shards with a white core | thin long flakes in a jagged line, a thinner white one inside (`BOLT_SHARD`) |
+
+- **The lightning's flakes** (the user, 2026-12-22: 「代表電擊的翡翠色顏料片請改成細長型」): length x1.0 → 1.5, width x1.7 → 0.7 of the shard's
+  half-width (a fire's keeps 1.0 / 1.7); a jade star's flakes 0.5 → 0.1 wide for their length. The first version was as broad as the
+  fire's and the chain read as a ladder; the spark's white bar across it now lies along it.
+- **`paint_wave`** (the Getsuga too): a flake's size from the wave's length when it is long and thin (length / 9.5, else Kenpachi's
+  waves were dots); a fading wave loses its flakes one by one at full size (all shrinking at once left a cloud of dots).
+- Gates (with §5's 0.2 s trail life): host tests 653 / 0, clippy 0 / 0 / 0, check-data PASS, cvc 88 / 193 / 224, draw 2 OK + 137 RETIRED
+  (allocs 0), replay 83 OK, page-smoke 18/18, page-log-check 18/18. Playtest Artifact 1797926052-649f.
+- Open: rows 6, 10, 11.

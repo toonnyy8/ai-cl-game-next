@@ -42,7 +42,7 @@ fn streaks(c: &mut Ctx, st: &[f32], d: usize, tip: [f32; 3], px: f32, pz: f32, l
     let rl = f_max(0.05, f_sqrt(rx * rx + rz * rz));
     let (ux, uz) = (rx / rl, rz / rl);
     let len = 0.6 * (1 + lv) as f32;
-    let dr = drawing_no(c.clock, 12.0);
+    let dr = if c.fx.paint_mesh != 0 { 0.0 } else { drawing_no(c.clock, 12.0) }; // (flakes are not reshuffled every drawing)
     for j in 0..3 {
         let fj = j as f32;
         let out = 0.08 + 0.14 * fj;
@@ -83,6 +83,12 @@ fn crescent(c: &mut Ctx, st: &[f32], d: usize, tip: [f32; 3], far: [f32; 3], px:
     let [blot, _, halo] = c.fx.ken.ink_wave;
     let (age, bm) = (t0 * life, [cx + 0.5 * b * ux, cy, cz + 0.5 * b * uz]);
     let open = f_clamp(age / blot, 0.0, 1.0);
+    // (STYLE_OIL §8.2: a flying wave of flakes, as the Getsuga's)
+    let paints = crate::fx::paint::paints_of(if rim == PAL_BLOOD { PAL_BLOOD } else { PAL_INK });
+    let (p0, p1, m) = ([x0, y0, z0], [x1, y1, z1], [cx + b * ux, cy, cz + b * uz]);
+    if crate::fx::paint::paint_wave(c, p0, p1, m, 1.3 * w * (0.4 + 0.6 * open), [ux, 0.0, uz], 2.0 * w, 430.0 + w, k, &paints) {
+        return;
+    }
     if open < 1.0 {
         fx_disc(c, bm[0], bm[1], bm[2], 1.1 * w * (1.0 - 0.5 * open), 0.1, seed + 13.0, INK_CORE, 0.98 - 0.6 * open, 0.3);
     }

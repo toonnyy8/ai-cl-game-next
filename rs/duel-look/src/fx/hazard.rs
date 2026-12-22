@@ -302,6 +302,10 @@ pub fn vfx_line_cut(c: &mut Ctx, x0: f32, z0: f32, x1: f32, z1: f32, age: f32, l
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn ink_cut(c: &mut Ctx, p: [[f32; 3]; 3], w_out: f32, w_in: f32, comet: bool, seed: f32, rim: f32, k: f32, push: f32) {
     let [p0, p1, bc] = p;
+    // (STYLE_OIL §8.2: paint flakes when they are on)
+    if super::paint::paint_cut(c, p0, p1, bc, w_out, seed, k, push, &super::paint::paints_of(if rim == PAL_BLOOD { PAL_BLOOD } else { PAL_INK })) {
+        return;
+    }
     if rim == PAL_BLOOD {
         fx_crescent(c, p0, p1, bc, w_out, comet, 0.06, seed, INK_BLOOD, k, push);
         fx_crescent(c, p0, p1, bc, w_in, comet, 0.04, seed + 10.0, INK_CORE, k, push + 0.04);
@@ -396,6 +400,10 @@ pub fn tategoto_wave_at(c: &mut Ctx, x0: f32, z0: f32, yaw: f32, age: i64, len: 
         let (p0, p1, bc) = ([x, 0.0, z], [x, h, z], [x + 0.9 * fx, 0.5 * h, z + 0.9 * fz]);
         let [blot, dry, halo] = c.fx.ken.ink_wave;
         let k = 0.95 * duel_sim::cl::min_f32(1.0, (13 - age) as f32 / dry);
+        // (STYLE_OIL §8.2: a flying wave of flakes, as the Getsuga's)
+        if super::paint::paint_wave(c, p0, p1, bc, 0.6 * w, [fx, 0.0, fz], 2.0 * w, sd, k, &super::paint::paints_of(PAL_BLOOD)) {
+            continue;
+        }
         if (age as f32) < blot {
             fx_disc(c, x + 0.45 * fx, 0.5 * h, z + 0.45 * fz, 0.9 * w * (1.0 - 0.5 * age as f32 / blot), 0.1, sd + 20.0, INK_CORE, 0.98 - 0.6 * age as f32 / blot, 0.35);
         }

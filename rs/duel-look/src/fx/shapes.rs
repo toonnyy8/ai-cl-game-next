@@ -107,6 +107,9 @@ pub fn toward_eye(cam: &Camera, x: f32, y: f32, z: f32, push: f32) -> (f32, f32,
 /// port: engine/lisp/fx-shapes.lisp %TRING — a flat toon ring on the ground at Y (+2 cm), radius R, band half-width W, SEGS segments.
 #[allow(clippy::too_many_arguments)]
 pub fn tring(c: &mut Ctx, x: f32, y: f32, z: f32, r: f32, w: f32, pal: f32, k: f32, seed: f32, segs: usize) {
+    if let Some(p) = super::paint::painted(c, pal) {
+        return super::paint::paint_ring(c, x, y, z, r, w, k, seed, &p);
+    }
     let (cx, cy, cz, ri, ro, pk) = (x, y + 0.02, z, f_max(0.0, r - w), r + w, toon_a(pal, k));
     let (sd, da) = (-1.0 - seed, 6.2831855 / segs as f32);
     let Some(v) = c.verts(Mode::Toon, 6 * segs) else { return };
@@ -271,6 +274,9 @@ pub fn sector_verts(c: &mut Ctx, mode: Mode, segs: usize, x: f32, y: f32, z: f32
 /// port: fx-shapes.lisp FX-STAR (%FX-STAR).
 #[allow(clippy::too_many_arguments, clippy::approx_constant)] // the Lisp's literals as written (6.2832, 3.1416, ...), not the f32 consts: CL float rules
 pub fn fx_star(c: &mut Ctx, x: f32, y: f32, z: f32, r0: f32, r1: f32, n: usize, rot: f32, dx: f32, dy: f32, wob: f32, seed: f32, pal: f32, k: f32, push: f32) {
+    if let Some(p) = super::paint::painted(c, pal) {
+        return super::paint::paint_star(c, [x, y, z], r1, 3 * n.max(3), dx, dy, seed, k, push, pal, &p);
+    }
     let (pk, rt, up) = (toon_a_fan(pal, k), c.cam.right, c.cam.upv);
     let n = n.max(3);
     let m = 2 * n;
@@ -316,6 +322,9 @@ pub fn fx_star(c: &mut Ctx, x: f32, y: f32, z: f32, r0: f32, r1: f32, n: usize, 
 /// port: fx-shapes.lisp FX-SHARD (%FX-SHARD).
 #[allow(clippy::too_many_arguments)]
 pub fn fx_shard(c: &mut Ctx, x: f32, y: f32, z: f32, dx: f32, dy: f32, dz: f32, len: f32, w: f32, wob: f32, seed: f32, pal: f32, k: f32, push: f32) {
+    if let Some(p) = super::paint::painted(c, pal) {
+        return super::paint::paint_shard(c, [x, y, z], [dx, dy, dz], len, w, super::paint::shard_shape(pal), seed, k, push, &p);
+    }
     let pk = toon_a_fan(pal, k);
     let (x, y, z, sc) = toward_eye(c.cam, x, y, z, push);
     let e = c.cam.eye;
@@ -339,6 +348,15 @@ pub fn fx_shard(c: &mut Ctx, x: f32, y: f32, z: f32, dx: f32, dy: f32, dz: f32, 
         vtx(v, ax, ay, az, au, av, 1.0, seed, wob, pk);
         vtx(v, bx2, by2, bz2, bu, bv, 1.0, seed, wob, pk);
     }
+}
+
+/// The white core inside a jade lightning shard (FX-SHARD of PAL_HIT), a white flake when the flakes are on (STYLE_OIL §8.2).
+#[allow(clippy::too_many_arguments)]
+pub fn fx_core(c: &mut Ctx, x: f32, y: f32, z: f32, dx: f32, dy: f32, dz: f32, len: f32, w: f32, wob: f32, seed: f32, k: f32, push: f32) {
+    if c.fx.paint_mesh != 0 {
+        return super::paint::paint_shard(c, [x, y, z], [dx, dy, dz], len, w, super::paint::BOLT_SHARD, seed, k, push, &super::paint::paints_of(PAL_HIT));
+    }
+    fx_shard(c, x, y, z, dx, dy, dz, len, w, wob, seed, PAL_HIT, k, push);
 }
 
 /// port: fx-shapes.lisp FX-CRESCENT (%FX-CRESCENT): COMET 1 the comet profile, else the lens.
@@ -441,6 +459,13 @@ pub fn fx_disc(c: &mut Ctx, x: f32, y: f32, z: f32, r: f32, wob: f32, seed: f32,
 /// port: fx-shapes.lisp FX-WALL (%FX-WALL) on the ground polyline XS / ZS (N points).
 #[allow(clippy::too_many_arguments)]
 pub fn fx_wall(c: &mut Ctx, xs: &[f32], zs: &[f32], n: usize, height: f32, scallops: usize, wob: f32, seed: f32, pal: f32, k: f32) {
+    // (STYLE_OIL §8.2: a fire wall as a row of flake tongues, one a scallop; its EMBER backing wall only backs the toon one)
+    if let Some(p) = super::paint::painted(c, pal) {
+        if f_mod(pal, 16.0) != PAL_EMBER && n >= 2 {
+            super::paint::paint_wall(c, &xs[..n], &zs[..n], height, scallops, seed, k, &p);
+        }
+        return;
+    }
     let (pk, sd) = (toon_a(pal, k), -1.0 - f_abs(seed));
     let cols = 6 * scallops.max(1);
     let inv = 1.0 / cols as f32;

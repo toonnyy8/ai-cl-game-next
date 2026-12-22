@@ -448,7 +448,12 @@ pub fn draw_particles(c: &mut Ctx) {
             if age < since {
                 continue;
             }
-            if ty == P_T_BLOB {
+            if let (true, Some(p)) = (ty == P_T_BLOB, paint::painted(c, pal)) {
+                // (STYLE_OIL §8.2: a fire's blob is one flake along its flight, moving every frame)
+                let l = f_hypot3(vx, vy, vz);
+                let d = if l > 1e-3 { [vx / l, vy / l, vz / l] } else { [ux, uy, uz] };
+                paint::paint_shard(c, [pp[0], pp[1], pp[2]], d, 2.0 * s * (0.4 + 0.6 * u), 0.45 * s, paint::FIRE_SHARD, seed, k, 0.1, &p);
+            } else if ty == P_T_BLOB {
                 let sz = s * if matter { 1.0 + 0.8 * (1.0 - u) } else { 0.4 + 0.6 * u };
                 let (x, y, z, sc) = shapes::toward_eye(c.cam, x, y, z, 0.8 * sz);
                 let sz = sz * sc;

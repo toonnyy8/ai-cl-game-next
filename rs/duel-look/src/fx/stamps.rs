@@ -191,6 +191,8 @@ fn star(c: &mut Ctx, s: &S, r0: f32, r1: f32, n: usize, sdx: f32, sdy: f32, wob:
 /// port: duel/lisp/vfx-stamps.lisp %STAR at P (DRAWING the caller's `drawing`: the fx clock's on twos).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn star_at(c: &mut Ctx, p: [f32; 3], drawing: f32, r0: f32, r1: f32, n: usize, sdx: f32, sdy: f32, wob: f32, seed: f32, pal: f32, k: f32, push: f32) {
+    // (flakes are not reshuffled every drawing: they fly out, STYLE_OIL §8.2)
+    let drawing = if super::paint::painted(c, pal).is_some() { 0.0 } else { drawing };
     let rot = 6.2831855 * hash01(1.7, seed + drawing);
     fx_star(c, p[0], p[1], p[2], r0, r1, n, rot, sdx, sdy, wob, seed + drawing, pal, k, push);
 }

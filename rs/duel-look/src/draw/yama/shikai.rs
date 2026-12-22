@@ -407,7 +407,7 @@ pub fn lance_look(c: &mut Ctx, kn: &Knobs, m: &Match, hz: &Hazard, rdt: f32) {
     fx_wall(c, &xs, &zs, 9, 1.2 * hgt, 6, 0.25, 20.0 + sd, PAL_EMBER, k);
     wave_line(&mut xs, &mut zs, x, z, sx, sz, fx, fz, hw, 0.0, 0.0);
     fx_wall(c, &xs, &zs, 9, hgt, 6, 0.2, 3.0 + sd, PAL_FIRE, k);
-    if ti > 0 {
+    if ti > 0 && c.fx.paint_mesh == 0 {
         wave_line(&mut xs, &mut zs, x, z, sx, sz, fx, fz, 0.85 * hw, -0.3 * ox, -0.3 * oz);
         fx_wall(c, &xs, &zs, 9, cw * hgt, 6, 0.2, 5.0 + sd, PAL_HIT, k);
         wave_line(&mut xs, &mut zs, x, z, sx, sz, fx, fz, hw, 0.0, 0.0);
