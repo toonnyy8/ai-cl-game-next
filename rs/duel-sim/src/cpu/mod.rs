@@ -151,6 +151,8 @@ pub struct Brain {
     pub off: bool,
     /// Not a slot: `style` is EQ to `sw_keep`'s entry of `sw_fn` (see `SwKeep`).
     pub style_live: bool,
+    /// Not a slot: a rollout's stand-in that plays the opponent's habits (one.rs).
+    pub ghost: bool,
 }
 
 /// A copy that keeps the two Vecs' reserves (JSTARTS' `*ai-mash-window*` + 2, SW-KEEP's `MAX_ARMS`), and `clone_from` (a rollout's
@@ -259,6 +261,7 @@ impl Brain {
             m_stick: Sym(":NEUTRAL"),
             off: false,
             style_live: false,
+            ghost: false,
         }
     }
 
@@ -396,6 +399,7 @@ pub struct Search {
     /// Not Lisp's: the one brain's questions, settings, and how often each answer was picked (per side).
     pub one_jobs: [Option<one::Job>; 2],
     pub one_cfg: one::Cfg,
+    pub one_habits: [one::Habits; 2],
     pub one_picks: [[u32; one::N]; 2],
 }
 
@@ -422,6 +426,7 @@ impl Search {
             spare_brain: None,
             one_jobs: [None, None],
             one_cfg: one::Cfg::default(),
+            one_habits: Default::default(),
             one_picks: [[0; one::N]; 2],
         }
     }
@@ -533,6 +538,7 @@ pub fn start_match_cpu(m: &mut Match, s: &mut Search) {
         m.one[i] = m.rulings.one_brain && matches!(m.mode, Mode::VsCpu | Mode::CpuCpu) && c == crate::components::Character::Yamamoto;
     }
     (m.one_plan, s.one_picks) = (Default::default(), [[0; one::N]; 2]);
+    s.one_habits = Default::default();
     masher::apply(m); // (debug 81030+s: a seat's CPU as the button-masher)
 }
 

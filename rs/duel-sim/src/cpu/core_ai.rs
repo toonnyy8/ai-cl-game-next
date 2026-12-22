@@ -35,6 +35,10 @@ pub fn core_brain_step(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput
     if m.fighter.get(e).and_then(|f| f.brain.as_ref()).is_some_and(|b| b.masher) {
         return super::masher::step(m, input, e); // (a masher brain plays MASHER-STEP instead: no CPU at all)
     }
+    if m.in_rollout && m.fighter.get(e).is_some_and(|f| matches!(f.state, State::Idle | State::Run) && f.brain.as_ref().is_some_and(|b| b.ghost)) {
+        let side = 1 - fighter(m, e).side as usize; // (the one brain's side: whose eyes counted him)
+        return super::one::ghost_step(m, &s.one_habits[side], input, e);
+    }
     let f = m.fighter.get(e).expect("a fighter");
     let (o, side) = (f.opp, f.side as usize);
     m.pilot.get_mut(e).expect("a pilot").vpad.begin_step();
