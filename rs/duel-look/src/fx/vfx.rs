@@ -263,6 +263,15 @@ pub fn vfx_aura(c: &mut Ctx, x: f32, y: f32, z: f32, height: f32, kind: &str, dt
     match kind {
         "burst-white" | "burst-blue" | "burst-orange" => {
             let kc = f_clamp(k, 0.0, 1.0);
+            if c.fx.paint_mesh != 0 {
+                // (STYLE_OIL §8.3: gathered in, a thin layer close to him, a low blaze his motion sheds from)
+                use super::paint::{paint_gather, paint_low_flames, BURST_BLUE, BURST_ORANGE};
+                return match kind {
+                    "burst-white" => paint_gather(c, [x, y, z], h, kc),
+                    "burst-blue" => paint_low_flames(c, [x, y, z], 0.42 * h, kc, 8, 0.36, 0.1, &BURST_BLUE),
+                    _ => paint_low_flames(c, [x, y, z], 0.5 * h, kc, 8, 0.46, 0.15, &BURST_ORANGE),
+                };
+            }
             let pal = match kind {
                 "burst-white" => PAL_HIT,
                 "burst-blue" => PAL_BLUE,

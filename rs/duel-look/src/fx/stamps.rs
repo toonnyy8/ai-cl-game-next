@@ -440,6 +440,14 @@ fn st_hoho(c: &mut Ctx, s: &S) -> bool {
 
 /// port: duel/lisp/vfx-stamps.lisp %ST-BURST.
 fn st_burst(c: &mut Ctx, s: &S) -> bool {
+    // (STYLE_OIL §8.3: the mode's own opening in flakes, N the mode; the ink frame as ever, on the stepped clock)
+    if c.fx.paint_mesh != 0 {
+        if sage(c.clock, s.age, 1.0) * 60.0 >= 4.0 && c.fx.stamps.s[s.o + 11] < 0.5 {
+            c.fx.stamps.s[s.o + 11] = 1.0;
+            c.fx.stamps.burst_flag = 1.0;
+        }
+        return super::paint::paint_burst(c, [s.x, s.y, s.z], s.n as usize, s.age, s.sc, s.seed);
+    }
     let (a, cy) = (sage(c.clock, s.age, 1.0), s.y + 1.1);
     let (_, k, _, ph) = envelope(a, 0.0, 3.0, 3.0, 16.0, 4.0);
     if ph == 0 {
@@ -952,8 +960,8 @@ pub fn vfx_hoho(c: &mut Em, x: f32, y: f32, z: f32, appear: bool, dx: f32, dz: f
 }
 
 /// port: duel/lisp/vfx-stamps.lisp VFX-BURST.
-pub fn vfx_burst(c: &mut Em, x: f32, y: f32, z: f32) {
-    stamp(c, Kind::Burst, x, y, z, 0.0, 0.0, -1.0, 1.0, 0.0);
+pub fn vfx_burst(c: &mut Em, x: f32, y: f32, z: f32, mode: usize) {
+    stamp(c, Kind::Burst, x, y, z, 0.0, 0.0, -1.0, 1.0, mode as f32);
     flash_light(c, x, y + 1.0, z, 0.85, 0.9, 1.0);
 }
 

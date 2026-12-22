@@ -575,4 +575,28 @@ smoke) and the flakes-off look (the draw key) are as they were.
   waves were dots); a fading wave loses its flakes one by one at full size (all shrinking at once left a cloud of dots).
 - Gates (with §5's 0.2 s trail life): host tests 653 / 0, clippy 0 / 0 / 0, check-data PASS, cvc 88 / 193 / 224, draw 2 OK + 137 RETIRED
   (allocs 0), replay 83 OK, page-smoke 18/18, page-log-check 18/18. Playtest Artifact 1797926052-649f.
-- Open: rows 6, 10, 11.
+- Open: rows 10, 11 (row 6: §8.3).
+
+### 8.3 The three bursts (2026-12-22)
+
+The user: 「我想為爆氣狀態也增加不同的效果，你會推薦怎麼做？」, then to the proposal 「照你提的構想開始製作爆氣特效」. Before it the three modes
+(DUEL_DESIGN "Burst modes") were one aura in three colours. Now the flakes' motion says what each does. Presentation only.
+
+| Mode | Opening (0.4 s, after ST-BURST's 4 f) | While it burns |
+|---|---|---|
+| WHITE heals | a ring closing on him, flakes flying in | `paint_gather`: 96 flakes leave the ground round him (1.1-1.7 m), circle in and up, dull to white, and go into the body; the awakening's regen the same at 0.6 |
+| BLUE breaks free | a ring thrown out, a second one along the ground to 5 m (`*BURST-PUSH*`) | a thin layer: tongues 0.42 of his height, close to him |
+| ORANGE chains | a ring that spins | a low blaze (0.5 of his height), and every motion sheds the full trail (§5.2's Full, the J string and steps too) in `BURST_TRAIL`; a kit's own blade paints (Yamamoto's fire, a Getsuga charge) stay |
+
+- References (`.refs/burst`, git-ignored): the starter guide's three stills of BLEACH Rebirth of Souls' Reverse Actions: a big ring facing the
+  camera round the body, made of turning brush strokes, with lines along its radii, each in its mode's colour; the chain one a gold
+  orange.
+- `brush_ring`: 182 long thin flakes in 7 concentric hairs, thick and bright at the head, thin and dark at the tail, drying from the
+  tail; one row of broad flakes read as tiles, 5 touching hairs as a solid tube. It replaces the ink rings of `st_burst` (§8 row 6); the
+  black and white impact frame stays.
+- Paints: `BURST_BLUE` without the white base (it read as WHITE), `BURST_ORANGE` a gold orange apart from Yamamoto's red fire.
+- **The end is seen coming**: `fighter::burst_left` thins the state's flakes from the last cell of flash step (100, 1.85 s) down to a quarter.
+  BLUE burns one cell only, so it thins from its start.
+- PAINT FLAKES off: as before.
+- The impact frame fires on the stepped clock (`sage`), as the ink ring did: `duel-app/tests/page_clock.rs` pins its frame.
+- Approved after the playtest (「Push 後幫我思考如何製作一套統一的 AI」); gates in DEVLOG §956.

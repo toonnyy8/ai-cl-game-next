@@ -510,6 +510,141 @@ pub fn paint_ring(c: &mut Ctx, x: f32, y: f32, z: f32, r: f32, w: f32, k: f32, s
     }
 }
 
+// ---------------------------------------------------------------- the three bursts (STYLE_OIL §8.3)
+
+/// STYLE_OIL §8.3 (the user, 2026-12-22: 「我想為爆氣狀態也增加不同的效果」, 「照你提的構想開始製作爆氣特效」): each burst's paints and motion say
+/// what it does: WHITE (heals) draws the flakes in, BLUE (breaks free) blows them out as far as it pushes, ORANGE (chains) sheds them from
+/// every motion (`draw::flakes`). ORANGE is a gold orange, apart from Yamamoto's red fire.
+pub const BURST_WHITE: Paints = p2([0.5, 0.56, 0.68], [0.95, 0.97, 1.0], 0.06);
+pub const BURST_BLUE: Paints = p3([0.16, 0.5, 1.0], [0.06, 0.26, 0.86], [0.04, 0.13, 0.52], 0.08);
+pub const BURST_ORANGE: Paints = p3([0.96, 0.47, 0.05], [0.86, 0.28, 0.025], [0.45, 0.1, 0.02], 0.05);
+/// ORANGE's motion trail: its two bright paints only (a trail lives 0.2 s: a dark third read as rust).
+pub const BURST_TRAIL: Paints = p2([1.0, 0.55, 0.08], [0.9, 0.3, 0.03], 0.0);
+
+/// The opening's frames (60 Hz): ANTICIPATION (ST-BURST's), then OPEN_N.
+const OPEN_A: f32 = 4.0;
+const OPEN_N: f32 = 24.0;
+/// How far BLUE's ground ring runs (m): `*BURST-PUSH*`, the way it pushes him.
+const BLAST_R: f32 = 5.0;
+
+/// A burst's opening at the feet P, AGE seconds in, MODE 0 white / 1 blue / 2 orange: a brushed ring facing the camera (one side thick,
+/// the other thin, turning) with flakes flying along its radii: outward, or for WHITE inward as it closes. True when it is over.
+pub fn paint_burst(c: &mut Ctx, p: [f32; 3], mode: usize, age: f32, sc: f32, seed: f32) -> bool {
+    let u = (age * 60.0 - OPEN_A) / OPEN_N;
+    if u >= 1.0 {
+        return true;
+    }
+    if u < 0.0 {
+        return false;
+    }
+    let out = 1.0 - (1.0 - u) * (1.0 - u) * (1.0 - u);
+    let (paints, r, w, spin) = match mode {
+        0 => (&BURST_WHITE, 2.5 - 2.0 * u * u, 0.16, 2.0 * u),
+        1 => (&BURST_BLUE, 0.5 + 2.1 * out, 0.26, -2.5 * out),
+        _ => (&BURST_ORANGE, 0.6 + 1.3 * out, 0.34, 7.0 * out),
+    };
+    // (its flakes go one by one: the closing ring lasts, the thrown ones thin out as they fly)
+    let k = if mode == 0 { 1.0 - f_max(0.0, (u - 0.8) / 0.2) } else { 1.3 * (1.0 - u) };
+    let ctr = [p[0], p[1] + 1.1 * sc, p[2]];
+    let (rt, up, eye) = (c.cam.right, c.cam.upv, c.cam.eye);
+    brush_ring(c, ctr, rt, up, sc * r, sc * w, spin, k, seed, paints);
+    if mode == 1 {
+        brush_ring(c, [p[0], p[1] + 0.04, p[2]], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0], 0.6 + (BLAST_R - 0.6) * out, 0.3, spin, k, seed + 3.0, paints);
+    }
+    for i in 0..RAYS {
+        let h = |j: f32| hash01(i as f32 * 7.13 + j, seed + 9.0);
+        if h(1.0) > k {
+            continue;
+        }
+        let a = 6.2831855 * (i as f32 + h(2.0)) / RAYS as f32;
+        let q = if mode == 0 { 1.0 - u * u } else { out };
+        let (d, far) = ([0, 1, 2].map(|j| f_cos(a) * rt[j] + f_sin(a) * up[j]), sc * (0.4 + 1.3 * r * q * (0.6 + 0.6 * h(3.0))));
+        let pos = [0, 1, 2].map(|j| ctr[j] + far * d[j]);
+        let to_eye = unit([0, 1, 2].map(|j| eye[j] - pos[j]));
+        let l = sc * (0.3 + 0.35 * h(4.0)) * (1.0 - 0.5 * u);
+        flake(c, pos, d, to_eye, side(d, to_eye, rt), [0.8 * (h(5.0) - 0.5), 0.0], [l, 0.16 * l], ramp(paints, if mode == 0 { u } else { 0.2 + 0.8 * h(6.0) }), paints.glow);
+    }
+    false
+}
+const RAYS: usize = 22;
+const BRUSH_N: usize = 182;
+/// The hairs of the brush: concentric files of long thin flakes, each its own way round (one row of broad ones read as tiles).
+const HAIRS: usize = 7;
+
+/// A brushed ring of radius R round O in the plane of the units E1, E2, turned by SPIN: one stroke of HAIRS, thick (half-width W) and bright
+/// at its head, thinning and darkening to its tail; it dries from the tail as K falls.
+#[allow(clippy::too_many_arguments)]
+fn brush_ring(c: &mut Ctx, o: [f32; 3], e1: [f32; 3], e2: [f32; 3], r: f32, w: f32, spin: f32, k: f32, seed: f32, paints: &Paints) {
+    let (n, eye) = (cross(e1, e2), c.cam.eye);
+    // (WHITE's paints run dull to bright)
+    let tone = |q: f32| if paints.n == 2 { 1.0 - 0.9 * q } else { q };
+    let m = BRUSH_N / HAIRS;
+    let len = f_max(0.08, 1.7 * 6.2831855 * r / m as f32);
+    for i in 0..BRUSH_N {
+        let h = |j: f32| hash01(i as f32 * 7.13 + j, seed);
+        let j = i % HAIRS;
+        let g = |s: f32| hash01(j as f32 + s, seed + 21.0);
+        // (Q 0 the head .. 1 the tail; each hair runs dry at its own place)
+        let q = ((i / HAIRS) as f32 + 0.6 * h(2.0) + g(1.0)) / m as f32;
+        if q > f_min(1.0, 1.6 * k) * (0.7 + 0.35 * g(2.0)) {
+            continue;
+        }
+        let (ca, sa) = (f_cos(spin - 6.2831855 * q), f_sin(spin - 6.2831855 * q));
+        let thick = f_min(1.0, 12.0 * q + 0.3) * (1.0 - 0.75 * q);
+        let lt = 2.0 * (j as f32 + 0.5) / HAIRS as f32 - 1.0 + 0.25 * (h(3.0) - 0.5);
+        let rr = r + w * thick * lt;
+        let pos = [0, 1, 2].map(|j| o[j] + rr * (ca * e1[j] + sa * e2[j]) + 0.02 * h(5.0) * n[j]);
+        let dir = [0, 1, 2].map(|j| ca * e2[j] - sa * e1[j]);
+        let out = [0, 1, 2].map(|j| ca * e1[j] + sa * e2[j]);
+        let up = if f_max(n[1], -n[1]) > 0.9 { [0.0, 1.0, 0.0] } else { unit([0, 1, 2].map(|j| eye[j] - pos[j])) };
+        let l = len * (0.8 + 0.4 * h(6.0));
+        flake(c, pos, dir, up, out, [0.4 * (h(7.0) - 0.5), 0.1 * (h(8.0) - 0.5)], [l, f_min(0.3 * l, w * thick * (0.2 + 0.3 * g(3.0)))], ramp(paints, tone((q + 0.5 * (g(4.0) - 0.5) + 0.2 * (h(9.0) - 0.5)).clamp(0.0, 1.0))), paints.glow);
+    }
+}
+
+/// WHITE's state (and the awakening's regen): flakes leave the ground round him, circle in and up, quicker the nearer, and go into his
+/// body H tall at the feet P. GATHER_N of them at full density, each GATHER_LIFE seconds.
+const GATHER_N: f32 = 96.0;
+const GATHER_LIFE: f32 = 1.2;
+const GATHER_R: f32 = 1.7;
+pub fn paint_gather(c: &mut Ctx, p: [f32; 3], h: f32, k: f32) {
+    let nf = GATHER_N * c.fx.paint_density * k;
+    let (n, clock, eye, paints) = (nf.ceil() as usize, c.clock, c.cam.eye, &BURST_WHITE);
+    for i in 0..n {
+        let ph = hash01(i as f32, 1.7) + clock / GATHER_LIFE;
+        let (t, turn) = (f_mod(ph, 1.0), f_mod(ffloor(ph), 64.0));
+        let hh = |j: f32| hash01(i as f32 * 7.13 + j, 5.0 + 0.37 * turn);
+        let (a0, r0, y0, y1) = (6.2831855 * hh(1.0), GATHER_R * (0.65 + 0.35 * hh(2.0)), 0.05 + 0.25 * hh(3.0), h * (0.3 + 0.6 * hh(4.0)));
+        let at = |t: f32| {
+            let (r, a) = (0.15 + (r0 - 0.15) * (1.0 - libm::powf(t, 1.5)), a0 + 1.8 * t * t);
+            [p[0] + r * f_cos(a), p[1] + y0 + (y1 - y0) * t * f_sqrt(t), p[2] + r * f_sin(a)]
+        };
+        let (pos, q) = (at(t), at(f_min(1.0, t + 0.02)));
+        let q0 = at(f_max(0.0, t - 0.02));
+        let dir = unit([0, 1, 2].map(|j| q[j] - q0[j]));
+        let to_eye = unit([0, 1, 2].map(|j| eye[j] - pos[j]));
+        let fl = 0.24 * f_min(1.0, nf - i as f32) * (0.75 + 0.5 * hh(5.0)) * f_max(0.02, f_min(1.0, f_min(t / 0.2, (1.0 - t) / 0.15)));
+        flake(c, pos, dir, to_eye, side(dir, to_eye, c.cam.right), [1.2 * (hh(6.0) - 0.5), 0.3 * (hh(7.0) - 0.5)], [fl, 0.24 * fl], ramp(paints, t), paints.glow);
+    }
+}
+
+/// BLUE's and ORANGE's state: N low tongues H tall round the feet P, RAD out, those behind him only (as the auras').
+#[allow(clippy::too_many_arguments)]
+pub fn paint_low_flames(c: &mut Ctx, p: [f32; 3], h: f32, k: f32, n: usize, rad: f32, w: f32, paints: &Paints) {
+    let (ex, ez) = (c.cam.eye[0] - p[0], c.cam.eye[2] - p[2]);
+    let el = f_max(0.01, f_sqrt(ex * ex + ez * ez));
+    for i in 0..n {
+        let f = i as f32;
+        let ang = 6.2831855 * (f + 0.3 * hash01(f, 1.3)) / n as f32;
+        let (cs, sn) = (f_cos(ang), f_sin(ang));
+        if (ex * cs + ez * sn) / el >= 0.35 {
+            continue;
+        }
+        let hh = h * (0.75 + 0.5 * hash01(f, 3.7));
+        strip(c, &|u| ([p[0] + rad * cs, p[1] + hh * u, p[2] + rad * sn], w * (1.0 - u)), hh, w, 40.0 + f, k, paints, RISE_END);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

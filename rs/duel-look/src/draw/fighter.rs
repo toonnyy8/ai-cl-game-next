@@ -781,6 +781,13 @@ mod flow_tests {
     }
 }
 
+/// STYLE_OIL §8.3: how dense a burst's flakes are: full until its last cell of flash step (or the awakening's regen's last seconds), then
+/// thinning out to a quarter as it burns down, so its end is seen coming.
+pub fn burst_left(g: &duel_sim::components::Gauges) -> f32 {
+    let left = if g.burst.is_some() { min_f32(g.fs, g.burn) / 100.0 } else { g.awake_regen as f32 / 111.0 };
+    0.25 + 0.75 * left.clamp(0.0, 1.0)
+}
+
 /// port: draw.lisp DRAW-FIGHTER's aura tail: the form's aura, the bind's ash, EVOLUTION, a burst, the Breaker, the Kikon rush.
 #[allow(clippy::too_many_arguments)]
 fn fighter_auras<'d>(c: &mut Ctx<'_, 'd>, w: &mut AuraWorld<'_, 'd>, kit: &'d Kit, kit_aura: Option<crate::kits::AuraFn>, f: &Fighter, mv: Option<&Move>, a: &AuraIn, rdt: f32) {
@@ -811,6 +818,7 @@ fn fighter_auras<'d>(c: &mut Ctx<'_, 'd>, w: &mut AuraWorld<'_, 'd>, kit: &'d Ki
         vfx_aura(c, x, y, z, hh, "evolution", rdt, 0.5);
     }
     let bm = g.and_then(|g| g.burst);
+    c.fx.paint_density = g.map_or(1.0, burst_left);
     if let Some(bm) = bm
         && a.alpha > 0.0
         && f.state != State::Cine
@@ -825,6 +833,7 @@ fn fighter_auras<'d>(c: &mut Ctx<'_, 'd>, w: &mut AuraWorld<'_, 'd>, kit: &'d Ki
     if bm.is_none() && g.is_some_and(|g| g.awake_regen > 0) && a.alpha > 0.0 && f.state != State::Cine {
         vfx_aura(c, x, y, z, hh, "burst-white", rdt, 0.6);
     }
+    c.fx.paint_density = 1.0;
     if let Some(mv) = mv
         && mv.kind == "breaker"
     {
@@ -1025,8 +1034,11 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
                 models[mi].flakes.stop(m.time.hitstop);
                 // (Ichigo's Getsuga charge: the charging blades gush, the body sheds nothing)
                 let g = lh.gush.and_then(|h| h(m, e, &models[mi], kits, kn, data));
+                // (STYLE_OIL §8.3: an ORANGE burst: every motion sheds, body and weapon, in its paints; a kit's own blade paints stay)
+                let hot = m.gauges.get(e).is_some_and(|g| g.burst == Some(Burst::Orange)).then_some(&crate::fx::paint::BURST_TRAIL);
+                let g = g.or(hot.map(|p| super::flakes::Gush { segs: [[[0.0; 3]; 2]; 2], n: 0, paints: *p, rate: 0.0 }));
                 let trail = if hit { super::flakes::Trail::Off } else { super::flakes::trail_of(m, e) };
-                models[mi].flakes.draw(c.out, bids, wpn, trail, g.as_ref(), ids.flake, &joints, y, tint, clock, rdt);
+                models[mi].flakes.draw(c.out, bids, wpn, trail, g.as_ref(), hot, ids.flake, &joints, y, tint, clock, rdt);
             }
         }
         if dsc != 1.0 {

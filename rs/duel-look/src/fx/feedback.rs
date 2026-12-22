@@ -355,7 +355,7 @@ impl<'d> Scene<'d> {
             }
             Event::Burst { e, mode, .. } => {
                 let p = pos_of(m, e);
-                vfx_burst(&mut self.em(), p[0], p[1], p[2]);
+                vfx_burst(&mut self.em(), p[0], p[1], p[2], match mode { Burst::White => 0, Burst::Blue => 1, _ => 2 });
                 self.sfx_on(m, "clash", e, 1.0, if mode == Burst::White { 0.9 } else { 0.7 });
                 self.sfx_on(m, "hoho-in", e, 1.0, 1.0);
                 shake(&mut self.draw, 0.15, 0.25);

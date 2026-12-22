@@ -10,7 +10,7 @@ use crate::fx::shapes::hash01;
 use crate::mesh::BodyIds;
 use crate::rig::{Mat4, NJ};
 use duel_data::kits::MoveClass;
-use duel_sim::components::State;
+use duel_sim::components::{Burst, State};
 use duel_sim::ecs::Entity;
 use duel_sim::fighter::{kit_of, mv};
 use duel_sim::kit::kit_class;
@@ -32,7 +32,8 @@ const LIGHT_LIFE: f32 = 0.1;
 /// Fighter E's tier now.
 pub fn trail_of(m: &Match, e: Entity) -> Trail {
     let Some(f) = m.fighter.get(e) else { return Trail::Off };
-    if m.cine.is_some() {
+    // (STYLE_OIL §8.3: an ORANGE burst sheds from every motion)
+    if m.cine.is_some() || m.gauges.get(e).is_some_and(|g| g.burst == Some(Burst::Orange)) {
         return Trail::Full;
     }
     match f.mv.filter(|_| f.state == State::Move) {
@@ -454,6 +455,7 @@ impl Flakes {
         weapon: Option<(&[[f32; 9]], Mat4)>,
         trail: Trail,
         gush: Option<&Gush>,
+        body: Option<&crate::fx::paint::Paints>,
         flake: u32,
         joints: &[Mat4; NJ],
         feet: f32,
@@ -472,7 +474,7 @@ impl Flakes {
             let gushing = gush.filter(|g| g.rate > 0.0);
             if gushing.is_none() && trail == Trail::Full {
                 for (j, (smp, jm)) in ids.samples.iter().zip(joints.iter()).take(NJ).enumerate() {
-                    self.emit(j, smp, jm, tint, None, false, clock, rdt);
+                    self.emit(j, smp, jm, tint, body, false, clock, rdt);
                 }
             }
             if let Some((ws, wm)) = weapon {
