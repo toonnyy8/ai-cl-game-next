@@ -55,7 +55,8 @@ fn think(m: &mut Match, s: &mut Search, e: Entity, b: &mut Brain, snap: Snap, d:
         glue::strat_layer_step(m, s, e, b, &snap, d); // (the strategy layer's selection)
     }
     // (a composite: its active sub, else the lookup's strategy; a Q selector: its arm, its NIL arm no strategy at all, DUEL_AI_STRATEGY §8.18)
-    let sw = b.strat.filter(|st| st.get("switch").is_some() || st.fq().is_some());
+    let one = m.one[fighter(m, e).side as usize]; // (the one brain: the generic CPU under its search, no strategy, style or old search)
+    let sw = b.strat.filter(|st| !one && st.get("switch").is_some() || !one && st.fq().is_some());
     let cur = match sw {
         Some(sw) => glue::strat_switch_step(m, e, b, &snap, d, sw, &s.fq_tables).or_else(|| {
             if sw.fq().is_some() {
@@ -64,7 +65,7 @@ fn think(m: &mut Match, s: &mut Search, e: Entity, b: &mut Brain, snap: Snap, d:
             let f = fighter(m, e);
             strategy::strat_lookup(m.data, &m.knobs, f.character?, fighter(m, f.opp).character?, b.difficulty)
         }),
-        None => b.strat,
+        None => b.strat.filter(|_| !one),
     };
     let ev = sw.filter(|sw| sw.fq().is_some()).and_then(|sw| glue::strat_event_step(m, b, &snap, sw)); // (the event layer's arm)
     b.now = None;
@@ -95,16 +96,16 @@ fn think(m: &mut Match, s: &mut Search, e: Entity, b: &mut Brain, snap: Snap, d:
     if !(b.off || lock > 0 || state == State::Cine) {
         cai_xch_new(m, e, b);
         let free = matches!(state, State::Idle | State::Run);
-        let _ = (b.press_left > 0 && {
+        let _ = (one && super::one::apply(m, e, b)) || (b.press_left > 0 && {
             b.press_left -= 1;
             true
         }) || cai_xch_step(m, e, b, kit, &snap, d)
             || (free && cai_clash(m, e, b, kit, &snap, d))
             || (free && cai_finish(m, e, b, kit, &snap, d))
             || glue::strat_fn_step(m, s, e, b, snap, d, ev.is_some()) // a strategy's own tactics first (DUEL_AI_STRATEGY §9)
-            || mc_neutral(m, s, e, b, &snap, d)
+            || (!one && mc_neutral(m, s, e, b, &snap, d))
             // a matchup style (under the strategy layer only as its strategy; not while a strategy is active)
-            || (!glue::strat_layer_p(m) && cur.is_none() && ev.is_none() && cai_style(m, s, e, b, &snap, d))
+            || (!one && !glue::strat_layer_p(m) && cur.is_none() && ev.is_none() && cai_style(m, s, e, b, &snap, d))
             || {
                 generic(m, e, b, kit, &snap, d, state);
                 true

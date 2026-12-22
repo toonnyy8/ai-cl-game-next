@@ -196,6 +196,9 @@ pub struct Match {
     pub mc_plan: [i64; 10],
     /// `*mc-next*` (a root): per side, the tick before which a deferred search does not run again.
     pub mc_next: [i64; 2],
+    /// The sides the one brain plays (cpu/one.rs, DUEL_AI_ONE), set at a match's start; and its answers.
+    pub one: [bool; 2],
+    pub one_plan: [crate::cpu::one::Plan; 2],
     /// `*difficulty*`: the CPUs' difficulty at SPAWN-PAIR.
     pub difficulty: crate::components::Difficulty,
     /// `*gate-difficulty*` (debug 81020+i: 0 EASY, 1 NORMAL, 2 HARD): START-CVC's difficulty.
@@ -325,7 +328,7 @@ match_clone!(
     ents, transform, motion, fighter, gauges, pilot, hazard, ics, hss, yss, rus, p1, p2, rng, time, match_tick, flow, timer, winner, slow_acc, cine,
     cine_placed, log_on, clog_mute, gate_log, log, skip_cines, cine_hold, turbo, no_draw, cine_placed_e, cine_serial, frame_n, ft, paused, mode, picks, match_seed, cmds, gate,
     gate_results, gate_busy, gate_seed0, gate_seeds, knobs, data, kits, mirror_rim, perfect_hw, pending, kikons, soul_breaks, hz_keep, hz_dead, iccs,
-    pacing_log, blow_aways, pacing, brains_detached, fatal, probe, god, window_override, rulings, hs_trace, konpaku_start, masher_seats, hs_stills, hs_cine_k, mc_plan, mc_next, difficulty, gate_difficulty, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
+    pacing_log, blow_aways, pacing, brains_detached, fatal, probe, god, window_override, rulings, hs_trace, konpaku_start, masher_seats, hs_stills, hs_cine_k, mc_plan, mc_next, one, one_plan, difficulty, gate_difficulty, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
     view_behind, settings, fq_end, looks, scr, binds, thumb, practice, mc_recs,
 );
 
@@ -345,11 +348,13 @@ pub struct Rulings {
     /// per sim step, at its start, as well as per rendered frame: a draw's writes no longer reach the match (the step rewrites them with
     /// the same values before any reader), so the match is the same at any frame rate (`flow::sim_core`, `cine::cine_during`).
     pub cine_during_per_step: bool,
+    /// 2026-12-22 「好」 (DUEL_AI_ONE stage 1): `cpu::one`'s kits play with the one brain.
+    pub one_brain: bool,
 }
 
 impl Rulings {
     /// Every ruling on: the page's play.
-    pub const ALL: Rulings = Rulings { hs_clear_shikai: true, practice_aw_live: true, dummy_nil_no_cancel: true, cine_during_per_step: true };
+    pub const ALL: Rulings = Rulings { hs_clear_shikai: true, practice_aw_live: true, dummy_nil_no_cancel: true, cine_during_per_step: true, one_brain: true };
 }
 
 impl Match {
@@ -428,6 +433,8 @@ impl Match {
             hs_cine_k: 0,
             mc_plan: [0; 10],
             mc_next: [0; 2],
+            one: [false; 2],
+            one_plan: Default::default(),
             difficulty: crate::components::Difficulty::Normal,
             gate_difficulty: crate::components::Difficulty::Normal,
             in_rollout: false,

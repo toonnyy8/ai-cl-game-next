@@ -21,6 +21,7 @@ pub mod hisagi_range;
 pub mod ichigo_ki;
 pub mod ken_ki;
 pub mod masher;
+pub mod one;
 pub mod mcts;
 pub mod mcts_lite;
 pub mod perceive;
@@ -392,6 +393,10 @@ pub struct Search {
     /// Not Lisp's: the last rollout's stand-in brain for a brainless opponent, made again (`Brain::reset`) by the next rollout that
     /// needs one, so a vs rollout allocates no brain.
     pub spare_brain: Option<Box<Brain>>,
+    /// Not Lisp's: the one brain's questions, settings, and how often each answer was picked (per side).
+    pub one_jobs: [Option<one::Job>; 2],
+    pub one_cfg: one::Cfg,
+    pub one_picks: [[u32; one::N]; 2],
 }
 
 /// Snapshot slots made at a match's start (`Search::warm`): the jobs alive at once (one per side, a second while a job finishes).
@@ -415,6 +420,9 @@ impl Search {
             pool: Vec::new(),
             scratch: None,
             spare_brain: None,
+            one_jobs: [None, None],
+            one_cfg: one::Cfg::default(),
+            one_picks: [[0; one::N]; 2],
         }
     }
 
@@ -445,7 +453,9 @@ impl Search {
             self.scratch = Some(Slot(Box::new(m.clone())));
         }
         // (a rollout's stand-in brain for a human seat; rollout_start resets it to the real difficulty and delay first)
-        self.spare_brain.get_or_insert_with(|| Box::new(Brain::new(Difficulty::Normal, 14)));
+        let b = self.spare_brain.get_or_insert_with(|| Box::new(Brain::new(Difficulty::Normal, 14)));
+        b.jstarts.clear(); // (reserve counts from the length)
+        b.jstarts.reserve(m.knobs.ai_mash_window as usize + 2);
     }
 
     /// A slot holding M now (from the pool, else a new one).
@@ -519,6 +529,10 @@ pub fn start_match_cpu(m: &mut Match, s: &mut Search) {
             fq::fq_attach(m, s, e); // (a Q selector facing a human plays the player's copy)
         }
     }
+    for (i, c) in m.picks.into_iter().enumerate() {
+        m.one[i] = m.rulings.one_brain && matches!(m.mode, Mode::VsCpu | Mode::CpuCpu) && c == crate::components::Character::Yamamoto;
+    }
+    (m.one_plan, s.one_picks) = (Default::default(), [[0; one::N]; 2]);
     masher::apply(m); // (debug 81030+s: a seat's CPU as the button-masher)
 }
 

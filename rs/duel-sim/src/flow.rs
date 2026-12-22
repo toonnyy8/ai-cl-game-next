@@ -269,6 +269,7 @@ pub fn sim_step(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput, look:
     input.step_end(m, s);
     crate::gate::pace_line(m);
     crate::cpu::mcts::mc_full_step(m, s, input);
+    crate::cpu::one::step(m, s, input);
 }
 
 /// port: sim-state.lisp SIM-STEP-LEAN — SIM-STEP for a rollout: the sim without the presentation (no slow-motion snapshot, no

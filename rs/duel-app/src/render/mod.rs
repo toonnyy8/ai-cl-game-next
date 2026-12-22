@@ -40,7 +40,7 @@ use std::sync::{Arc, Mutex};
 
 /// render.c R_MAX_DRAWS (records past it are dropped, as r_frame drops them). 4096 → 8192 for PAINT FLAKES (2026-12-20,
 /// docs/style/STYLE_OIL.md §5: up to 5120 flake records a frame; the draws buffer 512 KB → 1 MB).
-pub const R_MAX_DRAWS: usize = 8192;
+pub const R_MAX_DRAWS: usize = 10240; // 8192 → 10240 (2026-12-22: ENNETSU JIGOKU's Kikon draws 8717)
 /// The scene's MSAA samples (render.c r_init: 4 when the device supports it, which WebGPU guarantees for RGBA8 and D32): the one
 /// source of both the renderer's targets and `SceneInputs.msaa` (the toon fx cut, fu[157]).
 pub const SCENE_MSAA: u32 = 4;

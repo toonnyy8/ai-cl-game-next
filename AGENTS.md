@@ -250,7 +250,8 @@ Rust-vs-Rust baselines gate the change itself:
 - **CPU**: `cpu/core_ai.rs` (fuzzy rules) + the in-game MCTS (`mcts_lite.rs` the light model, `mcts.rs` the full sim, DUEL_AI_MCTS),
   strategies and the cross-style reads (`strategy.rs`, `glue.rs`), over `perceive.rs` (the opponent seen BRAIN-DELAY steps late, the
   presses); every chance scales by difficulty EASY ≤ NORMAL ≤ HARD; roll once per event, never per step. The online fuzzy Q learner
-  against a human: `fq.rs` (DUEL_AI_STRATEGY §8.14).
+  against a human: `fq.rs` (DUEL_AI_STRATEGY §8.14). The one brain for every kit (`one.rs`, DUEL_AI_ONE, 2026-12-22; stage 1:
+  Yamamoto, on the page only): the generic CPU plus full-sim rollouts of one button list; win rates by `duel-tools arena` (only when asked).
 - **Crates and performance rules**: `duel-sim` and `duel-look` have no Bevy (host-testable, fast to build); Bevy only in `duel-app`.
   0 heap allocations per battle step and per rendered frame (counting-allocator tests: `duel-app/tests/alloc.rs`, `draw --check`'s
   `allocs 0`). No new dependency without a line of reason.

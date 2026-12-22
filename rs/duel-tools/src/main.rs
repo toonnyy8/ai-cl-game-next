@@ -14,11 +14,13 @@
 //! `repin-data [DIR]`: rewrite DIR's manifest.json (default rs/duel-data/data) from its data: the counts and the float checksum, so
 //! check-data passes after a hand edit of the JSON (M6-R3; the embedded copy changes on the next build).
 //! `cvc [--seed N] [--pairs ii,ik,kk] [--check FILE | --write FILE]`: G2's CPU matches, their RESULTS and hash lines (cvc.rs).
+//! `arena --pairs yk [--one 0|1|01] …`: win rates of CPU matches, the one brain on or off (arena.rs, DUEL_AI_ONE).
 //! Without DIR / `--data DIR`, check-data, replay, cvc and draw read the env `DUEL_DATA_DIR` (dev only: `tool_data`), else the embedded copy.
 //! `draw --check FILE.bin [--arrays …] [--frames A-B] [--skip A-B]… [--exact] [--log] [--unretire] [--data DIR]`: a draw-key scene replayed and its
 //! frames compared (draw.rs).
 //! `clip-fk --body B --weapon W (--clip NAME | --clip-json FILE) [--speed S] [--ease N] [--data DIR]`: a clip's frames through the game's
 //! sampling and FK as JSON (clip_fk.rs; skills/duel-anim-pipeline reads it).
+mod arena;
 mod clip_fk;
 mod cvc;
 mod draw;
@@ -53,6 +55,7 @@ fn main() -> ExitCode {
         (Some("parse-trace"), [t]) if plain(&args[1..]) => parse_trace(t),
         (Some("replay"), a) => replay_cmd(a),
         (Some("cvc"), a) => cvc::cvc_cmd(a),
+        (Some("arena"), a) => arena::arena_cmd(a),
         (Some("draw"), a) => draw::draw_cmd(a),
         (Some("clip-fk"), a) => clip_fk::clip_fk_cmd(a),
         _ => {

@@ -60,6 +60,7 @@ Lisp 引擎的實作紀錄：程式碼 2026-12 起在分支 `lisp-archive`，遊
 | [DUEL_KEN_RYOTE.md](duel/DUEL_KEN_RYOTE.md) | 劍八第二杯雙手（RYOTE）的核心系統重設計（2026-10-30）：劈道正統的 NS / SA / AS、高倍率但沒有霸體的上段蓄力（英文） |
 | [DUEL_SUBLIMATION.md](duel/DUEL_SUBLIMATION.md) | 共用的新系統：昇華 SUBLIMATION（覺醒條滿後的粉色第二階）與 SPIRIT DRIVE（覺醒後的紅色量表）、全角色性能加成、劍八卍解改成 DRIVE 滿才能按（2026-10-31，英文） |
 | [DUEL_MATCHUP_AI.md](duel/DUEL_MATCHUP_AI.md) | 對戰組合專用的風格 CPU（2026-11-06 起）：先做劍八 vs 一護，§369 四步加 dream-rsi，雙方每輪換上對方最佳版（英文） |
+| [DUEL_AI_ONE.md](duel/DUEL_AI_ONE.md) | 一顆腦給所有角色用的統一 AI（2026-12-22 起，第 1 階段試作：山本）：通用 CPU 照常打，旁邊用真實模擬往前演練同一份按鍵清單，明顯更好才改；公平性、難度、設定與勝率（英文） |
 | [DUEL_AI_MCTS.md](duel/DUEL_AI_MCTS.md) | 核心 AI 全面換成 MCTS + fuzzy + 學習型（2026-11-08 起，進行中）：決定、五階段計畫、依文獻回顧定的設計（英文；文獻：`research/ai-mcts-fuzzy-learning/`） |
 | [DUEL_AI_STRATEGY.md](duel/DUEL_AI_STRATEGY.md) | 用 dream-rsi 找出跨角色的策略庫，再由 fuzzy + Decoupled UCT 在動作層之上挑策略（2026-11-08 起，進行中；英文） |
 | [DUEL_AI_TEACHER.md](duel/DUEL_AI_TEACHER.md) | 離線 MCTS 老師與遊戲中的即時 MCTS（2026-11-07 起）：「像人、讀得懂」的 CPU；模擬存檔、離線搜尋、老師表，§9 起所有組合的中立改用輕量模型上的即時 MCTS（英文） |

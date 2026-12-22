@@ -103,11 +103,22 @@ fn sound_path_allocates_nothing() {
 /// outside the battle) to frame 4800, an Esc pause and its resume included.
 #[test]
 fn page_vs_cpu_keys_allocate_nothing() {
+    vs_cpu_keys(duel_app::game::Start::default());
+}
+
+/// The same fight against the one brain (cpu/one.rs: Yamamoto, HARD, a question's rollouts in every step).
+#[test]
+fn page_vs_one_brain_allocates_nothing() {
+    use duel_sim::components::{Character, Difficulty};
+    vs_cpu_keys(duel_app::game::Start { p2: Character::Yamamoto, cpu: Difficulty::Hard, ..Default::default() });
+}
+
+fn vs_cpu_keys(start: duel_app::game::Start) {
     use duel_sim::screens::sc;
     let data: &'static Data = Box::leak(Box::new(Data::embedded()));
     let inputs = SceneInputs { width: 640, height: 360, density: 1.0, msaa: 4, render_scale: 1.0, pixel_lights: 8, coarse: false, scene_scale_cap: 1.0, safe_top: 0.0, safe_bottom: 0.0 };
     let mut g = Game::new(data, inputs);
-    g.start = Some(duel_app::game::Start::default());
+    g.start = Some(start);
     let mut out = FrameOut::default();
     let mut mir = Mirror::default();
     let (mut n, mut frames, mut warm) = (0u64, 0u64, None);
@@ -149,7 +160,7 @@ fn page_vs_cpu_keys_allocate_nothing() {
             }
             n += k;
             frames += 1;
-        } else if g.s.mc_stats[1] > 2 {
+        } else if g.s.mc_stats[1] > 2 || g.s.one_picks[1][0] > 2 {
             warm = Some(f); // (a rollout's scratch match grows its CPU slots once in its first jobs: core_brain_step's Vec<Slot>)
         }
     }

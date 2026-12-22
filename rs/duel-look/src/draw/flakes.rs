@@ -49,9 +49,9 @@ fn tier(cls: Option<MoveClass>) -> Trail {
 
 /// The parts: the joints, then the weapon.
 const NP: usize = NJ + 1;
-/// Flakes alive at once per pool (a fighter's; Hisagi's chains'): each a draw record, and the renderer draws at most 8192 a frame
+/// Flakes alive at once per pool (a fighter's; Hisagi's chains'): each a draw record, and the renderer draws at most 10240 a frame
 /// (`R_MAX_DRAWS`): two fighters' pools and two chain pools (CHAIN_POOL), 1792 at worst, sit inside the frame queue's reserve
-/// (`DQ_RESERVE`, the same 8192).
+/// (`DQ_RESERVE`, the same 10240).
 const POOL: usize = 384; // 512 → 256 (the user, 2026-12-21: 「請把角色跟鏈放出的顏料片再減半」); 384 for the gush's ~190 alive (「讓噴湧的數量再增加」)
 const CHAIN_POOL: usize = 512; // 2048 → 1024 → 512, (the user, 2026-12-21: 「請把角色跟鏈放出的顏料片再減半」); (the user, 2026-12-20: 「通過放大鎖鏈的顏料片來讓顏料片的需求減半」: half the flakes, each √2 the size)
 /// A part's tip flings flakes past this acceleration (m/s², the change of its motion); flakes per second per m/s² above it, per joint.
