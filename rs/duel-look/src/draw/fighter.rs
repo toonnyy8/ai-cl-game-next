@@ -1025,7 +1025,8 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
                 models[mi].flakes.stop(m.time.hitstop);
                 // (Ichigo's Getsuga charge: the charging blades gush, the body sheds nothing)
                 let g = lh.gush.and_then(|h| h(m, e, &models[mi], kits, kn, data));
-                models[mi].flakes.draw(c.out, bids, wpn, !hit, g.as_ref(), ids.flake, &joints, y, tint, clock, rdt);
+                let trail = if hit { super::flakes::Trail::Off } else { super::flakes::trail_of(m, e) };
+                models[mi].flakes.draw(c.out, bids, wpn, trail, g.as_ref(), ids.flake, &joints, y, tint, clock, rdt);
             }
         }
         if dsc != 1.0 {

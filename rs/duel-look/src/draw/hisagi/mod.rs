@@ -655,6 +655,7 @@ pub fn hisagi_draw(c: &mut Ctx, _shake: Shake, m: &Match, e: Entity, sides: &Sid
     s.ccall = 0;
     if s.flakes_on {
         s.chains.flakes.stop(m.time.hitstop);
+        s.chains.light = crate::draw::flakes::trail_of(m, e) == crate::draw::flakes::Trail::Light;
         s.chains
             .flakes
             .draw_pool(c.out, di.ids.flake, di.toon_y, rdt);

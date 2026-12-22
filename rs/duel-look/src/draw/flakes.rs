@@ -9,7 +9,42 @@ use super::queue::{DrawOpts, draw_mesh};
 use crate::fx::shapes::hash01;
 use crate::mesh::BodyIds;
 use crate::rig::{Mat4, NJ};
+use duel_data::kits::MoveClass;
+use duel_sim::components::State;
+use duel_sim::ecs::Entity;
+use duel_sim::fighter::{kit_of, mv};
+use duel_sim::kit::kit_class;
 use duel_sim::math::{f_max, f_min, f_sqrt};
+use duel_sim::state::Match;
+
+/// How much of a fighter's motion sheds (STYLE_OIL §5.2; the user, 2026-12-22: 「我在想，如果把顏料殘影只留給 SP 是否能增加張力？」, then
+/// the three tiers): OFF nothing (standing, walking, the Step, the Hoho); LIGHT the J string: the weapon alone, LIGHT_RATE of its flakes,
+/// each LIGHT_LIFE at most; FULL an SP (its NS and AS segments, the SA between them), the Kikon and the cinematics: body and weapon.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Trail {
+    Off,
+    Light,
+    Full,
+}
+const LIGHT_RATE: f32 = 0.5;
+const LIGHT_LIFE: f32 = 0.1;
+
+/// Fighter E's tier now.
+pub fn trail_of(m: &Match, e: Entity) -> Trail {
+    let Some(f) = m.fighter.get(e) else { return Trail::Off };
+    if m.cine.is_some() {
+        return Trail::Full;
+    }
+    match f.mv.filter(|_| f.state == State::Move) {
+        None => Trail::Off,
+        Some(id) => tier(kit_class(kit_of(m, e), Some(mv(m, id)))),
+    }
+}
+
+/// A move's tier by its class (none: the Kikon, a wave's strike).
+fn tier(cls: Option<MoveClass>) -> Trail {
+    if cls == Some(MoveClass::Na) { Trail::Light } else { Trail::Full }
+}
 
 /// The parts: the joints, then the weapon.
 const NP: usize = NJ + 1;
@@ -130,6 +165,8 @@ pub struct Gush {
 #[derive(Clone, Debug)]
 pub struct ChainFlakes {
     pub flakes: Flakes,
+    /// His J string's chains shed lightly (`Trail::Light`).
+    pub light: bool,
     cprev: Box<[[[f32; 3]; CS]]>,
     cclock: Box<[f32]>,
     cacc: Box<[[f32; CS]]>,
@@ -139,6 +176,7 @@ impl Default for ChainFlakes {
     fn default() -> ChainFlakes {
         ChainFlakes {
             flakes: Flakes::with_pool(CHAIN_POOL),
+            light: false,
             cprev: vec![[[0.0; 3]; CS]; CHAINS].into_boxed_slice(),
             cclock: vec![-1e9; CHAINS].into_boxed_slice(),
             cacc: vec![[0.0; CS]; CHAINS].into_boxed_slice(),
@@ -242,9 +280,11 @@ impl Flakes {
         cur: &Mat4,
         tint: Option<[f32; 3]>,
         paint: Option<&crate::fx::paint::Paints>,
+        light: bool,
         clock: f32,
         rdt: f32,
     ) {
+        let (rate, cap) = if light { (LIGHT_RATE, LIGHT_LIFE) } else { (1.0, 0.2) };
         if ss.is_empty() {
             return;
         }
@@ -276,10 +316,10 @@ impl Flakes {
         }
         let before = self.acc[j];
         if sp > V_TRAIL {
-            self.acc[j] += sp * rdt / if j == NJ { SPACING_WEAPON } else { SPACING };
+            self.acc[j] += rate * sp * rdt / if j == NJ { SPACING_WEAPON } else { SPACING };
         }
         if a > A0 {
-            self.acc[j] += (a - A0) * RATE * rdt;
+            self.acc[j] += rate * (a - A0) * RATE * rdt;
         }
         let n_this = f_max(1.0, (self.acc[j] - before).floor());
         let mut k_this = 0.0f32;
@@ -336,7 +376,7 @@ impl Flakes {
             };
             let col = [s[6], s[7], s[8]];
             let col = tint.map_or(col, |k| [col[0] * k[0], col[1] * k[1], col[2] * k[2]]);
-            let life = f_min(0.2, (0.075 + 0.00875 * len(v)) * (0.8 + 0.4 * h(6.0))); // (at most 0.2 s: the user, 2026-12-22: 「幫我調整到上限是 0.2s」; halved twice before: the user, 2026-12-20: 「所有角色身上（含武器）的顏料塊消失時間也一同減半」; 2026-12-22: 「我希望減少動作軌跡產生的顏料片的殘留時間」)
+            let life = f_min(cap, (0.075 + 0.00875 * len(v)) * (0.8 + 0.4 * h(6.0))); // (at most 0.2 s: the user, 2026-12-22: 「幫我調整到上限是 0.2s」; halved twice before: the user, 2026-12-20: 「所有角色身上（含武器）的顏料塊消失時間也一同減半」; 2026-12-22: 「我希望減少動作軌跡產生的顏料片的殘留時間」)
             let slot = self.slot();
             self.pool[slot] = Flake {
                 p: [
@@ -412,7 +452,7 @@ impl Flakes {
         out: &mut FrameOut,
         ids: &BodyIds,
         weapon: Option<(&[[f32; 9]], Mat4)>,
-        emit: bool,
+        trail: Trail,
         gush: Option<&Gush>,
         flake: u32,
         joints: &[Mat4; NJ],
@@ -422,20 +462,21 @@ impl Flakes {
         rdt: f32,
     ) {
         // being hit sheds nothing (the user, 2026-12-20: 「受攻擊不要飄散顏料塊」); the tips' speeds start over after it
-        if !emit {
-            self.have_v = [false; NP];
-            self.acc = [0.0; NP];
+        if trail != Trail::Full {
+            let n = if trail == Trail::Off { NP } else { NJ };
+            self.have_v[..n].fill(false);
+            self.acc[..n].fill(0.0);
         }
-        if emit && rdt > 0.0 && self.have_prev {
+        if trail != Trail::Off && rdt > 0.0 && self.have_prev {
             // GUSH (a charge): the blade gushes and the body sheds nothing, so the blade alone carries it (the user, 2026-12-21: 「然後一護的月牙天衝蓄力時我希望讓刀身噴湧出顏料片（此時身體停止放出顏料片以強調刀身特效）」)
             let gushing = gush.filter(|g| g.rate > 0.0);
-            if gushing.is_none() {
+            if gushing.is_none() && trail == Trail::Full {
                 for (j, (smp, jm)) in ids.samples.iter().zip(joints.iter()).take(NJ).enumerate() {
-                    self.emit(j, smp, jm, tint, None, clock, rdt);
+                    self.emit(j, smp, jm, tint, None, false, clock, rdt);
                 }
             }
             if let Some((ws, wm)) = weapon {
-                self.emit(NJ, ws, &wm, tint, gush.map(|g| &g.paints), clock, rdt);
+                self.emit(NJ, ws, &wm, tint, gush.map(|g| &g.paints), trail == Trail::Light, clock, rdt);
             }
             if let Some(g) = gushing {
                 self.gush(&g.segs[..g.n], &g.paints, g.rate, clock, rdt);
@@ -620,7 +661,7 @@ impl ChainFlakes {
             if owed <= 0.0 {
                 self.cacc[j][0] = 0.0;
             }
-            self.cacc[j][0] += owed;
+            self.cacc[j][0] += if self.light { LIGHT_RATE * owed } else { owed };
             let n_this = f_min(self.cacc[j][0].floor(), (sh.per_frame as usize * (n - k0.min(n - 1))) as f32) as u32;
             self.cacc[j][0] = if n_this as usize == sh.per_frame as usize * (n - k0.min(n - 1)) { 0.0 } else { self.cacc[j][0] - n_this as f32 };
             let prev = self.cprev[j];
@@ -659,6 +700,7 @@ impl ChainFlakes {
                 } else {
                     f_min(0.35, 0.1 + 0.01 * sp) * (0.8 + 0.4 * h(6.0))
                 }; // (every chain's life halved: 「鏈上的粒子消失速度加倍」)
+                let life = if self.light { f_min(life, LIGHT_LIFE) } else { life };
                 let slot = self.flakes.slot();
                 self.flakes.pool[slot] = Flake {
                     p: [0, 1, 2].map(|c| p0[c] + d[c] * t),
@@ -684,6 +726,14 @@ impl ChainFlakes {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_j_string_sheds_lightly() {
+        assert_eq!(tier(Some(MoveClass::Na)), Trail::Light);
+        for c in [Some(MoveClass::Ns), Some(MoveClass::As), Some(MoveClass::Sa), None] {
+            assert_eq!(tier(c), Trail::Full);
+        }
+    }
 
     #[test]
     fn a_hitstop_rise_cuts_live_flakes_to_the_fade() {

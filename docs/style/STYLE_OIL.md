@@ -214,6 +214,23 @@ has no flakes), the settings line's 12th value retired in `saved_settings_roundt
 failed (release); clippy host / wasm / features 0 / 0 / 0; draw key 2 OK + 137 RETIRED, `allocs 0` in all 139; `cvc --check`
 88 / 193 / 224 lines equal; replay 83 OK; page-smoke 18/18; page-log-check 18/18; check-data PASS (DEVLOG §948).
 
+### 5.2 The full trail only for the SP (2026-12-22, final: the user, 「非常好！」)
+
+The user: 「我在想，如果把顏料殘影只留給 SP 是否能增加張力？」. The counter-proposal kept a little on the J string, because since §7 removed
+the ink smear the flakes are a swing's only trail; the user, to "prototype the three tiers?": 「麻煩你了」. `draw::flakes::trail_of`:
+
+| Tier | When | Sheds |
+|---|---|---|
+| Off | standing, walking, the Step, the Hoho, being hit | nothing |
+| Light | a move of class NA (the J string) | the weapon alone, half its flakes, at most 0.1 s; Hisagi's lashing chains the same |
+| Full | class NS / AS / SA, a move of no class (the Kikon, a wave's strike), every cinematic | body and weapon as §5, at most 0.2 s; the chains as before |
+
+- The SA (a J inside an SP's gap) is Full, or the trail would break off in the middle of an SP route.
+- Not touched: the Getsuga charge's gush (an SP), the auras, the flying waves, the slash marks on the victim.
+- Yamamoto gets no exception: the flame on his blade carries his J string. Test `only_the_j_string_sheds_lightly`.
+- Gates: host tests 654 / 0, clippy 0 / 0 / 0, check-data PASS, cvc 88 / 193 / 224, draw 2 OK + 137 RETIRED (allocs 0), replay 83 OK,
+  page-smoke 18/18, page-log-check 18/18. Playtest Artifact 1797931492-18bb.
+
 ## 6. PAINT FLAMES (2026-12-21)
 
 The user (2026-12-21): 「很好，你能把焰氣特效也都改成用這種顏料片呈現嗎？讓每種特效由 1~3 種顏料組成。」 Asked (AskUserQuestion): the scope,
