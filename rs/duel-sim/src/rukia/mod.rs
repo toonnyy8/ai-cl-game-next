@@ -85,5 +85,5 @@ pub static REG: Reg = Reg {
         },
         draw: |_, _, _, _, _| {},
     },
-    looks: &["RU-DRAW"], // the look-key symbols kits.json names (validation only; draw/rukia.rs, DEVLOG §909)
+    looks: &["RU-FROST-TAG", "RU-RIME", "RU-DRAW"], // the look-key symbols kits.json names (validation only; draw/rukia.rs, DEVLOG §909)
 };

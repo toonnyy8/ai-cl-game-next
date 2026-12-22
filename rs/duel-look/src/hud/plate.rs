@@ -542,6 +542,30 @@ impl<'d> Hud<'d> {
         }
     }
 
+    /// Rukia's frost strip in the Shikai (kinds 8-11: 0-3 layers on the opponent, DUEL_RUKIA_CORE §19): FROST and three crystals, a layer
+    /// each, all three pulsing white when he carries them all.
+    fn frost(&mut self, out: &mut FrameOut, side: usize, mir: bool, x: f32, cy: f32, u: f32) {
+        let n = (self.sides[side].kind - 8) as usize;
+        let (dir, kz, dpr) = (if mir { -1.0 } else { 1.0 }, 1.15 * u, self.lay.dpr());
+        let pulse = 0.5 - 0.5 * f_cos(7.854 * self.now());
+        let kw = self.p.text_w("FROST", F_DISPLAY, kz, 0.0);
+        let ky = (cy - 0.5 * kz) + self.p.line_baseline(F_DISPLAY, kz, 1.0);
+        let (p, c) = (&mut self.p, &self.c);
+        let tx = ffl(if mir { x - kw } else { x });
+        let lit = if n == 3 { col_mix(c.burst_b, c.white, 0.3 + 0.6 * pulse) } else { c.burst_b };
+        p.pen(tx, ffl(ky) + dpr, kz);
+        p.text(out, "FROST", F_DISPLAY, c.shade);
+        p.pen(tx, ffl(ky), kz);
+        p.text(out, "FROST", F_DISPLAY, if n > 0 { lit } else { c.stone });
+        for i in 0..3 {
+            let px = x + dir * (kw + (1.3 + 1.5 * i as f32) * u);
+            let (hw, hh) = (0.42 * u, 0.72 * u);
+            p.clip(-1e6, -1e6, 1e6, 1e6, 0.0, 1.0, 0);
+            let col = if i < n { lit } else { c.cell };
+            p.poly(out, &[px, cy - hh, px + hw, cy - 0.3 * hh, px + hw, cy + 0.3 * hh, px, cy + hh, px - hw, cy + 0.3 * hh, px - hw, cy - 0.3 * hh], col, col);
+        }
+    }
+
     /// port: LHUD-KIT — Kenpachi's kit strip from X0 (MIR: the right) centred on CY: KAIHO (解, three pips, L n / MAX) or UDE (腕, four
     /// claw pips); Yamamoto's heat (kinds 4 / 5: LHUD-HEAT).
     pub fn kit(&mut self, out: &mut FrameOut, side: usize, mir: bool, x0: f32, cy: f32, u: f32) {
@@ -551,6 +575,9 @@ impl<'d> Hud<'d> {
         }
         if kind == 6 || kind == 7 {
             return self.cold(out, side, mir, x0, cy, u);
+        }
+        if (8..=11).contains(&kind) {
+            return self.frost(out, side, mir, x0, cy, u);
         }
         if kind != 2 && kind != 3 {
             return;
@@ -627,7 +654,7 @@ impl<'d> Hud<'d> {
         let n = self.model.hv(o + 9);
         let kind = self.sides[side].kind;
         let (whoh, _) = self.p.row_h(&[(F_DISPLAY, 2.3 * u, 0.9), (F_KANJI, 1.25 * u, 1.0), (F_MONO, 0.72 * u, 1.0)]);
-        let strip = (2..=7).contains(&kind);
+        let strip = (2..=11).contains(&kind);
         let srowh = if strip { 1.5 * u } else { 1.45 * u };
         let ph = whoh + 0.55 * u + 1.55 * u + 0.55 * u + srowh + 0.55 * u + 0.42 * u + if n > 0 { (0.55 * u + 0.25 * u) + sealz } else { 0.0 };
         let top = if !phone {

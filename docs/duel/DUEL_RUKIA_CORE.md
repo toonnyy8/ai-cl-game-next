@@ -950,3 +950,18 @@ away from her x 0.85 / 0.75 / 0.65. The target is one or two Bankais a match (co
 - With a layer on him the temporary switch is open. Her awakening leaves the layers to thaw; the awakened moves neither add nor burst.
 - To be drawn (the lead): the layers on his body and in the HUD.
 
+### 19.3 As built (2026-12-23, prototype on the branch `rukia-frost`)
+
+Every row of §19.2 at its first number: `rukia/state.rs` (consts, pure rules), `rukia/hooks.rs`. Two new generic hooks, off for every other
+kit: `self-speed-mult`, `switch-open`. Tests: `rukia.rs`, a row a test with its negative case (duel-sim 409 / 0).
+- Choices of detail: a full gauge does not warm (the Bankai would never start); an AS1 whose SP is held for the Kikon spends the layer and
+  keeps the rope; a burst's bonus is base damage, scaled with the hit; the layers are read off the landing hit, so a cancel or a whiff gives none.
+- **Measured** (NORMAL, 40 matches against each of the other four; today's CPU / the one brain): **Bankais a match 2.05 / 1.07** (before
+  ~0.02), switch routes started 6.5 / 0.06 (before 1.0 / 0), wins K 17.5, I 55, H 10, Y 67.5 % / 77.5, 95, 82.5, 100 % (before 2.5, 22.5, 2.5, 35 /
+  55, 92.5, 77.5, -). The one brain hardly switches and AS1 stays four fifths of the AS: the CPUs' share, not the rules'.
+- `cvc --check` 88 / 193 / 224 equal; `gate-rows-2113.txt` re-pinned, Rukia's pairings only.
+- **Drawn**: ice on his legs, a height a layer (shins, over the knees, the thighs), single crystals standing off its edge
+  (`draw/flakes.rs` `rime`, still: ice does not flow); a burst throws its shards out (`rime_burst`, read off `Rus.burst_t` / `burst_n`); her plate:
+  FROST and three crystals (`hud/plate.rs` `frost`, kinds 8-11), pulsing white at three. New look key `victim-draw`. With PAINT FLAKES off
+  the body shows none, the plate still counts. Debug 85010-85013.
+

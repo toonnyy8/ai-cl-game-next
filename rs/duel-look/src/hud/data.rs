@@ -235,6 +235,10 @@ pub fn kit_kind(tag: &str) -> i64 {
         "GOKUEN" => 5,
         "COLD" => 6,
         "HAKKA" => 7,
+        "FROST0" => 8,
+        "FROST1" => 9,
+        "FROST2" => 10,
+        "FROST3" => 11,
         _ => 0,
     }
 }
@@ -265,7 +269,7 @@ pub fn tag_segments(label: &str, tag: &str, out: &mut Segs) {
             out.push("×", false);
             out.s[out.n - 1].0.push(char::from(b'0' + digit.unwrap() as u8));
         }
-        "NOME" | "UDE" | "KAIHO" | "HEAT" | "GOKUEN" | "COLD" | "HAKKA" | "" => {}
+        "NOME" | "UDE" | "KAIHO" | "HEAT" | "GOKUEN" | "COLD" | "HAKKA" | "FROST0" | "FROST1" | "FROST2" | "FROST3" | "" => {}
         _ if mark_tag_p(tg) => {}
         _ => {
             out.push("", false);

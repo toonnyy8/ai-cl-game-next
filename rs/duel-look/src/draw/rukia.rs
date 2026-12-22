@@ -335,6 +335,16 @@ hz_look!(/// `RU-PILLAR-LOOK`: tall pillar of light/ice rising out of the 月白
 hz_look!(/// `RU-HAKUREN-LOOK`: expanding white-cyan cold fan wave sweeping across the arena.
     hz_hakuren, "ru-hakuren");
 
+/// `victim-draw` RU-RIME: the frost layers she has put on him, and their shards when an AS bursts them (DUEL_RUKIA_CORE §19).
+pub fn rime(c: &mut Ctx, m: &duel_sim::state::Match, att: duel_sim::ecs::Entity, e: duel_sim::ecs::Entity, samples: &[Vec<[f32; 9]>], jm: &[Mat4; NJ]) {
+    let Some(r) = duel_sim::rukia::state::ru_ref(m, att) else { return };
+    let (at, seed) = (duel_sim::fighter::pos_of(m, e), e.0 as f32);
+    super::flakes::rime(c.out, c.fx.paint_mesh, samples, jm, at[1], r.frost.max(0) as usize, seed);
+    if r.burst_n > 0 {
+        super::flakes::rime_burst(c.out, c.fx.paint_mesh, at, r.burst_n as usize, (m.match_tick - r.burst_t) as f32 / 60.0, r.burst_t as f32);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

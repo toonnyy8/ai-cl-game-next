@@ -54,6 +54,9 @@ pub struct Rus {
     pub hakka_seen: bool,
     /// R30 (§19.2): frost layers on her opponent, 0..=FROST_MAX; thawed one every `FROST_THAW` steps without a new one.
     pub frost: i64,
+    /// The last burst's tick and how many layers it broke (read by the look only).
+    pub burst_t: i64,
+    pub burst_n: i64,
     pub frost_t: i64,
     /// The segment (its `cls_t`, a hazard's `sp_src`) that last built a layer: one layer a segment.
     pub frost_seg: Option<i64>,

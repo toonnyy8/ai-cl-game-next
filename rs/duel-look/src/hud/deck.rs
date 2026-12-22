@@ -409,7 +409,7 @@ impl<'d> Hud<'d> {
         let wx = if left { x0 + pad } else { (((x0 + pad) + 0.4 * u) + sw) + 1.1 * u };
         let ww = (((len - 2.0 * pad) - 0.4 * u) - sw) - 1.1 * u;
         self.name_row(out, 0, left, false, wx, rb - whoh, ww, 1.75 * u, u, 0.72 * u, u);
-        if (2..=7).contains(&self.sides[0].kind) {
+        if (2..=11).contains(&self.sides[0].kind) {
             self.kit(out, 0, left, if left { x0 + 0.5 * len } else { x0 + pad }, (0.65 * u + 0.35 * u) + 0.75 * u, u);
         }
         self.p.reset();

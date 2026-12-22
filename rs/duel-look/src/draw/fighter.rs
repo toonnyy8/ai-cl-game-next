@@ -1020,6 +1020,11 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
             shadow: dsc == 1.0,
         };
         draw_body(c.out, &mut BodyCtx { ids, weapon_m: &kn.weapon_m, weapon_r: ji.weapon_r, toon_y }, &md.joints, x, y, z, &args);
+        if super::flakes_on(data, m)
+            && let (Some(h), Some(b)) = (looks.of(m, o).victim_draw.filter(|_| m.fighter.get(o).is_some()), ids.bodies.get(md.body))
+        {
+            h(&mut c, m, o, e, &b.samples, &md.joints); // (what the opponent left on him)
+        }
         if super::flakes_on(data, m) {
             // PAINT FLAKES: a fast part flings flakes of its own surface (draw::flakes)
             if let Some(bids) = ids.bodies.get(md.body) {

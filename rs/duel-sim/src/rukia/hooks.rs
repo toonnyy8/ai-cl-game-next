@@ -134,7 +134,8 @@ fn cold_tick(m: &mut Match, e: Entity) {
     let hoho = f.state == State::Hoho;
     let hp = match m.gauges.get(e).map(|g| g.reishi) {
         Some(crate::cl::Num::I(v)) => v,
-        _ => 0,
+        Some(crate::cl::Num::F(v)) => v as i64,
+        None => 0,
     };
     let r = ru_mut(m, e);
     // the wager's other sources: a Hoho made, time (no cinematic), a hit taken (her Reishi fell)
@@ -310,8 +311,10 @@ fn frost_layers(m: &mut Match, cx: &HitCx) {
             if burst == 0 {
                 return;
             }
+            let tick = m.match_tick;
             let r = ru_mut(m, cx.e);
             r.frost -= burst;
+            (r.burst_t, r.burst_n) = (tick, burst); // (the look's: draw/flakes.rs `rime_burst`)
             r.leap = which == "as1";
             if which == "as2" {
                 crate::gauges::pay_gauges(m, cx.e, BURST_AS2_FS * burst as f32);
