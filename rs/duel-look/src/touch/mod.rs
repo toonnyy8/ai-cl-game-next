@@ -236,6 +236,7 @@ impl TouchDeck {
         t.atk = tr.atk_p();
         (t.active, t.resting, t.ox, t.oy, t.dpx) = (tr.active_p(), tr.resting_p(), tr.ox, tr.oy, tr.dpx);
         t.tap = tr.tapped.then_some([tr.tap_x, tr.tap_y]);
+        t.drag = (tr.drag_slot >= 0).then_some(tr.drag_x);
         (t.glyph, t.glyph_t, t.glyph_x, t.glyph_y, t.fx, t.fy) = (tr.glyph, tr.glyph_t, tr.glyph_x, tr.glyph_y, tr.fx, tr.fy);
         (t.rv_slot, t.rv_hold, t.rv_down) = (tr.chip_slot[7] >= 0, tr.chip_hold[7] > 0.0, tr.chip_down_p(7));
         (t.deck, t.rect, t.split_at) = (dk.deck, dk.rect, dk.split_at);

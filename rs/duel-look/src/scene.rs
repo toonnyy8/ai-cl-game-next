@@ -561,6 +561,7 @@ impl LookSink for Scene<'_> {
         if m.thumb.tap.is_some() {
             self.hud.mn.input.tap = m.thumb.tap; // (TAP-P at TOUCH-TAP-X / -Y: this frame's tap, the thumb deck's poll)
         }
+        self.hud.mn.input.drag = m.thumb.drag;
         self.hud.ui.take(crate::hud::webui::screen(m.flow), out);
         if m.paused && m.flow == duel_sim::components::Flow::Battle {
             let i = self.hud.mn.input;

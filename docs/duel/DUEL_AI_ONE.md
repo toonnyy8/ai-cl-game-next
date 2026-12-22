@@ -69,3 +69,38 @@ The ladder, new against new (YY): HARD over NORMAL 99.5 %, NORMAL over EASY 100 
 - Stage 1 approved after the playtest (2026-12-22): 「非常好玩！」. No word yet on each difficulty against a person.
 - A phone's frame time.
 - `Cfg` into tuning.json when stage 2 has settled it; the strategy personality weights (the user picks per kit) once the brain is accepted.
+
+## 5. Stage 2, in progress (branch `wip-one-stage2`, local; nothing shipped)
+
+60 seeds a cell, the new brain (P1) against today's CPU at the same difficulty; the weak cells of the stage's start:
+
+| | I-H HARD | I-I HARD | I-K HARD | I-H NORMAL | I-K NORMAL | H-K NORMAL |
+|---|---|---|---|---|---|---|
+| Stage 1's search | 13 % | 77 % | 43 % | 67 % | 17 % | 15 % |
+| **Sequential halving** for UCB1, the CPU's own play in every round (the last two compared on equal counts and the same streams) | 28 % | 90 % | 55 % | 65 % | 20 % | 10 % |
+| Halving, the stand-in playing his true policy with fresh rolls: the fair ceiling | 98 % | - | 98 % | 87 % | 50 % | 62 % |
+| Halving + habits counted from what he is seen to do while free (4 distances x my 4 states; 300 steps of trust) | 22 % | 80 % | 12 % | 65 % | 13 % | 15 % |
+
+- **The opponent model is what is left**: right about him, the search beats every old CPU at HARD without seeing anything unfair. Stage 3's
+  model therefore comes before the other kits ship.
+- The first habits model is not it: it helps against the button-masher (Kenpachi masher, NORMAL: 57 -> 67 %) and hurts against Kenpachi.
+  Letting it also play his follow-ups was worse (I-K HARD 0 %): a ghost that drops his combos makes being hit look cheap.
+- Stage 1's final settings against the masher (100 seeds): NORMAL YK 51 %, YI 91 %, YH 66 %; EASY 2 / 14 / 31 %: EASY does not yet beat a
+  masher 70:30.
+
+### 5.1 The same measure as Yamamoto's: against the same opponent, old brain → new (2026-12-23, 100 seeds a cell, % won by P1)
+
+Branch `wip-one-stage2`: halving, margin 0, habits in three tables (what he starts while free, what he answers to an attack of mine, what
+he goes on to after each own move by what it touched; `Habits`), trust 300, 28 rollouts.
+
+| P1-P2 | KK | KI | KH | IK | II | IH | HK | HI | HH | YK | YI | YH |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| EASY | 51 → 36 | 89 → 91 | 97 → 82 | 2 → 0 | 50 → 97 | 74 → 76 | 3 → 0 | 22 → 60 | 49 → 95 | 8 → 99 | 8 → 98 | 14 → 99 |
+| NORMAL | 51 → 81 | 57 → 94 | 88 → 87 | 43 → 21 | 50 → 98 | 11 → 76 | 10 → 21 | 88 → 96 | 52 → 99 | 26 → 100 | 13 → 100 | 3 → 98 |
+| HARD | 49 → 58 | 24 → 77 | 26 → 72 | 70 → 6 | 52 → 71 | 11 → 19 | 69 → 52 | 83 → 94 | 48 → 97 | 23 → 93 | 34 → 100 | 5 → 91 |
+
+- Worse than the old brain: whoever fights Kenpachi at EASY / NORMAL, Ichigo-Kenpachi at every difficulty (HARD the worst). The rest hold or gain.
+- Leaving out answers that do nothing in his present state cost 10-45 points: the answer is pressed a reaction time later, when he may act.
+- The habits help against a masher (NORMAL Yamamoto against a masher Kenpachi 50 -> 63-68 %, 60 seeds); against the old CPUs no table
+  shows above the noise.
+

@@ -172,8 +172,8 @@ pub fn draw_frame(sc: &mut Scene, m: &mut Match, rdt: f32, out: &mut FrameOut) {
             }
             Flow::Select => {
                 let e = side(if m.scr.select_phase > 0 { 1 } else { 0 });
-                let spot = sc.hud.select_spot();
-                camera::MenuShot::Select { p: duel_sim::fighter::pos_of(m, e), yaw: duel_sim::fighter::yaw_of(m, e), spot, portrait }
+                let (spot, d) = sc.hud.select_spot();
+                camera::MenuShot::Select { p: duel_sim::fighter::pos_of(m, e), yaw: duel_sim::fighter::yaw_of(m, e), spot, d }
             }
             _ => camera::MenuShot::Orbit { t: sc.elapsed },
         };

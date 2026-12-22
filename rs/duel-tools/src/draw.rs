@@ -96,22 +96,22 @@ const RETIRED: &[(&str, &[&str], &[&str])] = &[
     // and the seeded random CPU-vs-CPU pick (debug 2000-2099) now draws from 5 fighters. Each array measured alone with `--unretire` over the
     // whole scene (the first mismatch counts; given-up arrays of earlier changes are kept in the same row)
     ("DEVLOG §886 + §910", &["fu", "dq", "fxa", "ft", "hb", "hk", "rng", "sound"], &[
-        "controls", "hint-on", "select-2404", "settings-saved", "touch-fight-h", "touch-fight-dpr", "touch-fight",
+        "controls", "hint-on", "select-2404", "settings-saved",
     ]),
     ("DEVLOG §886 + §910", &["fu", "p", "dq", "fxa", "ft", "hb", "hk", "rng", "sound"], &[
         "pad", "sound",
     ]),
-    ("DEVLOG §892 + §910", &["fu", "dq", "fxa", "ft", "hb", "hk", "sound"], &[
-        "menus",
-    ]),
     ("DEVLOG §892 + §910", &["fu", "ft", "hb", "hk"], &[
-        "pause", "results-1", "select-ya",
+        "pause", "results-1",
     ]),
-    ("DEVLOG §886 + §892 + §910", &["fu", "p", "dq", "fxa", "ft", "hb", "hk", "rng", "sound"], &[
-        "touch-menus-h",
-    ]),
-    ("DEVLOG §886 + §892 + §910", &["fu", "p", "ft", "hb", "hk"], &[
-        "touch-menus",
+    // SELECT as one paper scroll (DUEL_LISP_HUD §18, DEVLOG §958): its camera stands elsewhere, so the scene behind it moves fxa / fxb in
+    // the scenes that show it. The touch scripts' taps on the old cards each confirm on the paper: their fights begin some 50-420 frames
+    // earlier than the key's, so nothing of them is compared, their vpad reads neither ("vpad"): they run whole, for a halt and the
+    // allocations (the thumb's vpad stays compared in touch-hold, rotate, insets, reduced)
+    ("DEVLOG §892 + §910 + §958", &["fu", "dq", "fxa", "fxb", "ft", "hb", "hk", "sound"], &["menus"]),
+    ("DEVLOG §892 + §910 + §958", &["fu", "fxa", "fxb", "ft", "hb", "hk"], &["select-ya"]),
+    ("DEVLOG §958", &["fu", "p", "dq", "fxa", "fxb", "ui", "ft", "hb", "hk", "rng", "sound", "vpad"], &[
+        "touch-fight", "touch-fight-dpr", "touch-fight-h", "touch-menus", "touch-menus-h",
     ]),
 ];
 
@@ -438,7 +438,7 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
         m.settings.ix[i] = 1;
     }
     let mut view = crate::draw_dev::View::start(inputs.width, inputs.height, inputs.density, dev.css);
-    let mut vkey = crate::draw_dev::VpadKey::read(&std::path::Path::new(&o.file).with_extension("vpad"))?;
+    let mut vkey = crate::draw_dev::VpadKey::read(&std::path::Path::new(&o.file).with_extension("vpad"))?.filter(|_| !gone("vpad"));
     let mut our_reads = vec![reading(&inputs, m.settings.one_hand)]; // (draw.lisp's `draw inputs start`, after SG-INIT)
     m.looks.clear(); // (START-GAME's: before the first frame)
     flow::go_title(&mut m);
@@ -569,7 +569,7 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
     tw.print();
     let worst: Vec<String> = cmp.worst.iter().map(|(a, e)| format!("{a} {e:.2e} ({} floats)", cmp.count[a])).collect();
     let per = if counted > 0 { allocs as f64 / counted as f64 } else { 0.0 };
-    if let Some(sn) = snd.as_ref().filter(|sn| o.frames.is_none() && sn.ki < sn.key.frames.len()) {
+    if let Some(sn) = snd.as_ref().filter(|sn| o.frames.is_none() && !gone("vpad") && sn.ki < sn.key.frames.len()) {
         cmp.fail(format!("{name} sound: {} of {} .au frames reached (the run ended at frame {last})", sn.ki, sn.key.frames.len()));
     }
     let au = match snd {
@@ -577,7 +577,7 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
         Some(sn) if !want("sound") => format!("; sound: {} .au frames replayed, not compared", sn.ki),
         Some(sn) => format!("; sound: {} .au frames, {} plays equal (calls and PCM bit for bit)", sn.ki, sn.plays),
     };
-    if o.frames.is_none() && cmp.first.is_none() {
+    if o.frames.is_none() && cmp.first.is_none() && !gone("vpad") {
         // the whole run: every vpad read of the key made, and the image's start / end readings of the fixed inputs (a sorted set) ours
         if let Some(k) = vkey.as_ref().filter(|k| k.i != k.recs.len()) {
             cmp.fail(format!("{name} vpad: {} reads, the key's {}", k.i, k.recs.len()));

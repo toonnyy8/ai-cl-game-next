@@ -27,8 +27,7 @@ pub(crate) const WD7: f32 = 0.9;
 pub const HOT_MENU: i32 = 10000;
 /// +ASH-N+.
 const ASH_N: usize = 60;
-/// +SEL-K+ / +SET-K+: transitions a SELECT card / a SETTINGS row.
-pub(crate) const SEL_K: usize = 7;
+/// +SET-K+: transitions a SETTINGS row.
 pub(crate) const SET_K: usize = 15;
 
 /// The keys LM-INPUT-STEP counts as the keyboard (SDL scancodes: W S A D J K, the arrows, Enter, Escape, Space).
@@ -49,6 +48,9 @@ pub struct MenuInput {
     pub mouse: [f32; 2],
     pub moved: bool,
     pub click: bool,
+    /// The wheel's steps since the last frame (down / right positive); the finger held, how far across (window px).
+    pub wheel: i64,
+    pub drag: Option<f32>,
 }
 
 /// The menus' state (lhud-menu*.lisp's defvars: each screen's component state, changed only by its system).
@@ -75,6 +77,12 @@ pub struct Menu {
     pub(crate) sel_tr2: Transitions,
     pub(crate) sel_t: [f32; NC],
     pub(crate) sel_i: [i64; NC],
+    /// SELECT's paper: the page at the middle (it runs past the roster's ends, modulo NC), its clock, the wheel's last step, and the
+    /// page the finger took hold of.
+    pub(crate) sel_s: f32,
+    pub(crate) sel_clock: f32,
+    pub(crate) sel_wheel: f32,
+    pub(crate) sel_grab: Option<f32>,
     pub(crate) set_tr: Transitions,
     pub(crate) ctl_tr: Transitions,
     pub input: MenuInput,
@@ -96,10 +104,14 @@ impl Default for Menu {
             mode_i: -1,
             mode_t: -100.0,
             res_tr: Transitions::new(9, 0.0),
-            sel_tr: Transitions::new(NC * SEL_K, 0.0),
+            sel_tr: Transitions::new(NC, 0.0),
             sel_tr2: Transitions::new(16, 0.0),
             sel_t: [-100.0; NC],
             sel_i: [0; NC],
+            sel_s: 0.0,
+            sel_clock: -100.0,
+            sel_wheel: -100.0,
+            sel_grab: None,
             set_tr: Transitions::new(SET_ROWS * SET_K, 0.0),
             ctl_tr: Transitions::new(8, 0.0),
             input: MenuInput::default(),
@@ -277,10 +289,9 @@ impl<'d> Hud<'d> {
 
     // ---------------------------------------------------------------- the pointer
 
-    /// port: LM-PRESS — a click (TAP false) or a tap on hot box ID: menu.js's click handler, as commands (the Lisp's COND, clause
-    /// by clause).
+    /// port: LM-PRESS — a click or a tap on hot box ID: menu.js's click handler, as commands (the Lisp's COND, clause by clause).
     #[allow(clippy::if_same_then_else)]
-    fn press(&mut self, id: i32, tap: bool) {
+    fn press(&mut self, id: i32) {
         let scr = self.uv(0);
         let (k, n) = if id >= HOT_MENU { (((id - HOT_MENU) / 1000) as i64, ((id - HOT_MENU) % 1000) as i64) } else { (-1, -1) };
         let u = &mut self.ui;
@@ -315,7 +326,7 @@ impl<'d> Hud<'d> {
                 if n != cur {
                     u.send(6, n);
                 }
-                if n == cur || !tap {
+                if n == cur {
                     u.send(2, 0);
                 }
             }
@@ -366,11 +377,11 @@ impl<'d> Hud<'d> {
         }
         if i.click {
             let h = self.hot.hit(mx, my);
-            self.press(h, false);
+            self.press(h);
         }
         if let Some([tx, ty]) = i.tap {
             let h = self.hot.hit(tx, ty);
-            self.press(h, true);
+            self.press(h);
         }
     }
 
@@ -435,7 +446,11 @@ impl<'d> Hud<'d> {
             hint(self, out, if k == 1 { "✚" } else { "W S" }, "MOVE");
         }
         if scr == 3 || scr == 5 {
-            hint(self, out, if k == 1 { "◀▶" } else { "A D" }, "CHANGE");
+            hint(self, out, match k {
+                1 => "◀▶",
+                2 if scr == 5 => "SWIPE",
+                _ => "A D",
+            }, "CHANGE");
         }
         hint(self, out, match k {
             1 => "A",

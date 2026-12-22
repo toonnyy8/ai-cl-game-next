@@ -187,48 +187,52 @@ pub fn controls(out: &mut G, cw: f32, ch: f32, phone: bool) {
     }
 }
 
-/// +LM-NC+: SELECT's card count.
+/// The fighters SELECT's paper scroll shows (the layout does not depend on it: a longer roster is a longer scroll).
 pub const NC: usize = 5;
-/// LMC-XY / LMC-WH: card K's left / top and width / height slots.
-#[inline]
-pub fn xy(k: usize) -> usize {
-    8 + 2 * k
-}
-#[inline]
-pub fn wh(k: usize) -> usize {
-    8 + 2 * NC + 2 * k
+
+/// SELECT (DUEL_LISP_HUD §18): one paper scroll across the window, one fighter a page, under the head; LAST 0..1 the way to
+/// the last page (the difficulty: the paper makes room). CSS px: [4] the head's top, [5] / [6] the paper's top / bottom, [7] the foot's top, [8] a page's width, [9] the cloth
+/// edge's width, [10] the window's middle, [11] the fighter's text left, [12] its top (narrow: under the paper; else the paper's
+/// middle), [13] its width, [14] the seals' centre y, [15] a seal's size, [16] the pointers' left, [17] their width.
+pub fn select(out: &mut G, cw: f32, ch: f32, last: f32) {
+    let mut to = *out;
+    select_at(out, cw, ch, false);
+    select_at(&mut to, cw, ch, true);
+    for i in 5..18 {
+        out[i] += last * (to[i] - out[i]);
+    }
 }
 
-/// port: LM-SELECT-GEOM! — WEIGHTS the cards' flex-grow, LAST the last page shown: [4] the head's top, [5] the cards' top, [6] their
-/// bottom, [7] the foot's top, card k at `xy(k)` / `wh(k)`, [8 + 4 NC] the head's height.
-pub fn select(out: &mut G, cw: f32, ch: f32, weights: &[f32], last: bool) {
-    let _ = ch;
-    let narrow = narrow_p(cw);
+fn select_at(out: &mut G, cw: f32, ch: f32, last: bool) {
+    let (narrow, short) = (narrow_p(cw), ch <= 560.0);
     let (x0, y0, x1, y1) = (out[0], out[1], out[2], out[3]);
-    let headh = if narrow { 114.0 } else { 10.0 + 10.0 + 0.9 * fmx(30.0, fmn(0.04 * cw, 48.0)) };
-    let footh = if last { if narrow { 38.0 + 16.0 + 54.0 } else { 54.0 } } else { 44.0 };
-    let top = y0 + headh + 18.0;
-    let bot = (y1 - footh) - 18.0;
-    let mut sum = 0.0f32;
-    for &w in &weights[..NC] {
-        sum += w;
-    }
-    (out[4], out[5], out[6], out[7], out[8 + 4 * NC]) = (y0, top, bot, bot + 18.0, headh);
+    let cloth = if narrow || short { 8.0 } else { 14.0 };
+    let head = if narrow { 74.0 } else { 49.0 };
+    let top = y0 + head + if short { 6.0 } else { 14.0 } + cloth;
+    let mid = 0.5 * cw;
+    (out[4], out[5], out[9], out[10]) = (y0, top, cloth, mid);
     if narrow {
-        let free = (bot - top) - 10.0 * (NC - 1) as f32;
-        let mut y = top;
-        for k in 0..NC {
-            let hk = free * (weights[k] / sum);
-            (out[xy(k)], out[xy(k) + 1], out[wh(k)], out[wh(k) + 1]) = (x0, y, x1 - x0, hk);
-            y = y + hk + 10.0;
-        }
+        // (from the bottom: the seals, the fighter's lines or the last page's rows, his name)
+        let tall = ch > 700.0;
+        let block = if last { 108.0 } else if tall { 112.0 } else { 0.0 };
+        let seal = 44.0;
+        let name = y1 - if last { 0.0 } else { seal + 16.0 } - block - 71.0;
+        (out[6], out[7]) = (name - 14.0 - cloth, name + 71.0);
+        (out[8], out[11], out[12], out[13]) = (0.78 * cw, x0, name, x1 - x0);
+        (out[14], out[15]) = (y1 - 0.5 * seal, seal);
+        (out[16], out[17]) = (x0, x1 - x0);
     } else {
-        let free = (x1 - x0) - 10.0 * (NC - 1) as f32;
-        let mut x = x0;
-        for k in 0..NC {
-            let wk = free * (weights[k] / sum);
-            (out[xy(k)], out[xy(k) + 1], out[wh(k)], out[wh(k) + 1]) = (x, top, wk, bot - top);
-            x = x + wk + 10.0;
-        }
+        let seal = if short { 34.0 } else { 46.0 };
+        // (without the last page's row, `foot` is where the seals' gap ends)
+        let foot = if last { y1 - 54.0 } else { y1 + 6.0 };
+        // (a short window: the last page's row takes the seals' place)
+        let bot = if short { y1 - 58.0 - cloth } else { foot - 16.0 - seal - 16.0 - cloth };
+        // (the fighter's own room each side of the middle, then a column of words)
+        let (room, tx) = if short { (130.0, mid + 130.0) } else { (170.0, mid + 180.0) };
+        let col = fmn(300.0, mid - room - x0 - 34.0);
+        (out[6], out[7], out[8]) = (bot, foot, 0.5 * cw);
+        (out[11], out[12], out[13]) = (mid - room - col, 0.5 * (top + bot), col);
+        (out[14], out[15]) = (if short { y1 - 24.0 } else { foot - 16.0 - 0.5 * seal }, seal);
+        (out[16], out[17]) = (tx, fmn(250.0, x1 - 34.0 - tx));
     }
 }

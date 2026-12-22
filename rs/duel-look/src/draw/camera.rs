@@ -562,7 +562,7 @@ pub fn kick_of(kn: &CamKnobs, dmg: i64, breaker: bool, dx: f32, dz: f32, right: 
 pub enum MenuShot {
     Orbit { t: f32 },
     Results { p: [f32; 3], yaw: f32, portrait: bool },
-    Select { p: [f32; 3], yaw: f32, spot: [i64; 2], portrait: bool },
+    Select { p: [f32; 3], yaw: f32, spot: [i64; 2], d: f32 },
 }
 
 /// port: engine/lisp/render.lisp CAMERA-LOOK-AT's placing (its UPDATE-CAMERA is the caller's: `draw_frame` updates once).
@@ -592,11 +592,10 @@ pub fn menu_camera(st: &mut CamState, cam: &mut Camera, shot: MenuShot) {
                 look_at(cam, [p[0] + 3.6 * fx + 2.4 * rx, 1.7, p[2] + 3.6 * fz + 2.4 * rz], [p[0] + 0.9 * rx, 1.15, p[2] + 0.9 * rz]);
             }
         }
-        MenuShot::Select { p, yaw, spot, portrait } => {
+        MenuShot::Select { p, yaw, spot, d } => {
             let (fx, fz) = (fwd_x(yaw), fwd_z(yaw));
             let sx = spot[0].max(1) as f32 / 1000.0;
             let sy = spot[1].max(1) as f32 / 1000.0;
-            let d = if portrait { 4.2 } else { 3.9 };
             look_at(cam, [p[0] + d * fx, 1.25, p[2] + d * fz], [p[0], 0.95, p[2]]);
             (cam.fov, cam.shift_x, cam.shift_y, st.pt_lens) = (deg(60.0), 2.0 * sx - 1.0, 1.0 - 2.0 * sy, true);
         }
