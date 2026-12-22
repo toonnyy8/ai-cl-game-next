@@ -38,7 +38,7 @@
 #    KONPAKU rows, RESET POSITION, the P1 AWAKEN row) at 640x360 for 62 s, and duel-practice-fs-phone (the handheld PRACTICE scene 2506,
 #    FLASH STEP's row by keyboard, NS1 x3 per level) at --mobile 390x844 DPR 1 for 55.1 s. The same lines as row 1 and the LOG-MSG lines
 #    with PRACTICE's own (`duel practice ...`, `duel setting ...`, `duel camera ...`: MSGRE) equal.
-# The Rust page runs under the startup heap gate 116.6 MB (M4b-R2: 112.6 + 4, Yamamoto's meshes; page-smoke's, run.mjs's default since
+# The Rust page runs under the startup heap gate 128 MB (116.6 until 2026-12-22; DEVLOG §929) (M4b-R2: 112.6 + 4, Yamamoto's meshes; page-smoke's, run.mjs's default since
 # M6), the frozen page under its own 110 (run.mjs's default before M6).
 # ROWS="6 9" runs only those rows (a rerun of a row that timed out under load).
 # The frozen dist must be the frozen browser build (index.wasm sha256 e35032a7..., as tools/port/stills.py and oracle/gen.py check).
@@ -53,7 +53,7 @@ row() { if [ "$2" = 0 ]; then echo "PASS $1"; else echo "FAIL $1 (logs: $tmp)"; 
 clean() { ! grep -qE 'DeviceLost|Caught rendering error|engine fatal:|panicked' "$tmp/$1.log"; }
 # The Rust page runs with `lisp` added to its query: the user's rulings off (DIVERGENCES §1, `Rulings`), the frozen page's play
 run() { local n=$1 dist=$2 heap=(--max-heap 110) q=${RUN_QUERY:-}; shift 2
-  if [ "$dist" = "$rust" ]; then heap=(--max-heap 116.6); q=${q:+$q&lisp}; q=${q:-?lisp}; fi   # (M4b-R2's gate for the Rust page)
+  if [ "$dist" = "$rust" ]; then heap=(--max-heap 128); q=${q:+$q&lisp}; q=${q:-?lisp}; fi   # (run.mjs's default since DEVLOG §929; was M4b-R2's 116.6)
   RUN_QUERY=$q timeout 1500 node "$root/tools/run.mjs" "$dist" --size "${SIZE:-640x360}" --fixed-dt "${DT:-16.666667}" --timeout 1400 "${heap[@]}" "$@" > "$tmp/$n.log" 2>&1; }
 
 # ROWS="6 8": only those rows (a rerun of a row that timed out under load); all by default

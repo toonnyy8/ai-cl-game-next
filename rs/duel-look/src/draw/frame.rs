@@ -15,8 +15,9 @@ pub const DQ_STRIDE: usize = 32;
 pub const MAX_LIGHTS: usize = 8;
 pub const MAX_LIGHT_CANDIDATES: usize = 64;
 /// The first `*dq*`'s records (DRAW-MESH doubles it when full: `FrameOut.dq` grows the same way; the ruling R5). 1024 → 3072 for PAINT
-/// FLAKES (2026-12-20, docs/style/STYLE_OIL.md §5: up to 5120 flake records a frame, 散's ×3; the renderer's cap is 8192): 6144.
-pub const DQ_RESERVE: usize = 6144;
+/// FLAKES (2026-12-20, docs/style/STYLE_OIL.md §5: up to 5120 flake records a frame, 散's ×3; the renderer's cap is 8192): 6144;
+/// → 8192, that cap (2026-12-22, DEVLOG §950: KESSA's Kikon with its coated clones reaches 6390 records).
+pub const DQ_RESERVE: usize = 8192;
 
 /// The arrays `r_frame` gets (render.lisp END-FRAME), kept across frames as the Lisp keeps its buffers: `fu`, `p` and the selected
 /// lights are rewritten each frame (stale light slots past the count stay, as `*lp*` / `*lc*` do), the queues are emptied by

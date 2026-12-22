@@ -716,6 +716,12 @@ fn draw_aura<'d>(c: &mut Ctx<'_, 'd>, w: &mut AuraWorld, i: usize, aura_kind: Op
         (c.fx.aura_was[i], c.fx.aura_now[i], c.fx.aura_t[i]) = (c.fx.aura_now[i], aura_kind, c.clock);
     }
     let ms = (floor_f32(1000.0 * (c.clock - c.fx.aura_t[i])) as i32).min(100000);
+    // (STYLE_OIL §6.4: the aura flows on its side's own clock: calm, or full speed in a moment of force; the crossfade above keeps the
+    // real one)
+    let real = c.clock;
+    if c.fx.paint_mesh != 0 {
+        c.clock = c.fx.flow_clock[i];
+    }
     if let Some(was) = c.fx.aura_was[i]
         && ms < 350
     {
@@ -727,6 +733,51 @@ fn draw_aura<'d>(c: &mut Ctx<'_, 'd>, w: &mut AuraWorld, i: usize, aura_kind: Op
         } else {
             aura(c, w, x, y, z, h * (1.0 + 0.35 * (1.0 - ms as f32 / 300.0)), a, rdt, k * min_f32(1.0, 0.2 + ms as f32 / 120.0))
         }
+    }
+    c.clock = real;
+}
+
+/// STYLE_OIL §6.4 (the user, 2026-12-21: 「我希望每個角色燄氣的飄動能更加緩慢，跟人一種不急不徐的氣氛。只有在要加強魄力的時候才會加快流速」):
+/// an aura's flow when calm, x the real clock.
+pub const AURA_CALM: f32 = 0.4;
+/// How fast the flow eases between calm and full (s).
+const AURA_EASE: f32 = 0.25;
+
+/// STYLE_OIL §6.4: a moment of force for fighter F (E's): a cinematic (a Kikon, an awakening), a charge held, a burst or EVOLUTION
+/// (the user's picks, 2026-12-21: 「毀魂技與覺醒過場」「蓄力中」「Burst 與 EVOLUTION」). Pure.
+pub fn aura_force(m: &Match, e: Entity, f: &Fighter) -> bool {
+    let g = m.gauges.get(e);
+    m.cine.is_some() || f.phase == Some(Phase::Hold) || g.is_some_and(|g| g.evolution || g.burst.is_some() || g.awake_regen > 0)
+}
+
+/// STYLE_OIL §6.4: step an aura CLOCK by RDT, its RATE easing toward calm or full (FORCE).
+pub fn flow_step(clock: &mut f32, rate: &mut f32, force: bool, rdt: f32) {
+    let target = if force { 1.0 } else { AURA_CALM };
+    *rate += (target - *rate) * min_f32(1.0, rdt / AURA_EASE);
+    *clock += rdt * *rate;
+}
+
+#[cfg(test)]
+mod flow_tests {
+    use super::*;
+
+    #[test]
+    fn the_aura_flows_calm_and_speeds_up_in_a_moment_of_force() {
+        let (mut ck, mut r) = (0.0, 1.0);
+        for _ in 0..120 {
+            flow_step(&mut ck, &mut r, false, 1.0 / 60.0);
+        }
+        assert!((r - AURA_CALM).abs() < 0.01, "calm after 2 s: {r}");
+        let c0 = ck;
+        flow_step(&mut ck, &mut r, false, 1.0);
+        assert!((ck - c0 - AURA_CALM).abs() < 0.01, "a calm second advances the clock 0.4 s");
+        for _ in 0..60 {
+            flow_step(&mut ck, &mut r, true, 1.0 / 60.0);
+        }
+        assert!(r > 0.98, "full speed within a second of force: {r}");
+        let c1 = ck;
+        flow_step(&mut ck, &mut r, true, 0.0);
+        assert_eq!(ck, c1, "a frozen frame stops it");
     }
 }
 
@@ -907,6 +958,8 @@ pub fn draw_fighter(sc: &mut Scene, m: &Match, e: Entity, sides: &Sides, rdt: f3
         }
     }
     let clock = draw.post.fx_clock;
+    let si = (f.side as usize).min(1);
+    flow_step(&mut fx.flow_clock[si], &mut fx.flow_rate[si], aura_force(m, e, f), rdt);
     let mut c = Ctx { out: &mut *out, cam: &draw.camera, cos, fx, clock };
     draw_ghost(&mut c, &mut models[mi], ids, kn, toon_y, data, rdt);
     if models[mi].alpha >= 0.999 && !flashing {

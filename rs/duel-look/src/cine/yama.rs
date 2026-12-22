@@ -294,12 +294,15 @@ fn nishi_look(y: &mut Ya, m: &Match, a: Entity, v: Entity, cf: i64) {
         (ar[3], ar[4], ar[5]) = ((-0.48 * ln) * fx, (-0.48 * ln) * fz, ln);
     }
     if cf < 216 {
-        bankai::ya_garb(&mut y.c, y.ya, y.kn, px, pz, nishi_garb_k(cf as f32));
+        // (STYLE_OIL §6.4: the Kikon's garb is the robe, flying back from his walk)
+        let robe = if y.c.fx.paint_mesh != 0 { 1.0 } else { 0.0 };
+        bankai::ya_garb(&mut y.c, y.ya, y.kn, px, pz, nishi_garb_k(cf as f32), robe, [-fx, -fz]);
     }
     if (216..260).contains(&cf) {
         // %YA-GARB at full (G 1): the garb flared 1.9 x K, the molten ring at his soles with its white-hot core
         let k = if cf < 248 { 0.98 } else { 0.98 * ((260 - cf) as f32 / 12.0) };
-        bankai::ya_garb(&mut y.c, y.ya, y.kn, px, pz, k * (1.0 + 0.9 * 1.0));
+        let robe = if y.c.fx.paint_mesh != 0 { 1.0 } else { 0.0 };
+        bankai::ya_garb(&mut y.c, y.ya, y.kn, px, pz, k * (1.0 + 0.9 * 1.0), robe, [-fx, -fz]);
         tring(&mut y.c, px, 0.0, pz, 0.6, 0.07, PAL_FLAME, k, seed + 3.0, 32);
         tring(&mut y.c, px, 0.008, pz, 0.6, 0.02, PAL_HIT, 0.8 * k, seed + 4.0, 32);
     }

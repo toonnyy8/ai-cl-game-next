@@ -89,7 +89,7 @@ fn garb_tongues(c: &mut Ctx, x: f32, z: f32, r: f32, h: f32, k: f32, sd: f32, n:
         let (ca, sa) = (f_cos(an), f_sin(an));
         let rr = r * (1.0 - q) * (1.0 + 0.3 * q) + 0.22;
         let y = 0.04 + q * h;
-        let ln = (0.5 + 0.45 * flow01(c.clock, fi, 3.1)) * (0.6 + 0.4 * (1.0 - q));
+        let ln = (0.5 + 0.45 * crate::fx::paint::tongue01(c, c.clock, fi, 3.1)) * (0.6 + 0.4 * (1.0 - q));
         tongue(c, [x + rr * ca, y, z + rr * sa], [0.4 * ln * ca, ln, 0.4 * ln * sa], 0.11, PAL_FLAME, k, 600.0 + fi, fp + fi, 0.04, 4, 0.3);
     }
     c.light(x, 0.5 * h, z, 1.0, 0.55, 0.25, 2.0 + h, 0.8 * k, 6);
@@ -575,7 +575,7 @@ pub fn topple_look(c: &mut Ctx, fl: &mut FighterLooks, hz: &Hazard, rdt: f32) {
             let fi = i as f32;
             let u = ll * (0.04 + 0.065 * fi + 0.03 * hash01(fi, seed));
             let v = 0.8 * (2.0 * hash01(fi + 7.0, seed) - 1.0);
-            let ln = (0.6 + 0.4 * flow01(c.clock, fi, 2.3)) * f_min(1.0, 2.0 * k);
+            let ln = (0.6 + 0.4 * crate::fx::paint::tongue01(c, c.clock, fi, 2.3)) * f_min(1.0, 2.0 * k);
             tongue(c, [bx + u * fx + v * px, 0.08, bz + u * fz + v * pz], [0.15 * ln * fx, ln, 0.15 * ln * fz], 0.12, PAL_FLAME, k, 620.0 + fi, fp + fi, 0.04, 4, 0.3);
         }
         c.light(bx + 0.5 * ll * fx, 0.5, bz + 0.5 * ll * fz, 1.0, 0.55, 0.25, 1.0 + ll, 0.8 * k, 6);
@@ -725,9 +725,13 @@ pub fn pile_look(c: &mut Ctx, fl: &mut FighterLooks, hz: &Hazard, rdt: f32) {
 
 // ---------------------------------------------------------------- 殘日獄衣 and the moves' own looks
 
+/// STYLE_OIL §6.4 (the user, 2026-12-21: 「殘日獄衣減少平常跟 NS2a 的火焰大小」, 「縮成 0.7 倍」): with PAINT FLAKES on, the garb's sizes at
+/// levels 0 and 1 x this (`*YA-GARB-SIZES*` [0.6, 1.0, 1.4] → [0.42, 0.7, 1.4]); off, the key's sizes.
+const GARB_SMALL: f32 = 0.7;
+
 /// port: yama-look.lisp YAMA-GARB-K — 西's garb K now for fighter F: through NSa level 0 -> 1, through NSb 1 -> 2, NSc 2, else the charge
-/// his string carries; never under GARB, his garb level.
-fn garb_k(m: &Match, kn: &Knobs, f: &Fighter, garb: i64) -> f32 {
+/// his string carries; never under GARB, his garb level. Returns (K, the level 0 .. 2); SMALL: `GARB_SMALL` at levels 0 and 1.
+fn garb_k(m: &Match, kn: &Knobs, f: &Fighter, garb: i64, small: bool) -> (f32, f32) {
     let mv = duel_sim::fighter::current_move(f).map(|id| duel_sim::fighter::mv(m, id));
     let cm = f.charge_mult;
     let fr = |mv: &Move| f_min(1.0, f.sf as f32 / mv.s.max(1) as f32);
@@ -748,23 +752,36 @@ fn garb_k(m: &Match, kn: &Knobs, f: &Fighter, garb: i64) -> f32 {
             }
         },
     );
-    let sz = kn.garb_sizes;
-    if lv <= 1.0 { sz[0] + lv * (sz[1] - sz[0]) } else { sz[1] + (lv - 1.0) * (sz[2] - sz[1]) }
+    let s = if small { GARB_SMALL } else { 1.0 };
+    let sz = [s * kn.garb_sizes[0], s * kn.garb_sizes[1], kn.garb_sizes[2]];
+    (if lv <= 1.0 { sz[0] + lv * (sz[1] - sz[0]) } else { sz[1] + (lv - 1.0) * (sz[2] - sz[1]) }, lv)
 }
 
 /// port: yama-look.lisp YA-GARB / YA-GARB-DRAW — 殘日獄衣 at his feet (X Z), K its presence or flare, bent back by the trailing lean
-/// in `*ya-garb-args*` [3] [4], the wings flat by [5].
-pub fn ya_garb(c: &mut Ctx, ya: &mut YaLook, kn: &Knobs, x: f32, z: f32, k: f32) {
+/// in `*ya-garb-args*` [3] [4], the wings flat by [5]; ROBE (0 .. 1) how far it is the robe (STYLE_OIL §6.4), BACK the unit behind him.
+#[allow(clippy::too_many_arguments)]
+pub fn ya_garb(c: &mut Ctx, ya: &mut YaLook, kn: &Knobs, x: f32, z: f32, k: f32, robe: f32, back: [f32; 2]) {
     (ya.garb_args[0], ya.garb_args[1], ya.garb_args[2]) = (x, z, k);
     let a = ya.garb_args;
-    garb_aura(c, a[0], 0.0, a[1], kn.garb_h, a[2], ya.rdt, Some([a[3], a[4]]), Some(a[5]));
+    garb_aura(c, a[0], 0.0, a[1], kn.garb_h, a[2], ya.rdt, Some([a[3], a[4]]), Some(a[5]), Some((robe, back)));
 }
 
 /// port: yama-look.lisp YAMA-GARB-AT — 西's form aura: 殘日獄衣 on the floor under his pelvis (JM), its K by 西's charge or GARB level.
-pub fn garb_at(c: &mut Ctx, m: &Match, ya: &mut YaLook, kn: &Knobs, jm: &[Mat4; NJ], f: &Fighter, garb: i64) {
+/// STYLE_OIL §6.4: smaller with PAINT FLAKES on; from level 1 (NSb, the user: 「NS2b 跟毀魂技不再以束狀，而是增大面積並向後飛散變成類似袍子的造型」)
+/// turning into the robe, a whole robe at level 2 (NSc, the second charge carried, GARB 2: 「也維持袍子」), YAW his facing; on his side's
+/// aura clock (calm, or full in a moment of force).
+#[allow(clippy::too_many_arguments)]
+pub fn garb_at(c: &mut Ctx, m: &Match, ya: &mut YaLook, kn: &Knobs, jm: &[Mat4; NJ], f: &Fighter, garb: i64, yaw: f32) {
     let v = joint_point(&jm[kn.ji.pelvis], [0.0; 3]);
-    let k = garb_k(m, kn, f, garb);
-    ya_garb(c, ya, kn, v[0], v[2], k);
+    let flakes = c.fx.paint_mesh != 0;
+    let (k, lv) = garb_k(m, kn, f, garb, flakes);
+    let robe = if flakes { f_max(0.0, f_min(1.0, lv - 1.0)) } else { 0.0 };
+    let real = c.clock;
+    if flakes {
+        c.clock = c.fx.flow_clock[(f.side as usize).min(1)];
+    }
+    ya_garb(c, ya, kn, v[0], v[2], k, robe, [-duel_sim::math::fwd_x(yaw), -duel_sim::math::fwd_z(yaw)]);
+    c.clock = real;
 }
 
 /// port: yama-look.lisp %YA-FLARE — 西's flare at his feet: the molten ring on the burn's 2 m edge and a white-hot ring on the pulse's
@@ -1287,7 +1304,7 @@ pub(crate) fn west_arc(c: &mut Ctx, kn: &Knobs, key_ease: u8, p: [f32; 3], yaw: 
         let u = im * kk as f32;
         let (sx, sy, sz) = (b[3], b[4], b[5]);
         let r = [b[0] + 0.3 * sx, b[1] + 0.3 * sy, b[2] + 0.3 * sz];
-        let lk = 0.7 * (if (m - kk as i64) % 2 != 0 { 1.0 } else { 0.7 }) * (0.85 + 0.3 * flow01(c.clock, kk as f32, 3.3));
+        let lk = 0.7 * (if (m - kk as i64) % 2 != 0 { 1.0 } else { 0.7 }) * (0.85 + 0.3 * crate::fx::paint::tongue01(c, c.clock, kk as f32, 3.3));
         let (ax, ay, az) = (lk * sx, lk * sy, lk * sz);
         let al = f_hypot3(ax, ay, az);
         let (tx, ty, tz) = (ba[0] - b[0], ba[1] - b[1], ba[2] - b[2]);
@@ -1325,7 +1342,7 @@ pub(crate) fn west_ring(c: &mut Ctx, p: [f32; 3], mv: &Move, sf: i64) {
             let f = i as f32;
             let an = 0.31416 * f + 0.2 * hash01(f, 5.3);
             let (co, si) = (f_cos(an), f_sin(an));
-            let lk = 0.8 + 0.4 * flow01(c.clock, f, 2.7);
+            let lk = 0.8 + 0.4 * crate::fx::paint::tongue01(c, c.clock, f, 2.7);
             crate::fx::paint::flame_ribbon(c, [x + b0 * co, 0.04, z + b0 * si], [0.45 * co, 0.6 * lk, 0.45 * si], 0.1, 0.0, &Toon { wob: 0.3, ph: fp + f, sway: 0.05, segs: 5, bend: [-0.18 * si, 0.15 * lk, 0.18 * co], ..Toon::new(-570.0 - f, pk) });
         }
         c.light(x, 0.6, z, 1.0, 0.58, 0.28, r + 1.0, 0.9 * k, 7);
@@ -1380,7 +1397,7 @@ pub fn blade_burn(c: &mut Ctx, tip: [f32; 3], base: [f32; 3], sf: i64) {
     for i in 0..5 {
         let f = i as f32;
         let u = 0.2 + 0.19 * f;
-        let h = (0.32 + 0.08 * f) * (0.75 + 0.5 * flow01(c.clock, f, 7.7));
+        let h = (0.32 + 0.08 * f) * (0.75 + 0.5 * crate::fx::paint::tongue01(c, c.clock, f, 7.7));
         tongue(c, [bx + u * dx, by + u * dy, bz + u * dz], [-0.25 * dx * h, h, -0.25 * dz * h], 0.08, PAL_FLAME, k, 80.0 + f, fp + f, 0.03, 4, 0.3);
     }
 }

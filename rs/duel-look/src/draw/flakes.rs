@@ -15,7 +15,7 @@ use duel_sim::math::{f_max, f_min, f_sqrt};
 const NP: usize = NJ + 1;
 /// Flakes alive at once per pool (a fighter's; Hisagi's chains'): each a draw record, and the renderer draws at most 8192 a frame
 /// (`R_MAX_DRAWS`): two fighters' pools and two chain pools (CHAIN_POOL), 1792 at worst, sit inside the frame queue's reserve
-/// (`DQ_RESERVE` 6144).
+/// (`DQ_RESERVE`, the same 8192).
 const POOL: usize = 384; // 512 → 256 (the user, 2026-12-21: 「請把角色跟鏈放出的顏料片再減半」); 384 for the gush's ~190 alive (「讓噴湧的數量再增加」)
 const CHAIN_POOL: usize = 512; // 2048 → 1024 → 512, (the user, 2026-12-21: 「請把角色跟鏈放出的顏料片再減半」); (the user, 2026-12-20: 「通過放大鎖鏈的顏料片來讓顏料片的需求減半」: half the flakes, each √2 the size)
 /// A part's tip flings flakes past this acceleration (m/s², the change of its motion); flakes per second per m/s² above it, per joint.
@@ -523,6 +523,71 @@ impl Flakes {
                     ..DrawOpts::default()
                 },
             );
+        }
+    }
+}
+
+/// STYLE_OIL §6.11 (the user, 2026-12-22: 「我希望讓一護卍解的分身使用顏料片組成人形火焰的風格」, then 「分身用黑色與灰白色顏料片組成，並貼在原本
+/// 分身模組的表面」): a body coated in flakes of one paint and a few odd ones, one on every STRIDE-th surface sample (at most COAT_MAX a body), lying flat on
+/// it (the face the surface's normal, the long axis the part's own axis twisted ±0.6 rad), each as big as the patch it stands for with a
+/// little overlap. Dark surfaces take the first paint, light ones the second, COAT_ODD of them the other. Like a flame, each now and then (PEEL_FRAC of
+/// its cycle, PEEL_RATE cycles a second on CLOCK) peels off: lifted off the surface, rising PEEL_RISE m and shrinking away, then lies
+/// back. Stateless (hashes of SEED and the sample), K the presence (the flakes' size).
+const COAT_MAX: usize = 360;
+const COAT_ODD: f32 = 0.08;
+const PEEL_FRAC: f32 = 0.2;
+const PEEL_RATE: f32 = 0.35;
+const PEEL_RISE: f32 = 0.22;
+
+#[allow(clippy::too_many_arguments)]
+pub fn coat(out: &mut FrameOut, flake: u32, samples: &[Vec<[f32; 9]>], joints: &[Mat4; NJ], cols: [[f32; 3]; 3], k: f32, clock: f32, seed: f32) {
+    if k <= 0.02 || flake == 0 {
+        return;
+    }
+    let total: usize = samples.iter().take(NJ).map(Vec::len).sum();
+    let stride = total.div_ceil(COAT_MAX).max(1);
+    // (the patch a flake stands for: STRIDE samples of SAMPLE_AREA, 2.2 x for overlap, the flake 0.6 as wide as long and ~0.7 filled)
+    // (2.2 x: the surface covered, the phantom not showing through in grey (「看起來好凌亂」))
+    let fl = f_sqrt(0.0015 * stride as f32 * 2.2 / (0.6 * 0.7)) * (0.4 + 0.6 * f_min(1.0, k));
+    let toon = [2.0, -10.0, 0.2, 0.0];
+    let mut idx = 0usize;
+    for (j, (ss, jm)) in samples.iter().zip(joints.iter()).take(NJ).enumerate() {
+        let axis = unit(dirv(jm, &[0.0, 1.0, 0.0]));
+        for (q, sm) in ss.iter().enumerate() {
+            idx += 1;
+            if !idx.is_multiple_of(stride) {
+                continue;
+            }
+            let h = |i: f32| hash01(j as f32 * 197.0 + q as f32 * 1.37 + i, seed);
+            let n = unit(dirv(jm, &sm[3..6]));
+            let lum = 0.3 * sm[6] + 0.59 * sm[7] + 0.11 * sm[8];
+            // (the first paint the body's tone (the user, 2026-12-22: 「分身請以深灰色作為主基調」), only COAT_ODD of them the others, the
+            // second on dark surfaces and the third on light ones (「看起來好凌亂，讓顏色整齊一點，只保留少許不同的顏料片」))
+            let col = if h(1.0) < COAT_ODD { cols[if lum > 0.4 { 2 } else { 1 }] } else { cols[0] };
+            // (the peel: T 0 lying on the surface .. 1 gone; it lies back fading in)
+            let ph = (h(2.0) + clock * PEEL_RATE).fract();
+            let t = f_max(0.0, (ph - (1.0 - PEEL_FRAC)) / PEEL_FRAC);
+            let back = f_min(1.0, ph / 0.05);
+            let sc = (1.0 - t) * back;
+            if sc <= 0.01 {
+                continue;
+            }
+            let p0 = pt(jm, sm);
+            let lift = 0.012 + 0.05 * t;
+            let p = [p0[0] + n[0] * lift, p0[1] + n[1] * lift + PEEL_RISE * t * t, p0[2] + n[2] * lift];
+            // the long axis: the part's axis in the surface's plane, twisted
+            let ta = [0, 1, 2].map(|c| axis[c] - n[c] * dot(axis, n));
+            let ta = if len(ta) > 0.15 { unit(ta) } else { unit(cross(n, if n[1].abs() < 0.9 { [0.0, 1.0, 0.0] } else { [1.0, 0.0, 0.0] })) };
+            let sd = cross(ta, n);
+            let tw = 0.5 * (h(3.0) - 0.5);
+            let (ct, st) = (duel_sim::math::f_cos(tw), duel_sim::math::f_sin(tw));
+            let (dir, side) = ([0, 1, 2].map(|c| ta[c] * ct + sd[c] * st), [0, 1, 2].map(|c| sd[c] * ct - ta[c] * st));
+            let l = fl * (0.8 + 0.4 * h(4.0)) * sc;
+            let w = 0.6 * l;
+            let m: Mat4 = [
+                dir[0] * l, dir[1] * l, dir[2] * l, 0.0, n[0], n[1], n[2], 0.0, side[0] * w, side[1] * w, side[2] * w, 0.0, p[0], p[1], p[2], 1.0,
+            ];
+            draw_mesh(out, flake, &m, &DrawOpts { tint: Some(col), toon: Some(toon), ..DrawOpts::default() });
         }
     }
 }

@@ -159,7 +159,9 @@ impl<'d> Scene<'d> {
         }
         if !staged {
             let q = pos_of(m, def); // (STYLE_INKWASH §7: the slash marks out of the victim's back, from its axis at the hit's height)
-            vfx_slash(&mut self.em(), [q[0], y, q[2]], dx, dz, slash_tier(if light { "cut" } else { look }), counter);
+            // (STYLE_OIL §7: the marks in the attacker's blade paint)
+            let col = self.md(att).map(|md| md.weapon).and_then(|w| self.fl.ids.weapon_samples.get(w)).and_then(|ss| super::paint::blade_paint(ss));
+            vfx_slash(&mut self.em(), [q[0], y, q[2]], dx, dz, slash_tier(if light { "cut" } else { look }), counter, col);
             super::splat::on_hit(&mut self.em(), x, y, z, dx, dz, look, dmg);
             self.dmg_hit(m, att, def, hs, counter, dmg, kind);
         }

@@ -246,7 +246,7 @@ fn look_consing(sc: &mut Scene, m: &Match, out: &mut FrameOut) {
         let j = *jm(sc, p1);
         let f = m.fighter.get(p1).expect("P1");
         let (mut c, fl) = cx(sc, out);
-        y::bankai::garb_at(&mut c, m, &mut fl.kits.ya, &fl.kn.kits.ya, &j, f, 2);
+        y::bankai::garb_at(&mut c, m, &mut fl.kits.ya, &fl.kn.kits.ya, &j, f, 2, 0.0);
     };
     per(sc, out, r, "garb", garb);
     per(sc, out, r, "garb-lean", |sc, out| {

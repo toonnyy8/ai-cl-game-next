@@ -262,3 +262,238 @@ its own `data/` folder: `data/kits.json` went with the page.
 - **The charged follow-ups too** (the user, 2026-12-21: 「也改成焰氣色」): a `CHARGE_KEEP` move (J2, J3, NA3 / NA4, AS1, AS3 …) while the
   charge is carried (`IcState.charged` > 0: the blade still wears the flame) is a `Gush` of rate 0 as well: its trail in the flame's
   paints. `kits::GushFn` takes the `KitState` for it.
+
+### 6.3 Yamamoto's flames deeper, 殘日獄衣 sparser (2026-12-21, prototype)
+
+The user: 「山本的火焰焰氣跟殘日獄衣的火焰根基太亮的，我希望使用更加深沉濃烈的顏色來替代。另外，殘日獄衣的顏料片可以用少一點。」 The base
+paint (the first, at a strip's root) was a pale yellow / cream. Both palettes are Yamamoto's alone (his flames, garb, trail and
+cinematics; no fx.json effect uses them):
+- `PAL_FIRE` (his flames and aura, the trail of §7.1): [1, .894, .514] [1, .353, .118] [.722, .102, .047], glow .45 → deep orange
+  [.93, .36, .06], crimson [.72, .1, .035], maroon [.34, .03, .025], glow .3.
+- `PAL_FLAME` (殘日獄衣 and 西's rings): [.98, .859, .647] [.945, .514, .286] [.557, .278, .216], glow .45 → [.85, .3, .07]
+  [.58, .1, .05] [.28, .04, .035], glow .3.
+- 殘日獄衣's flakes halved: `garb_aura` draws with `FxState::paint_density` = `GARB_PAINT_DENSITY` 0.5 (a strip's count × it: 3 .. 24
+  in place of 6 .. 48), back to 1 after it.
+- Shots (87020 the Shikai, 87446 + 87302 + 87457 西 at garb level 2): no pale yellow left in his flames; the garb deep red-orange and
+  visibly sparser. Clippy 0, page-smoke 18/18. Playtest Artifact 1797863585-4749.
+
+### 6.4 A calm aura, a smaller garb, the garb as a robe (2026-12-21, prototype)
+
+The user: 「1. 我希望每個角色燄氣的飄動能更加緩慢，跟人一種不急不徐的氣氛。只有在要加強魄力的時候才會加快流速。2. 殘日獄衣減少平常跟 NS2a 的火焰大小，
+然後 NS2b 跟毀魂技不再以束狀，而是增大面積並向後飛散變成類似袍子的造型。」 Asked (AskUserQuestion): the moments of force 「毀魂技與覺醒過場」
+「蓄力中」「Burst 與 EVOLUTION」 (not the SP attacks); calm 「現在的 0.4 倍」; the robe also at NS2c and with the second charge carried
+(「也維持袍子」); the smaller garb 「縮成 0.7 倍」.
+All three only while PAINT FLAKES is on (the draw key runs with it off: 2 OK + 137 RETIRED, nothing new, allocs 0 in all 139).
+- **The aura's own clock**: each side has a flow clock (`FxState::flow_clock`) stepped every drawing by RDT × its rate, the rate easing
+  (0.25 s) toward `AURA_CALM` 0.4, or 1 in a moment of force (`draw::fighter::aura_force`: any cinematic, a charge held (`Phase::Hold`),
+  a burst, EVOLUTION or the awakening regen). The form aura (`draw_aura`: Kenpachi's reiatsu / oni, Ichigo's, Yamamoto's 爆炎 hellfire
+  and Bankai heat) and 殘日獄衣 are drawn on it: their flakes' flow, sway and flicker all at 0.4 × when calm. The burst, EVOLUTION,
+  Breaker and Kikon auras are moments of force themselves and keep the real clock; so do the blades' own flames (Yamamoto's Shikai
+  blade, Ichigo's charges). The crossfade between auras keeps the real clock. Test: `flow_tests`.
+- **A smaller garb**: `GARB_SMALL` 0.7 × the sizes at levels 0 and 1 (`*YA-GARB-SIZES*` [0.6, 1.0, 1.4] → [0.42, 0.7, 1.4]); level 2
+  unchanged.
+- **The robe** (`vfx::garb_robe`): from garb level 1 (NSb ramps it 1 → 2) the tongues fade and the robe comes, whole at level 2 (NSc,
+  the second charge carried, GARB 2) and in the 西 Kikon (its garb always the robe, trailing behind his walk). 14 panels round him from
+  a hem 0.45 m (front) .. 0.8 m (back) wide, trailing up to 0.5 m behind him, up to his shoulders (0.62 .. 0.8 of his height), the paint
+  rising up them; from each hem point a scrap blown back and up (0.3 .. 0.9 m), and off the back's shoulders too; the front panels thin
+  (the robe open at the front). Behind him: `yaw_of` in play, the walk's direction in the Kikon.
+- Shots: the calm garb smaller; NS2a the tongues at 0.7; NS2b and NS2c the robe trailing behind him; the 西 Kikon's walk in the robe.
+  duel-look tests pass, clippy 0, page-smoke 18/18. Playtest Artifact 1797865771-5b6b.
+
+### 6.5 Flames that rise and fade; the garb sized by its level (2026-12-21, prototype)
+
+The user, on 1797865771-5b6b: 「1. 我感覺不出正常的獄衣跟 NS2a 一段強化後有什麼差異 2. 我發現現在的焰氣不過是將原本的焰氣表面改成用顏料片表示，都只是在固定
+位置扭動，而不是上升後消散」.
+- **Why the garb looked the same**: `garb_aura` took K under 1 as presence only (the flakes 0.65 vs 0.82 the size), its height and
+  width only above 1, so §6.4's 0.42 and 0.7 changed nearly nothing. 西's garb as flakes (`ya_garb`, PAINT FLAKES on) now takes K as its
+  size all the way down: tongues, wings and rings 0.42 / 0.7 / 1.4 × as tall (the radius 1 + 0.3 (K - 1)), at full presence from
+  K 0.3. Shots: the stance's garb to his knees, NS2a's to his waist, NS2b the robe.
+- **Flames that rise and fade** (`paint::strip`, `RISE_END` 1.8): a flame ribbon's flakes (every aura, the garb, the robe, the blades'
+  flames) no longer stop at the tongue's tip and start again at its root: they run on past it for 0.8 of the tongue's length, on along
+  its tip and rising (0.5 and 0.45 × the length per tongue length past), drifting apart sideways (to ± 1.2 × the width) and shrinking
+  to nothing; there are 1.8 × as many so the tongue itself keeps its density, flowing at the same speed. Crescents (the slash marks,
+  Ichigo's black flame on the slab) still stop at their end. Shots: Kenpachi's reiatsu streams up above his head and thins out.
+- Draw records: up to 1.8 × the flame flakes. Clippy 0, page-smoke 18/18; the draw key does not reach these (PAINT FLAKES off).
+  Playtest Artifact 1797868849-e6ff.
+
+### 6.6 Lower and slower (2026-12-21, prototype)
+
+The user, on 1797868849-e6ff: 「現在焰氣風格對了，但變得太高而且噴發太快」. `RISE_END` 1.8 → 1.4 (the flakes run on 0.4 of a tongue past
+its tip, not 0.8), and they rise 0.35 along the tip and 0.3 up per tongue length past (were 0.5 and 0.45); every flame strip flows at
+`FLOW` 0.6 × its speed (calm auras: 0.6 × 0.4 = 0.24 × the old speed; in a moment of force 0.6 ×). 1.4 × the flakes, not 1.8 ×. Shot:
+Kenpachi's reiatsu now ends a little above his head. Clippy 0, page-smoke 18/18. Playtest Artifact 1797870003-22b6.
+
+### 6.7 Flakes that only rise (2026-12-21, prototype)
+
+The user, on 1797870003-22b6: 「我怎麼看像是組成劍八燄氣的顏料片實際上會上衝後又往下縮，而不是一直向上流動後消失？」 Two causes:
+- **The tongues pumped**: every aura tongue's length was FLOW01 noise (6 new values a second, e.g. 0.8 .. 1.25 × in `brush_aura_x`),
+  and the flakes sit at a fraction of the tongue, so a shrinking tongue pulled them all down. As flakes (`paint::tongue01`) each tongue
+  keeps a fixed length of its own (HASH01 of the same keys: the tongues still differ): `brush_aura_x` (every brush aura: Kenpachi's
+  reiatsu, the garb, EVOLUTION), the oni aura's tongues, the garb's wings, and Yamamoto's flames (爆炎 `blaze.rs` 5 sites, the Bankai
+  `bankai.rs` 5, the Shikai `shikai.rs` 5). Their sideways leans still move.
+- **The sway ran down**: FX-RIBBON's sway and width waves, sin(ph + 5u), travel toward the root as the phase grows. `paint_ribbon` now
+  runs them up the tongue (sin(5u − ph)) with the flakes. The toon ribbons (flakes off) keep the old waves.
+- Shots: four moments of Kenpachi's reiatsu 0.15 s apart, the tongues' heights steady and the flakes streaming up. Clippy 0,
+  page-smoke 18/18. Playtest Artifact 1797872959-cdce.
+
+### 6.8 A flake keeps its paint (2026-12-22, prototype)
+
+The user, on 1797872959-cdce: 「我知道哪裡還怪怪的了，每個顏料片產生後的顏色都應該要固定下來，但目前焰氣的顏料片會隨位置變化。應該要是所有顏色的顏料片都從基底一同生成，但是會分別在不同位置才消失來做到顏色區分」
+- A rising strip's (`u_end` > 1, every flame and aura) flake picks one paint at the base and keeps it. Paint j of N dies at
+  (j + 1) / N × RISE_END of the strip (the old paint bands' tops: with 3 paints 0.47, 0.93 and 1.4 strip lengths), shrinking away over
+  the last 2/7 of its own rise (the last paint as before, from the tip). Every flake rises at one speed (a shorter-lived paint cycles
+  faster).
+- Paint j is drawn (j + 1) times as often (`rising_paint`, test `a_rising_flakes_paint_is_weighted_by_how_high_it_lives`), so each
+  height band is as dense as the one above plus one paint's share: with 3 paints the base 1.5 ×, the top 0.5 × the old density, the
+  same count of flakes. The base is now a mix of every paint and the top the last one alone.
+- Slash crescents (`u_end` 1) keep the colour by position.
+- Shots: Kenpachi's reiatsu white, yellow and orange together at the feet, orange alone above the head; Yamamoto's Bankai flames
+  orange, crimson and maroon at the base. Clippy 0, page-smoke 18/18. Playtest Artifact 1797877456-2409.
+
+### 6.9 No twitch (2026-12-22, prototype)
+
+The user, on 1797877456-2409: 「我發現還是有些焰氣會有還會抽動的情形」. Causes and fixes:
+- **The flow rate hung on the strip's length**: a flake's phase was CLOCK x 1 m/s / L, so any change of L (a tongue's lean noise, an aura
+  growing in its crossfade or with the garb's level) jumped every flake by CLOCK x the change, more the longer the match ran (at a flow
+  clock of 600 s a 0.2 % longer tongue moved them most of a cycle). The rate is now fixed in strip lengths a second (FLOW), so a
+  stretching tongue carries its flakes along smoothly. Test `a_tongue_that_stretches_keeps_its_flakes_in_place` (fails on the old rate).
+  The cost: speed in m/s now grows with a tongue's length (a 0.3 m tongue about 3 x slower than before, the robe's long panels about 2 x
+  faster); §6.10's rise replaces the old speeds anyway.
+- **The count moved with the size**: a strip's flake count rounds its size, and a lean pushing it across a whole number popped a flake in
+  or out. The last flake now scales by the count's fraction.
+- Not changed: the Kikon's garb runs on the real clock and the battle's on the side's flow clock, so the flames jump once at the cut into
+  and out of the cinematic (a cut already).
+
+### 6.10 Rising like a flame: puffs, not tentacles (2026-12-22, prototype)
+
+The user: 「現在的焰氣一堆看起來都像觸手一樣，請你去調查煙霧、火焰等等粒子/流體的上升路徑應該要怎麼做？他們的軌跡會符合什麼樣的數學公式？又有什麼輕量又逼真的模擬方式？」,
+then 「調查完成後，請以效能與逼真程度作為首要考量來決定如何實作新版的焰氣。」 Research: `docs/research/flame-motion/notes.md`.
+- **Why tentacles**: every flake rode the ribbon's centre line, whose sway (evaluated now for every flake) swung the whole column as one
+  body. As flakes the ribbon has no sway now (`paint_ribbon`: its axis, lean and trailing bend only); the toon ribbons (flakes off) keep it.
+- **The rise** (`rise_u` / `rise_tau`, McCaffrey's three zones): from the base to U_C 0.4 of the strip an even acceleration from V0 0.25
+  of the full speed (V ∝ z^½), to the tip the full speed RISE_V 1.25 x FLOW strip lengths a second, past the tip the plume's
+  z^(−1/3) slowing (u − 1 ∝ τ^¾ over PLUME_T0 0.3 / speed). Test `a_flake_accelerates_holds_then_slows_and_the_rise_inverts`.
+- **Puffs**: a strip's flakes are born in PUFFS 4 clumps a life of its last paint, each over PUFF_JIT 0.6 of a puff period (each paint's
+  life a whole number of periods, so every paint keeps the beat); every puff drifts its own way above the continuous flame (PUFF_WANDER
+  1.6 strip widths at the top, x 0.5 .. 1 by the puff), so the column breaks into tongues that rise apart. At full flow a 1 m aura sheds
+  about 1.6 puffs a second (a real 0.5 m flame: 1.5/√0.5 ≈ 2 Hz), calm about 0.65.
+- **Wobble**: each flake meanders on its own phase (WOBBLE 0.35 strip widths at the tip): turbulence below the puffs' scale, without a
+  shared wave.
+- Kept: the paints by height (§6.8), RISE_END 1.4, the plume's cone past the tip (§6.5), the calm flow clock (§6.4), the count (cost the
+  same plus a powf past the tip and four sines a flake). Slash crescents unchanged.
+- Shots: Kenpachi's reiatsu 0.1 s apart, a puff leaving the shoulder and thinning above the head while the next gathers at the hip;
+  Yamamoto's Bankai flames in clumps; the NS2b robe still a trailing robe, broken into clumps. Clippy 0, page-smoke 18/18. Playtest
+  Artifact 1797879772-bd19.
+
+### 6.11 The robe in one piece; Ichigo's clones coated in flakes (2026-12-22, prototype)
+
+The user, on 1797879772-bd19: 「1. 我希望讓孢子團連續 2. 我希望讓一護卍解的分身使用顏料片組成人形火焰的風格」 (孢子: the robe, 袍子), then, on the first
+build of 2: 「分身用黑色與灰白色顏料片組成，並貼在原本分身模組的表面」, then 「看起來好凌亂，讓顏色整齊一點，只保留少許不同的顏料片」.
+- **The robe**: `FxState::paint_puffs` (default on) turns §6.10's puffs off for a look that must stay one piece; `garb_robe` draws its
+  panels with it off (the rise, the wobble and the paints by height stay). The tongues, wings and every other flame keep their puffs.
+- **The clones** (KESSA's clones in battle, `ic_ghost`'s mist look, and the Bankai's clones in the cinematics, `ic_body_at` without
+  `shikai`): the phantom drawn once at 0.75 x its alpha (the drifting second copy and the mist lines dropped), coated in flakes
+  (`flakes::coat`, stateless): one on every STRIDE-th surface sample of the body (`BodyIds::samples`, the outer surface PAINT FLAKES
+  sheds from; at most COAT_MAX 360 a body), lying flat on it (the face its normal, the long axis the part's own axis twisted ±0.25 rad),
+  sized to the patch it stands for x 2.2 (the surface covered, so the grey phantom does not show through: 「看起來好凌亂」). Paints (the user, 「分身請以深灰色作為主基調」): dark grey [0.24, 0.24, 0.27] for the body,
+  COAT_ODD 8 % odd ones, ink black [0.05, 0.05, 0.07] on a dark surface and grey-white [0.8, 0.8, 0.83] on a light one (luminance 0.4).
+  (Before it: black where dark, grey-white where light, 8 % the other.) The flame: each flake peels off PEEL_FRAC 20 % of its cycle
+  (PEEL_RATE 0.35 a second on the owner's flow clock: calm, or full speed in a moment of force), lifting off the surface and rising up to
+  PEEL_RISE 0.22 m as it shrinks away, then lies back. The Shikai's rush afterimages and the echoes keep their phantoms; flakes off, the
+  old look.
+- Tried first and replaced (the user's second message): short black flames (Ichigo's BLACK_FLAME paints) rising off every bone.
+- Draws: up to 360 a clone (seven clones at once in the 千影 cinematic about 2500, inside the frame queue's 6144 reserve).
+- Shots: NS3's clones replaying J (74001, 74904, J) coated black, lighter at the head and shoulders; the 千影 cinematic's clones
+  (75080 + k) the same. Clippy 0, host tests 138 / 0, page-smoke 18/18. Playtest Artifact 1797882982-79f0; dark grey since 1797884120-f990.
+
+### 6.12 KESSA's charge without crimson (2026-12-22, prototype)
+
+The user: 「然後卍解的月牙蓄力時，從刀噴發出的顏料片也請去除紅色，改成以黑色、深灰為基本的顏色」.
+- `paint::BLACK_CHARGE` (ink black [0.03, 0.03, 0.045], dark grey [0.2, 0.2, 0.23], no glow) for KESSA's Getsuga charges: the blade's gush
+  (`getsuga_gush`, charge 1 and 2) and the black flame along the slab while a charge is held (`black_flame`). BLACK_FLAME's crimson tip
+  stays on the release's painted trail (ch 0, the user's 「也改成焰氣色」 of 2026-12-21). The Shikai's gush is unchanged.
+- Shots: KESSA's NS2a (74001, 2441 pointer 2, Shift + J) gushing black and dark grey. Clippy 0, host tests 138 / 0, page-smoke 18/18.
+  Playtest Artifact 1797884120-f990 (with §6.11's dark grey clones).
+
+## 7. Paint slash marks, no ink smear (2026-12-21, prototype)
+
+The user (2026-12-21): 「我想將目前的水墨斬痕修改成顏料片風格，而且現在因為武器也會在軌道上留下顏料片的痕跡，很大程度已經能替代原本的斬痕了」.
+Asked which ink marks and how (AskUserQuestion): 「兩者都改」 (the blade smear and the slash marks behind the victim), the smear
+「直接移除」 (the hit's brush too), the slash marks as 「顏料片束」.
+
+- **No blade smear, no HF9 brush** while PAINT FLAKES is on (`FxState::paint_mesh` ≠ 0): the ink looks of `vfx_smear_tier` (1 the ink
+  stroke, 2 the charcoal wash of KESSA's blades, `SMEAR_KEN` Kenpachi's yellow REIATSU stroke) and `vfx_brush` draw nothing; the
+  weapon's own trail of flakes (§5) is the swing. Their state still steps, so turning the setting off brings them back as before.
+  Yamamoto's fire smears (looks 0, 3, 4, 5) were kept at first as flames, not ink; §7.1 removed them too. The hit's ink star (`st_hit_ink`) is a hit spark, not a
+  slash mark, and stays.
+- **Slash marks as paint flakes** (`st_slash`): the same marks as STYLE_INKWASH §7 (tiers 2-3 / 4-5 / 6-8, the cone, the speeds, the
+  lives, the floor), each drawn as a bundle of flakes along it (`paint::paint_crescent`) in the attacker's blade paint
+  (`paint::blade_paint`: the mean colour of the weapon's surface samples in the farthest quarter from the grip; `slash_paints`: half
+  its value at the tail, the blade at the head; packed into the stamp's slot 11, `pack_rgb`), a counter's every third mark in the
+  blood paints. As a mark dries its tail end slides up to 0.6 of the way to the head, so the tail sheds first. PAINT FLAKES off: the
+  ink comets as before.
+- The draw key runs with flakes OFF (§5.1), so its scenes draw the ink as before.
+- Tests: `paint::tests::a_packed_colour_comes_back_and_the_blade_is_the_far_quarter`. duel-look 60 + its integration tests pass,
+  clippy 0, page-smoke 18/18. Shots (Ichigo's J string on Kenpachi, 2394): no ink arc on any swing; black bundles out of Kenpachi's
+  back (Zangetsu's blade is black).
+- Playtest Artifact 1797859192-3655.
+
+### 7.1 Yamamoto's trail in his flame (2026-12-21, prototype)
+
+The user: 「為什麼山本揮刀時，刀的軌跡不是火焰的顏料片？」 (his weapon's flakes took the blade's steel colour, and his fire smears were
+still toon crescents), then 「照你建議的做」:
+- **His trail in his flame's paints**: a look hook `YAMA-GUSH` (`draw::yama::fire_trail`, kits.json `gush` on his three forms, duel-sim
+  `yama::LOOKS`) returns a `Gush` of rate 0 whenever a weapon is drawn: no gush, the body sheds as ever, the weapon's trail flakes in
+  the paints. The Shikai (`base`) and 爆炎 (`blaze`): the fire's three paints (`paints_of(PAL_FIRE)`); the Bankai (Zanka no Tachi, the
+  flame drawn into the blade): `paint::EMBER_INK`, ink black, charcoal, ember red (glow 0.2).
+- **No fire smear** either while PAINT FLAKES is on: `vfx_smear_tier` draws no look at all (option A; B, the smear as flakes over the
+  trail, was declined).
+- Shots (87020 then a J string, 87446 the Bankai then the same): the Shikai's trail red-orange-yellow, the Bankai's black with ember red.
+  Clippy 0, page-smoke 18/18, check-data PASS (kits.json's hooks are not in the float checksum: the manifest is unchanged). Playtest
+  Artifact 1797862047-bbb1 (its `data/kits.json` updated with the page).
+
+### 7.2 Finalized (2026-12-22)
+
+The user (2026-12-22): 「幫我 commit 後依據 docs/style/STYLE_OIL.md 的內容繼續」: §6.3–§6.12, §7 and §7.1 committed as they were on playtest
+Artifact 1797884120-f990, with one fix the gates found: KESSA's Kikon with its coated clones queues 6390 draw records, past the frame
+queue's reserve, so `DQ_RESERVE` 6144 → 8192 (the renderer's own cap; nothing was dropped on screen). Gates: DEVLOG §950.
+
+## 8. Consistency audit of the effects (2026-12-22; a read-only check, nothing changed yet)
+
+The user (2026-12-22): 「你幫我檢查下目前的特效風格還有哪些地方不一致的」. Method: every effect primitive's callers in `rs/duel-look/src`, then 12
+scripted scenes on `dist/rs-release` (Artifact 1797884120-f990's build). Finding: two drawing methods share the screen. Flakes: the
+swings' trails, the auras, the body's shed flakes, the hit's slash marks. Still toon shapes (`fx_crescent`, `fx_star`, `tring`, `fx_wall`,
+`fx_shard`, `t_blob`): the waves, the hit stars, the rings, the fire walls. "Shot" = seen in a still, "code" = read only.
+
+| # | Where | Mismatch | Code | Evidence |
+|---|---|---|---|---|
+| 1 | Ichigo's Shikai JUJISHO (NS2c) | the charge gushes flakes, the flying crescents are solid yellow-white plates with an ink outline | `fx/hazard.rs` `vfx_ic_crescent` core 3; callers `draw/ichigo.rs` ~781-808 | shot |
+| 2 | KESSA's flying Getsuga | a solid grey-black plate (core 4); the release swing's trail still has `BLACK_FLAME`'s crimson while the charge is `BLACK_CHARGE` (§6.12) | the same; `getsuga_gush` in `draw/ichigo.rs` | shot |
+| 3 | Kenpachi's yellow aura | a glowing pale-yellow base (glow 0.35), next to PAL_FIRE / PAL_FLAME deepened in §6.3 | `fx/paint.rs` `paints_of` PAL_REIATSU | shot |
+| 4 | Yamamoto's 城郭炎上 | the pillars' tongues are flakes, the walls and the ground fire rings solid | `draw/yama/shikai.rs` ~407-412 `fx_wall`, `tring` PAL_EMBER; `fx/hazard.rs` "enjo" | code |
+| 5 | Kenpachi's waves and blood slits | ink strokes | `fx/hazard.rs` `ink_cut` callers (`chigiri_cuts`, `tategoto_*`), `draw/ken.rs` | code |
+| 6 | Burst | flake aura, brushed ink rings | `fx/stamps.rs` `st_burst` | shot |
+| 7 | A fire hit | a flat orange star | `st_hit` (:fire), `st_ember` | shot |
+| 8 | Flecks and smoke round the auras | round toon blobs | `fx/vfx.rs` `flecks`, `t_blob` | code |
+| 9 | Hisagi's lightning | jade shards with a white core | `draw/hisagi/chain.rs`, `shikai.rs` (INK_JADE) | code |
+| 10 | Kikon cinematics (Ichigo, Kenpachi) | some beams are additive glow lines | `fx_line` `Mode::Add` in `cine/ichigo.rs`, `cine/ken.rs` | code |
+| 11 | Rhythm | many toon shapes redraw about 12 times a second, flakes flow every frame | `drawing_no`, `sage` | code |
+
+Not shot: Rukia's ice effects and the whole cinematics.
+
+**Proposed rule (the lead's; NOT approved by the user yet)**
+- Energy, fire and waves become flakes: rows 1, 2, 4, 5, 8, 9.
+- Impact signs stay ink (the hit star, the clash, focus lines, ground cracks): they last a few frames and a solid shape reads best. The
+  fire hit's star (row 7) becomes flakes.
+- Kenpachi's yellow goes deeper, its base no longer glowing (row 3).
+- Rows 6, 10 and 11: no proposal yet.
+
+**Proposed first batch: rows 1, 2, 3** (row 2 also turns the release trail's crimson to black and dark grey). A starting point:
+1. Row 3: PAL_REIATSU in `paints_of`: deeper amber / gold, lower glow. The palette is shared (Ichigo's Shikai gush and trail use
+   it too): check both, or give Kenpachi his own paints.
+2. Row 2's trail: `getsuga_gush`'s `(true, 0)` BLACK_FLAME → BLACK_CHARGE.
+3. Rows 1 and 2's crescents: `vfx_ic_crescent` through `paint_crescent` when flakes are on (core 3 the REIATSU paints, core 4 BLACK_CHARGE),
+   the toon plates as they are when off (the draw key runs with flakes off). The outline of the wave must stay readable at its hit
+   size: judge it in stills. Cores 1 and 2 (the cinematics') need the same look decided.
+
+The stills: `build/fxaudit/sheet-{a,b,c,d}.jpg` (git-ignored, local); `gen.py OUTDIR` writes the 12 scene scripts for `tools/run.mjs`.

@@ -815,6 +815,7 @@ fn st_slash(c: &mut Ctx, s: &S) -> bool {
     let (len, wf, speed, life) = (kn.ink_slash_len[tier], kn.ink_slash_len[3], kn.ink_slash_speed[tier], kn.ink_slash_life[tier]);
     let ([cone, r0], o) = (kn.ink_slash_cone, [s.x, s.y, s.z]);
     let half = 0.5 * cone * 0.017453292;
+    let col = super::paint::unpack_rgb(c.fx.stamps.s[s.o + 11]).unwrap_or([0.06, 0.06, 0.08]); // (no blade: the chains' black)
     for i in 0..n {
         let f = i as f32;
         let yaw = half * (2.0 * hash01(f, s.seed) - 1.0);
@@ -828,23 +829,30 @@ fn st_slash(c: &mut Ctx, s: &S) -> bool {
         // a slight bow, sideways (horizontal, across the flight), by the mark
         let (bx, bz, bend) = (-(p1[2] - p0[2]), p1[0] - p0[0], 0.5 * (hash01(f + 9.9, s.seed) - 0.5));
         let bc = [0.5 * (p0[0] + p1[0]) + bend * bx, 0.5 * (p0[1] + p1[1]), 0.5 * (p0[2] + p1[2]) + bend * bz];
-        let pal = if red && i % 3 == 0 { INK_BLOOD } else { INK_CORE };
-        fx_crescent(c, p0, p1, bc, wf * l, true, 0.08, s.seed + f, pal, k, 0.35);
+        let blood = red && i % 3 == 0;
+        // (STYLE_OIL §7: with PAINT FLAKES on, a bundle of flakes in the blade's paints (a counter's third mark blood), its tail
+        // shedding first as the mark dries: the tail end slides toward the head)
+        let pp = if blood { super::paint::paints_of(PAL_BLOOD) } else { super::paint::slash_paints(col) };
+        let cut = 0.6 * (1.0 - f_min(1.0, k / 0.98));
+        let (q0, qm) = ([0, 1, 2].map(|j| p0[j] + cut * (p1[j] - p0[j])), [0, 1, 2].map(|j| bc[j] + 0.5 * cut * (p1[j] - bc[j])));
+        if !super::paint::paint_crescent(c, q0, p1, qm, wf * l, s.seed + f, k, &pp) {
+            fx_crescent(c, p0, p1, bc, wf * l, true, 0.08, s.seed + f, if blood { INK_BLOOD } else { INK_CORE }, k, 0.35);
+        }
     }
     a >= life
 }
 
 /// STYLE_INKWASH §7: start a hit's slash marks out of the victim at P (its axis, at the hit's height) along the hit direction (DX DZ),
-/// tier TIER (`slash_tier`), RED for a counter.
+/// tier TIER (`slash_tier`), RED for a counter, COL the attacker's blade paint (`paint::blade_paint`; STYLE_OIL §7) when it has one.
 /// Only into a free slot (never evicting another stamp), with its own seed (from the place and the fx clock): the other stamps' slots
 /// and seeds stay as they were without it.
-pub fn vfx_slash(c: &mut Em, p: [f32; 3], dx: f32, dz: f32, tier: usize, red: bool) {
+pub fn vfx_slash(c: &mut Em, p: [f32; 3], dx: f32, dz: f32, tier: usize, red: bool, col: Option<[f32; 3]>) {
     let st = &mut c.fx.stamps;
     let Some(i) = (0..STAMP_N).find(|&i| st.s[i * STAMP_STRIDE] == 0.0) else { return };
     let seed = f_mod(f_abs(13.7 * p[0] + 7.1 * p[2] + 3.3 * p[1] + 5.9 * c.clock), 40.0);
     let n = tier.min(2) as f32 + if red { 4.0 } else { 0.0 };
     let o = i * STAMP_STRIDE;
-    st.s[o..o + STAMP_STRIDE].copy_from_slice(&[Kind::Slash as i32 as f32, p[0], p[1], p[2], dx, 0.0, dz, 0.0, 1.0, seed, n, 0.0]);
+    st.s[o..o + STAMP_STRIDE].copy_from_slice(&[Kind::Slash as i32 as f32, p[0], p[1], p[2], dx, 0.0, dz, 0.0, 1.0, seed, n, col.map_or(0.0, super::paint::pack_rgb)]);
 }
 
 /// port: vfx-stamps.lisp STAMPS-DRAW — age every live stamp by DT and draw it; free the finished ones.

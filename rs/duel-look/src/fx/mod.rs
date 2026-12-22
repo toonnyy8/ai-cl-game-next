@@ -85,6 +85,14 @@ pub struct FxState<'d> {
     /// PAINT FLAMES (`paint.rs`): the flake mesh the flames and auras are painted with this frame, 0 to draw their ribbons (PAINT FLAKES
     /// off in the settings).
     pub paint_mesh: u32,
+    /// PAINT FLAMES: a strip's flake count x this (1: as designed; 殘日獄衣 draws at `vfx::GARB_PAINT_DENSITY`, STYLE_OIL §6.3).
+    pub paint_density: f32,
+    /// STYLE_OIL §6.11: rising flakes shed puffs (§6.10); off for a look that must stay one piece (the garb's robe).
+    pub paint_puffs: bool,
+    /// STYLE_OIL §6.4: each side's aura clock (its flow: the clock its form aura and 殘日獄衣 are drawn with) and its rate now (calm
+    /// `draw::fighter::AURA_CALM`, 1 in a moment of force), PAINT FLAKES on only.
+    pub flow_clock: [f32; 2],
+    pub flow_rate: [f32; 2],
 }
 
 /// The FX knobs read from tuning.json (never retyped).
@@ -202,6 +210,10 @@ impl<'d> FxState<'d> {
             ken: hazard::KenKnobs::new(d),
             json: std::sync::Arc::new(crate::fxjson::Table::compile(d).unwrap_or_else(|e| panic!("{e}"))),
             paint_mesh: 0,
+            paint_density: 1.0,
+            paint_puffs: true,
+            flow_clock: [0.0; 2],
+            flow_rate: [1.0; 2],
         }
     }
 }

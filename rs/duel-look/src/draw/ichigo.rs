@@ -250,7 +250,7 @@ fn black_flame(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], big: bool, seed: f32, fx
     let w = fl * if big { 0.22 } else { 0.11 };
     let m = [0.5 * (x0 + x1), 0.05 + 0.5 * (y0 + y1), 0.5 * (z0 + z1)];
     // (PAINT FLAMES: each wash + core pair one strip of the black flame's paints)
-    let bf = &crate::fx::paint::BLACK_FLAME;
+    let bf = &crate::fx::paint::BLACK_CHARGE; // (§6.12: no crimson in the charge)
     if !crate::fx::paint::paint_crescent(c, p0, p1, m, w, 620.0 + seed, 0.85, bf) {
         fx_crescent(c, p0, p1, m, w, false, 0.14, 620.0 + seed, INK_WASH, 0.85, 0.1);
         fx_crescent(c, p0, p1, m, 0.4 * w, false, 0.06, 630.0 + seed, INK_CORE, 0.95, 0.14);
@@ -314,7 +314,12 @@ pub fn getsuga_gush(m: &Match, e: Entity, md: &Model, ks: &crate::kits::KitState
         let (base, tip) = charged_blade(md, kn, d, b, kessa);
         *sg = [base, tip];
     }
-    let paints = if kessa { crate::fx::paint::BLACK_FLAME } else { crate::fx::paint::paints_of(crate::fx::shapes::PAL_REIATSU) };
+    // (§6.12: KESSA's charges gush ink black and dark grey; the release's painted trail keeps the black flame)
+    let paints = match (kessa, ch) {
+        (true, 0) => crate::fx::paint::BLACK_FLAME,
+        (true, _) => crate::fx::paint::BLACK_CHARGE,
+        _ => crate::fx::paint::paints_of(crate::fx::shapes::PAL_REIATSU),
+    };
     // a flakes a second: the Shikai's 440 (「讓噴湧的數量再增加」); KESSA's two charges 450 / 600; the release none (its trail painted)
     let rate = match (ch, kessa) {
         (0, _) => 0.0,
@@ -581,10 +586,14 @@ fn ic_mist(c: &mut Ctx, x: f32, z: f32, alpha: f32, seed: f32) {
     }
 }
 
+/// STYLE_OIL §6.11 (the user, 2026-12-22: 「分身用黑色與灰白色顏料片組成，並貼在原本分身模組的表面」, then 「分身請以深灰色作為主基調」):
+/// a clone's coat of flakes: dark grey, a few ink black and grey-white.
+const CLONE_PAINTS: [[f32; 3]; 3] = [[0.24, 0.24, 0.27], [0.05, 0.05, 0.07], [0.8, 0.8, 0.83]];
+
 /// port: ichigo-look.lisp IC-GHOST — KESSA's body at the hazard's spot and facing, posed at TM s of CLIP, at ALPHA; RIM a BLOOD ring at
 /// its feet; MIST (a clone) a grey-black phantom drawn twice (the second copy drifting) with mist rising, else pale (an echo).
 #[allow(clippy::too_many_arguments)]
-fn ic_ghost(c: &mut Ctx, w: &mut HzBodies, m: &Match, hz: &duel_sim::components::Hazard, clip: &str, tm: f32, alpha: f32, rim: bool, mist: bool) {
+fn ic_ghost(c: &mut Ctx, w: &mut HzBodies, m: &Match, hz: &duel_sim::components::Hazard, clip: &str, tm: f32, alpha: f32, rim: bool, mist: bool, seed: f32) {
     let o = hz.owner;
     let side = if m.ents.alive(o) { m.fighter.get(o).map_or(0, |f| f.side as usize) } else { 0 };
     let d = w.data;
@@ -614,7 +623,12 @@ fn ic_ghost(c: &mut Ctx, w: &mut HzBodies, m: &Match, hz: &duel_sim::components:
         let mut bc = super::fighter::BodyCtx { ids, weapon_m: &kn.weapon_m, weapon_r: kn.ji.weapon_r, toon_y };
         super::fighter::draw_body(c.out, &mut bc, &jm, x, 0.0, z, &args);
     };
-    if mist {
+    if mist && c.fx.paint_mesh != 0 {
+        // (§6.11: the phantom once, coated in its flakes, peeling on its owner's flow clock)
+        copy(c, x, z, 0.75 * alpha);
+        let clk = c.fx.flow_clock[side.min(1)];
+        super::flakes::coat(c.out, c.fx.paint_mesh, &ids.bodies["ichigo-kessa"].samples, &ic.clone_joints[side], CLONE_PAINTS, alpha / 0.45, clk, seed);
+    } else if mist {
         let clk = c.clock;
         let (dx, dz) = (0.06 * f_sin(5.0 * clk), 0.06 * f_cos(4.0 * clk));
         copy(c, x, z, 0.75 * alpha);
@@ -632,8 +646,10 @@ fn ic_ghost(c: &mut Ctx, w: &mut HzBodies, m: &Match, hz: &duel_sim::components:
 /// black phantom (IC-GHOST's :mist look, one copy, flash 0.12) with its mist; SHIKAI: the Shikai's body and two blades (the rush
 /// Kikon's afterimages). It poses side 0's clone player and joints, as the Lisp does (`*ic-clone-anim*` 0).
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn ic_body_at<'d>(c: &mut Ctx, fl: &mut super::fighter::FighterLooks<'d>, d: &'d Data, x: f32, y: f32, z: f32, yaw: f32, clip: &str, tm: f32, alpha: f32, shikai: bool) {
+pub(crate) fn ic_body_at<'d>(c: &mut Ctx, fl: &mut super::fighter::FighterLooks<'d>, d: &'d Data, x: f32, y: f32, z: f32, yaw: f32, clip: &str, tm: f32, alpha: f32, shikai: bool, seed: f32) {
     let bname = if shikai { "ichigo" } else { "ichigo-kessa" };
+    // (§6.11: the Bankai's clones a body of flame when the flakes are on; the Shikai's rush afterimages keep the phantom)
+    let flames = !shikai && c.fx.paint_mesh != 0;
     let b = &d.bodies[bname];
     let super::fighter::FighterLooks { ids, props, kn, toon_y, kits, .. } = fl;
     let ic = &mut kits.ic;
@@ -655,7 +671,11 @@ pub(crate) fn ic_body_at<'d>(c: &mut Ctx, fl: &mut super::fighter::FighterLooks<
     let jm = ic.clone_joints[0];
     let mut bc = super::fighter::BodyCtx { ids, weapon_m: &kn.weapon_m, weapon_r: kn.ji.weapon_r, toon_y };
     super::fighter::draw_body(c.out, &mut bc, &jm, x, y, z, &args);
-    ic_mist(c, x, z, 0.6 * alpha, x + z);
+    if flames {
+        super::flakes::coat(c.out, c.fx.paint_mesh, &ids.bodies[bname].samples, &jm, CLONE_PAINTS, alpha / 0.45, c.fx.flow_clock[0], seed);
+    } else {
+        ic_mist(c, x, z, 0.6 * alpha, x + z);
+    }
 }
 
 /// port: ichigo-look.lisp ICHIGO-CLONE-LOOK — a clone: a grey-black phantom of KESSA (IC-GHOST :mist) with a BLOOD ring: idle in the
@@ -668,11 +688,11 @@ pub fn clone_look(c: &mut Ctx, w: &mut HzBodies, m: &Match, hz: &duel_sim::compo
     match cl.state {
         IccState::Answer | IccState::Replay => {
             let mv = duel_sim::fighter::mv(m, cl.mv.expect("an answering clone's move"));
-            ic_ghost(c, w, m, hz, &mv.clip, (0.max(cl.sf) as f32 * mv.clip_speed) / 60.0, duel_sim::cl::max_f32(a, 0.3), true, true);
+            ic_ghost(c, w, m, hz, &mv.clip, (0.max(cl.sf) as f32 * mv.clip_speed) / 60.0, duel_sim::cl::max_f32(a, 0.3), true, true, 11.0 + 3.7 * i as f32);
         }
-        IccState::Charge => ic_ghost(c, w, m, hz, "sh-run", 1.5 * age, 0.6, true, true),
-        IccState::Fade => ic_ghost(c, w, m, hz, "ic-k-stance", age, 0.45 * duel_sim::cl::max_f32(0.0, 1.0 - cl.fade as f32 / 8.0), false, true),
-        IccState::Idle => ic_ghost(c, w, m, hz, "ic-k-stance", age, a, true, true),
+        IccState::Charge => ic_ghost(c, w, m, hz, "sh-run", 1.5 * age, 0.6, true, true, 11.0 + 3.7 * i as f32),
+        IccState::Fade => ic_ghost(c, w, m, hz, "ic-k-stance", age, 0.45 * duel_sim::cl::max_f32(0.0, 1.0 - cl.fade as f32 / 8.0), false, true, 11.0 + 3.7 * i as f32),
+        IccState::Idle => ic_ghost(c, w, m, hz, "ic-k-stance", age, a, true, true, 11.0 + 3.7 * i as f32),
     }
 }
 
@@ -681,7 +701,7 @@ pub fn echo_look(c: &mut Ctx, w: &mut HzBodies, m: &Match, hz: &duel_sim::compon
     let mv = duel_sim::fighter::mv(m, mv);
     let clip = if mv.kind == "kikon" { mv.clip2.as_deref().expect("a Kikon's second clip") } else { mv.clip.as_str() };
     if sf >= 0 {
-        ic_ghost(c, w, m, hz, clip, (sf as f32 * mv.clip_speed) / 60.0, 0.35 * f_min(1.0, (end - sf) as f32 / 6.0), false, false);
+        ic_ghost(c, w, m, hz, clip, (sf as f32 * mv.clip_speed) / 60.0, 0.35 * f_min(1.0, (end - sf) as f32 / 6.0), false, false, 0.0);
     }
 }
 

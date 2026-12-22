@@ -974,7 +974,7 @@ impl<'d> Scene<'d> {
             let a = if r < 0.0 { 0.5 * (1.0 + r) } else { 0.5 };
             let Scene { fl, cos, fx, draw, data, .. } = self;
             let c = &mut Ctx { out, cam: &draw.camera, cos, fx, clock: draw.post.fx_clock };
-            crate::draw::ichigo::ic_body_at(c, fl, data, x, y, z, yaw, clip, 0.3 * tt, a, shikai);
+            crate::draw::ichigo::ic_body_at(c, fl, data, x, y, z, yaw, clip, 0.3 * tt, a, shikai, 5.0 + 2.3 * ang);
             if f_abs(r) < 1.2 {
                 line_a(c, [vx + 1.5 * cs, 1.1, vz + 1.5 * sn], [vx - 1.5 * cs, 1.0, vz - 1.5 * sn], 0.06, [0.02, 0.02, 0.03], 0.9);
                 line(c, [vx + 1.2 * cs, 1.1, vz + 1.2 * sn], [vx - 1.2 * cs, 1.0, vz - 1.2 * sn], 0.025, [1.0; 3], 0.9);

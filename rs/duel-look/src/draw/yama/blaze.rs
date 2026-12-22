@@ -53,7 +53,7 @@ pub fn ennetsu_look(c: &mut Ctx, kn: &Knobs, m: &Match, hz: &Hazard, rdt: f32) {
         let an = 6.2832 * hash01(f, seed + 4.1);
         let rr = 0.7 + (r - 0.9) * f_sqrt(hash01(f, seed + 7.3));
         let (bx, bz) = (x + rr * f_cos(an), z + rr * f_sin(an));
-        let hh = hs * (0.35 + 0.5 * flow01(c.clock, f, 3.3));
+        let hh = hs * (0.35 + 0.5 * crate::fx::paint::tongue01(c, c.clock, f, 3.3));
         let lx = 0.3 * hh * (flow01(c.clock, f, 5.1) - 0.5);
         let lz = 0.3 * hh * (flow01(c.clock, f, 6.7) - 0.5);
         if hash01(f, 5.9) <= hf {
@@ -66,7 +66,7 @@ pub fn ennetsu_look(c: &mut Ctx, kn: &Knobs, m: &Match, hz: &Hazard, rdt: f32) {
         let (cs, s) = (f_cos(an), f_sin(an));
         let (bx, bz) = (x + (r - 0.15) * cs, z + (r - 0.15) * s);
         let q = near_cam(c.cam, bx, bz, 2.0, 6.0);
-        let hh = hs * (0.15 + 0.85 * q) * kn.fire_h * (0.3 + 0.45 * flow01(c.clock, f, 4.7));
+        let hh = hs * (0.15 + 0.85 * q) * kn.fire_h * (0.3 + 0.45 * crate::fx::paint::tongue01(c, c.clock, f, 4.7));
         if hash01(f, 8.9) <= hf {
             ya_tongue(c, [bx, 0.02, bz], [0.22 * hh * cs, hh, 0.22 * hh * s], 0.22, ti, k, 430.0 + f, dr + f, 4, false, PAL_FIRE);
         }
@@ -123,7 +123,7 @@ pub fn ring_close(c: &mut Ctx, kn: &Knobs, m: &Match, e: Entity, sides: &Sides, 
         let u = f / 24.0;
         let an = a0 + 6.2832 * if i % 2 == 0 { 0.5 * u } else { 1.0 - 0.5 * u };
         let (cs, s) = (f_cos(an), f_sin(an));
-        let hh = 0.55 * (0.7 + 0.3 * flow01(c.clock, f, seed));
+        let hh = 0.55 * (0.7 + 0.3 * crate::fx::paint::tongue01(c, c.clock, f, seed));
         if u <= coil {
             ya_tongue4(c, [x + 1.6 * cs, 0.02, z + 1.6 * s], [0.1 * hh * cs, hh, 0.1 * hh * s], 0.8 * kn.ring_band, 2, 0.95, 100.0 + f + seed, dr + f);
         }
@@ -153,7 +153,7 @@ pub fn blaze_in_look(c: &mut Ctx, tip: [f32; 3], base: [f32; 3], sf: i64) {
             let f = i as f32;
             let an = 0.3927 * f + 0.2 * hash01(f, seed);
             let (cs, s) = (f_cos(an), f_sin(an));
-            let hh = (0.75 - 0.15 * rr) * (0.7 + 0.3 * flow01(c.clock, f, seed));
+            let hh = (0.75 - 0.15 * rr) * (0.7 + 0.3 * crate::fx::paint::tongue01(c, c.clock, f, seed));
             ya_tongue4(c, [tx + rr * cs, 0.02, tz + rr * s], [0.25 * hh * cs, hh, 0.25 * hh * s], 0.12, 2, k, 240.0 + f + seed, dr + f);
         }
         c.light(tx, 0.5, tz, 1.0, 0.45, 0.12, 3.5, 0.8 * k, 7);
@@ -171,7 +171,7 @@ pub fn fist_fire(c: &mut Ctx, v: [f32; 3], yaw: f32, sf: i64) {
     for j in 0..6 {
         let f = j as f32;
         let an = 1.0472 * f;
-        let l = 0.32 * (0.6 + 0.4 * flow01(c.clock, f, 3.9));
+        let l = 0.32 * (0.6 + 0.4 * crate::fx::paint::tongue01(c, c.clock, f, 3.9));
         let (cs, s) = (f_cos(an), f_sin(an));
         ya_tongue(c, v, [l * (fx + 0.45 * cs * fz), l * 0.45 * s, l * (fz - 0.45 * cs * fx)], 0.06, 2, k, 250.0 + f, dr + f, 3, true, PAL_FIRE);
     }

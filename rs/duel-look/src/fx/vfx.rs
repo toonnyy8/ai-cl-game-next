@@ -76,7 +76,8 @@ fn brush_aura_x(c: &mut Ctx, x: f32, y: f32, z: f32, h: f32, k: f32, pal: f32, n
         let (cs, sn) = (f_cos(ang), f_sin(ang));
         let front = (ex * cs + ez * sn) / el;
         if all || front < 0.35 {
-            let hh = h * (0.8 + 0.45 * flow01(c.clock, f, 3.7));
+            // (STYLE_OIL §6.7: as flakes each tongue keeps its height: its pumping carried every flake on it up and back down)
+            let hh = h * (0.8 + 0.45 * super::paint::tongue01(c, c.clock, f, 3.7));
             let lean = 0.25 * (flow01(c.clock, f, 5.9) - 0.5);
             let (bx, bz, sd) = (x + rad * cs, z + rad * sn, -1.0 - f);
             let bend = shear.map_or([0.0; 3], |[sx, sz]| [sx * hh, 0.0, sz * hh]);
@@ -96,9 +97,11 @@ pub fn garb_tilt_angle(m: f32) -> f32 {
 
 /// port: vfx.lisp %GARB-AURA — Yamamoto's 殘日獄衣 at the feet (x y z), H tall, K its presence (< 1) or flare (> 1), DT the scraps'
 /// seconds; SH (sx sz) the trailing lean (every tongue and wing bent back from its root), WF (with SH) how flat the wings lie (0 .. 1,
-/// WITH-GARB-TILT: the 西 Kikon's walk).
+/// WITH-GARB-TILT: the 西 Kikon's walk); ROBE (how far, 0 .. 1; the unit behind him) the robe in place of the tongues (STYLE_OIL §6.4).
 #[allow(clippy::too_many_arguments)]
-pub fn garb_aura(c: &mut Ctx, x: f32, y: f32, z: f32, h: f32, k: f32, dt: f32, sh: Option<[f32; 2]>, wf: Option<f32>) {
+pub fn garb_aura(c: &mut Ctx, x: f32, y: f32, z: f32, h: f32, k: f32, dt: f32, sh: Option<[f32; 2]>, wf: Option<f32>, robe: Option<(f32, [f32; 2])>) {
+    // (STYLE_OIL §6.3: fewer flakes in 殘日獄衣, the user, 2026-12-21: 「殘日獄衣的顏料片可以用少一點」)
+    c.fx.paint_density = GARB_PAINT_DENSITY;
     // (WITH-GARB-TILT's frame: the downwind unit, the tilt's cos / sin, the curl)
     let tilt = match (sh, wf) {
         (Some([shx, shz]), Some(gwf)) => {
@@ -109,16 +112,31 @@ pub fn garb_aura(c: &mut Ctx, x: f32, y: f32, z: f32, h: f32, k: f32, dt: f32, s
         }
         _ => None,
     };
-    let (kc, fl) = (f_clamp(k, 0.0, 1.0), f_max(1.0, k));
+    // (STYLE_OIL §6.5: under 1 K was only the garb's presence, so levels 0 and 1 (0.42, 0.7) looked alike (the user, 2026-12-21:
+    // 「我感覺不出正常的獄衣跟 NS2a 一段強化後有什麼差異」); 西's garb as flakes takes K as its size all the way: as tall and as wide, at full
+    // presence (from 0.3 up)
+    let sized = robe.is_some() && c.fx.paint_mesh != 0;
+    let (kc, fl) = if sized { (f_clamp(k / 0.3, 0.0, 1.0), f_max(0.0, k)) } else { (f_clamp(k, 0.0, 1.0), f_max(1.0, k)) };
     let fr = 1.0 + 0.3 * (fl - 1.0);
-    let (fp, pk) = (flow_ph(c.clock), toon_a(PAL_FLAME, 0.95 * kc));
-    brush_aura_x(c, x, y, z, 0.8 * h * fl, kc, PAL_FLAME, 9, 0.34 * fr, 0.16 * fr, false, true, sh);
-    brush_aura_x(c, x, y, z, 0.62 * h * fl, kc, PAL_FLAME, 6, 0.25 * fr, 0.12 * fr, false, true, sh);
+    // (STYLE_OIL §6.4: the tongues fade as the robe comes)
+    let (rb, back) = robe.map_or((0.0, [0.0; 2]), |(r, b)| (f_clamp(r, 0.0, 1.0), b));
+    if rb > 0.0 {
+        garb_robe(c, x, y, z, h, rb * kc, fr, back);
+    }
+    let kt = kc * (1.0 - rb);
+    let (fp, pk) = (flow_ph(c.clock), toon_a(PAL_FLAME, 0.95 * kt));
+    if kt > 0.02 {
+        brush_aura_x(c, x, y, z, 0.8 * h * fl, kt, PAL_FLAME, 9, 0.34 * fr, 0.16 * fr, false, true, sh);
+        brush_aura_x(c, x, y, z, 0.62 * h * fl, kt, PAL_FLAME, 6, 0.25 * fr, 0.12 * fr, false, true, sh);
+    }
     let rt = c.cam.right;
     let rl = f_max(1e-3, f_hypot(rt[0], rt[2]));
     let (hx, hz) = (rt[0] / rl, rt[2] / rl);
     for sg in 0..2 {
         for j in 0..3 {
+            if kt <= 0.02 {
+                break;
+            }
             let (sgn, jf) = (if sg == 0 { 1.0 } else { -1.0 }, j as f32);
             let (b_out, b_up, t_out, t_up, w0) = match j {
                 0 => (0.12, 0.7, 0.55, 1.2, 0.17),
@@ -126,7 +144,7 @@ pub fn garb_aura(c: &mut Ctx, x: f32, y: f32, z: f32, h: f32, k: f32, dt: f32, s
                 _ => (0.16, 0.66, 0.66, 1.0, 0.13),
             };
             let w = fr * w0;
-            let vary = 0.92 + 0.16 * flow01(c.clock, jf + 3.0 * sg as f32, 4.7);
+            let vary = 0.92 + 0.16 * super::paint::tongue01(c, c.clock, jf + 3.0 * sg as f32, 4.7);
             let (bx, by, bz) = (x + sgn * b_out * fr * hx, y + b_up * h, z + sgn * b_out * fr * hz);
             let (ax, ay, az) = (sgn * (t_out - b_out) * fr * fl * hx, (t_up - b_up) * h * fl * vary, sgn * (t_out - b_out) * fr * fl * hz);
             let wsd = -40.0 - jf - 3.0 * sg as f32;
@@ -168,6 +186,53 @@ pub fn garb_aura(c: &mut Ctx, x: f32, y: f32, z: f32, h: f32, k: f32, dt: f32, s
         t_blob(c2, px, py, pz, vx, vy, vz, l, s, -1.0, 0.3, PAL_FLAME);
     }
     c.light(x, y + 1.0, z, 1.0, 0.58, 0.28, 5.0, 1.2 * kc * fl, 8);
+    c.fx.paint_density = 1.0;
+}
+
+/// 殘日獄衣's flake count x (STYLE_OIL §6.3).
+pub const GARB_PAINT_DENSITY: f32 = 0.5;
+
+/// STYLE_OIL §6.4 (the user, 2026-12-21: 「NS2b 跟毀魂技不再以束狀，而是增大面積並向後飛散變成類似袍子的造型」): 殘日獄衣 as a robe of
+/// flame round him at (x y z), H tall, presence K, FR its flare: panels from a wide hem trailing behind him (BACK, the unit) up to his
+/// shoulders, the paint rising up them, and the hem's scraps blown back and up. Open at the front (the panels there shorter and thin).
+#[allow(clippy::too_many_arguments)]
+fn garb_robe(c: &mut Ctx, x: f32, y: f32, z: f32, h: f32, k: f32, fr: f32, back: [f32; 2]) {
+    if k <= 0.02 {
+        return;
+    }
+    // (STYLE_OIL §6.11: the robe stays one piece, no puffs (the user, 2026-12-22: 「我希望讓孢子團連續」, the robe's))
+    c.fx.paint_puffs = false;
+    garb_robe_panels(c, x, y, z, h, k, fr, back);
+    c.fx.paint_puffs = true;
+}
+
+#[allow(clippy::too_many_arguments)]
+fn garb_robe_panels(c: &mut Ctx, x: f32, y: f32, z: f32, h: f32, k: f32, fr: f32, back: [f32; 2]) {
+    let bl = f_max(1e-3, f_hypot(back[0], back[1]));
+    let (bx, bz) = (back[0] / bl, back[1] / bl);
+    let (fp, pk) = (flow_ph(c.clock), toon_a(PAL_FLAME, 0.95 * k));
+    const N: usize = 14;
+    for j in 0..N {
+        let a = std::f32::consts::TAU * (j as f32 + 0.5) / N as f32;
+        let (dx, dz) = (f_cos(a), f_sin(a));
+        let behind = 0.5 * (1.0 + dx * bx + dz * bz); // (1 straight behind him, 0 in front)
+        let open = f_min(1.0, behind / 0.2); // (the front panels thin: the robe open at the front)
+        let (r0, r1) = (0.22 * fr, (0.45 + 0.35 * behind) * fr);
+        let trail = 0.5 * behind * k * fr;
+        let hem = [x + r1 * dx + trail * bx, y + 0.04, z + r1 * dz + trail * bz];
+        let top = [x + r0 * dx, y + (0.62 + 0.18 * behind) * h, z + r0 * dz];
+        let jf = j as f32;
+        let t = Toon { ph: fp + jf, sway: 0.05, ..Toon::new(-700.0 - jf, pk) };
+        flame_ribbon(c, hem, [top[0] - hem[0], top[1] - hem[1], top[2] - hem[2]], 0.17 * fr * open, 0.05 * fr * open, &t);
+        // the hem's scraps blown back (and the back's off its shoulders), rising as they go
+        let fly = (0.3 + 0.6 * behind) * k * fr;
+        let t2 = Toon { ph: 1.3 * fp + jf, sway: 0.12, ..Toon::new(-740.0 - jf, pk) };
+        flame_ribbon(c, hem, [bx * fly + 0.15 * dx, 0.25 + 0.3 * behind, bz * fly + 0.15 * dz], 0.13 * fr * open, 0.0, &t2);
+        if behind > 0.6 {
+            let t3 = Toon { ph: 1.1 * fp + jf, sway: 0.1, ..Toon::new(-780.0 - jf, pk) };
+            flame_ribbon(c, top, [bx * 0.6 * fly, 0.2, bz * 0.6 * fly], 0.08 * fr, 0.0, &t3);
+        }
+    }
 }
 
 /// White flecks rising (the reiatsu / burst / evolution / Kikon kinds' N-OF loops): `n` blobs of RAD spread, rising VY0..VY1.
@@ -273,7 +338,7 @@ pub fn vfx_aura(c: &mut Ctx, x: f32, y: f32, z: f32, height: f32, kind: &str, dt
             for j in 0..8 {
                 let f = j as f32;
                 let an = 0.7854 * f + 0.3 * hash01(f, 7.1);
-                let hh = 0.3 * (0.7 + 0.7 * flow01(c.clock, f, 2.9));
+                let hh = 0.3 * (0.7 + 0.7 * super::paint::tongue01(c, c.clock, f, 2.9));
                 tongue(c, [x + 0.55 * f_cos(an), y + 0.02, z + 0.55 * f_sin(an)], [0.0, hh, 0.0], 0.09, PAL_FIRE, 0.95 * kc, 70.0 + f, fp + f, 0.02, 3, 0.3);
             }
             tring(c, x, y, z, 0.55, 0.07, PAL_EMBER, 0.9 * kc, 0.0, 24);
@@ -292,7 +357,7 @@ pub fn vfx_aura(c: &mut Ctx, x: f32, y: f32, z: f32, height: f32, kind: &str, dt
             }
             c.light(x, y + 0.6, z, 1.0, 0.4, 0.1, 4.5, 0.8 * kc, 8);
         }
-        "garb" => garb_aura(c, x, y, z, h, k, dt, None, None),
+        "garb" => garb_aura(c, x, y, z, h, k, dt, None, None, None),
         // (a kit's aura function: draw/fighter.rs's `aura` calls it with the fighters it reads; LookTable::new binds every upper-case
         // :aura, so none reaches this match)
         "ICHIGO-AURA-BASE" | "ICHIGO-AURA-KESSA" => unreachable!("kit aura {kind}: draw/fighter.rs calls it (bound at LookTable::new)"),
@@ -440,7 +505,8 @@ pub fn vfx_smear_tier(c: &mut Ctx, tr: &Trail, sm: &mut [f32; 12], look: i32, li
             (sm[9], sm[11]) = (0.33 * len, if n >= 5 { 0.98 } else { 0.6 });
         }
     }
-    if sm[11] > 0.0 {
+    // (STYLE_OIL §7 / §7.1: with PAINT FLAKES on, no smear at all, ink or fire: the weapon's own trail of flakes is the swing)
+    if sm[11] > 0.0 && c.fx.paint_mesh == 0 {
         let seed = if look == 2 || look == 3 { 1000.0 + dr } else { 5.0 + dr };
         let pal = match look {
             0 | 4 | 5 => PAL_FIRE,
@@ -585,7 +651,8 @@ pub fn vfx_brush(c: &mut Ctx, b: &mut Brush, held: bool, rdt: f32) {
     let fade = llife * c.fx.knobs.brush_fade;
     let k;
     (b[11], k) = brush_step(b[11], fade, held, rdt);
-    if k <= 0.0 {
+    // (STYLE_OIL §7: with PAINT FLAKES on, no brush: the weapon's trail of flakes is the swing)
+    if k <= 0.0 || c.fx.paint_mesh != 0 {
         return;
     }
     let (p0, p1, bc) = ([b[0], b[1], b[2]], [b[3], b[4], b[5]], [b[6], b[7], b[8]]);

@@ -425,7 +425,7 @@ pub fn yama_draw(c: &mut Ctx, _shake: Shake, m: &Match, e: Entity, sides: &Sides
         && di.aura_off != Some(e)
         && !m.cine.as_ref().is_some_and(|cn| cn.name.lisp() == "YAMA-NISHI-CINE")
     {
-        bankai::garb_at(c, m, &mut di.ks.ya, kn, &md.joints, f, garb);
+        bankai::garb_at(c, m, &mut di.ks.ya, kn, &md.joints, f, garb, duel_sim::fighter::yaw_of(m, e));
     }
     if let Some(mv) = mv
         && bankai
@@ -565,4 +565,16 @@ pub fn hz_pile(c: &mut Ctx, w: Hb, _m: &Match, hz: &Hz, _pos: Pos, rdt: f32) {
 }
 /// port: yama-vfx.lisp YAMA-NADE-LOOK (NADEGIRI's split entity): nothing since art S1.
 pub fn hz_nade(_c: &mut Ctx, _w: Hb, _m: &Match, _hz: &Hz, _pos: Pos, _rdt: f32) {
+}
+
+/// STYLE_OIL §7.1 (the user, 2026-12-21: 「為什麼山本揮刀時，刀的軌跡不是火焰的顏料片？」, then 「照你建議的做」): his blade's trail of
+/// flakes in his flame's paints, never a gush (rate 0: the body sheds as ever): the Shikai and 爆炎 the fire's three paints, the
+/// Bankai (Zanka no Tachi, the flame drawn into the blade) ink black and ember. Bound as `YAMA-GUSH` (kits.json `gush`).
+pub fn fire_trail(m: &Match, e: Entity, md: &Model, _: &crate::kits::KitState, _: &crate::draw::fighter::Knobs, _: &Data) -> Option<crate::draw::flakes::Gush> {
+    if md.weapon.is_empty() {
+        return None;
+    }
+    let bankai = duel_sim::fighter::kit_of(m, e).form == "bankai";
+    let paints = if bankai { crate::fx::paint::EMBER_INK } else { crate::fx::paint::paints_of(PAL_FIRE) };
+    Some(crate::draw::flakes::Gush { segs: [[[0.0; 3]; 2]; 2], n: 0, paints, rate: 0.0 })
 }

@@ -131,6 +131,7 @@ pub static LOOKS: &[(&str, Look)] = &[
     // Yamamoto (yama-art.lisp, yama-look.lisp)
     ("YAMA-DRAW", Look::Draw(yama::yama_draw)),
     ("YAMA-POSE", Look::Pose(yama_pose)),
+    ("YAMA-GUSH", Look::Gush(yama::fire_trail)),
     ("YAMA-PLANTED", Look::Planted(yama_planted)),
     ("YAMA-ARMORED-FX", Look::ArmoredFx(yama::yama_armored_fx)),
     ("YAMA-VICTIM-LOOK", Look::VictimLook(yama_victim_look)),

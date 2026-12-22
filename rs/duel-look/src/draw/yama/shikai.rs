@@ -42,7 +42,7 @@ pub fn blade_fire(c: &mut Ctx, tip: [f32; 3], base: [f32; 3], mode: i64, ti: i64
     for j in 0..3 {
         let f = j as f32;
         let u = 0.25 + 0.27 * f;
-        let h = p * (0.26 + 0.26 * flow01(c.clock, f, 3.1));
+        let h = p * (0.26 + 0.26 * crate::fx::paint::tongue01(c, c.clock, f, 3.1));
         let lx = 0.14 * (flow01(c.clock, f, 5.3) - 0.5);
         let lz = 0.14 * (flow01(c.clock, f, 7.9) - 0.5);
         let t = away_from_eye(c.cam, [x0 + u * bx, y0 + u * by, z0 + u * bz], 0.04);
@@ -179,7 +179,7 @@ pub fn sk_moves(c: &mut Ctx, pos: [f32; 3], yaw: f32, code: i64, sf: i64, ti: i6
                     let u = (i + 0.5) / 7.0;
                     let along = 0.6 + 1.8 * u;
                     let off = sd * (0.05 + 0.3 * g * u);
-                    let hh = hf * g * (0.4 + 1.4 * u) * (0.8 + 0.3 * flow01(c.clock, i + 8.0 * sd, 4.1));
+                    let hh = hf * g * (0.4 + 1.4 * u) * (0.8 + 0.3 * crate::fx::paint::tongue01(c, c.clock, i + 8.0 * sd, 4.1));
                     if hash01(i + 3.0 * sd, 6.3) <= hf {
                         ya_tongue4(c, [x + along * fx + off * px, 0.02, z + along * fz + off * pz], [sd * 0.35 * hh * px, hh, sd * 0.35 * hh * pz], 0.13, ti, k, 160.0 + i + 8.0 * sd, dr + i);
                     }
@@ -206,7 +206,7 @@ pub fn sk_moves(c: &mut Ctx, pos: [f32; 3], yaw: f32, code: i64, sf: i64, ti: i6
                         let (cs, s) = (f_cos(an), f_sin(an));
                         let (tx, tz) = (x + rad * cs, z + rad * s);
                         let nq = near_cam(c.cam, tx, tz, 1.5, 4.5);
-                        let hh = hf * (0.75 + 0.5 * flow01(c.clock, f, 4.9)) * (0.08 + 0.92 * nq * nq);
+                        let hh = hf * (0.75 + 0.5 * crate::fx::paint::tongue01(c, c.clock, f, 4.9)) * (0.08 + 0.92 * nq * nq);
                         if hash01(f, 3.7) <= hf {
                             ya_tongue4(c, [tx, 0.03, tz], [0.35 * hh * cs, hh, 0.35 * hh * s], 0.17, ti, k, 180.0 + f, dr + f);
                         }
@@ -231,7 +231,7 @@ pub fn sk_moves(c: &mut Ctx, pos: [f32; 3], yaw: f32, code: i64, sf: i64, ti: i6
                     let along = 0.6 + 7.4 * u;
                     let rise = if along <= 2.4 { 0.4 + 0.78 * (along - 0.6) } else { 1.8 - 0.21 * (along - 2.4) };
                     let off = sd * (0.05 + 0.3 * g * f_min(1.0, 3.0 * u));
-                    let hh = hf * g * rise * (0.8 + 0.3 * flow01(c.clock, i + 12.0 * sd, 4.1));
+                    let hh = hf * g * rise * (0.8 + 0.3 * crate::fx::paint::tongue01(c, c.clock, i + 12.0 * sd, 4.1));
                     ya_tongue(c, [x + along * fx + off * px, 0.02, z + along * fz + off * pz], [sd * 0.35 * hh * px, hh, sd * 0.35 * hh * pz], 0.13, ti, k, 160.0 + i + 12.0 * sd, dr + i, 4, false, PAL_FIRE);
                 }
                 c.light(x + 2.4 * fx, 0.8, z + 2.4 * fz, 1.0, 0.45, 0.12, 3.5, 0.8 * k, 7);
@@ -260,7 +260,7 @@ pub fn sk_moves(c: &mut Ctx, pos: [f32; 3], yaw: f32, code: i64, sf: i64, ti: i6
                     ya_seg(c, [x + 1.85 * dx0, y0 + 0.12, z + 1.85 * dz0], [x + 1.85 * dx1, y1 + 0.12, z + 1.85 * dz1], 0.55 * w0, 0.55 * w1, ti, 0.95 * k, 220.0 + fi, dr + fi, PAL_FIRE);
                     ya_seg(c, [x + 1.3 * dx0, y0 + 0.24, z + 1.3 * dz0], [x + 1.3 * dx1, y1 + 0.24, z + 1.3 * dz1], 0.35 * w0, 0.35 * w1, 0, 0.9 * k, 230.0 + fi, dr + fi, PAL_EMBER);
                     if i > 0 && hash01(fi, 9.7) <= hf {
-                        let hh = hf * (0.5 + lift) * (0.7 + 0.6 * flow01(c.clock, fi, 6.1));
+                        let hh = hf * (0.5 + lift) * (0.7 + 0.6 * crate::fx::paint::tongue01(c, c.clock, fi, 6.1));
                         ya_tongue4(c, [x + 2.3 * dx0, y0, z + 2.3 * dz0], [hh * (0.3 * dx0 + 0.45 * tx), hh, hh * (0.3 * dz0 + 0.45 * tz)], 0.13 * hf, ti, k, 240.0 + fi, dr + fi);
                     }
                 }

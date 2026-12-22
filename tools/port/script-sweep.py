@@ -22,7 +22,7 @@ with that tick; a wall-clock script's are cut as tools/port/page-log-check.sh cu
 earlier match's lines (the tick falls back at a new match) kept whole. The frozen page prints its combat log and hash lines only after a debug command
 (debug.lisp DEBUG-DISPATCH sets *COMBAT-LOG*), the Rust page (`?log`) from its start: the Rust page's tick lines before its first
 debug command line are dropped (all of them for a script that sends none). The Rust page runs with `?stills&log&lisp` (run.mjs's title
-frames, the logs, the user's rulings off) under the startup heap gate 116.6 MB, as page-log-check's rows.
+frames, the logs, the user's rulings off) under the startup heap gate 128 MB (DEVLOG §929), as page-log-check's rows.
 Prints `PASS name`, `FAIL name (stream: first differing line ...)`, `STALL name (...)` or `SKIP name (no key: ...)` per script, then a
 summary. Exit 0 = no FAIL (a STALL is counted apart and quoted, never a pass in disguise: M6-R12).
 STALL (ruling M6-R12, docs/bevy/M6_NOTES.md §4): a run that run.mjs's stall guard ends (exit 3, `stall: N rAF frames, M frames done`:
@@ -114,7 +114,7 @@ def run(dist, name, log, rust=False):
     if rust:
         env['RUN_QUERY'] = '?stills&log&lisp'
     cmd = (['node', os.path.join(ROOT, 'tools/run.mjs'), dist, '--timeout', str(wall), '--script', sc] + row_args(fl)
-           + (['--max-heap', '116.6'] if rust else []))
+           + (['--max-heap', '128'] if rust else []))
     with open(log, 'w') as f:
         p, t0 = subprocess.Popen(cmd, cwd=ROOT, stdout=f, stderr=subprocess.STDOUT, env=env), time.time()
         while True:

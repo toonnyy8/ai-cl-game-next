@@ -3,10 +3,10 @@
 //! strip's flakes are placed from its seed and the fx clock alone, each flowing from the base to the tip and shrinking as it goes, so
 //! there is no pool, no state and nothing allocated; the flakes are draw records of the flake mesh (one instanced draw a run).
 //! `FxState::paint_mesh` 0 (PAINT FLAKES off in the settings, or no mesh) draws the ribbon as before.
-use super::shapes::{hash01, toon_ribbon, Toon, PAL_ASH, PAL_BLACK_SMOKE, PAL_BLOOD, PAL_BLUE, PAL_DUST, PAL_EMBER, PAL_FIRE, PAL_FLAME, PAL_GOLD, PAL_HIT, PAL_INK, PAL_JADE, PAL_REIATSU, PAL_SMOKE, PAL_SOUL, PAL_STEEL};
+use super::shapes::{ffloor, hash01, toon_ribbon, Toon, PAL_ASH, PAL_BLACK_SMOKE, PAL_BLOOD, PAL_BLUE, PAL_DUST, PAL_EMBER, PAL_FIRE, PAL_FLAME, PAL_GOLD, PAL_HIT, PAL_INK, PAL_JADE, PAL_REIATSU, PAL_SMOKE, PAL_SOUL, PAL_STEEL};
 use super::{f_hypot3, Ctx};
 use crate::draw::queue::{draw_mesh, DrawOpts};
-use duel_sim::math::{f_cos, f_max, f_min, f_mod, f_sin};
+use duel_sim::math::{f_cos, f_max, f_min, f_mod, f_sin, f_sqrt};
 
 /// An effect's paints (sRGB), the first at the strip's base and the last at its tip, and how much they glow (the toon shader's
 /// emissive: fire and energy read lit on the dark side too, ink does not).
@@ -30,7 +30,9 @@ pub fn paints_of(pal: f32) -> Paints {
     let q = f_mod(f_mod(f_mod(pal, 256.0), 128.0), 32.0);
     let p = f_mod(q, 16.0);
     match p as i32 {
-        x if x == PAL_FIRE as i32 => p3([1.0, 0.894, 0.514], [1.0, 0.353, 0.118], [0.722, 0.102, 0.047], 0.45),
+        // (STYLE_OIL §6.3, the user, 2026-12-21: 「山本的火焰焰氣跟殘日獄衣的火焰根基太亮的，我希望使用更加深沉濃烈的顏色來替代」: no
+        // pale yellow at the base; deep orange, crimson, a maroon tip; less glow. Was [1, .894, .514] [1, .353, .118] [.722, .102, .047], .45)
+        x if x == PAL_FIRE as i32 => p3([0.93, 0.36, 0.06], [0.72, 0.1, 0.035], [0.34, 0.03, 0.025], 0.3),
         x if x == PAL_EMBER as i32 => p2([0.91, 0.188, 0.102], [0.416, 0.039, 0.024], 0.35),
         x if x == PAL_REIATSU as i32 => p3([1.0, 0.957, 0.78], [1.0, 0.847, 0.227], [0.784, 0.541, 0.039], 0.35),
         x if x == PAL_INK as i32 => p2([0.047, 0.047, 0.071], [0.149, 0.157, 0.2], 0.0),
@@ -45,13 +47,28 @@ pub fn paints_of(pal: f32) -> Paints {
         x if x == PAL_BLUE as i32 => p3([1.0, 1.0, 1.0], [0.38, 0.639, 1.0], [0.122, 0.314, 0.722], 0.4),
         x if x == PAL_JADE as i32 => p3([0.918, 0.957, 0.933], [0.612, 0.769, 0.675], [0.431, 0.604, 0.502], 0.3),
         x if x == PAL_GOLD as i32 => p3([1.0, 0.965, 0.863], [0.847, 0.753, 0.502], [0.722, 0.604, 0.353], 0.3),
-        x if x == PAL_FLAME as i32 => p3([0.98, 0.859, 0.647], [0.945, 0.514, 0.286], [0.557, 0.278, 0.216], 0.45),
+        // (STYLE_OIL §6.3: 殘日獄衣, deeper too. Was [.98, .859, .647] [.945, .514, .286] [.557, .278, .216], .45)
+        x if x == PAL_FLAME as i32 => p3([0.85, 0.3, 0.07], [0.58, 0.1, 0.05], [0.28, 0.04, 0.035], 0.3),
         _ => p2([1.0, 1.0, 1.0], [0.784, 0.8, 0.839], 0.3),
     }
 }
 
+/// STYLE_OIL §6.7: a flame tongue's length noise (FLOW01 of I SEED on CLOCK); as flakes a fixed length per tongue (HASH01 of I SEED: the
+/// tongues still differ), because a tongue that pumps carries every flake on it up and back down (the user, 2026-12-21:
+/// 「顏料片實際上會上衝後又往下縮，而不是一直向上流動後消失」).
+pub fn tongue01(c: &Ctx, clock: f32, i: f32, seed: f32) -> f32 {
+    if c.fx.paint_mesh != 0 { super::shapes::hash01(i, seed) } else { super::shapes::flow01(clock, i, seed) }
+}
+
 /// Ichigo's black flame on the slab: ink black, charcoal, a crimson tip.
 pub const BLACK_FLAME: Paints = p3([0.03, 0.03, 0.045], [0.15, 0.15, 0.19], [0.5, 0.02, 0.07], 0.0);
+
+/// KESSA's Getsuga charge (STYLE_OIL §6.12, the user, 2026-12-22: 「卍解的月牙蓄力時，從刀噴發出的顏料片也請去除紅色，改成以黑色、深灰為基本的顏色」):
+/// the blade's gush and its black flame in ink black and dark grey, no crimson.
+pub const BLACK_CHARGE: Paints = p2([0.03, 0.03, 0.045], [0.2, 0.2, 0.23], 0.0);
+
+/// Yamamoto's Bankai blade (Zanka no Tachi, STYLE_OIL §7.1): ink black, charcoal, an ember red.
+pub const EMBER_INK: Paints = p3([0.03, 0.03, 0.045], [0.15, 0.15, 0.19], [0.91, 0.188, 0.102], 0.2);
 
 /// TOON-RIBBON, or its paint flakes when they are on: the palette and presence read back from the ribbon's base lane (TOON-A's
 /// palette + presence).
@@ -74,16 +91,12 @@ pub fn paint_ribbon(c: &mut Ctx, p: [f32; 3], a: [f32; 3], w0: f32, w1: f32, t: 
     if l <= 1e-4 {
         return true;
     }
-    let n = [a[0] / l, a[1] / l, a[2] / l];
-    let e = c.cam.eye;
-    let s = side(n, [e[0] - p[0], e[1] - p[1], e[2] - p[2]], c.cam.right);
-    let (ph, sw, b) = (t.ph, t.sway, t.bend);
-    let at = |u: f32| {
-        let off = sw * u * (f_sin(ph + 5.0 * u) + 0.5 * f_sin(1.7 * ph + 11.0 * u));
-        let w = (w0 + (w1 - w0) * u) * (1.0 + 0.14 * f_sin(2.3 * ph + 9.0 * u));
-        ([0, 1, 2].map(|i| p[i] + a[i] * u + s[i] * off + b[i] * u * u), w)
-    };
-    strip(c, &at, l, f_max(w0, w1), t.seed, k, paints);
+    let b = t.bend;
+    // (STYLE_OIL §6.10: no sway of the whole tongue. FX-RIBBON's sway moved every flake on it at once, released or not, and the column
+    // read as one swinging tentacle (the user, 2026-12-22: 「現在的焰氣一堆看起來都像觸手一樣」); the flakes' own puffs and wobble move
+    // them now (`strip`). The axis keeps its lean and its trailing bend.)
+    let at = |u: f32| ([0, 1, 2].map(|i| p[i] + a[i] * u + b[i] * u * u), w0 + (w1 - w0) * u);
+    strip(c, &at, l, f_max(w0, w1), t.seed, k, paints, RISE_END);
     true
 }
 
@@ -98,8 +111,39 @@ pub fn paint_crescent(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], m: [f32; 3], w: f
         ([0, 1, 2].map(|i| a * p0[i] + b * m[i] + d * p1[i]), w * 4.0 * u * (1.0 - u))
     };
     let l = f_hypot3(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]);
-    strip(c, &at, f_max(l, 1e-3), w, seed, k, paints);
+    strip(c, &at, f_max(l, 1e-3), w, seed, k, paints, 1.0);
     true
+}
+
+/// The blade's paint (sRGB) of a weapon's surface samples SS (`Ids::weapon_samples`: position 0..3, colour 6..9): the mean colour of
+/// those in the farthest quarter from the grip (the weapon's origin); none without samples.
+pub fn blade_paint(ss: &[[f32; 9]]) -> Option<[f32; 3]> {
+    let d = |s: &[f32; 9]| f_hypot3(s[0], s[1], s[2]);
+    let far = ss.iter().map(d).fold(0.0, f_max);
+    let (mut sum, mut n) = ([0.0f32; 3], 0.0f32);
+    for s in ss.iter().filter(|s| d(s) >= 0.75 * far) {
+        (sum, n) = ([sum[0] + s[6], sum[1] + s[7], sum[2] + s[8]], n + 1.0);
+    }
+    (n > 0.0).then(|| sum.map(|v| v / n))
+}
+
+/// STYLE_OIL §7: a slash mark's paints from the blade's paint COL: a darker tail (half the value), the blade at the head; no glow.
+pub fn slash_paints(col: [f32; 3]) -> Paints {
+    p2(col.map(|v| 0.5 * v), col, 0.0)
+}
+
+/// An sRGB colour packed into one float exactly (8 bits a channel, + 1: at most 2^24, exact in an f32), 0 kept for none: `unpack_rgb`.
+pub fn pack_rgb(c: [f32; 3]) -> f32 {
+    let q = |v: f32| (f_min(1.0, f_max(0.0, v)) * 255.0 + 0.5) as u32;
+    (1 + (q(c[0]) << 16 | q(c[1]) << 8 | q(c[2]))) as f32
+}
+
+/// `pack_rgb` back: none for 0.
+pub fn unpack_rgb(v: f32) -> Option<[f32; 3]> {
+    (v >= 1.0).then(|| {
+        let u = v as u32 - 1;
+        [(u >> 16) & 255, (u >> 8) & 255, u & 255].map(|c| c as f32 / 255.0)
+    })
 }
 
 /// The unit across the strip, facing the eye (FX-RIBBON's side vector; the camera's right when the axis points at the eye).
@@ -121,10 +165,79 @@ fn unit(v: [f32; 3]) -> [f32; 3] {
     [v[0] / l, v[1] / l, v[2] / l]
 }
 
-/// Flakes flowing up (1 m/s, at most 3 strip lengths a second) a strip L long, at most W wide (AT: its centre and half-width at u):
+/// Flakes flowing up (FLOW strip lengths a second, §6.9) a strip L long, at most W wide (AT: its centre and half-width at u):
 /// as many as overlap (the area about three times over, a flake every half a flake along it; 6 .. 48), bunched toward the centre line, each leaving at the base, its size growing
-/// over the first tenth and then following the strip's width (a tongue's taper, at least 0.45), its paint by where it is (the first paint at the base, the last at the tip, the borders jittered).
-fn strip(c: &mut Ctx, at: &dyn Fn(f32) -> ([f32; 3], f32), l: f32, w: f32, seed: f32, k: f32, paints: &Paints) {
+/// over the first tenth and then following the strip's width (a tongue's taper, at least 0.45), its paint by where it is (the first paint at the base, the last at the tip, the borders jittered; a rising strip's flake keeps one paint
+/// and dies at its paint's height, §6.8).
+/// STYLE_OIL §6.5 (the user, 2026-12-21: 「現在的焰氣不過是將原本的焰氣表面改成用顏料片表示，都只是在固定位置扭動，而不是上升後消散」): a flame's
+/// flakes run on past its tip to this many strip lengths, rising and drifting apart as they shrink away (1: they stop at the tip).
+const RISE_END: f32 = 1.4; // 1.8 → 1.4 (the user, 2026-12-21: 「現在焰氣風格對了，但變得太高而且噴發太快」)
+
+/// STYLE_OIL §6.6: a strip's flow x this (0.6: 「噴發太快」).
+const FLOW: f32 = 0.6;
+
+/// STYLE_OIL §6.10 (the user, 2026-12-22: 「請你去調查煙霧、火焰等等粒子/流體的上升路徑應該要怎麼做？…以效能與逼真程度作為首要考量來決定如何實作新版的焰氣」):
+/// a rising flake's height follows McCaffrey's buoyant flame (NBSIR 79-1910): in the continuous flame (the strip's lowest U_C) the speed
+/// grows from the base (V ∝ z^½: an even acceleration, from V0 of the full speed here), in the intermittent flame up to the tip it is
+/// about constant (RISE_V x FLOW strip lengths a second), and in the plume past the tip it falls as z^(−1/3) (so u − 1 ∝ τ^¾), over
+/// PLUME_T0 / speed seconds.
+const U_C: f32 = 0.4;
+const V0: f32 = 0.25;
+const RISE_V: f32 = 1.25;
+const PLUME_T0: f32 = 0.3;
+/// Flames shed puffs (the intermittent flame's clumps, a toroidal vortex pinching off at f ≈ 1.5 / √D Hz): a strip's flakes are born in
+/// PUFFS clumps a life of its last paint, each over PUFF_JIT of a puff's period, and each puff wanders its own way above the continuous
+/// flame (PUFF_WANDER strip widths at the top of the rise), so the column breaks into tongues that rise apart.
+const PUFFS: f32 = 4.0;
+const PUFF_JIT: f32 = 0.6;
+const PUFF_WANDER: f32 = 1.6;
+/// A flake's own meander (turbulence below the puffs' scale): WOBBLE strip widths at the tip, on its own phase.
+const WOBBLE: f32 = 0.35;
+
+/// §6.10: the height (strip lengths) of a flake TAU seconds after its birth, at full speed V.
+fn rise_u(tau: f32, v: f32) -> f32 {
+    let v0 = V0 * v;
+    let a = (v * v - v0 * v0) / (2.0 * U_C);
+    let ta = (v - v0) / a;
+    if tau <= ta {
+        return v0 * tau + 0.5 * a * tau * tau;
+    }
+    let tb = ta + (1.0 - U_C) / v;
+    if tau <= tb {
+        return U_C + v * (tau - ta);
+    }
+    let t0 = PLUME_T0 / v;
+    1.0 + 4.0 / 3.0 * v * t0 * (libm::powf(1.0 + (tau - tb) / t0, 0.75) - 1.0)
+}
+
+/// §6.10: when a flake reaches height U (`rise_u`'s inverse).
+fn rise_tau(u: f32, v: f32) -> f32 {
+    let v0 = V0 * v;
+    let a = (v * v - v0 * v0) / (2.0 * U_C);
+    if u <= U_C {
+        return (f_sqrt(v0 * v0 + 2.0 * a * u) - v0) / a;
+    }
+    let ta = (v - v0) / a;
+    if u <= 1.0 {
+        return ta + (u - U_C) / v;
+    }
+    let (tb, t0) = (ta + (1.0 - U_C) / v, PLUME_T0 / v);
+    tb + t0 * (libm::powf(1.0 + 3.0 * (u - 1.0) / (4.0 * v * t0), 4.0 / 3.0) - 1.0)
+}
+
+/// §6.8: a rising flake's paint of N from R in [0, 1), paint j weighted j + 1.
+fn rising_paint(r: f32, n: usize) -> usize {
+    let mut r = r * (n * (n + 1) / 2) as f32;
+    let mut j = 0;
+    while j + 1 < n && r >= (j + 1) as f32 {
+        r -= (j + 1) as f32;
+        j += 1;
+    }
+    j
+}
+
+#[allow(clippy::too_many_arguments)]
+fn strip(c: &mut Ctx, at: &dyn Fn(f32) -> ([f32; 3], f32), l: f32, w: f32, seed: f32, k: f32, paints: &Paints, u_end: f32) {
     let k = f_min(1.0, f_max(0.0, k));
     if k < 0.02 || w <= 1e-4 {
         return;
@@ -136,29 +249,84 @@ fn strip(c: &mut Ctx, at: &dyn Fn(f32) -> ([f32; 3], f32), l: f32, w: f32, seed:
     let fw0 = 0.6 * fl0;
     // (enough to overlap: the area about three times over, and along the length a flake every half a flake)
     let nf = f_max(3.0 * l * w / (0.35 * fl0 * fw0), 2.0 * l / (0.5 * fl0));
-    let n = (f_min(48.0, f_max(6.0, nf)) + 0.5) as usize;
-    let rate = f_min(3.0, f_max(0.4, 1.0 / l));
-    let (eye, clock, mesh) = (c.cam.eye, c.clock, c.fx.paint_mesh);
+    let dens = c.fx.paint_density;
+    // (a rising strip's flakes spend part of their life past the tip: as many more, so the tongue keeps its density)
+    // (§6.9: the last flake scaled by the count's fraction, so a count that moves with the strip's size fades a flake in or out instead of
+    // popping it)
+    let nr = u_end * f_min(48.0 * dens, f_max(6.0 * dens, nf * dens));
+    let n = nr.ceil() as usize;
+    let last = nr - (n as f32 - 1.0);
+    // (0.6 x the flow (the user, 2026-12-21: 「噴發太快」))
+    // (STYLE_OIL §6.9: a fixed rate in strip lengths a second. It was 1 m/s (FLOW / L), and a tongue whose length moves (a lean's noise, a
+    // growing aura) then jumped every flake's phase by CLOCK x the change, more the longer the match ran (the user, 2026-12-22:
+    // 「我發現還是有些焰氣會有還會抽動的情形」))
+    let speed = FLOW;
+    let (eye, clock, mesh, puffs) = (c.cam.eye, c.clock, c.fx.paint_mesh, c.fx.paint_puffs);
     let toon = [2.0, -10.0, 0.2, 0.0];
+    let rising = u_end > 1.0;
+    let pn = paints.n as f32;
+    // (§6.10: each paint's life a whole number of puff periods, so its flakes are born on the puffs' beat)
+    let v = RISE_V * FLOW;
+    let per = rise_tau(u_end, v) / PUFFS;
+    let life = [0, 1, 2].map(|j| f_max(1.0, (rise_tau(u_end * (j + 1) as f32 / pn, v) / per + 0.5) as i32 as f32) * per);
     for i in 0..n {
         let h = |j: f32| hash01(i as f32 * 7.13 + j, seed);
-        let u = f_mod(h(1.0) + clock * rate, 1.0);
+        // STYLE_OIL §6.8 (the user, 2026-12-22: 「每個顏料片產生後的顏色都應該要固定下來…應該要是所有顏色的顏料片都從基底一同生成，但是會分別在不同位置才消失來做到顏色區分」):
+        // a rising strip's flake keeps one paint from the base, and paint j of N dies at (j + 1) / N of U_END (the old bands' tops), so the
+        // first paint thins out low and only the last reaches past the tip; paint j drawn (j + 1) times as often, so each band is as dense
+        // as the one above it plus one paint's share. Every flake rises at one speed.
+        let (pj, end) = if rising {
+            let j = rising_paint(h(4.0), paints.n);
+            (j, u_end * (j + 1) as f32 / pn)
+        } else {
+            (0, u_end)
+        };
+        // (§6.10: a rising flake is born in one of its paint's puffs, PUFF_JIT of a period wide, and climbs `rise_u`; TL its age over
+        // its life)
+        let (uu, tl, wander) = if rising {
+            let lj = life[pj];
+            let mj = (lj / per + 0.5) as i32 as f32;
+            let ph = if puffs { (ffloor(h(1.0) * mj) + PUFF_JIT * h(12.0)) / mj } else { h(1.0) };
+            let tau = lj * f_mod(ph + clock / lj, 1.0);
+            let uu = rise_u(tau, v);
+            let puff = ffloor((clock - tau) / per + 0.5);
+            let (th, pa) = (6.2831855 * hash01(puff, seed + 3.1), 0.5 + 0.5 * hash01(puff, seed + 5.3));
+            let pw = f_max(0.0, uu - U_C) / (u_end - U_C);
+            let wa = if puffs { PUFF_WANDER * w * pa * pw * pw } else { 0.0 };
+            let wb = WOBBLE * w * f_min(1.0, uu);
+            let ws = wa * f_cos(th) + wb * f_sin(3.0 * tau + 6.2831855 * h(13.0));
+            let wd = wa * f_sin(th) + 0.6 * wb * f_cos(2.3 * tau + 6.2831855 * h(14.0));
+            (uu, tau / lj, (ws, wd))
+        } else {
+            (end * f_mod(h(1.0) + clock * speed / end, 1.0), 0.0, (0.0, 0.0))
+        };
+        let u = f_min(1.0, uu);
         let (p, wu) = at(u);
         let (q, _) = at(f_min(1.0, u + 0.03));
         let (p0, _) = at(f_max(0.0, u - 0.03));
         let dir = unit([q[0] - p0[0], q[1] - p0[1], q[2] - p0[2]]);
+        // (past the tip: on along the tip's direction, rising, drifting apart; T 0 at the tip .. 1 gone)
+        let past = uu - u;
+        // (shrinking away over the last (U_END - 1) / U_END of its own rise: for the last paint, from the tip as before)
+        let t = if rising { f_min(1.0, f_max(0.0, (tl - 1.0 / u_end) / (1.0 - 1.0 / u_end))) } else { 0.0 };
         let to_eye = unit([eye[0] - p[0], eye[1] - p[1], eye[2] - p[2]]);
         let s = side(dir, to_eye, c.cam.right);
-        let v = (h(2.0) + h(8.0) - 1.0) * 0.7 * wu;
+        let lat = (h(2.0) + h(8.0) - 1.0) * 0.7 * wu;
         let dp = (h(7.0) + h(9.0) - 1.0) * 0.25 * wu;
         let dv = cross(s, dir);
-        let pos = [0, 1, 2].map(|j| p[j] + s[j] * v + dv[j] * dp);
+        let drift = 0.35 * past * l;
+        let (sx, sz) = ((h(10.0) - 0.5) * 2.4 * w * past, (h(11.0) - 0.5) * 1.2 * w * past);
+        let pos = [0, 1, 2].map(|j| p[j] + s[j] * (lat + sx + wander.0) + dv[j] * (dp + sz + wander.1) + dir[j] * drift + if j == 1 { 0.3 * past * l } else { 0.0 });
         // (every flake drawn, however small: a strip's count stays the same from frame to frame)
-        let grow = f_max(0.05, f_min(1.0, u / 0.1)) * f_max(0.45, f_min(1.0, wu / w));
-        let fl = fl0 * (0.8 + 0.4 * h(3.0)) * grow * (0.4 + 0.6 * k);
+        let grow = f_max(0.05, f_min(1.0, u / 0.1)) * f_max(0.45, f_min(1.0, wu / w)) * (1.0 - t);
+        let fl = fl0 * (0.8 + 0.4 * h(3.0)) * grow * (0.4 + 0.6 * k) * if i + 1 == n { last } else { 1.0 };
         let fw = fw0 / fl0 * fl;
-        let x = u * paints.n as f32 + 0.9 * (h(4.0) - 0.5);
-        let col = paints.cols[(f_max(0.0, x) as usize).min(paints.n - 1)];
+        let col = if rising {
+            paints.cols[pj]
+        } else {
+            let x = u * pn + 0.9 * (h(4.0) - 0.5);
+            paints.cols[(f_max(0.0, x) as usize).min(paints.n - 1)]
+        };
         // the face toward the eye, turned about the long axis (±0.8 rad) so the toon light splits the flakes into two tones
         let ang = 1.6 * (h(5.0) - 0.5);
         let nn = [0, 1, 2].map(|j| to_eye[j] * f_cos(ang) + s[j] * f_sin(ang));
@@ -191,5 +359,67 @@ mod tests {
         }
         assert_eq!(paints_of(PAL_FIRE).n, 3);
         assert_eq!(paints_of(PAL_INK).n, 2);
+    }
+
+    #[test]
+    fn a_rising_flakes_paint_is_weighted_by_how_high_it_lives() {
+        let count = |n: usize| {
+            let mut c = [0usize; 3];
+            for i in 0..600 {
+                c[rising_paint(i as f32 / 600.0, n)] += 1;
+            }
+            c
+        };
+        assert_eq!(count(3), [100, 200, 300]);
+        assert_eq!(count(2), [200, 400, 0]);
+    }
+
+    /// STYLE_OIL §6.9: late in a match (clock 600) a tongue 0.2 % longer leaves every flake at the same fraction of it (the rate was
+    /// 1 m/s, and the flakes' phases jumped by CLOCK x the change: 「還是有些焰氣會有還會抽動的情形」).
+    #[test]
+    fn a_tongue_that_stretches_keeps_its_flakes_in_place() {
+        let d = duel_data::Data::embedded();
+        let mut fx = super::super::FxState::new(&d);
+        fx.paint_mesh = 1;
+        let (cam, mut cos) = (crate::draw::camera::Camera::default(), crate::rng::CosRng::default());
+        let mut fracs = |l: f32| {
+            let mut out = crate::draw::frame::FrameOut::default();
+            let mut c = Ctx { out: &mut out, cam: &cam, cos: &mut cos, fx: &mut fx, clock: 600.0 };
+            let t = Toon::new(3.0, 1.0);
+            assert!(paint_ribbon(&mut c, [0.0; 3], [0.0, l, 0.0], 0.1, 0.0, &t, 1.0, &paints_of(PAL_FIRE)));
+            out.dq.iter().map(|q| q[13] / l).collect::<Vec<f32>>()
+        };
+        let (a, b) = (fracs(1.0), fracs(1.002));
+        let n = a.len().min(b.len()) - 1;
+        assert!(n > 10);
+        for i in 0..n {
+            assert!((a[i] - b[i]).abs() < 0.01, "flake {i}: {} -> {}", a[i], b[i]);
+        }
+    }
+
+    /// §6.10: the rise starts slow, is fastest and even through the intermittent flame, slows past the tip; `rise_tau` inverts it.
+    #[test]
+    fn a_flake_accelerates_holds_then_slows_and_the_rise_inverts() {
+        let v = RISE_V * FLOW;
+        let sp = |t: f32| (rise_u(t + 0.01, v) - rise_u(t, v)) / 0.01;
+        let (t_c, t_1) = (rise_tau(U_C, v), rise_tau(1.0, v));
+        assert!(sp(0.0) < 0.5 * v && (sp(t_c + 0.05) - v).abs() < 0.01 && (sp(t_1 - 0.05) - v).abs() < 0.01);
+        assert!(sp(rise_tau(1.4, v)) < 0.8 * v, "the plume slows");
+        for u in [0.05, 0.3, 0.4, 0.7, 1.0, 1.2, 1.4] {
+            assert!((rise_u(rise_tau(u, v), v) - u).abs() < 1e-3, "u {u}");
+        }
+    }
+
+    #[test]
+    fn a_packed_colour_comes_back_and_the_blade_is_the_far_quarter() {
+        for c in [[0.0, 0.0, 0.0], [1.0, 1.0, 1.0], [0.2, 0.6, 0.9]] {
+            let u = unpack_rgb(pack_rgb(c)).expect("packed");
+            assert!((0..3).all(|i| (u[i] - c[i]).abs() < 0.003), "{c:?} -> {u:?}");
+        }
+        assert!(unpack_rgb(0.0).is_none());
+        let s = |y: f32, g: f32| [0.0, y, 0.0, 0.0, 0.0, 1.0, g, g, g];
+        let b = blade_paint(&[s(0.0, 0.1), s(0.5, 0.2), s(0.9, 0.8), s(1.0, 0.6)]).expect("samples");
+        assert!((b[0] - 0.7).abs() < 1e-6, "the mean of the two past 0.75 m: {b:?}");
+        assert!(blade_paint(&[]).is_none());
     }
 }

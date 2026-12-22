@@ -59,7 +59,7 @@ const MOVE_HOOKS: [(&str, MoveHook); 13] = [
 static HZ_HOOKS: [(&str, HzHooks); 1] = [("YAMA-HZ", HzHooks { step: Some(fire::hz_step), touches: Some(fire::hz_touches) })];
 
 /// His looks the data names as hooks (`:draw`, `:pose`, `:planted`, `:armored-fx`, `:hud-tag`, `:victim-look`): the sim never calls them.
-pub const LOOKS: [&str; 6] = ["YAMA-DRAW", "YAMA-POSE", "YAMA-PLANTED", "YAMA-ARMORED-FX", "YAMA-BK-TAG", "YAMA-VICTIM-LOOK"];
+pub const LOOKS: [&str; 7] = ["YAMA-DRAW", "YAMA-POSE", "YAMA-PLANTED", "YAMA-ARMORED-FX", "YAMA-BK-TAG", "YAMA-VICTIM-LOOK", "YAMA-GUSH"];
 
 fn cine_script(c: CineName, cf: i64, a: Entity, v: Entity, m: &mut Match) {
     if let CineName::Yama(k) = c {
