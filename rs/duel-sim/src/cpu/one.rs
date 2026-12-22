@@ -269,115 +269,146 @@ fn roll(s: &mut Search, dev: &mut InRollout, j: &Job, side: usize, a: usize) -> 
 
 /// What he can be seen to start: J (an NA or an SA), SP (an NS or an AS), a step, a Hoho.
 const KINDS: usize = 4;
-/// His situations: the distance (4 bands) x what he sees of me (free, a live attack, recovering, reeling), while he
-/// is free: his own moves' follow-ups are the generic CPU's (a ghost that dropped his combos made being hit look cheap).
-const SITS: usize = 4 * 4;
+/// Which way he goes meanwhile: in, out, across, not at all.
+const WAYS: usize = 4;
+/// His situations while he is free: the distance (3 bands) x what I am doing (free, a live attack, recovering, reeling) x how long he has
+/// been free (just now, a while). His own moves' follow-ups are the generic CPU's: a ghost that dropped his combos made being hit look
+/// cheap.
+const SITS: usize = 3 * 4 * 2;
+/// Just free: this many steps. Beyond FAR metres the generic CPU's approach stands for his.
+const FRESH: i64 = 10;
+const FAR: f32 = 6.0;
 
 /// How the opponent plays, counted from what this side's brain has seen (its delayed SNAPs, never his pad): in each situation the steps
-/// spent, what he started, and which way he walked.
+/// spent, what he started, and which way he went.
 #[derive(Clone, Debug)]
 pub struct Habits {
     pub seen: f32,
     steps: [f32; SITS],
     starts: [[f32; KINDS]; SITS],
-    /// While free: how much of the time he walked in (+) or out (-), and sideways.
-    toward: [f32; SITS],
-    side: [f32; SITS],
+    ways: [[f32; WAYS]; SITS],
     last: Option<Snap>,
+    /// How long he has been free, as seen.
+    free: i64,
+    /// What I was doing in my last 32 brain steps (0-3, `doing`), newest at HEAD - 1: his SNAP is as old as my delay.
+    mine: [u8; 32],
+    head: usize,
 }
 impl Default for Habits {
     fn default() -> Habits {
-        Habits { seen: 0.0, steps: [0.0; SITS], starts: [[0.0; KINDS]; SITS], toward: [0.0; SITS], side: [0.0; SITS], last: None }
+        Habits { seen: 0.0, steps: [0.0; SITS], starts: [[0.0; KINDS]; SITS], ways: [[0.0; WAYS]; SITS], last: None, free: 0, mine: [0; 32], head: 0 }
     }
 }
 
-fn band(d: f32) -> usize {
-    if d < 2.0 { 0 } else if d < 3.5 { 1 } else if d < 6.0 { 2 } else { 3 }
-}
-/// The situation of a fighter at distance D from a fighter in (ST, SF, ACTIVE-END).
-fn sit(d: f32, st: State, sf: i64, active_end: i64) -> usize {
-    let me = match st {
-        State::Move if sf < active_end => 1,
-        State::Move => 2,
-        State::Stun | State::Air | State::Down | State::Wakeup | State::GuardHit => 3,
+/// What fighter E is doing, as another sees it: 0 free, 1 an attack still to hit, 2 recovering from it, 3 reeling.
+fn doing(m: &Match, e: Entity) -> u8 {
+    let f = fighter(m, e);
+    match (f.state, f.mv) {
+        (State::Move, Some(id)) => {
+            let x = crate::fighter::mv(m, id);
+            if f.sf < (x.s + x.a) as i64 { 1 } else { 2 }
+        }
+        (State::Stun | State::Air | State::Down | State::Wakeup | State::GuardHit, _) => 3,
         _ => 0,
-    };
-    4 * band(d) + me
+    }
 }
-fn can_act(st: State) -> bool {
-    matches!(st, State::Idle | State::Run)
+fn sit(d: f32, me: u8, free: i64) -> usize {
+    8 * (if d < 2.0 { 0 } else if d < 3.5 { 1 } else { 2 }) + 2 * me as usize + (free > FRESH) as usize
 }
 
 impl Habits {
-    /// One step seen by E's brain: his SNAP of a reaction time ago against E as E was then (E's own last DELAY steps are his to know;
-    /// ponytail: E's state now stands for it, a reaction time off).
+    /// One step seen by E's brain (a step his ring moved on): his SNAP of a reaction time ago against E as E was then.
     fn watch(&mut self, m: &Match, e: Entity) {
         let f = fighter(m, e);
         let Some(b) = f.brain.as_ref() else { return };
         let Some(s) = super::perceive::brain_snap_ago(b, b.delay) else { return };
-        let was = self.last.replace(s);
-        let Some(w) = was.filter(|w| *w != s && can_act(w.state)) else { return };
-        let (ae, p) = (f.mv.filter(|_| f.state == State::Move).map_or(0, |id| { let x = crate::fighter::mv(m, id); (x.s + x.a) as i64 }), crate::fighter::pos_of(m, e));
-        let d = super::perceive::snap_dist(m, &w, e);
-        let i = sit(d, f.state, f.sf, ae);
+        if self.last == Some(s) && b.head as usize == self.head {
+            return; // (a hitstop, a slow motion: nobody moved)
+        }
+        self.mine[self.head % 32] = doing(m, e);
+        self.head = b.head as usize;
+        let me = self.mine[(self.head + 64 - 1 - b.delay as usize) % 32];
+        let Some(w) = self.last.replace(s) else { return };
+        if !matches!(w.state, State::Idle | State::Run) {
+            self.free = 0;
+            return;
+        }
+        self.free += 1;
+        let (p, d) = (crate::fighter::pos_of(m, e), super::perceive::snap_dist(m, &w, e));
+        if !(0.01..FAR).contains(&d) {
+            return;
+        }
+        let i = sit(d, me, self.free);
         self.seen += 1.0;
         self.steps[i] += 1.0;
-        let kind = if s.start == w.start {
-            None
-        } else {
-            match s.state {
-                State::Move => super::core_ai::cai_class_of(m, f.opp, &s).map(|c| if matches!(c, MoveClass::Na | MoveClass::Sa) { 0 } else { 1 }),
-                State::Step => Some(2),
-                State::Hoho => Some(3),
-                _ => None,
-            }
+        let kind = match s.state {
+            _ if s.start == w.start => None,
+            State::Move => super::core_ai::cai_class_of(m, f.opp, &s).map(|c| if matches!(c, MoveClass::Na | MoveClass::Sa) { 0 } else { 1 }),
+            State::Step => Some(2),
+            State::Hoho => Some(3),
+            _ => None,
         };
         if let Some(k) = kind {
             self.starts[i][k] += 1.0;
-        } else if d > 0.01 {
-            // (his step along and across the line between them, against a walk's 5 cm)
-            let (ux, uz) = ((p[0] - w.x) / d, (p[2] - w.z) / d);
-            let (dx, dz) = (s.x - w.x, s.z - w.z);
-            self.toward[i] += ((dx * ux + dz * uz) / 0.05).clamp(-1.0, 1.0);
-            self.side[i] += ((dx * uz - dz * ux) / 0.05).clamp(-1.0, 1.0).abs();
         }
+        // (his step along and across the line between them; a walk is about 5 cm)
+        let (ux, uz) = ((p[0] - w.x) / d, (p[2] - w.z) / d);
+        let (dx, dz) = (s.x - w.x, s.z - w.z);
+        let (along, across) = (dx * ux + dz * uz, dx * uz - dz * ux);
+        let way = if along > 0.015 { 0 } else if along < -0.015 { 1 } else if across.abs() > 0.015 { 2 } else { 3 };
+        self.ways[i][way] += 1.0;
     }
 }
 
-/// The stand-in E playing the habits H (`core_ai::core_brain_step` routes a ghost brain here): in each step he starts what he is seen to
-/// start as often as he does in this situation, else walks as he does.
+/// The index of the row U (0-1) falls in, by the weights WS out of N.
+fn pick(ws: &[f32], n: f32, u: f32) -> Option<usize> {
+    let mut r = n * u;
+    ws.iter().position(|w| {
+        r -= w;
+        r < 0.0
+    })
+}
+
+/// The stand-in E, free and near, playing the habits H (`core_ai::core_brain_step` routes a free ghost brain here): each step he starts
+/// what he is seen to start, as often as in this situation, and goes the way he goes, a way for a dozen steps.
 pub fn ghost_step(m: &mut Match, h: &Habits, input: &mut dyn PilotInput, e: Entity) {
     let f = fighter(m, e);
-    let (side, o, state, lock) = (f.side as usize, f.opp, f.state, f.lock);
+    let (side, o, sf) = (f.side as usize, f.opp, f.sf);
     m.pilot.get_mut(e).expect("a pilot").vpad.begin_step();
     input.read(m, side);
-    let g = fighter(m, o);
-    let ae = g.mv.filter(|_| g.state == State::Move).map_or(0, |id| { let x = crate::fighter::mv(m, id); (x.s + x.a) as i64 });
     let (p, q) = (crate::fighter::pos_of(m, e), crate::fighter::pos_of(m, o));
-    let i = sit(crate::math::hypot(p[0] - q[0], p[2] - q[2]), g.state, g.sf, ae);
+    let i = sit(crate::math::hypot(p[0] - q[0], p[2] - q[2]), doing(m, o), sf);
     let mut b = m.fighter.get_mut(e).and_then(|f| f.brain.take()).expect("a brain");
-    let (mut sx, mut sy) = (0.0, 0.0);
-    if b.press_left > 0 {
-        b.press_left -= 1;
+    // (a situation hardly seen: the rest of its 20 steps he does nothing of his own)
+    let n = h.steps[i] + 20.0;
+    let u = m.rng.rnd01();
+    b.press_left = 0;
+    match pick(&h.starts[i], n, u) {
+        Some(0) => ai_press(&mut b, Sym(":QUICK"), 1, false, Sym(":QUICK")),
+        Some(1) => ai_press(&mut b, Sym(":QUICK"), 1, true, Sym(":QUICK")),
+        Some(2) => ai_press(&mut b, Sym(":STEP"), 1, false, Sym(":STEP")),
+        Some(_) => ai_press(&mut b, Sym(":STEP"), 1, true, Sym(":HOHO")),
+        None => {}
     }
-    if can_act(state) && lock <= 0 && b.press_left == 0 {
-        let n = h.steps[i] + 30.0; // (a situation hardly seen: he does little)
-        let mut r = n * m.rng.rnd01();
-        let kind = (0..KINDS).find(|&k| {
-            r -= h.starts[i][k];
-            r < 0.0
-        });
-        match kind {
-            Some(0) => ai_press(&mut b, Sym(":QUICK"), 1, false, Sym(":QUICK")),
-            Some(1) => ai_press(&mut b, Sym(":QUICK"), 1, true, Sym(":QUICK")),
-            Some(2) => ai_press(&mut b, Sym(":STEP"), 1, false, Sym(":STEP")),
-            Some(_) => ai_press(&mut b, Sym(":STEP"), 1, true, Sym(":HOHO")),
-            None => {}
-        }
-        (sx, sy) = (b.strafe * h.side[i] / n, h.toward[i] / n);
+    b.decide_t -= 1;
+    if b.decide_t <= 0 {
+        b.decide_t = 12;
+        (b.strafe, b.dash) = match pick(&h.ways[i], n, m.rng.rnd01()) {
+            Some(0) => (0.0, 1.0),
+            Some(1) => (0.0, -1.0),
+            Some(2) => (if u < 0.5 { 1.0 } else { -1.0 }, 0.0),
+            _ => (0.0, 0.0),
+        };
     }
     let vp = &mut m.pilot.get_mut(e).unwrap().vpad;
     super::perceive::ai_press_write(&b, vp);
-    vp.stick(sx, sy);
+    vp.stick(b.strafe, b.dash);
     m.fighter.get_mut(e).unwrap().brain = Some(b);
+}
+
+/// Does the stand-in E play his habits this step: a ghost, free, near, no attack coming? (What he does into an attack is a reaction, the
+/// generic CPU's clash: a rate of starts cannot say it.)
+pub fn ghost_p(m: &Match, e: Entity) -> bool {
+    m.in_rollout
+        && m.fighter.get(e).is_some_and(|f| matches!(f.state, State::Idle | State::Run) && f.lock <= 0 && f.brain.as_ref().is_some_and(|b| b.ghost) && f.dist < FAR && doing(m, f.opp) != 1)
 }
