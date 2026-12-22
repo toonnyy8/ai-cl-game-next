@@ -143,7 +143,8 @@ pub fn move_speed_mult(m: &Match, e: Entity) -> f32 {
     } else {
         1.0
     };
-    sub_speed_mult(m, e) * slow
+    let own = hooks_of(m, e).self_speed_mult.map_or(1.0, |h| h(m, e));
+    sub_speed_mult(m, e) * slow * own
 }
 
 /// port: PAY-GAUGES: E gains FS flash-step (capped at *FS-MAX*; nothing in a burst: FS-GAIN, x (1 + *SUB-FS* x SUB-OF)).

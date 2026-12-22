@@ -244,7 +244,7 @@ pub fn core_move_sp(m: &mut Match, e: Entity, id: MoveId, _sf: i64, button: Butt
 /// once (AW-FULL-P), SP above 0)?
 pub fn core_switch_open_p(m: &Match, e: Entity) -> bool {
     let (g, f) = (m.gauges.get(e).expect("gauges"), fighter(m, e));
-    sp_switch_ok_p(g.fs, crate::gauges::aw_full_p(&m.knobs, g), f.tmp > 0, kit_of(m, e).core.ns.len() as i64)
+    sp_switch_ok_p(g.fs, crate::gauges::aw_full_p(&m.knobs, g) || hooks_of(m, e).switch_open.is_some_and(|h| h(m, e)), f.tmp > 0, kit_of(m, e).core.ns.len() as i64)
 }
 
 /// port: CORE-SWITCH-TARGET: the pointer a stick left / right + SP in an NS gap switches to, or NIL.

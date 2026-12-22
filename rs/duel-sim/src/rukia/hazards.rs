@@ -85,6 +85,16 @@ pub fn hz_touches(m: &Match, h: Entity, tx: f32, ty: f32, tz: f32, tr: f32, th: 
 
 /// `RU-HAINAWA-PULL` (`ru-as1` `:on-land`): draws the opponent 1.0 m closer (floor 1.2 m).
 pub fn hainawa_pull(m: &mut Match, e: Entity) {
+    // R30: an AS1 that burst a frost layer leaps back instead (not while she holds SP for the Kikon follow-up: the rope stays)
+    if ru_ref(m, e).is_some_and(|r| r.leap) {
+        ru_mut(m, e).leap = false;
+        let holding = fighter(m, e).sp_held == crate::components::SpHeld::Held && crate::core_sim::core_held_p(m, e);
+        if !holding {
+            let o = opp_of(m, e);
+            crate::fighter::push_apart(m, o, e, super::state::LEAP_BACK, super::state::LEAP_FRAMES);
+            return;
+        }
+    }
     let to = max_f32(1.2, fighter(m, e).dist - 1.0);
     pull_opp_to(m, e, to, 8);
 }

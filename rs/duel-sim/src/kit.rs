@@ -353,6 +353,10 @@ hook_table! {
     aw_mult "aw-mult": fn(&Match, Entity) -> f32 = generic |_, _| 1.0;
     /// (e from to) bespoke first segment of a temporary pointer switch FROM -> TO (R10, DUEL_RUKIA_CORE §12; generic None).
     switch_route "switch-route": fn(&Match, Entity, i64, i64) -> Option<MoveId> = generic |_, _, _, _| None;
+    /// (e) x his own walk / run speed (generic 1.0).
+    self_speed_mult "self-speed-mult": fn(&Match, Entity) -> f32 = generic |_, _| 1.0;
+    /// (e) true: the temporary pointer switch is open for him whatever the awakening gauge (generic false).
+    switch_open "switch-open": fn(&Match, Entity) -> bool = generic |_, _| false;
     /// (owner target) x TARGET's walk/run speed from OWNER's debuffs/zones (DUEL_RUKIA_CORE §11.2; generic 1.0).
     opp_speed_mult "opp-speed-mult": fn(&Match, Entity, Entity) -> f32 = generic |_, _, _| 1.0;
     /// (e m) the dead zone, M or NIL, of his window whose :min-reach is M, now (COLLECT-MELEE, the CPU's MV-MIN-REACH).

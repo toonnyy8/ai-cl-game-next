@@ -52,6 +52,17 @@ pub struct Rus {
     pub kikons: i64,
     /// The release cinematic has played this match (R22: later Bankais use the 23 f pose); a reset keeps it.
     pub hakka_seen: bool,
+    /// R30 (§19.2): frost layers on her opponent, 0..=FROST_MAX; thawed one every `FROST_THAW` steps without a new one.
+    pub frost: i64,
+    pub frost_t: i64,
+    /// The segment (its `cls_t`, a hazard's `sp_src`) that last built a layer: one layer a segment.
+    pub frost_seg: Option<i64>,
+    /// An AS1 that burst a layer: its `on_land` leaps back instead of pulling (cleared every step).
+    pub leap: bool,
+    /// Cold-wager bookkeeping, read off her own state: the exchange a cancel last cooled for, whether she was in a Hoho, her Reishi.
+    pub xch: i64,
+    pub was_hoho: bool,
+    pub hp: i64,
 }
 
 /// Attach `Rus` to E on first use and return a mutable reference.
@@ -100,8 +111,8 @@ pub fn circle_contains(c: [f32; 2], r: f32, px: f32, pz: f32) -> bool {
 }
 
 /// Pure: opponent speed multiplier given frost slow timer and whether opponent stands in the active 月白 circle.
-pub fn opp_slow_mult(slow_t: i64, in_circle: bool) -> f32 {
-    if slow_t > 0 || in_circle { SLOW_MULT } else { 1.0 }
+pub fn opp_slow_mult(slow_t: i64, in_circle: bool, layers: i64) -> f32 {
+    f_min(if slow_t > 0 || in_circle { SLOW_MULT } else { 1.0 }, frost_slow(layers))
 }
 
 /// Pure: advance `Rus` timers by one sim step.
@@ -115,6 +126,49 @@ pub fn tick_rus(s: &mut Rus) {
     if s.slow_t > 0 {
         s.slow_t -= 1;
     }
+    s.leap = false;
+    if s.frost > 0 {
+        s.frost_t -= 1;
+        if s.frost_t <= 0 {
+            s.frost -= 1;
+            s.frost_t = if s.frost > 0 { FROST_THAW } else { 0 };
+        }
+    }
+}
+
+// ---------------------------------------------------------------- the Shikai's frost layers (§19.2, R30-R31)
+
+/// Most layers on him. (new, 2026-12-23, R30)
+pub const FROST_MAX: i64 = 3;
+/// Steps a layer lasts without a new one: one layer thaws every 150. (new, 2026-12-23, R30)
+pub const FROST_THAW: i64 = 150;
+/// His walk / run x by layers 0..=3. (new, 2026-12-23, R30)
+pub const FROST_SLOWS: [f32; 4] = [1.0, 0.85, 0.70, 0.55];
+/// Layers the pillar of 月白 (`ru-n3b`) builds; every other landed NS / switch segment builds one. (new, 2026-12-23, R30)
+pub const FROST_PILLAR: i64 = 2;
+/// AS1's burst: damage added to the hit, and the leap back (m, frames) in place of the rope. (new, 2026-12-23, R30)
+pub const BURST_AS1_DMG: f32 = 20.0;
+pub const LEAP_BACK: f32 = 2.5;
+pub const LEAP_FRAMES: i64 = 8;
+/// AS2's burst: at most this many layers, each paying this much flash step. (new, 2026-12-23, R30)
+pub const BURST_AS2_MAX: i64 = 2;
+pub const BURST_AS2_FS: f32 = 10.0;
+/// AS3's second hit bursts every layer, +35 damage each. (new, 2026-12-23, R30)
+pub const BURST_AS3_DMG: f32 = 35.0;
+
+/// Pure: his speed x with N layers.
+pub fn frost_slow(n: i64) -> f32 {
+    FROST_SLOWS[n.clamp(0, FROST_MAX) as usize]
+}
+
+/// Pure: layers after a segment that built B (clamped); the thaw restarts whenever he carries one.
+pub fn frost_add(n: i64, b: i64) -> i64 {
+    (n + b).clamp(0, FROST_MAX)
+}
+
+/// Pure: damage x of a hit of base damage D that bursts N layers for BONUS each.
+pub fn burst_mult(d: f32, n: i64, bonus: f32) -> f32 {
+    if d <= 0.0 || n <= 0 { 1.0 } else { (d + bonus * n as f32) / d }
 }
 
 // ---------------------------------------------------------------- the cold gauge (§15.1; the gauge is `Gauges.meter`, 0..=COLD_MAX)
@@ -123,10 +177,26 @@ pub fn tick_rus(s: &mut Rus) {
 pub const COLD_MAX: f32 = 273.0;
 /// Cooling by an AS that writes a new pointer.
 pub const COOL_AS: f32 = 45.0;
-/// Cooling by a temporary pointer switch (net +43 after the segment's own warming).
+/// Cooling by a temporary pointer switch (net +51 after the segment's own warming).
 pub const COOL_SWITCH: f32 = 55.0;
-/// Warming by every SP segment started and paid.
-pub const WARM_SP: f32 = 12.0;
+/// Warming by every SP segment started and paid. 12 -> 4, 2026-12-23, R30.
+pub const WARM_SP: f32 = 4.0;
+/// Cooling by a cancel she takes part in, once an exchange. 0 -> 30, 2026-12-23, R30.
+pub const COOL_CANCEL: f32 = 30.0;
+/// Cooling by a Hoho she makes. 0 -> 20, 2026-12-23, R30.
+pub const COOL_HOHO: f32 = 20.0;
+/// Cooling a step of J held past its tell, and the most one hold gives (R32; `TELL_MAX` x 0.7 = 42). 0 -> 0.7 / 42, 2026-12-23.
+pub const COOL_HOLD: f32 = 0.7;
+pub const COOL_HOLD_MAX: f32 = 42.0;
+/// Warming a second with no cinematic running, in form `zero` only (a step is a 60th). 0 -> 3, 2026-12-23, R30.
+pub const WARM_PASSIVE: f32 = 3.0;
+/// Warming by a hit she takes: this x its damage. 0 -> 0.1, 2026-12-23, R30.
+pub const WARM_HIT: f32 = 0.1;
+/// Her own walk / run x by rung 0..=3 (colder is slower). New, 2026-12-23, R30.
+pub const SELF_SLOWS: [f32; 4] = [1.0, 0.95, 0.88, 0.80];
+/// An opponent within `RETREAT_R` m who moves away from her, x by rung 0..=3. New, 2026-12-23, R30.
+pub const RETREAT_SLOWS: [f32; 4] = [1.0, 0.85, 0.75, 0.65];
+pub const RETREAT_R: f32 = 4.0;
 /// The rungs (cold at least, SP damage x): -18 / -50 / -150 C.
 pub const RUNGS: [(f32, f32); 3] = [(18.0, 1.10), (50.0, 1.20), (150.0, 1.35)];
 /// SP damage x in the Bankai.
@@ -143,6 +213,26 @@ pub const FROST_MELEE: [&str; 4] = ["ru-z-n1a", "ru-z-as1", "ru-z-n3b", "ru-b-n3
 /// Pure: the cold after an SP segment started: cooled by COOL (0 for a plain segment), then warmed WARM_SP if it was paid; 0..=COLD_MAX.
 pub fn cold_after(cold: f32, cool: f32, paid: bool) -> f32 {
     f_max(0.0, f_min(COLD_MAX, cold + cool - if paid { WARM_SP } else { 0.0 }))
+}
+
+/// Pure: the cold after `d` more (cooling positive, warming negative), 0..=COLD_MAX.
+pub fn cold_add(cold: f32, d: f32) -> f32 {
+    f_max(0.0, f_min(COLD_MAX, cold + d))
+}
+
+/// Pure: the cooling of a held J's step number HOLD (1 = the first step past the tell): 0.7 a step, 42 at most a hold.
+pub fn hold_cool(hold: i64) -> f32 {
+    f_max(0.0, f_min(COOL_HOLD, COOL_HOLD_MAX - COOL_HOLD * (hold - 1) as f32))
+}
+
+/// Pure: her own walk / run x at COLD.
+pub fn self_slow(cold: f32) -> f32 {
+    SELF_SLOWS[rung(cold)]
+}
+
+/// Pure: the x on an opponent at COLD, D m away, who RETREATS (moves away from her).
+pub fn retreat_slow(cold: f32, d: f32, retreats: bool) -> f32 {
+    if retreats && d <= RETREAT_R { RETREAT_SLOWS[rung(cold)] } else { 1.0 }
 }
 
 /// Pure: the rung (0..=3) COLD has reached.

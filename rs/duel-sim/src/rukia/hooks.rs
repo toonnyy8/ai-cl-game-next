@@ -4,8 +4,10 @@
 //! - `opp_speed_mult`: ×0.7 walk/run slow when opponent stands inside 月白 circle or is chilled by 氷縛;
 //! - `tick` / `reset` / `hit` / `hash`: `Rus` timer lifecycle and frost-hit trigger.
 use super::state::{
-    circle_contains, cold_after, tell_frame, TELL_MAX, kikon_n_for, opp_slow_mult, ru_mut, ru_ref, sp_mult, switch_route_name, tick_rus, AW_MULT, BANKAI_INVULN, COLD_MAX,
-    COOL_AS, COOL_SWITCH, FROST_MELEE, FROST_SLOW_FRAMES, TSUKISHIRO_R,
+    burst_mult, circle_contains, cold_add, cold_after, frost_add, hold_cool, kikon_n_for, opp_slow_mult, retreat_slow, ru_mut, ru_ref,
+    self_slow, sp_mult, switch_route_name, tell_frame, tick_rus, AW_MULT, BANKAI_INVULN, BURST_AS1_DMG, BURST_AS2_FS, BURST_AS2_MAX,
+    BURST_AS3_DMG, COLD_MAX, COOL_AS, COOL_CANCEL, COOL_HOHO, COOL_SWITCH, FROST_MELEE, FROST_PILLAR, FROST_SLOW_FRAMES, FROST_THAW,
+    TELL_MAX, TSUKISHIRO_R, WARM_HIT, WARM_PASSIVE,
 };
 use crate::components::{Button, Cls, Form, HzData, MoveId, Phase, State};
 use crate::look::LookEvent;
@@ -34,7 +36,38 @@ pub fn opp_speed_mult(m: &Match, owner: Entity, target: Entity) -> f32 {
         let q = pos_of(m, target);
         circle_contains(c, TSUKISHIRO_R, q[0], q[2])
     });
-    opp_slow_mult(r.slow_t, in_circle)
+    let mut x = opp_slow_mult(r.slow_t, in_circle, r.frost);
+    if fighter(m, owner).form == Form::Zero {
+        // the cold wager (R30): an opponent within 4 m who moves away from her is slowed by her rung
+        let (p, q) = (pos_of(m, owner), pos_of(m, target));
+        let (dx, dz) = (q[0] - p[0], q[2] - p[2]);
+        let v = m.motion.get(target).map_or([0.0; 3], |mo| mo.vel);
+        let away = v[0] * dx + v[2] * dz > 1e-3;
+        x = x.min(retreat_slow(m.gauges.get(owner).map_or(0.0, |g| g.meter), crate::math::f_hypot(dx, dz), away));
+    }
+    x
+}
+
+/// `RU-SELF-SPEED`: her own walk / run x by the cold rung, in absolute zero only (the Bankai pins the gauge but keeps its pace).
+pub fn self_speed(m: &Match, e: Entity) -> f32 {
+    if fighter(m, e).form == Form::Zero { self_slow(m.gauges.get(e).map_or(0.0, |g| g.meter)) } else { 1.0 }
+}
+
+/// `RU-SWITCH-OPEN` (R31): the temporary switch is open while he carries a frost layer (the Shikai only).
+pub fn switch_open(m: &Match, e: Entity) -> bool {
+    fighter(m, e).form == Form::Base && ru_ref(m, e).is_some_and(|r| r.frost > 0)
+}
+
+/// `RU-CANCEL` (R30): a cancel she takes part in cools +30, once an exchange (`Fighter.xch` names it).
+pub fn cancel(m: &mut Match, e: Entity, _o: Entity, _mv: Option<MoveId>, _hz: Option<Entity>) {
+    let (form, xch) = (fighter(m, e).form, fighter(m, e).xch);
+    if form != Form::Zero || ru_ref(m, e).is_some_and(|r| r.xch == xch) {
+        return;
+    }
+    ru_mut(m, e).xch = xch;
+    let g = m.gauges.get_mut(e).unwrap();
+    g.meter = cold_add(g.meter, COOL_CANCEL);
+    crate::clog!(m, "{} cold +{} cancel", crate::fighter::side_name(m, e), COOL_CANCEL);
 }
 
 /// Is J held now (the key, the pad's finger resting in the attack zone on the phone)?
@@ -67,6 +100,10 @@ pub fn tell(m: &mut Match, e: Entity) {
         let f = fighter_mut(m, e);
         f.hold += 1;
         f.sf -= 1;
+        let cool = hold_cool(f.hold);
+        let g = m.gauges.get_mut(e).unwrap();
+        g.meter = cold_add(g.meter, cool);
+        let f = fighter_mut(m, e);
         let first = f.hold == 1;
         m.motion.get_mut(e).unwrap().vel = [0.0; 3];
         if first {
@@ -94,6 +131,22 @@ pub fn tick(m: &mut Match, e: Entity) {
 fn cold_tick(m: &mut Match, e: Entity) {
     let f = fighter(m, e);
     let (cls, cls_t, ptr, tmp, paid) = (f.cls, f.cls_t, f.ptr, f.tmp, f.sp_cost > 0.0);
+    let hoho = f.state == State::Hoho;
+    let hp = match m.gauges.get(e).map(|g| g.reishi) {
+        Some(crate::cl::Num::I(v)) => v,
+        _ => 0,
+    };
+    let r = ru_mut(m, e);
+    // the wager's other sources: a Hoho made, time (no cinematic), a hit taken (her Reishi fell)
+    let mut d = if hoho && !r.was_hoho { COOL_HOHO } else { 0.0 };
+    r.was_hoho = hoho;
+    if r.hp > hp {
+        d -= WARM_HIT * (r.hp - hp) as f32;
+    }
+    r.hp = hp;
+    if m.cine.is_none() && m.gauges.get(e).is_some_and(|g| g.meter < COLD_MAX) {
+        d -= WARM_PASSIVE / 60.0; // (a full gauge waits for the Bankai and does not warm)
+    }
     let r = ru_mut(m, e);
     let started = matches!(cls, Some(Cls::Ns | Cls::As)) && r.seg != Some(cls_t);
     let cool = match cls {
@@ -106,6 +159,7 @@ fn cold_tick(m: &mut Match, e: Entity) {
     }
     (r.ptr, r.tmp) = (ptr, tmp);
     let g = m.gauges.get_mut(e).expect("gauges");
+    g.meter = cold_add(g.meter, d);
     if started {
         g.meter = cold_after(g.meter, cool, paid);
     }
@@ -167,7 +221,7 @@ pub fn reset(m: &mut Match, e: Entity) {
     let kikons = m.gauges.get(e).map_or(0, |g| g.kikons);
     let hers = m.rus.get(e).is_some_and(|r| kikons > r.kikons);
     let r = ru_mut(m, e);
-    *r = super::state::Rus { ptr: r.ptr, kikons, hakka_seen: r.hakka_seen, ..Default::default() };
+    *r = super::state::Rus { ptr: r.ptr, kikons, hakka_seen: r.hakka_seen, hp: r.hp, was_hoho: r.was_hoho, ..Default::default() };
     if hers && fighter(m, e).form == Form::Bankai {
         crate::gauges::set_form(m, e, Form::Zero);
     }
@@ -203,12 +257,86 @@ pub fn hit(m: &mut Match, cx: &HitCx) {
     if frost || melee {
         ru_mut(m, cx.e).slow_t = FROST_SLOW_FRAMES;
     }
+    frost_layers(m, cx);
+}
+
+/// The landed move's name when it is her own move in play (no hazard).
+fn own_move(m: &Match, cx: &HitCx) -> Option<&'static str> {
+    let x = cx.mv?;
+    (cx.hazard.is_none() && fighter(m, cx.e).mv == Some(id_of(m, x))).then_some(x.name.as_str())
+}
+
+/// R30 (§19.2): the Shikai's frost layers. A landed NS / switch segment builds one (the pillar of 月白 two), once a segment; a J hit
+/// only restarts the thaw; a landed AS bursts layers (AS1 one, AS2 up to two, AS3's second hit all). Blocked or cancelled hits do nothing.
+fn frost_layers(m: &mut Match, cx: &HitCx) {
+    if fighter(m, cx.e).form != Form::Base || !matches!(cx.res, Some(Res::Hit | Res::Counter)) {
+        return;
+    }
+    let f = fighter(m, cx.e);
+    let (cls, cls_t, pillar) = (f.cls, f.cls_t, f.mv.is_some_and(|id| crate::fighter::mv(m, id).name == "ru-n3b"));
+    let hz = cx.hazard.and_then(|h| m.hazard_of(h)).map(|z| (z.cls, z.sp_src));
+    let (src_cls, key) = match hz {
+        Some((c, k)) => (c, Some(k)),
+        None => (cls.filter(|_| own_move(m, cx).is_some()), Some(cls_t)),
+    };
+    let side = crate::fighter::side_name(m, cx.e);
+    match src_cls {
+        Some(Cls::Ns) => {
+            let r = ru_mut(m, cx.e);
+            if r.frost_seg == key {
+                return;
+            }
+            r.frost_seg = key;
+            let b = if pillar && key == Some(cls_t) { FROST_PILLAR } else { 1 };
+            r.frost = frost_add(r.frost, b);
+            r.frost_t = FROST_THAW;
+            let n = r.frost;
+            crate::clog!(m, "{} frost {}", side, n);
+        }
+        Some(Cls::Na | Cls::Sa) => {
+            let r = ru_mut(m, cx.e);
+            if r.frost > 0 {
+                r.frost_t = FROST_THAW; // a J hit adds none; it only restarts the thaw
+            }
+        }
+        Some(Cls::As) if cx.hazard.is_none() => {
+            let n = ru_ref(m, cx.e).map_or(0, |r| r.frost);
+            let (which, burst) = match own_move(m, cx) {
+                Some("ru-as1") => ("as1", n.min(1)),
+                Some("ru-as2") => ("as2", n.min(BURST_AS2_MAX)),
+                Some("ru-as3b") => ("as3", n),
+                _ => return,
+            };
+            if burst == 0 {
+                return;
+            }
+            let r = ru_mut(m, cx.e);
+            r.frost -= burst;
+            r.leap = which == "as1";
+            if which == "as2" {
+                crate::gauges::pay_gauges(m, cx.e, BURST_AS2_FS * burst as f32);
+            }
+            crate::clog!(m, "{} frost burst {} ({})", side, burst, which);
+        }
+        _ => {}
+    }
+}
+
+/// `RU-FROST-DMG-MULT` (the Shikai): AS1's burst adds +20 to the hit that lands, AS3's second hit +35 a layer: read before the hit is
+/// applied (the layers are spent in `hit`, after it).
+pub fn frost_dmg_mult(m: &mut Match, cx: &HitCx, _d2: f32) -> f32 {
+    let n = ru_ref(m, cx.e).map_or(0, |r| r.frost);
+    match own_move(m, cx) {
+        Some("ru-as1") => burst_mult(cx.hw.dmg as f32, n.min(1), BURST_AS1_DMG),
+        Some("ru-as3b") => burst_mult(cx.hw.dmg as f32, n, BURST_AS3_DMG),
+        _ => 1.0,
+    }
 }
 
 /// `RU-HASH`: include Rukia's active `Rus` state in her state-hash line (Rukia only).
 pub fn hash(m: &Match, e: Entity, out: &mut String) {
     if let Some(r) = ru_ref(m, e) {
         use std::fmt::Write;
-        let _ = write!(out, " ru({},{})", r.circle_t, r.slow_t);
+        let _ = write!(out, " ru({},{},{},{})", r.circle_t, r.slow_t, r.frost, r.frost_t);
     }
 }

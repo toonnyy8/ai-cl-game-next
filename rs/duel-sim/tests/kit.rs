@@ -285,7 +285,8 @@ fn absent_hook_is_the_generic_rule() {
                 (f.cls, f.ptr, f.sw, f.queued) = (Some(Cls::Ns), 1, 2, Some(Queued::Sw));
                 format!("{} {:?}", duel_sim::core_sim::core_latch_step(&mut m, a, n1, sf), m.fighter.get(a).unwrap().mv)
             }
-            "opp-speed-mult" => format!("{}", move_speed_mult(&m, a)),
+            "opp-speed-mult" | "self-speed-mult" => format!("{}", move_speed_mult(&m, a)),
+            "switch-open" => format!("{}", duel_sim::core_sim::core_switch_open_p(&m, a)),
             "min-reach" => {
                 let j1 = id(&m, "kenpachi", "base", "ke-z-j1");
                 m.transform.get_mut(a).unwrap().pos = [0.0, 0.0, 0.0];
@@ -385,6 +386,8 @@ fn probe(key: &str) -> Hooks {
         "aw-mult" => Hooks { aw_mult: Some(|_, _| { probed(); 1.0 }), ..n },
         "switch-route" => Hooks { switch_route: Some(|_, _, _, _| { probed(); None }), ..n },
         "opp-speed-mult" => Hooks { opp_speed_mult: Some(|_, _, _| { probed(); 1.0 }), ..n },
+        "self-speed-mult" => Hooks { self_speed_mult: Some(|_, _| { probed(); 1.0 }), ..n },
+        "switch-open" => Hooks { switch_open: Some(|_, _| { probed(); false }), ..n },
         "min-reach" => Hooks { min_reach: Some(|_, _, mn| { probed(); Some(mn) }), ..n },
         "as-pick" => Hooks { as_pick: Some(|_, _, _| { probed(); None }), ..n },
         "lv" => Hooks { lv: Some(|_, _| { probed(); 99 }), ..n },
