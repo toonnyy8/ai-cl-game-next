@@ -35,10 +35,6 @@ pub fn core_brain_step(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput
     if m.fighter.get(e).and_then(|f| f.brain.as_ref()).is_some_and(|b| b.masher) {
         return super::masher::step(m, input, e); // (a masher brain plays MASHER-STEP instead: no CPU at all)
     }
-    if super::one::ghost_p(m, e) {
-        let side = 1 - fighter(m, e).side as usize; // (the one brain's side: whose eyes counted him)
-        return super::one::ghost_step(m, &s.one_habits[side], input, e);
-    }
     let f = m.fighter.get(e).expect("a fighter");
     let (o, side) = (f.opp, f.side as usize);
     m.pilot.get_mut(e).expect("a pilot").vpad.begin_step();
@@ -99,8 +95,9 @@ fn think(m: &mut Match, s: &mut Search, e: Entity, b: &mut Brain, snap: Snap, d:
     }
     if !(b.off || lock > 0 || state == State::Cine) {
         cai_xch_new(m, e, b);
+        let ghost = m.in_rollout && b.ghost && super::one::ghost_think(m, &s.one_habits[1 - fighter(m, e).side as usize], s.one_cfg.parts, e, b);
         let free = matches!(state, State::Idle | State::Run);
-        let _ = (one && super::one::apply(m, e, b)) || (b.press_left > 0 && {
+        let _ = ghost || (one && super::one::apply(m, e, b)) || (b.press_left > 0 && {
             b.press_left -= 1;
             true
         }) || cai_xch_step(m, e, b, kit, &snap, d)

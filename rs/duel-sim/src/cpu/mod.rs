@@ -153,6 +153,10 @@ pub struct Brain {
     pub style_live: bool,
     /// Not a slot: a rollout's stand-in that plays the opponent's habits (one.rs).
     pub ghost: bool,
+    /// Not slots: the ghost's decided own move (its CLS-T), the attack of mine it answers and the answer (kind, steps to go).
+    pub g_key: i64,
+    pub g_ask: i64,
+    pub g_reply: Option<(usize, i64)>,
 }
 
 /// A copy that keeps the two Vecs' reserves (JSTARTS' `*ai-mash-window*` + 2, SW-KEEP's `MAX_ARMS`), and `clone_from` (a rollout's
@@ -262,6 +266,9 @@ impl Brain {
             off: false,
             style_live: false,
             ghost: false,
+            g_key: -1,
+            g_ask: -1,
+            g_reply: None,
         }
     }
 
