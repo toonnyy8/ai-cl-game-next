@@ -1,4 +1,4 @@
-# One CPU brain for every kit (2026-12-22, stage 1 done)
+# One CPU brain for every kit (2026-12-22, stage 1 done; stage 2 a prototype, §5)
 
 The user: 「Push 後幫我思考如何製作一套統一的 AI」. The proposal: one brain, the kits only data; staged, each stage passed before the next, CPU
 matches allowed for "new brain against old" and for the difficulty ladder (not for tuning a kit's strength). The user: 「好」.
@@ -70,37 +70,46 @@ The ladder, new against new (YY): HARD over NORMAL 99.5 %, NORMAL over EASY 100 
 - A phone's frame time.
 - `Cfg` into tuning.json when stage 2 has settled it; the strategy personality weights (the user picks per kit) once the brain is accepted.
 
-## 5. Stage 2, in progress (branch `wip-one-stage2`, local; nothing shipped)
+## 5. Stage 2: every kit (2026-12-23, prototype on the playtest page; branch `wip-one-stage2`)
 
-60 seeds a cell, the new brain (P1) against today's CPU at the same difficulty; the weak cells of the stage's start:
+`Match.one` is on for every CPU of VS CPU and CPU VS CPU on the page. No code a kit: Rukia's frost and cold came in by the merge alone.
 
-| | I-H HARD | I-I HARD | I-K HARD | I-H NORMAL | I-K NORMAL | H-K NORMAL |
-|---|---|---|---|---|---|---|
-| Stage 1's search | 13 % | 77 % | 43 % | 67 % | 17 % | 15 % |
-| **Sequential halving** for UCB1, the CPU's own play in every round (the last two compared on equal counts and the same streams) | 28 % | 90 % | 55 % | 65 % | 20 % | 10 % |
-| Halving, the stand-in playing his true policy with fresh rolls: the fair ceiling | 98 % | - | 98 % | 87 % | 50 % | 62 % |
-| Halving + habits counted from what he is seen to do while free (4 distances x my 4 states; 300 steps of trust) | 22 % | 80 % | 12 % | 65 % | 13 % | 15 % |
+- **The fault** (found because twice the rollouts played *worse*, 56 against 28): sequential halving spent its last few rolls on the first
+  answers of the list, and `best` compared only answers with as many rolls as the CPU's own play. So the last choice was "nothing" against
+  J, whatever had looked best. Now every answer still alive is compared. `halving_is_fair_to_every_place_in_the_list` fails on the old rule.
+- **The stand-in**: half the rollouts give the opponent his kit's strategy for the pairing (`good` 0.5: a good player of it), half the
+  generic play. Neither reads anything of the real opponent. All of them good is no better and is worse against a masher at EASY.
+- **The habits model is out** (kept on the local branch `wip-habits`): its share of the rollouts was drawn from `crn_seed`, which is always
+  small, so it played in all of them; with the draw mended it gives nothing (I-H HARD 98 -> 73 %). Stage 3 starts from a mended search.
+- **Settings** (`Cfg`): horizon 130 -> **70** steps, margin 0.05 -> **0.02**, focus EASY 0.35 -> **0.5**, NORMAL 0.6 -> **0.7**, HARD 1.0;
+  28 rollouts as before. Horizon and margin were swept before the fault was mended, not again after it.
 
-- **The opponent model is what is left**: right about him, the search beats every old CPU at HARD without seeing anything unfair. Stage 3's
-  model therefore comes before the other kits ship.
-- The first habits model is not it: it helps against the button-masher (Kenpachi masher, NORMAL: 57 -> 67 %) and hurts against Kenpachi.
-  Letting it also play his follow-ups was worse (I-K HARD 0 %): a ghost that drops his combos makes being hit look cheap.
-- Stage 1's final settings against the masher (100 seeds): NORMAL YK 51 %, YI 91 %, YH 66 %; EASY 2 / 14 / 31 %: EASY does not yet beat a
-  masher 70:30.
+100 seeds a cell (5001-), row's fighter (P1) old brain → new, against the same old CPU of the column, % won by P1:
 
-### 5.1 The same measure as Yamamoto's: against the same opponent, old brain → new (2026-12-23, 100 seeds a cell, % won by P1)
+| | K | I | H | R | Y |
+|---|---|---|---|---|---|
+| EASY K | 45 → 85 | 97 → 100 | 100 → 96 | 78 → 100 | 87 → 100 |
+| EASY I | 4 → 36 | 46 → 95 | 71 → 81 | 77 → 100 | 97 → 100 |
+| EASY H | 3 → 4 | 23 → 87 | 53 → 93 | 89 → 100 | 87 → 100 |
+| EASY R | 22 → 68 | 27 → 86 | 23 → 81 | 53 → 94 | 68 → 98 |
+| EASY Y | 16 → 88 | 9 → 53 | 6 → 81 | 34 → 91 | 43 → 100 |
+| NORMAL K | 54 → 99 | 55 → 100 | 90 → 99 | 74 → 100 | 69 → 100 |
+| NORMAL I | 31 → 93 | 46 → 100 | 21 → 92 | 59 → 100 | 84 → 100 |
+| NORMAL H | 10 → 77 | 79 → 100 | 54 → 100 | 93 → 100 | 94 → 100 |
+| NORMAL R | 22 → 93 | 43 → 98 | 17 → 94 | 51 → 100 | 61 → 100 |
+| NORMAL Y | 15 → 100 | 13 → 100 | 6 → 97 | 25 → 100 | 43 → 100 |
+| HARD K | 48 → 100 | 30 → 100 | 26 → 100 | 60 → 100 | 71 → 100 |
+| HARD I | 79 → 99 | 50 → 100 | 11 → 98 | 34 → 100 | 69 → 100 |
+| HARD H | 75 → 100 | 90 → 99 | 42 → 100 | 66 → 100 | 95 → 100 |
+| HARD R | 35 → 100 | 70 → 100 | 31 → 100 | 43 → 100 | 73 → 100 |
+| HARD Y | 26 → 100 | 38 → 100 | 3 → 99 | 28 → 100 | 40 → 100 |
 
-Branch `wip-one-stage2`: halving, margin 0, habits in three tables (what he starts while free, what he answers to an attack of mine, what
-he goes on to after each own move by what it touched; `Habits`), trust 300, 28 rollouts.
-
-| P1-P2 | KK | KI | KH | IK | II | IH | HK | HI | HH | YK | YI | YH |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| EASY | 51 → 36 | 89 → 91 | 97 → 82 | 2 → 0 | 50 → 97 | 74 → 76 | 3 → 0 | 22 → 60 | 49 → 95 | 8 → 99 | 8 → 98 | 14 → 99 |
-| NORMAL | 51 → 81 | 57 → 94 | 88 → 87 | 43 → 21 | 50 → 98 | 11 → 76 | 10 → 21 | 88 → 96 | 52 → 99 | 26 → 100 | 13 → 100 | 3 → 98 |
-| HARD | 49 → 58 | 24 → 77 | 26 → 72 | 70 → 6 | 52 → 71 | 11 → 19 | 69 → 52 | 83 → 94 | 48 → 97 | 23 → 93 | 34 → 100 | 5 → 91 |
-
-- Worse than the old brain: whoever fights Kenpachi at EASY / NORMAL, Ichigo-Kenpachi at every difficulty (HARD the worst). The rest hold or gain.
-- Leaving out answers that do nothing in his present state cost 10-45 points: the answer is pressed a reaction time later, when he may act.
-- The habits help against a masher (NORMAL Yamamoto against a masher Kenpachi 50 -> 63-68 %, 60 seeds); against the old CPUs no table
-  shows above the noise.
-
+- 74 of 75 cells rise; K-H EASY 100 → 96 is inside the noise. Weakest left: Hisagi against Kenpachi at EASY (3 → 4 %).
+- The ladder, new against new, five mirrors: NORMAL over EASY 100 %, HARD over NORMAL 98-100 %.
+- Against a button-masher (Kenpachi), EASY / NORMAL / HARD: K 76 / 100 / 100, I 54 / 100 / 100, H 57 / 99 / 100, R 10 / 72 / 100,
+  Y 21 / 95 / 100 %. **Open**: EASY Rukia and Yamamoto lose to a masher.
+- Cost a frame, both sides thinking, native on the desktop: NORMAL avg 0.09-0.14, HARD avg 0.19-0.31, p99 0.43-0.79 ms. A phone is not measured.
+- **LEARNING CPU does nothing for now**: it adjusted the old CPU's strategy choice (HARD, against a person), which the new brain does not play.
+  Asked 「你可以接受 LEARNING CPU 先停用到第 3 階段嗎？」, the user: 「接受」. The setting and RESET LEARNING stay on the menu; the manual says it is paused.
+- The stand-in still plays the strategy tables and styles, so stage 4 cannot delete them before `good` has another source.
+- Checked: duel-sim / look / app tests, clippy, page-smoke 18/18. Not yet: the user's playtest, the full gates.
