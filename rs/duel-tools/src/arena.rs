@@ -1,7 +1,8 @@
-//! `duel-tools arena --pairs yk,yi [--one 0|1|01] [--seeds N] [--seed0 S] [--dif easy|normal|hard[,B]] [--jobs J] [--set k=v]…`: CPU
+//! `duel-tools arena --pairs yk,yi [--one 0|1|01] [--seeds N] [--seed0 S] [--dif easy|normal|hard[,B]] [--jobs J] [--moves 1] [--set k=v]…`: CPU
 //! matches as the page plays them (every ruling on), P1's wins per pair with a 95 % interval (Wilson). `--one`: the sides the one brain
 //! plays (cpu/one.rs; none by default: today's CPU). `--jobs 1`: on this thread (wasm32-wasip1), each match's frame times printed. `--dif A,B`: P1's and P2's difficulties. `--masher`: the seeded button-masher
-//! plays that side. `--set`: one::Cfg's fields. Not a gate:
+//! plays that side. `--moves 1`: what
+//! P1 starts, his forms' frames and entries, a `T` line each a match. `--set`: one::Cfg's fields. Not a gate:
 //! run when the user asks for win rates (DUEL_AI_ONE).
 use duel_sim::components::{Character, Difficulty, Flow};
 use duel_sim::cpu::{one, Search};
@@ -10,7 +11,7 @@ use duel_sim::state::{Match, Rulings, Winner};
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicI64, Ordering};
 
-const USAGE: &str = "usage: duel-tools arena --pairs yk,yi [--one 0|1|01] [--masher 0|1] [--seeds N] [--seed0 S] [--dif D[,D]] [--jobs J] [--set rolls|focus|horizon|margin|w_fs|w_aw|extra|good=V]";
+const USAGE: &str = "usage: duel-tools arena --pairs yk,yi [--one 0|1|01] [--masher 0|1] [--seeds N] [--seed0 S] [--dif D[,D]] [--jobs J] [--moves 1] [--set rolls|focus|horizon|margin|w_fs|w_aw|extra|good=V]";
 
 struct Null;
 impl duel_sim::screens::ScreenInput for Null {}
@@ -52,7 +53,7 @@ fn play(data: &'static duel_data::Data, pair: [Character; 2], seed: i64, o: &Opt
         b.masher = o.masher[(e == m.p2) as usize];
     }
     let mut ms: Vec<f32> = vec![];
-    let (mut tally, mut last) = (std::collections::BTreeMap::<String, u32>::new(), (String::new(), -1i64));
+    let (mut tally, mut last) = (std::collections::BTreeMap::<String, u32>::new(), (String::new(), -1i64, String::new()));
     for _ in 0..2_000_000 {
         let t0 = o.time.then(std::time::Instant::now);
         if !flow::frame_headless(&mut m, &mut s, &mut Null, &mut duel_sim::look::NoLook) {
@@ -62,9 +63,12 @@ fn play(data: &'static duel_data::Data, pair: [Character; 2], seed: i64, o: &Opt
         if o.moves && m.flow == Flow::Battle {
             let f = m.fighter.get(m.p1).unwrap();
             *tally.entry(format!("time {}", f.form.name())).or_default() += 1;
-            let now = (f.mv.map_or(String::new(), |id| m.data.moves[id.0 as usize].name.clone()), f.cls_t);
+            let now = (f.mv.map_or(String::new(), |id| m.data.moves[id.0 as usize].name.clone()), f.cls_t, f.form.name().to_string());
             if now != last && !now.0.is_empty() {
-                *tally.entry(format!("move {} {}", f.form.name(), now.0)).or_default() += 1;
+                *tally.entry(format!("move {}", now.0)).or_default() += 1;
+            }
+            if now.2 != last.2 {
+                *tally.entry(format!("enter {}", now.2)).or_default() += 1;
             }
             last = now;
         }
@@ -82,8 +86,8 @@ fn play(data: &'static duel_data::Data, pair: [Character; 2], seed: i64, o: &Opt
                 Some(Winner::Side(_)) => 0.0,
                 _ => 0.5,
             };
-            for (k, n) in &tally {
-                println!("T {k} {n}");
+            if o.moves {
+                tally.iter().for_each(|(k, n)| println!("T {k} {n}"));
             }
             let k = [m.p1, m.p2].map(|e| m.gauges.get(e).unwrap().konpaku);
             return Ok((r, m.match_tick, k, s.one_picks));

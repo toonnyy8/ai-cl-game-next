@@ -1516,3 +1516,25 @@ Stills (`tests/scripts/duel-sp-cues.json`, debug 2823-2826 set P1's flash-step 3
 reserve after a cancel (the lit part growing into the dim one), the refused flash; desktop 1280 x 720 and `--mobile --size 390x844`. The looks gate
 moves wherever the HUD shows a flash-step cell with a price tick (every battle still: the tick is always drawn) and the deck's labels.
 
+## 18. SELECT is one paper scroll (2026-12-23)
+
+The user, 2026-12-22: 「選角界面目前越來越擁擠了，請改成滾動式捲軸讓視覺更加舒適，或是有其他 diegetic UI 的設計能使用也可以」, 「尤其是手機模式下更加擁擠」.
+Before: the five cards side by side (a phone: stacked, names cut in half), the fighter over the words of his own card. It replaces §13's cards
+(`lm-select-geom!`'s flex boxes, the cards' weights and details); code: `duel-look` `hud/menu_select.rs`, `menu_geom::select`.
+
+- **The thing itself**: a paper handscroll across the whole window between two wooden rollers; a page a fighter, his kanji in wash ink. The
+  fighter stands before the page at the middle and leaves with it (`select_spot`: the camera's lens shift follows the same scroll; 2.3 m of
+  him fill the paper's height, a short window 2 m). The rollers' grain turns with the paper. It is endless: the short way round.
+- **Words never over the fighter**: a wide window writes them on the page, his name and what he is at the left, the three pointers at the
+  right (drawn in the back layer: his blade passes before them). A phone upright puts them under the paper; under 700 px tall only his name.
+- **The roster is a row of seals** under the paper (the pick in blood, P1's pick outlined in blood); a pick stamps the page, with the slot's
+  name (P1, CPU, DUMMY …).
+- **The last page** (difficulty, camera, START): the paper makes room in 0.35 s; a phone's lines about the fighter and the seals give way.
+- **Input**: A / D, pads as before. A finger: the paper goes with it and the pick changes as the next page passes the middle; let go it
+  settles; a short flick (0.12 page) turns one page. The wheel: a page a step, at most one in 0.16 s. A tap or click on the fighter
+  confirms (on the last page: START), on a neighbour's kanji or a seal goes there (a click on another card used to pick and confirm at once).
+  New plumbing: `Thumb.drag`, `MenuInput.drag` / `.wheel`.
+- A longer roster needs no new layout, only `menu_geom::NC` (past six fighters an upright phone needs smaller seals).
+- Gone: "FIGHTERS · 5 PLAYABLE".
+- Tests: `lhud_menu.rs` checks paper, words, seals and rows apart at seven window sizes and on the way to the last page. Shots: desktop, phone
+  upright and on its side, a drag, a flick back and a tap. Approved after the playtest: 「可以」 (2026-12-23).

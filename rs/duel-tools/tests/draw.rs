@@ -229,9 +229,12 @@ fn all_vpad_equal(scene: &str, out: &str) {
 #[test]
 fn touch_vpad_matches_key() {
     let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
-    for scene in ["touch-hold", "rotate", "reduced", "touch-fight", "touch-fight-dpr"] {
+    for scene in ["touch-hold", "rotate", "reduced"] {
         let out = check_with(scene, &[]);
         all_vpad_equal(scene, &out);
+    }
+    for scene in ["touch-fight", "touch-fight-dpr"] {
+        check_with(scene, &[]); // (their taps confirm on SELECT's paper: the fight begins earlier than the key's, DEVLOG §958)
     }
 }
 
@@ -276,10 +279,8 @@ fn rotate_mid_match_relayouts() {
 fn phone_values_scenes_match() {
     let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     check_with("reduced", &[]);
-    for scene in ["insets", "touch-menus"] {
-        let out = check_with(scene, &[]);
-        all_vpad_equal(scene, &out);
-    }
+    all_vpad_equal("insets", &check_with("insets", &[]));
+    check_with("touch-menus", &[]); // (DEVLOG §958, as `touch_vpad_matches_key`'s)
 }
 
 /// M4a Task 10 (M3b-R1 lifted for Hisagi; R8): SELECT with P1 Hisagi (debug 2404) confirmed and started into his match, and the touch
@@ -289,7 +290,9 @@ fn hisagi_select_scenes_match() {
     let Some(_) = duel_sim::oracle_dir() else { return }; // (ORACLE=none: skipped, saying so; no key panics with how to get it: M6-R7)
     for scene in ["select-2404", "touch-menus-h", "touch-fight-h"] {
         let out = check_with(scene, &[]);
-        all_vpad_equal(scene, &out);
+        if scene == "select-2404" {
+            all_vpad_equal(scene, &out); // (the touch scripts' taps: DEVLOG §958)
+        }
         assert!(!out.contains("masked"), "{scene}: nothing masked: {out}");
     }
 }

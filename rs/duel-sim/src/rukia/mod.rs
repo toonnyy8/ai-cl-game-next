@@ -17,6 +17,8 @@ fn form_hooks(form: &str) -> Hooks {
             tick: Some(hooks::tick),
             reset: Some(hooks::reset),
             hit: Some(hooks::hit),
+            dmg_mult: Some(hooks::frost_dmg_mult),
+            switch_open: Some(hooks::switch_open),
             aw_mult: Some(hooks::aw_mult),
             switch_route: Some(hooks::switch_route),
             opp_speed_mult: Some(hooks::opp_speed_mult),
@@ -30,6 +32,8 @@ fn form_hooks(form: &str) -> Hooks {
             hit: Some(hooks::hit),
             dmg_mult: Some(hooks::dmg_mult),
             kikon_n: Some(hooks::kikon_n),
+            cancel: Some(hooks::cancel),
+            self_speed_mult: Some(hooks::self_speed),
             opp_speed_mult: Some(hooks::opp_speed_mult),
             hash: Some(hooks::hash),
             ..Hooks::NONE
@@ -81,5 +85,5 @@ pub static REG: Reg = Reg {
         },
         draw: |_, _, _, _, _| {},
     },
-    looks: &["RU-DRAW"], // the look-key symbols kits.json names (validation only; draw/rukia.rs, DEVLOG §909)
+    looks: &["RU-FROST-TAG", "RU-RIME", "RU-DRAW"], // the look-key symbols kits.json names (validation only; draw/rukia.rs, DEVLOG §909)
 };

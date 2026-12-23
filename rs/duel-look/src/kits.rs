@@ -56,6 +56,8 @@ pub type ArmoredFxFn = fn(&mut Scene, &Match, Entity, f32, f32, f32);
 pub type PlantedFn = fn(&Match, &KitKnobs, Entity, &Fighter, Option<&Move>) -> Option<(f32, f32)>;
 /// `:victim-look` (draw.lisp VICTIM-LOOK, the opponent's kit): (att e) -> a tint and a flash, each or none; the kits' state and knobs.
 pub type VictimLookFn = fn(&Match, &KitState, &KitKnobs, Entity, Entity) -> (Option<[f32; 3]>, Option<f32>);
+/// `victim-draw` (the opponent's kit, after the body is drawn): (att e samples joints) what the attacker left on him (PAINT FLAKES on).
+pub type VictimDrawFn = fn(&mut Ctx, &Match, Entity, Entity, &[Vec<[f32; 9]>], &[crate::rig::Mat4; crate::rig::NJ]);
 /// `:body-alpha` (DRAW-FIGHTER's body): (e) -> the body's alpha.
 pub type BodyAlphaFn = fn(&Match, Entity) -> f32;
 /// `:charge` (DRAW-FIGHTER, a non-stance hold): (e rdt), in place of the fire charge.
@@ -81,6 +83,7 @@ pub enum Look {
     ArmoredFx(ArmoredFxFn),
     Planted(PlantedFn),
     VictimLook(VictimLookFn),
+    VictimDraw(VictimDrawFn),
     BodyAlpha(BodyAlphaFn),
     Charge(ChargeFn),
     Deck(DeckFn),
@@ -155,6 +158,8 @@ pub static LOOKS: &[(&str, Look)] = &[
     ("YAMA-BK-TAG", Look::HudTag(crate::hud::yama::bk_tag)),
     // Rukia (DUEL_RUKIA_CORE batch 2: Shikai hazard looks; RU-DRAW: Sode no Shirayuki's ribbon, DEVLOG §909)
     ("RU-DRAW", Look::Draw(ru_draw)),
+    ("RU-RIME", Look::VictimDraw(rukia::rime)),
+    ("RU-FROST-TAG", Look::HudTag(crate::hud::rukia::frost_tag)),
     ("RU-HUD-LABEL", Look::MeterLabel(crate::hud::rukia::hud_label)),
     ("RU-BYAKURAI-LOOK", Look::HzLook(rukia::hz_byakurai)),
     ("RU-SOKATSUI-LOOK", Look::HzLook(rukia::hz_sokatsui)),
@@ -188,6 +193,7 @@ pub enum Key {
     ArmoredFx,
     Planted,
     VictimLook,
+    VictimDraw,
     BodyAlpha,
     Charge,
     Deck,
@@ -197,13 +203,14 @@ pub enum Key {
 }
 
 /// The `:hooks` keys that are looks (the sim never calls them).
-const HOOK_KEYS: [(&str, Key); 11] = [
+const HOOK_KEYS: [(&str, Key); 12] = [
     ("draw", Key::Draw),
     ("pose", Key::Pose),
     ("hit-fx", Key::HitFx),
     ("armored-fx", Key::ArmoredFx),
     ("planted", Key::Planted),
     ("victim-look", Key::VictimLook),
+    ("victim-draw", Key::VictimDraw),
     ("body-alpha", Key::BodyAlpha),
     ("charge", Key::Charge),
     ("deck", Key::Deck),
@@ -220,6 +227,7 @@ pub struct LookHooks {
     pub armored_fx: Option<ArmoredFxFn>,
     pub planted: Option<PlantedFn>,
     pub victim_look: Option<VictimLookFn>,
+    pub victim_draw: Option<VictimDrawFn>,
     pub body_alpha: Option<BodyAlphaFn>,
     pub charge: Option<ChargeFn>,
     pub deck: Option<DeckFn>,
@@ -246,6 +254,7 @@ impl LookHooks {
                 (Key::ArmoredFx, Look::ArmoredFx(f)) => h.armored_fx.replace(f).is_none(),
                 (Key::Planted, Look::Planted(f)) => h.planted.replace(f).is_none(),
                 (Key::VictimLook, Look::VictimLook(f)) => h.victim_look.replace(f).is_none(),
+                (Key::VictimDraw, Look::VictimDraw(f)) => h.victim_draw.replace(f).is_none(),
                 (Key::BodyAlpha, Look::BodyAlpha(f)) => h.body_alpha.replace(f).is_none(),
                 (Key::Charge, Look::Charge(f)) => h.charge.replace(f).is_none(),
                 (Key::Deck, Look::Deck(f)) => h.deck.replace(f).is_none(),

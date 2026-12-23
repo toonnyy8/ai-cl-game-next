@@ -478,7 +478,7 @@ fn heat_hazards_and_burst() {
     assert!(near(meter(&mm, a), 43.0)); // 284
     for (c, forms) in &data().kits.kits {
         for (f, kk) in forms {
-            assert!(c == "yamamoto" || !kk.hooks.contains_key("cancel"), "{c} {f}"); // 286
+            assert!(c == "yamamoto" || c == "rukia" || !kk.hooks.contains_key("cancel"), "{c} {f}"); // 286
             assert!((c == "yamamoto" && f == "blaze") || !kit_sp_free_p(kk), "{c} {f}"); // 288
         }
     }

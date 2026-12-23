@@ -353,6 +353,10 @@ hook_table! {
     aw_mult "aw-mult": fn(&Match, Entity) -> f32 = generic |_, _| 1.0;
     /// (e from to) bespoke first segment of a temporary pointer switch FROM -> TO (R10, DUEL_RUKIA_CORE §12; generic None).
     switch_route "switch-route": fn(&Match, Entity, i64, i64) -> Option<MoveId> = generic |_, _, _, _| None;
+    /// (e) x his own walk / run speed (generic 1.0).
+    self_speed_mult "self-speed-mult": fn(&Match, Entity) -> f32 = generic |_, _| 1.0;
+    /// (e) true: the temporary pointer switch is open for him whatever the awakening gauge (generic false).
+    switch_open "switch-open": fn(&Match, Entity) -> bool = generic |_, _| false;
     /// (owner target) x TARGET's walk/run speed from OWNER's debuffs/zones (DUEL_RUKIA_CORE §11.2; generic 1.0).
     opp_speed_mult "opp-speed-mult": fn(&Match, Entity, Entity) -> f32 = generic |_, _, _| 1.0;
     /// (e m) the dead zone, M or NIL, of his window whose :min-reach is M, now (COLLECT-MELEE, the CPU's MV-MIN-REACH).
@@ -452,7 +456,7 @@ pub fn reg_of(c: Character) -> Option<&'static Reg> {
 }
 
 /// The :hooks keys that name a look (`Reg.looks` holds their symbols).
-const LOOK_KEYS: [&str; 9] = ["draw", "pose", "hit-fx", "armored-fx", "planted", "victim-look", "hud-tag", "deck", "gush"];
+const LOOK_KEYS: [&str; 10] = ["draw", "pose", "hit-fx", "armored-fx", "planted", "victim-look", "victim-draw", "hud-tag", "deck", "gush"];
 
 /// A registered kit's table against its data (`Kit.hooks`, key → symbol): every sim key set and every set field named by the data,
 /// every look's symbol in `Reg.looks`, the Soul Break cinematic (:soul-break-cine) one of the kit's; else an error naming the kit,

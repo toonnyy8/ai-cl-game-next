@@ -3,6 +3,7 @@
 //! - 85001 / 85002 / 85003: set P1 pointer 1 / 2 / 3 (with switch unlocked & full FS)
 //! - 85004: set distance to 5.0 m (for ranged / hazard checks)
 //! - 85005: probe line (awaken, ptr, tmp, circle_t, slow_t)
+//! - 85010–85013: 0–3 frost layers on P2 now (85010 also draws a full burst)
 //! - 85006: awaken P1 now (absolute zero, cold 0); 85007: cold 260 (zero); 85008: the Bankai now (the first of a match plays its release cinematic);
 //!   85009: the release cinematic RU-HAKKA-CINE now (any time, any count)
 use super::state::ru_ref;
@@ -64,6 +65,14 @@ pub fn rukia_debug(m: &mut Match, s: &mut Search, c: i64) {
             }
         }
         85005 => {}
+        85010..=85013 => {
+            let t = m.match_tick;
+            let r = super::state::ru_mut(m, m.p1);
+            (r.frost, r.frost_t) = (c - 85010, super::state::FROST_THAW);
+            if c == 85010 {
+                (r.burst_t, r.burst_n) = (t, 3); // (the look of a full burst)
+            }
+        }
         85006..=85009 => {
             if m.fighter.get(m.p1).is_none() {
                 scene(m, s, Character::Ichigo, 2.5);

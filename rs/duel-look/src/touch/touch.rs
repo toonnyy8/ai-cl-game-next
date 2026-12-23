@@ -106,6 +106,9 @@ pub struct Touch {
     pub fy0: [f32; FINGERS],
     pub ft0: [f32; FINGERS],
     pub fmoved: [i64; FINGERS],
+    /// The menus' drag: the slot of the finger held (-1 none) and how far it is from where it went down (px).
+    pub drag_slot: i64,
+    pub drag_x: f32,
     pub tapped: bool,
     pub tap_x: f32,
     pub tap_y: f32,
@@ -172,6 +175,8 @@ impl Touch {
             fy0: [0.0; FINGERS],
             ft0: [0.0; FINGERS],
             fmoved: [1; FINGERS],
+            drag_slot: -1,
+            drag_x: 0.0,
             tapped: false,
             tap_x: 0.0,
             tap_y: 0.0,
@@ -379,6 +384,9 @@ impl Touch {
             0 => {
                 if let Some(s) = fi {
                     (self.fx0[s], self.fy0[s], self.ft0[s], self.fmoved[s]) = (x, y, ms, 0);
+                    if self.drag_slot < 0 {
+                        (self.drag_slot, self.drag_x) = (slot, 0.0);
+                    }
                 }
                 let p = self.pad;
                 if let Some(c) = self.chip_at(x, y) {
@@ -391,6 +399,9 @@ impl Touch {
             1 => {
                 if let Some(s) = fi {
                     let (dx, dy) = (x - self.fx0[s], y - self.fy0[s]);
+                    if slot == self.drag_slot {
+                        self.drag_x = dx;
+                    }
                     if dx * dx + dy * dy > slop * slop {
                         self.fmoved[s] = 1;
                     }
@@ -400,6 +411,9 @@ impl Touch {
                 }
             }
             2 | 3 => {
+                if slot == self.drag_slot {
+                    self.drag_slot = -1;
+                }
                 if let Some(s) = fi {
                     if ty == 2 && self.fmoved[s] == 0 && ms - self.ft0[s] <= self.cfg.menu_tap_ms {
                         (self.tapped, self.tap_x, self.tap_y) = (true, x, y);
@@ -419,7 +433,7 @@ impl Touch {
                 }
             }
             4 => {
-                self.fmoved = [1; FINGERS];
+                (self.fmoved, self.drag_slot) = ([1; FINGERS], -1);
                 self.chip_slot = [-1; CHIPS];
                 self.release();
             }

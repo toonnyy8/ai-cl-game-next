@@ -17,6 +17,8 @@ pub struct Thumb {
     pub dpx: f32,
     /// TOUCH-TAPPED-P this frame, at TOUCH-TAP-X / -Y (the menus' tap).
     pub tap: Option<[f32; 2]>,
+    /// The finger held, how far across from where it went down (window px): SELECT's paper follows it.
+    pub drag: Option<f32>,
     /// The last recognised gesture (TOUCH-GLYPH), its time (ms) and place, the last flick's stroke (px).
     pub glyph: i64,
     pub glyph_t: f32,
@@ -45,6 +47,7 @@ impl Default for Thumb {
             oy: 0.0,
             dpx: 1.0,
             tap: None,
+            drag: None,
             glyph: 0,
             glyph_t: -1e4,
             glyph_x: 0.0,

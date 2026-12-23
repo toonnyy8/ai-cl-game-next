@@ -634,6 +634,86 @@ pub fn coat(out: &mut FrameOut, flake: u32, samples: &[Vec<[f32; 9]>], joints: &
     }
 }
 
+/// The frost's paints: pale ice, its shade, its glint (cold and near white: no body colour is).
+const RIME: [[f32; 3]; 3] = [[0.78, 0.89, 0.97], [0.55, 0.74, 0.90], [0.95, 0.98, 1.0]];
+/// How high above his feet a layer count freezes him (m): the shins, over the knees, the waist (DUEL_RUKIA_CORE §19).
+const RIME_TOP: [f32; 4] = [0.0, 0.36, 0.68, 1.02];
+const RIME_MAX: usize = 420;
+/// Flakes a sample stands for (each a little off it): the shins have few samples.
+const RIME_REPS: usize = 5;
+
+/// One flake at P along DIR, W across by SIDE, its normal N.
+fn lay(out: &mut FrameOut, flake: u32, p: [f32; 3], [dir, n]: [[f32; 3]; 2], [l, w]: [f32; 2], col: [f32; 3]) {
+    let s = cross(dir, n);
+    let m: Mat4 = [dir[0] * l, dir[1] * l, dir[2] * l, 0.0, n[0], n[1], n[2], 0.0, s[0] * w, s[1] * w, s[2] * w, 0.0, p[0], p[1], p[2], 1.0];
+    draw_mesh(out, flake, &m, &DrawOpts { tint: Some(col), toon: Some([2.0, -10.0, 0.2, 0.0]), ..DrawOpts::default() });
+}
+
+/// LAYERS of frost on a body (SAMPLES at JOINTS, its feet at height FOOT): plates lying on the surface up to `RIME_TOP`, thinning into
+/// single crystals that stand off it near the edge. Still (hashes of SEED and the sample): ice does not flow.
+pub fn rime(out: &mut FrameOut, flake: u32, samples: &[Vec<[f32; 9]>], joints: &[Mat4; NJ], foot: f32, layers: usize, seed: f32) {
+    let top = RIME_TOP[layers.min(3)];
+    if top <= 0.0 || flake == 0 {
+        return;
+    }
+    // (the samples low enough share RIME_MAX evenly: both legs, not the first joints)
+    let low = |jm: &Mat4, sm: &[f32; 9]| pt(jm, sm)[1] - foot <= top + 0.1;
+    let n: usize = samples.iter().zip(joints.iter()).take(NJ).map(|(ss, jm)| ss.iter().filter(|sm| low(jm, sm)).count()).sum();
+    let keep = f_min(1.0, RIME_MAX as f32 / (RIME_REPS * n).max(1) as f32);
+    for (j, (ss, jm)) in samples.iter().zip(joints.iter()).take(NJ).enumerate() {
+        for (q, sm) in ss.iter().flat_map(|s| std::iter::repeat_n(s, RIME_REPS)).enumerate() {
+            if hash01(j as f32 * 71.0 + q as f32 * 1.93, seed) > keep || !low(jm, sm) {
+                continue;
+            }
+            let mut p0 = pt(jm, sm);
+            let j3 = |i: f32| 0.13 * (hash01(j as f32 * 53.0 + q as f32 * 2.3 + i, seed) - 0.5);
+            for (c, x) in p0.iter_mut().enumerate() {
+                *x += j3(c as f32);
+            }
+            p0[1] = f_max(foot + 0.02, p0[1]);
+            let u = (p0[1] - foot) / top;
+            let h = |i: f32| hash01(j as f32 * 131.0 + q as f32 * 1.61 + i, seed);
+            if u > 1.0 || h(1.0) > 1.35 - u {
+                continue;
+            }
+            let n = unit(dirv(jm, &sm[3..6]));
+            let col = RIME[if h(2.0) < 0.62 { 0 } else if h(2.0) < 0.86 { 1 } else { 2 }];
+            if h(3.0) < 0.2 + 0.35 * u {
+                // a crystal standing off the surface, leaning up
+                let d = unit([n[0], n[1] + 0.7, n[2]]);
+                let l = 0.08 + 0.10 * h(4.0);
+                lay(out, flake, [0, 1, 2].map(|c| p0[c] + d[c] * 0.45 * l), [d, unit(cross(d, [n[2], 0.3, -n[0]]))], [l, 0.030 + 0.020 * h(5.0)], col);
+            } else {
+                let up = [0.0, 1.0, 0.0];
+                let t = [0, 1, 2].map(|c| up[c] - n[c] * n[1]);
+                let t = if len(t) > 0.15 { unit(t) } else { unit(cross(n, [1.0, 0.0, 0.0])) };
+                let l = 0.10 + 0.06 * h(4.0);
+                lay(out, flake, [0, 1, 2].map(|c| p0[c] + n[c] * 0.02), [t, n], [l, 0.62 * l], col);
+            }
+        }
+    }
+}
+
+/// N layers of frost breaking off him (his feet at AT), T seconds after the burst: shards thrown out and falling, gone in 0.45 s.
+pub fn rime_burst(out: &mut FrameOut, flake: u32, at: [f32; 3], n: usize, t: f32, seed: f32) {
+    if flake == 0 || !(0.0..0.45).contains(&t) {
+        return;
+    }
+    let u = t / 0.45;
+    for i in 0..(18 * n + 10).min(64) {
+        let h = |k: f32| hash01(i as f32 * 3.17 + k, seed);
+        let (a, y0) = (6.2831855 * h(1.0), RIME_TOP[n.min(3)] * h(2.0));
+        let (dx, dz) = (duel_sim::math::f_cos(a), duel_sim::math::f_sin(a));
+        let v = 2.2 + 3.4 * h(3.0);
+        let r = 0.18 + v * t * (1.0 - 0.45 * u);
+        let y = f_max(0.03, y0 + (1.2 + 2.4 * h(4.0)) * t - 7.0 * t * t);
+        let l = (0.07 + 0.11 * h(5.0)) * (1.0 - u * u);
+        let tw = 9.0 * h(6.0) + 11.0 * t;
+        let d = unit([dx, 0.8 * duel_sim::math::f_sin(tw), dz]);
+        lay(out, flake, [at[0] + r * dx, at[1] + y, at[2] + r * dz], [d, unit(cross(d, [0.3, duel_sim::math::f_cos(tw), 0.5]))], [l, 0.42 * l], RIME[i % 3]);
+    }
+}
+
 impl ChainFlakes {
     /// Chain J's points PTS (at most CS, the tip last) drawn this frame (CLOCK the fx clock): a fast point lays flakes of colour COL on
     /// its path as SH says, drifting against it; the same rules as a body part's trail (`emit`). A chain not drawn last frame starts

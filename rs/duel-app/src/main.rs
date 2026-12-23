@@ -78,6 +78,7 @@ fn drive(
     win: Single<&Window>,
     mut keys: MessageReader<bevy::input::keyboard::KeyboardInput>,
     mouse: Res<ButtonInput<MouseButton>>,
+    wheel: Res<bevy::input::mouse::AccumulatedMouseScroll>,
     mut focus: MessageReader<bevy::window::WindowFocused>,
     mut occluded: MessageReader<bevy::window::WindowOccluded>,
     mut touches: MessageReader<bevy::input::touch::TouchInput>,
@@ -95,6 +96,7 @@ fn drive(
         g.pointer.mouse = p;
     }
     g.pointer.click |= mouse.just_pressed(MouseButton::Left);
+    g.pointer.wheel += if wheel.delta.y != 0.0 { -wheel.delta.y.signum() as i64 } else { wheel.delta.x.signum() as i64 * (wheel.delta.x != 0.0) as i64 };
     // platform.c's FOCUS_LOST / WINDOW_HIDDEN (the touch slots cleared too): a blur, or a page hidden without one (the final review's I2;
     // latched while hidden: Task 10 fix round 1), never a canvas scrolled out of view in a visible page (M4a-R11)
     let went = duel_app::bridge::take_went_hidden();

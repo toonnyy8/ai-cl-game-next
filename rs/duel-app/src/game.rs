@@ -182,7 +182,7 @@ impl Game {
     /// The presses of an update that runs no frame, dropped (the keys' and the fingers').
     pub fn drop_presses(&mut self) {
         self.kb.deck.end_frame();
-        (self.pointer.click, self.pointer.moved) = (false, false);
+        (self.pointer.click, self.pointer.moved, self.pointer.wheel) = (false, false, 0);
     }
 
     /// One frame: the commands due and the dev shortcut's start, then the loop's three calls; the frame's presses end with it. False
@@ -225,6 +225,7 @@ impl Game {
         self.sc.hud.mn.input = MenuInput { key, pad: duel_look::hud::menu::pad_pressed(&self.kb.deck), ..self.pointer };
         self.pointer.moved = false;
         self.pointer.click = false;
+        self.pointer.wheel = 0;
         // (without `?log` CLOG writes nothing, but every LOG-MSG line a sim writer puts in `m.log` stays for the page's driver to print, as
         // the frozen page prints every LOG-MSG line: main.rs drains it after each frame)
         self.m.clog_mute = !self.log;

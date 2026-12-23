@@ -217,14 +217,17 @@ shell_script() {   # NAME: writes $tmp/NAME.json
 import json, sys
 src, tmp, name = sys.argv[1:]
 def load(n): return [s for s in json.load(open(f"{src}/{n}")) if "shot" not in s]
+# (SELECT is a paper scroll since DEVLOG §958: a tap on an old card confirms there, so the touch rows leave SELECT alone on both pages and
+# start their fight by 2505; the taps in the fight are played as written)
+def no_select(st, a, b): return [s for s in st if not ("touch" in s and a <= s["at"] < b)]
 if name == "flow":
     st = load("duel-flow.json") + [{"at": 1.0, "eval": "Module._debug_cmd(2106)"}]
 elif name == "mobile":
-    st = load("duel-mobile.json")
+    st = no_select(load("duel-mobile.json"), 9.9, 14.0) + [{"at": 13.0, "eval": "Module._debug_cmd(2505)"}]
 else:
     # (duel-touch's taps leave SELECT up with Hisagi picked on both pages, no match starts: its fight is the touch scenes' 2505 (VS CPU
     # one-handed, Ichigo vs Kenpachi) at 11.9 s and 2105 at 11.92 s, as touch-fight-h keys it; not a pick of his moved)
-    st = load("duel-touch.json") + [{"at": 11.9, "eval": "Module._debug_cmd(2505)"}, {"at": 11.92, "eval": "Module._debug_cmd(2105)"}]
+    st = no_select(load("duel-touch.json"), 8.5, 11.9) + [{"at": 11.9, "eval": "Module._debug_cmd(2505)"}, {"at": 11.92, "eval": "Module._debug_cmd(2105)"}]
 json.dump(sorted(st, key=lambda s: s["at"]), open(f"{tmp}/{name}.json", "w"))
 PY
 }

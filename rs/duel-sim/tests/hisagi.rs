@@ -1291,7 +1291,8 @@ fn bankai_dead_zones_and_annulus() {
                 "hisagi" => Some("HS-CORE-DMG-MULT"),
                 "kenpachi" => Some("KEN-DMG-MULT"),
                 "yamamoto" => Some("YAMA-DMG-MULT"),
-                "rukia" if f != "base" => Some("RU-DMG-MULT"), // absolute zero and the Bankai (DUEL_RUKIA_CORE §15.1)
+                "rukia" if f == "base" => Some("RU-FROST-DMG-MULT"), // the frost layers (R30)
+                "rukia" => Some("RU-DMG-MULT"), // absolute zero and the Bankai (DUEL_RUKIA_CORE §15.1)
                 _ => None,
             };
             assert_eq!(k.hooks.get("dmg-mult").map(String::as_str), want, "{c} {f}");
