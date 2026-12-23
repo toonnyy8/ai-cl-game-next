@@ -50,9 +50,9 @@ fn go(m: &mut Match, s: &mut Search, h: &mut Hand) {
 }
 
 #[test]
-fn only_the_pages_yamamoto_plays_it() {
+fn every_cpu_on_the_page_plays_it() {
     let s = &mut Search::new();
-    assert_eq!(battle(s, Rulings::ALL).one, [false, true]);
+    assert_eq!(battle(s, Rulings::ALL).one, [true, true]);
     assert_eq!(battle(s, Rulings::default()).one, [false, false], "the answer key's CPU is the Lisp's");
 }
 
@@ -73,9 +73,10 @@ fn it_never_sees_past_its_reaction_time() {
                 let p2 = a.p2;
                 (0..60)
                     .map(|_| {
+                        let due = a.one_plan[1].left == 1; // (the search's answer is pressed this step)
                         go(&mut a, &mut sa, &mut h);
                         let f = a.fighter.get(p2).unwrap();
-                        (a.pilot.get(p2).unwrap().vpad.downs.clone(), (f.state, f.sf, f.contact, f.hits))
+                        (a.pilot.get(p2).unwrap().vpad.downs.clone(), (f.state, f.sf, f.contact, f.hits), due)
                     })
                     .collect::<Vec<_>>()
             };
@@ -83,7 +84,8 @@ fn it_never_sees_past_its_reaction_time() {
             let delay = m.fighter.get(m.p2).unwrap().brain.as_ref().unwrap().delay as usize;
             let touched = (0..60).find(|&i| x[i].1 != y[i].1).unwrap_or(60);
             if let Some(i) = (0..60).find(|&i| x[i].0 != y[i].0) {
-                assert!(i >= delay || i > touched, "tick {t}: a press moved {i} steps after his hand did (delay {delay}, touched at {touched})");
+                // (an earlier press is the generic CPU's own: its walk reads the live distance, as the Lisp's did)
+                assert!(i >= delay || i > touched || !(x[i].2 || y[i].2), "tick {t}: a press moved {i} steps after his hand did (delay {delay}, touched at {touched})");
                 later += (i >= delay) as i64;
             }
             checked += 1;

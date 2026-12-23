@@ -262,3 +262,26 @@ fn roll(s: &mut Search, dev: &mut InRollout, j: &Job, side: usize, a: usize) -> 
     s.scratch = Some(sc);
     v
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// The best answer is found wherever it stands in the list (the last rolls once went to the first ones only, 2026-12-23: aggression by
+    /// accident, and twice the rolls played worse).
+    #[test]
+    fn halving_is_fair_to_every_place_in_the_list() {
+        let m = Match::new(Box::leak(Box::new(duel_data::Data::embedded())));
+        for rolls in [28, 56] {
+            for good in 1..N {
+                let snap = Search::new().snapshot(&m);
+                let mut j = Job { e: m.p1, dif: Difficulty::Hard, left: 1, snap, rng: 1, alive: [true; N], round: 1, n: [0; N], sum: [0.0; N] };
+                for _ in 0..rolls {
+                    let a = j.next(rolls);
+                    j.n[a] += 1;
+                    j.sum[a] += (a == good) as u8 as f32;
+                }
+                assert_eq!(j.best(0.02), good, "{rolls} rolls");
+            }
+        }
+    }
+}
