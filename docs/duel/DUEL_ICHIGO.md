@@ -1420,30 +1420,35 @@ beat every class at range; now it is judged as the segment that fired it (DUEL_C
 ## The two Getsuga Kikons redrawn (2026-12-25, prototype; DEVLOG §963)
 
 The user: 「我希望你能重新調查一遍毀魂技的「王虛閃光+月牙天沖」與卍解的「漆黑月牙天沖」在原作與動畫中的風格與表現，並以現在的美術風格重新製作更加符合原作的演出。」
-Research: `docs/research/ichigo-rework/getsuga-kikons.md`. Looks only (`duel-look/src/cine/ichigo.rs`): lengths, holds, places and the hit frames are as before.
+Research: `docs/research/ichigo-rework/getsuga-kikons.md`. `duel-look/src/cine/ichigo.rs`; places and damage as before.
 
-**`ic-kikon-cine`** (186 f). The old one flew the *charge* (the violet ring with gold spikes) at the victim.
+**Pace** (the user after the playtest, the same day: 「一護的兩個月牙天沖毀魂技節奏都太快了，還沒看清楚每個鏡頭的動作就結束了」): lengths 186 / 180 → 326 f
+(`duel-sim/src/ichigo/cine.rs`; holds 150 / 124 → 250 / 200), no shot under half a second but the silent white-out (24 f); the
+cutting clips run at 0.4 / 0.3 speed so the wind-up is seen before the blade comes down. The debug stills step 6 f in these two.
 
-| Frames | Picture |
-|---|---|
-| 0–12 | the opening cut, as before |
-| 12–56 | black: the raised blade burning gold; the title |
-| 56–70 | crimson dark, far and low: a gold orb on the tip with four needles of light, the horn's thread to it |
-| 70–128 | a white-out; a gold hook > a violet square with gold corners round a dark disc > four hooked blades (gold in, violet out) wheeling wider, going red-pink; the camera pushes in and rolls |
-| 128–138 | the cut |
-| 138–160 | orange dust, he a black shape: the arc sweeps past, thin magenta rim, white-hot outside, dark inside with glitter |
-| 160–186 | the hit; the arc breaks into red-pink flakes; Ichigo down low, blade trailing |
-
-**`ic-kessa-getsuga-cine`** (180 f). The old one had a blood rim and the arena's own colours.
+**`ic-kikon-cine`** (326 f). The old one flew the *charge* (the violet ring with gold spikes) at the victim.
 
 | Frames | Picture |
 |---|---|
-| 12–38 | crimson dark: black strands curl into the blade, red embers |
-| 38–80 | pale ground, he a silhouette: black brush strokes break out; the title in ink |
-| 80–104 | one white-blue sweep; a white-out, two figures, silence |
-| 104–122 | all grey: the black ring, white light inside it, rays |
-| 122–140 | inside the ring: a black point above, one below, he between them |
-| 140–158 | crimson: two black bars with a pale edge |
-| 158–180 | the ring goes out from the inside, the rim last; the colour returns |
+| 0–14 | the opening cut, as before |
+| 14–70 | black: the raised blade burning gold; the title |
+| 70–104 | crimson dark, far and low: a gold orb on the tip with four needles of light, the horn's thread to it |
+| 104–174 | a white-out; a gold hook > a violet square with gold corners round a dark disc > four hooked blades (gold in, violet out) wheeling wider, going red-pink; the camera pushes in and rolls |
+| 174–216 | the cut: the wind-up, the blade down at 200 |
+| 216–262 | orange dust, he a black shape: the arc sweeps past, thin magenta rim, white-hot outside, dark inside with glitter |
+| 262–326 | the hit; the arc breaks into red-pink flakes; Ichigo down low, blade trailing |
+
+**`ic-kessa-getsuga-cine`** (326 f). The old one had a blood rim and the arena's own colours.
+
+| Frames | Picture |
+|---|---|
+| 14–60 | crimson dark: black strands curl into the blade, red embers |
+| 60–112 | pale ground, he a silhouette: black brush strokes break out; the title in ink |
+| 112–146 | one white-blue sweep, slow |
+| 146–170 | a white-out, two figures, silence |
+| 170–212 | all grey: the black ring, white light inside it, rays |
+| 212–252 | inside the ring: a black point above, one below, he between them |
+| 252–290 | crimson: two black bars with a pale edge |
+| 290–326 | the ring goes out from the inside, the rim last; the colour returns |
 
 New drawing tools: `fx::paint::paint_band` (a curved band of flakes, can burst), `fx::shapes::fx_fan` (a solid fan).
