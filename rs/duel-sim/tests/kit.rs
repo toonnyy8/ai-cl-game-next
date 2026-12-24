@@ -318,6 +318,11 @@ fn absent_hook_is_the_generic_rule() {
                 duel_sim::gauges::burst(&mut m, a, duel_sim::components::Burst::Orange);
                 format!("{:?}", m.gauges.get(a).unwrap().burst)
             }
+            "burst-end" => {
+                duel_sim::gauges::burst(&mut m, a, duel_sim::components::Burst::Orange);
+                duel_sim::gauges::burst_end(&mut m, a);
+                format!("{:?}", m.gauges.get(a).unwrap().burst)
+            }
             "awaken-gate" => {
                 let g = m.gauges.get_mut(a).unwrap();
                 g.awaken = m.knobs.awaken_max;
@@ -404,6 +409,7 @@ fn probe(key: &str) -> Hooks {
         "kikon-worth" => Hooks { kikon_worth: Some(|m, e| { probed(); duel_sim::fighter::kit_of(m, e).kikon_konpaku as i64 }), ..n },
         "kikon-n" => Hooks { kikon_n: Some(|_, _, x| { probed(); x }), ..n },
         "burst" => Hooks { burst: Some(|_, _, _| probed()), ..n },
+        "burst-end" => Hooks { burst_end: Some(|_, _| probed()), ..n },
         "awaken-gate" => Hooks { awaken_gate: Some(|_, _| { probed(); true }), ..n },
         "cancel" => Hooks { cancel: Some(|_, _, _, _, _| probed()), ..n },
         "settled" => Hooks { settled: Some(|_, _, _, _| probed()), ..n },
@@ -707,7 +713,7 @@ fn ichigo_segment_rules() {
 }
 
 /// core.lisp line 203: Hisagi's Bankai ranged mode's :unscaled hook is HS-TIP-NOW-P; no other kit has the hook (in the data, and in
-/// the match's resolved table).
+/// the match's resolved table). (Lille's owl, batch 3, has one too: BRW-UNSCALED.)
 #[test]
 fn unscaled_only_hisagi_bankai() {
     use duel_sim::components::{Character, Form};
@@ -715,13 +721,13 @@ fn unscaled_only_hisagi_bankai() {
     assert_eq!(d.kits.kits["hisagi"]["bankai"].hooks.get("unscaled").map(String::as_str), Some("HS-TIP-NOW-P"));
     for (c, forms) in &d.kits.kits {
         for (f, k) in forms {
-            assert!(c == "hisagi" || !k.hooks.contains_key("unscaled"), "{c} {f}");
+            assert!(c == "hisagi" || c == "barro" || !k.hooks.contains_key("unscaled"), "{c} {f}");
         }
     }
     let mut t = duel_sim::fighter::KitTable::new(d);
     let tip = t.row(Character::Hisagi, Form::Bankai).hooks.unscaled.unwrap();
     assert!(std::ptr::fn_addr_eq(tip, duel_sim::hisagi::bankai::tip_now_p as fn(&mut duel_sim::state::Match, duel_sim::ecs::Entity) -> bool));
-    for &c in Character::ALL.iter().filter(|&&c| c != Character::Hisagi) {
+    for &c in Character::ALL.iter().filter(|&&c| c != Character::Hisagi && c != Character::Barro) {
         for &f in Form::ALL.iter() {
             if let Some(r) = t.row_mut(c, f) {
                 assert!(r.hooks.unscaled.is_none(), "{c} {f}");
