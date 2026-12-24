@@ -13,7 +13,7 @@ use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, TAU};
 use duel_sim::math::{f_cos, f_max, f_min, f_sin, fwd_x, fwd_z};
 
 /// Diagramm's muzzle, metres from the grip (weapons.json `diagramm` `len`).
-const MUZZLE: f32 = 1.75;
+pub const MUZZLE: f32 = 1.75;
 /// A shot's look lasts this many frames from the crack.
 const SHOT_F: i64 = 18;
 /// The kick by level 1 / 2 / 3 (m, drawn only): thrown back over 3 frames, eased back over 14.
@@ -63,6 +63,17 @@ fn last_shot(mv: &Move, sf: i64) -> Option<&HitWin> {
     mv.hits.iter().filter(|h| fires(h, mv) && h.from as i64 <= sf).max_by_key(|h| h.from)
 }
 
+/// What an awakened form's wings do at F's frame of MV: (the strike: every tip on the hit point, the spread: the fan thrown open for
+/// a shot, frames since the last shot).
+pub fn wing_beat(f: &Fighter, mv: Option<&Move>) -> (f32, f32, f32) {
+    let Some(mv) = mv.filter(|_| f.phase == Some(Phase::Main)) else { return (0.0, 0.0, 99.0) };
+    let Some(h) = mv.hits.first() else { return (0.0, ss(f.sf as f32 / 12.0), 99.0) }; // (a charge: the fan opens and stays)
+    let (a, end) = ((f.sf - h.from as i64) as f32, mv.hits.last().map_or(0, |h| h.to) as f32 - h.from as f32);
+    let k = if a < 0.0 { ss(1.0 + a / 5.0) } else { 1.0 - ss((a - end - 3.0) / 14.0) };
+    let shot = last_shot(mv, f.sf).map_or(99.0, |h| (f.sf - h.from as i64) as f32);
+    if fires(h, mv) { (0.0, if a < 0.0 { ss(f.sf as f32 / 8.0) } else { k }, shot) } else { (k, 0.0, shot) }
+}
+
 /// `BR-KICK`: how far back (m) the shot has thrown him at F's frame.
 pub fn kick(f: &Fighter, mv: &Move) -> f32 {
     if f.phase != Some(Phase::Main) {
@@ -81,9 +92,9 @@ fn on_screen(cam: &Camera, an: f32) -> [f32; 3] {
 }
 
 /// The aim light from the muzzle P to T: jade, wider by the level, 3 with a white core (the old level 1, grey, was lost on the plaza).
-fn aim_light(c: &mut Ctx, p: [f32; 3], t: [f32; 3], lv: usize, k: f32) {
+fn aim_light(c: &mut Ctx, p: [f32; 3], t: [f32; 3], lv: usize, k: f32, pal: f32) {
     let d = [0, 1, 2].map(|j| t[j] - p[j]);
-    let (w0, w1, pal) = [(0.018, 0.013, PAL_JADE), (0.028, 0.020, PAL_JADE), (0.045, 0.030, PAL_JADE)][lv - 1];
+    let (w0, w1) = [(0.018, 0.013), (0.028, 0.020), (0.045, 0.030)][lv - 1];
     let (k0, k1) = if lv == 1 { (0.7 * k, 0.55 * k) } else { (0.9 * k, 0.7 * k) };
     let t0 = Toon { heat: [1.0, 0.8], wob: 0.01, segs: 2, k1: toon_a(pal, k1), ..Toon::new(-730.0, toon_a(pal, k0)) };
     toon_ribbon(c, p, d, w0, w1, &t0);
@@ -105,6 +116,9 @@ pub struct At<'a> {
     pub dist: f32,
     pub jm: &'a [Mat4; NJ],
     pub side: usize,
+    /// Where his lines leave from (Diagramm's muzzle, or a wing's tip), and their palette.
+    pub mz: [f32; 3],
+    pub pal: f32,
 }
 
 impl At<'_> {
@@ -130,7 +144,7 @@ pub fn br_draw(c: &mut Ctx, st: &mut BrLook, f: &Fighter, mv: Option<&Move>, at:
     if f.phase != Some(Phase::Main) {
         return;
     }
-    let mz = body_weapon_point(at.jm, MUZZLE);
+    let mz = at.mz;
     match last_shot(mv, f.sf) {
         Some(h) if f.sf - (h.from as i64) < SHOT_F => {
             let key = (f.cls_t, h.from as i64);
@@ -153,7 +167,7 @@ pub fn br_draw(c: &mut Ctx, st: &mut BrLook, f: &Fighter, mv: Option<&Move>, at:
         let u = f_clamp((f.sf - from) as f32 / f_max(1.0, (h.from as i64 - from) as f32), 0.0, 1.0);
         let q = if left <= 3 { (4 - left) as f32 / 3.0 } else { 0.0 };
         let len = if lv == 3 { LINE_MAX } else { f_min(line_len(h), f_max(0.6, at.dist - 0.3)) };
-        aim_light(c, mz, at.ahead(len), lv, 0.35 + 0.65 * ss(u * 1.6));
+        aim_light(c, mz, at.ahead(len), lv, 0.35 + 0.65 * ss(u * 1.6), at.pal);
         glint(c, at.eye(), [0.12, 0.24, 0.42][lv - 1] + 0.10 * u + 0.35 * q, FRAC_PI_4 + 0.4 * q, 881.0 + at.side as f32);
         if q > 0.0 {
             fx_disc(c, mz[0], mz[1], mz[2], 0.04 + 0.05 * q, 0.05, 883.0 + at.side as f32, PAL_HIT, 0.9 * q, 0.5);
@@ -169,7 +183,7 @@ fn shot(c: &mut Ctx, m: [f32; 3], at: &At, lv: usize, len: f32, a: i64) {
     let sd = 750.0 + 40.0 * at.side as f32;
     if a < 2 {
         fx_disc(c, m[0] + 0.15 * u[0], m[1], m[2] + 0.15 * u[2], 0.13 * big, 0.12, sd, PAL_HIT, 0.98 - 0.3 * fa, 0.5);
-        fx_star(c, m[0], m[1], m[2], 0.10, 0.55 * big, if lv == 3 { 12 } else { 7 }, 0.7 * lv as f32, 0.0, 0.0, 0.12, sd + 1.0, PAL_JADE, 0.95, 0.4);
+        fx_star(c, m[0], m[1], m[2], 0.10, 0.55 * big, if lv == 3 { 12 } else { 7 }, 0.7 * lv as f32, 0.0, 0.0, 0.12, sd + 1.0, at.pal, 0.95, 0.4);
         if lv >= 2 {
             fx_star(c, m[0], m[1], m[2], 0.14, 0.75 * big, 9, 0.3, 0.0, 0.0, 0.15, sd + 2.0, PAL_INK, 0.9, 0.3);
         }
@@ -180,7 +194,7 @@ fn shot(c: &mut Ctx, m: [f32; 3], at: &At, lv: usize, len: f32, a: i64) {
             let (sp, el) = (0.6 * (h01(fi, sd + 3.0) - 0.5), 0.5 * (h01(fi, sd + 4.0) - 0.5));
             let d = big * (0.3 + 0.35 * fa * (0.6 + h01(fi, sd + 5.0)));
             let v = [u[0] + sp * r[0], el, u[2] + sp * r[1]];
-            let pal = if lv == 1 { PAL_HIT } else { PAL_JADE };
+            let pal = if lv == 1 { PAL_HIT } else { at.pal };
             fx_shard(c, m[0] + d * v[0], m[1] + d * v[1], m[2] + d * v[2], v[0], v[1], v[2], 0.22 * big, 0.025, 0.05, sd + 10.0 + fi, pal, 1.0 - 0.22 * fa, 0.3);
         }
     }
@@ -192,7 +206,7 @@ fn shot(c: &mut Ctx, m: [f32; 3], at: &At, lv: usize, len: f32, a: i64) {
         if k > 0.02 {
             let (p, d) = ([m[0] + 0.2 * u[0], m[1], m[2] + 0.2 * u[2]], [(len - 0.2) * u[0], 0.0, (len - 0.2) * u[2]]);
             let band = |pal: f32, s: f32, h: f32, k: f32| Toon { heat: [1.0, h], wob: 0.03, segs: 3, k1: toon_a(pal, 0.85 * k), ..Toon::new(s - fa, toon_a(pal, k)) };
-            toon_ribbon(c, p, d, w, 0.7 * w, &band(PAL_JADE, -760.0, 0.8, 0.98 * k));
+            toon_ribbon(c, p, d, w, 0.7 * w, &band(at.pal, -760.0, 0.8, 0.98 * k));
             if fa < hold {
                 toon_ribbon(c, p, d, 0.35 * w, 0.25 * w, &band(PAL_HIT, -761.0, 1.0, 0.95));
             }
@@ -205,7 +219,7 @@ fn shot(c: &mut Ctx, m: [f32; 3], at: &At, lv: usize, len: f32, a: i64) {
                 let off = (0.03 + w) + 0.035 * fa * (0.4 + h01(fi, sd + 22.0)) * big;
                 let o = [f_cos(an) * r[0], f_sin(an), f_cos(an) * r[1]];
                 let q = [0, 1, 2].map(|j| m[j] + s * u[j] + off * o[j]);
-                fx_shard(c, q[0], q[1], q[2], u[0], 0.25 * o[1], u[2], (0.16 + 0.1 * h01(fi, sd + 23.0)) * big, 0.03 * big, 0.04, sd + 30.0 + fi, PAL_JADE, k, 0.2);
+                fx_shard(c, q[0], q[1], q[2], u[0], 0.25 * o[1], u[2], (0.16 + 0.1 * h01(fi, sd + 23.0)) * big, 0.03 * big, 0.04, sd + 30.0 + fi, at.pal, k, 0.2);
             }
         }
         // 萬物貫通: rings bursting off the line where it goes through
@@ -216,7 +230,7 @@ fn shot(c: &mut Ctx, m: [f32; 3], at: &At, lv: usize, len: f32, a: i64) {
                     let an = FRAC_PI_4 * q as f32 + 0.4 * j as f32;
                     let o = [f_cos(an) * r[0], f_sin(an), f_cos(an) * r[1]];
                     let p = [0, 1, 2].map(|x| m[x] + dd * u[x] + rr * o[x]);
-                    fx_shard(c, p[0], p[1], p[2], o[0], o[1], o[2], 0.2, 0.03, 0.04, sd + 60.0 + (q + 8 * j) as f32, PAL_JADE, kk, 0.3);
+                    fx_shard(c, p[0], p[1], p[2], o[0], o[1], o[2], 0.2, 0.03, 0.04, sd + 60.0 + (q + 8 * j) as f32, at.pal, kk, 0.3);
                 }
             }
         }
@@ -260,7 +274,7 @@ fn br_charge(c: &mut Ctx, h: i64, at: &At) {
     if lv == 3 && p >= 1.0 {
         fx_disc(c, t[0], t[1], t[2], 0.12 + 0.04 * fl, 0.03, 727.0, PAL_HIT, 0.95, 0.95);
     }
-    aim_light(c, mz, if lv == 3 { at.ahead(LINE_MAX) } else { at.ahead(f_max(0.6, at.dist - 0.3)) }, lv, 0.8 + 0.2 * fl);
+    aim_light(c, mz, if lv == 3 { at.ahead(LINE_MAX) } else { at.ahead(f_max(0.6, at.dist - 0.3)) }, lv, 0.8 + 0.2 * fl, PAL_JADE);
     for i in 0..2 + 3 * lv {
         let fi = i as f32;
         let ph = ((h + 5 * i as i64) % 16) as f32 / 16.0;

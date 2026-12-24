@@ -392,6 +392,18 @@ pub fn paint_wave(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], m: [f32; 3], w: f32, 
     true
 }
 
+/// One flake lying still at POS: along DIR, its face NRM, SIZE long and wide (a plain stroke with the flakes off).
+pub fn lay_flake(c: &mut Ctx, pos: [f32; 3], dir: [f32; 3], nrm: [f32; 3], size: [f32; 2], col: [f32; 3], glow: f32) {
+    if size[0] <= 0.004 {
+        return;
+    }
+    if c.fx.paint_mesh != 0 {
+        return flake(c, pos, dir, nrm, unit(cross(dir, nrm)), [0.0, 0.0], size, col, glow);
+    }
+    let e = |k: f32| [0, 1, 2].map(|j| pos[j] + k * size[0] * dir[j]);
+    super::shapes::fx_line(c, e(-0.5), e(0.5), 0.5 * size[1], col[0], col[1], col[2], 0.8, super::Mode::Alpha, 0.5 * size[1], 0.8);
+}
+
 /// A curved band of flakes: AT(u) its middle line (a point, the unit direction out across it, the half-thickness there), N flakes lying
 /// along it. The paints run across it, the first on the inner edge and the last on the outer one. BURST > 0 seconds after it broke: every
 /// flake flies out from where it lay, tumbles and falls. False when the flakes are off.

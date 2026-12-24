@@ -1,6 +1,7 @@
 //! The draw core (docs/bevy/M3A_NOTES.md §5): a rendered frame's picture as the arrays `r_frame` gets (`FrameOut`), made by
 //! `draw_frame` in GAME-FRAME's order after the steps (duel/lisp/main.lisp GAME-FRAME, draw.lisp DRAW-SCENE, render.lisp END-FRAME).
 pub mod barro;
+pub mod barro_wings;
 pub mod camera;
 pub mod consing;
 pub mod debug;

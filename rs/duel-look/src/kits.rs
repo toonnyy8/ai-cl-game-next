@@ -368,11 +368,12 @@ pub struct KitState<'d> {
     pub ru_cloth: [rukia::BkCloth; 2],
     /// Lille's last shot per side (draw/barro.rs).
     pub br: [barro::BrLook; 2],
+    pub br_wings: [crate::draw::barro_wings::Wings; 2],
 }
 
 impl KitState<'_> {
     pub fn new(kn: &KitKnobs) -> Self {
-        KitState { ke_look: [0.0; 32], ic: ichigo::IcState::new(), hs: hisagi::HsLook::new(&kn.hs), hs_cine: [0.0; 4], ya: yama::YaLook::default(), ya_cine: Default::default(), ru: Default::default(), ru_cloth: Default::default(), br: Default::default() }
+        KitState { ke_look: [0.0; 32], ic: ichigo::IcState::new(), hs: hisagi::HsLook::new(&kn.hs), hs_cine: [0.0; 4], ya: yama::YaLook::default(), ya_cine: Default::default(), ru: Default::default(), ru_cloth: Default::default(), br: Default::default(), br_wings: Default::default() }
     }
 }
 
@@ -400,11 +401,15 @@ fn ru_draw(c: &mut Ctx, _shake: Shake, m: &Match, e: Entity, sides: &Sides, di: 
 }
 
 #[allow(clippy::too_many_arguments)]
-fn br_draw(c: &mut Ctx, _shake: Shake, m: &Match, e: Entity, sides: &Sides, di: &mut DrawIn, _d: &Data, _rdt: f32) {
+fn br_draw(c: &mut Ctx, _shake: Shake, m: &Match, e: Entity, sides: &Sides, di: &mut DrawIn, _d: &Data, rdt: f32) {
     let Some(f) = m.fighter.get(e) else { return };
+    if di.md.alpha > 0.5 && matches!(di.md.body, "lille-jilliel" | "lille-jilliel-kin" | "lille-shin") {
+        return br_awake(c, m, e, f, sides, di, rdt);
+    }
     if di.md.alpha > 0.5 && di.md.weapon == "diagramm" {
         let ((p, yaw), side) = (sides.at(m, e), f.side as usize);
-        let at = barro::At { p, yaw, dist: f.dist, jm: &di.md.joints, side };
+        let mz = crate::rig::body_weapon_point(&di.md.joints, barro::MUZZLE);
+        let at = barro::At { p, yaw, dist: f.dist, jm: &di.md.joints, side, mz, pal: crate::fx::shapes::PAL_JADE };
         barro::br_draw(c, &mut di.ks.br[side], f, f.mv.map(|id| duel_sim::fighter::mv(m, id)), &at);
         // the left eye open (R4): its mesh over the shut lid, and the mark flaring as it opens
         if duel_sim::barro::hooks::eye_open(m, e) {
@@ -417,6 +422,22 @@ fn br_draw(c: &mut Ctx, _shake: Shake, m: &Match, e: Entity, sides: &Sides, di: 
             }
         }
     }
+}
+
+/// Jilliel and the owl: the wings, the halo, and the lines from a wing's tip.
+#[allow(clippy::too_many_arguments)]
+fn br_awake(c: &mut Ctx, m: &Match, e: Entity, f: &Fighter, sides: &Sides, di: &mut DrawIn, rdt: f32) {
+    use crate::draw::barro_wings as bw;
+    let ((p, yaw), side, owl) = (sides.at(m, e), f.side as usize, di.md.body == "lille-shin");
+    let mv = f.mv.map(|id| duel_sim::fighter::mv(m, id));
+    let (strike, spread, shot) = barro::wing_beat(f, mv);
+    let loaded = m.gauges.get(e).map_or(0, |g| g.meter as i64);
+    let wp = bw::WingPose { owl, loaded, strike, spread, shot, alpha: di.md.alpha };
+    bw::wings(c, &mut di.ks.br_wings[side], &di.md.joints, yaw, &wp, rdt);
+    bw::halo(c, &di.md.joints, yaw, owl, false, di.md.alpha);
+    let mz = bw::line_from(&di.md.joints, yaw);
+    let pal = if owl { crate::fx::shapes::PAL_GOLD } else { crate::fx::shapes::PAL_JADE };
+    barro::br_draw(c, &mut di.ks.br[side], f, mv, &barro::At { p, yaw, dist: f.dist, jm: &di.md.joints, side, mz, pal });
 }
 
 #[allow(clippy::too_many_arguments)]
