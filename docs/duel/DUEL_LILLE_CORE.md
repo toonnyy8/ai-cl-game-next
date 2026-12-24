@@ -40,6 +40,23 @@ load; Yamamoto's rows are the byte-identical control. Gates: cvc 88 / 193 / 224,
 costs: gzip wasm, startup heap (cap 128 MB; §950 measured 118.6 MB; Rukia's doc puts a kit's meshes at ~4 MB). The result goes into
 `tools/port/lille-extract/RESULT.md` and then here.
 
+### 3.1 The spike's result (2026-12-25, branch `lille-art` 3397a52f, held; checked by the lead)
+
+- Method: `tools/port/lille-extract/` (the variant takes env `LILLE_ART`, a colon-separated list, load order `lille-art`, `lille-clips`, `barro-art`,
+  `barro-draw`; only data forms evaluated). The prebuilt image is 32-bit: it needs the 32-bit host ECL (`ecl-emscripten-host/bin/ecl`), not
+  `/usr/local/bin/ecl`. No stubs, no form errored. Control (no extra files) is byte-identical to the data before Rukia's spike.
+- Rows added (additions only, checked by diff): bodies 4 (`lille`, `lille-jilliel`, `lille-jilliel-kin`, `lille-shin`), weapons 31, poses 183,
+  clips 126, `tables.json` `grip_clips` + `br-f2`. Checksum `d7f574ce1b7be7fe` → `3afd4f88ce777f00`; two test pins moved (`data.rs`, `fk.rs`: `lb-` / `br-`
+  clips without a key).
+- Gates (the agent's; the lead re-ran `check-data` PASS and `cvc --check` 88): tests 673 / 0 / 8, clippy 0, cvc 88 / 193 / 224, draw 2 OK + 137 RETIRED with
+  `allocs 0`, page-smoke all rows. Play unchanged.
+- **Cost**: gzip wasm +169 KB; startup heap **116.4 → 122.9 MB (+6.5 MB) although nothing reads the rows**: the baked weapon vertices make
+  `weapons.json` 2.36 → 4.96 MB, embedded and parsed at startup. About 5 MB are left under the 128 MB cap, and building his meshes would add ~4 MB
+  (an estimate), so batch 1 **must** cut it: (a) rebuild weapon vertices at load from hand-ported builders instead of baking, (b) parse / build
+  only the kits in play, or (c) raise the cap (the user's call: 「可以超過上限」 was said for Rukia, DEVLOG §929).
+- Not ported (batch work, `RESULT.md`): 42 look `defun-fast`, 4 `defcine`, 4 `defsound`, the look tables (`*lb-stretch*`, `*lb-no-conv*`,
+  `*lb-sweep-clips*`), `*lb-strike-points*` and `*lb-butt*` (typed by hand for the FK test), `mesh_ids`, the `PORTED` entry, kit / move rows.
+
 ## 4. The ledger: what the old Lille did, and what it becomes (AGENTS.md "a replacement keeps what it replaces")
 
 Built from `DUEL_LILLE_V3`'s last state and its user words. K / L / U / I / O are unbound in the core system and a core kit never guards
