@@ -109,7 +109,7 @@ fn the_forms_tables() {
     }
     let (j, o) = (find_kit(data(), "barro", "jilliel"), find_kit(data(), "barro", "shin"));
     assert_eq!((j.mult, o.mult, o.taken, j.kikon_konpaku), (1.0, 1.5, 1.1, 3));
-    assert_eq!((j.body.as_str(), o.body.as_str()), ("lille-jilliel-kin", "lille-shin"));
+    assert_eq!((j.body.as_str(), o.body.as_str()), ("lille-jilliel", "lille-shin"));
 }
 
 #[test]

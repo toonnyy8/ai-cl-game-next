@@ -29,6 +29,7 @@ fn frame(sc: &mut Scene, m: &mut Match, s: &mut Search, out: &mut FrameOut) {
 /// their look forms, the frames whose look forms asked for the pre-duck).
 fn play(att: Character, cine: CineName) -> (Option<i64>, Vec<i64>, Vec<i64>) {
     let (mut sc, mut m, mut s, mut out) = (Scene::new(data(), inputs()), Match::new(data()), Search::new(), FrameOut::default());
+    m.rulings.slow_getsuga = true; // (the page's lengths of Ichigo's two Getsuga Kikons)
     flow::go_title(&mut m);
     (m.picks, m.mode, m.match_seed, m.skip_cines) = ([att, Character::Kenpachi], Mode::VsCpu, 1, true);
     flow::start_match(&mut m, &mut s);

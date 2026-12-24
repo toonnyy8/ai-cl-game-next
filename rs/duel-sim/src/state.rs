@@ -352,11 +352,14 @@ pub struct Rulings {
     pub cine_during_per_step: bool,
     /// 2026-12-22 「好」 (DUEL_AI_ONE stage 1): `cpu::one`'s kits play with the one brain.
     pub one_brain: bool,
+    /// 2026-12-25 「節奏都太快了，還沒看清楚每個鏡頭的動作就結束了」 (DUEL_ICHIGO): Ichigo's two Getsuga Kikons run 326 f (off: the frozen 186 /
+    /// 180, so the key's CPU matches hold; their looks are redrawn either way).
+    pub slow_getsuga: bool,
 }
 
 impl Rulings {
     /// Every ruling on: the page's play.
-    pub const ALL: Rulings = Rulings { hs_clear_shikai: true, practice_aw_live: true, dummy_nil_no_cancel: true, cine_during_per_step: true, one_brain: true };
+    pub const ALL: Rulings = Rulings { hs_clear_shikai: true, practice_aw_live: true, dummy_nil_no_cancel: true, cine_during_per_step: true, one_brain: true, slow_getsuga: true };
 }
 
 impl Match {

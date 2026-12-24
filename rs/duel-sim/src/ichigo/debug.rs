@@ -37,7 +37,7 @@ pub fn ichigo_debug(m: &mut Match, s: &mut Search, c: i64) {
         use IcCine::*;
         let i = ((c - 75000) / 80).min(6) as usize;
         let name = [Kikon, KessaKikon, Kessa, KessaGetsuga, HeavyKikon, RushKikon, ChainKikon][i];
-        let step = if name.frames() > 240 { 6 } else { 3 }; // (the two Getsuga Kikons run 326 f: DUEL_ICHIGO, 2026-12-25)
+        let step = if name.frames() > 240 && m.rulings.slow_getsuga { 6 } else { 3 }; // (the two Getsuga Kikons run 326 f: DUEL_ICHIGO, 2026-12-25)
         return ichigo_cine_at(m, s, name, step * ((c - 75000) % 80));
     }
     let (k, b) = (c % 100, (c - 74000) / 100);
