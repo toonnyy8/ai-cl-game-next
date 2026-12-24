@@ -23,7 +23,7 @@ pub const PORTED: [(&str, &[&str]); 6] = [("kenpachi", &[]), ("ichigo", &[]), ("
 
 /// One mesh as `r_mesh_new` gets it: 9 floats a vertex (position, normal, sRGB colour).
 pub struct MeshData {
-    pub floats: Vec<f32>,
+    pub floats: std::sync::Arc<Vec<f32>>,
 }
 
 /// A body's meshes by the Lisp's indices: PARTS per joint, EXTRAS and HULLS in BUILD-PARTS' list order.
@@ -292,7 +292,10 @@ pub struct Meshes {
 
 /// duel-data's registry: path -> id. `grow` is the next free id for an art pack's meshes (`Meshes::build_art`): a path the frozen
 /// registry does not hold gets the next id above it, in build order.
-struct Registry(BTreeMap<String, u32>, Option<u32>);
+struct Registry(BTreeMap<String, u32>, Option<u32>, Built);
+/// The vertex data built so far, by hash: a fighter's forms share most of their pieces, and equal ones are kept once until the upload
+/// (the startup heap: DEVLOG §964).
+type Built = std::collections::HashMap<u64, Vec<std::sync::Arc<Vec<f32>>>>;
 
 impl Meshes {
     pub fn get(&self, id: u32) -> Option<&MeshData> {
@@ -307,7 +310,7 @@ impl Meshes {
         self.meshes.iter().enumerate().filter(|m| m.1.is_some()).map(|m| m.0 as u32)
     }
 
-    fn put(&mut self, reg: &mut Registry, path: &str, floats: Vec<f32>) -> u32 {
+    fn put(&mut self, reg: &mut Registry, path: &str, mut floats: Vec<f32>) -> u32 {
         let id = match (reg.0.get(path), reg.1.as_mut()) {
             (Some(i), _) => *i,
             (None, Some(next)) => {
@@ -323,6 +326,22 @@ impl Meshes {
         }
         let slot = &mut self.meshes[id as usize];
         assert!(slot.is_none(), "mesh {path} (id {id}) built twice");
+        let key = {
+            use std::hash::Hasher;
+            let mut h = std::hash::DefaultHasher::new();
+            floats.iter().for_each(|f| h.write_u32(f.to_bits()));
+            h.finish()
+        };
+        let same = reg.2.entry(key).or_default();
+        let floats = match same.iter().find(|v| ***v == floats) {
+            Some(v) => v.clone(),
+            None => {
+                floats.shrink_to_fit();
+                let v = std::sync::Arc::new(floats);
+                same.push(v.clone());
+                v
+            }
+        };
         *slot = Some(MeshData { floats });
         id
     }
@@ -402,7 +421,7 @@ impl Meshes {
     /// docs/duel/DUEL_LILLE_CORE.md). Their ids start at `first_id` (the `Ids::next_id` of what is built: above the frozen registry, so no
     /// other kit's id moves), in this build order: weapons by name, then bodies by name. Upload `.filled()` and `ids.merge(m.ids)`.
     pub fn build_art(d: &Data, pack: &duel_data::ArtPack, first_id: u32) -> Meshes {
-        let mut reg = Registry(BTreeMap::new(), Some(first_id));
+        let mut reg = Registry(BTreeMap::new(), Some(first_id), Built::new());
         let mut m = Meshes {
             meshes: Vec::new(),
             ids: Ids { bodies: BTreeMap::new(), weapons: BTreeMap::new(), shadow: 0, stage: StageIds { floor: 0, walls: 0, town: 0, burnt: 0, rocks: vec![] }, flake: 0, weapon_samples: BTreeMap::new(), next_id: first_id, arts: vec![duel_data::ART_KIT] },
@@ -422,7 +441,7 @@ impl Meshes {
 
     pub fn build(d: &Data) -> Meshes {
         let table = d.mesh_ids();
-        let mut reg = Registry(table.iter().map(|(id, p, _)| (p.clone(), *id)).collect(), None);
+        let mut reg = Registry(table.iter().map(|(id, p, _)| (p.clone(), *id)).collect(), None, Built::new());
         let reg = &mut reg;
         let n = table.iter().map(|t| t.0 as usize + 1).max().unwrap_or(0);
         let mut m = Meshes {
