@@ -7,7 +7,7 @@ use crate::components::Phase;
 use crate::ecs::Entity;
 use crate::fighter::{enter_main, fighter, fighter_mut, id_of, kit_of, opp_of, pos_of, set_slide, side_name, turn_to_opp, yaw_of};
 use crate::kit::{kit_move, HitCx};
-use crate::rules::{track_step, Res};
+use crate::rules::Res;
 use crate::state::Match;
 
 /// His pips now (0..=3): the HUD reads this.
@@ -98,7 +98,7 @@ pub fn back_6(m: &mut Match, e: Entity) {
 
 /// `BR-AIM` (the frame before each of SANREN's shots): turn the muzzle on the opponent where he stands now (the shoulder turns).
 pub fn aim(m: &mut Match, e: Entity) {
-    turn_to_opp(m, e, track_step(360.0));
+    turn_to_opp(m, e, std::f32::consts::PI); // (a full turn: the whole step, not one frame's 6 degrees)
 }
 
 /// `BR-SNIPE-TICK` (the snipe's tick, every Hold-phase step): the SP button let go (the phone: the thumb out of the SP zone) after
