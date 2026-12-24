@@ -601,6 +601,7 @@ impl<'d> Hud<'d> {
             let px = x + dir * (4.7 + 1.9 * i as f32) * u;
             if i < eyes {
                 let col = if eyes == 3 { col_mix(c.jade, c.white, 0.2 + 0.7 * pulse) } else { c.jade };
+                p.clip(-1e6, -1e6, 1e6, 1e6, 0.0, 1.0, 0); // (RECT leaves its own)
                 p.poly(out, &[px - 0.75 * u, cy, px, cy - 0.45 * u, px + 0.75 * u, cy, px, cy + 0.45 * u], col, col);
                 p.rect(out, px - 0.18 * u, cy - 0.24 * u, 0.36 * u, 0.48 * u, c.ink, None);
             } else {

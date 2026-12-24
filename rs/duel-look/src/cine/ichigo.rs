@@ -1264,7 +1264,7 @@ fn brush_burst(c: &mut Ctx, o: [f32; 3], u: f32) {
         let a = std::f32::consts::TAU * (i as f32 + 0.6 * h(1.0)) / 11.0;
         // (shorter toward the title's side)
         let l = g * (1.5 + 2.3 * h(2.0)) * (1.0 + 0.12 * u) * if f_cos(a) < 0.0 { 0.75 } else { 1.0 };
-        let (curl, w) = (if i % 2 == 0 { 1.0 } else { -1.0 } * (1.3 + 1.5 * h(4.0)), 0.13 + 0.12 * h(3.0));
+        let (curl, w) = (if i % 2 == 0 { 1.0 } else { -1.0 } * (0.5 + 0.8 * h(4.0)), 0.13 + 0.12 * h(3.0));
         // out and curling over at the end, thick at the shoulder and thin at both ends
         let at = move |s: f32| {
             let (r, t) = (l * f_sin(1.75 * s), a + curl * s * s * s);
