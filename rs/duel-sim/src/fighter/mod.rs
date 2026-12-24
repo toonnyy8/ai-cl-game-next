@@ -554,7 +554,8 @@ pub fn awaken_state_p(m: &Match, e: Entity) -> bool {
 pub fn awaken_ready_p(m: &Match, e: Entity) -> bool {
     let g = m.gauges.get(e).expect("gauges");
     let k = kit_of(m, e);
-    (k.awaken_form.is_some() || k.awakening)
+    hooks_of(m, e).awaken_gate.is_none_or(|h| h(m, e)) // (a kit's own gate: Lille's eye, DUEL_LILLE_CORE §7.1)
+        && (k.awaken_form.is_some() || k.awakening)
         && crate::rules::awaken_allowed_p(&m.knobs, awaken_state_p(m, e), g.awaken, g.awakened)
 }
 

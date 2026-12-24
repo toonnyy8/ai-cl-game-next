@@ -4,7 +4,9 @@
 //! - 82002 / 82003 / 82004: set P1 pointer 1 / 2 / 3 (a scene first when none)
 //! - 82005: the probe line only
 //! - 82010..=82013: 0..3 pips
-use super::hooks::pips;
+//! - 82020..=82023: the left eye's openings 0..3 (closed)
+//! - 82030: 100 of P1's Reishi become white
+use super::hooks::{eyes, pips, white};
 use crate::cl::fmt_fixed_f32 as f2;
 use crate::components::Character;
 use crate::cpu::Search;
@@ -23,7 +25,16 @@ fn probe(m: &mut Match) {
     let p1 = m.p1;
     let Some(f) = m.fighter.get(p1) else { return };
     let g = m.gauges.get(p1).unwrap();
-    m.log.push(format!("duel barro ptr={} pips={} fs={} form={} dist={}", f.ptr, pips(m, p1), f2(g.fs, 1), f.form, f2(f.dist, 1)));
+    m.log.push(format!(
+        "duel barro ptr={} pips={} fs={} form={} dist={} eyes={} white={}",
+        f.ptr,
+        pips(m, p1),
+        f2(g.fs, 1),
+        f.form,
+        f2(f.dist, 1),
+        eyes(m, p1),
+        white(m, p1)
+    ));
 }
 
 pub fn barro_debug(m: &mut Match, s: &mut Search, c: i64) {
@@ -41,6 +52,14 @@ pub fn barro_debug(m: &mut Match, s: &mut Search, c: i64) {
         82010..=82013 => {
             let p1 = m.p1;
             m.gauges.get_mut(p1).unwrap().meter = (c - 82010) as f32;
+        }
+        82020..=82023 => {
+            let p1 = m.p1;
+            super::hooks::set_eyes(m, p1, c - 82020);
+        }
+        82030 => {
+            let p1 = m.p1;
+            super::hooks::give_white(m, p1, 100);
         }
         _ => {
             m.log.push(format!("no debug command {c}"));

@@ -369,6 +369,11 @@ hook_table! {
     kikon_worth "kikon-worth": fn(&mut Match, Entity) -> i64 = generic |m, e| crate::fighter::kit_of(m, e).kikon_konpaku as i64;
     /// (att n) -> n the Konpaku a core Kikon takes (CORE-SET-KIKON-N!).
     kikon_n "kikon-n": fn(&mut Match, Entity, i64) -> i64 = generic |_, _, n| n;
+    /// (e mode) E's burst of MODE has just started (BURST!, after the BLUE repel; generic: nothing).
+    burst "burst": fn(&mut Match, Entity, crate::components::Burst) = generic |_, _, _| {};
+    /// (e) false: the kit refuses E's awakening whatever the gauge (AWAKEN-READY-P, so the press, the CPU and the HUD all see it;
+    /// generic: true, DUEL_LILLE_CORE §7.1's eye).
+    awaken_gate "awaken-gate": fn(&Match, Entity) -> bool = generic |_, _| true;
     /// (e other mv hz) his move or hazard took part in a triangle cancel (CORE-CANCEL-HOOK!).
     cancel "cancel": fn(&mut Match, Entity, Entity, Option<MoveId>, Option<Entity>) = generic |_, _, _, _, _| {};
     /// (def lost left) a Kikon / Soul Break settled on him (SETTLE-KONPAKU).

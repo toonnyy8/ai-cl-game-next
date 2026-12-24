@@ -314,6 +314,16 @@ fn absent_hook_is_the_generic_rule() {
                 duel_sim::core_sim::core_cancel_hook(&mut m, a, b, None, None);
                 String::new()
             }
+            "burst" => {
+                duel_sim::gauges::burst(&mut m, a, duel_sim::components::Burst::Orange);
+                format!("{:?}", m.gauges.get(a).unwrap().burst)
+            }
+            "awaken-gate" => {
+                let g = m.gauges.get_mut(a).unwrap();
+                g.awaken = m.knobs.awaken_max;
+                g.aw_full = true;
+                format!("{}", duel_sim::fighter::awaken_ready_p(&m, a))
+            }
             "clash" => {
                 duel_sim::core_sim::core_clash(&mut m, a, b);
                 format!("{}", m.fighter.get(a).unwrap().clash_t)
@@ -393,6 +403,8 @@ fn probe(key: &str) -> Hooks {
         "lv" => Hooks { lv: Some(|_, _| { probed(); 99 }), ..n },
         "kikon-worth" => Hooks { kikon_worth: Some(|m, e| { probed(); duel_sim::fighter::kit_of(m, e).kikon_konpaku as i64 }), ..n },
         "kikon-n" => Hooks { kikon_n: Some(|_, _, x| { probed(); x }), ..n },
+        "burst" => Hooks { burst: Some(|_, _, _| probed()), ..n },
+        "awaken-gate" => Hooks { awaken_gate: Some(|_, _| { probed(); true }), ..n },
         "cancel" => Hooks { cancel: Some(|_, _, _, _, _| probed()), ..n },
         "settled" => Hooks { settled: Some(|_, _, _, _| probed()), ..n },
         "bind-damage" => Hooks { bind_damage: Some(|_, _, _, _, _| probed()), ..n },
@@ -780,4 +792,33 @@ fn float_damage_windows_refused_at_load() {
         let msg = e.downcast_ref::<String>().expect("a formatted panic");
         assert!(msg.contains(duel_sim::combat::FLOAT_DMG) && msg.contains("ke-z-j1"), "{msg}");
     }
+}
+
+/// The awakening gate hook (a kit's own veto, Lille's eye): a full gauge awakens a fighter unless his kit's gate says no, whatever the
+/// rest; no gate (the generic rule) never vetoes.
+#[test]
+fn awaken_gate_vetoes_a_full_gauge() {
+    use duel_sim::components::{Character, Form};
+    use duel_sim::ecs::Entity;
+    use duel_sim::state::Match;
+    let data: &'static Data = Box::leak(Box::new(Data::embedded()));
+    let ready = |gate: Option<fn(&Match, Entity) -> bool>| {
+        let mut m = Match::new(data);
+        m.picks = [Character::Kenpachi, Character::Ichigo];
+        duel_sim::flow::spawn_pair(&mut m, true, true);
+        let a = m.p1;
+        for &c in Character::ALL {
+            for &f in Form::ALL {
+                if let Some(r) = std::sync::Arc::make_mut(&mut m.kits).row_mut(c, f) {
+                    r.hooks = Hooks { awaken_gate: gate, ..Hooks::NONE };
+                }
+            }
+        }
+        let g = m.gauges.get_mut(a).unwrap();
+        g.awaken = m.knobs.awaken_max;
+        g.aw_full = true;
+        duel_sim::fighter::awaken_ready_p(&m, a)
+    };
+    assert!(ready(None) && ready(Some(|_, _| true)), "a full gauge awakens him");
+    assert!(!ready(Some(|_, _| false)), "his kit's gate says no");
 }

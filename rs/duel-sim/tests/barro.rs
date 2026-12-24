@@ -2,8 +2,8 @@
 //! knockdowns), Mod+P refused, the instant lines and their dodge, the pips (load, spend, miss, zero), pointer 2's flash-step restore,
 //! the snipe's hold (tap vs hold, 29 / 30 / 59 / 60 / 90 f, the 42 f whiff), the back-slides, the debug scene, a CPU match.
 use duel_data::{Data, MoveClass};
-use duel_sim::barro::hooks::pips;
-use duel_sim::barro::state::{snipe_level, snipe_move};
+use duel_sim::barro::hooks::{eye_open, eyes, give_white, pips, set_eyes, white};
+use duel_sim::barro::state::{snipe_level, snipe_move, EYE_INVULN, WHITE_WAIT};
 use duel_sim::components::{Button, Character, Phase, State};
 use duel_sim::cpu::Search;
 use duel_sim::fighter::{id_of, mv, pos_of};
@@ -211,8 +211,8 @@ fn the_snipe_line_crosses_the_arena() {
     assert_eq!(line_run("lb-n1b", 9.5, Some(4)), None);
 }
 
-/// R5 (amending R3): his line is judged by the triangle as its segment's class: against the foe's J (NA) it cancels, nobody is hurt,
-/// and a cancel loads no pip (it is no hit).
+/// R5 (amending R3): his line is judged by the triangle as its segment's class: against the foe's J (NA) it cancels, nobody is hurt
+/// (the foe loses nothing; he holds the white, `white_reishi_*` below), and a cancel loads no pip (it is no hit).
 #[test]
 fn a_line_is_a_triangle_class_and_a_cancel_loads_nothing() {
     let (mut m, mut s) = scene(1.5);
@@ -224,7 +224,8 @@ fn a_line_is_a_triangle_class_and_a_cancel_loads_nothing() {
     duel_sim::fighter::start_move(&mut m, p2, j1, Some(Button::Quick));
     step_n(&mut m, &mut s, 40);
     assert!(m.log.iter().any(|l| l.contains("CANCEL")), "{:?}", m.log);
-    assert_eq!((reishi(&m), m.gauges.get(p1).unwrap().reishi.f(), pips(&m, p1)), (1300.0, 1300.0, 0));
+    assert_eq!((reishi(&m), m.gauges.get(p1).unwrap().reishi.f(), pips(&m, p1)), (1300.0, 1300.0 - white(&m, p1) as f32, 0), "his Reishi is down by the white");
+    assert_eq!(white(&m, p1), half(line_damage("lb-n1a")), "half of what the snap deals");
 }
 
 // ---------------------------------------------------------------- the pips (§12.2)
@@ -461,3 +462,406 @@ fn debug_82000_sets_the_scene_and_a_cpu_match_runs() {
         println!("Lille vs {foe:?}: {} steps, {named:?}", m.match_tick);
     }
 }
+
+// ---------------------------------------------------------------- white Reishi (R5, DUEL_LILLE_CORE §7.2)
+
+fn white_lines(m: &Match) -> usize {
+    m.log.iter().filter(|l| l.contains(" white +")).count()
+}
+
+/// Half of a window's damage, rounded to even as the sim does (the damage a line deals is scaled by his kit: 30 -> 13).
+fn half(d: i64) -> i64 {
+    (d as f32 * 0.5).round_ties_even() as i64
+}
+
+fn j1_of_kenpachi(m: &Match) -> duel_sim::components::MoveId {
+    let kk = find_kit(data(), "kenpachi", "base");
+    id_of(m, kit_command_move(data(), kk, "q").expect("his J1"))
+}
+
+/// Lille starts `seg` 1.5 m from Kenpachi, who starts his J1 at once (the two meet: a cancel); both brains off, the log on. Runs until
+/// the white is charged (at most 40 steps); returns the match and its search.
+fn cancel_run(seg: &str) -> (Match, Search) {
+    let (mut m, mut s) = scene(1.5);
+    m.log_on = true;
+    assert!(start(&mut m, seg));
+    let (j1, p2) = (j1_of_kenpachi(&m), m.p2);
+    duel_sim::fighter::start_move(&mut m, p2, j1, Some(Button::Quick));
+    for _ in 0..40 {
+        step_n(&mut m, &mut s, 1);
+        if white(&m, m.p1) > 0 {
+            return (m, s);
+        }
+    }
+    panic!("no white after 40 steps: {:?}", m.log);
+}
+
+/// The damage the first window of `seg` deals to a standing foe 1.5 m away (what a cancel of it would have dealt).
+fn line_damage(seg: &str) -> i64 {
+    let (mut m, mut s) = scene(1.5);
+    m.log_on = true;
+    assert!(start(&mut m, seg));
+    step_n(&mut m, &mut s, 45);
+    let l = m.log.iter().find_map(|l| l.split("P1 dealt ").nth(1)).unwrap_or_else(|| panic!("{seg} never lands: {:?}", m.log));
+    l.split(':').next().unwrap().parse().unwrap()
+}
+
+/// One cancel of the snap charges exactly once, half of its window, off his Reishi at once, and not as damage: no taken stats,
+/// nothing dealt by Kenpachi, no awakening gauge, Kenpachi unhurt.
+#[test]
+fn white_reishi_a_cancelled_snap_charges_once() {
+    let d = line_damage("lb-n1a");
+    assert!(d > 0);
+    let (mut m, mut s) = cancel_run("lb-n1a");
+    let (p1, p2) = (m.p1, m.p2);
+    assert_eq!((white(&m, p1), m.gauges.get(p1).unwrap().reishi.int(), reishi(&m)), (half(d), Some(1300 - half(d)), 1300.0), "the foe is unhurt");
+    step_n(&mut m, &mut s, 100); // (the cancel's bounce, the 2 s wait not yet over)
+    assert_eq!(white_lines(&m), 1, "one cancel, one charge: {:?}", m.log);
+    let (g1, g2) = (m.gauges.get(p1).unwrap(), m.gauges.get(p2).unwrap());
+    assert_eq!((g1.taken_melee, g1.taken_ranged, g2.dealt, g1.grey), (0, 0, 0, 0), "white is not damage");
+    assert_eq!(g1.reishi.int(), Some(1300 - half(d)));
+}
+
+/// SANREN (three windows) cancelled in its first shot charges once, however many of its windows overlap the exchange; the snipe's tap
+/// charges half of its own window; a spent pip's +40 % is in the window's damage.
+#[test]
+fn white_reishi_once_per_cancel_and_by_the_window() {
+    let d = line_damage("lb-n2c");
+    let (mut m, mut s) = cancel_run("lb-n2c");
+    step_n(&mut m, &mut s, 60);
+    assert_eq!((white(&m, m.p1), white_lines(&m)), (half(d), 1), "{:?}", m.log);
+    let d = line_damage("lb-n1b");
+    let (mut m, mut s) = cancel_run("lb-n1b");
+    step_n(&mut m, &mut s, 5);
+    assert_eq!((white(&m, m.p1), white_lines(&m)), (half(d), 1), "{:?}", m.log);
+    // a pip spent on SANREN: the window's damage carries the +40 % (read off a landed SANREN with a pip)
+    let pip_d = {
+        let (mut m, mut s) = scene(1.5);
+        m.log_on = true;
+        m.gauges.get_mut(m.p1).unwrap().meter = 1.0;
+        assert!(start(&mut m, "lb-n2c"));
+        step_n(&mut m, &mut s, 45);
+        let l = m.log.iter().find_map(|l| l.split("P1 dealt ").nth(1)).expect("it lands");
+        l.split(':').next().unwrap().parse::<i64>().unwrap()
+    };
+    assert!(pip_d > line_damage("lb-n2c"), "the pip's 40 %");
+    let (mut m, mut s) = scene(1.5);
+    m.log_on = true;
+    m.gauges.get_mut(m.p1).unwrap().meter = 1.0;
+    assert!(start(&mut m, "lb-n2c"));
+    let (j1, p2) = (j1_of_kenpachi(&m), m.p2);
+    duel_sim::fighter::start_move(&mut m, p2, j1, Some(Button::Quick));
+    step_n(&mut m, &mut s, 40);
+    assert_eq!((white(&m, m.p1), white_lines(&m)), (half(pip_d), 1), "{:?}", m.log);
+}
+
+/// The hook runs once per side for a cancel and may run again for the same pair of segments (a mutual cancel, a later window of the
+/// same move): the second call charges nothing; a new pair of segments does.
+#[test]
+fn white_reishi_the_same_cancel_is_never_charged_twice() {
+    let (mut m, _s) = cancel_run("lb-n1a");
+    let (p1, p2) = (m.p1, m.p2);
+    let (w, id) = (white(&m, p1), m.fighter.get(p1).unwrap().mv);
+    for _ in 0..3 {
+        duel_sim::core_sim::core_cancel_hook(&mut m, p1, p2, id, None);
+    }
+    assert_eq!((white(&m, p1), white_lines(&m)), (w, 1));
+    m.fighter.get_mut(p2).unwrap().cls_t += 1; // (another segment of his: a new cancel)
+    duel_sim::core_sim::core_cancel_hook(&mut m, p1, p2, id, None);
+    assert_eq!((white(&m, p1), white_lines(&m)), (2 * w, 2));
+}
+
+/// A melee segment's cancel charges nothing: J1 against Kenpachi's J1, the start delays swept until they meet (a cancel in the log).
+#[test]
+fn white_reishi_a_melee_cancel_charges_nothing() {
+    let mut cancels = 0;
+    for seg in ["lb-j1", "lb-j2", "lb-j3"] {
+        for delay in 0..16 {
+            let (mut m, mut s) = scene(1.5);
+            m.log_on = true;
+            assert!(start(&mut m, seg));
+            let (j1, p2) = (j1_of_kenpachi(&m), m.p2);
+            step_n(&mut m, &mut s, delay);
+            duel_sim::fighter::start_move(&mut m, p2, j1, Some(Button::Quick));
+            step_n(&mut m, &mut s, 40);
+            if m.log.iter().any(|l| l.contains("CANCEL")) {
+                cancels += 1;
+                assert_eq!((white(&m, m.p1), white_lines(&m)), (0, 0), "{seg} +{delay}: {:?}", m.log);
+            }
+        }
+    }
+    assert!(cancels >= 1, "the sweep meets J1 (a cancel) in at least a few starts: {cancels}");
+}
+
+/// The quiet clock (system frames since the white began or the last real damage), the wait's own count: the cancel's hit stop and slow
+/// motion run no system frames, so the wait is read off it and not off sim steps.
+fn quiet(m: &Match) -> i64 {
+    duel_sim::barro::state::br_ref(m, m.p1).map_or(0, |b| b.quiet)
+}
+
+/// The white returns after `WHITE_WAIT` (120 f) without real damage at 5 % of 1300 = 65 a second (the fractions carried): none before,
+/// all of it back after, exactly the white (never above the bar).
+#[test]
+fn white_reishi_returns_after_the_wait() {
+    let (mut m, mut s) = cancel_run("lb-n1b");
+    let p1 = m.p1;
+    let (w0, r0) = (white(&m, p1), m.gauges.get(p1).unwrap().reishi.int().unwrap());
+    assert!(w0 > 0 && r0 == 1300 - w0);
+    // the wait: quiet counts the system frames since the charge; 120 of them and nothing moves
+    let mut first_back = None;
+    for _ in 0..400 {
+        step_n(&mut m, &mut s, 1);
+        let (q, w, r) = (quiet(&m), white(&m, p1), m.gauges.get(p1).unwrap().reishi.int().unwrap());
+        assert_eq!(r, 1300 - w, "what leaves the white enters the bar, to the unit");
+        if q <= WHITE_WAIT {
+            assert_eq!(w, w0, "no return at quiet frame {q}");
+        } else if w < w0 && first_back.is_none() {
+            first_back = Some(q);
+        }
+        if w == 0 {
+            break;
+        }
+    }
+    assert_eq!(first_back, Some(WHITE_WAIT + 1), "the return begins right after the 120 quiet frames");
+    assert_eq!((white(&m, p1), m.gauges.get(p1).unwrap().reishi.int()), (0, Some(1300)), "exactly the white came back");
+    assert_eq!(m.log.iter().filter(|l| l.contains("white recovered")).count(), 1, "{:?}", m.log);
+    // the rate: 65 a second, the fractions carried: 12 white takes 12 frames (1.08 a frame) and 130 white 120
+    assert_eq!((0..60).map(|n| duel_sim::barro::state::white_back(1300, n)).sum::<i64>(), 65);
+}
+
+/// Real damage in the wait turns all the white real and restarts the wait: Kenpachi's J1 lands on him (his Reishi falls by the hit and
+/// the white stays gone for good); a new white after it waits the full 120 f again.
+#[test]
+fn white_reishi_a_hit_makes_it_real() {
+    let (mut m, mut s) = cancel_run("lb-n1b");
+    let p1 = m.p1;
+    let w0 = white(&m, p1);
+    step_n(&mut m, &mut s, 50);
+    assert_eq!(white(&m, p1), w0);
+    // the real hit: P2's J1 on the (idle) Lille, 1 m away
+    let (j1, p2) = (j1_of_kenpachi(&m), m.p2);
+    m.transform.get_mut(p2).unwrap().pos = {
+        let q = m.transform.get(p1).unwrap().pos;
+        [q[0] - 1.0, 0.0, q[2]]
+    };
+    duel_sim::cine::face_each_other(&mut m, p1, p2, None);
+    duel_sim::fighter::start_move(&mut m, p2, j1, Some(Button::Quick));
+    step_n(&mut m, &mut s, 30);
+    let r = m.gauges.get(p1).unwrap().reishi.int().unwrap();
+    assert!(r < 1300 - w0, "Kenpachi's J1 hit him: {r}");
+    assert_eq!(white(&m, p1), 0, "all of it is real now");
+    assert!(m.log.iter().any(|l| l.contains(&format!("white {w0} made real"))), "{:?}", m.log);
+    step_n(&mut m, &mut s, 400);
+    assert_eq!(m.gauges.get(p1).unwrap().reishi.int(), Some(r), "nothing returns");
+    // the wait starts over with the next white: a debug white of 40 waits 119 f untouched, then returns
+    give_white(&mut m, p1, 40);
+    step_n(&mut m, &mut s, 119);
+    assert_eq!((white(&m, p1), m.gauges.get(p1).unwrap().reishi.int()), (40, Some(r - 40)));
+    step_n(&mut m, &mut s, 60);
+    assert_eq!((white(&m, p1), m.gauges.get(p1).unwrap().reishi.int()), (0, Some(r)));
+}
+
+/// White never takes the last Reishi (his bar stays at 1, no Soul Break, no Konpaku lost); a WHITE burst does not clear it; a mid-match
+/// reset (a Kikon / Soul Break) does.
+#[test]
+fn white_reishi_floor_and_resets() {
+    let (mut m, mut s) = scene(1.5);
+    m.log_on = true;
+    let (p1, p2) = (m.p1, m.p2);
+    m.gauges.get_mut(p1).unwrap().reishi = 4.into();
+    let konpaku = m.gauges.get(p1).unwrap().konpaku;
+    assert!(start(&mut m, "lb-n1a"));
+    let j1 = j1_of_kenpachi(&m);
+    duel_sim::fighter::start_move(&mut m, p2, j1, Some(Button::Quick));
+    step_n(&mut m, &mut s, 40);
+    assert!(m.log.iter().any(|l| l.contains("CANCEL")), "{:?}", m.log);
+    assert_eq!((white(&m, p1), m.gauges.get(p1).unwrap().reishi.int()), (3, Some(1)), "{:?}", m.log);
+    assert_eq!((m.gauges.get(p1).unwrap().konpaku, m.soul_breaks.len()), (konpaku, 0));
+    assert!(!m.log.iter().any(|l| l.contains("SOUL BREAK")), "{:?}", m.log);
+    // a debug white at 1 Reishi takes nothing more
+    give_white(&mut m, p1, 500);
+    assert_eq!((white(&m, p1), m.gauges.get(p1).unwrap().reishi.int()), (3, Some(1)));
+    duel_sim::gauges::burst(&mut m, p1, duel_sim::components::Burst::White);
+    assert_eq!(white(&m, p1), 3);
+    duel_sim::round::reset_round(&mut m, p1, p2);
+    assert_eq!(white(&m, p1), 0);
+}
+
+// ---------------------------------------------------------------- the left eye (R4, DUEL_LILLE_CORE §7.1)
+
+/// Burst BLUE for P1: Kenpachi's J1 hits him (Stun), two combo hits counted, then the burst press (P) held until it takes. Returns
+/// the steps the press took.
+fn blue_burst(m: &mut Match, s: &mut Search) -> usize {
+    let (p1, p2) = (m.p1, m.p2);
+    let j1 = j1_of_kenpachi(m);
+    duel_sim::fighter::start_move(m, p2, j1, Some(Button::Quick));
+    for _ in 0..40 {
+        step_n(m, s, 1);
+        if m.fighter.get(p1).unwrap().state == State::Stun {
+            break;
+        }
+    }
+    assert_eq!(m.fighter.get(p1).unwrap().state, State::Stun, "Kenpachi's J1 hits him");
+    m.fighter.get_mut(p1).unwrap().combo_hits = 2;
+    m.gauges.get_mut(p1).unwrap().fs = 300.0;
+    m.pilot.get_mut(p1).unwrap().vpad.set(Button::Awaken as usize, true);
+    for i in 0..30 {
+        step_n(m, s, 1);
+        if m.gauges.get(p1).unwrap().burst.is_some() {
+            m.pilot.get_mut(p1).unwrap().vpad.set(Button::Awaken as usize, false);
+            return i;
+        }
+    }
+    panic!("no burst: {:?} {:?}", m.log, m.fighter.get(p1).unwrap().state);
+}
+
+/// A BLUE burst opens the eye (1 of 3) and he is invulnerable for `EYE_INVULN` (40) frames, double the burst's 20.
+#[test]
+fn eye_a_blue_burst_opens_it_and_he_is_untouchable_for_40_frames() {
+    let (mut m, mut s) = scene(1.2);
+    m.log_on = true;
+    let p1 = m.p1;
+    assert_eq!((eyes(&m, p1), eye_open(&m, p1)), (0, false));
+    blue_burst(&mut m, &mut s);
+    assert_eq!(m.gauges.get(p1).unwrap().burst, Some(duel_sim::components::Burst::Blue));
+    assert!(m.log.iter().any(|l| l.contains("eye opens (1/3)")), "{:?}", m.log);
+    assert_eq!((eyes(&m, p1), eye_open(&m, p1)), (1, true));
+    // frame by frame (system frames: the burst's hit stop and slow motion run none): invulnerable for exactly the 40, then not
+    let mut seen = std::collections::BTreeSet::new();
+    let mut last_inv = None;
+    for _ in 0..90 {
+        let inv = m.fighter.get(p1).unwrap().invuln;
+        if duel_sim::fighter::defender_state(&mut m, p1) == duel_sim::rules::DefState::Invuln {
+            seen.insert(inv);
+            last_inv = Some(m.match_tick);
+        }
+        step_n(&mut m, &mut s, 1);
+    }
+    assert_eq!(seen, (1..=EYE_INVULN).collect(), "invulnerable on the burst's invuln counts 40 down to 1, and no other");
+    assert!(last_inv.is_some() && !eye_open(&m, p1), "the eye closes after the 40 f (two openings short of the third)");
+}
+
+/// A real hit lands or misses by the 40: Kenpachi's J1 is started (at 1.2 m, after the burst) at every delay, and the frame its
+/// window opens meets his invulnerability counter at some value: a hit lands only when the counter has run out (0), and a hit on the
+/// counter's 1 and on its 40 both miss (no gap, no extra frame).
+#[test]
+fn eye_the_invulnerability_stops_a_real_hit_until_it_runs_out() {
+    let kk = find_kit(data(), "kenpachi", "base");
+    let from = kit_move(data(), kk, "ke-z-j1").map(|x| x.hits[0].from as i64).expect("J1's window");
+    let run = |delay: i64| {
+        let (mut m, mut s) = scene(1.2);
+        let (p1, p2) = (m.p1, m.p2);
+        blue_burst(&mut m, &mut s);
+        let (j1, r0) = (j1_of_kenpachi(&m), m.gauges.get(p1).unwrap().reishi.f());
+        // delay in SYSTEM frames: step until his invuln has fallen `delay` below the burst's 40 (or the 40 are over)
+        let mut at = None;
+        for _ in 0..200 {
+            if m.fighter.get(p1).unwrap().invuln <= (EYE_INVULN - delay).max(0) {
+                break;
+            }
+            step_n(&mut m, &mut s, 1);
+        }
+        duel_sim::debug::place(&mut m, 1.2);
+        duel_sim::fighter::start_move(&mut m, p2, j1, Some(Button::Quick));
+        for _ in 0..60 {
+            step_n(&mut m, &mut s, 1);
+            if at.is_none() && m.fighter.get(p2).unwrap().sf == from {
+                at = Some(m.fighter.get(p1).unwrap().invuln);
+            }
+            if m.gauges.get(p1).unwrap().reishi.f() < r0 {
+                return (at, true);
+            }
+        }
+        (at, false)
+    };
+    let table: Vec<(i64, (Option<i64>, bool))> = (0..=EYE_INVULN + 2).map(|d| (d, run(d))).collect();
+    // J1's window is `len` frames: its first frame meets the counter at INV, its last at INV - (len - 1); it lands when some frame of
+    // it meets 0, and misses when its last frame still meets 1 or more (so a hit on the counter's last frame, 1, misses)
+    let len = kit_move(data(), kk, "ke-z-j1").unwrap().hits[0].to as i64 - from;
+    let low = |inv: Option<i64>| inv.map(|i| i - (len - 1));
+    for &(d, (inv, hit)) in &table {
+        assert_eq!(hit, low(inv) <= Some(0), "start delay {d}: its window meets the counter at {inv:?} (last frame {:?}), hit {hit}", low(inv));
+    }
+    assert!(table.iter().any(|&(_, (inv, hit))| !hit && low(inv) == Some(1)), "a window whose last frame meets 1 misses: {table:?}");
+    assert!(table.iter().any(|&(_, (inv, hit))| hit && low(inv) == Some(0)), "one whose last frame meets 0 lands");
+    assert!(table.iter().any(|&(_, (inv, hit))| !hit && inv.is_some_and(|i| i >= EYE_INVULN - 10)), "a hit right after the burst misses");
+}
+
+/// WHITE and ORANGE bursts do not open the eye; the fourth BLUE opens nothing and gives only the burst's own 20 frames.
+#[test]
+fn eye_only_blue_opens_it_and_three_at_most() {
+    let (mut m, _s) = scene(3.0);
+    let p1 = m.p1;
+    for mode in [duel_sim::components::Burst::White, duel_sim::components::Burst::Orange] {
+        duel_sim::gauges::burst_end(&mut m, p1);
+        duel_sim::gauges::burst(&mut m, p1, mode);
+        assert_eq!((eyes(&m, p1), eye_open(&m, p1)), (0, false), "{mode:?}");
+        assert!(m.fighter.get(p1).unwrap().invuln < EYE_INVULN);
+    }
+    for want in 1..=3 {
+        duel_sim::gauges::burst_end(&mut m, p1);
+        m.fighter.get_mut(p1).unwrap().invuln = 0;
+        duel_sim::gauges::burst(&mut m, p1, duel_sim::components::Burst::Blue);
+        assert_eq!((eyes(&m, p1), m.fighter.get(p1).unwrap().invuln), (want, EYE_INVULN), "opening {want}");
+    }
+    // the third stays open for good; a fourth BLUE is a plain burst (the burst's 20 f)
+    m.fighter.get_mut(p1).unwrap().invuln = 0;
+    duel_sim::gauges::burst_end(&mut m, p1);
+    duel_sim::gauges::burst(&mut m, p1, duel_sim::components::Burst::Blue);
+    assert_eq!((eyes(&m, p1), m.fighter.get(p1).unwrap().invuln, eye_open(&m, p1)), (3, m.knobs.burst_invuln, true));
+}
+
+/// R4's gate: the awakening needs the third opening whatever the gauge (the hook itself, independent of his having no `awaken_form`
+/// yet: Mod+P stays refused either way).
+#[test]
+fn eye_the_awakening_gate_needs_three_openings() {
+    let (mut m, _s) = scene(3.0);
+    let p1 = m.p1;
+    let g = m.gauges.get_mut(p1).unwrap();
+    g.awaken = m.knobs.awaken_max;
+    g.aw_full = true;
+    let gate = duel_sim::fighter::hooks_of(&m, p1).awaken_gate.expect("his gate");
+    let seen: Vec<bool> = (0..=3)
+        .map(|n| {
+            set_eyes(&mut m, p1, n);
+            gate(&m, p1)
+        })
+        .collect();
+    assert_eq!(seen, [false, false, false, true]);
+    assert!(!duel_sim::fighter::awaken_ready_p(&m, p1), "no awaken form: refused at three too");
+}
+
+/// A Kikon / Soul Break reset mid-match (`round::reset_round`) keeps the eyes (it is no new match) and clears the white; a new match
+/// clears the eyes (his state leaves with the fighter).
+#[test]
+fn eye_survives_a_mid_match_reset_and_a_new_match_clears_it() {
+    let (mut m, _s) = scene(3.0);
+    let (p1, p2) = (m.p1, m.p2);
+    set_eyes(&mut m, p1, 2);
+    give_white(&mut m, p1, 100);
+    assert_eq!(white(&m, p1), 100);
+    duel_sim::round::reset_round(&mut m, p1, p2);
+    assert_eq!((eyes(&m, p1), white(&m, p1)), (2, 0));
+    // a new match spawns a fresh pair (`start_match` -> `spawn_pair`)
+    duel_sim::flow::spawn_pair(&mut m, false, false);
+    assert_eq!((eyes(&m, m.p1), white(&m, m.p1)), (0, 0));
+}
+
+/// The debug commands: 82020..=82023 set the eyes, 82030 gives 100 white.
+#[test]
+fn debug_sets_the_eyes_and_the_white() {
+    let mut m = Match::new(data());
+    let mut s = Search::new();
+    duel_sim::flow::go_title(&mut m);
+    m.log_on = true;
+    duel_sim::debug::ranges::dispatch(&mut m, &mut s, 82000);
+    for n in 0..=3 {
+        duel_sim::debug::ranges::dispatch(&mut m, &mut s, 82020 + n);
+        assert_eq!(eyes(&m, m.p1), n);
+    }
+    duel_sim::debug::ranges::dispatch(&mut m, &mut s, 82030);
+    assert_eq!(white(&m, m.p1), 100);
+    assert!(m.log.iter().any(|l| l.contains("eyes=3 white=100")), "{:?}", m.log);
+}
+
+
