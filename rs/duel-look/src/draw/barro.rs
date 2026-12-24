@@ -21,7 +21,7 @@ const KICK: [f32; 3] = [0.05, 0.14, 0.34];
 /// A line is drawn at most this far (m): the arena's far wall.
 const LINE_MAX: f32 = 31.0;
 /// The head joint (rig.json's order) and the scope's eye in its frame.
-const HEAD: usize = 4;
+pub const HEAD: usize = 4;
 const EYE: [f32; 3] = [0.035, 0.05, -0.12];
 
 /// Per side: where the muzzle was at the last crack (the kick throws the rifle up; the line stays) and that crack's (move start, frame).
@@ -251,7 +251,7 @@ fn br_charge(c: &mut Ctx, h: i64, at: &At) {
     }
     if lv >= 2 {
         for q in 0..12 {
-            let an = 0.5236 * q as f32 + 0.02 * h as f32;
+            let an = std::f32::consts::FRAC_PI_6 * q as f32 + 0.02 * h as f32;
             let (o, g) = (on_screen(c.cam, an), on_screen(c.cam, an + FRAC_PI_2));
             let rr = r + 0.3;
             fx_shard(c, t[0] + rr * o[0], t[1] + rr * o[1], t[2] + rr * o[2], g[0], g[1], g[2], 0.2, 0.045, 0.02, 714.0 + q as f32, PAL_JADE, if lv == 3 { 0.95 } else { 0.75 }, 0.9);
@@ -298,6 +298,11 @@ pub fn kick_pose(f: &Fighter, mv: Option<&Move>, jm: &mut [Mat4; NJ], yaw: f32) 
             j[14] -= k * fwd_z(yaw);
         }
     }
+}
+
+/// The left eye's centre (weapons `lb-eye-open`'s own place in the head's frame), a little out so the flare is not inside the head.
+pub fn left_eye(jm: &[Mat4; NJ]) -> [f32; 3] {
+    joint_point(&jm[HEAD], [-0.0336, 0.1488, -0.10])
 }
 
 /// `BR-EYE-LOOK`: the left eye (its centre P) opening AGE seconds ago: the mark on it flares into four long jade strokes.

@@ -288,6 +288,13 @@ impl<'d> Scene<'d> {
         Some(m)
     }
 
+    /// `load_art` for the fighters of M: once, the first time one of a kit with an art pack stands on the stage (a match, PRACTICE, SELECT).
+    pub fn load_art_in_play(&mut self, m: &Match) -> Option<crate::mesh::Meshes> {
+        // (a table of (Character, kit) when a second kit has a pack: `duel_data::ART_KIT`)
+        let barro = |e| m.fighter.get(e).and_then(|f| f.kit).is_some_and(|k| k.character == duel_sim::components::Character::Barro);
+        if barro(m.p1) || barro(m.p2) { self.load_art(duel_data::ART_KIT) } else { None }
+    }
+
     pub fn new_with_ids(data: &'d Data, inputs: SceneInputs, ids: crate::mesh::Ids) -> Scene<'d> {
         let stage_meshes = crate::draw::stage::StageMeshes::from_ids(&ids.stage);
         Scene {

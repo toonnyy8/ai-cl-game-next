@@ -150,15 +150,10 @@ impl Game {
     /// pack is parsed, its meshes built (`Scene::load_art`) and queued for upload, once, before this frame's draw. The sim never reads the
     /// pack, so the first frame of the match is the only place it can cost. Allocates (the build): never inside a counted frame.
     fn load_art(&mut self) {
-        for e in [self.m.p1, self.m.p2] {
-            // (a table of (Character, kit) when a second kit has a pack: `duel_data::ART_KIT`)
-            let barro = self.m.fighter.get(e).and_then(|f| f.kit).is_some_and(|k| k.character == Character::Barro);
-            if barro && let Some(built) = self.sc.load_art(duel_data::ART_KIT) {
-                match &self.art_sink {
-                    Some(sink) => sink.push(built),
-                    None => drop(built),
-                }
-            }
+        if let Some(built) = self.sc.load_art_in_play(&self.m)
+            && let Some(sink) = &self.art_sink
+        {
+            sink.push(built);
         }
     }
 

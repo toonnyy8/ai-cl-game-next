@@ -149,6 +149,14 @@ impl<'d> Hud<'d> {
             p.clip(fx0, by, fx1, by + bh, 0.0, 1.0, if mir { 1 } else { 4 });
             p.poly(out, pts, c.blood, c.blood);
         }
+        // (Lille's white Reishi, DUEL_LILLE_CORE §7.2: what a cancelled line cost him and time gives back, over the ghost)
+        let wh = f_min(1.0, r + self.model.hv(o + 20) as f32 / 1000.0);
+        if wh > r {
+            (fx0, fx1) = if mir { (bx + bw * (1.0 - wh), bx + bw * (1.0 - r)) } else { (bx + bw * r, bx + bw * wh) };
+            p.clip(fx0, by, fx1, by + bh, 0.0, 1.0, if mir { 1 } else { 4 });
+            let col = col_mix(c.jade, c.white, 0.35 + 0.25 * (0.5 - 0.5 * f_cos(5.712 * now)));
+            p.poly(out, pts, alpha(col, 0.75), alpha(col, 0.45));
+        }
         (fx0, fx1) = if mir { (bx + bw * (1.0 - r), bx + bw) } else { (bx, bx + bw * r) };
         if r > 0.0 {
             let end = if mir { 1 } else { 4 };
@@ -692,7 +700,7 @@ impl<'d> Hud<'d> {
         let n = self.model.hv(o + 9);
         let kind = self.sides[side].kind;
         let (whoh, _) = self.p.row_h(&[(F_DISPLAY, 2.3 * u, 0.9), (F_KANJI, 1.25 * u, 1.0), (F_MONO, 0.72 * u, 1.0)]);
-        let strip = (2..=11).contains(&kind);
+        let strip = kind >= 2; // (1: NOMIHOSE, a tag without a strip)
         let srowh = if strip { 1.5 * u } else { 1.45 * u };
         let ph = whoh + 0.55 * u + 1.55 * u + 0.55 * u + srowh + 0.55 * u + 0.42 * u + if n > 0 { (0.55 * u + 0.25 * u) + sealz } else { 0.0 };
         let top = if !phone {

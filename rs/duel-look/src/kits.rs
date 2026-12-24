@@ -405,7 +405,17 @@ fn br_draw(c: &mut Ctx, _shake: Shake, m: &Match, e: Entity, sides: &Sides, di: 
     if di.md.alpha > 0.5 && di.md.weapon == "diagramm" {
         let ((p, yaw), side) = (sides.at(m, e), f.side as usize);
         let at = barro::At { p, yaw, dist: f.dist, jm: &di.md.joints, side };
-        barro::br_draw(c, &mut di.ks.br[side], f, f.mv.map(|id| duel_sim::fighter::mv(m, id)), &at)
+        barro::br_draw(c, &mut di.ks.br[side], f, f.mv.map(|id| duel_sim::fighter::mv(m, id)), &at);
+        // the left eye open (R4): its mesh over the shut lid, and the mark flaring as it opens
+        if duel_sim::barro::hooks::eye_open(m, e) {
+            if let Some(w) = di.ids.weapons.get("lb-eye-open") {
+                crate::draw::fighter::draw_weapon(c.out, w, &di.md.joints[barro::HEAD], di.md.alpha, 0.0, 0.0, None, None, di.toon_y);
+            }
+            let left = duel_sim::barro::state::br_ref(m, e).map_or(0, |b| b.eye_left);
+            if left > 0 {
+                barro::eye_flare(c, barro::left_eye(&di.md.joints), (duel_sim::barro::state::EYE_INVULN - left) as f32 / 60.0);
+            }
+        }
     }
 }
 

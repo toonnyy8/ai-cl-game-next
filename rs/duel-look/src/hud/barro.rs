@@ -1,6 +1,7 @@
 //! Lille's kit strip (DUEL_LILLE_CORE §12 / §13): the base form's three pips and the left eye's three openings, or the awakened forms'
 //! eight wings. The tag is the strip's kind (data.rs `kit_kind`), so the counts travel in it: `LB-pe` (pips, eyes) and `LB-Wn`.
 use duel_sim::barro::hooks::{eyes, pips};
+use duel_sim::components::Form;
 use duel_sim::ecs::Entity;
 use duel_sim::state::Match;
 
@@ -15,7 +16,7 @@ const WING_TAGS: [&str; 9] = ["LB-W0", "LB-W1", "LB-W2", "LB-W3", "LB-W4", "LB-W
 
 /// `BR-HUD-TAG` (the kit's `:hud-tag`).
 pub fn hud_tag(m: &Match, e: Entity) -> &'static str {
-    if m.fighter.get(e).is_some_and(|f| f.form != "base") {
+    if m.fighter.get(e).is_some_and(|f| f.form != Form::Base) {
         return WING_TAGS[m.gauges.get(e).map_or(0, |g| g.meter.clamp(0.0, 8.0) as usize)];
     }
     BASE_TAGS[(4 * pips(m, e).clamp(0, 3) + eyes(m, e).clamp(0, 3)) as usize]

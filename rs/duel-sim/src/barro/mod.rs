@@ -1,8 +1,8 @@
 //! Lille Barro's sim side (DUEL_LILLE_CORE §12, batch 1: the base form on the core system).
 //! His rifle shots are `ranged` windows (instant lines, R3: the hit lands on the window's first frame along the muzzle's aim);
 //! the pips live on `Gauges.meter` (`hooks::pips`); the snipe is a Hold phase ended by a let-go of SP (R2, `hooks::snipe_tick`).
-//! Not built yet (batch 1b, shared hooks): white Reishi on a cancel (R5), the left eye and the awakening gate (R4); the awakened
-//! forms and the owl.
+//! Batch 1b: white Reishi on a cancelled line (R5, `hooks::cancel` / `tick`) and the left eye with its awakening gate (R4,
+//! `hooks::burst` / `awaken_gate`). Not built yet: the awakened forms and the owl.
 pub mod debug;
 pub mod hooks;
 pub mod state;
@@ -13,12 +13,23 @@ use crate::kit::{Cines, Hooks, MoveHook, Reg};
 
 fn form_hooks(form: &str) -> Hooks {
     match form {
-        "base" => Hooks { hit: Some(hooks::hit), dmg_mult: Some(hooks::dmg_mult), hash: Some(hooks::hash), ..Hooks::NONE },
+        "base" => Hooks {
+            hit: Some(hooks::hit),
+            dmg_mult: Some(hooks::dmg_mult),
+            hash: Some(hooks::hash),
+            tick: Some(hooks::tick),
+            reset: Some(hooks::reset),
+            cancel: Some(hooks::cancel),
+            burst: Some(hooks::burst),
+            awaken_gate: Some(hooks::awaken_gate),
+            ..Hooks::NONE
+        },
         _ => Hooks::NONE,
     }
 }
 
-const MOVE_HOOKS: [(&str, MoveHook); 6] = [
+const MOVE_HOOKS: [(&str, MoveHook); 7] = [
+    ("BR-CRACK", hooks::crack),
     ("BR-SPEND", hooks::spend),
     ("BR-BACK-3", hooks::back_3),
     ("BR-BACK-6", hooks::back_6),

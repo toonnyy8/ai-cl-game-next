@@ -22,11 +22,35 @@ pub const SNIPE_MIN: i64 = 2;
 pub const BACK_3: (f32, i64) = (3.0, 12);
 pub const BACK_6: (f32, i64) = (6.0, 14);
 
-/// Per-fighter state in `Match.brs` (attached on first write, `br_mut`).
+/// White Reishi (R5, §7.2): the share of the cancelled line's damage he loses at once and holds as white [G].
+pub const WHITE_SHARE: f32 = 0.5;
+/// Frames without real damage before the white starts to return [G: 2 s].
+pub const WHITE_WAIT: i64 = 120;
+/// The white's return a second, as a share of `reishi_max` [G].
+pub const WHITE_RATE: f32 = 0.05;
+/// The left eye (R4, §7.1): the openings that unlock the awakening, and the invulnerability of an opening (frames, at least the burst's).
+pub const EYE_MAX: i64 = 3;
+pub const EYE_INVULN: i64 = 40;
+
+/// Per-fighter state in `Match.brs` (attached on first write, `br_mut`). Everything here is in the state-hash line.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Brs {
     /// The `cls_t` of the segment that spent a pip: its damage carries `PIP_DMG`.
     pub spent_t: Option<i64>,
+    /// White Reishi outstanding (already taken off his Reishi; `white <= reishi_max - reishi`).
+    pub white: i64,
+    /// Frames since the last real damage (or since the white began): the return starts past `WHITE_WAIT`.
+    pub quiet: i64,
+    /// Steps the return has run (`rules::burn_amount`'s step: the per-second share's fractions carry exactly).
+    pub back_n: i64,
+    /// His Reishi as the last check saw it: a drop below it is real damage (a hit, a chip, a hazard, a burn).
+    pub last_r: i64,
+    /// The cancel that charged white last: (his `cls_t`, the other's `cls_t`); one cancel charges once.
+    pub charged: Option<(i64, i64)>,
+    /// The left eye: openings so far (0..=`EYE_MAX`, kept through a Kikon / Soul Break reset; a new match clears it), and the
+    /// frames of the opening's invulnerability left.
+    pub eyes: i64,
+    pub eye_left: i64,
 }
 
 pub fn br_mut(m: &mut Match, e: Entity) -> &mut Brs {
@@ -93,6 +117,32 @@ pub fn pips_spend(have: i64) -> (i64, bool) {
     if have > 0 { (have - 1, true) } else { (0, false) }
 }
 
+/// What a cancelled line of window damage DMG costs him now: `WHITE_SHARE` of it, never below 1 Reishi (R5: white cannot start a
+/// Soul Break).
+pub fn white_charge(reishi: i64, dmg: i64) -> i64 {
+    white_charge_raw(reishi, crate::cl::round_f32(dmg as f32 * WHITE_SHARE))
+}
+
+/// TAKE Reishi of white, held to leave 1.
+pub fn white_charge_raw(reishi: i64, take: i64) -> i64 {
+    take.min(reishi - 1).max(0)
+}
+
+/// The white that returns on step N of the return (`rules::burn_amount`'s per-second share of the bar: whole numbers, no fraction lost).
+pub fn white_back(reishi_max: i64, n: i64) -> i64 {
+    crate::rules::burn_amount(reishi_max, WHITE_RATE, n)
+}
+
+/// The white that may stay outstanding: never more than what the bar lacks (a heal that fills it ends the white).
+pub fn white_cap(white: i64, reishi: i64, reishi_max: i64) -> i64 {
+    white.min(reishi_max - reishi).max(0)
+}
+
+/// Is the eye open: during an opening's invulnerability, and for good after the third.
+pub fn eye_open_p(eyes: i64, left: i64) -> bool {
+    left > 0 || eyes >= EYE_MAX
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -102,5 +152,22 @@ mod tests {
         assert_eq!([0, 29, 30, 59, 60, 90].map(snipe_level), [1, 1, 2, 2, 3, 3]);
         assert_eq!((pips_load(2, 2), pips_spend(0), pips_spend(2)), (3, (0, false), (1, true)));
         assert_eq!((pip_load("lb-n1b", true), pip_load("lb-n1b3", false), pip_load("lb-n2c", true)), (2, 1, 0));
+    }
+
+    #[test]
+    fn white_rules() {
+        // half the line's damage, never below 1 Reishi
+        assert_eq!((white_charge(1300, 90), white_charge(1300, 30), white_charge(1300, 15)), (45, 15, 8));
+        assert_eq!((white_charge(20, 90), white_charge(1, 90), white_charge(0, 90)), (19, 0, 0));
+        // 5 % of 1300 a second = 65 over the 60 steps of a second, to the unit
+        assert_eq!((0..60).map(|n| white_back(1300, n)).sum::<i64>(), 65);
+        assert_eq!((0..120).map(|n| white_back(1300, n)).sum::<i64>(), 130);
+        // the white never exceeds what the bar lacks
+        assert_eq!((white_cap(45, 800, 1300), white_cap(45, 1280, 1300), white_cap(45, 1300, 1300)), (45, 20, 0));
+    }
+
+    #[test]
+    fn the_eye() {
+        assert_eq!([(0, 0), (1, 0), (2, 39), (2, 0), (3, 0), (3, 12)].map(|(e, l)| eye_open_p(e, l)), [false, false, true, false, true, true]);
     }
 }

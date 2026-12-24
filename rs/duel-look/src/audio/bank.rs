@@ -11,7 +11,7 @@ use Svf::{Bp, Hp, Lp};
 type Synth = fn(&mut AuRng) -> Vec<f32>;
 
 /// `*au-defs*` in definition order: (key, peak, loop, body).
-pub const SOUNDS: [(&str, f32, bool, Synth); 53] = [
+pub const SOUNDS: [(&str, f32, bool, Synth); 55] = [
     ("whoosh-light", 0.6, false, whoosh_light),
     ("whoosh-heavy", 0.8, false, whoosh_heavy),
     ("whoosh-cleaver", 0.9, false, whoosh_cleaver),
@@ -66,6 +66,8 @@ pub const SOUNDS: [(&str, f32, bool, Synth); 53] = [
     // DUEL_HITFEEL HF5 (2026-12-03): the body layer under a hit's blade sound. Appended: the key's 51 slots keep their places.
     ("thud-l", 0.9, false, thud_l),
     ("thud-h", 0.95, false, thud_h),
+    ("lb-crack", 0.95, false, lb_crack),
+    ("lb-lock", 0.6, false, lb_lock),
 ];
 
 /// The frozen bank's slot count (the shell key's load table and sound files: slots past it are DUEL_HITFEEL's, unkeyed).
@@ -642,5 +644,27 @@ fn thud_h(_: &mut AuRng) -> Vec<f32> {
     thump(&mut b, 0.0, 100.0, 45.0, 0.11, 0.04, 1.0);
     thump(&mut b, 0.0, 240.0, 180.0, 0.025, 0.009, 0.8); // (the knock: ~25 ms of 240 -> 180 Hz, for a phone speaker)
     mix(&mut b, &fzd(&mut r, 0.03, Lp, 1500.0, 0.008), 0.0, 0.5);
+    b
+}
+
+// ---------------------------------------------------------------- Lille (the old lille-cine.lisp's two; their own seed, as the thuds)
+/// `lb-crack`, the X-axis shot: a dry crack through everything, a low thump, a tail.
+fn lb_crack(_: &mut AuRng) -> Vec<f32> {
+    let mut r = AuRng(0x4C42_5801);
+    let mut b = buf(1.0);
+    mix(&mut b, &fzd(&mut r, 0.025, Hp, 2500.0, 0.012), 0.0, 1.0);
+    thump(&mut b, 0.0, 180.0, 45.0, 0.05, 0.18, 0.9);
+    ping(&mut b, 0.0, 1250.0, 0.06, 0.35, 0.001, 0.6);
+    mix(&mut b, &whoosh(&mut r, 0.5, 4000.0, 600.0, 1.5, 0.12), 0.02, 0.5);
+    reverb(&mut b, 0.3, 1.3, 0.3, 0.8);
+    b
+}
+/// `lb-lock`, a charge level reached: a small dial click and a high glint.
+fn lb_lock(_: &mut AuRng) -> Vec<f32> {
+    let mut r = AuRng(0x4C42_5802);
+    let mut b = buf(0.35);
+    mix(&mut b, &fzq(&mut r, 0.01, Bp, 3000.0, 3.0, 0.004), 0.0, 0.8);
+    ping1(&mut b, 0.005, 2637.0, 0.08, 0.5);
+    ping1(&mut b, 0.05, 3951.0, 0.1, 0.3);
     b
 }
