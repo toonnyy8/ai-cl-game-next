@@ -153,7 +153,11 @@ impl Game {
         for e in [self.m.p1, self.m.p2] {
             // (a table of (Character, kit) when a second kit has a pack: `duel_data::ART_KIT`)
             let barro = self.m.fighter.get(e).and_then(|f| f.kit).is_some_and(|k| k.character == Character::Barro);
+            let t0 = crate::page::now_ms();
             if barro && let Some(built) = self.sc.load_art(duel_data::ART_KIT) {
+                if self.page {
+                    crate::page::say(&format!("art: {} loaded in {:.1} ms ({} meshes, ids to {})", duel_data::ART_KIT, crate::page::now_ms() - t0, built.filled().count(), self.sc.fl.ids.next_id));
+                }
                 match &self.art_sink {
                     Some(sink) => sink.push(built),
                     None => drop(built),

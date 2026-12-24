@@ -43,7 +43,7 @@ pub const FILES: [&str; 14] = [
 ];
 
 /// The kit art pack (docs/bevy/DATA_FORMAT.md "Art packs"): the kit whose art is loaded only when it plays, its file (the weapons, poses
-/// and clips of its rows, apart from bodies.json: the bodies' scalars the sim reads at startup stay), and the prefix of its bodies' names.
+/// and clips of its rows, apart from bodies.json: the bodies' rows stay, without their `spec`: the sim reads their scalars at startup), and the prefix of its bodies' names.
 /// ponytail: one pack; a second kit turns these three constants into a table and `Data`'s `art` into a vector of sources.
 pub const ART_KIT: &str = "barro";
 pub const ART_FILE: &str = "art-barro.json";
@@ -120,13 +120,17 @@ pub struct ArtPack {
     pub weapons: BTreeMap<String, Weapon>,
     pub poses: BTreeMap<String, Vec<f32>>,
     pub clips: BTreeMap<String, Clip>,
+    /// The kit's bodies' `spec` (their rows in bodies.json keep every other field, `"spec":[]`): mesh-build only.
+    pub specs: BTreeMap<String, Vec<Vec<Datum>>>,
 }
 impl ArtPack {
-    /// Release the weapons' section vertices once `duel_look::mesh::Meshes::build_art` has run (as `Data::drop_mesh_sources`).
+    /// Release the weapons' section vertices and the bodies' specs once `duel_look::mesh::Meshes::build_art` has run (as
+    /// `Data::drop_mesh_sources`).
     pub fn drop_mesh_sources(&mut self) {
         for w in self.weapons.values_mut() {
             w.sections = Vec::new();
         }
+        self.specs.clear();
     }
 }
 
@@ -263,7 +267,7 @@ impl Data {
         true
     }
 
-    /// A body whose rows belong to the art pack's kit (its spec stays for the lazy mesh build).
+    /// A body of the art pack's kit: its row is in bodies.json with an empty `spec` (the pack's `specs` has the shapes).
     pub fn is_art_body(name: &str) -> bool {
         name == ART_BODY || name.strip_prefix(ART_BODY).is_some_and(|r| r.starts_with('-'))
     }
@@ -272,10 +276,8 @@ impl Data {
     /// once `duel_look::mesh::Meshes::build` has run, so the WASM allocator can reuse that memory for `Game` / `Scene` / Bevy.
     /// Keeps all runtime body and weapon metadata (`scale`, `width`, `hurt_r`, `hurt_h`, `palette`, `clips`, `len`, `base`, …).
     pub fn drop_mesh_sources(&mut self) {
-        for (n, b) in self.bodies.iter_mut() {
-            if !Data::is_art_body(n) {
-                b.spec = Vec::new(); // (the art pack's bodies keep theirs until `build_art`)
-            }
+        for b in self.bodies.values_mut() {
+            b.spec = Vec::new();
         }
         for w in self.weapons.base.values_mut() {
             w.sections = Vec::new();
