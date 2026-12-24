@@ -6,9 +6,11 @@
 //! - 82010..=82013: 0..3 pips
 //! - 82020..=82023: the left eye's openings 0..3 (closed)
 //! - 82030: 100 of P1's Reishi become white
+//! - 82040 / 82041: P1 Jilliel (awakened) vs idle Kenpachi at 3 m / 8 m; 82042: the owl at 3 m (no burst: the form is held)
+//! - 82050..=82058: P1's wings 0..8 (Jilliel's cap; 3 in the base form)
 use super::hooks::{eyes, pips, white};
 use crate::cl::fmt_fixed_f32 as f2;
-use crate::components::Character;
+use crate::components::{Character, Form};
 use crate::cpu::Search;
 use crate::debug::{ensure_battle, full_gauges, place};
 use crate::state::Match;
@@ -56,6 +58,20 @@ pub fn barro_debug(m: &mut Match, s: &mut Search, c: i64) {
         82020..=82023 => {
             let p1 = m.p1;
             super::hooks::set_eyes(m, p1, c - 82020);
+        }
+        82040 | 82041 | 82042 => {
+            scene(m, s, if c == 82041 { 8.0 } else { 3.0 });
+            let p1 = m.p1;
+            super::hooks::set_eyes(m, p1, 3);
+            m.gauges.get_mut(p1).unwrap().awakened = true;
+            crate::gauges::set_form(m, p1, Form::Jilliel);
+            if c == 82042 {
+                crate::gauges::set_form(m, p1, Form::Shin);
+            }
+        }
+        82050..=82058 => {
+            let p1 = m.p1;
+            super::hooks::set_wings(m, p1, c - 82050);
         }
         82030 => {
             let p1 = m.p1;

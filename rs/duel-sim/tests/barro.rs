@@ -105,7 +105,7 @@ fn the_tables_class_frames_and_damage() {
     let kn = duel_sim::knobs::Knobs::from(data()).unwrap();
     assert_eq!((k.core.ns.len(), k.core.as_segs.len(), k.core.stances.len(), k.core.kikon_cines.len()), (3, 3, 3, 3));
     assert_eq!(k.core.as_by_press.as_deref(), Some(&[1, 2, 3][..]), "NA is three links");
-    assert_eq!((k.awaken_form.as_deref(), k.awakening), (None, false));
+    assert_eq!((k.awaken_form.as_deref(), k.awakening), (Some("jilliel"), false));
     assert!(data().kits.retired.iter().any(|x| x == "lille"), "the first Lille stays retired");
     assert_eq!(k.moves.len(), 19, "the table's 17 moves + the snipe's two levels");
     for (n, cls, s, a, r, dmg, last) in TABLE {
@@ -146,7 +146,7 @@ fn the_tables_class_frames_and_damage() {
     }
 }
 
-/// Mod+P is refused: a full awakening gauge and the press stamped, and he has no `awaken_form`; the same press awakens Kenpachi.
+/// Mod+P is refused with the eye shut (R4: fewer than three openings, whatever the gauge); the same press awakens Kenpachi.
 #[test]
 fn awakening_is_refused() {
     for (who, awakens) in [(Character::Barro, false), (Character::Kenpachi, true)] {
@@ -840,7 +840,7 @@ fn eye_the_awakening_gate_needs_three_openings() {
         })
         .collect();
     assert_eq!(seen, [false, false, false, true]);
-    assert!(!duel_sim::fighter::awaken_ready_p(&m, p1), "no awaken form: refused at three too");
+    assert!(duel_sim::fighter::awaken_ready_p(&m, p1), "three openings and a full gauge: ready (batch 2: Jilliel)");
 }
 
 /// A Kikon / Soul Break reset mid-match (`round::reset_round`) keeps the eyes (it is no new match) and clears the white; a new match

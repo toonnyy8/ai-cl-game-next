@@ -59,7 +59,7 @@ impl From<Cls> for duel_data::MoveClass {
     }
 }
 kw_enum!(Form { Base = "BASE", Nozarashi = "NOZARASHI", Bankai = "BANKAI", Bankai2 = "BANKAI-2", Kessa = "KESSA",
-    BankaiBind = "BANKAI-BIND", Blaze = "BLAZE", Zero = "ZERO" });
+    BankaiBind = "BANKAI-BIND", Blaze = "BLAZE", Zero = "ZERO", Jilliel = "JILLIEL", Shin = "SHIN" });
 kw_enum!(Character { Yamamoto = "YAMAMOTO", Kenpachi = "KENPACHI", Rukia = "RUKIA", Ichigo = "ICHIGO", Senjumaru = "SENJUMARU",
     Lille = "LILLE", Barro = "BARRO", Hisagi = "HISAGI" });
 kw_enum!(HazardKind { Fx = "FX", IcHit = "IC-HIT", Line = "LINE", Wave = "WAVE", YaTower = "YA-TOWER", YaCol = "YA-COL", YaRing = "YA-RING",
