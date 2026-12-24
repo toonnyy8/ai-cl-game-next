@@ -3,7 +3,7 @@
 //! light through the startup (the tell), then the crack at the muzzle and the line, gone in a third of a second. The jade and white shapes
 //! become paint flakes by themselves (STYLE_OIL §8.2: `fx::paint::painted`). Cosmetic; no random stream, no heap.
 use crate::draw::camera::Camera;
-use crate::fx::shapes::{f_clamp, fx_disc, fx_shard, fx_star, h01, toon_a, toon_ribbon, Toon, PAL_HIT, PAL_INK, PAL_JADE, PAL_SMOKE, PAL_STEEL};
+use crate::fx::shapes::{f_clamp, fx_disc, fx_shard, fx_star, h01, toon_a, toon_ribbon, Toon, PAL_HIT, PAL_INK, PAL_JADE, PAL_SMOKE};
 use crate::fx::{f_hypot3, Ctx};
 use crate::rig::{body_weapon_point, joint_point, Mat4, NJ};
 use duel_data::{HitWin, Move};
@@ -80,11 +80,11 @@ fn on_screen(cam: &Camera, an: f32) -> [f32; 3] {
     [0, 1, 2].map(|j| c * cam.right[j] + s * cam.upv[j])
 }
 
-/// The aim light from the muzzle P to T: level 1 a faint grey line, 2 jade, 3 jade with a white core.
+/// The aim light from the muzzle P to T: jade, wider by the level, 3 with a white core (the old level 1, grey, was lost on the plaza).
 fn aim_light(c: &mut Ctx, p: [f32; 3], t: [f32; 3], lv: usize, k: f32) {
     let d = [0, 1, 2].map(|j| t[j] - p[j]);
-    let (w0, w1, pal) = [(0.014, 0.010, PAL_STEEL), (0.026, 0.018, PAL_JADE), (0.045, 0.030, PAL_JADE)][lv - 1];
-    let (k0, k1) = if lv == 1 { (0.55 * k, 0.35 * k) } else { (0.9 * k, 0.7 * k) };
+    let (w0, w1, pal) = [(0.018, 0.013, PAL_JADE), (0.028, 0.020, PAL_JADE), (0.045, 0.030, PAL_JADE)][lv - 1];
+    let (k0, k1) = if lv == 1 { (0.7 * k, 0.55 * k) } else { (0.9 * k, 0.7 * k) };
     let t0 = Toon { heat: [1.0, 0.8], wob: 0.01, segs: 2, k1: toon_a(pal, k1), ..Toon::new(-730.0, toon_a(pal, k0)) };
     toon_ribbon(c, p, d, w0, w1, &t0);
     if lv == 3 {
@@ -168,7 +168,7 @@ fn shot(c: &mut Ctx, m: [f32; 3], at: &At, lv: usize, len: f32, a: i64) {
     let big = [1.0, 1.35, 2.0][lv - 1];
     let sd = 750.0 + 40.0 * at.side as f32;
     if a < 2 {
-        fx_disc(c, m[0] + 0.15 * u[0], m[1], m[2] + 0.15 * u[2], 0.26 * big, 0.05, sd, PAL_HIT, 0.98 - 0.3 * fa, 0.5);
+        fx_disc(c, m[0] + 0.15 * u[0], m[1], m[2] + 0.15 * u[2], 0.13 * big, 0.12, sd, PAL_HIT, 0.98 - 0.3 * fa, 0.5);
         fx_star(c, m[0], m[1], m[2], 0.10, 0.55 * big, if lv == 3 { 12 } else { 7 }, 0.7 * lv as f32, 0.0, 0.0, 0.12, sd + 1.0, PAL_JADE, 0.95, 0.4);
         if lv >= 2 {
             fx_star(c, m[0], m[1], m[2], 0.14, 0.75 * big, 9, 0.3, 0.0, 0.0, 0.15, sd + 2.0, PAL_INK, 0.9, 0.3);
