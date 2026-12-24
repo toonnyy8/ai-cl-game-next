@@ -889,7 +889,7 @@
 "*REISHI-MAX*":1300,
 "*RESET-DISTANCE*":8.0,
 "*RESET-NEUTRAL*":48,
-"*RETIRED*":["lille","senjumaru"],
+"*RETIRED*":["lille","senjumaru","barro"],
 "*RIG*":[["pelvis",null,[0,0,0],-1,1],["spine","pelvis",[0,0.08,0],-1,1],["chest","spine",[0,0.22,0],-1,1],["neck","chest",[0,0.2,0],-1,1],["head","neck",[0,0.08,0],-1,1],["shoulder-r","chest",[0.2,0.14,0],1,1],["upper-arm-r","shoulder-r",[0.02,0,0],1,1],["lower-arm-r","upper-arm-r",[0,-0.3,0],1,1],["hand-r","lower-arm-r",[0,-0.27,0],1,1],["weapon-r","hand-r",[0,-0.05,0],1,1],["shoulder-l","chest",[-0.2,0.14,0],1,-1],["upper-arm-l","shoulder-l",[-0.02,0,0],1,-1],["lower-arm-l","upper-arm-l",[0,-0.3,0],1,-1],["hand-l","lower-arm-l",[0,-0.27,0],1,-1],["weapon-l","hand-l",[0,-0.05,0],1,-1],["thigh-r","pelvis",[0.1,-0.05,0],1,1],["shin-r","thigh-r",[0,-0.44,0],-1,1],["foot-r","shin-r",[0,-0.43,0],1,1],["thigh-l","pelvis",[-0.1,-0.05,0],1,-1],["shin-l","thigh-l",[0,-0.44,0],-1,-1],["foot-l","shin-l",[0,-0.43,0],1,-1]],
 "*ROLL-DISTANCE*":4.0,
 "*ROLL-FRAMES*":20,
