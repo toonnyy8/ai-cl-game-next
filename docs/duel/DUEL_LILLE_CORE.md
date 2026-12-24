@@ -51,7 +51,7 @@ Built from `DUEL_LILLE_V3`'s last state and its user words. K / L / U / I / O ar
 | L2 | The bold K string, gun-kata (V3 R16–R19): K1 sweep, K2 overhead, K3 REI-KYORI muzzle pressed in and fired | no K: becomes the AS / the cleave pointer (§5) | **maps** |
 | L3 | L enters the 狙撃構え stance; in it L L 回收 / K K 高攻 / J J 回復 and their follow-ups that spend the special resource (R2: 「架勢用 L 進入（兩個相同的符號代表連擊）」) | the three strings become the three pointers' jobs (§10): 1 loads, 3 spends for damage, 2 restores and spends for more | **maps** |
 | L4 | The snipe: charged L, levels at 30 / 60 / 90 f, a whiff recovers for 42 f (§32: 「請提高利捷狙擊打空時的硬質破綻，並提高蓄力的時間」) | an SP hold on the snipe's segment (R2) | **maps**, decided |
-| L5 | 萬物貫通: shots pass guard and hurt only the guard gauge (decision 2: 「穿防但只削防禦槽」); reach the whole arena, farther = more damage 40–120 (decision 10: 「全場，越遠傷害越高」) | no guard exists; a line hit beats every class (hazard rule) | **maps, decided (R3)**: instant lines, only a dodge answers |
+| L5 | 萬物貫通: shots pass guard and hurt only the guard gauge (decision 2: 「穿防但只削防禦槽」); reach the whole arena, farther = more damage 40–120 (decision 10: 「全場，越遠傷害越高」) | no guard exists. R3: instant lines; R5: his lines can be cancelled (相消), and a cancel costs him white HP (§7.2) | **maps, decided (R3, R5)** |
 | L6 | The left eye: 3 pips of brief intangibility, the 3rd fills the awakening (decision 7: 「做：3 格眼，用完第 3 格補滿覺醒槽」); V2 dropped it | the BLUE burst opens the eye (R4, §7.1) | **maps, decided** |
 | L7 | Special resource: base pips (cap 3), awakened wings (cap 8, a lit blade each), loaded by hits, spent by follow-ups (V3 §3.1) | a kit meter (Rukia's cold gauge is the precedent) | **maps** |
 | L8 | SP1 / SP2 read the special count (0–3 / 4–7 / 8 wings → SANREN's 3 / 3 / 5 shots, SP2's charge) | SP segments read the meter | **maps** |
@@ -90,8 +90,9 @@ plays: the long shot, the close gun, the rifle as a club.
 |---|---|---|---|
 | R1 | The three base pointer themes | 「狙擊／槍鬥／重揮」 (the lead's recommendation): 1 snipe, 2 gun-kata, 3 cleave | snipe / gun-kata / 蓄翼; the user's own split |
 | R2 | The charged snipe's input | 「狙擊段的 SP 按住」: hold SP on the snipe's segment; the phone holds in the SP zone; J stays a tap | a J hold; tiers by taps |
-| R3 | 萬物貫通 with no guard | 「瞬間射線，只能閃避」: his rifle shots and wing lines are instant lines that no class cancels and no block stops; a Step / Hoho off the line, or a hit before the active frame, is the answer | pierce a cancel too (needs the user's 2026-11-12 symmetry rule changed); pierce only at range |
+| R3 | 萬物貫通 with no guard | 「瞬間射線，只能閃避」: his rifle shots and wing lines are instant lines (no travel time); a Step / Hoho off the line, or a hit before the active frame, answers them. **Amended by R5**: they are not uncancellable | pierce a cancel too (needs the user's 2026-11-12 symmetry rule changed); pierce only at range |
 | R4 | The left eye | 「常態藍色爆氣會睜眼進入無敵時間，要睜眼三次後才能覺醒，不然就算覺醒槽滿也不能覺醒。」 | revive as a plain awakening condition; keep it dropped; only in Jilliel |
+| R5 | R3 amended (the user, 2026-12-25, after reading the pointer tables) | 「槍擊和翼射改成相消會扣白血，只要沒再受傷，白血就會隨時間恢復」 | R3's "no class cancels": replaced; his lines are judged by the triangle like any move |
 
 ### 7.1 R4 in the lead's words (to confirm with the pointer tables)
 
@@ -106,6 +107,23 @@ plays: the long shot, the close gun, the rifle as a club.
   in the round (each costs a cell and two bars). With the gauge full he can now awaken; had he been hit only twice, he could not.
 - Risks to watch in the playtest: a Lille who is rarely comboed stays in his base form (canon-faithful: pressure unlocks him), and the CPU
   must learn to burst BLUE on purpose (the generic CPU's burst rule, then his own read).
+
+### 7.2 R5 in the lead's words (to confirm with §7.1)
+
+「白血」 is a recoverable part of the Reishi bar (the health bar; the game has none today, so this is a new gauge state on him).
+
+- **When**: a cancel (相消) in which one of **his instant lines** takes part: the rifle shots, the snipe, Jilliel's wing lines (the owl's
+  chops count as wing lines; Trompete has its own reflect rule, L13). The cancel itself stays the symmetric no-damage bounce of
+  DUEL_CORE §2.1; the line is judged by the triangle like any other segment.
+- **What he loses**: a share of what the cancelled line would have dealt [G: 50 %], taken off his Reishi at once and held as **white**. It
+  cannot start a Soul Break by itself: white damage stops at 1 Reishi [G].
+- **Recovery**: after a quiet time without real damage [G: 2 s] the white returns to the bar at a steady rate [G: 5 % of the bar a second]
+  until none is left.
+- **Hurt again**: any real damage while white is outstanding **turns all of it into real damage** [G] and the wait starts over. (The other
+  reading, that the white is only paused, makes a cancel almost free; asked below.) A burst or an awakening does not clear it.
+- **Shown**: the Reishi bar draws the white as a pale band beside the red fill, draining into the bar as it returns.
+- Example: his snipe (90) meets Kenpachi's NS and cancels. He is at 800 Reishi: 800 → 755 with 45 white. If Kenpachi does not hurt him
+  for 2 s, 45 returns over about a second; if Kenpachi hits him for 60 a moment later, the 45 is real too (800 → 695).
 
 ## 8. Rust places that assume he has no kit (the checklist, from `DUEL_RUKIA_CORE` §3.3; each changes with batch 1)
 
@@ -133,7 +151,7 @@ old stance strings (R2) become the pointers' jobs, so no two routes do the same 
 | 3 | **spends**: high damage; its later segments each spend 1 for ×3 (15 → 45, R2's K K 高攻 > J J) |
 
 Resource cap 3 pips (base) / 8 wings (awakened and the owl); the SP segments' prices and the SP1 / SP2 reads by count (V3 §3.4) come in
-the segment tables. Every shot is an **instant line** (R3), its aim drawn in the opener's startup (S ≥ 14, the tell).
+the segment tables. Every shot is an **instant line** (R3), its aim drawn in the opener's startup (S ≥ 14, the tell); a cancel of one costs him white Reishi (R5, §7.2).
 
 ### 10.1 The base form: the man with Diagramm (R1)
 
@@ -174,4 +192,4 @@ written after 「可以」 on these.
 ## 11. Asked with these tables (2026-12-25)
 
 1. Is §10's whole set right (Jilliel's pointer 2 as an armoured advance, pointer 3 as the ring; the owl's)? 2. §7.1's reading of the eye (40 f, three per
-round, the eye stays open after the third, resets each round). 3. The pointer jobs in the resource table (1 loads, 2 restores, 3 spends).
+round, the eye stays open after the third, resets each round). 3. The pointer jobs in the resource table (1 loads, 2 restores, 3 spends). 4. §7.2's reading of R5: after real damage, the outstanding white becomes real (recommended) or is only paused.
