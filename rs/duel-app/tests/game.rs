@@ -362,7 +362,7 @@ fn lilles_awakened_forms_draw() {
     }
 }
 
-/// The menus (duel-flow.json's path, Task 9b): Hisagi's card on SELECT (KeyD from Ichigo), then Yamamoto's (KeyD again), then Esc
+/// The menus (duel-flow.json's path, Task 9b): Lille's card on SELECT (KeyD from Ichigo; the sixth card), then Hisagi's, then Yamamoto's (KeyD again), then Esc
 /// back to MODE and TITLE. The plaza keeps the last cursor's fighter, Yamamoto, drawn on every menu screen since M4b Task 8 (ruling
 /// M3b-R1's mask gone); the page goes on (in M3b it stopped at MODE's first frame with `a Yamamoto / Hisagi fighter's look (M4)`).
 #[test]
@@ -387,6 +387,9 @@ fn yamamoto_on_the_plaza_after_select_is_not_a_stop() {
         run(&mut g, 40);
     }
     assert_eq!(g.m.flow, Flow::Select);
+    tap(&mut g, sc::D);
+    run(&mut g, 20);
+    assert_eq!(g.m.fighter.get(g.m.p1).and_then(|f| f.character), Some(Character::Barro), "the cursor on Lille (kit barro)");
     tap(&mut g, sc::D);
     run(&mut g, 20);
     assert_eq!(g.m.fighter.get(g.m.p1).and_then(|f| f.character), Some(Character::Hisagi), "the cursor on Hisagi");

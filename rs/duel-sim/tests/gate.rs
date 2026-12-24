@@ -37,7 +37,7 @@ impl LookSink for Rows {
 }
 
 /// (Retired 2026-12-17, DEVLOG §910: Rukia on SELECT puts her into the gate's 5-fighter pairings and moves the seeded stream of every
-/// later row, so the fixture is no longer the frozen Lisp's but this build's own rows, a regression pin; PARITY_RETIRED.md.)
+/// later row, so the fixture is no longer the frozen Lisp's but this build's own rows, a regression pin; PARITY_RETIRED.md. Re-recorded 2026-12-25 for Lille's unretire (the 12 BARRO rows, their evo / cups lines and summaries): every line without BARRO is byte-identical to the old fixture (111 of 111), the 36 BARRO lines are new.)
 #[test]
 fn gate_rows_match_the_frozen_gate() {
     let want: Vec<&str> = include_str!("fixtures/gate-rows-2113.txt").lines().collect();

@@ -85,8 +85,11 @@ const RETIRED: &[(&str, &[&str], &[&str])] = &[
     ("DEVLOG §886 + §890 + §892", &["p", "fxa", "ft", "sound"], &[
         "cine-84006", "cine-84007", "cine-84008", "cine-84094", "cine-84094-portrait", "cine-84095", "cine-84096", "cine-84097",
         "cine-hs-kagi-gari", "cine-hs-kare", "cine-hs-kare-portrait", "cine-hs-kari", "cine-hs-kosa", "cine-ic-chain-kikon",
-        "cine-ic-heavy-kikon", "cine-ic-kessa-getsuga", "cine-ic-kikon", "reduced",
+        "cine-ic-heavy-kikon", "reduced",
     ]),
+    // Ichigo's two Getsuga Kikons redrawn from the anime in paint flakes (DEVLOG §963, presentation only; the user, 2026-12-25): each array measured
+    // alone with `--unretire` over the whole scene (--exact): fu dq fxb ui rng moved beside the earlier p fxa ft sound; hb and hk still match
+    ("DEVLOG §886 + §890 + §892 + §963", &["fu", "p", "dq", "fxa", "fxb", "ui", "ft", "rng", "sound"], &["cine-ic-kessa-getsuga", "cine-ic-kikon"]),
     // The 3 Hisagi strips: ft since the prototype, fxa since step 2 (the trails)
     ("DEVLOG §890 + §892", &["fxa", "ft"], &["strips-hs-kb", "strips-hs-r2", "strips-hs-s"]),
     // Retired by step 2 only (nothing given up before it)
@@ -108,7 +111,8 @@ const RETIRED: &[(&str, &[&str], &[&str])] = &[
     // the scenes that show it. The touch scripts' taps on the old cards each confirm on the paper: their fights begin some 50-420 frames
     // earlier than the key's, so nothing of them is compared, their vpad reads neither ("vpad"): they run whole, for a halt and the
     // allocations (the thumb's vpad stays compared in touch-hold, rotate, insets, reduced)
-    ("DEVLOG §892 + §910 + §958", &["fu", "dq", "fxa", "fxb", "ft", "hb", "hk", "sound"], &["menus"]),
+    // Lille's sixth card (DEVLOG §962): the scroll passes his page from frame 480, so the cosmetic stream (rng) diverges there; p and ui still match
+    ("DEVLOG §892 + §910 + §958 + §962", &["fu", "dq", "fxa", "fxb", "ft", "hb", "hk", "rng", "sound"], &["menus"]),
     ("DEVLOG §892 + §910 + §958", &["fu", "fxa", "fxb", "ft", "hb", "hk"], &["select-ya"]),
     ("DEVLOG §958", &["fu", "p", "dq", "fxa", "fxb", "ui", "ft", "hb", "hk", "rng", "sound", "vpad"], &[
         "touch-fight", "touch-fight-dpr", "touch-fight-h", "touch-menus", "touch-menus-h",
