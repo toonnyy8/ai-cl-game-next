@@ -272,6 +272,22 @@ impl<'d> Scene<'d> {
         let ids = crate::mesh::Meshes::build(data).ids;
         Self::new_with_ids(data, inputs, ids)
     }
+    /// R6 (「出場時在載入」, docs/duel/DUEL_LILLE_CORE.md): the art pack of KIT's kit parsed, its meshes built and its rows installed in the
+    /// data, when the kit plays; the meshes to upload (ids above every id built so far, `fl.ids` knows them). None for a kit with no pack
+    /// or one already loaded. Allocates: called when a fighter of the kit appears, never in a counted frame.
+    pub fn load_art(&mut self, kit: &str) -> Option<crate::mesh::Meshes> {
+        if kit != duel_data::ART_KIT || self.fl.ids.arts.contains(&kit) {
+            return None;
+        }
+        let d = self.data;
+        let mut pack = d.parse_art();
+        let m = crate::mesh::Meshes::build_art(d, &pack, self.fl.ids.next_id);
+        pack.drop_mesh_sources();
+        d.install_art(pack);
+        self.fl.add_art(d, m.ids.clone());
+        Some(m)
+    }
+
     pub fn new_with_ids(data: &'d Data, inputs: SceneInputs, ids: crate::mesh::Ids) -> Scene<'d> {
         let stage_meshes = crate::draw::stage::StageMeshes::from_ids(&ids.stage);
         Scene {

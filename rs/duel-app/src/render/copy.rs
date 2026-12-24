@@ -45,10 +45,10 @@ pub(super) fn extract_frame(src: Extract<Res<FrameRes>>, meshes: Extract<Option<
     let Some(mut gpu) = gpu else { return };
     #[cfg(feature = "pass-probe")]
     let t0 = crate::page::now_ms();
-    if let Some(m) = meshes.as_ref()
-        && let Some(built) = m.0.lock().unwrap().take()
-    {
-        gpu.meshes.set_source(built);
+    if let Some(m) = meshes.as_ref() {
+        for built in m.0.lock().unwrap().drain(..) {
+            gpu.meshes.add_source(built);
+        }
     }
     let f = &src.0;
     copy_frame(f, &mut mir);

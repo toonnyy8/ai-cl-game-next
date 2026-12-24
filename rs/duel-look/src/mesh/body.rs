@@ -51,9 +51,7 @@ fn parse_shape(d: &[Datum]) -> Shape {
     let k = d[1..].iter().position(|x| matches!(x, Datum::Str(_))).map_or(d.len(), |i| i + 1);
     let nums = d[1..k].iter().map(|x| x.as_f32().expect("shape number")).collect();
     let opts = d[k..].chunks(2).map(|c| (c[0].as_str().expect("shape option").to_string(), c[1].clone())).collect();
-    let s = Shape { kind, nums, opts };
-    assert!(s.opt("squash").is_none(), "shape :squash: not ported (no Kenpachi / Ichigo shape has one)");
-    s
+    Shape { kind, nums, opts }
 }
 
 fn parse_item(d: &[Datum]) -> Item {
@@ -106,9 +104,14 @@ fn pal_rgb(c: &Datum, palette: &[(String, i64)]) -> Option<V3> {
 
 /// port: engine/lisp/body.lisp SHAPE-XFORM: AT (right up fwd) metres, ROT (yaw pitch roll) degrees.
 /// ponytail: the Lisp's `(- f)` of an integer 0 is 0, of 0.0 is -0.0; here always -f (a -0.0 translation only changes a zero's sign).
+/// `:squash (sx sy sz)` (Lille's jilliel heads): the joint-frame scale outside the placement, `xform :sx :sy :sz` times SHAPE-XFORM.
 fn shape_xform(s: &Shape) -> super::meshgen::M4 {
     let g = |k: &str, i: usize| s.opt(k).and_then(|d| list(d).get(i)).map_or(0.0, |x| x.as_f32().unwrap());
-    super::meshgen::Xf { x: g("at", 0), y: g("at", 1), z: -g("at", 2), yaw: deg(g("rot", 0)), pitch: deg(g("rot", 1)), roll: deg(g("rot", 2)), ..XF }.m()
+    let place = super::meshgen::Xf { x: g("at", 0), y: g("at", 1), z: -g("at", 2), yaw: deg(g("rot", 0)), pitch: deg(g("rot", 1)), roll: deg(g("rot", 2)), ..XF }.m();
+    match s.opt("squash") {
+        Some(_) => super::meshgen::m4_mul(&super::meshgen::Xf { sx: g("squash", 0), sy: g("squash", 1), sz: g("squash", 2), ..XF }.m(), &place),
+        None => place,
+    }
 }
 
 /// port: engine/lisp/body.lisp BUILD-SHAPE (girth x and z by W; COLOR overrides :c; smooth = *PART-SMOOTH* T).

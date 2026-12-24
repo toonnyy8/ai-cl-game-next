@@ -82,6 +82,8 @@ pub struct Game {
     /// The sound bank's builder (one sound per startup step: `audio_step`) and the play API (M3B_NOTES §6).
     pub bank: Bank,
     pub player: Player,
+    /// Where a kit's art meshes go when it first plays (`load_art`): the render world's upload queue; none in the host tests.
+    pub art_sink: Option<crate::render::MeshSrc>,
 }
 
 impl Game {
@@ -140,6 +142,23 @@ impl Game {
             wake: false,
             bank: Bank::default(),
             player: Player::new(Default::default()),
+            art_sink: None,
+        }
+    }
+
+    /// R6 (「出場時在載入」): a fighter of a kit with an art pack is in play (the match the frame just started, PRACTICE, the intro): its
+    /// pack is parsed, its meshes built (`Scene::load_art`) and queued for upload, once, before this frame's draw. The sim never reads the
+    /// pack, so the first frame of the match is the only place it can cost. Allocates (the build): never inside a counted frame.
+    fn load_art(&mut self) {
+        for e in [self.m.p1, self.m.p2] {
+            // (a table of (Character, kit) when a second kit has a pack: `duel_data::ART_KIT`)
+            let barro = self.m.fighter.get(e).and_then(|f| f.kit).is_some_and(|k| k.character == Character::Barro);
+            if barro && let Some(built) = self.sc.load_art(duel_data::ART_KIT) {
+                match &self.art_sink {
+                    Some(sink) => sink.push(built),
+                    None => drop(built),
+                }
+            }
         }
     }
 
@@ -245,6 +264,7 @@ impl Game {
         }
         self.sc.inputs.scene_scale_cap = self.kb.deck.scene_scale_cap(); // (DECK-UPDATE's, read by the draw)
         self.kb.deck.after_steps(&mut self.m);
+        self.load_art();
         draw_frame(&mut self.sc, &mut self.m, rdt, out);
         flow::frame_end(&mut self.m, &mut self.s);
         self.kb.deck.end_frame();

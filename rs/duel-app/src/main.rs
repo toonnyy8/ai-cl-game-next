@@ -17,13 +17,24 @@ fn main() {
     // Build all meshes once, save Ids for Scene/View, then release Body.spec / Weapon.sections / mesh_ids
     // before leaking Data and constructing Game/Bevy so the WASM allocator reuses that memory.
     let meshes = Meshes::build(&raw_data);
-    let ids = meshes.ids.clone();
+    let mut ids = meshes.ids.clone();
     raw_data.drop_mesh_sources();
     let data: &'static Data = Box::leak(Box::new(raw_data));
+    let src = MeshSrc::new(meshes);
     if duel_app::view::wanted(&query()) {
-        return duel_app::view::run(data, font, meshes, ids); // (`?view`: the art viewer, M6-R10)
+        // (`?view&art=barro`: that kit's art pack loaded for the viewer, as a match with him loads it: R6, docs/duel/DUEL_LILLE_CORE.md)
+        if query().trim_start_matches('?').split('&').any(|kv| kv == "art=barro") {
+            let mut pack = data.parse_art();
+            let built = Meshes::build_art(data, &pack, ids.next_id);
+            ids.merge(built.ids.clone());
+            pack.drop_mesh_sources();
+            data.install_art(pack);
+            src.push(built);
+        }
+        return duel_app::view::run(data, font, src, ids); // (`?view`: the art viewer, M6-R10)
     }
     let params = Params::parse(&query(), data);
+    let sink = src.clone();
     duel_app::bridge::set_stall(&query()); // (test-only `?stall=N`, run.mjs's stall guard's proof: M6-R12)
     for b in &params.bad {
         say(&format!("duel: unknown page parameter {b} (the default kept)"));
@@ -43,9 +54,10 @@ fn main() {
         // game()'s focused pacing (an update per refresh) unfocused too: its 1/60 s timer would fold a 120 / 144 Hz screen's refreshes
         // into one frame (the frozen page's emscripten loop runs a RUN-FRAME per refresh, focused or not; M3A_NOTES §11)
         .insert_resource(bevy::winit::WinitSettings { focused_mode: bevy::winit::UpdateMode::Continuous, unfocused_mode: bevy::winit::UpdateMode::Continuous })
-        .insert_resource(MeshSrc::new(meshes))
+        .insert_resource(src)
         .insert_non_send({
             let mut g = Game::on_page_with_ids(data, inputs(640, 360, 1.0), Some(ids));
+            g.art_sink = Some(sink); // (a kit's art meshes, built when it first plays: R6)
             (g.log, g.start) = (params.log, params.start);
             // the user's rulings (DIVERGENCES §1) play on the page; `?lisp` keeps the frozen page's play (page-log-check)
             g.m.rulings = if params.lisp { Default::default() } else { duel_sim::state::Rulings::ALL };
