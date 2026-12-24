@@ -376,3 +376,27 @@ rig's hands; halos. Not seen in play yet.
 
 **Stand-ins, open**: stances 2 and 3 share `lb-stance`; HOSHA, TAISHA, AS1, AS3 a play the old stance's shots (`br-sk-*`); the three Kikon cinematics
 are the generic one; his CPU reads; the phone's look.
+
+## 15. JILLIEL and the owl as built (2026-12-25, prototype; branch `lille-look`)
+
+Sim and data by the lane `lille-b2` (50aefa02, 6ef721cd, 1f5f1225), looks by the lead. Forms `barro/jilliel` and `barro/shin`; 17 moves
+`lbw-*`, 19 `lbo-*`; hooks in `rs/duel-sim/src/barro/`; tests `rs/duel-sim/tests/barro_awakened.rs` (10) and `barro_alloc.rs`; debug
+82040 JILLIEL at 3 m, 82041 at 8 m, 82042 the owl, 82050–82058 the wings 0–8.
+
+What the build decided where §13 was silent:
+- The owl's ×1.5 dealt and ×1.1 taken are the kit's `mult` / `taken` (its `core.mult` stays 1.0); pointer 2's ×1.75 goes through `dmg-mult`.
+- The wing armour holds from frame 0 through the active frames while the wings cover its price (4, pointer 2 half; the owl 2 and 1);
+  breakers, unguardables and a Kikon go through it.
+- Pointer 3 `a` skips 23 startup frames at 8 wings, 12 at 4–7 (its clip jumps there: to be looked at); its wing is spent on `b`.
+- Any burst in JILLIEL makes the owl at once, without a cinematic (R9); he turns back when the burst ends and his move is over.
+- A sealed Trompete press does nothing and gives its SP back. The volley picks its tier by the wings at the press, skips the combo
+  scaling and spends every wing on frame 1.
+- He holds no weapon in either form (`"weapon": ""`; a name the data does not have stopped the page's draw).
+
+Looks: JILLIEL plays in the column of the anime's episode 35 (`lille-jilliel`: two points at the top, the face in a round window, round
+holes, two prongs below), not the old `-kin` body with stumps for legs: the lead's call under R11. The owl has its S neck, ruff, long
+arms, the robe's tongues and four stilts, all on the pelvis (they do not walk). The wings are the paint-flake blades of R10. Models:
+DEVLOG §964. His art loads the frame his match starts, before the intro reads it (`Scene::load_art_in_play`).
+
+Stand-ins left: the owl's chops on `lb-oe-q1..q3`, AS2 on `lb-oe-f1`; JILLIEL's AS3 shares `lb-w-nijushi`; pointer 3's stance is
+pointer 2's; the three Kikons on the generic cinematic; no awakening cinematic; intro and win are the base form's.
