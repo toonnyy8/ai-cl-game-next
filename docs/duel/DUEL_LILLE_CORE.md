@@ -1,6 +1,6 @@
 # SOUL DUEL: Lille Barro on the core system (preparation, 2026-12-25)
 
-Status: **preparation.** The art spike runs on the branch `lille-art`; no rules are built. Q1–Q4 answered (§7). Nothing here changes play until
+Status: **preparation.** The art spike is done on the branch `lille-art` (§3.1); no rules are built. Q1–Q4, R5–R7 answered (§7). Nothing here changes play until
 the user says 「可以」 on the pointer tables (§10) and then on the segment tables (not written yet).
 
 Lille (利捷·巴羅) is roster 6 (kit `barro`; slot 5 stays reserved for the first Lille). He was retired with the old system
@@ -111,8 +111,9 @@ plays: the long shot, the close gun, the rifle as a club.
 | R4 | The left eye | 「常態藍色爆氣會睜眼進入無敵時間，要睜眼三次後才能覺醒，不然就算覺醒槽滿也不能覺醒。」 | revive as a plain awakening condition; keep it dropped; only in Jilliel |
 | R5 | R3 amended (the user, 2026-12-25, after reading the pointer tables) | 「槍擊和翼射改成相消會扣白血，只要沒再受傷，白血就會隨時間恢復」 | R3's "no class cancels": replaced; his lines are judged by the triangle like any move |
 | R6 | The heap (§3.1): how to stay under 128 MB | 「出場時在載入」: the art of a kit is parsed and built only when that kit is in a match (or the art viewer), not at startup | rebuild the weapon vertices at load from ported builders; raise the cap |
+| R7 | Confirm §7.1 (the eye) and §7.2 (white Reishi; real damage turns the outstanding white into real, reading A) | 「你之前的理解沒錯」 (2026-12-25, answering the lead's three open points; read as covering §7.1 and §7.2; §10 was not named and stays open) | reading B (damage only pauses the recovery) |
 
-### 7.1 R4 in the lead's words (to confirm with the pointer tables)
+### 7.1 R4 in the lead's words (confirmed, R7)
 
 - A **BLUE burst** is the victim's burst out of a hit or a blocked string (DUEL_DESIGN "Burst modes"; it burns one flash-step cell). In his
   **base form**, every BLUE burst also **opens his left eye**: he is **invincible for a short time** [G: 40 f] after the burst, and the eye
@@ -126,7 +127,7 @@ plays: the long shot, the close gun, the rifle as a club.
 - Risks to watch in the playtest: a Lille who is rarely comboed stays in his base form (canon-faithful: pressure unlocks him), and the CPU
   must learn to burst BLUE on purpose (the generic CPU's burst rule, then his own read).
 
-### 7.2 R5 in the lead's words (to confirm with §7.1)
+### 7.2 R5 in the lead's words (confirmed, R7; the numbers stay [G])
 
 「白血」 is a recoverable part of the Reishi bar (the health bar; the game has none today, so this is a new gauge state on him).
 
@@ -211,3 +212,55 @@ written after 「可以」 on these.
 
 1. Is §10's whole set right (Jilliel's pointer 2 as an armoured advance, pointer 3 as the ring; the owl's)? 2. §7.1's reading of the eye (40 f, three per
 round, the eye stays open after the third, resets each round). 3. The pointer jobs in the resource table (1 loads, 2 restores, 3 spends). 4. §7.2's reading of R5: after real damage, the outstanding white becomes real (recommended) or is only paused.
+
+## 12. The base form's segment table (proposal, 2026-12-25; the base column's themes are decided, R1)
+
+Calibrated as Rukia's (§11 there): NA J1 S 14 (the tell), J2 S 7–8, J3 S 8–12; NS openers S 18–22, links S 12–16, enders 80–110 with R 30–34; AS1
+S 10 with a steal; SA S 8–16. Old frames and clips (`DUEL_LILLE_V3` §1, `barro.lisp`) are kept where the core's tells allow; every number is
+a knob for play. **Line**: an instant line (R3): the hit lands on its first active frame along the muzzle's aim, nothing travels; a Step / Hoho
+off the line before that frame answers it, and a cancel (相消) costs him white Reishi (R5). SP prices come from `sp::sp_cost` at build.
+Pips: cap 3; "+n" is the load, "spend" the follow-up's cost; a spent pip adds **+40 %** damage to its segment [G].
+
+### 12.1 NA, SA, the Breaker
+
+| Move | S / A / R | Dmg | Reach | React | Motion (clip) |
+|---|---|---|---|---|---|
+| J1 SHOBI-UCHI | 14 / 3 / 12 | 26 | 1.5 | flinch | the rifle reversed, the plank swung up (`:lb-q1`; S 8 → 14 for the tell) |
+| J2 KAESHI | 7 / 3 / 13 | 22 | 1.5 | flinch | the plank's backhand (`:lb-q2`) |
+| J3 JUKO-TSUKI | 12 / 3 / 20 | 28 | 1.6 | stagger | the muzzle cross jabbed up (`:br-jab`) |
+| SA (in an NS gap) | 10 / 2 / 20 | 30 | line 8 m | stagger | the snap shot from the hip (`:lb-snap`; a Step keeps sliding, V9i); +1 pip |
+
+### 12.2 The three NS routes and their AS
+
+| Pointer | Seg. | Move | S / A / R | Dmg | Reach | React | Pips | Answer |
+|---|---|---|---|---|---|---|---|---|
+| 1 狙擊 | a | the snap (`:lb-snap`) | 18 / 2 / 22 | 30 | line 8 m | flinch | +1 | Step off the line before f18; a cancel |
+| | b | **the snipe**: hold SP to charge; release fires (`:br-sk-l1`, `:br-sk-lc`) | 16 + charge / 2 / 22; a whiff recovers 42 | tap 60; held 30 f 90; held 60 f 120 (the hold ends at 90 f) | line, the whole arena | stagger; the held 60 f shot knocks down | +1 (+2 within 3 m) | Step off the aim line (drawn while he charges); a cancel; hitting him in the charge |
+| | c | the second shot, the cap (`:br-sk-l1s`) | 12 / 2 / 30 | 90 | line 12 m | knockdown | +1 | as a |
+| | AS1 | a shot off the string; steals 30 flash step (AS1's job) | 10 / 2 / 24 | 30 | line 6 m | flinch | +1 | a cancel |
+| 2 槍鬥 | a | HOSHA: a 5 m leap, three short shots (`:lb-k-hosha`) | 18 / 10 / 16 | 3 × 16 | 3 m bullets after the leap | flinch | restores: +10 flash step a hit | a side Step; melee at its landing |
+| | b | TAISHA: a 3 m back-slide, one mid shot (`:lb-k-taisha`) | 16 / 2 / 24 | 60 | line 6 m | stagger | spend 1: +20 flash step more, +40 % | a Step; a cancel |
+| | c | SANREN: three turning shoulder shots (`:lb-sanren`) | 12 / 22 / 24 | 3 × 30 | line 8 m | knockdown | spend 1: +40 % | a Step; a cancel |
+| | AS2 | HIRENKYAKU: the 6 m low back-slide, then the shot (`:lb-hiren`) | 20 / 2 / 30 | 70 | line 12 m | launch | restores | a Step |
+| 3 重揮 | a | JUSHIN-NAGI: the barrel swept flat (`:br-f1`) | 18 / 4 / 21 | 48 | 2.05, arc 150 | stagger | none | melee: a Step back |
+| | b | FURIOROSHI: raised, brought down (`:br-f2`) | 20 / 4 / 24 | 52 | 2.05, arc 100 | stagger | spend 1: +40 % | melee |
+| | c | REI-KYORI: the muzzle pressed in, fired (`:br-f3`) | 21 / 5 / 34 | 100 | 2.15 point blank | knockdown | spend 1: +40 % | melee; a cancel |
+| | AS3 | the cleave, then the point-blank shot | 10 / 3 / 14 > 20 / 5 / 34 | 60 > 110 | 2.1 | stagger > knockdown | spend 1 on the second: +40 % | melee |
+
+Stances (DUEL_CORE §5b): 1 `:lb-kamae`, kneeling, the rifle levelled; 2 a low crouch, the rifle at the hip; 3 the rifle two-handed behind him.
+Only a route's last segment knocks down (DUEL_CORE); the snipe's held 60 f knockdown is the exception to settle at build (a held shot is its own
+route end).
+
+### 12.3 The Kikons
+
+| Pointer | Kikon | Storyboard (D, from the old clips) |
+|---|---|---|
+| 1 | BANBUTSU KANTSU | `:lb-aim`, the scope, the hush; the line across the whole arena; the farther the opponent, the more it hurts (40–120) |
+| 2 | a run of stance Steps that shoot | three Hirenkyaku slides from three sides, the last shot at point blank |
+| 3 | the full swing | the rifle raised, the swing, the muzzle pressed in and the blast |
+
+### 12.4 Asked with this table
+
+1. The snipe's held 60 f shot knocking down although it is not the route's end. 2. Pips: cap 3, +40 % per spent pip. 3. Whether NA stays three links
+(five like Rukia's can come later). 4. The two tables of Jilliel and the owl (§10.2, §10.3) are still not approved: the segment tables of the awakened
+forms wait for them.
