@@ -9,7 +9,7 @@ use crate::page::{mark_started, now_ms, raf_frames, say, take_debug, PagePlugin}
 use crate::render::{self, FrameRes, MeshSrc, RenderPlugin, SCENE_MSAA};
 use bevy::prelude::*;
 use duel_data::Data;
-use duel_look::mesh::{Ids, Meshes};
+use duel_look::mesh::Ids;
 use duel_look::view::View;
 use duel_look::SceneInputs;
 
@@ -19,7 +19,7 @@ pub fn wanted(query: &str) -> bool {
 }
 
 /// The viewer's page: the game's window, page and render plugins, the viewer driven by `drive`.
-pub fn run(data: &'static Data, font: Vec<u8>, meshes: Meshes, ids: Ids) {
+pub fn run(data: &'static Data, font: Vec<u8>, meshes: MeshSrc, ids: Ids) {
     App::new()
         .add_plugins(DefaultPlugins.set(WindowPlugin {
             primary_window: Some(Window {
@@ -33,7 +33,7 @@ pub fn run(data: &'static Data, font: Vec<u8>, meshes: Meshes, ids: Ids) {
         }))
         .add_plugins((PagePlugin, RenderPlugin { font }))
         .insert_resource(bevy::winit::WinitSettings { focused_mode: bevy::winit::UpdateMode::Continuous, unfocused_mode: bevy::winit::UpdateMode::Continuous })
-        .insert_resource(MeshSrc::new(meshes))
+        .insert_resource(meshes)
         .insert_non_send(View::new_with_ids(data, inputs(640, 360, 1.0), ids))
         .add_systems(Startup, |mut c: Commands| {
             c.spawn(crate::camera_bundle());

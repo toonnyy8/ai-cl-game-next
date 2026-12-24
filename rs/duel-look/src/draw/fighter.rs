@@ -92,6 +92,12 @@ pub struct Knobs<'d> {
     pub dmg: super::hurt::DmgKnobs,
 }
 
+/// tables.json `grip_clips` that the data holds now (an art pack's clips join when its kit loads: `FighterLooks::add_art`).
+fn grip_clips(d: &Data) -> Vec<&duel_data::Clip> {
+    let names = d.tables.get("grip_clips").expect("tables.json grip_clips").as_array().expect("a list");
+    names.iter().filter_map(|n| d.clips.get(n.as_str().expect("a name"))).collect()
+}
+
 impl<'d> Knobs<'d> {
     fn new(d: &'d Data) -> Knobs<'d> {
         let t = |k: &str| d.tuning.get(k).unwrap_or_else(|| panic!("tuning {k}"));
@@ -113,7 +119,7 @@ impl<'d> Knobs<'d> {
             face_hides: [row("neutral"), row("shout"), row("hurt"), ["face-neutral", "face-shout", "face-hurt"]],
             ghost_ink: f3(t("*GHOST-INK*")),
             hurt_cines: strs(t("*HURT-CINES*")),
-            grip_clips: strs(d.tables.get("grip_clips").expect("tables.json grip_clips")).into_iter().map(|n| &d.clips[n]).collect(),
+            grip_clips: grip_clips(d),
             super_flash: t("*SUPER-FLASH*").as_f64().expect("*SUPER-FLASH*") as f32,
             weapon_m,
             super_rim: rim_vec(0xFFFFFF, 3.0),
@@ -168,6 +174,15 @@ impl<'d> FighterLooks<'d> {
         let kn = Knobs::new(d);
         let kits = KitState::new(&kn.kits);
         FighterLooks { props: props.collect(), ids, kn, toon_y: 0.0, kits, looks: LookTable::new(d) }
+    }
+    /// An art pack's meshes joined (`Meshes::build_art`'s ids): its bodies' proportions, its grip clips. The pack is installed in D.
+    pub fn add_art(&mut self, d: &'d Data, extra: Ids) {
+        for n in extra.bodies.keys() {
+            let (name, b) = d.bodies.get_key_value(n.as_str()).expect("a body of the data");
+            self.props.push((name.as_str(), Proportions::of(&d.rig, b)));
+        }
+        self.ids.merge(extra);
+        self.kn.grip_clips = grip_clips(d);
     }
     pub fn props(&self, body: &str) -> Option<&Proportions> {
         self.props.iter().find(|p| p.0 == body).map(|p| &p.1)

@@ -227,6 +227,29 @@ widths (f32, 0 = none), ink_color, verts}` or `{kind:"glow", emissive, color, ve
 of 9. Built meshes (hand-edited rarely; generated from the Lisp `defweapon` before). Read: `mesh/` (sections, dropped after the
 build), `rig.rs` (`len` / `base` for the tip, `body_weapon_tip`), sim (`len` for reach checks?). Two-hand grips: `tables.json` `grip_clips`.
 
+## 5b. Art packs: `art-<kit>.json` (`art-barro.json`, 2026-12-25, R6 of DUEL_LILLE_CORE)
+
+The user (2026-12-25): 「出場時在載入」. A kit's heavy art is a **pack**, parsed and built only when a fighter of that kit is in play
+(a match, PRACTICE, `?view&art=barro`), never at startup: Lille's weapons alone were 2.9 MB of baked vertices (heap 116.4 -> 122.9 MB
+with the rows in `weapons.json`).
+
+`{"weapons":{name: Weapon}, "poses":{name: [68 floats]}, "clips":{name: Clip}}` (`ArtPack`, `lib.rs`): the same rows as the three
+files, one row a line, sorted by name; the pack holds the kit's `weapons` / `poses` / `clips` rows (Lille's: `diagramm`, `lb-*`, `br-*`:
+31 + 183 + 126 = 340, the manifest's count for the file). **Not in the pack**: `bodies.json` keeps the kit's bodies (`lille*`, 31 KB:
+`hurt_r` is read by the sim's `KitTable` for every kit at startup; their `spec` is kept until `Meshes::build_art`, `Data::is_art_body`).
+- Embedded **compressed** (`build.rs`: miniz_oxide level 10 into `OUT_DIR`, `ART_Z`): wasm data segments are copied into linear memory, so
+  3.1 MB of JSON would count against the heap whether it is parsed or not; the compressed copy is ~0.7 MB. A dev load (`?data=dev`, the
+  Artifact's `data/` folder, `Data::load`) reads the plain text like every other file (it is in `manifest.json` `counts`).
+- `Data::weapons` / `poses` / `clips` are `Overlay`s: the file's rows plus the pack's once it is installed, both read through `get` /
+  `[]` / `iter`. Before: a pack row is absent (`get` None, `[]` panics). `Data::ensure_art("barro")` parses and installs (host tools,
+  tests); the page does it through `Scene::load_art` (`parse_art`, `Meshes::build_art`, `ArtPack::drop_mesh_sources`, `install_art`).
+  **The sim never reads the pack** (a test that wants Lille's clips calls `ensure_art` first); `counts()` / `check-data` load it.
+- Mesh ids: the frozen registry (`tables.json` `mesh_ids`, 876 ids to 875) is unchanged; the pack's meshes take the next ids in build
+  order (weapons by name, then bodies by name), `Ids::next_id` / `Ids::arts`. The other kits' ids do not move.
+- Adding a row for the kit: put it in `art-barro.json` directly, or in the three files and run `python3 tools/port/art-split.py barro`
+  (moves the rows whose names match the kit's patterns, as text), then `repin-data`. A second kit with a pack makes `ART_KIT` /
+  `ART_FILE` / `ART_BODY` a table (a `ponytail` note in `lib.rs`).
+
 ## 6. `tables.json`: 29 load-time tables (`Tables = BTreeMap<String, Value>`, typed when a system ports them)
 
 | Key | Content | Read by |
@@ -287,12 +310,13 @@ See `docs/style/FX_JSON.md` (effects and cinematics as data, one player `duel-lo
 ## 11. `manifest.json`
 
 `{"counts": {file: n}, "float_checksum": "d326126f5dd3c376", "skipped_tuning": 3}` (`Manifest`). Counts per file: `kits.json` counts
-forms (15), `rig.json` joints (21), `fx.json` its `fx` entries, the rest top-level entries. `check-data` compares the counts and the
+forms (15), `rig.json` joints (21), `fx.json` its `fx` entries, `art-barro.json` its rows in all three tables (340; section 5b), the rest top-level
+entries. `check-data` compares the counts and the
 checksum; `repin-data` rewrites it.
 
 ## 12. The float checksum (`checksum.rs`)
 
-One FNV-1a 64 state over the files in `FILES` order (alphabetical: bodies, clips, cines, debug_ranges, fx, glyphs, kits, moves,
+One FNV-1a 64 state over the files in `FILES` order (alphabetical: art-barro, bodies, clips, cines, debug_ranges, fx, glyphs, kits, moves,
 poses, rig, tables, tuning, weapons). In each file every float token in document order is hashed as ECL's `integer-decode-float`
 (13 bytes: sign, exponent i32, mantissa u64). A float = a token with `.`, `e` or `E` (parsed as f32), or `{"f64":"..."}` (f64).
 Integer tokens and string contents do not count; so an edit that only touches integers or strings still moves nothing, but a
@@ -310,7 +334,7 @@ Integer tokens and string contents do not count; so an edit that only touches in
 5. **Without a compile** (BEVY_PORT §7.3): a `web-dev` dist links `data/` to `rs/duel-data/data`; edit, reload with `?data=dev`
    (`tools/port/data-sync.sh DIST` makes it a copy); natively `DUEL_DATA_DIR=<dir> duel-tools cvc|replay|draw`. Both print
    `data: dev ..., checksum X (manifest Y)`; the checksums differ until `repin-data`.
-   **On the playtest Artifact** (BEVY_PORT §7.3, presence rule): `tools/port/artifact-data.sh DIST` copies the 14 JSON files into
+   **On the playtest Artifact** (BEVY_PORT §7.3, presence rule): `tools/port/artifact-data.sh DIST` copies the 15 JSON files into
    `DIST/data/`; publish them as the Artifact's `data/` folder beside index.html. To tune, upload the edited file(s) (a whole file; keep
    `manifest.json` and every other file there) and reload: no query needed, no wasm rebuild. Delete `data/` to play the embedded copy.
 6. The shipped page, the tools by default and the gates use the **embedded** copy (`include_bytes!`, `data.rs` `EMBEDDED`): an edited

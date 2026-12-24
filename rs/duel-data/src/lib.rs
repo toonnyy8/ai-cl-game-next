@@ -3,9 +3,11 @@
 #![forbid(unsafe_code)]
 use serde::de::{self, Deserializer, MapAccess, SeqAccess, Visitor};
 use serde::Deserialize;
-use std::borrow::Cow;
+use std::borrow::{Borrow, Cow};
 use std::collections::BTreeMap;
+use std::ops::Index;
 use std::path::Path;
+use std::sync::OnceLock;
 
 pub mod body;
 pub mod checksum;
@@ -23,7 +25,8 @@ pub use moves::{AdvBlock, HitWin, Move, Params};
 pub use tables::{DebugRange, Glyph};
 
 /// The data files, in the checksum's order (by name). manifest.json is read apart; hud-font/ is raw bytes for the HUD.
-pub const FILES: [&str; 13] = [
+pub const FILES: [&str; 14] = [
+    ART_FILE,
     "bodies.json",
     "clips.json",
     "cines.json",
@@ -38,6 +41,16 @@ pub const FILES: [&str; 13] = [
     "tuning.json",
     "weapons.json",
 ];
+
+/// The kit art pack (docs/bevy/DATA_FORMAT.md "Art packs"): the kit whose art is loaded only when it plays, its file (the weapons, poses
+/// and clips of its rows, apart from bodies.json: the bodies' scalars the sim reads at startup stay), and the prefix of its bodies' names.
+/// ponytail: one pack; a second kit turns these three constants into a table and `Data`'s `art` into a vector of sources.
+pub const ART_KIT: &str = "barro";
+pub const ART_FILE: &str = "art-barro.json";
+pub const ART_BODY: &str = "lille";
+/// The pack's file, compressed by build.rs: inflated only when the kit plays (`Data::ensure_art`), so a page that never has him keeps
+/// ~0.8 MB of memory for it, not the ~3 MB of its JSON.
+static ART_Z: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/art-barro.json.z"));
 
 macro_rules! embed {
     ($($f:literal),*) => { [$(($f, include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/", $f)) as &'static [u8])),*] };
@@ -65,12 +78,12 @@ pub struct Manifest {
 pub struct Data {
     pub moves: Vec<Move>,
     pub kits: Kits,
-    pub clips: BTreeMap<String, Clip>,
+    pub clips: Overlay<Clip>,
     /// Named poses, 68 floats each (+POSE-N+).
-    pub poses: BTreeMap<String, Vec<f32>>,
+    pub poses: Overlay<Vec<f32>>,
     pub rig: Rig,
     pub bodies: BTreeMap<String, Body>,
-    pub weapons: BTreeMap<String, Weapon>,
+    pub weapons: Overlay<Weapon>,
     /// fx.json / cines.json (docs/style/FX_JSON.md).
     pub fx: fx::FxFile,
     pub cines: fx::CineFile,
@@ -79,8 +92,109 @@ pub struct Data {
     pub tables: tables::Tables,
     pub tuning: tuning::Tuning,
     pub manifest: Manifest,
-    /// The files' text in FILES order (the checksum's input; static when embedded).
+    /// The files' text in FILES order after the art pack's (the checksum's input; static when embedded).
     raw: Vec<Cow<'static, [u8]>>,
+    /// The art pack's file (`ensure_art`).
+    art: ArtSrc,
+}
+
+/// The art pack's file: compressed (embedded) or text (read from a directory / the page's data/ files).
+#[derive(Debug)]
+enum ArtSrc {
+    Z(&'static [u8]),
+    Text(Vec<u8>),
+}
+impl ArtSrc {
+    fn bytes(&self) -> Cow<'_, [u8]> {
+        match self {
+            ArtSrc::Z(z) => Cow::Owned(miniz_oxide::inflate::decompress_to_vec(z).expect("art pack: inflate")),
+            ArtSrc::Text(t) => Cow::Borrowed(t),
+        }
+    }
+}
+
+/// art-<kit>.json: the weapons, poses and clips of one kit's art (a row as in weapons.json / poses.json / clips.json).
+#[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct ArtPack {
+    pub weapons: BTreeMap<String, Weapon>,
+    pub poses: BTreeMap<String, Vec<f32>>,
+    pub clips: BTreeMap<String, Clip>,
+}
+impl ArtPack {
+    /// Release the weapons' section vertices once `duel_look::mesh::Meshes::build_art` has run (as `Data::drop_mesh_sources`).
+    pub fn drop_mesh_sources(&mut self) {
+        for w in self.weapons.values_mut() {
+            w.sections = Vec::new();
+        }
+    }
+}
+
+/// A named table with a lazily added part: the rows of weapons.json / poses.json / clips.json (`base`) and, once `Data::install_art`
+/// ran, the art pack's (`extra`, set once, read through `&self`: a `&'static Data` loads a kit's art when it plays). Reads see both.
+#[derive(Debug)]
+pub struct Overlay<V> {
+    base: BTreeMap<String, V>,
+    extra: OnceLock<BTreeMap<String, V>>,
+}
+impl<V> Overlay<V> {
+    fn new(base: BTreeMap<String, V>) -> Self {
+        Overlay { base, extra: OnceLock::new() }
+    }
+    pub fn get<Q: Ord + ?Sized>(&self, k: &Q) -> Option<&V>
+    where
+        String: Borrow<Q>,
+    {
+        self.base.get(k).or_else(|| self.extra.get()?.get(k))
+    }
+    pub fn get_key_value<Q: Ord + ?Sized>(&self, k: &Q) -> Option<(&String, &V)>
+    where
+        String: Borrow<Q>,
+    {
+        self.base.get_key_value(k).or_else(|| self.extra.get()?.get_key_value(k))
+    }
+    pub fn contains_key<Q: Ord + ?Sized>(&self, k: &Q) -> bool
+    where
+        String: Borrow<Q>,
+    {
+        self.get(k).is_some()
+    }
+    /// Every row in key order (the art pack's rows interleaved).
+    pub fn iter(&self) -> impl Iterator<Item = (&String, &V)> {
+        let mut v: Vec<_> = self.base.iter().chain(self.extra.get().into_iter().flatten()).collect();
+        v.sort_by(|a, b| a.0.cmp(b.0));
+        v.into_iter()
+    }
+    pub fn keys(&self) -> impl Iterator<Item = &String> {
+        self.iter().map(|e| e.0)
+    }
+    pub fn values(&self) -> impl Iterator<Item = &V> {
+        self.iter().map(|e| e.1)
+    }
+    /// Rows now readable: the file's, plus the pack's once it is loaded.
+    pub fn len(&self) -> usize {
+        self.base.len() + self.extra.get().map_or(0, BTreeMap::len)
+    }
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+    /// The art pack's rows (0 until it is loaded).
+    pub fn extra_len(&self) -> usize {
+        self.extra.get().map_or(0, BTreeMap::len)
+    }
+    /// The file's own rows (what the manifest counts for it).
+    pub fn base_len(&self) -> usize {
+        self.base.len()
+    }
+}
+impl<V, Q: Ord + ?Sized> Index<&Q> for Overlay<V>
+where
+    String: Borrow<Q>,
+{
+    type Output = V;
+    fn index(&self, k: &Q) -> &V {
+        self.get(k).expect("no such row (an art pack row of a kit that is not loaded: `Data::ensure_art`)")
+    }
 }
 
 impl Data {
@@ -106,7 +220,7 @@ impl Data {
 
     /// From each file's bytes as READ returns them (FILES and manifest.json): the page's `?data=dev` hands in the files it fetched.
     pub fn load_with(read: impl Fn(&str) -> Result<Vec<u8>, String>) -> Result<Data, String> {
-        Self::parse(|f| read(f).map(Cow::Owned))
+        Self::parse(|f| read(f).map(Cow::Owned), || read(ART_FILE).map(ArtSrc::Text))
     }
 
     /// The one line a dev-loaded Data prints: where from, its float checksum and the manifest's (they differ while a file is edited;
@@ -115,19 +229,55 @@ impl Data {
         format!("data: dev {src}, checksum {:016x} (manifest {})", checksum::floats(self), self.manifest.float_checksum)
     }
 
-    /// From the files compiled into the binary (release / wasm).
+    /// From the files compiled into the binary (release / wasm). The art pack is not loaded (`ensure_art`).
     pub fn embedded() -> Data {
-        Self::parse(|f| Ok(Cow::Borrowed(EMBEDDED.iter().find(|e| e.0 == f).unwrap().1))).expect("embedded data")
+        Self::parse(|f| Ok(Cow::Borrowed(EMBEDDED.iter().find(|e| e.0 == f).unwrap().1)), || Ok(ArtSrc::Z(ART_Z))).expect("embedded data")
+    }
+
+    /// The art pack, parsed and not installed: `duel_look::mesh::Meshes::build_art` reads its weapons' vertices, `install_art` then
+    /// makes its rows readable.
+    pub fn parse_art(&self) -> ArtPack {
+        serde_json::from_slice(&self.art.bytes()).unwrap_or_else(|e| panic!("{ART_FILE}: {e}"))
+    }
+
+    /// Make the pack's weapons, poses and clips readable through `weapons` / `poses` / `clips`. False when it already was.
+    pub fn install_art(&self, p: ArtPack) -> bool {
+        let new = self.weapons.extra.set(p.weapons).is_ok();
+        let _ = (self.poses.extra.set(p.poses), self.clips.extra.set(p.clips));
+        new
+    }
+
+    pub fn art_loaded(&self) -> bool {
+        self.weapons.extra.get().is_some()
+    }
+
+    /// Parse and install the art pack of KIT's kit (a no-op for a kit without one, or when it is loaded): the call the look and the page
+    /// make when the kit plays (docs/bevy/DATA_FORMAT.md "Art packs"). True when the kit has a pack.
+    pub fn ensure_art(&self, kit: &str) -> bool {
+        if kit != ART_KIT {
+            return false;
+        }
+        if !self.art_loaded() {
+            self.install_art(self.parse_art());
+        }
+        true
+    }
+
+    /// A body whose rows belong to the art pack's kit (its spec stays for the lazy mesh build).
+    pub fn is_art_body(name: &str) -> bool {
+        name == ART_BODY || name.strip_prefix(ART_BODY).is_some_and(|r| r.starts_with('-'))
     }
 
     /// Release mesh-build-only data (`Body.spec`, `Weapon.sections`, and the `mesh_ids` / `plaza_cracks` / `stage_ruins` tables)
     /// once `duel_look::mesh::Meshes::build` has run, so the WASM allocator can reuse that memory for `Game` / `Scene` / Bevy.
     /// Keeps all runtime body and weapon metadata (`scale`, `width`, `hurt_r`, `hurt_h`, `palette`, `clips`, `len`, `base`, …).
     pub fn drop_mesh_sources(&mut self) {
-        for b in self.bodies.values_mut() {
-            b.spec = Vec::new();
+        for (n, b) in self.bodies.iter_mut() {
+            if !Data::is_art_body(n) {
+                b.spec = Vec::new(); // (the art pack's bodies keep theirs until `build_art`)
+            }
         }
-        for w in self.weapons.values_mut() {
+        for w in self.weapons.base.values_mut() {
             w.sections = Vec::new();
         }
         for k in ["mesh_ids", "plaza_cracks", "stage_ruins"] {
@@ -135,9 +285,9 @@ impl Data {
         }
     }
 
-    fn parse(read: impl Fn(&str) -> Result<Cow<'static, [u8]>, String>) -> Result<Data, String> {
-        let raw = FILES.iter().map(|f| read(f)).collect::<Result<Vec<_>, _>>()?;
-        let at = |f: &str| &*raw[FILES.iter().position(|x| *x == f).unwrap()];
+    fn parse(read: impl Fn(&str) -> Result<Cow<'static, [u8]>, String>, art: impl FnOnce() -> Result<ArtSrc, String>) -> Result<Data, String> {
+        let raw = FILES[1..].iter().map(|f| read(f)).collect::<Result<Vec<_>, _>>()?;
+        let at = |f: &str| &*raw[FILES[1..].iter().position(|x| *x == f).unwrap()];
         fn de<'a, T: Deserialize<'a>>(f: &str, b: &'a [u8]) -> Result<T, String> {
             serde_json::from_slice(b).map_err(|e| format!("{f}: {e}"))
         }
@@ -155,11 +305,11 @@ impl Data {
         Ok(Data {
             moves,
             kits,
-            clips: de("clips.json", at("clips.json"))?,
-            poses: de("poses.json", at("poses.json"))?,
+            clips: de("clips.json", at("clips.json")).map(Overlay::new)?,
+            poses: de("poses.json", at("poses.json")).map(Overlay::new)?,
             rig: de("rig.json", at("rig.json"))?,
             bodies: de("bodies.json", at("bodies.json"))?,
-            weapons: de("weapons.json", at("weapons.json"))?,
+            weapons: de("weapons.json", at("weapons.json")).map(Overlay::new)?,
             fx: de("fx.json", at("fx.json"))?,
             cines: de("cines.json", at("cines.json"))?,
             glyphs: de("glyphs.json", at("glyphs.json"))?,
@@ -168,34 +318,38 @@ impl Data {
             tuning: de("tuning.json", at("tuning.json"))?,
             manifest,
             raw,
+            art: art()?,
         })
     }
 
-    /// (file name, text) in FILES order.
-    pub fn files(&self) -> impl Iterator<Item = (&'static str, &[u8])> {
-        FILES.iter().copied().zip(self.raw.iter().map(|b| &**b))
+    /// (file name, text) in FILES order (the art pack's file inflated: an owned copy).
+    pub fn files(&self) -> impl Iterator<Item = (&'static str, Cow<'_, [u8]>)> {
+        std::iter::once((ART_FILE, self.art.bytes())).chain(FILES[1..].iter().copied().zip(self.raw.iter().map(|b| Cow::Borrowed(&**b))))
     }
 
-    pub fn file(&self, name: &str) -> &[u8] {
+    pub fn file(&self, name: &str) -> Cow<'_, [u8]> {
         self.files().find(|f| f.0 == name).map(|f| f.1).unwrap_or_else(|| panic!("no data file {name}"))
     }
 
-    /// Entries per file, as the manifest counts them: kits.json = forms, rig.json = joints, else top-level entries.
+    /// Entries per file, as the manifest counts them: kits.json = forms, rig.json = joints, the art pack = its rows (all three
+    /// tables), else top-level entries. The art pack is loaded for the count; weapons / poses / clips count the files' own rows.
     pub fn counts(&self) -> BTreeMap<String, usize> {
+        self.ensure_art(ART_KIT);
         let n = [
+            self.weapons.extra_len() + self.poses.extra_len() + self.clips.extra_len(),
             self.bodies.len(),
-            self.clips.len(),
+            self.clips.base_len(),
             self.cines.len(),
             self.debug_ranges.len(),
             self.fx.fx.len(),
             self.glyphs.len(),
             self.kits.kits.values().map(|c| c.len()).sum(),
             self.moves.len(),
-            self.poses.len(),
+            self.poses.base_len(),
             self.rig.joints.len(),
             self.tables.len(),
             self.tuning.len(),
-            self.weapons.len(),
+            self.weapons.base_len(),
         ];
         FILES.iter().map(|f| f.to_string()).zip(n).collect()
     }

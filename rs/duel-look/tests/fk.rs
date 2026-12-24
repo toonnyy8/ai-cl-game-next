@@ -58,6 +58,7 @@ fn fk_matches_key() {
     let oracle = duel_sim::oracle_dir().expect("ORACLE=none: the test returned before this");
     let dir = std::path::Path::new(&oracle).join("fk");
     let d = Data::embedded();
+    d.ensure_art("barro"); // (R6: Lille's 126 clips are in the art pack, loaded when he plays)
     let mut files: Vec<_> = std::fs::read_dir(&dir)
         .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
         .map(|e| e.unwrap().path())

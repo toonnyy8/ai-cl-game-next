@@ -17,6 +17,15 @@ pub struct RMesh {
     pub count: u32,
 }
 
+/// One `Meshes` to upload: the ids left, the next one. The first (the startup set) goes BUDGET bytes a frame; a later one (a kit's art
+/// pack, R6) goes in the frame it arrives, so the first frame of the match that needs it already has it.
+struct Job {
+    src: Meshes,
+    todo: Vec<u32>,
+    next: usize,
+    at_once: bool,
+}
+
 #[derive(Default)]
 pub struct MeshGpu {
     pub chunks: Vec<Buffer>,
@@ -24,58 +33,57 @@ pub struct MeshGpu {
     cap: u64,
     /// By mesh id (count 0: none).
     pub table: Vec<RMesh>,
-    src: Option<Meshes>,
-    todo: Vec<u32>,
-    next: usize,
+    jobs: Vec<Job>,
+    started: bool,
     finished: bool,
 }
 
 impl MeshGpu {
-    /// Take ownership of the meshes to upload (once).
-    pub fn set_source(&mut self, m: Meshes) {
-        if self.src.is_none() && !self.finished {
-            self.todo = m.filled().collect();
-            self.src = Some(m);
-        }
+    /// Take ownership of meshes to upload.
+    pub fn add_source(&mut self, m: Meshes) {
+        let todo = m.filled().collect();
+        self.jobs.push(Job { src: m, todo, next: 0, at_once: self.started });
+        self.started = true;
     }
     pub fn done(&self) -> bool {
-        self.finished
+        self.finished && self.jobs.is_empty()
     }
-    /// Upload the next meshes, about BUDGET bytes, freeing each mesh's CPU floats immediately after GPU upload.
+    /// Upload the next meshes, about BUDGET bytes (a late source: all), freeing each mesh's CPU floats immediately after GPU upload.
     pub fn step(&mut self, dev: &RenderDevice, queue: &RenderQueue) {
-        let Some(src) = self.src.as_mut() else { return };
         let mut sent = 0u64;
-        while self.next < self.todo.len() && sent < BUDGET {
-            let id = self.todo[self.next];
-            self.next += 1;
-            let md = src.take_mesh(id).expect("filled mesh");
-            let v = &md.floats;
-            let n = (v.len() / 9) as u32;
-            let size = n as u64 * 36;
-            if self.table.len() <= id as usize {
-                self.table.resize(id as usize + 1, RMesh::default());
+        while let Some(job) = self.jobs.first_mut() {
+            while job.next < job.todo.len() && (job.at_once || sent < BUDGET) {
+                let id = job.todo[job.next];
+                job.next += 1;
+                let md = job.src.take_mesh(id).expect("filled mesh");
+                let v = &md.floats;
+                let n = (v.len() / 9) as u32;
+                let size = n as u64 * 36;
+                if self.table.len() <= id as usize {
+                    self.table.resize(id as usize + 1, RMesh::default());
+                }
+                if n == 0 {
+                    continue;
+                }
+                if self.chunks.is_empty() || self.used + size > self.cap {
+                    self.cap = size.max(CHUNK);
+                    self.chunks.push(dev.create_buffer(&BufferDescriptor {
+                        label: Some("duel mesh chunk"),
+                        size: self.cap,
+                        usage: BufferUsages::VERTEX | BufferUsages::COPY_DST,
+                        mapped_at_creation: false,
+                    }));
+                    self.used = 0;
+                }
+                self.table[id as usize] = RMesh { buf: self.chunks.len() as u32 - 1, first: (self.used / 36) as u32, count: n };
+                queue.write_buffer(self.chunks.last().unwrap(), self.used, bytemuck::cast_slice(&v[..n as usize * 9]));
+                self.used += size;
+                sent += size;
             }
-            if n == 0 {
-                continue;
+            if job.next < job.todo.len() {
+                break; // (this frame's budget is spent)
             }
-            if self.chunks.is_empty() || self.used + size > self.cap {
-                self.cap = size.max(CHUNK);
-                self.chunks.push(dev.create_buffer(&BufferDescriptor {
-                    label: Some("duel mesh chunk"),
-                    size: self.cap,
-                    usage: BufferUsages::VERTEX | BufferUsages::COPY_DST,
-                    mapped_at_creation: false,
-                }));
-                self.used = 0;
-            }
-            self.table[id as usize] = RMesh { buf: self.chunks.len() as u32 - 1, first: (self.used / 36) as u32, count: n };
-            queue.write_buffer(self.chunks.last().unwrap(), self.used, bytemuck::cast_slice(&v[..n as usize * 9]));
-            self.used += size;
-            sent += size;
-        }
-        if self.next == self.todo.len() {
-            self.src = None;
-            self.todo = Vec::new();
+            self.jobs.remove(0);
             self.finished = true;
         }
     }
