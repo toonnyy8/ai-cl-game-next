@@ -363,6 +363,159 @@ impl Mb {
     }
 }
 
+/// A ring of a loft: its centre (x, y, z), its half widths across (X) and through (Z), and the sector it covers (degrees from the
+/// front, -Z, turning to +X).
+#[derive(Clone, Copy)]
+pub struct Ring {
+    pub c: V3,
+    pub rx: f32,
+    pub rz: f32,
+    pub arc: [f32; 2],
+}
+/// A loft's options (bodies.json, DATA_FORMAT §5): SEG quads round, POW the superellipse's exponent (2 an ellipse, 4 a soft box),
+/// PLEAT (folds, depth at the first ring, at the last; flat shaded, each fold's
+/// second face in the LINING's colour), WALL > 0 an open shell with a LINING, TORN the last ring's
+/// pieces longer or shorter in turn (m), FOLLOW: each section square to the path (a lock of hair), else level.
+#[derive(Default)]
+pub struct Loft {
+    pub seg: usize,
+    pub pow: f32,
+    pub pleat: Option<[f32; 3]>,
+    pub wall: f32,
+    pub lining: Option<V3>,
+    pub torn: Vec<f32>,
+    pub follow: bool,
+}
+
+fn sub(a: V3, b: V3) -> V3 {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+fn mad(a: V3, k: f32, b: V3) -> V3 {
+    [a[0] + k * b[0], a[1] + k * b[1], a[2] + k * b[2]]
+}
+fn dot(a: V3, b: V3) -> f32 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+fn cross(a: V3, b: V3) -> V3 {
+    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+}
+fn unit(a: V3) -> V3 {
+    let l = f_hypot3(a[0], a[1], a[2]);
+    if l > 1e-9 { [a[0] / l, a[1] / l, a[2] / l] } else { [0.0; 3] }
+}
+
+impl Mb {
+    /// One triangle with its own vertex normals (the winding made to agree with them).
+    fn tri_n(&mut self, fc: V3, p: [V3; 3], n: [V3; 3]) {
+        let m = self.xform;
+        let g = cross(sub(p[1], p[0]), sub(p[2], p[0]));
+        if dot(g, g) < 1e-16 {
+            return; // a point's collapsed quad
+        }
+        let sum = [0, 1, 2].map(|i| n[0][i] + n[1][i] + n[2][i]);
+        let ix = if (dot(g, sum) < 0.0) != self.flip { [0, 2, 1] } else { [0, 1, 2] };
+        for i in ix {
+            let (v, u) = (p[i], n[i]);
+            let w = unit([0, 1, 2].map(|r| m[r] * u[0] + m[r + 4] * u[1] + m[r + 8] * u[2]));
+            for r in 0..3 {
+                self.data.push(m[r] * v[0] + m[r + 4] * v[1] + m[r + 8] * v[2] + m[r + 12]);
+            }
+            self.data.extend_from_slice(&w);
+            self.data.extend_from_slice(&fc);
+        }
+    }
+
+    /// A skin over RINGS (two or more): torsos, hakama, sleeves, coats, locks of hair (the models' upgrade, DEVLOG §964).
+    pub fn loft(&mut self, rings: &[Ring], o: &Loft) {
+        let (n, seg) = (rings.len(), o.seg);
+        let path = |i: usize| unit(sub(rings[(i + 1).min(n - 1)].c, rings[i.saturating_sub(1)].c));
+        // each section's axes: across, through (to the front)
+        let (mut x, mut f) = ([1.0, 0.0, 0.0], [0.0, 0.0, -1.0]);
+        let mut from = [0.0, if path(0)[1] < 0.0 { -1.0 } else { 1.0 }, 0.0];
+        let mut grid: Vec<Vec<V3>> = vec![];
+        for (i, r) in rings.iter().enumerate() {
+            if o.follow {
+                // the least turn from the last section's path to this one's (v + a x v + (a x (a x v)) / (1 + cos))
+                let t = path(i);
+                let (a, c) = (cross(from, t), dot(from, t));
+                let turn = |v: V3| mad(mad(v, 1.0, cross(a, v)), 1.0 / max_f32(1.0 + c, 1e-3), cross(a, cross(a, v)));
+                (x, f, from) = (turn(x), turn(f), t);
+            }
+            let row = (0..=seg)
+                .map(|k| {
+                    let th = duel_sim::math::deg(r.arc[0] + (r.arc[1] - r.arc[0]) * k as f32 / seg as f32);
+                    let (s, c) = (libm_sin(th), libm_cos(th));
+                    let sq = |v: f32| v.signum() * v.abs().powf(2.0 / o.pow);
+                    let fold = o.pleat.map_or(1.0, |[_, d0, d1]| if k % 2 == 1 { 1.0 - (d0 + (d1 - d0) * i as f32 / (n - 1) as f32) } else { 1.0 });
+                    let mut p = mad(mad(r.c, r.rx * fold * sq(s), x), r.rz * fold * sq(c), f);
+                    if i == n - 1 && !o.torn.is_empty() {
+                        p = mad(p, o.torn[(k % seg) % o.torn.len()], path(i));
+                    }
+                    p
+                })
+                .collect();
+            grid.push(row);
+        }
+        let closed = (rings[0].arc[1] - rings[0].arc[0]).abs() > 359.0;
+        // vertex normals from the grid's differences, turned away from the path
+        let mut nrm = vec![vec![[0f32; 3]; seg + 1]; n];
+        let mut out = 0.0;
+        for i in 0..n {
+            for k in 0..=seg {
+                let (ka, kb) = if closed { ((k + seg - 1) % seg, (k + 1) % seg) } else { (k.saturating_sub(1), (k + 1).min(seg)) };
+                // a collapsed end ring takes its neighbour's sector
+                let ir = if rings[i].rx + rings[i].rz > 1e-5 { i } else if i == 0 { 1 } else { i - 1 };
+                let v = cross(sub(grid[ir][kb], grid[ir][ka]), sub(grid[(i + 1).min(n - 1)][k], grid[i.saturating_sub(1)][k]));
+                nrm[i][k] = unit(v);
+                out += dot(nrm[i][k], unit(sub(grid[ir][k], rings[ir].c)));
+            }
+        }
+        if out < 0.0 {
+            nrm.iter_mut().flatten().for_each(|v| *v = v.map(|c| -c));
+        }
+        let col = self.face_color(None);
+        let lin = self.face_color(o.lining);
+        let quad = |mb: &mut Mb, fc: V3, p: [V3; 4], v: [V3; 4]| {
+            mb.tri_n(fc, [p[0], p[1], p[2]], [v[0], v[1], v[2]]);
+            mb.tri_n(fc, [p[0], p[2], p[3]], [v[0], v[2], v[3]]);
+        };
+        let inner: Vec<Vec<V3>> = (0..n).map(|i| (0..=seg).map(|k| mad(grid[i][k], -o.wall, nrm[i][k])).collect()).collect();
+        for i in 0..n - 1 {
+            for k in 0..seg {
+                let at = [(i, k), (i, k + 1), (i + 1, k + 1), (i + 1, k)];
+                let p = at.map(|(i, k)| grid[i][k]);
+                let mut v = at.map(|(i, k)| nrm[i][k]);
+                if o.pleat.is_some() {
+                    let g = unit(cross(sub(p[2], p[0]), sub(p[3], p[1])));
+                    v = [if dot(g, v[0]) + dot(g, v[1]) < 0.0 { g.map(|c| -c) } else { g }; 4];
+                }
+                quad(self, if o.pleat.is_some() && k % 2 == 1 { lin } else { col }, p, v);
+                if o.wall > 0.0 {
+                    quad(self, lin, at.map(|(i, k)| inner[i][k]), v.map(|n| n.map(|c| -c)));
+                }
+            }
+        }
+        for (i, j) in [(0, 1), (n - 1, n - 2)] {
+            let away = unit(sub(rings[i].c, rings[j].c));
+            for k in 0..seg {
+                if o.wall > 0.0 {
+                    quad(self, col, [grid[i][k], grid[i][k + 1], inner[i][k + 1], inner[i][k]], [away; 4]);
+                } else if closed {
+                    self.tri_n(col, [grid[i][k], grid[i][k + 1], rings[i].c], [away; 3]);
+                }
+            }
+        }
+        if o.wall > 0.0 && !closed {
+            for (k, j) in [(0, 1), (seg, seg - 1)] {
+                for i in 0..n - 1 {
+                    let away = unit(sub(grid[i][k], grid[i][j]));
+                    quad(self, col, [grid[i][k], grid[i + 1][k], inner[i + 1][k], inner[i][k]], [away; 4]);
+                }
+            }
+        }
+    }
+}
+
 /// port: engine/lisp/meshgen.lisp MB-CYLINDER's ring: (r cos a, y, -r sin a) at a = 2 pi k / n (a long-float: `(/ (* 2 pi k) n)`), R and Y singles.
 fn ring(r: f32, y: f32, n: usize) -> Vec<V3> {
     (0..n)
@@ -401,7 +554,6 @@ pub fn hull(dst: &mut Vec<f32>, d: &[f32], start: usize, end: usize, k: f32, c: 
     }
     let key = |o: usize| (round_f32(d[o] / 1e-4), round_f32(d[o + 1] / 1e-4), round_f32(d[o + 2] / 1e-4));
     let mut groups: HashMap<(i64, i64, i64), G> = HashMap::new();
-    let dot = |a: V3, b: V3| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     for o in (start..end).step_by(27) {
         let (ax, ay, az) = (d[o + 9] - d[o], d[o + 10] - d[o + 1], d[o + 11] - d[o + 2]);
         let (bx, by, bz) = (d[o + 18] - d[o], d[o + 19] - d[o + 1], d[o + 20] - d[o + 2]);

@@ -2,7 +2,7 @@
 //! GIRTH-SHAPE / GIRTH-SPEC / BUILD-BODY: a body's shape spec (bodies.json) into one mesh per joint for its untagged solid shapes,
 //! one per (joint, tag) and per glow, and the ink hulls. The duel's toon look: no jitter, smooth spheres and cylinders
 //! (body.lisp `(setf *part-jitter* 0.0 *part-smooth* t)`).
-use super::meshgen::{hexc, hull, Mb, V3, XF};
+use super::meshgen::{hexc, hull, Loft, Mb, Ring, V3, XF};
 use duel_data::{Body, Datum};
 use duel_sim::cl::{max_f32, min_f32};
 use duel_sim::math::deg;
@@ -87,6 +87,12 @@ fn girth_shape(s: &Shape, (sx, sy, sz): (f32, f32, f32)) -> Shape {
         "bevel" => vec![sx * n[0], sy * n[1], sz * n[2], min_f32(min_f32(sx, sy), sz) * n[3]],
         "cyl" | "cone" => vec![r * n[0], sy * n[1]],
         "sphere" => vec![r * n[0]],
+        "loft" | "lock" => {
+            let rings = list(s.opt("rings").expect("rings"));
+            let k = [sx, sy, sz, sx, sz];
+            o.set_opt("rings", Datum::List(rings.iter().map(|g| Datum::List(list(g).iter().enumerate().map(|(i, x)| Datum::F32(x.as_f32().unwrap() * k.get(i).unwrap_or(&1.0))).collect())).collect()));
+            vec![]
+        }
         k => panic!("girth: shape kind {k}"),
     };
     o
@@ -129,6 +135,29 @@ fn build_shape(mb: &mut Mb, s: &Shape, palette: &[(String, i64)], w: f32, color:
         "cone" => mb.cone(w * n[0], n[1], seg),
         "sphere" => mb.sphere(w * n[0], seg, 5, s.opt_f("stretch").unwrap_or(0.0), true),
         "wedge" => mb.wedge(w * n[0], n[1], w * n[2]),
+        "loft" | "lock" => {
+            let nums = |k: &str| s.opt(k).map(|d| list(d).iter().map(|x| x.as_f32().unwrap()).collect::<Vec<f32>>());
+            let arc = nums("arc").map_or([0.0, 360.0], |a| [a[0], a[1]]);
+            let rings: Vec<Ring> = list(s.opt("rings").expect("a loft's rings"))
+                .iter()
+                .map(|g| {
+                    let g: Vec<f32> = list(g).iter().map(|x| x.as_f32().unwrap()).collect();
+                    let rx = g[3];
+                    let arc = if g.len() > 6 { [g[5], g[6]] } else { arc };
+                    Ring { c: [w * g[0], g[1], -w * g[2]], rx: w * rx, rz: w * g.get(4).copied().unwrap_or(rx), arc }
+                })
+                .collect();
+            let pleat = nums("pleat").map(|p| [p[0], p[1], p[2]]);
+            mb.loft(&rings, &Loft {
+                seg: pleat.map_or(s.opt_f("seg").map_or(12, |x| x as usize), |p| 2 * p[0] as usize),
+                pow: s.opt_f("pow").unwrap_or(2.0),
+                pleat,
+                wall: s.opt_f("wall").unwrap_or(0.0),
+                lining: s.opt("lining").and_then(|c| pal_rgb(c, palette)),
+                torn: nums("torn").unwrap_or_default(),
+                follow: s.kind == "lock",
+            })
+        }
         k => panic!("shape kind {k}"),
     });
 }
