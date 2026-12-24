@@ -222,6 +222,16 @@ the offsets), `aliases` (`arms`, `knees`, ... -> joint lists, for the anim tools
 | `rim`, `props` | `[3 floats]` / `[64 floats]` / null | rim colour (linear rgb); 63 joint offsets + pelvis height (replaces the standard rig) | `draw`, `rig.rs` |
 | `clips` | `{shared clip: this body's clip}` | per-body clip swap | `kit_move_clip`, look |
 
+**`loft` and `lock`** (2026-12-25, the models' upgrade, DEVLOG §964; `mesh/meshgen.rs` `Mb::loft`): a skin over rings, all by options.
+`["loft", "rings", [[x, y, z, rx, rz, a0, a1], ...], ...]`: ring centres (right, up, forward) in metres, half widths across and through
+(`rz` missing: round), and the sector it covers in degrees from the front, turning to the right (missing: the shape's `"arc" [a0, a1]`,
+or the whole turn; whether the skin is closed is read from the first ring). `loft` sections stay level (torsos, hakama, sleeves, coats);
+`lock` sections turn with the path (hair, fur, ribbons, limbs). Options: `seg` (quads round, 12), `pow` (the section's superellipse: 2
+an ellipse, 3 or more a soft box), `pleat [folds, depth at the first ring, at the last]` (flat shaded, each fold's second face in
+`lining`'s colour; sets `seg` to 2 x folds), `wall` (m; an open shell with an inside, needed for an open sector to have a back), `lining`
+(a palette key: the inside), `torn [m, ...]` (the last ring's points longer or shorter in turn), and `c` `tag` `ink` `at` `rot` as any
+shape. A ring of radius 0 is a point. The body's `width` scales x and z of the whole skin; `girth` scales the rings like the other shapes.
+
 **Weapon** (`Weapon`): `len` (m, tip distance), `base` (grip offset, m), `sections[]`, each `{kind:"solid", ink: hull width in ink
 widths (f32, 0 = none), ink_color, verts}` or `{kind:"glow", emissive, color, verts}`, `verts` = `[x,y,z, nx,ny,nz, r,g,b]` rows
 of 9. Built meshes (hand-edited rarely; generated from the Lisp `defweapon` before). Read: `mesh/` (sections, dropped after the
