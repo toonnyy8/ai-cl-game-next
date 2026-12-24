@@ -106,7 +106,7 @@ fn the_tables_class_frames_and_damage() {
     assert_eq!((k.core.ns.len(), k.core.as_segs.len(), k.core.stances.len(), k.core.kikon_cines.len()), (3, 3, 3, 3));
     assert_eq!(k.core.as_by_press.as_deref(), Some(&[1, 2, 3][..]), "NA is three links");
     assert_eq!((k.awaken_form.as_deref(), k.awakening), (None, false));
-    assert!(!data().kits.retired.iter().any(|x| x == "barro") && data().kits.retired.iter().any(|x| x == "lille"));
+    assert!(data().kits.retired.iter().any(|x| x == "lille"), "the first Lille stays retired");
     assert_eq!(k.moves.len(), 19, "the table's 17 moves + the snipe's two levels");
     for (n, cls, s, a, r, dmg, last) in TABLE {
         let x = kit_move(data(), k, n).unwrap_or_else(|| panic!("{n}"));

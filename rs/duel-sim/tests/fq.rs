@@ -72,6 +72,8 @@ fn page_roundtrip() {
     fq_reset_all(&m, &mut s);
     assert!(s.fq_tables.is_empty() && page_get(&s, pg) == 0 && page_get(&s, pg + 1) == codes[0]);
     assert!(s.page.contains_key(&fq_page_base(2, 1)) && !s.page.contains_key(&fq_page_base(4, 1))); // (Rukia plays since DEVLOG §910; Senjumaru: retired)
+    // (Lille Barro, roster 6: his pages exist exactly while he is off *RETIRED*, DUEL_LILLE_CORE batch 1)
+    assert_eq!(s.page.contains_key(&fq_page_base(6, 1)), !m.knobs.retired.has("barro"));
 }
 
 /// The copy ST's :FQ with the q Q (rule order), as the Lisp's in-place copy holds them.

@@ -20,11 +20,13 @@ use duel_sim::hashline::state_hash_line;
 use duel_sim::state::{Match, Rulings, Winner};
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: duel-tools cvc [--seed N] [--pairs ii,ik,kk,kh,hk,hi,ih,hh,yk,ky,yi,iy,yh,hy,yy,rk,kr,ri,ir,rh,hr,ry,yr,rr] [--rulings all|none] [--check FILE | --write FILE]";
-/// Every pair, in the printing order: G2's three, Hisagi's five, Yamamoto's seven, then Rukia's nine (DUEL_RUKIA_CORE §12).
-const PAIRS: [&str; 24] = [
+const USAGE: &str = "usage: duel-tools cvc [--seed N] [--pairs ii,ik,kk,kh,hk,hi,ih,hh,yk,ky,yi,iy,yh,hy,yy,rk,kr,ri,ir,rh,hr,ry,yr,rr,bk,kb,bi,ib,bh,hb,by,yb,br,rb,bb] [--rulings all|none] [--check FILE | --write FILE]";
+/// Every pair, in the printing order: G2's three, Hisagi's five, Yamamoto's seven, Rukia's nine (DUEL_RUKIA_CORE §12), then Lille Barro's
+/// eleven (`b`, DUEL_LILLE_CORE §8; Rust against Rust: no key).
+const PAIRS: [&str; 35] = [
     "ii", "ik", "kk", "kh", "hk", "hi", "ih", "hh", "yk", "ky", "yi", "iy", "yh", "hy", "yy",
     "rk", "kr", "ri", "ir", "rh", "hr", "ry", "yr", "rr",
+    "bk", "kb", "bi", "ib", "bh", "hb", "by", "yb", "br", "rb", "bb",
 ];
 
 /// HASH-LOG and GO-RESULTS's log lines of one match (no device: both seats are CPUs).
@@ -69,6 +71,17 @@ impl PilotInput for Lines {
 /// that halted it (`Match.fatal`).
 pub fn run_pair(data: &'static duel_data::Data, pair: &'static str, seed: i64, rulings: Rulings) -> Result<Vec<String>, String> {
     let ru_pair = match pair {
+        "bk" => Some([Character::Barro, Character::Kenpachi]),
+        "kb" => Some([Character::Kenpachi, Character::Barro]),
+        "bi" => Some([Character::Barro, Character::Ichigo]),
+        "ib" => Some([Character::Ichigo, Character::Barro]),
+        "bh" => Some([Character::Barro, Character::Hisagi]),
+        "hb" => Some([Character::Hisagi, Character::Barro]),
+        "by" => Some([Character::Barro, Character::Yamamoto]),
+        "yb" => Some([Character::Yamamoto, Character::Barro]),
+        "br" => Some([Character::Barro, Character::Rukia]),
+        "rb" => Some([Character::Rukia, Character::Barro]),
+        "bb" => Some([Character::Barro, Character::Barro]),
         "rk" => Some([Character::Rukia, Character::Kenpachi]),
         "kr" => Some([Character::Kenpachi, Character::Rukia]),
         "ri" => Some([Character::Rukia, Character::Ichigo]),
