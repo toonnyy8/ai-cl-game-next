@@ -348,6 +348,20 @@ fn a_match_with_lille_starts_on_his_art() {
     }
 }
 
+/// Lille's awakened forms draw (debug 82040 JILLIEL, 82042 the owl, 82058 eight wings): no weapon in hand.
+#[test]
+fn lilles_awakened_forms_draw() {
+    let mut g = Game::new(data(), inputs());
+    let mut out = FrameOut::default();
+    for f in 0..600 {
+        if let Some(c) = [(10, 82040), (20, 82058), (300, 82042), (310, 82058)].iter().find(|c| c.0 == f) {
+            g.queue_cmd(c.1);
+        }
+        g.key(duel_sim::screens::sc::J, f % 40 < 3);
+        assert!(g.frame(&mut out, 1.0 / 60.0), "stopped at frame {f}: {:?}", g.stopped);
+    }
+}
+
 /// The menus (duel-flow.json's path, Task 9b): Hisagi's card on SELECT (KeyD from Ichigo), then Yamamoto's (KeyD again), then Esc
 /// back to MODE and TITLE. The plaza keeps the last cursor's fighter, Yamamoto, drawn on every menu screen since M4b Task 8 (ruling
 /// M3b-R1's mask gone); the page goes on (in M3b it stopped at MODE's first frame with `a Yamamoto / Hisagi fighter's look (M4)`).
