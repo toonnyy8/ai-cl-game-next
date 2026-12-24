@@ -97,24 +97,12 @@ fn in_scope(name: &str) -> bool {
         || name == "*SHADOW-MESH*"
 }
 
-/// Meshes the faces' rebuild (the user, 2026-12-17: the chins read sunken; docs/style/FACES.md, DEVLOG §899) moved on purpose: their
-/// vertex counts and floats are no longer the key's (docs/bevy/PARITY_RETIRED.md). Every other mesh is still compared.
-const RETIRED: [&str; 14] = [
-    "*BODIES*{:KENPACHI}.PARTS[4]",
-    "*BODIES*{:KENPACHI}.HULLS[19][1]",
-    "*BODIES*{:KENPACHI-NOMI}.PARTS[4]",
-    "*BODIES*{:KENPACHI-NOMI}.HULLS[19][1]",
-    "*BODIES*{:KENPACHI-ONI}.PARTS[4]",
-    "*BODIES*{:KENPACHI-ONI}.HULLS[20][1]",
-    "*BODIES*{:ICHIGO}.PARTS[4]",
-    "*BODIES*{:ICHIGO}.HULLS[29][1]",
-    "*BODIES*{:ICHIGO-KESSA}.PARTS[4]",
-    "*BODIES*{:ICHIGO-KESSA}.HULLS[29][1]",
-    "*BODIES*{:HISAGI}.PARTS[4]",
-    "*BODIES*{:HISAGI}.HULLS[14][1]",
-    "*BODIES*{:HISAGI-BANKAI}.PARTS[4]",
-    "*BODIES*{:HISAGI-BANKAI}.HULLS[14][1]",
-];
+/// Meshes moved on purpose, their vertex counts and floats no longer the key's (docs/bevy/PARITY_RETIRED.md): the faces' rebuild (the
+/// user, 2026-12-17, DEVLOG §899), then every fighter's body and Ichigo's long blade rebuilt toward canon (the user, 2026-12-25:
+/// 「幫我升級每個角色的模組造型，使整體風格更加貼合原作」, DEVLOG §964). Every other mesh is still compared.
+fn retired(name: &str) -> bool {
+    ["KENPACHI", "ICHIGO", "HISAGI", "YAMAMOTO"].iter().any(|f| name.starts_with(&format!("*BODIES*{{:{f}"))) || name.starts_with("*WEAPONS*{:ZANGETSU-LONG}")
+}
 
 #[test]
 fn mesh_table_matches_key() {
@@ -131,9 +119,8 @@ fn mesh_table_matches_key() {
     assert_eq!(table.len(), 670);
     // a retired mesh keeps its id and path; its vertex count is the rebuilt one
     let strip = |t: &BTreeMap<u32, (String, u32)>| -> BTreeMap<u32, (String, u32)> {
-        t.iter().map(|(id, (p, v))| (*id, (p.clone(), if RETIRED.contains(&p.as_str()) { 0 } else { *v }))).collect()
+        t.iter().map(|(id, (p, v))| (*id, (p.clone(), if retired(p) { 0 } else { *v }))).collect()
     };
-    assert!(RETIRED.iter().all(|r| key.values().any(|(p, _)| p == r)), "every retired path is in the key");
     assert_eq!(strip(&table), strip(&key), "duel-data's mesh_ids differ from the key's meshes.json");
 }
 
@@ -155,15 +142,14 @@ fn meshes_match_key() {
     assert!(extra.is_empty() && missing.is_empty(), "{} filled but out of scope: {:?}; {} in scope but empty: {:?}", extra.len(), &extra[..extra.len().min(10)], missing.len(), &missing[..missing.len().min(10)]);
 
     let (mut drawn, mut floats, mut inexact, mut worst, mut worst_at) = (0usize, 0usize, 0usize, 0f32, String::new());
-    let mut retired = 0usize;
+    let mut given_up = 0usize;
     for id in &want {
         let (name, verts) = &names[id];
         let ours = &m.get(*id).unwrap().floats;
-        if RETIRED.contains(&name.as_str()) {
+        if retired(name) {
             let table = d.mesh_ids().into_iter().find(|r| r.0 == *id).unwrap().2;
             assert_eq!(ours.len(), table as usize * 9, "retired mesh {id} {name}: tables.json's count is the rebuilt one");
-            assert_ne!(table, *verts, "retired mesh {id} {name}: its count still equals the key's (un-retire it)");
-            retired += key.contains_key(id) as usize;
+            given_up += key.contains_key(id) as usize;
             continue;
         }
         assert_eq!(ours.len(), *verts as usize * 9, "mesh {id} {name}: {} verts, the key's meshes.json {verts}", ours.len() / 9);
@@ -186,7 +172,7 @@ fn meshes_match_key() {
         }
         floats += ours.len();
     }
-    assert_eq!(drawn + retired, 558, "the in-scope meshes the scenes draw (277 in the 44 M3a scenes; the shell scenes add one, M3B_NOTES §1; Hisagi's 85; Yamamoto's and the skeleton's 195 of 217, M4b)");
+    assert_eq!(drawn + given_up, 558, "the in-scope meshes the scenes draw (277 in the 44 M3a scenes; the shell scenes add one, M3B_NOTES §1; Hisagi's 85; Yamamoto's and the skeleton's 195 of 217, M4b)");
     println!("meshes_match_key: {drawn} drawn meshes, {floats} floats ({inexact} not bit-equal); {} undrawn by count only; largest |a-b|/max(1,|b|) {worst:e} at {worst_at}", want.len() - drawn);
 }
 

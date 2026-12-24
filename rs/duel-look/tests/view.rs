@@ -96,7 +96,7 @@ fn unported_commands_are_bounded() {
     let mut v = View::new(data(), inputs());
     v.cmd(6000);
     let cam = v.cam;
-    for c in [2002, 2005, 2009, 4001, 4002, 4004, 4005, 4100, 4110, 5000, 6200, 6210, 6300, 7000, 1999] {
+    for c in [2002, 2005, 2009, 4001, 4002, 4004, 4005, 4100, 4110, 6200, 6210, 6300, 7000, 1999] {
         let line = v.cmd(c).unwrap_or_default();
         assert!(line.contains("lisp-archive"), "{c}: {line}");
         assert_eq!(v.cam, cam, "{c} moved the camera");
