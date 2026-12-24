@@ -211,6 +211,8 @@ impl<'d> Model<'d> {
 
 /// The look side of one match (and of the page's matches after it: `CosRng` runs on).
 pub struct Scene<'d> {
+    /// An art pack's meshes built this frame, for the page to upload (`load_art_in_play`).
+    pub art_new: Option<crate::mesh::Meshes>,
     pub data: &'d Data,
     pub inputs: SceneInputs,
     /// The fighters' models (at most 2 live; a model of a cleared entity stays until its slot is spawned again).
@@ -289,10 +291,14 @@ impl<'d> Scene<'d> {
     }
 
     /// `load_art` for the fighters of M: once, the first time one of a kit with an art pack stands on the stage (a match, PRACTICE, SELECT).
-    pub fn load_art_in_play(&mut self, m: &Match) -> Option<crate::mesh::Meshes> {
+    /// Before anything reads his rows: a frame's debug calls (`frame_begin`) and its steps (`flow_sync`, after the screens that start a
+    /// match: the intro's first form plays his clips). The meshes wait in `art_new` for the page's upload.
+    fn load_art_in_play(&mut self, m: &Match) {
         // (a table of (Character, kit) when a second kit has a pack: `duel_data::ART_KIT`)
         let barro = |e| m.fighter.get(e).and_then(|f| f.kit).is_some_and(|k| k.character == duel_sim::components::Character::Barro);
-        if barro(m.p1) || barro(m.p2) { self.load_art(duel_data::ART_KIT) } else { None }
+        if (barro(m.p1) || barro(m.p2)) && let Some(b) = self.load_art(duel_data::ART_KIT) {
+            self.art_new = Some(b);
+        }
     }
 
     pub fn new_with_ids(data: &'d Data, inputs: SceneInputs, ids: crate::mesh::Ids) -> Scene<'d> {
@@ -300,6 +306,7 @@ impl<'d> Scene<'d> {
         Scene {
             data,
             inputs,
+            art_new: None,
             models: Vec::with_capacity(8),
             spare_flakes: (0..8)
                 .map(|_| crate::draw::flakes::Flakes::default())
@@ -565,6 +572,7 @@ impl LookSink for Scene<'_> {
         self.sounds.clear();
         self.msgs.clear();
         self.lines.clear();
+        self.load_art_in_play(m);
         self.apply_calls(m); // (the frame's debug commands' calls: made before GAME-FRAME in the Lisp)
         let dt = if m.paused || crate::draw::cine_held_p(m) { 0.0 } else { rdt };
         crate::fx::screen::screen_fx_update(&mut self.draw, &mut self.sounds, dt, self.cine.grade);
@@ -573,6 +581,7 @@ impl LookSink for Scene<'_> {
     /// port: flow.lisp FLOW-UPDATE's WEBUI-SYNC and WEBHUD-SYNC — the menus' and the battle HUD's models from the match (webui.lisp,
     /// webhud.lisp), every frame.
     fn flow_sync(&mut self, m: &Match) {
+        self.load_art_in_play(m);
         let portrait = self.inputs.height > self.inputs.width;
         self.hud.ui.sync(m, portrait);
         self.hud.web.sync(&mut self.hud.model, m, self.cine.caption, (self.inputs.width, self.inputs.height), self.pads);

@@ -54,7 +54,7 @@ pub struct DuelGraph;
 pub struct FrameRes(pub FrameOut);
 
 /// The meshes to upload (main world; drained by the render world at each extract so CPU floats free as they upload): the startup
-/// set, then a kit's art pack when it first plays (`Game::load_art`, R6; uploaded at once, not a few per frame).
+/// set, then a kit's art pack when it first plays (`Game::upload_art`, R6; uploaded at once, not a few per frame).
 #[derive(Resource, Clone)]
 pub struct MeshSrc(pub Arc<Mutex<Vec<Meshes>>>);
 

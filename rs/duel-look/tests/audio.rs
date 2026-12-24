@@ -151,7 +151,6 @@ fn game_matches_key(name: &str, inputs: SceneInputs, until: u32) {
         keys.now_ms = (f + 1) as f64 * (50.0 / 3.0);
         sc.elapsed = flow::raw_elapsed(m.frame_n + 1);
         flow::frame(&mut m, &mut s, &mut keys, &mut sc, rdt);
-        sc.load_art_in_play(&m); // (SELECT passes Lille's page)
         draw_frame(&mut sc, &mut m, rdt, &mut out);
         flow::frame_end(&mut m, &mut s);
         keys.end_frame();
