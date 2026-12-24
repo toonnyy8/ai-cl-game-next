@@ -392,6 +392,49 @@ pub fn paint_wave(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], m: [f32; 3], w: f32, 
     true
 }
 
+/// A curved band of flakes: AT(u) its middle line (a point, the unit direction out across it, the half-thickness there), N flakes lying
+/// along it. The paints run across it, the first on the inner edge and the last on the outer one. BURST > 0 seconds after it broke: every
+/// flake flies out from where it lay, tumbles and falls. False when the flakes are off.
+#[allow(clippy::too_many_arguments)]
+pub fn paint_band(c: &mut Ctx, at: &dyn Fn(f32) -> ([f32; 3], [f32; 3], f32), n: usize, seed: f32, k: f32, paints: &Paints, burst: f32) -> bool {
+    if c.fx.paint_mesh == 0 {
+        return false;
+    }
+    let k = f_min(1.0, f_max(0.0, k));
+    if k < 0.02 {
+        return true;
+    }
+    let (eye, clock) = (c.cam.eye, c.clock);
+    let len: f32 = (0..12).map(|i| (at(i as f32 / 12.0).0, at((i + 1) as f32 / 12.0).0)).map(|(a, b)| f_hypot3(b[0] - a[0], b[1] - a[1], b[2] - a[2])).sum();
+    for i in 0..n {
+        let h = |j: f32| hash01(i as f32 * 7.13 + j, seed);
+        // (each flake lives a third of a second in one slot of the band, then comes back elsewhere in it: the paint works, the shape holds)
+        let ph = h(1.0) + clock / 0.35;
+        let t = if burst > 0.0 { 0.5 } else { f_mod(ph, 1.0) };
+        let life = if burst > 0.0 { 0.0 } else { f_mod(ffloor(ph), 64.0) };
+        let u = (i as f32 + hash01(i as f32 * 7.13 + 2.0, seed + 0.37 * life)) / n as f32;
+        let (p, o, w) = at(u);
+        let (a, b) = (at(f_max(0.0, u - 0.01)).0, at(f_min(1.0, u + 0.01)).0);
+        let tan = unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
+        let lt = 2.0 * h(2.5) - 1.0;
+        let gone = 1.0 - f_min(1.0, burst / (0.5 + 0.35 * h(9.0)));
+        let g = f_min(1.0, t / 0.12) * f_min(1.0, 6.0 * (1.0 - t)) * f_min(1.0, 4.0 * (1.6 * k - h(15.0))) * gone;
+        if g <= 0.0 {
+            continue;
+        }
+        let fly = (3.0 + 6.0 * h(10.0)) * burst;
+        let sp = [h(11.0) - 0.5, h(12.0) - 0.3, h(13.0) - 0.5];
+        let mut pos = [0, 1, 2].map(|j| p[j] + o[j] * (0.9 * w * lt + fly) + sp[j] * 0.8 * fly);
+        pos[1] = f_max(0.03, pos[1] - 5.0 * burst * burst);
+        let to_eye = unit([0, 1, 2].map(|j| eye[j] - pos[j]));
+        let dir = if burst > 0.0 { unit([0, 1, 2].map(|j| tan[j] + 6.0 * burst * sp[j])) } else { tan };
+        let sz = f_max(2.6 * len / n as f32, 0.9 * w) * (0.7 + 0.6 * h(3.0)) * g;
+        let turn = [0.8 * (h(5.0) - 0.5) + 9.0 * burst, 0.3 * (h(6.0) - 0.5)];
+        flake(c, pos, dir, to_eye, side(dir, to_eye, c.cam.right), turn, [sz, f_min(0.6 * sz, f_max(0.25 * sz, 0.8 * w * g))], ramp(paints, 0.5 + 0.5 * lt), paints.glow);
+    }
+    true
+}
+
 /// STYLE_OIL §8.2: PAL's paints when its shapes are drawn as flakes: the flakes on, and a fire or the jade lightning (ink signs, dust and
 /// smoke stay as they are).
 pub fn painted(c: &Ctx, pal: f32) -> Option<Paints> {
