@@ -39,6 +39,8 @@ pub struct Brs {
     pub spent_t: Option<i64>,
     /// White Reishi outstanding (already taken off his Reishi; `white <= reishi_max - reishi`).
     pub white: i64,
+    /// The snipe has fired and SP was let go since: a new press holds for the Kikon (`hooks::snipe_rearm`).
+    pub rearm: bool,
     /// Frames since the last real damage (or since the white began): the return starts past `WHITE_WAIT`.
     pub quiet: i64,
     /// Steps the return has run (`rules::burn_amount`'s step: the per-second share's fractions carry exactly).

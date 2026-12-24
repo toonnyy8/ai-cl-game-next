@@ -493,6 +493,7 @@ fn run(o: &Opts, data: &'static Data) -> Result<u8, String> {
         deck.after_steps(&mut m);
         clk.lap(1);
         let d0 = crate::alloc_count::count();
+        sc.load_art_in_play(&m); // (SELECT passes Lille's page)
         draw_frame(&mut sc, &mut m, rdt, &mut out);
         clk.lap(2);
         if f > 0 {

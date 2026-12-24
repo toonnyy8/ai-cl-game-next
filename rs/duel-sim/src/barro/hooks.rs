@@ -4,7 +4,7 @@ use super::state::{
     white_charge, white_charge_raw, BACK_3, BACK_6, EYE_INVULN, EYE_MAX, FS_HIT, FS_SPEND, NEAR_M, PIP_DMG, PIP_MAX, SNIPE_L2, SNIPE_L3, SNIPE_MIN, WHITE_WAIT,
 };
 use crate::cl::Num;
-use crate::components::{Burst, MoveId, Phase};
+use crate::components::{SpHeld, Burst, MoveId, Phase};
 use crate::ecs::Entity;
 use crate::fighter::{enter_main, fighter, fighter_mut, id_of, kit_of, opp_of, pos_of, set_slide, side_name, turn_to_opp, yaw_of};
 use crate::kit::{kit_move, HitCx};
@@ -126,6 +126,24 @@ pub fn snipe_tick(m: &mut Match, e: Entity) {
     }
 }
 
+/// The charge's hold is not the Kikon's (R2: the two holds must read apart). Once the shot is on its way the old hold counts for nothing,
+/// the 90 f cap's included; SP let go and pressed again, held as the shot lands, is the Kikon.
+fn snipe_rearm(m: &mut Match, e: Entity) {
+    let f = fighter(m, e);
+    let firing = f.phase == Some(Phase::Main) && f.mv.is_some_and(|id| super::state::snipe_p(&crate::fighter::mv(m, id).name));
+    if !firing {
+        if br_ref(m, e).is_some_and(|b| b.rearm) {
+            br_mut(m, e).rearm = false;
+        }
+        return;
+    }
+    let (down, armed) = (crate::core_sim::core_held_p(m, e), br_ref(m, e).is_some_and(|b| b.rearm));
+    if !down {
+        br_mut(m, e).rearm = true;
+    }
+    fighter_mut(m, e).sp_held = if down && armed { SpHeld::Held } else { SpHeld::No };
+}
+
 /// `BR-SNIPE-RELEASE` (the hold's end): level 2 / 3 swap the move in play for its copy (the same frames, 90 / 120 damage, level 3 knocks
 /// down) and enter its startup; level 1 is the move itself (the generic hold enters it).
 pub fn snipe_release(m: &mut Match, e: Entity) {
@@ -180,6 +198,7 @@ fn sync(m: &mut Match, e: Entity) -> i64 {
 /// `BR-TICK` (every step, after the hits): real damage first; then the white returns at `WHITE_RATE` a second once `WHITE_WAIT`
 /// frames have passed without real damage, never above the bar; the eye's invulnerability counts down.
 pub fn tick(m: &mut Match, e: Entity) {
+    snipe_rearm(m, e);
     let r = sync(m, e);
     let mx = m.gauges.get(e).expect("gauges").reishi_max;
     let b = br_mut(m, e);

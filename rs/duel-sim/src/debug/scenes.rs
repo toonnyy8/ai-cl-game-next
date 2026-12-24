@@ -682,15 +682,14 @@ mod tests {
         assert_eq!((m.log.last().map(String::as_str), m.gate.len(), m.fatal), (Some("duel gate: no pairing for 74 (36 pairings)"), 0, None));
     }
 
-    /// START-GATE 2113 (M5 Task 10: the §1b int only the unstable duel-gate script sends): P 3, every pairing but the retired's (the
-    /// five that play since DEVLOG §910: 15 pairings x 2 seeds, YY's seed 1 first, 29 left), from the title; its START-MATCH line is the frozen page's (`pages/unstable/duel-gate.run*.log`: `duel match seed 1 CPU-CPU YAMAMOTO vs YAMAMOTO NORMAL`).
+    /// START-GATE 2113 (M5 Task 10: the §1b int only the unstable duel-gate script sends): P 3, every pairing but the retired's (the six that play since DUEL_LILLE_CORE batch 1: 21 pairings x 2 seeds, YY's seed 1 first, 41 left), from the title; its START-MATCH line is the frozen page's (`pages/unstable/duel-gate.run*.log`: `duel match seed 1 CPU-CPU YAMAMOTO vs YAMAMOTO NORMAL`).
     #[test]
     fn start_gate_2113() {
         let (mut m, mut s) = title();
         debug_command(&mut m, &mut s, 31102); // (2 seeds)
         debug_command(&mut m, &mut s, 2113);
         let y = crate::components::Character::Yamamoto;
-        assert_eq!((chars(&m), m.match_seed, m.gate.len(), m.turbo, m.fatal), ([Some(y), Some(y)], 1, 29, true, None));
+        assert_eq!((chars(&m), m.match_seed, m.gate.len(), m.turbo, m.fatal), ([Some(y), Some(y)], 1, 41, true, None));
         let lines: Vec<String> =
             m.looks.calls().filter_map(|e| if let crate::look::LookEvent::Log(l) = e { Some(l.to_string()) } else { None }).collect();
         assert!(lines.iter().any(|l| l == "duel match seed 1 CPU-CPU YAMAMOTO vs YAMAMOTO NORMAL"), "{lines:?}");

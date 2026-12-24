@@ -233,10 +233,11 @@ The user (2026-12-25): 「出場時在載入」. A kit's heavy art is a **pack**
 (a match, PRACTICE, `?view&art=barro`), never at startup: Lille's weapons alone were 2.9 MB of baked vertices (heap 116.4 -> 122.9 MB
 with the rows in `weapons.json`).
 
-`{"weapons":{name: Weapon}, "poses":{name: [68 floats]}, "clips":{name: Clip}}` (`ArtPack`, `lib.rs`): the same rows as the three
-files, one row a line, sorted by name; the pack holds the kit's `weapons` / `poses` / `clips` rows (Lille's: `diagramm`, `lb-*`, `br-*`:
-31 + 183 + 126 = 340, the manifest's count for the file). **Not in the pack**: `bodies.json` keeps the kit's bodies (`lille*`, 31 KB:
-`hurt_r` is read by the sim's `KitTable` for every kit at startup; their `spec` is kept until `Meshes::build_art`, `Data::is_art_body`).
+`{"weapons":{name: Weapon}, "poses":{name: [68 floats]}, "clips":{name: Clip}, "specs":{body: spec}}` (`ArtPack`, `lib.rs`): the same
+rows as the three files, one row a line, sorted by name; the pack holds the kit's `weapons` / `poses` / `clips` rows (Lille's: `diagramm`,
+`lb-*`, `br-*`: 31 + 183 + 126 = 340, the manifest's count for the file) and the `spec` of its bodies (`lille*`: 4). **Not in the pack**:
+the kit's body rows in `bodies.json` (`hurt_r` is read by the sim's `KitTable` for every kit at startup): every field but `spec`, which
+is `[]` there (`Data::is_art_body`; `Meshes::build_art` puts the pack's spec back to build the body).
 - Embedded **compressed** (`build.rs`: miniz_oxide level 10 into `OUT_DIR`, `ART_Z`): wasm data segments are copied into linear memory, so
   3.1 MB of JSON would count against the heap whether it is parsed or not; the compressed copy is ~0.7 MB. A dev load (`?data=dev`, the
   Artifact's `data/` folder, `Data::load`) reads the plain text like every other file (it is in `manifest.json` `counts`).

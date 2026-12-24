@@ -413,7 +413,8 @@ impl Meshes {
             m.add_weapon(&mut reg, name, w, &t_ink);
         }
         for (name, b) in d.bodies.iter().filter(|(n, _)| Data::is_art_body(n)) {
-            m.add_body(&mut reg, d, name, b, default_ink);
+            let b = duel_data::Body { spec: pack.specs.get(name).unwrap_or_else(|| panic!("art pack: no spec for body {name}")).clone(), ..b.clone() };
+            m.add_body(&mut reg, d, name, &b, default_ink);
         }
         m.ids.next_id = reg.1.unwrap();
         m

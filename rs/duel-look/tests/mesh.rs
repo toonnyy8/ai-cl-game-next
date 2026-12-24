@@ -203,7 +203,7 @@ fn drop_mesh_sources_and_take_mesh_preserve_scene() {
     assert!(m.take_mesh(first_id).is_some());
     assert!(m.get(first_id).is_none());
     d.drop_mesh_sources();
-    assert!(d.bodies.iter().all(|(n, b)| Data::is_art_body(n) || b.spec.is_empty())); // (the art pack's bodies keep theirs for `build_art`)
+    assert!(d.bodies.values().all(|b| b.spec.is_empty()));
     assert!(d.weapons.values().all(|w| w.sections.is_empty()));
     assert!(!d.tables.contains_key("mesh_ids"));
     assert!(d.bodies["rukia"].hurt_r > 0.0 && d.weapons["sode-no-shirayuki"].len > 0.0);

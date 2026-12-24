@@ -24,11 +24,13 @@ fn main() {
     if duel_app::view::wanted(&query()) {
         // (`?view&art=barro`: that kit's art pack loaded for the viewer, as a match with him loads it: R6, docs/duel/DUEL_LILLE_CORE.md)
         if query().trim_start_matches('?').split('&').any(|kv| kv == "art=barro") {
+            let t0 = duel_app::page::now_ms();
             let mut pack = data.parse_art();
             let built = Meshes::build_art(data, &pack, ids.next_id);
             ids.merge(built.ids.clone());
             pack.drop_mesh_sources();
             data.install_art(pack);
+            say(&format!("art: barro loaded in {:.1} ms ({} meshes, ids to {})", duel_app::page::now_ms() - t0, built.filled().count(), ids.next_id));
             src.push(built);
         }
         return duel_app::view::run(data, font, src, ids); // (`?view`: the art viewer, M6-R10)

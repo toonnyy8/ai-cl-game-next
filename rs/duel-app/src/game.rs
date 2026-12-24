@@ -150,10 +150,14 @@ impl Game {
     /// pack is parsed, its meshes built (`Scene::load_art`) and queued for upload, once, before this frame's draw. The sim never reads the
     /// pack, so the first frame of the match is the only place it can cost. Allocates (the build): never inside a counted frame.
     fn load_art(&mut self) {
-        if let Some(built) = self.sc.load_art_in_play(&self.m)
-            && let Some(sink) = &self.art_sink
-        {
-            sink.push(built);
+        let t0 = crate::page::now_ms();
+        if let Some(built) = self.sc.load_art_in_play(&self.m) {
+            if self.page {
+                crate::page::say(&format!("art: {} loaded in {:.1} ms ({} meshes, ids to {})", duel_data::ART_KIT, crate::page::now_ms() - t0, built.filled().count(), self.sc.fl.ids.next_id));
+            }
+            if let Some(sink) = &self.art_sink {
+                sink.push(built);
+            }
         }
     }
 

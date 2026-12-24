@@ -942,13 +942,24 @@ fn the_snipe_by_the_players_input() {
 /// instead of the level 3 knockdown (the one way to a Kikon off the snipe; a let-go at any time before gives the plain shot).
 /// A Step pressed in the charge is ignored: the hold phase reads no command, and the press is gone when it ends.
 #[test]
-fn held_through_the_cap_is_the_kikon_and_a_step_in_the_charge_is_ignored() {
+fn the_charge_is_no_kikon_hold_a_new_press_is_and_a_step_in_the_charge_is_ignored() {
     let (mut m, mut s) = scene(6.0);
     m.log_on = true;
     quick(&mut m, true);
     assert!(start(&mut m, "lb-n1b"));
     step_n(&mut m, &mut s, 160);
-    assert!(m.log.iter().any(|l| l.contains("snipe level 3 (held 90)")) && m.log.iter().any(|l| l.contains("KIKON FOLLOW-UP")), "{:?}", m.log);
+    assert!(m.log.iter().any(|l| l.contains("snipe level 3 (held 90)")) && !m.log.iter().any(|l| l.contains("KIKON FOLLOW-UP")), "{:?}", m.log);
+    // let go after 40 f, pressed again and held into the hit: the Kikon
+    let (mut m, mut s) = scene(6.0);
+    m.log_on = true;
+    quick(&mut m, true);
+    assert!(start(&mut m, "lb-n1b"));
+    step_n(&mut m, &mut s, 40);
+    quick(&mut m, false);
+    step_n(&mut m, &mut s, 6);
+    quick(&mut m, true);
+    step_n(&mut m, &mut s, 40);
+    assert!(m.log.iter().any(|l| l.contains("snipe level 2")) && m.log.iter().any(|l| l.contains("KIKON FOLLOW-UP")), "{:?}", m.log);
     let (mut m, mut s) = scene(6.0);
     let p1 = m.p1;
     quick(&mut m, true);

@@ -258,7 +258,7 @@ fn path_points_and_glyph_find() {
 fn font_and_stream_rule() {
     let d = duel_data::Data::embedded();
     let mut p = Paint::new(&d);
-    assert_eq!((p.font.keys.len(), p.font.aw, p.font.ah), (927, 1024, 2048)); // metrics.bin's header
+    assert_eq!((p.font.keys.len(), p.font.aw, p.font.ah), (963, 1024, 2048)); // metrics.bin's header (927 the Lisp's bake; + Lille's, tools/port/font-add.py)
     p.pen(0.0, 20.0, 16.0);
     p.measure("SOUL 123", 0);
     assert!(p.pen.width > 0.0);
