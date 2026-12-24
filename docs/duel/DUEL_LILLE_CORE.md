@@ -265,3 +265,84 @@ route end).
 1. The snipe's held 60 f shot knocking down although it is not the route's end. 2. Pips: cap 3, +40 % per spent pip. 3. Whether NA stays three links
 (five like Rukia's can come later). 4. The two tables of Jilliel and the owl (§10.2, §10.3) are still not approved: the segment tables of the awakened
 forms wait for them.
+
+## 13. The awakened forms' segment tables (proposal, 2026-12-25; built after the base form, batches 2 and 3)
+
+Calibrated as §12; frames and clips from `DUEL_LILLE_V3` §1, numbers from V3 §29–§30 where they exist. Damage is the **base** number; a form's
+multiplier (Jilliel ×1.0, the owl ×1.5 dealt, ×1.1 taken, R24) is the kit's `mult`. Wings: cap 8, the base's pips carry in as wings (V3 §3.1),
+loaded as the pips are (+1, +2 within 3 m), spent as the pips are (+40 % a wing on the segment). Lines are instant (R3), judged by the triangle,
+and a cancel of one costs white Reishi (R5).
+
+**How the forms are reached** (the user's own, V3 R1, carried): Mod+P awakens into Jilliel when the awakening gauge is full **and** the eye has
+opened three times (R4); a **burst** in an awakened form turns him into the owl until the burst ends, then back to Jilliel; the base form's
+burst stays plain. No revival, no MUJITTAI (R1).
+
+**The 4-wing armour** (V3 §3.5, shared hook, default off): in Jilliel and the owl, a hit that would stagger him during his own attack
+spends 4 wings (the owl 2) and the move goes on; he takes the damage. Fewer wings: the hit lands as usual. Pointer 2's segments carry it for
+half the price (2 wings; the owl 1) [G]. Breaker, Kikon and throws ignore it.
+
+### 13.1 Jilliel: NA, SA, the routes (`lb-w-*`, `lb-e-*`)
+
+| Move | S / A / R | Dmg | Reach | React | Motion (clip) |
+|---|---|---|---|---|---|
+| J1 左斬 | 14 / 3 / 12 | 26 | 1.9 | flinch | the right wing cut right to left (`:lb-w-q1`) |
+| J2 右斬 | 7 / 3 / 13 | 26 | 1.9 | flinch | the mirror (`:lb-w-q2`) |
+| J3 十字 | 12 / 3 / 20 | 32 | 1.9 | stagger | both wings crossed down (`:lb-w-q3`) |
+| SA | 10 / 2 / 20 | 30 | line 8 m | stagger | a wing line thrown from the gap (`:lb-e-q1`) |
+
+| Pointer | Seg. | Move | S / A / R | Dmg | Reach | React | Wings |
+|---|---|---|---|---|---|---|---|
+| 1 翼射 | a | EN wing cast (`:lb-e-q1`) | 18 / 2 / 16 | 30 | line 8 m | flinch | +1 |
+| | b | the other wing (`:lb-e-q2`) | 14 / 2 / 16 | 30 | line 8 m | flinch | +1 |
+| | c | both wings crossed onto the line (`:lb-e-q3`) | 16 / 3 / 30 | 2 × 45 | line 10 m | knockdown | +1 |
+| | AS1 | SANREN: three lines, **five at 8 wings**; steals 30 flash step (`:lb-e-sanren`) | 10 / 22 / 24 | 3 × 30 (5 × 30) | line 8 m | flinch | +1 |
+| 2 翼陣 | a | 旋: the full turn, the right wing sweeping (`:lb-w-f1`) | 17 / 4 / 21 | 46 | 2.2, arc 150 | stagger | armour 2 |
+| | b | 逆旋: the counter-spin (`:lb-w-f2`) | 20 / 4 / 24 | 46 | 2.2, arc 150 | stagger | armour 2 |
+| | c | 昇翼: the rising cleave and the landing (`:lb-w-f3`) | 21 / 5 / 34 | 100 | 2.3, arc 90 | knockdown | armour 2 |
+| | AS2 | 十字 at speed: both wings crossed down, the launch | 12 / 3 / 24 | 60 | 2.2 | launch | armour 2 |
+| 3 審判 | a | the ring charges round him; wings cut the charge: 8 wings no charge, 4–7 half (`:lb-w-nijushi`'s first half) | 24 / 0 / 16 | – | – | – | spends 1 |
+| | b | NIJUSHI-KO: the beam, fixed damage (the old SP2 90) | 16 / 6 / 30 | 90 | line 20 m | knockdown | +40 % a wing spent |
+| | AS3 | the ring and beam at point blank | 10 / 3 / 14 > 20 / 6 / 34 | 60 > 110 | 2.2 / line 20 m | stagger > knockdown | spend 1 on the second |
+
+Stances: 1 afloat, the eight wings fanned upright (`:lb-oe-stance`'s Jilliel twin, `:br-to-en`); 2 pitched forward, the wings back
+(`:lb-w-stance`); 3 the wings ringed round him. Kikons: 1 the judgement, 24 muzzles fire across the arena (`:lb-w-kikon`, `:lb-w-judge-*`);
+2 the wings whirl round him and the last sweep launches; 3 the ring beam across the arena (NIJUSHI-KO). Colour: a muted jade (L15).
+
+### 13.2 The owl (`lb-o-*`, `lb-oe-*`; the burst form)
+
+Dealt ×1.5, taken ×1.1. **Pointer 2's segments deal ×1.75 in place of ×1.5, and the wing-spending segments of pointer 3 ×2** (R24:
+「梟頭的基礎倍率全改成 1.5，梟頭架勢 K1 / K2 / K3 改為 ×1.75，梟頭 KL1～KL3 改為 ×2」); the wing-spending follow-ups ignore the combo scaling
+(§31: 「…追加傷害連段不受減免補正影響」).
+
+| Move | S / A / R | Dmg | Reach | React | Motion (clip) |
+|---|---|---|---|---|---|
+| J1 右爪撕 | 14 / 3 / 12 | 22 | 1.9 | flinch | the right claw tears (`:lb-o-q1`) |
+| J2 左爪撕 | 7 / 3 / 13 | 22 | 1.9 | flinch | the mirror (`:lb-o-q2`) |
+| J3 雙爪剪 | 12 / 3 / 20 | 27 | 1.9 | stagger | both claws shear (`:lb-o-q3`) |
+| SA | 10 / 2 / 20 | 30 | line 8 m | stagger | a claw cast (`:lb-oe-q1`) |
+
+| Pointer | Seg. | Move | S / A / R | Dmg | Reach | React | Wings |
+|---|---|---|---|---|---|---|---|
+| 1 裁き | a | a chop, a golden line (`:lb-oe-sabaki` 1) | 18 / 2 / 22 | 40 | line 10 m | flinch | +1 |
+| | b | chop 2 | 14 / 2 / 22 | 40 | line 10 m | flinch | +1 |
+| | c | chop 3 | 16 / 3 / 32 | 66 | line 12 m | knockdown | +1 |
+| | AS1 | 裁きの光明: the big chop, a thin golden wave (`:lb-o-chop`) | 16 / 3 / 24 | **100** | line 14 m | stagger | loads |
+| 2 爪 (×1.75) | a | 掠爪: the raking claw (`:lb-o-f1`) | 17 / 4 / 21 | 46 | 2.2, arc 150 | stagger | armour 1 |
+| | b | 回爪: the return rake (`:lb-o-f2`) | 20 / 4 / 24 | 46 | 2.2, arc 150 | stagger | armour 1 |
+| | c | 俯衝: the dive (`:lb-o-f3`) | 21 / 5 / 34 | 66 | 2.4 | knockdown | armour 1 |
+| | AS2 | a rake that launches | 12 / 3 / 24 | 60 | 2.2 | launch | armour 1 |
+| 3 喇叭 | a | the golden trumpet forms over him (`:lb-o-trompete`'s first half; can be cancelled or hit) | 30 / 0 / 10 | – | – | – | – |
+| | b | **TROMPETE**: the blast down the line; **reflectable** (L13) | 30 / 30 / 40 | 120 | line 20 m wide | knockdown | – |
+| | AS3 | **the full volley**: every wing spent; tiers 0 / 1–2 / 3–4 / 5–7 / 8 wings = 30 / 70 / 160 / 300 / 480 (×2 for the spend: 720 at 8); the one spend-all (`:br-o-recall`, `:br-o-rc0 … rc4`) | 6 / 8–44 / 44–50 | by tier | line 20 m | knockdown | spends all |
+
+**Trompete's reflect (L13, decision 9: 「反射成功還會打斷他的形態」)**: if the opponent's segment cancels Trompete (the triangle's cancel), half
+its damage returns to him and **his halo breaks**: Trompete is sealed for the rest of that owl form. The halo is drawn behind him and gone after.
+Stances: 1 upright, afloat, the wings wide (`:lb-oe-stance`); 2 pitched on the ㄇ legs (`:lb-o-stance`); 3 the fist raised to the beak. Kikons: 1
+the chopping arm sends waves across the city; 2 the dive; 3 the trumpet over the city (`:lb-o-trompete`). Colour: Senjumaru's low-saturation
+gold #B89A5A (L15).
+
+### 13.3 Asked with these tables
+
+1. **The owl's entry**: no cinematic (V3: 「No cinematic (`:lb-o-reveal` a candidate flourish)」) or the reveal (`:lb-o-reveal`, 2 s) once a match. 2. The armour on every attack
+with ≥ 4 wings, half price on pointer 2 (§13 intro). 3. Whether the full volley's ×2 on the spend follows R24's 「KL ×2」 (it is the owl's
+wing-spending follow-up). 4. How long Jilliel lasts: the core's awakening rule as the other kits' (the form until the round ends, or the awakening's timer), unless the user says otherwise.
