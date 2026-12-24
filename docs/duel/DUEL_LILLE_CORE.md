@@ -1,6 +1,6 @@
 # SOUL DUEL: Lille Barro on the core system (preparation, 2026-12-25)
 
-Status: **preparation.** The art spike is done on the branch `lille-art` (§3.1); no rules are built. Q1–Q4, R5–R7 answered (§7). Nothing here changes play until
+Status: **preparation; §10 and §12 approved (R8), batch 1 (the base form's sim) next.** The art spike is done on the branch `lille-art` (§3.1); no rules are built. Q1–Q4, R5–R7 answered (§7). Nothing here changes play until
 the user says 「可以」 on the pointer tables (§10) and then on the segment tables (not written yet).
 
 Lille (利捷·巴羅) is roster 6 (kit `barro`; slot 5 stays reserved for the first Lille). He was retired with the old system
@@ -112,6 +112,7 @@ plays: the long shot, the close gun, the rifle as a club.
 | R5 | R3 amended (the user, 2026-12-25, after reading the pointer tables) | 「槍擊和翼射改成相消會扣白血，只要沒再受傷，白血就會隨時間恢復」 | R3's "no class cancels": replaced; his lines are judged by the triangle like any move |
 | R6 | The heap (§3.1): how to stay under 128 MB | 「出場時在載入」: the art of a kit is parsed and built only when that kit is in a match (or the art viewer), not at startup | rebuild the weapon vertices at load from ported builders; raise the cap |
 | R7 | Confirm §7.1 (the eye) and §7.2 (white Reishi; real damage turns the outstanding white into real, reading A) | 「你之前的理解沒錯」 (2026-12-25, answering the lead's three open points; read as covering §7.1 and §7.2; §10 was not named and stays open) | reading B (damage only pauses the recovery) |
+| R8 | §12.4's four points (the snipe's held 60 f shot knocks down; +40 % per spent pip; NA three links; §10.2 / §10.3 Jilliel and the owl tables) | 「可以」 (2026-12-25): §12 and §10 approved as written; the awakened and owl segment tables are written next (§13), batch 1 builds the base form | changes first |
 
 ### 7.1 R4 in the lead's words (confirmed, R7)
 
