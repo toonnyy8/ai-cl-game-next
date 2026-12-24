@@ -4,6 +4,7 @@
 //! UI clock, the density and reduced motion are the caller's inputs. On it, the battle HUD (lhud-*.lisp, webhud.lisp: `Hud`,
 //! battle.rs) and its model (`webhud::Web::sync`, called at FLOW-UPDATE's end); the menus (lhud-menu*.lisp: menu*.rs, drawn by
 //! `Hud::menu_draw`) and theirs (`webui::Ui`).
+pub mod barro;
 pub mod battle;
 pub mod cards;
 pub mod clock;

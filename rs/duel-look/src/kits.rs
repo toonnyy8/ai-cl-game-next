@@ -170,6 +170,7 @@ pub static LOOKS: &[(&str, Look)] = &[
     // Lille (DUEL_LILLE_CORE §12: Diagramm's shots)
     ("BR-DRAW", Look::Draw(br_draw)),
     ("BR-KICK-POSE", Look::Pose(br_pose)),
+    ("BR-HUD-TAG", Look::HudTag(crate::hud::barro::hud_tag)),
     ("BR-CHARGE", Look::Charge(|_, _, _, _| {})), // (the snipe's charge needs his joints: BR-DRAW draws it)
 ];
 

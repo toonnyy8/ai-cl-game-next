@@ -188,7 +188,7 @@ pub fn controls(out: &mut G, cw: f32, ch: f32, phone: bool) {
 }
 
 /// The fighters SELECT's paper scroll shows (the layout does not depend on it: a longer roster is a longer scroll).
-pub const NC: usize = 5;
+pub const NC: usize = 6;
 
 /// SELECT (DUEL_LISP_HUD §18): one paper scroll across the window, one fighter a page, under the head; LAST 0..1 the way to
 /// the last page (the difficulty: the paper makes room). CSS px: [4] the head's top, [5] / [6] the paper's top / bottom, [7] the foot's top, [8] a page's width, [9] the cloth

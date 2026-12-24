@@ -239,7 +239,8 @@ pub fn kit_kind(tag: &str) -> i64 {
         "FROST1" => 9,
         "FROST2" => 10,
         "FROST3" => 11,
-        _ => 0,
+        // Lille's (hud/barro.rs): the base form's pips and eyes, the awakened forms' wings
+        _ => super::barro::kind_of(tag),
     }
 }
 
@@ -269,7 +270,7 @@ pub fn tag_segments(label: &str, tag: &str, out: &mut Segs) {
             out.push("×", false);
             out.s[out.n - 1].0.push(char::from(b'0' + digit.unwrap() as u8));
         }
-        "NOME" | "UDE" | "KAIHO" | "HEAT" | "GOKUEN" | "COLD" | "HAKKA" | "FROST0" | "FROST1" | "FROST2" | "FROST3" | "" => {}
+        _ if tg.is_empty() || kit_kind(tg) != 0 => {}
         _ if mark_tag_p(tg) => {}
         _ => {
             out.push("", false);
