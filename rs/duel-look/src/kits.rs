@@ -6,7 +6,7 @@
 //! port: duel/lisp/kit.lisp KIT-HOOK for the look keys. The symbols resolve once, at load (`LookTable::new`), per (character, form)
 //! as the sim's `KitTable`: a symbol of `LOOKS` fills its field; any other symbol fails the load.
 use crate::draw::fighter::{AuraWorld, Knobs, Sides};
-use crate::draw::{hisagi, ichigo, ken, rukia, yama};
+use crate::draw::{barro, hisagi, ichigo, ken, rukia, yama};
 use crate::fx::Ctx;
 use crate::mesh::Ids;
 use crate::rig::{Mat4, NJ};
@@ -167,6 +167,10 @@ pub static LOOKS: &[(&str, Look)] = &[
     ("RU-TSUKISHIRO-LOOK", Look::HzLook(rukia::hz_tsukishiro)),
     ("RU-PILLAR-LOOK", Look::HzLook(rukia::hz_pillar)),
     ("RU-HAKUREN-LOOK", Look::HzLook(rukia::hz_hakuren)),
+    // Lille (DUEL_LILLE_CORE §12: Diagramm's shots)
+    ("BR-DRAW", Look::Draw(br_draw)),
+    ("BR-KICK-POSE", Look::Pose(br_pose)),
+    ("BR-CHARGE", Look::Charge(|_, _, _, _| {})), // (the snipe's charge needs his joints: BR-DRAW draws it)
 ];
 
 /// A look symbol's function.
@@ -361,11 +365,13 @@ pub struct KitState<'d> {
     pub ru: rukia::RuLook,
     /// Rukia's Bankai cloth per side (draw/rukia.rs, DUEL_RUKIA_CORE §18.8).
     pub ru_cloth: [rukia::BkCloth; 2],
+    /// Lille's last shot per side (draw/barro.rs).
+    pub br: [barro::BrLook; 2],
 }
 
 impl KitState<'_> {
     pub fn new(kn: &KitKnobs) -> Self {
-        KitState { ke_look: [0.0; 32], ic: ichigo::IcState::new(), hs: hisagi::HsLook::new(&kn.hs), hs_cine: [0.0; 4], ya: yama::YaLook::default(), ya_cine: Default::default(), ru: Default::default(), ru_cloth: Default::default() }
+        KitState { ke_look: [0.0; 32], ic: ichigo::IcState::new(), hs: hisagi::HsLook::new(&kn.hs), hs_cine: [0.0; 4], ya: yama::YaLook::default(), ya_cine: Default::default(), ru: Default::default(), ru_cloth: Default::default(), br: Default::default() }
     }
 }
 
@@ -389,6 +395,23 @@ fn ru_draw(c: &mut Ctx, _shake: Shake, m: &Match, e: Entity, sides: &Sides, di: 
     }
     if di.md.alpha > 0.5 && di.md.body == "rukia-bankai" {
         rukia::bk_cloth(c, &mut di.ks.ru_cloth[f.side as usize], &mut di.md.joints, &di.kn.kits.ic.hem, c.clock, rdt)
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn br_draw(c: &mut Ctx, _shake: Shake, m: &Match, e: Entity, sides: &Sides, di: &mut DrawIn, _d: &Data, _rdt: f32) {
+    let Some(f) = m.fighter.get(e) else { return };
+    if di.md.alpha > 0.5 && di.md.weapon == "diagramm" {
+        let ((p, yaw), side) = (sides.at(m, e), f.side as usize);
+        let at = barro::At { p, yaw, dist: f.dist, jm: &di.md.joints, side };
+        barro::br_draw(c, &mut di.ks.br[side], f, f.mv.map(|id| duel_sim::fighter::mv(m, id)), &at)
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn br_pose(m: &Match, e: Entity, sides: &Sides, md: &mut Model, _ks: &mut KitState, _kn: &Knobs, _at: [f32; 4], _clock: f32, _rdt: f32) {
+    if let Some(f) = m.fighter.get(e) {
+        barro::kick_pose(f, f.mv.map(|id| duel_sim::fighter::mv(m, id)), &mut md.joints, sides.at(m, e).1)
     }
 }
 
