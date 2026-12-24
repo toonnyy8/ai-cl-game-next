@@ -9,6 +9,7 @@ use crate::rig::{body_weapon_point, joint_point, Mat4, NJ};
 use duel_data::{HitWin, Move};
 use duel_sim::barro::state::{snipe_level, snipe_p, SNIPE_L2, SNIPE_L3};
 use duel_sim::components::{Fighter, Phase};
+use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, TAU};
 use duel_sim::math::{f_cos, f_max, f_min, f_sin, fwd_x, fwd_z};
 
 /// Diagramm's muzzle, metres from the grip (weapons.json `diagramm` `len`).
@@ -153,7 +154,7 @@ pub fn br_draw(c: &mut Ctx, st: &mut BrLook, f: &Fighter, mv: Option<&Move>, at:
         let q = if left <= 3 { (4 - left) as f32 / 3.0 } else { 0.0 };
         let len = if lv == 3 { LINE_MAX } else { f_min(line_len(h), f_max(0.6, at.dist - 0.3)) };
         aim_light(c, mz, at.ahead(len), lv, 0.35 + 0.65 * ss(u * 1.6));
-        glint(c, at.eye(), [0.12, 0.24, 0.42][lv - 1] + 0.10 * u + 0.35 * q, 0.785 + 0.4 * q, 881.0 + at.side as f32);
+        glint(c, at.eye(), [0.12, 0.24, 0.42][lv - 1] + 0.10 * u + 0.35 * q, FRAC_PI_4 + 0.4 * q, 881.0 + at.side as f32);
         if q > 0.0 {
             fx_disc(c, mz[0], mz[1], mz[2], 0.04 + 0.05 * q, 0.05, 883.0 + at.side as f32, PAL_HIT, 0.9 * q, 0.5);
         }
@@ -200,7 +201,7 @@ fn shot(c: &mut Ctx, m: [f32; 3], at: &At, lv: usize, len: f32, a: i64) {
             for i in 0..n {
                 let fi = i as f32;
                 let s = len * (fi + h01(fi, sd + 20.0)) / n as f32;
-                let an = 6.2831855 * h01(fi, sd + 21.0);
+                let an = TAU * h01(fi, sd + 21.0);
                 let off = (0.03 + w) + 0.035 * fa * (0.4 + h01(fi, sd + 22.0)) * big;
                 let o = [f_cos(an) * r[0], f_sin(an), f_cos(an) * r[1]];
                 let q = [0, 1, 2].map(|j| m[j] + s * u[j] + off * o[j]);
@@ -212,7 +213,7 @@ fn shot(c: &mut Ctx, m: [f32; 3], at: &At, lv: usize, len: f32, a: i64) {
             for (j, dd) in [1.5, 5.0, 10.0].into_iter().enumerate().filter(|x| x.1 < len) {
                 let (rr, kk) = (0.25 + 0.16 * fa, 0.9 * (1.0 - fa / 9.0));
                 for q in 0..8 {
-                    let an = 0.785 * q as f32 + 0.4 * j as f32;
+                    let an = FRAC_PI_4 * q as f32 + 0.4 * j as f32;
                     let o = [f_cos(an) * r[0], f_sin(an), f_cos(an) * r[1]];
                     let p = [0, 1, 2].map(|x| m[x] + dd * u[x] + rr * o[x]);
                     fx_shard(c, p[0], p[1], p[2], o[0], o[1], o[2], 0.2, 0.03, 0.04, sd + 60.0 + (q + 8 * j) as f32, PAL_JADE, kk, 0.3);
@@ -245,13 +246,13 @@ fn br_charge(c: &mut Ctx, h: i64, at: &At) {
     // the reticle: four brackets closing in, turned 45 degrees a level; a ring of ticks from level 2; locked at the top
     let r = 0.42 + 0.9 * (1.0 - ss(p));
     for q in 0..4 {
-        let o = on_screen(c.cam, 0.785 * (lv - 1) as f32 + 1.5708 * q as f32);
+        let o = on_screen(c.cam, FRAC_PI_4 * (lv - 1) as f32 + FRAC_PI_2 * q as f32);
         fx_shard(c, t[0] + r * o[0], t[1] + r * o[1], t[2] + r * o[2], -o[0], -o[1], -o[2], 0.5, 0.1, 0.03, 710.0 + q as f32, pal, 0.97, 0.9);
     }
     if lv >= 2 {
         for q in 0..12 {
             let an = 0.5236 * q as f32 + 0.02 * h as f32;
-            let (o, g) = (on_screen(c.cam, an), on_screen(c.cam, an + 1.5708));
+            let (o, g) = (on_screen(c.cam, an), on_screen(c.cam, an + FRAC_PI_2));
             let rr = r + 0.3;
             fx_shard(c, t[0] + rr * o[0], t[1] + rr * o[1], t[2] + rr * o[2], g[0], g[1], g[2], 0.2, 0.045, 0.02, 714.0 + q as f32, PAL_JADE, if lv == 3 { 0.95 } else { 0.75 }, 0.9);
         }
@@ -271,7 +272,7 @@ fn br_charge(c: &mut Ctx, h: i64, at: &At) {
     if lv >= 2 {
         fx_disc(c, mz[0], mz[1], mz[2], 0.11 + 0.08 * (lv - 2) as f32 + 0.025 * fl, 0.1, 716.0, PAL_JADE, 0.85, 0.4);
     }
-    glint(c, at.eye(), [0.14, 0.28, 0.5][lv - 1] * (0.8 + 0.2 * (h % 3) as f32), 0.785 + 0.03 * h as f32, 717.0);
+    glint(c, at.eye(), [0.14, 0.28, 0.5][lv - 1] * (0.8 + 0.2 * (h % 3) as f32), FRAC_PI_4 + 0.03 * h as f32, 717.0);
     // the level reached
     let up = if (la..la + 10).contains(&h) { Some(h - la) } else if (lb..lb + 10).contains(&h) { Some(h - lb) } else { None };
     if let Some(u) = up {
@@ -282,7 +283,7 @@ fn br_charge(c: &mut Ctx, h: i64, at: &At) {
         fx_star(c, mz[0], mz[1], mz[2], 0.15, big * (0.6 + 1.2 * ss(t1)), if h >= lb { 12 } else { 8 }, 0.3 * h as f32, 0.0, 0.0, 0.1, 736.0, PAL_JADE, 1.0 - t1, 0.45);
         let rr = big * (0.5 + 1.1 * ss(t1));
         for q in 0..8 {
-            let o = on_screen(c.cam, 0.39 + 0.785 * q as f32);
+            let o = on_screen(c.cam, 0.39 + FRAC_PI_4 * q as f32);
             fx_shard(c, t[0] + rr * o[0], t[1] + rr * o[1], t[2] + rr * o[2], o[0], o[1], o[2], 0.36, 0.07, 0.04, 740.0 + q as f32, PAL_JADE, 1.0 - t1, 0.9);
         }
     }
@@ -306,7 +307,7 @@ pub fn eye_flare(c: &mut Ctx, p: [f32; 3], age: f32) {
         return;
     }
     for i in 0..4 {
-        let o = on_screen(c.cam, 0.785 + 1.5708 * i as f32);
+        let o = on_screen(c.cam, FRAC_PI_4 + FRAC_PI_2 * i as f32);
         let r = 0.10 + 0.5 * ss(3.0 * age);
         fx_shard(c, p[0] + r * o[0], p[1] + r * o[1], p[2] + r * o[2], o[0], o[1], o[2], 0.42, 0.035, 0.05, 3.0 + i as f32, PAL_JADE, k, 0.3);
     }

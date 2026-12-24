@@ -40,5 +40,5 @@ pub static REG: Reg = Reg {
         script: |_, _, _, _, _| {},
         draw: |_, _, _, _, _| {},
     },
-    looks: &[],
+    looks: &["BR-DRAW", "BR-CHARGE", "BR-KICK-POSE"],
 };
