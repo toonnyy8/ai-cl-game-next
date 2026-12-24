@@ -5,6 +5,15 @@ use crate::state::Match;
 
 /// The pip meter's cap (`Gauges.meter`, 0..=PIP_MAX).
 pub const PIP_MAX: i64 = 3;
+/// The awakened forms' wing cap (DUEL_LILLE_CORE 13: the pips carry in as wings).
+pub const WING_MAX: i64 = 8;
+/// A wing back every this many frames in the owl (2 s, `*br-owl-wing-every*`).
+pub const OWL_WING_EVERY: i64 = 120;
+/// The 4-wing armour's price [G]: (Jilliel, the owl) for a segment, and pointer 2's half price.
+pub const ARMOR_COST: (i64, i64) = (4, 2);
+pub const ARMOR_COST_P2: (i64, i64) = (2, 1);
+/// Trompete's reflect: the share of its damage that returns to him (L13).
+pub const REFLECT_SHARE: f32 = 0.5;
 /// A segment's damage x for the pip it spent: +40 % (§12.2; one pip a segment).
 pub const PIP_DMG: f32 = 0.4;
 /// The snipe loads +2 pips instead of +1 within this distance (m).
@@ -53,6 +62,11 @@ pub struct Brs {
     /// frames of the opening's invulnerability left.
     pub eyes: i64,
     pub eye_left: i64,
+    /// The owl: frames since he turned (the wing every `OWL_WING_EVERY`), Trompete sealed for the rest of this owl form, and the burst
+    /// has ended (he turns back to Jilliel as soon as no move is in play).
+    pub owl_t: i64,
+    pub sealed: bool,
+    pub out: bool,
 }
 
 pub fn br_mut(m: &mut Match, e: Entity) -> &mut Brs {
@@ -94,6 +108,11 @@ pub fn snipe_p(name: &str) -> bool {
 
 /// The pips a landed hit of move NAME loads; NEAR: the target stood within `NEAR_M` (the snipe's +2).
 pub fn pip_load(name: &str, near: bool) -> i64 {
+    if let Some((p, stem)) = name.split_once('-')
+        && matches!(p, "lbw" | "lbo")
+    {
+        return i64::from(matches!(stem, "sa" | "n1a" | "n1b" | "n1c" | "as1" | "as1x"));
+    }
     match name {
         "lb-sa" | "lb-n1a" | "lb-n1c" | "lb-as1" => 1,
         n if snipe_p(n) => 1 + i64::from(near),
@@ -112,8 +131,39 @@ pub fn restores_more_p(name: &str) -> bool {
 }
 
 /// The pips after loading N onto HAVE (capped), and after spending one (none at 0: no bonus, no cost): (pips, spent).
-pub fn pips_load(have: i64, n: i64) -> i64 {
-    (have + n).clamp(0, PIP_MAX)
+pub fn pips_load(have: i64, n: i64, cap: i64) -> i64 {
+    (have + n).clamp(0, cap)
+}
+
+/// Is NAME one of pointer 2's segments of an awakened form (the armour's half price, the owl's x1.75)?
+pub fn pointer2_p(name: &str) -> bool {
+    name.split_once('-').is_some_and(|(p, s)| matches!(p, "lbw" | "lbo") && (s.starts_with("n2") || s.starts_with("as2")))
+}
+
+/// The armour's price in wings for move NAME in the owl (OWL) or Jilliel.
+pub fn armor_cost(owl: bool, name: &str) -> i64 {
+    let (j, o) = if pointer2_p(name) { ARMOR_COST_P2 } else { ARMOR_COST };
+    if owl { o } else { j }
+}
+
+/// The full volley's tier (0..=4) for WINGS: 0 / 1-2 / 3-4 / 5-7 / 8.
+pub fn volley_tier(wings: i64) -> usize {
+    match wings {
+        i64::MIN..=0 => 0,
+        1..=2 => 1,
+        3..=4 => 2,
+        5..=7 => 3,
+        _ => 4,
+    }
+}
+
+/// Pointer 3 a's charge cut by wings: the frames skipped of its 24 (8 wings: all but one, 4-7: half, fewer: none).
+pub fn charge_skip(wings: i64) -> i64 {
+    match wings {
+        8.. => 23,
+        4..=7 => 12,
+        _ => 0,
+    }
 }
 pub fn pips_spend(have: i64) -> (i64, bool) {
     if have > 0 { (have - 1, true) } else { (0, false) }
@@ -152,7 +202,7 @@ mod tests {
     #[test]
     fn levels_and_pips() {
         assert_eq!([0, 29, 30, 59, 60, 90].map(snipe_level), [1, 1, 2, 2, 3, 3]);
-        assert_eq!((pips_load(2, 2), pips_spend(0), pips_spend(2)), (3, (0, false), (1, true)));
+        assert_eq!((pips_load(2, 2, PIP_MAX), pips_spend(0), pips_spend(2)), (3, (0, false), (1, true)));
         assert_eq!((pip_load("lb-n1b", true), pip_load("lb-n1b3", false), pip_load("lb-n2c", true)), (2, 1, 0));
     }
 
@@ -166,6 +216,14 @@ mod tests {
         assert_eq!((0..120).map(|n| white_back(1300, n)).sum::<i64>(), 130);
         // the white never exceeds what the bar lacks
         assert_eq!((white_cap(45, 800, 1300), white_cap(45, 1280, 1300), white_cap(45, 1300, 1300)), (45, 20, 0));
+    }
+
+    #[test]
+    fn wing_rules() {
+        assert_eq!([0, 1, 2, 3, 4, 5, 7, 8].map(volley_tier), [0, 1, 1, 2, 2, 3, 3, 4]);
+        assert_eq!([0, 3, 4, 7, 8].map(charge_skip), [0, 0, 12, 12, 23]);
+        assert_eq!((armor_cost(false, "lbw-n1a"), armor_cost(false, "lbw-n2b"), armor_cost(true, "lbo-n1a"), armor_cost(true, "lbo-as2")), (4, 2, 2, 1));
+        assert_eq!((pips_load(7, 2, WING_MAX), pip_load("lbw-as1x", false), pip_load("lbo-n3b", false), pip_load("lbo-j1", false)), (8, 1, 0, 0));
     }
 
     #[test]

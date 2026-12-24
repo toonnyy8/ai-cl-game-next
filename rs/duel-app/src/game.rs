@@ -82,7 +82,7 @@ pub struct Game {
     /// The sound bank's builder (one sound per startup step: `audio_step`) and the play API (M3B_NOTES §6).
     pub bank: Bank,
     pub player: Player,
-    /// Where a kit's art meshes go when it first plays (`load_art`): the render world's upload queue; none in the host tests.
+    /// Where a kit's art meshes go when it first plays (`upload_art`): the render world's upload queue; none in the host tests.
     pub art_sink: Option<crate::render::MeshSrc>,
 }
 
@@ -146,14 +146,12 @@ impl Game {
         }
     }
 
-    /// R6 (「出場時在載入」): a fighter of a kit with an art pack is in play (the match the frame just started, PRACTICE, the intro): its
-    /// pack is parsed, its meshes built (`Scene::load_art`) and queued for upload, once, before this frame's draw. The sim never reads the
-    /// pack, so the first frame of the match is the only place it can cost. Allocates (the build): never inside a counted frame.
-    fn load_art(&mut self) {
-        let t0 = crate::page::now_ms();
-        if let Some(built) = self.sc.load_art_in_play(&self.m) {
+    /// R6 (「出場時在載入」): the art pack the frame's scene loaded (`Scene::load_art_in_play`: a fighter of its kit is in play) queued for
+    /// upload before this frame's draw.
+    fn upload_art(&mut self) {
+        if let Some(built) = self.sc.art_new.take() {
             if self.page {
-                crate::page::say(&format!("art: {} loaded in {:.1} ms ({} meshes, ids to {})", duel_data::ART_KIT, crate::page::now_ms() - t0, built.filled().count(), self.sc.fl.ids.next_id));
+                crate::page::say(&format!("art: {} loaded ({} meshes, ids to {})", duel_data::ART_KIT, built.filled().count(), self.sc.fl.ids.next_id));
             }
             if let Some(sink) = &self.art_sink {
                 sink.push(built);
@@ -263,7 +261,7 @@ impl Game {
         }
         self.sc.inputs.scene_scale_cap = self.kb.deck.scene_scale_cap(); // (DECK-UPDATE's, read by the draw)
         self.kb.deck.after_steps(&mut self.m);
-        self.load_art();
+        self.upload_art();
         draw_frame(&mut self.sc, &mut self.m, rdt, out);
         flow::frame_end(&mut self.m, &mut self.s);
         self.kb.deck.end_frame();

@@ -334,6 +334,20 @@ fn row_12_human_hisagi_runs_no_rollout() {
     assert_eq!((s.mc_stats[0], s.mc_stats[1], g.m.mc_next[1]), (0, 0, 0), "no MCTS job, rollout or deferral (M4A_NOTES §10)");
 }
 
+/// Lille's art pack loads the frame a match with him starts, before the intro's first form reads his clips and weapons (either side).
+#[test]
+fn a_match_with_lille_starts_on_his_art() {
+    use duel_sim::components::Character::{Barro, Kenpachi};
+    for (p1, p2) in [(Barro, Kenpachi), (Kenpachi, Barro)] {
+        let mut g = Game::new(data(), inputs());
+        g.start = Some(duel_app::game::Start { p1, p2, ..Default::default() });
+        let mut out = FrameOut::default();
+        for f in 0..900 {
+            assert!(g.frame(&mut out, 1.0 / 60.0), "{p1:?} vs {p2:?} stopped at frame {f}: {:?}", g.stopped);
+        }
+    }
+}
+
 /// The menus (duel-flow.json's path, Task 9b): Hisagi's card on SELECT (KeyD from Ichigo), then Yamamoto's (KeyD again), then Esc
 /// back to MODE and TITLE. The plaza keeps the last cursor's fighter, Yamamoto, drawn on every menu screen since M4b Task 8 (ruling
 /// M3b-R1's mask gone); the page goes on (in M3b it stopped at MODE's first frame with `a Yamamoto / Hisagi fighter's look (M4)`).

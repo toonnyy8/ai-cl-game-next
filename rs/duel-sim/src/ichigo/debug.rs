@@ -26,7 +26,7 @@ fn ichigo_test_row(m: &Match, k: usize) -> Option<IchigoTest> {
     Some((form(0), c2, form(2), d, r[4].as_str().map(String::from), r[5].as_u64().expect("*ichigo-tests*: the clones") as usize))
 }
 
-/// port: ICHIGO-DEBUG — 75000 + 80 i + k the stills of cinematic i at frame 3k (ICHIGO-CINE-AT); else by the hundred b and k (the
+/// port: ICHIGO-DEBUG — 75000 + 80 i + k the stills of cinematic i at frame 3k (6k in one longer than 240 f; ICHIGO-CINE-AT); else by the hundred b and k (the
 /// command mod 100): b 0 ICHIGO-TEST k (k < 80) or ICHIGO-AB-GATE k - 80; 1-4 the forms' damage dealt / taken x (0.5 + k / 100)
 /// (the Shikai's dealt, taken, KESSA's dealt, taken); 5 the parry window f2..f(k+1); 6 `*kessa-parry-catch*` = k; 7 `*clone-life*` =
 /// 10k; 8 `*clone-burst-dmg*` = k; 9: k < 4 P1's clones = k, 4 two NS3 clones, 5 P2's combo line, 6 / 7 the looks' / the HUD's consing
@@ -36,7 +36,9 @@ pub fn ichigo_debug(m: &mut Match, s: &mut Search, c: i64) {
     if c >= 75000 {
         use IcCine::*;
         let i = ((c - 75000) / 80).min(6) as usize;
-        return ichigo_cine_at(m, s, [Kikon, KessaKikon, Kessa, KessaGetsuga, HeavyKikon, RushKikon, ChainKikon][i], 3 * ((c - 75000) % 80));
+        let name = [Kikon, KessaKikon, Kessa, KessaGetsuga, HeavyKikon, RushKikon, ChainKikon][i];
+        let step = if name.frames() > 240 { 6 } else { 3 }; // (the two Getsuga Kikons run 326 f: DUEL_ICHIGO, 2026-12-25)
+        return ichigo_cine_at(m, s, name, step * ((c - 75000) % 80));
     }
     let (k, b) = (c % 100, (c - 74000) / 100);
     match b {

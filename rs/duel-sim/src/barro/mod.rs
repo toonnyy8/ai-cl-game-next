@@ -11,8 +11,27 @@ use crate::cine::CineName;
 use crate::components::Character;
 use crate::kit::{Cines, Hooks, MoveHook, Reg};
 
+fn awakened_hooks() -> Hooks {
+    Hooks {
+        hit: Some(hooks::hit),
+        dmg_mult: Some(hooks::dmg_mult),
+        hash: Some(hooks::hash),
+        tick: Some(hooks::tick),
+        reset: Some(hooks::reset),
+        cancel: Some(hooks::cancel),
+        burst: Some(hooks::awakened_burst),
+        burst_end: Some(hooks::burst_end),
+        armor: Some(hooks::armor),
+        struck: Some(hooks::struck),
+        unscaled: Some(hooks::unscaled),
+        as_pick: Some(hooks::as_pick),
+        ..Hooks::NONE
+    }
+}
+
 fn form_hooks(form: &str) -> Hooks {
     match form {
+        "jilliel" | "shin" => awakened_hooks(),
         "base" => Hooks {
             hit: Some(hooks::hit),
             dmg_mult: Some(hooks::dmg_mult),
@@ -28,7 +47,10 @@ fn form_hooks(form: &str) -> Hooks {
     }
 }
 
-const MOVE_HOOKS: [(&str, MoveHook); 7] = [
+const MOVE_HOOKS: [(&str, MoveHook); 10] = [
+    ("BR-RECALL", hooks::recall),
+    ("BRW-CUT", hooks::charge_cut),
+    ("BRO-SEAL", hooks::seal),
     ("BR-CRACK", hooks::crack),
     ("BR-SPEND", hooks::spend),
     ("BR-BACK-3", hooks::back_3),

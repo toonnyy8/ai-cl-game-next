@@ -166,46 +166,49 @@ impl<'d> Scene<'d> {
     fn ic_kikon_at(&mut self, m: &Match, cf: i64, a: Entity, v: Entity) {
         match cf {
             0 => self.ic_open(m, a, v, 3.6, "ic-juji-x", 0.15, "whoosh-heavy", 1.1),
-            12 => {
+            14 => {
                 self.card(Some(Card::Black), Some(a));
                 self.shot_on(m, a, 38.0, 4.6, 0.45, 1.9, 0.0, -0.9);
                 self.lens(46.0, -9.0);
                 self.back_rim(48.0, CERO_VIOLET);
-                self.clip(m, a, "ic-cero-raise", 0.0, 1.0, 0.35);
-                self.silence(26.0);
+                self.clip(m, a, "ic-cero-raise", 0.0, 0.6, 0.2);
+                self.silence(34.0);
                 let mut b = self.bcap("月牙天衝");
                 (b.kanji2, b.reading, b.sub, b.side, b.hanko) = (Some("王虚の閃光"), Some("GETSUGA TENSHO"), Some("GRAN REY CERO  KIKON"), 1, true);
                 self.caption(b);
             }
-            38 => self.sfx("awaken-rise", 0.8, 1.0),
-            46 => self.caption_exit(),
-            56 => {
+            50 => self.sfx("awaken-rise", 0.8, 1.0),
+            64 => self.caption_exit(),
+            70 => {
                 self.sky([0.13, 0.015, 0.045]);
                 self.shot_on(m, a, 74.0, 7.6, 0.5, 2.7, 0.0, 0.0);
                 self.lens(46.0, 0.0);
                 self.sfx("parry-open", 0.7, 1.0);
             }
-            70 => {
+            104 => {
                 self.ui_flash(1.0, 0.97, 0.88, 1.0, 9.0);
                 self.sfx("awaken-boom", 0.8, 1.0);
                 self.silence(8.0);
                 self.shot_on(m, a, 74.0, 8.6, 0.5, 3.0, 0.0, 0.0);
             }
-            84 => self.sfx("getsuga", 1.3, 0.8),
-            100 => {
+            124 => self.sfx("getsuga", 1.3, 0.8),
+            146 => {
                 self.sfx("getsuga", 1.1, 1.0);
                 self.shake(0.12, 0.4);
             }
-            122 => self.impact("manga", 6.0),
-            128 => {
+            168 => self.impact("manga", 6.0),
+            174 => {
                 self.sky([0.10, 0.01, 0.05]);
                 self.shot_on(m, a, 90.0, 4.2, 1.2, 1.3, 0.0, 0.0);
                 self.lens(46.0, 0.0);
-                self.clip(m, a, "ic-getsuga", 0.0, 1.0, 0.2);
+                self.clip(m, a, "ic-getsuga", 0.0, 0.4, 0.06);
+            }
+            // (the blade comes down 26 frames in: the wind-up is seen first)
+            200 => {
+                self.impact("ink", 2.0);
                 self.sfx("getsuga", 1.0, 1.0);
             }
-            132 => self.impact("ink", 2.0),
-            138 => {
+            216 => {
                 // (the arc over a field of orange dust, he a black shape on its edge)
                 self.card(Some(Card::Black), Some(v));
                 self.sky([0.56, 0.25, 0.14]);
@@ -215,7 +218,7 @@ impl<'d> Scene<'d> {
                 self.sfx("explode", 0.6, 1.0);
                 self.shake(0.2, 0.3);
             }
-            160 => {
+            262 => {
                 self.unsilhouette();
                 self.card(None, None);
                 self.shot_on(m, v, 150.0, 5.4, 1.0, 1.5, 0.0, 0.0);
@@ -226,8 +229,8 @@ impl<'d> Scene<'d> {
                 self.sfx("konpaku-shatter", 1.0, 1.0);
                 self.shake(0.3, 0.4);
             }
-            162 => self.impact("manga", 10.0),
-            172 => {
+            264 => self.impact("manga", 10.0),
+            298 => {
                 self.shot_on(m, a, 160.0, 5.6, 0.7, 1.2, 0.0, 0.0);
                 self.lens(48.0, 0.0);
                 self.clip(m, a, "ic-drop", 6.0, 0.0, 26.0 / 60.0);
@@ -329,7 +332,7 @@ impl<'d> Scene<'d> {
                 self.impact("ink", 2.0);
                 self.silence(12.0);
             }
-            12 => {
+            14 => {
                 self.card(Some(Card::Black), Some(a));
                 self.sky([0.11, 0.008, 0.02]);
                 self.back_rim(26.0, [1.0, 0.36, 0.55]);
@@ -338,7 +341,7 @@ impl<'d> Scene<'d> {
                 self.clip(m, a, "ic-k-f3", 6.0, 0.0, 13.0 / 60.0);
                 self.sfx("awaken-rise", 0.5, 1.0);
             }
-            38 => {
+            60 => {
                 // (the brush strokes on a pale ground)
                 self.ui_flash(1.0, 1.0, 1.0, 1.0, 4.0);
                 self.card(Some(Card::White), Some(a));
@@ -352,25 +355,26 @@ impl<'d> Scene<'d> {
                     (Some("漆黒"), Some("GETSUGA TENSHO"), Some("KESSA NO ICHIGO  SOUL BREAK"), 0, true, true);
                 self.caption(b);
             }
-            70 => self.caption_exit(),
-            80 => {
+            104 => self.caption_exit(),
+            112 => {
                 self.unsilhouette();
                 self.card(Some(Card::Black), Some(a));
                 self.shot_on(m, a, 90.0, 4.6, 0.8, 1.3, 0.6, 0.0);
                 self.lens(44.0, -8.0);
-                self.clip(m, a, "ic-k-f3", 0.0, 1.0, 17.0 / 60.0);
-                self.sfx("getsuga", 0.6, 1.0);
+                self.clip(m, a, "ic-k-f3", 0.0, 0.3, 17.0 / 60.0);
             }
-            90 => {
+            // (the sweep starts 13 frames in)
+            124 => self.sfx("getsuga", 0.6, 1.0),
+            146 => {
                 // (the white-out: two black shapes, not a sound)
                 self.ui_flash(1.0, 1.0, 1.0, 1.0, 8.0);
                 self.card(Some(Card::White), None);
                 self.silhouette_black(a);
                 self.shot_pair(m, a, v, 1.0, 10.5, 0.35);
                 self.lens(40.0, 0.0);
-                self.silence(16.0);
+                self.silence(26.0);
             }
-            104 => {
+            170 => {
                 self.unsilhouette();
                 self.card(None, None);
                 self.sky([0.10, 0.10, 0.11]);
@@ -378,15 +382,15 @@ impl<'d> Scene<'d> {
                 self.sfx("explode", 0.5, 1.0);
                 self.shake(0.35, 0.5);
             }
-            122 => {
+            212 => {
                 // (inside the ring: a pale void, its two points, he a red spark between them)
                 self.card(Some(Card::White), Some(a));
                 self.sky([0.74, 0.75, 0.77]);
                 self.silhouette_black(a);
                 self.lens(62.0, 0.0);
-                self.silence(16.0);
+                self.silence(30.0);
             }
-            140 => {
+            252 => {
                 self.unsilhouette();
                 self.card(Some(Card::Black), Some(v));
                 self.sky([0.40, 0.05, 0.17]);
@@ -398,8 +402,8 @@ impl<'d> Scene<'d> {
                 self.sfx("chain-snap", 1.0, 1.0);
                 self.shake(0.3, 0.4);
             }
-            142 => self.impact("manga", 5.0),
-            158 => {
+            254 => self.impact("manga", 5.0),
+            290 => {
                 self.card(None, None);
                 self.sky([0.10, 0.10, 0.11]);
                 self.clip(m, a, "ic-k-stance", 10.0, 1.0, 0.0);
@@ -829,12 +833,12 @@ impl<'d> Scene<'d> {
     /// IC-KIKON-CINE's DURING forms.
     fn ic_kikon_during(&mut self, m: &Match, cf: i64, a: Entity, v: Entity, out: &mut FrameOut) {
         let t = cf as f32 / 60.0;
-        if let Some(u) = during(cf, 14, 70) {
+        if let Some(u) = during(cf, 16, 104) {
             // the blade alight in gold
             let (b, w) = self.ic_blade(a, None);
             blade_fire(&mut self.ctx(out), b, w, min_f32(1.0, 5.0 * u), &CHARGE_GOLD);
         }
-        if let Some(u) = during(cf, 56, 70) {
+        if let Some(u) = during(cf, 70, 104) {
             // the orb on the tip, the horn's thread to it
             let (_, w) = self.ic_blade(a, None);
             let head = self.ic_joint(a, joint_index(&self.data.rig, "head"), [-0.26, 0.215, 0.06]);
@@ -842,7 +846,7 @@ impl<'d> Scene<'d> {
             cero_orb(c, w, 0.12 + 0.34 * u, u);
             line(c, head, w, 0.014, GOLD, if cf % 6 < 2 { 0.95 } else { 0.55 });
         }
-        if let Some(u) = during(cf, 72, 128) {
+        if let Some(u) = during(cf, 106, 174) {
             // the charge over the blade: a gold hook, a violet square with gold corners, then the hooked blades wheeling round the disc
             let (_, w) = self.ic_blade(a, None);
             // the camera pushes in and rolls with it
@@ -852,41 +856,45 @@ impl<'d> Scene<'d> {
             self.cine_cam(p[0] + dist * fwd_x(ang), 0.5, p[2] + dist * fwd_z(ang), p[0], 2.9 + 0.3 * u, p[2]);
             self.lens(46.0, 14.0 * u);
             let c = &mut self.ctx(out);
-            cero_charge(c, [w[0], w[1] + 0.9, w[2]], cf - 72, t);
+            cero_charge(c, [w[0], w[1] + 0.9, w[2]], 56.0 * u, t);
         }
-        if let Some(u) = during(cf, 128, 138) {
+        if let Some(u) = during(cf, 174, 216) {
             let (b, w) = self.ic_blade(a, None);
-            blade_fire(&mut self.ctx(out), b, w, 1.0, &CERO_RIM);
-            cut_wedge(&mut self.ctx(out), b, w, u, &CERO_RIM);
+            blade_fire(&mut self.ctx(out), b, w, min_f32(1.0, 3.0 * u), &CERO_RIM);
+            if let Some(u) = during(cf, 198, 216) {
+                cut_wedge(&mut self.ctx(out), b, w, u, &CERO_RIM);
+            }
         }
-        if let Some(u) = during(cf, 138, 160) {
+        if let Some(u) = during(cf, 216, 262) {
             let q = pos_of(m, v);
             cero_arc(&mut self.ctx(out), [q[0], q[1] + 1.2, q[2]], 7.0, 5.5 - 6.4 * ease_out(u), 1.0, 0.0);
         }
-        if during(cf, 160, 186).is_some() {
+        if during(cf, 262, 326).is_some() {
             let q = pos_of(m, v);
-            cero_arc(&mut self.ctx(out), [q[0], q[1] + 1.2, q[2]], 7.0, -0.9, 1.0, (cf - 159) as f32 / 60.0);
+            cero_arc(&mut self.ctx(out), [q[0], q[1] + 1.2, q[2]], 7.0, -0.9, 1.0, (cf - 261) as f32 / 100.0);
         }
     }
 
     /// IC-KESSA-GETSUGA-CINE's DURING forms.
     fn ic_getsuga_during(&mut self, m: &Match, cf: i64, a: Entity, v: Entity, out: &mut FrameOut) {
-        if let Some(u) = during(cf, 12, 38) {
+        if let Some(u) = during(cf, 14, 60) {
             // the black drawn into the blade in curling strands, red embers riding in with it
             let (b, w) = self.ic_blade(a, Some("tensa"));
             let c = &mut self.ctx(out);
             blade_fire(c, b, w, u, &BLACK_GETSUGA);
             black_gather(c, b, w, u, cf as f32);
         }
-        if let Some(u) = during(cf, 38, 80) {
+        if let Some(u) = during(cf, 60, 112) {
             let p = pos_of(m, a);
             brush_burst(&mut self.ctx(out), [p[0], p[1] + 1.2, p[2]], u);
         }
-        if let Some(u) = during(cf, 80, 90) {
+        if let Some(u) = during(cf, 112, 146) {
             let (b, w) = self.ic_blade(a, Some("tensa"));
             let c = &mut self.ctx(out);
-            blade_fire(c, b, w, 1.0, &BLACK_GETSUGA);
-            cut_wedge(c, b, w, u, &WHITE_BLUE);
+            blade_fire(c, b, w, min_f32(1.0, 0.4 + 2.0 * u), &BLACK_GETSUGA);
+            if let Some(u) = during(cf, 124, 146) {
+                cut_wedge(c, b, w, u, &WHITE_BLUE);
+            }
         }
         let ln = line_from(m, a, v);
         let (px, pz, ux, uz, d) = ln;
@@ -895,12 +903,12 @@ impl<'d> Scene<'d> {
             let (hx, hz) = (px + 0.5 * d * ux, pz + 0.5 * d * uz);
             s.cine_cam(hx - dist * uz, 0.45, hz + dist * ux, hx, 3.0, hz);
         };
-        if let Some(u) = during(cf, 104, 122) {
+        if let Some(u) = during(cf, 170, 212) {
             self.draw.post.grade_desat = 1.0;
             side(self, 13.0 - 1.5 * u);
-            black_ring(&mut self.ctx(out), ln, min_f32(1.0, 3.0 * u), 1.0, 1.0);
+            black_ring(&mut self.ctx(out), ln, min_f32(1.0, 2.0 * u), 1.0, 1.0);
         }
-        if let Some(u) = during(cf, 122, 140) {
+        if let Some(u) = during(cf, 212, 252) {
             // inside the ring, looking back through its gap: a point above his head, a point at his feet
             self.draw.post.grade_desat = 0.9;
             let cc = 0.84 * d - 0.5 * u;
@@ -910,12 +918,12 @@ impl<'d> Scene<'d> {
             ring_points(c, [px, 2.4, pz], u);
             crate::fx::shapes::fx_star(c, eyes[0], eyes[1], eyes[2], 0.02, 0.14 + 0.05 * f_sin(0.9 * cf as f32), 4, 0.785, 0.0, 0.0, 0.0, 3.0, crate::fx::shapes::PAL_BLOOD, 1.0, 0.6);
         }
-        if let Some(u) = during(cf, 140, 158) {
+        if let Some(u) = during(cf, 252, 290) {
             self.draw.post.grade_desat = 0.0;
             let q = pos_of(m, v);
             black_bars(&mut self.ctx(out), [q[0], q[1] + 1.2, q[2]], u);
         }
-        if let Some(u) = during(cf, 158, 180) {
+        if let Some(u) = during(cf, 290, 326) {
             self.draw.post.grade_desat = 1.0 - ease_out(max_f32(0.0, (u - 0.7) / 0.3));
             side(self, 11.5);
             // (from the inside out: the light first, the rim last)
@@ -1137,8 +1145,7 @@ fn cero_orb(c: &mut Ctx, p: [f32; 3], r: f32, u: f32) {
 
 /// The Gran Rey Cero folding into the Getsuga at O, F frames in (56 long), T seconds: 0-9 a gold hook, 9-18 a violet square with gold
 /// corners round a dark disc, then four hooked blades (gold inside, violet outside) wheeling out round it, going red-pink from 34.
-fn cero_charge(c: &mut Ctx, o: [f32; 3], f: i64, t: f32) {
-    let ff = f as f32;
+fn cero_charge(c: &mut Ctx, o: [f32; 3], ff: f32, t: f32) {
     // an arc on the camera plane: centre Q, radius R from angle A0 over SPAN, half-thickness W at its fat end (needle at the other)
     let arc = |c: &mut Ctx, q: [f32; 3], r: f32, a0: f32, span: f32, w: f32, n: usize, seed: f32, ps: &Paints| {
         let (rt, up) = (c.cam.right, c.cam.upv);
@@ -1149,12 +1156,12 @@ fn cero_charge(c: &mut Ctx, o: [f32; 3], f: i64, t: f32) {
         };
         band(c, &at, n, seed, 1.0, ps, 0.0);
     };
-    if f < 9 {
+    if ff < 9.0 {
         arc(c, o, 0.35 + 0.05 * ff, 0.6, 4.6, 0.16, 60, 11.0, &CHARGE_GOLD);
         c.light(o[0], o[1], o[2], GOLD[0], GOLD[1], GOLD[2], 7.0, 2.5, 8);
         return;
     }
-    if f < 18 {
+    if ff < 18.0 {
         let r = 1.0 + 0.07 * (ff - 9.0);
         let rot = std::f32::consts::FRAC_PI_4 + 0.1;
         for i in 0..4 {
@@ -1171,7 +1178,7 @@ fn cero_charge(c: &mut Ctx, o: [f32; 3], f: i64, t: f32) {
     }
     let u = (ff - 18.0) / 38.0;
     let (r, rot) = (0.9 + 3.6 * ease_out(u), 0.4 - 7.5 * u * u - 1.5 * u);
-    let pink = f >= 34;
+    let pink = ff >= 34.0;
     disc(c, o, 0.62, CERO_CORE, 0.95, Mode::Alpha);
     for i in 0..4 {
         let a0 = rot + i as f32 * std::f32::consts::FRAC_PI_2;

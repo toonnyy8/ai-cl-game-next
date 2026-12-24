@@ -371,6 +371,8 @@ hook_table! {
     kikon_n "kikon-n": fn(&mut Match, Entity, i64) -> i64 = generic |_, _, n| n;
     /// (e mode) E's burst of MODE has just started (BURST!, after the BLUE repel; generic: nothing).
     burst "burst": fn(&mut Match, Entity, crate::components::Burst) = generic |_, _, _| {};
+    /// (e) E's burst has just ended (BURST-END!; generic: nothing; Lille's owl turns back into Jilliel, DUEL_LILLE_CORE 13.2).
+    burst_end "burst-end": fn(&mut Match, Entity) = generic |_, _| {};
     /// (e) false: the kit refuses E's awakening whatever the gauge (AWAKEN-READY-P, so the press, the CPU and the HUD all see it;
     /// generic: true, DUEL_LILLE_CORE §7.1's eye).
     awaken_gate "awaken-gate": fn(&Match, Entity) -> bool = generic |_, _| true;

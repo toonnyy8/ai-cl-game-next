@@ -1,10 +1,11 @@
 //! Lille Barro's base-form hooks (DUEL_LILLE_CORE §12): the pips, pointer 2's flash-step restore, the snipe's hold, the back-slides.
 use super::state::{
+    armor_cost, charge_skip, pointer2_p, volley_tier, OWL_WING_EVERY, REFLECT_SHARE, WING_MAX,
     br_mut, br_ref, eye_open_p, pip_load, pips_load, pips_spend, restores_more_p, restores_p, snipe_level, snipe_move, white_back, white_cap,
     white_charge, white_charge_raw, BACK_3, BACK_6, EYE_INVULN, EYE_MAX, FS_HIT, FS_SPEND, NEAR_M, PIP_DMG, PIP_MAX, SNIPE_L2, SNIPE_L3, SNIPE_MIN, WHITE_WAIT,
 };
 use crate::cl::Num;
-use crate::components::{SpHeld, Burst, MoveId, Phase};
+use crate::components::{Burst, Form, MoveId, Phase, SpHeld, State};
 use crate::ecs::Entity;
 use crate::fighter::{enter_main, fighter, fighter_mut, id_of, kit_of, opp_of, pos_of, set_slide, side_name, turn_to_opp, yaw_of};
 use crate::kit::{kit_move, HitCx};
@@ -13,11 +14,31 @@ use crate::state::Match;
 
 /// His pips now (0..=3): the HUD reads this.
 pub fn pips(m: &Match, e: Entity) -> i64 {
-    m.gauges.get(e).map_or(0, |g| (g.meter.round() as i64).clamp(0, PIP_MAX))
+    m.gauges.get(e).map_or(0, |g| (g.meter.round() as i64).clamp(0, cap(m, e)))
+}
+
+/// His meter's cap: 3 pips, 8 wings once awakened.
+pub fn cap(m: &Match, e: Entity) -> i64 {
+    if awakened_form(m, e) { WING_MAX } else { PIP_MAX }
+}
+
+/// His wings (the pips of the awakened forms).
+pub fn wings(m: &Match, e: Entity) -> i64 {
+    pips(m, e)
+}
+
+fn awakened_form(m: &Match, e: Entity) -> bool {
+    matches!(fighter(m, e).form, Form::Jilliel | Form::Shin)
+}
+
+/// Debug (82050..): the meter set to N (capped for the form).
+pub fn set_wings(m: &mut Match, e: Entity, n: i64) {
+    set_pips(m, e, n);
 }
 
 fn set_pips(m: &mut Match, e: Entity, n: i64) {
-    m.gauges.get_mut(e).expect("gauges").meter = n.clamp(0, PIP_MAX) as f32;
+    let c = cap(m, e);
+    m.gauges.get_mut(e).expect("gauges").meter = n.clamp(0, c) as f32;
 }
 
 /// `BR-SPEND` (a segment's frame 1): spend a pip if he has one; its damage then carries `PIP_DMG`. At 0 pips: no bonus, no cost.
@@ -45,7 +66,11 @@ fn spent_p(m: &Match, e: Entity) -> bool {
 
 /// `BR-DMG-MULT`: +40 % on a segment that spent a pip.
 pub fn dmg_mult(m: &mut Match, cx: &HitCx, _d2: f32) -> f32 {
-    if own_move(m, cx).is_some() && spent_p(m, cx.e) { 1.0 + PIP_DMG } else { 1.0 }
+    if own_move(m, cx).is_none() {
+        return 1.0;
+    }
+    let x = if spent_p(m, cx.e) { 1.0 + PIP_DMG } else { 1.0 };
+    x * if owl_p2(m, cx.e) { 1.75 / 1.5 } else { 1.0 } // (the kit's x1.5 is in `mult`)
 }
 
 /// `BR-HIT`: a landed hit of his own move loads pips (pointer 1, the SA) or restores flash step (pointer 2); a miss, a cancel and a
@@ -58,7 +83,7 @@ pub fn hit(m: &mut Match, cx: &HitCx) {
     let near = fighter(m, cx.e).dist < NEAR_M;
     let n = pip_load(name, near);
     if n > 0 {
-        let now = pips_load(pips(m, cx.e), n);
+        let now = pips_load(pips(m, cx.e), n, cap(m, cx.e));
         set_pips(m, cx.e, now);
         crate::clog!(m, "{} pips +{} ({})", side_name(m, cx.e), n, now);
     }
@@ -72,7 +97,11 @@ pub fn hit(m: &mut Match, cx: &HitCx) {
 pub fn hash(m: &Match, e: Entity, out: &mut String) {
     use std::fmt::Write;
     let b = br_ref(m, e).copied().unwrap_or_default();
-    let _ = write!(out, " br({} {}.{} w{}.{}.{} r{})", b.spent_t.unwrap_or(-1), b.eyes, b.eye_left, b.white, b.quiet, b.back_n, b.last_r);
+    let _ = write!(out, " br({} {}.{} w{}.{}.{} r{}", b.spent_t.unwrap_or(-1), b.eyes, b.eye_left, b.white, b.quiet, b.back_n, b.last_r);
+    if awakened_form(m, e) {
+        let _ = write!(out, " o{}.{}.{}", b.owl_t, u8::from(b.sealed), u8::from(b.out)); // (the awakened forms only: the base's line is unchanged)
+    }
+    out.push(')');
 }
 
 /// A slide of DIST metres over FRAMES straight away from his opponent.
@@ -199,6 +228,7 @@ fn sync(m: &mut Match, e: Entity) -> i64 {
 /// frames have passed without real damage, never above the bar; the eye's invulnerability counts down.
 pub fn tick(m: &mut Match, e: Entity) {
     snipe_rearm(m, e);
+    owl_tick(m, e);
     let r = sync(m, e);
     let mx = m.gauges.get(e).expect("gauges").reishi_max;
     let b = br_mut(m, e);
@@ -252,6 +282,9 @@ pub fn cancel(m: &mut Match, e: Entity, other: Entity, mv: Option<MoveId>, hz: O
     let Some(w) = mvd.hits.iter().find(|w| sf < w.to as i64) else { return };
     if !w.flags.iter().any(|f| f == "ranged") || br_ref(m, e).and_then(|b| b.charged) == Some(key) {
         return;
+    }
+    if mvd.name == "lbo-n3b" {
+        return reflect(m, e, other, key, line_dmg(m, e, mvd, w.dmg as i64)); // (Trompete: no white, the reflect instead)
     }
     let take = white_charge(r, line_dmg(m, e, mvd, w.dmg as i64));
     br_mut(m, e).charged = Some(key);
@@ -322,4 +355,125 @@ pub fn burst(m: &mut Match, e: Entity, mode: Burst) {
 /// `BR-AWAKEN-GATE`: the awakening needs the third opening, whatever the gauge.
 pub fn awaken_gate(m: &Match, e: Entity) -> bool {
     eyes(m, e) >= EYE_MAX
+}
+
+// ---------------------------------------------------------------- Jilliel and the owl (DUEL_LILLE_CORE 13, batches 2-3)
+
+fn cur_name(m: &Match, e: Entity) -> Option<&'static str> {
+    fighter(m, e).mv.map(|id| crate::fighter::mv(m, id).name.as_str())
+}
+
+/// `BRW-ARMOR` (the 4-wing armour): in an attack of his own, through its startup and active frames, with the wings the move's price
+/// asks (4; pointer 2 half; the owl 2 / 1): the hit lands for its damage and does not stagger him. `Res::Armored` already refuses
+/// breakers, unguardables and rends (a throw is unguardable), so those and a Kikon go through.
+pub fn armor(m: &mut Match, e: Entity, mvd: &'static duel_data::Move) -> bool {
+    let f = fighter(m, e);
+    if f.phase != Some(Phase::Main) || f.sf >= (mvd.s + mvd.a) as i64 || matches!(mvd.kind.as_str(), "breaker" | "kikon") {
+        return false;
+    }
+    pips(m, e) >= armor_cost(f.form == Form::Shin, &mvd.name)
+}
+
+/// `BRW-STRUCK` (the defender's kit): an armoured hit pays the wings of the move in play.
+pub fn struck(m: &mut Match, cx: &HitCx) {
+    if cx.res != Some(Res::Armored) {
+        return;
+    }
+    let Some(name) = cur_name(m, cx.e) else { return };
+    let cost = armor_cost(fighter(m, cx.e).form == Form::Shin, name);
+    let left = pips(m, cx.e) - cost;
+    set_pips(m, cx.e, left);
+    crate::clog!(m, "{} wing armour -{} ({} left)", side_name(m, cx.e), cost, left.max(0));
+}
+
+/// `BRW-UNSCALED`: the owl's wing-spending segments (and the full volley) ignore the combo's scaling (§31).
+pub fn unscaled(m: &mut Match, e: Entity) -> bool {
+    fighter(m, e).form == Form::Shin && (spent_p(m, e) || cur_name(m, e).is_some_and(|n| n.starts_with("lbo-as3-")))
+}
+
+/// `BRW-AS-PICK`: SANREN fires five lines at 8 wings; the owl's AS3 is the full volley of the tier his wings reach.
+pub fn as_pick(m: &mut Match, e: Entity, n: i64) -> Option<(MoveId, Option<i64>)> {
+    const VOLLEY: [&str; 5] = ["lbo-as3-0", "lbo-as3-1", "lbo-as3-2", "lbo-as3-3", "lbo-as3-4"];
+    let name = match (fighter(m, e).form, n) {
+        (Form::Jilliel, 1) if pips(m, e) >= WING_MAX => "lbw-as1x",
+        (Form::Shin, 3) => VOLLEY[volley_tier(pips(m, e))],
+        _ => return None,
+    };
+    let x = kit_move(m.data, kit_of(m, e), name)?;
+    Some((id_of(m, x), Some(n)))
+}
+
+/// `BR-RECALL` (the volley's frame 1): every wing spent.
+pub fn recall(m: &mut Match, e: Entity) {
+    let w = pips(m, e);
+    set_pips(m, e, 0);
+    crate::clog!(m, "{} volley: {} wings spent", side_name(m, e), w);
+}
+
+/// `BRW-CUT` (pointer 3 a's frame 1): the ring's charge is cut by the wings (8: none, 4-7: half).
+pub fn charge_cut(m: &mut Match, e: Entity) {
+    let skip = charge_skip(pips(m, e));
+    fighter_mut(m, e).sf += skip;
+}
+
+/// `BRO-SEAL` (the trumpet's frame 1): once Trompete was reflected the halo is gone for this owl form: the press plays nothing and its
+/// price comes back (simpler than falling to the first segment).
+pub fn seal(m: &mut Match, e: Entity) {
+    if br_ref(m, e).is_some_and(|b| b.sealed) {
+        let paid = fighter(m, e).sp_paid;
+        crate::fighter::to_idle(m, e, 0.0);
+        crate::gauges::pay_gauges(m, e, paid);
+    }
+}
+
+/// Trompete was cancelled (once per cancel): half its damage returns to him and the halo breaks for the rest of the owl form (L13).
+fn reflect(m: &mut Match, e: Entity, other: Entity, key: (i64, i64), dmg: i64) {
+    if br_ref(m, e).and_then(|b| b.charged) == Some(key) {
+        return;
+    }
+    let back = crate::cl::round_f32(dmg as f32 * REFLECT_SHARE);
+    let b = br_mut(m, e);
+    (b.charged, b.sealed) = (Some(key), true);
+    crate::combat::deal_damage(m, other, e, back, 1);
+    crate::clog!(m, "{} Trompete reflected: -{} and sealed", side_name(m, e), back);
+}
+
+/// `BRW-BURST`: a burst of any colour in Jilliel turns him into the owl, no cinematic, until it ends; in the owl a new one only keeps it.
+pub fn awakened_burst(m: &mut Match, e: Entity, _mode: Burst) {
+    br_mut(m, e).out = false;
+    if fighter(m, e).form == Form::Jilliel {
+        let b = br_mut(m, e);
+        (b.owl_t, b.sealed) = (0, false);
+        crate::gauges::set_form(m, e, Form::Shin);
+    }
+}
+
+/// `BRW-BURST-END`: the owl turns back once no move is in play (a move in play finishes first).
+pub fn burst_end(m: &mut Match, e: Entity) {
+    if fighter(m, e).form == Form::Shin {
+        br_mut(m, e).out = true;
+    }
+}
+
+/// The owl's clock (in `tick`): a wing back every `OWL_WING_EVERY` frames; the turn back to Jilliel once the burst ended and no move is in play.
+fn owl_tick(m: &mut Match, e: Entity) {
+    if fighter(m, e).form != Form::Shin {
+        return;
+    }
+    let b = br_mut(m, e);
+    b.owl_t += 1;
+    let (t, out) = (b.owl_t, b.out);
+    if t % OWL_WING_EVERY == 0 {
+        let w = pips(m, e);
+        set_pips(m, e, w + 1);
+    }
+    if out && fighter(m, e).state != State::Move && fighter(m, e).state != State::Cine {
+        br_mut(m, e).out = false;
+        crate::gauges::set_form(m, e, Form::Jilliel);
+    }
+}
+
+/// Is the line's pointer 2 (re-exported for the dmg hook): the owl's pointer-2 segments deal x1.75 in place of x1.5.
+pub fn owl_p2(m: &Match, e: Entity) -> bool {
+    fighter(m, e).form == Form::Shin && cur_name(m, e).is_some_and(pointer2_p)
 }

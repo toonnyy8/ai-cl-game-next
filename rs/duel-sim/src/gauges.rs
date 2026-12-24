@@ -289,6 +289,9 @@ pub fn burst_end(m: &mut Match, e: Entity) {
         (g.burst, g.burst_t, g.burn, g.fs_idle) = (None, 0, 0.0, 0);
         fighter_mut(m, e).chain = 0;
         m.emit(Event::BurstEnd { e }); // look: emit :burst-end
+        if let Some(h) = hooks_of(m, e).burst_end {
+            h(m, e); // (a kit's own end rule: Lille's owl)
+        }
     }
 }
 
