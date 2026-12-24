@@ -53,7 +53,7 @@ costs: gzip wasm, startup heap (cap 128 MB; §950 measured 118.6 MB; Rukia's doc
 - **Cost**: gzip wasm +169 KB; startup heap **116.4 → 122.9 MB (+6.5 MB) although nothing reads the rows**: the baked weapon vertices make
   `weapons.json` 2.36 → 4.96 MB, embedded and parsed at startup. About 5 MB are left under the 128 MB cap, and building his meshes would add ~4 MB
   (an estimate), so batch 1 **must** cut it: (a) rebuild weapon vertices at load from hand-ported builders instead of baking, (b) parse / build
-  only the kits in play, or (c) raise the cap (the user's call: 「可以超過上限」 was said for Rukia, DEVLOG §929).
+  only the kits in play, or (c) raise the cap (the user's call: 「可以超過上限」 was said for Rukia, DEVLOG §929). **Decided R6 (§7): (b), 「出場時在載入」.** Batch 1 builds it: Lille's weapon and mesh rows stay as embedded bytes and are parsed / built when a match, PRACTICE or the viewer first needs the kit; the startup heap must return to about 116 MB, quoted before and after. Check the first frame of a match for a hitch.
 - Not ported (batch work, `RESULT.md`): 42 look `defun-fast`, 4 `defcine`, 4 `defsound`, the look tables (`*lb-stretch*`, `*lb-no-conv*`,
   `*lb-sweep-clips*`), `*lb-strike-points*` and `*lb-butt*` (typed by hand for the FK test), `mesh_ids`, the `PORTED` entry, kit / move rows.
 
@@ -110,6 +110,7 @@ plays: the long shot, the close gun, the rifle as a club.
 | R3 | 萬物貫通 with no guard | 「瞬間射線，只能閃避」: his rifle shots and wing lines are instant lines (no travel time); a Step / Hoho off the line, or a hit before the active frame, answers them. **Amended by R5**: they are not uncancellable | pierce a cancel too (needs the user's 2026-11-12 symmetry rule changed); pierce only at range |
 | R4 | The left eye | 「常態藍色爆氣會睜眼進入無敵時間，要睜眼三次後才能覺醒，不然就算覺醒槽滿也不能覺醒。」 | revive as a plain awakening condition; keep it dropped; only in Jilliel |
 | R5 | R3 amended (the user, 2026-12-25, after reading the pointer tables) | 「槍擊和翼射改成相消會扣白血，只要沒再受傷，白血就會隨時間恢復」 | R3's "no class cancels": replaced; his lines are judged by the triangle like any move |
+| R6 | The heap (§3.1): how to stay under 128 MB | 「出場時在載入」: the art of a kit is parsed and built only when that kit is in a match (or the art viewer), not at startup | rebuild the weapon vertices at load from ported builders; raise the cap |
 
 ### 7.1 R4 in the lead's words (to confirm with the pointer tables)
 
