@@ -58,15 +58,13 @@ fn start(m: &mut Match, name: &str) {
 fn name(m: &Match) -> String {
     m.fighter.get(m.p1).unwrap().mv.map_or(String::new(), |id| mv(m, id).name.clone())
 }
-fn m_p1(m: &Match) -> duel_sim::ecs::Entity {
-    m.p1
-}
 fn p2_reishi(m: &Match) -> f32 {
     m.gauges.get(m.p2).unwrap().reishi.f()
 }
 
 /// §13: (form, move, S, A, R, the windows' total damage, the last window's reaction, class).
-const ROWS: &[(&str, &str, i64, i64, i64, i64, &str, &str)] = &[
+type Row = (&'static str, &'static str, i64, i64, i64, i64, &'static str, &'static str);
+const ROWS: &[Row] = &[
     ("jilliel", "lbw-j1", 14, 3, 12, 26, "flinch", "na"),
     ("jilliel", "lbw-j2", 7, 3, 13, 26, "flinch", "na"),
     ("jilliel", "lbw-j3", 12, 3, 20, 32, "stagger", "na"),

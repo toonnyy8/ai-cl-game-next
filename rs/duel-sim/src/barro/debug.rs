@@ -59,7 +59,7 @@ pub fn barro_debug(m: &mut Match, s: &mut Search, c: i64) {
             let p1 = m.p1;
             super::hooks::set_eyes(m, p1, c - 82020);
         }
-        82040 | 82041 | 82042 => {
+        82040..=82042 => {
             scene(m, s, if c == 82041 { 8.0 } else { 3.0 });
             let p1 = m.p1;
             super::hooks::set_eyes(m, p1, 3);
