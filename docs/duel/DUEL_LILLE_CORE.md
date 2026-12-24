@@ -350,3 +350,29 @@ gold #B89A5A (L15).
 1. **The owl's entry**: no cinematic (V3: 「No cinematic (`:lb-o-reveal` a candidate flourish)」) or the reveal (`:lb-o-reveal`, 2 s) once a match. 2. The armour on every attack
 with ≥ 4 wings, half price on pointer 2 (§13 intro). 3. Whether the full volley's ×2 on the spend follows R24's 「KL ×2」 (it is the owl's
 wing-spending follow-up). 4. How long Jilliel lasts: the core's awakening rule as the other kits' (the form until the round ends, or the awakening's timer), unless the user says otherwise.
+
+## 14. The base form as built (prototype, 2026-12-25; branch `lille-look`; awaiting the playtest)
+
+**Sim** (`duel-sim/src/barro/`, batches 1 and 1b): §12's 19 moves; the lines are `ranged` windows that hit on their first frame along the
+muzzle's aim, judged by the triangle; pips on `Gauges.meter`; the snipe a Hold phase. Where the spec was silent:
+- **The charge is no Kikon hold** (R2: the holds must read apart): once the snipe fires, the old hold counts for nothing, the 90 f cap's
+  included; SP let go, pressed again and held as it lands is the Kikon. A Step pressed while charging does nothing.
+- A pip is spent on the segment's first frame, whiff or not. TAISHA's +20 flash step only with a pip. Pips survive a Kikon reset.
+- **White Reishi**: half of what the cancelled window would really have dealt (a snap: 6), once a cancel; the 2 s wait counts from the first white or
+  the last real damage; back at 5 % of the bar a second. **The eye** (count kept through Kikon resets, cleared by a new match). New default-off hooks:
+  `burst`, `awaken-gate`. The generic CPU opens the eye 0–3 times a match.
+- Kit `mult` 1.0 (§12's numbers as they are; the old kit had 1.3): under the generic CPU he loses 9 of his 11 pairings at seed 7. Left for the playtest.
+
+**Looks** (`duel-look/src/draw/barro.rs`): the aim light through every shot's startup with the scope's glint; the snipe's reticle, gathering
+light and a flash at 30 / 60 f (with a click, `lb-lock`); the crack (`lb-crack`) and the whole line at once, torn flakes along it, the 60 f one
+with rings; the kick. HUD: three rounds and three eyes (`hud/barro.rs`), the white Reishi a pale jade band on the bar. SELECT's sixth card
+(貫), pointer seals 狙 / 槍 / 揮: new glyphs by `tools/port/font-add.py` (the old glyphs keep their places). Manual chapter.
+
+**R6**: his weapons, poses, clips and body specs are the art pack `art-barro.json`, parsed when he first stands on a stage (SELECT included):
+startup heap back to 116.4 MB.
+
+**Awakened looks ready for §13** (`draw/barro_wings.rs`, R10): eight chained blades in flakes, holes bare, loaded bright / spent dark, the front pair at the
+rig's hands; halos. Not seen in play yet.
+
+**Stand-ins, open**: stances 2 and 3 share `lb-stance`; HOSHA, TAISHA, AS1, AS3 a play the old stance's shots (`br-sk-*`); the three Kikon cinematics
+are the generic one; his CPU reads; the phone's look.
