@@ -146,16 +146,26 @@ fn the_tables_class_frames_and_damage() {
     }
 }
 
-/// Mod+P is refused: a full awakening gauge, and he has no `awaken_form`.
+/// Mod+P is refused: a full awakening gauge and the press stamped, and he has no `awaken_form`; the same press awakens Kenpachi.
 #[test]
 fn awakening_is_refused() {
-    let (mut m, _) = scene(3.0);
-    let p1 = m.p1;
-    let g = m.gauges.get_mut(p1).unwrap();
-    g.awaken = m.knobs.awaken_max;
-    g.aw_full = true;
-    assert!(!duel_sim::fighter::awaken_ready_p(&m, p1));
-    assert!(!duel_sim::fighter::awaken_press(&mut m, p1));
+    for (who, awakens) in [(Character::Barro, false), (Character::Kenpachi, true)] {
+        let mut m = Match::new(data());
+        let mut s = Search::new();
+        duel_sim::flow::go_title(&mut m);
+        duel_sim::debug::ensure_battle(&mut m, &mut s, who, Character::Ichigo, false);
+        duel_sim::debug::place(&mut m, 3.0);
+        let p1 = m.p1;
+        let g = m.gauges.get_mut(p1).unwrap();
+        g.awaken = m.knobs.awaken_max;
+        g.aw_full = true;
+        let vp = &mut m.pilot.get_mut(p1).unwrap().vpad;
+        vp.set(Button::Mod as usize, true);
+        vp.set(Button::Awaken as usize, true); // (Mod + P)
+        step_n(&mut m, &mut s, 3);
+        assert_eq!(m.gauges.get(p1).unwrap().awakened, awakens, "{who:?}: Mod + P");
+        assert_eq!(m.fighter.get(p1).unwrap().form == duel_sim::components::Form::Base, !awakens, "{who:?}");
+    }
 }
 
 // ---------------------------------------------------------------- the instant lines (R3)
@@ -418,14 +428,16 @@ fn taisha_and_hirenkyaku_slide_back_and_sanren_turns_the_muzzle() {
         let moved = x0 - pos_of(&m, p1)[0];
         assert!((moved - back).abs() < 0.2, "{seg}: slid back {moved} m, wanted {back}");
     }
-    // SANREN re-aims one frame before each shot: a foe who stepped aside after the first is still hit by the next
+    // SANREN turns the muzzle on the foe one frame before each shot: moved to the side after the first, he is still hit by the next two
     let (mut m, mut s) = scene(5.0);
     assert!(start(&mut m, "lb-n2c"));
     step_n(&mut m, &mut s, 14);
-    assert!(reishi(&m) < 1300.0, "the first shot lands");
     let d1 = 1300.0 - reishi(&m);
+    assert!(d1 > 0.0, "the first shot lands");
+    m.transform.get_mut(m.p2).unwrap().pos = [2.0, 0.0, 3.0]; // (a 70 degree turn from his facing; he is in hitstun: no dodge of his own)
     step_n(&mut m, &mut s, 30);
-    assert!(1300.0 - reishi(&m) > d1, "the later shots follow the target (BR-AIM)");
+    let d3 = 1300.0 - reishi(&m);
+    assert!(d3 > 2.0 * d1 * 0.8, "the later shots turned to him (BR-AIM): {d1} then {d3}");
 }
 
 #[test]
@@ -865,3 +877,101 @@ fn debug_sets_the_eyes_and_the_white() {
 }
 
 
+
+
+// ---------------------------------------------------------------- the real input path, the Kikon, the Step, the pips at rest
+
+/// Scripted input: SP (Mod + J) from neutral starts route 1 (the snap); a second SP pressed inside it latches the snipe; held from
+/// the snipe's start for HELD frames (None: the second press is let go at once, a tap). Returns the move in play when the hold ends.
+fn input_run(held: Option<usize>) -> (String, i64) {
+    let (mut m, mut s) = scene(6.0);
+    let p1 = m.p1;
+    let set = |m: &mut Match, down: bool| {
+        let vp = &mut m.pilot.get_mut(m.p1).unwrap().vpad;
+        vp.set(Button::Mod as usize, down);
+        vp.set(Button::Quick as usize, down);
+    };
+    set(&mut m, true);
+    step_n(&mut m, &mut s, 1);
+    assert_eq!(name(&m), "lb-n1a", "SP from neutral at pointer 1");
+    set(&mut m, false);
+    step_n(&mut m, &mut s, 6);
+    set(&mut m, true); // (the second SP, inside the snap)
+    if held.is_none() {
+        step_n(&mut m, &mut s, 1);
+        set(&mut m, false);
+    }
+    let mut seen = None;
+    for _ in 0..200 {
+        step_n(&mut m, &mut s, 1);
+        let (phase, charge) = {
+            let f = m.fighter.get(p1).unwrap();
+            (f.phase, f.charge)
+        };
+        if phase == Some(Phase::Hold) && seen.is_none() {
+            seen = Some(0);
+        }
+        if let (Some(n), Some(h)) = (seen, held)
+            && phase == Some(Phase::Hold)
+        {
+            seen = Some(n + 1);
+            if n + 1 == h {
+                set(&mut m, false);
+            }
+        }
+        if seen.is_some() && phase == Some(Phase::Main) {
+            return (name(&m), charge);
+        }
+    }
+    panic!("the snipe never started: {}", name(&m));
+}
+
+/// R2 on the real path (Mod + J, a second Mod + J inside the snap, the latch): a tap is level 1, a hold of 30 / 60 f the levels 2 / 3.
+#[test]
+fn the_snipe_by_the_players_input() {
+    assert_eq!(input_run(None).0, "lb-n1b", "a tap");
+    // (HELD counts the observed hold-phase steps; the sim's hold counter reads one less at the let-go: `f.charge`)
+    for (held, want) in [(10, "lb-n1b"), (30, "lb-n1b"), (31, "lb-n1b2"), (60, "lb-n1b2"), (61, "lb-n1b3"), (80, "lb-n1b3")] {
+        let (n, charge) = input_run(Some(held));
+        assert_eq!((n.as_str(), charge), (want, held as i64), "held {held}");
+        assert_eq!(snipe_move(snipe_level(charge - 1)), want);
+    }
+}
+
+/// Held through the 90 f cap the shot fires by itself with SP still down: that is the Kikon's hold (DUEL_CORE §4), a KIKON FOLLOW-UP
+/// instead of the level 3 knockdown (the one way to a Kikon off the snipe; a let-go at any time before gives the plain shot).
+/// A Step pressed in the charge is ignored: the hold phase reads no command, and the press is gone when it ends.
+#[test]
+fn held_through_the_cap_is_the_kikon_and_a_step_in_the_charge_is_ignored() {
+    let (mut m, mut s) = scene(6.0);
+    m.log_on = true;
+    quick(&mut m, true);
+    assert!(start(&mut m, "lb-n1b"));
+    step_n(&mut m, &mut s, 160);
+    assert!(m.log.iter().any(|l| l.contains("snipe level 3 (held 90)")) && m.log.iter().any(|l| l.contains("KIKON FOLLOW-UP")), "{:?}", m.log);
+    let (mut m, mut s) = scene(6.0);
+    let p1 = m.p1;
+    quick(&mut m, true);
+    assert!(start(&mut m, "lb-n1b"));
+    step_n(&mut m, &mut s, 10);
+    m.pilot.get_mut(p1).unwrap().vpad.set(Button::Step as usize, true);
+    step_n(&mut m, &mut s, 1);
+    m.pilot.get_mut(p1).unwrap().vpad.set(Button::Step as usize, false);
+    step_n(&mut m, &mut s, 25);
+    let f = m.fighter.get(p1).unwrap();
+    assert_eq!((f.state, f.phase), (State::Move, Some(Phase::Hold)), "still charging");
+    quick(&mut m, false);
+    step_n(&mut m, &mut s, 3);
+    assert_eq!(name(&m), "lb-n1b2", "and the Step press never fires after the release");
+    assert_eq!(m.fighter.get(p1).unwrap().state, State::Move);
+}
+
+/// Nothing generic drains the pips: 3 pips at rest for 600 steps are 3 (and survive a Kikon reset's `reset` hook: he has none).
+#[test]
+fn pips_do_not_drain_at_rest() {
+    let (mut m, mut s) = scene(3.0);
+    let p1 = m.p1;
+    m.gauges.get_mut(p1).unwrap().meter = 3.0;
+    step_n(&mut m, &mut s, 600);
+    assert_eq!(pips(&m, p1), 3);
+}

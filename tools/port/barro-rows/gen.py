@@ -126,12 +126,17 @@ k.update({
              "stances": ["lb-kamae", "lb-stance", "lb-stance"]},
 })
 kits["kits"]["barro"] = {"base": k}
-kits["retired"] = [x for x in kits["retired"] if x != "barro"]
+# UNRETIRE: drop `barro` from kits.json `retired` and tuning `*RETIRED*` once his meshes / SELECT card exist (every roster-driven scene,
+# the gate's pairings and the draw / audio keys then change; see the hand-back of batch 1). Until then he starts by `?p1=barro` only.
+UNRETIRE = False
+if UNRETIRE:
+    kits["retired"] = [x for x in kits["retired"] if x != "barro"]
 
 moves = [x for x in moves if not x["id"].startswith("barro/")] + M
 open(D + "moves.json", "w").write("[\n" + ",\n".join(json.dumps(x, separators=(",", ":")) for x in moves) + "\n]\n")
 open(D + "kits.json", "w").write(json.dumps(kits, separators=(",", ":")) + "\n")
 t = open(D + "tuning.json").read()
-t = t.replace('"*RETIRED*":["lille","senjumaru","barro"],', '"*RETIRED*":["lille","senjumaru"],')   # (one key a line)
+if UNRETIRE:
+    t = t.replace('"*RETIRED*":["lille","senjumaru","barro"],', '"*RETIRED*":["lille","senjumaru"],')   # (one key a line)
 open(D + "tuning.json", "w").write(t)
 print("barro rows:", len(M), "moves; sp", SP)
