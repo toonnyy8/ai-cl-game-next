@@ -79,7 +79,7 @@ Built from `DUEL_LILLE_V3`'s last state and its user words. K / L / U / I / O ar
 | L13 | Trompete (SP2, 120) can be reflected; a reflect breaks the halo and seals SP2 (decision 9: 「反射成功還會打斷他的形態」) | a cancel by the right class returns it | **maps**, details at §6 |
 | L14 | The awakened stance's L > K spends wings and ignores the combo scaling (§31: 「利捷（覺醒）的架勢 L > K 之後再按 L 消耗翼打出的追加傷害連段不受減免補正影響」) | `unscaled` on those segments | **maps** |
 | L15 | Colours: Jilliel a muted jade, the owl Senjumaru's low-saturation gold #B89A5A (decision 11) | the look | carries |
-| L16 | The look decisions: the wings read as eight weapons, not arms (19), translucent, 3 segments each (27, 32); the owl's two ㄇ-shaped legs (20, 26); a floating form uses `:lift` (33) | the look | carries |
+| L16 | The look decisions: the wings read as eight weapons, not arms (19), translucent, 3 segments each (27, 32); the owl's two ㄇ-shaped legs (20, 26); a floating form uses `:lift` (33) | the look | carries; the wings in paint flakes (R10) |
 | L17 | The four cinematics (Kikon, revival, owl reveal, judgement) and the revival at ≤ 4 Konpaku (decision 16, dropped by R1) | storyboards | **maps**; the revival stays dropped (R1) |
 | L18 | His CPU's snipe holds (`*br-ai-snipe-hold*` 34 / 64) and the learner | core CPU + one brain | **maps** |
 
@@ -114,6 +114,8 @@ plays: the long shot, the close gun, the rifle as a club.
 | R7 | Confirm §7.1 (the eye) and §7.2 (white Reishi; real damage turns the outstanding white into real, reading A) | 「你之前的理解沒錯」 (2026-12-25, answering the lead's three open points; read as covering §7.1 and §7.2; §10 was not named and stays open) | reading B (damage only pauses the recovery) |
 | R8 | §12.4's four points (the snipe's held 60 f shot knocks down; +40 % per spent pip; NA three links; §10.2 / §10.3 Jilliel and the owl tables) | 「可以」 (2026-12-25): §12 and §10 approved as written; the awakened and owl segment tables are written next (§13), batch 1 builds the base form | changes first |
 | R9 | §13.3's four points | 「都按你建議的」 (2026-12-25): the owl enters with **no cinematic**; the armour works on **every** attack with ≥ 4 wings (the owl 2), pointer 2 at half price; the volley **as the old kit**; Jilliel lasts by the shared awakening rule. **The lead's error**: the question called the old volley ×2. It was ×1.5 (720 at 8 wings, V3 §30); ×2 was KL1–KL3's. Built at ×1.5, told to the user | the reveal `:lb-o-reveal` once a match |
+| R10 | The awakened wings' look (the user, unasked, 2026-12-25) | 「然後覺醒後的羽翼我希望能改成顏料片的形式展現」: Jilliel's and the owl's wings are built from **paint flakes** (STYLE_OIL §5), not the old glass / rim meshes. Kept from the old wings: eight blades, three holes each, three segments that lag and bend, see-through enough for the fight to show, a loaded wing bright and a spent one dim. The `lb-wing-*` meshes are then never built | – |
+| R11 | The lead's mandate for the night | 「我睡覺的這段時間就麻煩你自行安排並推進工作進度了」 (2026-12-25): the lead orders the batches and picks the open looks itself; no deploy, and no push before the playtest | – |
 
 ### 7.1 R4 in the lead's words (confirmed, R7)
 
