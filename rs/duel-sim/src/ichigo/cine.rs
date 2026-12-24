@@ -26,9 +26,9 @@ pub enum IcCine {
 }
 
 const ALL: [(IcCine, &str, i64, i64); 11] = [
-    (IcCine::Kikon, "IC-KIKON-CINE", 186, 150),
+    (IcCine::Kikon, "IC-KIKON-CINE", 326, 250),
     (IcCine::KessaKikon, "IC-KESSA-KIKON-CINE", 192, 124),
-    (IcCine::KessaGetsuga, "IC-KESSA-GETSUGA-CINE", 180, 124),
+    (IcCine::KessaGetsuga, "IC-KESSA-GETSUGA-CINE", 326, 200),
     (IcCine::HeavyKikon, "IC-HEAVY-KIKON-CINE", 180, 124),
     (IcCine::RushKikon, "IC-RUSH-KIKON-CINE", 180, 124),
     (IcCine::ChainKikon, "IC-CHAIN-KIKON-CINE", 180, 124),
@@ -67,7 +67,7 @@ pub fn script(c: IcCine, cf: i64, a: Entity, v: Entity, m: &mut Match) {
             KessaGetsuga => 6.0,
             _ => 2.6,
         }),
-        (Kikon, 70) | (ChainKikon, 52) => Some(7.0),
+        (Kikon, 104) | (ChainKikon, 52) => Some(7.0),
         (KessaKikon, 120) | (RushKikon, 118) | (Haste, 106) => Some(3.2),
         (HeavyKikon, 52) => Some(4.2),
         (RushKikon, 104) => Some(2.4),
