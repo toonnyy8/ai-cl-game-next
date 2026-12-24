@@ -113,6 +113,7 @@ plays: the long shot, the close gun, the rifle as a club.
 | R6 | The heap (§3.1): how to stay under 128 MB | 「出場時在載入」: the art of a kit is parsed and built only when that kit is in a match (or the art viewer), not at startup | rebuild the weapon vertices at load from ported builders; raise the cap |
 | R7 | Confirm §7.1 (the eye) and §7.2 (white Reishi; real damage turns the outstanding white into real, reading A) | 「你之前的理解沒錯」 (2026-12-25, answering the lead's three open points; read as covering §7.1 and §7.2; §10 was not named and stays open) | reading B (damage only pauses the recovery) |
 | R8 | §12.4's four points (the snipe's held 60 f shot knocks down; +40 % per spent pip; NA three links; §10.2 / §10.3 Jilliel and the owl tables) | 「可以」 (2026-12-25): §12 and §10 approved as written; the awakened and owl segment tables are written next (§13), batch 1 builds the base form | changes first |
+| R9 | §13.3's four points | 「都按你建議的」 (2026-12-25): the owl enters with **no cinematic**; the armour works on **every** attack with ≥ 4 wings (the owl 2), pointer 2 at half price; the volley **as the old kit**; Jilliel lasts by the shared awakening rule. **The lead's error**: the question called the old volley ×2. It was ×1.5 (720 at 8 wings, V3 §30); ×2 was KL1–KL3's. Built at ×1.5, told to the user | the reveal `:lb-o-reveal` once a match |
 
 ### 7.1 R4 in the lead's words (confirmed, R7)
 
@@ -266,7 +267,7 @@ route end).
 (five like Rukia's can come later). 4. The two tables of Jilliel and the owl (§10.2, §10.3) are still not approved: the segment tables of the awakened
 forms wait for them.
 
-## 13. The awakened forms' segment tables (proposal, 2026-12-25; built after the base form, batches 2 and 3)
+## 13. The awakened forms' segment tables (approved: the user, 2026-12-25, R9; built after the base form, batches 2 and 3)
 
 Calibrated as §12; frames and clips from `DUEL_LILLE_V3` §1, numbers from V3 §29–§30 where they exist. Damage is the **base** number; a form's
 multiplier (Jilliel ×1.0, the owl ×1.5 dealt, ×1.1 taken, R24) is the kit's `mult`. Wings: cap 8, the base's pips carry in as wings (V3 §3.1),
@@ -310,8 +311,9 @@ Stances: 1 afloat, the eight wings fanned upright (`:lb-oe-stance`'s Jilliel twi
 
 ### 13.2 The owl (`lb-o-*`, `lb-oe-*`; the burst form)
 
-Dealt ×1.5, taken ×1.1. **Pointer 2's segments deal ×1.75 in place of ×1.5, and the wing-spending segments of pointer 3 ×2** (R24:
-「梟頭的基礎倍率全改成 1.5，梟頭架勢 K1 / K2 / K3 改為 ×1.75，梟頭 KL1～KL3 改為 ×2」); the wing-spending follow-ups ignore the combo scaling
+Dealt ×1.5, taken ×1.1. **Pointer 2's segments deal ×1.75 in place of ×1.5.** A wing comes back every 2 s (`*br-owl-wing-every*` 120), the armour costs 2 (R24:
+「梟頭的基礎倍率全改成 1.5，梟頭架勢 K1 / K2 / K3 改為 ×1.75，梟頭 KL1～KL3 改為 ×2」); the old KL ×2 belonged to the K > L follow-ups, which have no segment here, so it is not
+carried (R9); the wing-spending segments ignore the combo scaling
 (§31: 「…追加傷害連段不受減免補正影響」).
 
 | Move | S / A / R | Dmg | Reach | React | Motion (clip) |
@@ -333,7 +335,7 @@ Dealt ×1.5, taken ×1.1. **Pointer 2's segments deal ×1.75 in place of ×1.5, 
 | | AS2 | a rake that launches | 12 / 3 / 24 | 60 | 2.2 | launch | armour 1 |
 | 3 喇叭 | a | the golden trumpet forms over him (`:lb-o-trompete`'s first half; can be cancelled or hit) | 30 / 0 / 10 | – | – | – | – |
 | | b | **TROMPETE**: the blast down the line; **reflectable** (L13) | 30 / 30 / 40 | 120 | line 20 m wide | knockdown | – |
-| | AS3 | **the full volley**: every wing spent; tiers 0 / 1–2 / 3–4 / 5–7 / 8 wings = 30 / 70 / 160 / 300 / 480 (×2 for the spend: 720 at 8); the one spend-all (`:br-o-recall`, `:br-o-rc0 … rc4`) | 6 / 8–44 / 44–50 | by tier | line 20 m | knockdown | spends all |
+| | AS3 | **the full volley**: every wing spent; tiers 0 / 1–2 / 3–4 / 5–7 / 8 wings = 30 / 70 / 160 / 300 / 480 (the owl's ×1.5 on top: 720 at 8, as the old kit dealt); the one spend-all (`:br-o-recall`, `:br-o-rc0 … rc4`) | 6 / 8–44 / 44–50 | by tier | line 20 m | knockdown | spends all |
 
 **Trompete's reflect (L13, decision 9: 「反射成功還會打斷他的形態」)**: if the opponent's segment cancels Trompete (the triangle's cancel), half
 its damage returns to him and **his halo breaks**: Trompete is sealed for the rest of that owl form. The halo is drawn behind him and gone after.
@@ -341,7 +343,7 @@ Stances: 1 upright, afloat, the wings wide (`:lb-oe-stance`); 2 pitched on the �
 the chopping arm sends waves across the city; 2 the dive; 3 the trumpet over the city (`:lb-o-trompete`). Colour: Senjumaru's low-saturation
 gold #B89A5A (L15).
 
-### 13.3 Asked with these tables
+### 13.3 Asked with these tables (answered: R9)
 
 1. **The owl's entry**: no cinematic (V3: 「No cinematic (`:lb-o-reveal` a candidate flourish)」) or the reveal (`:lb-o-reveal`, 2 s) once a match. 2. The armour on every attack
 with ≥ 4 wings, half price on pointer 2 (§13 intro). 3. Whether the full volley's ×2 on the spend follows R24's 「KL ×2」 (it is the owl's
