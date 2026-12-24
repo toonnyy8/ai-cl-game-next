@@ -489,8 +489,11 @@ mod tests {
     #[test]
     fn retired_name_is_still_bad() {
         let d = duel_data::Data::embedded();
-        let p = Params::parse("?p2=senjumaru&p1=lille&p2=barro", &d);
-        assert_eq!((p.start, p.bad), (Some(Start::default()), vec!["p2=senjumaru".to_string(), "p1=lille".into(), "p2=barro".into()]));
+        let p = Params::parse("?p2=senjumaru&p1=lille", &d);
+        assert_eq!((p.start, p.bad), (Some(Start::default()), vec!["p2=senjumaru".to_string(), "p1=lille".into()]));
+        // (Lille Barro has a kit since DUEL_LILLE_CORE batch 1: the URL starts him, either side; no SELECT card yet)
+        let p = Params::parse("?p1=barro&p2=kenpachi", &d);
+        assert_eq!((p.start, p.bad.len()), (Some(Start { p1: duel_sim::components::Character::Barro, p2: Kenpachi, ..Start::default() }), 0));
         // (Rukia has a kit since DUEL_RUKIA_CORE batch 1 and a SELECT card since DEVLOG §910: the URL starts her)
         let p = Params::parse("?p1=rukia&p2=ichigo", &d);
         assert_eq!((p.start, p.bad.len()), (Some(Start { p1: duel_sim::components::Character::Rukia, p2: Ichigo, ..Start::default() }), 0));

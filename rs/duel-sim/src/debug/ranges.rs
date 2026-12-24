@@ -125,6 +125,7 @@ pub static RANGES: &[Range] = &[
         m.gate_difficulty = [Easy, Normal, Hard][(c - 81020) as usize]
     }),
     r(81030, 81033, crate::cpu::masher::debug),
+    r(82000, 82099, crate::barro::debug::barro_debug), // (DUEL_LILLE_CORE batch 1: Lille Barro's scenes, 82100-82999 stay free)
     // hisagi.lisp HISAGI-DEBUG and hisagi-stills.lisp's ten narrower ranges inside it: HISAGI-DEBUG's port routes each of those spans to
     // the same handler their DEFINE-DEBUG-RANGE names (its first arm), so each row points at it
     r(83000, 83999, crate::hisagi::debug::hisagi_debug),

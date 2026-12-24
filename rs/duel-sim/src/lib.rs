@@ -15,6 +15,7 @@ pub mod gauges;
 pub mod hazards;
 pub mod hisagi;
 pub mod rukia;
+pub mod barro;
 pub mod yama;
 pub mod gate;
 pub mod sp;
