@@ -10,8 +10,10 @@ fn main() {
         let z = Path::new(&out).join(format!("{}.z", p.file_name().unwrap().to_str().unwrap()));
         // (only what changed: the whole set takes a while in an unoptimised build script)
         let at = |p: &Path| fs::metadata(p).and_then(|m| m.modified()).ok();
-        if at(&z).is_none() || at(&z) <= at(&p) {
-            fs::write(z, miniz_oxide::deflate::compress_to_vec(&fs::read(&p).unwrap(), 10)).unwrap();
+        if at(&z).is_none() || at(&z) <= at(&p).max(at(&src.join("../build.rs"))) {
+            let text = fs::read(&p).unwrap();
+            // (its length first: the page inflates into one buffer of that size, never a growing one)
+            fs::write(z, [&(text.len() as u32).to_le_bytes()[..], &miniz_oxide::deflate::compress_to_vec(&text, 10)].concat()).unwrap();
         }
     }
     println!("cargo:rerun-if-changed=data");

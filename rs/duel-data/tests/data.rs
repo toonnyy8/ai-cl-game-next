@@ -28,6 +28,12 @@ fn embedded_equals_load() {
     assert_eq!(checksum::floats(&a), checksum::floats(&b));
 }
 
+/// The embedded atlas is the file, whole (hud-font/ is outside the checksum).
+#[test]
+fn hud_atlas_equals_the_file() {
+    assert!(duel_data::hud_atlas() == std::fs::read(dir().join("hud-font/atlas.r8")).unwrap());
+}
+
 #[test]
 fn float_checksum_matches_manifest() {
     let d = data();

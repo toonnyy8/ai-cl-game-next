@@ -96,8 +96,13 @@ pub struct Data {
     raw: Vec<Src>,
 }
 
+/// build.rs's `.z`: the length (u32, little-endian), then the deflate stream.
 fn inflate(z: &[u8]) -> Vec<u8> {
-    miniz_oxide::inflate::decompress_to_vec(z).expect("embedded data: inflate")
+    let (n, z) = z.split_first_chunk::<4>().expect("embedded data: no length");
+    let mut out = vec![0; u32::from_le_bytes(*n) as usize];
+    let got = miniz_oxide::inflate::decompress_slice_iter_to_slice(&mut out, std::iter::once(z), false, false).expect("embedded data: inflate");
+    assert_eq!(got, out.len(), "embedded data: inflate");
+    out
 }
 
 /// A data file: compressed (embedded) or text (read from a directory / the page's data/ files).
