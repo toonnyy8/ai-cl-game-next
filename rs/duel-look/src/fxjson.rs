@@ -743,10 +743,12 @@ fn compile_event(e: &duel_data::fx::Event, sc: &mut Scope, d: &Data, fx_names: &
     let name = || e.name.as_deref().ok_or_else(|| "needs name".to_string());
     let act = match e.op.as_str() {
         "swap" => {
-            if let Some(w) = &e.weapon {
-                if !w.is_empty() && !d.weapons.contains_key(w) && !later(d, w) {
-                    return Err(format!("no weapon {w}")); // ("": empty hands)
-                }
+            if let Some(w) = &e.weapon
+                && !w.is_empty()
+                && !d.weapons.contains_key(w)
+                && !later(d, w)
+            {
+                return Err(format!("no weapon {w}")); // ("": empty hands)
             }
             if let Some(w) = &e.body {
                 d.bodies.get(w).ok_or_else(|| format!("no body {w}"))?;
