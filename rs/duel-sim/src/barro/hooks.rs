@@ -352,9 +352,10 @@ pub fn burst(m: &mut Match, e: Entity, mode: Burst) {
     crate::clog!(m, "{} eye opens ({}/{}): invulnerable {} f", side_name(m, e), n, EYE_MAX, EYE_INVULN);
 }
 
-/// `BR-AWAKEN-GATE`: the awakening needs the third opening, whatever the gauge.
+/// `BR-AWAKEN-GATE`: the awakening needs the third opening, whatever the gauge; not in PRACTICE (the user, 2026-12-25:
+/// 「在練習模式時請解鎖利捷的覺醒限制」).
 pub fn awaken_gate(m: &Match, e: Entity) -> bool {
-    eyes(m, e) >= EYE_MAX
+    m.mode == crate::state::Mode::Practice || eyes(m, e) >= EYE_MAX
 }
 
 // ---------------------------------------------------------------- Jilliel and the owl (DUEL_LILLE_CORE 13, batches 2-3)

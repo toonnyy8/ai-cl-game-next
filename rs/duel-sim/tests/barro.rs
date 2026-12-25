@@ -841,6 +841,12 @@ fn eye_the_awakening_gate_needs_three_openings() {
         .collect();
     assert_eq!(seen, [false, false, false, true]);
     assert!(duel_sim::fighter::awaken_ready_p(&m, p1), "three openings and a full gauge: ready (batch 2: Jilliel)");
+    // PRACTICE asks for no opening, only the gauge (the user, 2026-12-25)
+    set_eyes(&mut m, p1, 0);
+    m.mode = duel_sim::state::Mode::Practice;
+    assert!(duel_sim::fighter::awaken_ready_p(&m, p1), "PRACTICE, no opening, a full gauge: ready");
+    m.gauges.get_mut(p1).unwrap().awaken = 0.0;
+    assert!(!duel_sim::fighter::awaken_ready_p(&m, p1), "PRACTICE, an empty gauge: not ready");
 }
 
 /// A Kikon / Soul Break reset mid-match (`round::reset_round`) keeps the eyes (it is no new match) and clears the white; a new match
