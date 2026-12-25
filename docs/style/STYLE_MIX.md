@@ -46,7 +46,7 @@ materials apart; one set of cast shadows ties the fighters to the ground.
 
 What read as plastic, on the first version's close-ups: a smooth grey highlight down every black sleeve (a vinyl tube); airbrushed folds
 and no weave on the white cloth; a wide orange gradient where the skin turns from the light (a figurine); hair with a blurred gloss.
-The rule since: **in mix 2 only steel, ice, horn and leather have a highlight; every other surface is flat tones with a surface on them.**
+The rule since: **in mix 2 only steel and ice have a highlight of their own; every other surface is flat tones with a surface on them.**
 
 | | Before | Now (`cloth_matte` and mix 2's branch of `mix_char`) |
 |---|---|---|
@@ -57,8 +57,11 @@ The rule since: **in mix 2 only steel, ice, horn and leather have a highlight; e
 | Skin | edge 0.09 wide, a warm band 0.10 | edge 0.03, a warm line 0.035 wide; no highlight, no rim |
 | Hair | a soft lobe and a wide one | locks lighter and darker, a stepped band of light |
 | Steel | even, blue | brushed along the blade, greyer |
-| Leather / horn roughness | 0.36 / 0.30 | 0.52 / 0.45, mirroring × 0.4 |
+| Leather, horn, porcelain | rough noise bumps and a mirrored sky | three flat tones, a 5 % grain, one small hard glint |
 | Damp ground roughness | 0.24 | 0.36 |
+
+What a body mirrors of the horizon is capped (`haze`, luminance 0.05): a cinematic's white card sets the fog white, and Zangetsu's black
+blade came out silver on it. Checked in mix 2 on 2026-12-25: SELECT, Ichigo's RAKUGA card, ten forms in the viewer.
 
 ## 4. Trying it
 

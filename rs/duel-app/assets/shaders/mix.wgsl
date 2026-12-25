@@ -153,14 +153,19 @@ fn mix_char(i: ToonV, n0: vec3f, v: vec3f, px: f32) -> vec3f {
   }
   var c = vec3f(0.0);
   let half2 = mode > 1.5 && mode < 2.5;
-  if (half2 && m <= 2) {
-    // 2: cloth, skin and hair without a gloss of their own
+  if (half2 && (m <= 2 || m == 4 || m == 7)) {
+    // 2: everything but steel and ice in flat tones, without a gloss of its own
     let hl0 = dot(n0, L) * 0.5 + 0.5; let sh = smoothstep(0.35, 0.65, key);
     if (m == 0) { c = cloth_matte(i, n0, v, px, key); }
     else if (m == 1) {
       let lit = smoothstep(th - 0.016, th + 0.016, hl0) * sh;              // two clean tones, a thin warm line where they meet
       c = mix(mix(i.shade, alb * vec3f(0.66, 0.46, 0.41), 0.6) + warm, alb, lit);
       c += alb * vec3f(0.06, -0.01, -0.03) * smoothstep(0.035, 0.0, abs(hl0 - th)) * sh;
+    } else if (m != 2) {
+      // leather, horn, porcelain: a fine grain, and one small hard glint
+      let g = noised(i.lp.xyz * select(vec3f(38.0, 5.0, 38.0), vec3f(110.0), m == 4)).w;
+      c = mix(i.shade + warm, alb * mix(0.88, 1.0, smoothstep(th + 0.17, th + 0.23, hl0)), smoothstep(th - 0.03, th + 0.03, hl0) * sh);
+      c = c * (0.95 + 0.10 * g) + vec3f(0.06) * smoothstep(0.80, 0.95, ggx(n0, v, L, 0.32)) * sh;
     } else {
       let lit = smoothstep(th - 0.03, th + 0.03, hl) * sh;
       let g = noised(i.lp.xyz * vec3f(150.0, 8.0, 150.0)).w;               // locks: lighter and darker strands
