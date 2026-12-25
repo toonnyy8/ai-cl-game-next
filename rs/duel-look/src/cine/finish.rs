@@ -26,7 +26,7 @@ pub fn finish_frame(c: CineName) -> Option<i64> {
         CineName::Ken(K::SKikon2) => 228,
         CineName::Ichigo(I::Kikon) => 262,
         CineName::Ichigo(I::KessaKikon | I::HeavyKikon | I::RushKikon | I::ChainKikon) => 124,
-        CineName::Ichigo(I::KessaGetsuga) => 252,
+        CineName::Ichigo(I::KessaGetsuga) => 222,
         CineName::Ichigo(I::Haste) => 110,
         CineName::Hisagi(H::Kare) => 142,
         CineName::Hisagi(H::Kosa) => 106,

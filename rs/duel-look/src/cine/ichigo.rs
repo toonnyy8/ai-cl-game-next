@@ -372,9 +372,9 @@ impl<'d> Scene<'d> {
                 self.silhouette_black(a);
                 self.shot_pair(m, a, v, 1.0, 10.5, 0.35);
                 self.lens(40.0, 0.0);
-                self.silence(26.0);
+                self.silence(20.0);
             }
-            170 => {
+            164 => {
                 self.unsilhouette();
                 self.card(None, None);
                 self.sky([0.10, 0.10, 0.11]);
@@ -382,15 +382,15 @@ impl<'d> Scene<'d> {
                 self.sfx("explode", 0.5, 1.0);
                 self.shake(0.35, 0.5);
             }
-            212 => {
+            196 => {
                 // (inside the ring: a pale void, its two points, he a red spark between them)
                 self.card(Some(Card::White), Some(a));
                 self.sky([0.74, 0.75, 0.77]);
                 self.silhouette_black(a);
                 self.lens(62.0, 0.0);
-                self.silence(30.0);
+                self.silence(22.0);
             }
-            252 => {
+            222 => {
                 self.unsilhouette();
                 self.card(Some(Card::Black), Some(v));
                 self.sky([0.40, 0.05, 0.17]);
@@ -402,8 +402,8 @@ impl<'d> Scene<'d> {
                 self.sfx("chain-snap", 1.0, 1.0);
                 self.shake(0.3, 0.4);
             }
-            254 => self.impact("manga", 5.0),
-            290 => {
+            224 => self.impact("manga", 5.0),
+            250 => {
                 self.card(None, None);
                 self.sky([0.10, 0.10, 0.11]);
                 self.clip(m, a, "ic-k-stance", 10.0, 1.0, 0.0);
@@ -841,7 +841,7 @@ impl<'d> Scene<'d> {
         if let Some(u) = during(cf, 70, 104) {
             // the orb on the tip, the horn's thread to it
             let (_, w) = self.ic_blade(a, None);
-            let head = self.ic_joint(a, joint_index(&self.data.rig, "head"), [-0.26, 0.215, 0.06]);
+            let head = self.ic_joint(a, joint_index(&self.data.rig, "head"), [-0.041, 0.278, -0.48]);
             let c = &mut self.ctx(out);
             cero_orb(c, w, 0.12 + 0.34 * u, u);
             line(c, head, w, 0.014, GOLD, if cf % 6 < 2 { 0.95 } else { 0.55 });
@@ -903,12 +903,12 @@ impl<'d> Scene<'d> {
             let (hx, hz) = (px + 0.5 * d * ux, pz + 0.5 * d * uz);
             s.cine_cam(hx - dist * uz, 0.45, hz + dist * ux, hx, 3.0, hz);
         };
-        if let Some(u) = during(cf, 170, 212) {
+        if let Some(u) = during(cf, 164, 196) {
             self.draw.post.grade_desat = 1.0;
             side(self, 13.0 - 1.5 * u);
             black_ring(&mut self.ctx(out), ln, min_f32(1.0, 2.0 * u), 1.0, 1.0);
         }
-        if let Some(u) = during(cf, 212, 252) {
+        if let Some(u) = during(cf, 196, 222) {
             // inside the ring, looking back through its gap: a point above his head, a point at his feet
             self.draw.post.grade_desat = 0.9;
             let cc = 0.84 * d - 0.5 * u;
@@ -918,12 +918,12 @@ impl<'d> Scene<'d> {
             ring_points(c, [px, 2.4, pz], u);
             crate::fx::shapes::fx_star(c, eyes[0], eyes[1], eyes[2], 0.02, 0.14 + 0.05 * f_sin(0.9 * cf as f32), 4, 0.785, 0.0, 0.0, 0.0, 3.0, crate::fx::shapes::PAL_BLOOD, 1.0, 0.6);
         }
-        if let Some(u) = during(cf, 252, 290) {
+        if let Some(u) = during(cf, 222, 250) {
             self.draw.post.grade_desat = 0.0;
             let q = pos_of(m, v);
             black_bars(&mut self.ctx(out), [q[0], q[1] + 1.2, q[2]], u);
         }
-        if let Some(u) = during(cf, 290, 326) {
+        if let Some(u) = during(cf, 250, 272) {
             self.draw.post.grade_desat = 1.0 - ease_out(max_f32(0.0, (u - 0.7) / 0.3));
             side(self, 11.5);
             // (from the inside out: the light first, the rim last)

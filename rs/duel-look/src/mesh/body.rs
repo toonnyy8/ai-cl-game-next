@@ -2,7 +2,7 @@
 //! GIRTH-SHAPE / GIRTH-SPEC / BUILD-BODY: a body's shape spec (bodies.json) into one mesh per joint for its untagged solid shapes,
 //! one per (joint, tag) and per glow, and the ink hulls. The duel's toon look: no jitter, smooth spheres and cylinders
 //! (body.lisp `(setf *part-jitter* 0.0 *part-smooth* t)`).
-use super::meshgen::{hexc, hull, Loft, Mb, Ring, V3, XF};
+use super::meshgen::{hexc, hull, words, Loft, Mb, Ring, V3, XF};
 use duel_data::{Body, Datum};
 use duel_sim::cl::{max_f32, min_f32};
 use duel_sim::math::deg;
@@ -93,6 +93,8 @@ fn girth_shape(s: &Shape, (sx, sy, sz): (f32, f32, f32)) -> Shape {
             o.set_opt("rings", Datum::List(rings.iter().map(|g| Datum::List(list(g).iter().enumerate().map(|(i, x)| Datum::F32(x.as_f32().unwrap() * k.get(i).unwrap_or(&1.0))).collect())).collect()));
             vec![]
         }
+        // (its scale, read by BUILD-SHAPE)
+        "mesh" => vec![sx, sy, sz],
         k => panic!("girth: shape kind {k}"),
     };
     o
@@ -157,6 +159,18 @@ fn build_shape(mb: &mut Mb, s: &Shape, palette: &[(String, i64)], w: f32, color:
                 torn: nums("torn").unwrap_or_default(),
                 follow: s.kind == "lock",
             })
+        }
+        "mesh" => {
+            let text = |k: &str| s.opt(k).and_then(Datum::as_str).unwrap_or_else(|| panic!("mesh: no {k}"));
+            let g = if n.len() == 3 { [n[0], n[1], n[2]] } else { [1.0; 3] };
+            // (units of 0.05 mm, z forward)
+            let verts: Vec<V3> = words(text("v")).as_chunks::<3>().0.iter().map(|q| {
+                let q = q.map(|x| x as i16 as f32 * 5e-5);
+                [w * g[0] * q[0], g[1] * q[1], -w * g[2] * q[2]]
+            }).collect();
+            let faces: Vec<[usize; 3]> = words(text("f")).as_chunks::<3>().0.iter().map(|f| f.map(usize::from)).collect();
+            let r: Vec<f32> = s.opt("round").map_or(vec![0.0; 4], |r| list(r).iter().map(|x| x.as_f32().unwrap()).collect());
+            mb.mesh(&verts, &faces, s.opt_f("crease").unwrap_or(50.0), ([w * g[0] * r[0], g[1] * r[1], -w * g[2] * r[2]], r[3]));
         }
         k => panic!("shape kind {k}"),
     });

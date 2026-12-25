@@ -28,7 +28,7 @@ pub enum IcCine {
 const ALL: [(IcCine, &str, i64, i64); 11] = [
     (IcCine::Kikon, "IC-KIKON-CINE", 326, 250),
     (IcCine::KessaKikon, "IC-KESSA-KIKON-CINE", 192, 124),
-    (IcCine::KessaGetsuga, "IC-KESSA-GETSUGA-CINE", 326, 200),
+    (IcCine::KessaGetsuga, "IC-KESSA-GETSUGA-CINE", 272, 200),
     (IcCine::HeavyKikon, "IC-HEAVY-KIKON-CINE", 180, 124),
     (IcCine::RushKikon, "IC-RUSH-KIKON-CINE", 180, 124),
     (IcCine::ChainKikon, "IC-CHAIN-KIKON-CINE", 180, 124),

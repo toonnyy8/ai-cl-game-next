@@ -535,6 +535,72 @@ fn ring_d(r: f64, y: f64, n: usize) -> Vec<V3> {
         .collect()
 }
 
+/// Little-endian 16-bit words in base64 (a `mesh` shape's `v` and `f`; tools/blender/heads.py writes them).
+pub fn words(s: &str) -> Vec<u16> {
+    let mut out = Vec::with_capacity(s.len() * 3 / 8);
+    let (mut acc, mut n, mut lo) = (0u32, 0, None);
+    for b in s.bytes() {
+        let d = match b {
+            b'A'..=b'Z' => b - b'A',
+            b'a'..=b'z' => b - b'a' + 26,
+            b'0'..=b'9' => b - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            b'=' => break,
+            b => panic!("mesh: not base64: {}", b as char),
+        };
+        (acc, n) = (acc << 6 | d as u32, n + 6);
+        if n >= 8 {
+            n -= 8;
+            let byte = (acc >> n) as u8;
+            lo = match lo {
+                None => Some(byte),
+                Some(l) => {
+                    out.push(u16::from_le_bytes([l, byte]));
+                    None
+                }
+            };
+        }
+    }
+    out
+}
+
+impl Mb {
+    /// A sculpted mesh: triangles FACES over VERTS (joint frame, -z forward). A corner's normal is the area-weighted sum of its point's
+    /// faces within CREASE degrees of its own, then K of the way to the direction from CENTRE (a face's shading made calm: one clean edge).
+    pub fn mesh(&mut self, verts: &[V3], faces: &[[usize; 3]], crease: f32, (centre, k): (V3, f32)) {
+        let sub = |a: V3, b: V3| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+        let unit = |v: V3| {
+            let l = libm_sqrtf(dot(v, v));
+            if l > 1e-12 { [v[0] / l, v[1] / l, v[2] / l] } else { [0.0; 3] }
+        };
+        let raw: Vec<V3> = faces
+            .iter()
+            .map(|f| {
+                let (u, v) = (sub(verts[f[1]], verts[f[0]]), sub(verts[f[2]], verts[f[0]]));
+                [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+            })
+            .collect();
+        let mut at: Vec<Vec<usize>> = vec![vec![]; verts.len()];
+        for (i, f) in faces.iter().enumerate() {
+            f.iter().for_each(|&v| at[v].push(i));
+        }
+        let (lim, m, fc) = (libm_cos(duel_sim::math::deg(crease)), self.xform, self.face_color(None));
+        for (i, f) in faces.iter().enumerate() {
+            let own = unit(raw[i]);
+            for &vi in f {
+                let v = verts[vi];
+                let sum = at[vi].iter().filter(|&&j| j == i || dot(own, unit(raw[j])) >= lim).fold([0.0; 3], |a: V3, &j| [a[0] + raw[j][0], a[1] + raw[j][1], a[2] + raw[j][2]]);
+                let (n, r) = (unit(sum), unit(sub(v, centre)));
+                let n = unit([0, 1, 2].map(|c| n[c] + k * (r[c] - n[c])));
+                let p = [0, 1, 2].map(|c| m[c] * v[0] + m[c + 4] * v[1] + m[c + 8] * v[2] + m[c + 12]);
+                let n = unit([0, 1, 2].map(|c| m[c] * n[0] + m[c + 4] * n[1] + m[c + 8] * n[2]));
+                self.data.extend_from_slice(&[p[0], p[1], p[2], n[0], n[1], n[2], fc[0], fc[1], fc[2]]);
+            }
+        }
+    }
+}
+
 /// port: engine/lisp/meshgen.lisp OUTWARD-P (is A B C wound CCW seen from outside, relative to interior point C*?).
 pub fn outward_p(a: V3, b: V3, c: V3, ctr: V3) -> bool {
     let (ux, uy, uz) = (b[0] - a[0], b[1] - a[1], b[2] - a[2]);

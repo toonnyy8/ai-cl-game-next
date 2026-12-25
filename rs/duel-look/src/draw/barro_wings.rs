@@ -1,6 +1,6 @@
 //! Lille's awakened wings in paint flakes (DUEL_LILLE_CORE R10, the user, 2026-12-25: 「然後覺醒後的羽翼我希望能改成顏料片的形式展現」):
-//! eight blades, each a chain of three segments that lags its root (so a step or a swing bends them), its flakes laid like barbs off a
-//! bowed spine, gaps between them so the fight shows through, three round holes left bare. A loaded wing is bright with its holes lit,
+//! eight blades, each a chain of three segments that lags its root (so a step or a swing bends them), its flakes streaming from the root
+//! to the tip along a rippling spine (R12: 「利捷的翅膀要是流動的顏料片」), the trailing ones peeling off, three round holes they part round. A loaded wing is bright with its holes lit,
 //! a spent one thin and dark. The front pair ends at the rig's hands (the strike points the FK test reads); the others close in on
 //! them through a strike and open again. Also his halo. Cosmetic; no random stream, no heap.
 use crate::fx::paint::lay_flake;
@@ -13,7 +13,10 @@ const CHEST: usize = 2;
 const HEAD: usize = 4;
 const HANDS: [usize; 2] = [8, 13];
 const SEGS: usize = 3;
-const FLAKES: usize = 54;
+const FLAKES: usize = 64;
+/// The stream: blade lengths a second at rest, and how far past its tip a flake goes before it is gone.
+const FLOW: f32 = 0.42;
+const PAST: f32 = 0.16;
 
 /// A blade: the angle over the level (degrees), length (m), sweep back (0 straight out .. 1 straight back), its sway's phase, and
 /// whether its tip is the rig's hand.
@@ -44,6 +47,8 @@ pub const GOLD: WingPaint = WingPaint { cols: [[0.82, 0.67, 0.36], [0.60, 0.46, 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Wings {
     p: [[[f32; 3]; SEGS]; 8],
+    /// How far the stream has run (blade lengths): a strike or a shot runs it faster.
+    flow: f32,
     live: bool,
 }
 
@@ -76,6 +81,7 @@ pub fn wings(c: &mut Ctx, st: &mut Wings, jm: &[Mat4; NJ], yaw: f32, wp: &WingPo
     let hands = HANDS.map(|h| joint_point(&jm[h], [0.0; 3]));
     let hit = [0, 1, 2].map(|j| 0.5 * (hands[0][j] + hands[1][j]) + 0.35 * fwd[j]);
     let dt = f_clamp(rdt, 0.0, 0.05);
+    st.flow += dt * FLOW * (1.0 + 1.6 * wp.strike + 0.8 * wp.spread + 2.0 * f_max(0.0, 1.0 - wp.shot / 12.0));
     for i in 0..8 {
         let (b, s) = (&table[i / 2], if i % 2 == 0 { 1.0f32 } else { -1.0 });
         let root = joint_point(&jm[CHEST], [0.09 * s, 0.22 - 0.05 * (i / 2) as f32, 0.17]);
@@ -108,7 +114,7 @@ pub fn wings(c: &mut Ctx, st: &mut Wings, jm: &[Mat4; NJ], yaw: f32, wp: &WingPo
                 q[j] += (t[j] - q[j]) * k;
             }
         }
-        blade(c, root, ch, s, paint, (i as i64) < wp.loaded, wp, i as f32, fwd);
+        blade(c, root, ch, s, paint, (i as i64) < wp.loaded, wp, i as f32, fwd, st.flow, b.4);
     }
     st.live = true;
 }
@@ -122,8 +128,8 @@ pub fn line_from(jm: &[Mat4; NJ], yaw: f32) -> [f32; 3] {
 
 /// One blade along ROOT and its three joints.
 #[allow(clippy::too_many_arguments)]
-fn blade(c: &mut Ctx, root: [f32; 3], ch: &[[f32; 3]; SEGS], s: f32, ps: &WingPaint, lit: bool, wp: &WingPose, seed: f32, fwd: [f32; 3]) {
-    let at = |u: f32| -> [f32; 3] {
+fn blade(c: &mut Ctx, root: [f32; 3], ch: &[[f32; 3]; SEGS], s: f32, ps: &WingPaint, lit: bool, wp: &WingPose, seed: f32, fwd: [f32; 3], flow: f32, held: bool) {
+    let line = |u: f32| -> [f32; 3] {
         let x = f_clamp(u, 0.0, 1.0) * SEGS as f32;
         let n = (x as usize).min(SEGS - 1);
         let (a, b) = (if n == 0 { root } else { ch[n - 1] }, ch[n]);
@@ -135,36 +141,47 @@ fn blade(c: &mut Ctx, root: [f32; 3], ch: &[[f32; 3]; SEGS], s: f32, ps: &WingPa
     let ax = unit([0, 1, 2].map(|j| tip[j] - root[j]));
     let face = unit(cross(ax, unit([0.35 * s * fwd[0], -1.0, 0.35 * s * fwd[2]])));
     let across = unit(cross(face, ax)); // (toward the trailing edge)
+    // a wave running down the spine with the stream (none at a held tip: it is the strike point)
+    let ripple = 0.05 * len * (1.0 - 0.8 * wp.strike);
+    let at = |u: f32| -> [f32; 3] {
+        let env = if held { 4.0 * f_clamp(u, 0.0, 1.0) * f_max(0.0, 1.0 - u) } else { f_min(1.0, 1.4 * u) };
+        let w = 6.3 * (0.9 * u - 1.5 * flow) + 1.7 * seed;
+        let (p, o, q) = (line(u), ripple * env * f_sin(w), 0.6 * ripple * env * f_cos(w));
+        [0, 1, 2].map(|j| p[j] + o * across[j] + q * face[j] + f_max(0.0, u - 1.0) * len * ax[j])
+    };
     let flash = f_max(0.0, 1.0 - wp.shot / 8.0);
     let n = if lit { FLAKES } else { FLAKES * 3 / 5 };
+    let span = if held { 1.0 } else { 1.0 + PAST };
     for i in 0..n {
         let h = |j: f32| hash01(i as f32 * 5.71 + j, 40.0 + seed);
-        let u = (i as f32 + 0.8 * h(1.0)) / n as f32;
-        let (wl, wt) = width(u);
-        // V across: -1 the leading edge .. 1 the trailing one, three rows
-        let v = ((i % 3) as f32 - 1.0) * 0.72 + 0.35 * (h(2.0) - 0.5);
-        let o = len * if v < 0.0 { v * wl } else { v * wt };
-        if HOLES.iter().any(|q| (u - q.0) * (u - q.0) + (o / len) * (o / len) < q.1 * q.1) {
-            continue;
-        }
-        // now and then a flake of the trailing edge comes loose and drifts back
-        let ph = (h(3.0) + 0.22 * c.clock).fract();
-        let loose = if v > 0.4 { f_max(0.0, (ph - 0.82) / 0.18) } else { 0.0 };
-        let p = at(u);
-        let pos = [0, 1, 2].map(|j| p[j] + (o + 0.35 * loose) * across[j] + 0.03 * (h(4.0) - 0.5) * face[j] - 0.25 * loose * fwd[j]);
-        // barbs: slanting off the spine toward the tip
-        let dir = unit([0, 1, 2].map(|j| ax[j] + (0.75 * v + 0.2 * (h(5.0) - 0.5)) * across[j]));
-        let tilt = 0.7 * (h(6.0) - 0.5);
+        // it runs from the root to the tip and starts again, each at its own pace
+        let u = span * ((i as f32 + 0.8 * h(1.0)) / n as f32 + flow * (0.8 + 0.4 * h(10.0))).fract();
+        let (wl, wt) = width(f_min(u, 0.93));
+        // V across: -1 the leading edge .. 1 the trailing one, three rows, weaving a little as it runs
+        let v = ((i % 3) as f32 - 1.0) * 0.72 + 0.35 * (h(2.0) - 0.5) + 0.12 * f_sin(9.0 * u + 6.3 * h(3.0));
+        let o = if v < 0.0 { v * wl } else { v * wt };
+        // (the stream parts round a hole: a flake thins as it meets one)
+        let clear = HOLES.iter().map(|q| f_clamp(4.0 * (f_hypot3(u - q.0, o, 0.0) / q.1 - 0.85), 0.0, 1.0)).fold(1.0, f_min);
+        // some of the trailing row peel off on the way and drift back
+        let peel = if v > 0.4 && h(11.0) < 0.55 { let x = f_max(0.0, (u - 0.35 - 0.3 * h(12.0)) / 0.45); x * x } else { 0.0 };
+        let (p, q) = (at(u), at(u + 0.03));
+        let pos = [0, 1, 2].map(|j| p[j] + (len * o + 0.22 * peel) * across[j] + 0.03 * (h(4.0) - 0.5) * face[j] - 0.20 * peel * fwd[j]);
+        // along the stream, fanned off the spine a little, turning over as it goes
+        let run = unit([0, 1, 2].map(|j| q[j] - p[j] + 0.001 * ax[j]));
+        let dir = unit([0, 1, 2].map(|j| run[j] + (0.42 * v + 0.5 * f_min(1.0, peel)) * across[j]));
+        let tilt = 0.55 * f_sin(7.0 * u + 6.3 * h(6.0)) + 1.2 * f_min(1.0, peel);
         let nrm = unit([0, 1, 2].map(|j| face[j] + tilt * across[j]));
-        let l = len * (0.085 + 0.05 * h(7.0)) * (0.55 + 0.45 * f_min(1.0, (wl + wt) / 0.2)) * (1.0 - loose) * wp.alpha;
+        // born at the root, gone at the end of its run or as it peels
+        let life = f_min(1.0, u / 0.07) * f_min(1.0, (span - u) / 0.14) * f_max(0.0, 1.0 - 0.7 * peel);
+        let l = len * (0.10 + 0.06 * h(7.0)) * (0.55 + 0.45 * f_min(1.0, (wl + wt) / 0.2)) * life * clear * wp.alpha;
         let col = if !lit {
             ps.spent
-        } else if v < -0.45 || h(8.0) > 0.9 {
+        } else if v < -0.45 || h(8.0) > 0.88 {
             ps.cols[2]
         } else {
             ps.cols[(h(9.0) < 0.38) as usize]
         };
-        lay_flake(c, pos, dir, nrm, [l, 0.42 * l], col, if lit { ps.glow + 0.5 * flash } else { 0.0 });
+        lay_flake(c, pos, dir, nrm, [l, 0.36 * l], col, if lit { ps.glow + 0.5 * flash } else { 0.0 });
     }
     if lit {
         for (k, q) in HOLES.iter().enumerate() {
