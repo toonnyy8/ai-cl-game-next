@@ -123,10 +123,10 @@ def cut(path, sheet, sure, force=(), tris=6500, lip=(.0655, .0555), flat=(), sof
         w = np.maximum(w, np.clip(1.6 - 1.6 * np.hypot((px - cx) / rx, (py - cy) / ry), 0, 1) * (v[:, 2] > .01) * (top == names.index('skin')))
     for _ in range(60):
         v = v + w[:, None] * (relax(v, e, deg, 1) - v)
-    if ears:  # (|x| where they start, how much of their reach stays: laid back against the head, what touches them with them)
+    if ears:  # (|x| where they start, how much of their reach stays: laid back against the head, the hair about them with them)
         x0, k = ears
-        w = relax(((top == names.index('skin')) & (np.abs(v[:, 0]) > x0) & (np.abs(v[:, 1] - .112) < .036) & (v[:, 2] < .004))[:, None] * 1.0, e, deg, 25)[:, 0]
-        v[:, 0] = np.where(np.abs(v[:, 0]) > x0, np.sign(v[:, 0]) * (x0 + (np.abs(v[:, 0]) - x0) * (1 - (1 - k) * np.minimum(1, 1.4 * w))), v[:, 0])
+        w = np.clip(1.5 - np.abs(v[:, 1] - .110) / .034, 0, 1) * np.clip(1.5 - np.abs(v[:, 2] + .022) / .024, 0, 1)
+        v[:, 0] = np.where(np.abs(v[:, 0]) > x0, np.sign(v[:, 0]) * (x0 + (np.abs(v[:, 0]) - x0) * (1 - (1 - k) * w)), v[:, 0])
     n = normals(relax(v, e, deg, 8), f)
     low = V([floor.get(q, .016 if q == 'skin' else -9) for q in names])[top]  # (each class ends at its floor: cut before the triangles grow)
     f = f[~np.all(v[f][:, :, 1] < low[f], axis=1)]
@@ -262,7 +262,9 @@ class Draw:
     def sheet(self, traced, colours, regions):
         """Every traced region: [(tag, colour, Mesh)], COLOURS for its line, shade and white, REGIONS {region: tag}."""
         lift = {'shade': .0007, 'white': .0011, 'line': .0016}
-        return [(tag, colours[k], self.decal(traced[r][k], lift[k])) for r, tag in regions.items() for k in ('shade', 'white', 'line') if traced[r][k] and k in colours]
+        # (the eyes and the mouth: finer, their lines well clear of the whites)
+        fine = lambda r, k: (lift[k] + .0008 * (k == 'line'), 10) if r != 'face' else (lift[k], 16)
+        return [(tag, colours[k], self.decal(traced[r][k], *fine(r, k))) for r, tag in regions.items() for k in ('shade', 'white', 'line') if traced[r][k] and k in colours]
 
     def traced(self, png, colours, regions):
         with open(png.replace('-front.png', '.json')) as f:
