@@ -39,12 +39,15 @@ fn ggx(n: vec3f, v: vec3f, l: vec3f, rough: f32) -> f32 {
   let q = a / max(ndh * ndh * (a * a - 1.0) + 1.0, 1e-4);
   return min(q * q * (0.25 * rough + 0.25), 24.0) * max(dot(n, l), 0.0);
 }
+// The horizon's haze as the bodies see it: no brighter than a night's (a cinematic's white card sets the fog white, and a black blade would
+// mirror it as silver).
+fn haze() -> vec3f { return F.fog.rgb * min(1.0, 0.05 / max(dot(F.fog.rgb, vec3f(0.2126, 0.7152, 0.0722)), 1e-4)); }
 // What a surface of roughness ROUGH mirrors along R: the night sky, the horizon's haze, the floor, the moon and the key's soft box.
 fn env(r: vec3f, rough: f32) -> vec3f {
   let t = mix(0.03, 0.7, rough);
-  let sky = mix(F.fog.rgb * 2.6, F.sky_top.rgb * 1.5, sqrt(clamp(r.y, 0.0, 1.0)));
-  var c = mix(F.fog.rgb * 0.45, sky, smoothstep(-t, t, r.y));
-  c += F.fog.rgb * 3.0 * exp(-r.y * r.y / (0.004 + 0.12 * rough)) * (1.0 - 0.7 * rough);
+  let sky = mix(haze() * 2.6, min(F.sky_top.rgb * 1.5, vec3f(0.06)), sqrt(clamp(r.y, 0.0, 1.0)));
+  var c = mix(haze() * 0.45, sky, smoothstep(-t, t, r.y));
+  c += haze() * 3.0 * exp(-r.y * r.y / (0.004 + 0.12 * rough)) * (1.0 - 0.7 * rough);
   let e = mix(180.0, 3.0, sqrt(rough));
   c += F.moon_col.rgb * (0.9 * pow(max(dot(r, normalize(F.moon_dir.xyz + vec3f(0.0, 0.25, 0.0))), 0.0), e * 0.4));
   c += vec3f(1.0, 0.98, 0.95) * (0.9 * pow(max(dot(r, F.key.xyz), 0.0), e * 0.25));
@@ -128,7 +131,7 @@ fn cloth_matte(i: ToonV, n0: vec3f, v: vec3f, px: f32, key: f32) -> vec3f {
   c += vec3f(0.0085, 0.0088, 0.0108) * dark * lit * (0.55 + 0.45 * high + 0.8 * thread);   // black cloth: what its threads scatter
   c *= (1.0 + mix(0.055, 0.12, dark) * thread) * (1.0 + 0.10 * (q.w - 0.5)) * (1.0 - 0.30 * max(k1.w, 0.7 * k2.w));
   let fr = 1.0 - max(dot(n0, v), 0.0);
-  c += F.fog.rgb * 0.30 * pow(fr, 5.0) * (1.0 - 0.9 * lum(alb)) * (0.6 + 0.8 * thread);
+  c += haze() * 0.30 * pow(fr, 5.0) * (1.0 - 0.9 * lum(alb)) * (0.6 + 0.8 * thread);
   return max(c, vec3f(0.0)) + alb * i.warm;
 }
 
@@ -174,7 +177,7 @@ fn mix_char(i: ToonV, n0: vec3f, v: vec3f, px: f32) -> vec3f {
     // 1: cel-led. Two flat tones as before; what the material does with light is added as flat, hard-edged shapes.
     let lit = smoothstep(th - F.toon.x, th + F.toon.x, hl) * smoothstep(0.4, 0.6, key);
     c = mix(i.shade + warm, alb, lit);
-    if (m == 0) { c += room * room * (alb * 0.5 + F.fog.rgb * 0.16) * smoothstep(0.70, 0.73, fr) * step(0.0, dot(n, moon) + 0.35); }
+    if (m == 0) { c += room * room * (alb * 0.5 + haze() * 0.16) * smoothstep(0.70, 0.73, fr) * step(0.0, dot(n, moon) + 0.35); }
     if (m == 1) { c += alb * vec3f(0.07, -0.02, -0.03) * smoothstep(0.05, 0.0, abs(hl - th)); }
     if (m == 2) { c += (alb * 0.35 + 0.035) * smoothstep(0.66, 0.72, strand(s, L, v, 110.0) * (0.45 + 0.75 * s.grain)) * lit; }
     if (m == 3 || m == 6) {
@@ -202,13 +205,13 @@ fn mix_char(i: ToonV, n0: vec3f, v: vec3f, px: f32) -> vec3f {
     if (m == 0) {
       // cloth: no gloss, but its fibres catch the light at the edge
       let sheen = pow(fr, 3.5);
-      spec = (alb * 0.6 + F.fog.rgb * 0.5) * sheen * room * (0.35 + 0.9 * max(dot(n, moon) * 0.5 + 0.5, 0.0)) * s.ao;
+      spec = (alb * 0.6 + haze() * 0.5) * sheen * room * (0.35 + 0.9 * max(dot(n, moon) * 0.5 + 0.5, 0.0)) * s.ao;
       spec += vec3f(0.018) * ggx(n, v, L, 0.6) * key;
     } else if (m == 1) {
       spec = vec3f(0.014) * ggx(n, v, L, 0.45) * key + alb * F.moon_col.rgb * 0.22 * pow(fr, 4.0);
     } else if (m == 2) {
       let b = strand(s, L, v, 140.0) * (0.15 + 1.1 * s.grain) + 0.18 * strand(s, L, v, 24.0);
-      spec = (mix(alb, vec3f(lum(alb)), 0.35) * 0.32 + 0.035) * b * mix(0.25, 1.0, ramp) + (alb * 0.5 + F.fog.rgb * 0.5) * 0.5 * pow(fr, 3.0);
+      spec = (mix(alb, vec3f(lum(alb)), 0.35) * 0.32 + 0.035) * b * mix(0.25, 1.0, ramp) + (alb * 0.5 + haze() * 0.5) * 0.5 * pow(fr, 3.0);
     } else if (m == 3) {
       // steel: its own colour only in what it mirrors
       let f = alb + 0.11 * (0.60 + 0.40 * alb / max(max(alb.r, alb.g), max(alb.b, 1e-3))); let fz = f + (1.0 - f) * pow(fr, 5.0);
