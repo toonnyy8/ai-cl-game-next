@@ -40,8 +40,8 @@ pub struct WingPaint {
     pub spent: [f32; 3],
     pub glow: f32,
 }
-pub const JADE: WingPaint = WingPaint { cols: [[0.55, 0.74, 0.63], [0.36, 0.54, 0.45], [0.90, 0.96, 0.92]], spent: [0.21, 0.29, 0.26], glow: 0.22 };
-pub const GOLD: WingPaint = WingPaint { cols: [[0.82, 0.67, 0.36], [0.60, 0.46, 0.22], [1.0, 0.95, 0.80]], spent: [0.31, 0.26, 0.17], glow: 0.25 };
+pub const JADE: WingPaint = WingPaint { cols: [[0.55, 0.74, 0.63], [0.36, 0.54, 0.45], [0.90, 0.96, 0.92]], spent: [0.30, 0.42, 0.37], glow: 0.22 };
+pub const GOLD: WingPaint = WingPaint { cols: [[0.82, 0.67, 0.36], [0.60, 0.46, 0.22], [1.0, 0.95, 0.80]], spent: [0.46, 0.38, 0.24], glow: 0.25 };
 
 /// Both sides' wing chains: per blade its three joints past the root (cosmetic state).
 #[derive(Clone, Copy, Debug, Default)]
