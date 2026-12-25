@@ -1,7 +1,10 @@
 """The other fighters' heads from their generated ones (gen_head.py: Ichigo's and the shared parts). Everything measured on the clean
 front picture is given in its pixels: the mesh is registered on that picture first, so the drawn features land where the sheet has them.
 
-  blender -b --factory-startup --python-exit-code 1 -P tools/blender/cast_heads.py -- NAME FILE.glb FRONT.png"""
+  blender -b --factory-startup --python-exit-code 1 -P tools/blender/cast_heads.py -- NAME FILE.glb FRONT.png
+
+Run it on the bodies as they were before these heads (6c664eda): the old shapes that stay (horns, cords, the choker, Lille's opened eye) are
+moved to the new head's measure, so a second run on its own output would move them twice."""
 import json
 import os
 import sys
@@ -402,7 +405,7 @@ def hisagi(glb, png):
             add(*q)
     for tag, col, me in d.traced(png, {'line': 'lid', 'shade': 'skin-d'}, {'face': '-', 'eyes': '-', 'mouth': '-'}):
         add(col, me)
-    add('stripe', d.area([(285, 488), (322, 474), (350, 474), (388, 490), (478, 490), (532, 462)], [(285, 517), (325, 502), (350, 503), (388, 518), (480, 518), (532, 492)], .0014))
+    add('stripe', d.area([(285, 488), (322, 474), (350, 474), (388, 490), (478, 490), (512, 474)], [(285, 517), (325, 502), (350, 503), (388, 518), (480, 518), (512, 505)], .0014))
     for pts in ([(480, 530), (467, 534), (461, 582), (473, 578), (476, 556), (464, 559)], [(500, 541), (487, 545), (490, 524), (503, 520), (495, 566), (484, 571)]):
         for a, b in zip(pts, pts[1:]):
             add('stripe', d.line([a, b], [5, 5, 5], .0014, 3))
