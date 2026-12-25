@@ -403,3 +403,26 @@ DEVLOG §964. His art loads the frame his match starts, before the intro reads i
 Stand-ins left: the owl's chops on `lb-oe-q1..q3`, AS2 on `lb-oe-f1`; JILLIEL's AS3 shares `lb-w-nijushi`; pointer 3's stance is
 pointer 2's; the three Kikons on the generic cinematic; intro and win are the base form's. (The awakening has its own cinematic since DEVLOG §966:
 `LB-JILLIEL-CINE`, 204 f.)
+
+## 16. Each state's own motion (the user, 2026-12-25; proposal, waits for 「可以」)
+
+The user: 「露琪亞跟利捷的攻擊動作也要調整，目前每個狀態的獨特性都沒有很好的展現，而且像露琪亞許多招式的範圍都太大的」 (Rukia's half: DUEL_RUKIA_CORE §20).
+
+What is wrong (every move's strike frame side by side, 2026-12-25):
+- **Base**: the same standing aim in six of 19 moves (the quick shot, the snipe's three levels, the finishing shot, SA; `br-sk-l1` plays in four),
+  an upright one in two more (AS2, 三連). The three pointers cannot be told apart by the body.
+- **Jilliel**: the body is a post; pointer 1's three casts and pointer 3's three moves are one upright figure with a wing out.
+- **The owl**: the three chops end in one upright pose, the four volley tiers are one pose; nothing says owl but the head.
+- Reach: his cuts are near what is drawn, but AS3 (2.1 against 1.4–1.55) and the last 重揮 (2.15 against 1.4): the hits come down to 1.6 or the clip
+  steps in. The awakened forms' numbers cannot be measured by the rifle's tip; they are measured at the wing's and claw's points when redrawn.
+
+| State | The one thing to see | Body | Rhythm |
+|---|---|---|---|
+| Base, 1 狙擊 | a shooting range | each shot its own posture: **kneeling** quick shot > **prone, bipod down** for the charge > **rises off one knee** for the finisher | long stillness, one kick |
+| Base, 2 槍鬥 | never stands still | hops, slides and turns about the rifle; fires from the hip, under the arm, over the shoulder; never through the scope | quick, uneven |
+| Base, 3 重揮 | the weight | the rifle held by the barrel as a great club; the whole body swings after it | slow up, sudden down |
+| Jilliel 神の裁き | no arms, no steps | the column tilts and turns as **one piece**, like a bell; only the wings strike: 1 one wing at a time points and fires, 2 all eight as blades round the turning column, 3 the wings lock into a dial and he hangs dead still | smooth, unhurried |
+| The owl | a bird of prey | hunched, the neck leads and the head stays fixed on him while the body moves; 1 the chop drops the whole shoulder, a different arm and height each, 2 leaps, lands on the claws, tears backward, 3 the fist to the beak, chest swelling | dead still, then a twitch |
+
+Work: base about 9 clips and two stances, Jilliel about 8 and one stance, the owl about 9 and one stance.
+

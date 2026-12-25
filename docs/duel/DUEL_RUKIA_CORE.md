@@ -966,3 +966,56 @@ kit: `self-speed-mult`, `switch-open`. Tests: `rukia.rs`, a row a test with its 
   FROST and three crystals (`hud/plate.rs` `frost`, kinds 8-11), pulsing white at three. New look key `victim-draw`. With PAINT FLAKES off
   the body shows none, the plate still counts. Debug 85010-85013.
 
+## 20. Her reach and each state's own motion (the user, 2026-12-25; proposal, waits for 「可以」)
+
+The user: 「露琪亞跟利捷的攻擊動作也要調整，目前每個狀態的獨特性都沒有很好的展現，而且像露琪亞許多招式的範圍都太大的」 (Lille's half: DUEL_LILLE_CORE §16).
+
+### 20.1 What is wrong (measured 2026-12-25: every move's clip through `duel-tools clip-fk`, `anim.py cell`'s reach check)
+
+- **The hit reaches past the picture.** Her blade draws 1.4–1.75 m and her palm 0.4–1.05 m, but the hit volumes go to 2.0–3.5 m. The J strings
+  agree (±0.1 m). Worst: 蒼火墜 3.5 against 0.4 (its blast is an effect), AS3 3.4 against 0.6, the Bankai's AS2 3.5 against 1.25, 凍触 2.0 / 2.0 / 2.4 against
+  1.0 / 0.7 / 1.05. R16 had chosen effects to carry the difference; this ruling replaces it: **the hit comes down to the picture.**
+- **Her spells cover the arena.** 白雷 8 m, everything of pointer 3 7 m, the Bankai's waves 8 / 9 / 10 m and up to 5.8 m wide, where the other
+  fighters' melee segments mostly end at 1.4–3.0 m and a wave is a thin line.
+- **The states share bodies.** 32 clips for 75 moves; `ru-spin` alone plays in eight moves over all three forms. The Bankai has **no attack clip
+  of its own** (19 of 19 borrowed from the Shikai), absolute zero's pointer 3 and AS3 borrow five. The clip plan approved in §18.4 (R18 「每招各自新做」,
+  R26 「可以」) stopped after group 6; groups 5 and 7–10 were never drawn.
+
+### 20.2 Reach, old → new (m)
+
+Rule: a cut or a palm hits what it draws (±0.15, `art.rs`, no more skips for her); a spell keeps a band its pointer can be known by.
+
+| Form | Move | Old | New |
+|---|---|---|---|
+| Shikai | SA | 2.2 | 1.6 |
+| | 1 鬼道: 白雷 / 蒼火墜 / 六杖光牢 | 8 / 3.5 / 7 | 6 / 2.4 / 5 |
+| | 2 斬術: a / b / c | 2.0 / 2.2 / 2.2 | 1.65 / 1.5 / 1.6 (the glides of 3 m stay) |
+| | 3 斬魄刀: 月白 / its pillar / 白漣 | 7, r 1.4 / at the circle / 7, half width 1.9 | 4.5, r 1.2 / at the circle / 5, half width 1.2 |
+| | AS1 / AS2 / AS3 > b | 5 / 2.0 / 3.4 > 3.4 | 3.5 / 1.5 / 2.0 > 2.4 (白刀's ice blade is drawn that long) |
+| | the six switch routes | 1.8–8 | the same moves' new numbers: cuts 1.5–1.65, 白刀 2.4, rope 3.5, spells 4.5–6 |
+| Zero | SA | 2.2 | 1.6 |
+| | 1 凍触: a / b / c, AS1 | 2.0 / 2.0 / 2.4, 2.4 | 1.2 / 1.2 / 1.4, 1.4 (the 2 m glide of a stays: she has to touch him) |
+| | 2 氷震: crack / spikes / quake, AS2 | 5.5 / 6, r 1.5 / r 4.0, 2.6 | 4.5 / 4.5, r 1.2 / r 3.0, 1.5 |
+| | 3 静止: a / b / c, AS3 > b | 2.2 / 2.4 / 6, 3.0 > 3.0 | 1.7 / 1.7 / 4.5, 1.8 > 2.4 |
+| Bankai | SA | 2.6 | 1.9 (the long ice blade) |
+| | 1 霞の柱: a / b / c, AS1 | r 2.6 / 2.8 / 3.4, 2.6 | r 2.0 / 2.2 / 2.8, 1.9 |
+| | 2 白霞の波: a / b / c (half width), AS2 | 8 / 9 / 10 (2.3 / 2.6 / 2.9), 3.5 | 5 / 6 / 8 (1.2 / 1.5 / 2.0), 2.0 |
+| | 3 風化: a / b / c, AS3 > b | 2.4 / 2.6 / 3.2, 3.4 > 3.4 | 1.9 / 1.9 / 2.2, 2.0 > 2.2 |
+
+J strings, S / A / R, damage and SP prices stay. Every route's links are probed afterwards with scripted scenes (a shorter reach can lose the
+opponent a hit pushed away); a link that breaks gets a glide, not its old reach back.
+
+### 20.3 One body a state
+
+| State | The one thing to see | Body | Blade | Rhythm |
+|---|---|---|---|---|
+| Shikai 袖白雪 | a dance | low hips, always turning, one move flows into the next | one hand, circles; the ribbon draws the curve | even, no stops |
+| ↳ 1 鬼道 | the left hand | stands square, the blade out of the way behind her | not used | chant, then a snap |
+| ↳ 2 斬術 | the feet | shunpo runs, ends behind or beside him | level, trailing | fast, fast, still |
+| ↳ 3 斬魄刀 | the ground | crouches, draws on the plaza, rises with the ice | point-down | slow, then up |
+| Absolute zero | she does not move | upright and still, one joint moves a strike, no spin | hangs; the palm works | stillness, one beat |
+| Bankai 白霞罸 | size and brittleness | tall, on her toes, never crouches; the sleeves and hem finish the move | two hands, whole vertical and level lines of the long blade | slow, and frozen on the hit |
+
+Work: the Bankai's 19 and 静止's five clips are the approved plan's rows (`docs/research/rukia-awaken-anim/`), rewritten where they still read as the
+Shikai; the Shikai gets new ones for pointer 2 (3), SA (1) and the switch segments that repeat another move's motion (about 9), 13 in all.
+
