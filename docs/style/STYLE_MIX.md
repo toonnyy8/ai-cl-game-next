@@ -1,6 +1,6 @@
-# STYLE_MIX: NPR + PBR mixed shading (2026-12-25, prototype)
+# STYLE_MIX: NPR + PBR mixed shading (2026-12-25)
 
-Status: **mix 2, matte (§3.1), chosen by the user (2026-12-25: 「可以」)** and on by default (branch `npr-pbr`); mixes 1 and 3 and the look button
+Status: **mix 2, matte (§3.1), chosen by the user (2026-12-25: 「可以」)** and on by default (on `main` since DEVLOG §967); mixes 1 and 3 and the look button
 are out. `?mix=0` = the plain cel look (what the frozen page's stills are compared with).
 
 ## 1. The request

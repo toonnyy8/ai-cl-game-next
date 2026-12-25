@@ -1,7 +1,7 @@
-# SOUL DUEL: Lille Barro on the core system (preparation, 2026-12-25)
+# SOUL DUEL: Lille Barro on the core system (2026-12-25)
 
-Status: **preparation; §10 and §12 approved (R8), batch 1 (the base form's sim) next.** The art spike is done on the branch `lille-art` (§3.1); no rules are built. Q1–Q4, R5–R7 answered (§7). Nothing here changes play until
-the user says 「可以」 on the pointer tables (§10) and then on the segment tables (not written yet).
+Status: **playable, all three forms, on `main`** (approved after the playtest: the user, 2026-12-25, 「順暢，體驗都不錯 請繼續」, DEVLOG §967). As built: §14, §15.
+Still stand-ins, listed there: the six Kikon cinematics, some stances and shots shared between pointers, his own CPU reads.
 
 Lille (利捷·巴羅) is roster 6 (kit `barro`; slot 5 stays reserved for the first Lille). He was retired with the old system
 (2026-11-12) and his code is on the branch `retired-kits`. He comes back as a core kit in the Rust game, as Rukia did
@@ -353,7 +353,7 @@ gold #B89A5A (L15).
 with ≥ 4 wings, half price on pointer 2 (§13 intro). 3. Whether the full volley's ×2 on the spend follows R24's 「KL ×2」 (it is the owl's
 wing-spending follow-up). 4. How long Jilliel lasts: the core's awakening rule as the other kits' (the form until the round ends, or the awakening's timer), unless the user says otherwise.
 
-## 14. The base form as built (prototype, 2026-12-25; branch `lille-look`; awaiting the playtest)
+## 14. The base form as built (2026-12-25; approved after the playtest)
 
 **Sim** (`duel-sim/src/barro/`, batches 1 and 1b): §12's 19 moves; the lines are `ranged` windows that hit on their first frame along the
 muzzle's aim, judged by the triangle; pips on `Gauges.meter`; the snipe a Hold phase. Where the spec was silent:
@@ -379,7 +379,7 @@ rig's hands; halos. Not seen in play yet.
 **Stand-ins, open**: stances 2 and 3 share `lb-stance`; HOSHA, TAISHA, AS1, AS3 a play the old stance's shots (`br-sk-*`); the three Kikon cinematics
 are the generic one; his CPU reads; the phone's look.
 
-## 15. JILLIEL and the owl as built (2026-12-25, prototype; branch `lille-look`)
+## 15. JILLIEL and the owl as built (2026-12-25; approved after the playtest)
 
 Sim and data by the lane `lille-b2` (50aefa02, 6ef721cd, 1f5f1225), looks by the lead. Forms `barro/jilliel` and `barro/shin`; 17 moves
 `lbw-*`, 19 `lbo-*`; hooks in `rs/duel-sim/src/barro/`; tests `rs/duel-sim/tests/barro_awakened.rs` (10) and `barro_alloc.rs`; debug
@@ -401,4 +401,5 @@ arms, the robe's tongues and four stilts, all on the pelvis (they do not walk). 
 DEVLOG §964. His art loads the frame his match starts, before the intro reads it (`Scene::load_art_in_play`).
 
 Stand-ins left: the owl's chops on `lb-oe-q1..q3`, AS2 on `lb-oe-f1`; JILLIEL's AS3 shares `lb-w-nijushi`; pointer 3's stance is
-pointer 2's; the three Kikons on the generic cinematic; no awakening cinematic; intro and win are the base form's.
+pointer 2's; the three Kikons on the generic cinematic; intro and win are the base form's. (The awakening has its own cinematic since DEVLOG §966:
+`LB-JILLIEL-CINE`, 204 f.)

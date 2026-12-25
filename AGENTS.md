@@ -229,14 +229,15 @@ Rust-vs-Rust baselines gate the change itself:
   are unbound. ENDLESS, DANGAI (ROGUE), ASSIST and the old learner left `main` on 2026-11-13 (branch `frozen-modes`); the online fuzzy
   Q learner (LEARNING CPU, `cpu/fq.rs`) stays.
 - **Roster** (`rs/duel-data/data/kits.json` `roster`, fixed: indices never move; `retired` lists the slots that do not play): index 0
-  **Yamamoto** (back on the core system 2026-11-19, DUEL_YAMA_CORE: Shikai, 爆炎, Bankai), 1 **Kenpachi**, 2 Rukia (retired), 3
-  **Ichigo**, 4 Senjumaru (retired), 5 reserved (the old Lille's slot), 6 Lille (retired; kit `barro`), 7 **Hisagi**. The retired
+  **Yamamoto** (back on the core system 2026-11-19, DUEL_YAMA_CORE: Shikai, 爆炎, Bankai), 1 **Kenpachi**, 2 **Rukia** (back 2026-12-17,
+  DUEL_RUKIA_CORE), 3 **Ichigo**, 4 Senjumaru (retired), 5 reserved (the old Lille's slot), 6 **Lille** (kit `barro`; back 2026-12-25,
+  DUEL_LILLE_CORE: base, Jilliel, the owl), 7 **Hisagi**. The retired
   kits' Lisp code left `main` on 2026-11-12 (branch `retired-kits`, cut before `lisp-archive`); their slots stay for the saved data's
   and the gates' indices.
 - **A character = data + hooks.** Data in `rs/duel-data/data/` (`kits.json` forms and `core`, `moves.json`, `clips.json`,
   `bodies.json`, `poses.json`, `weapons.json`; hand-edited since the extractor left with the Lisp, then `duel-tools repin-data`). Sim
-  hooks: one typed table per kit (`duel-sim` `kit::Hooks`, `hooks_for`) in its module (`ken/`, `ichigo/`, `hisagi/`, `yama/`:
-  hooks, cine, debug, state); its CPU reads in `cpu/` (`ken_ki.rs`, `ichigo_ki.rs`, `hisagi_*.rs`); look hooks in `duel-look`
+  hooks: one typed table per kit (`duel-sim` `kit::Hooks`, `hooks_for`) in its module (`ken/`, `ichigo/`, `hisagi/`, `yama/`,
+  `rukia/`, `barro/`: hooks, cine, debug, state); its CPU reads in `cpu/` (`ken_ki.rs`, `ichigo_ki.rs`, `hisagi_*.rs`); look hooks in `duel-look`
   (`kits::LookHooks`; `draw/<kit>`, `cine/<kit>.rs`, HUD bits in `hud/`).
 - **Knobs**: every shared number is a `tuning.json` key typed once into `duel-sim` `knobs.rs` (`Knobs`); a change records old → new,
   date and who decided in the feature's design § and the DEVLOG (the JSON has no docstrings).
@@ -246,12 +247,15 @@ Rust-vs-Rust baselines gate the change itself:
   floats as BEVY_PORT §5.3).
 - **The user's rulings** on the port's Lisp bugs (DIVERGENCES §1) sit behind `Match.rulings` (`state::Rulings`): off for every key
   check, `Rulings::ALL` on the page, `?lisp` turns them off.
+- **The look** (2026-12-25, `docs/style/STYLE_MIX.md`): NPR + PBR mixed shading in `duel-app/assets/shaders/mix.wgsl`, a material a surface
+  (`duel-look` `mesh/material.rs`), cast shadows; only steel and ice shine. `?mix=0` = the plain cel look. Heads are meshes made by
+  `tools/gen3d` and `tools/blender/cast_heads.py`. The embedded data is compressed (`duel-data/build.rs`).
 - **Presentation is cosmetic**: the sim never reads art. Drawn reach must equal hit reach (`duel-look/tests/art.rs`, ±0.15 m).
 - **CPU**: `cpu/core_ai.rs` (fuzzy rules) + the in-game MCTS (`mcts_lite.rs` the light model, `mcts.rs` the full sim, DUEL_AI_MCTS),
   strategies and the cross-style reads (`strategy.rs`, `glue.rs`), over `perceive.rs` (the opponent seen BRAIN-DELAY steps late, the
   presses); every chance scales by difficulty EASY ≤ NORMAL ≤ HARD; roll once per event, never per step. The online fuzzy Q learner
-  against a human: `fq.rs` (DUEL_AI_STRATEGY §8.14). The one brain for every kit (`one.rs`, DUEL_AI_ONE, 2026-12-22; stage 1:
-  Yamamoto, on the page only): the generic CPU plus full-sim rollouts of one button list; win rates by `duel-tools arena` (only when asked).
+  against a human: `fq.rs` (DUEL_AI_STRATEGY §8.14). The one brain for every kit (`one.rs`, DUEL_AI_ONE; stage 2
+  since 2026-12-25: every CPU of VS CPU and CPU VS CPU, on the page only; LEARNING CPU paused until stage 3): the generic CPU plus full-sim rollouts of one button list; win rates by `duel-tools arena` (only when asked).
 - **Crates and performance rules**: `duel-sim` and `duel-look` have no Bevy (host-testable, fast to build); Bevy only in `duel-app`.
   0 heap allocations per battle step and per rendered frame (counting-allocator tests: `duel-app/tests/alloc.rs`, `draw --check`'s
   `allocs 0`). No new dependency without a line of reason.
@@ -266,7 +270,7 @@ Rust-vs-Rust baselines gate the change itself:
 | `docs/guides/` | `TUTORIAL.zh-TW.md` (learning path, the Lisp build's: on `lisp-archive`), `PLAYBOOK.zh-TW.md` (reusable experience), `DREAM_RSI.zh-TW.md` (the AI search experience), `CHARACTER_DESIGN.zh-TW.md` (designing a fighter, from Lille: the ⚠ questions to ask first) |
 | `docs/engine/` | the Lisp engine's record (on `lisp-archive`): `ARCHITECTURE.md`, `ENGINE_API.md`, `AUDIO.md` (the sound synthesis the Rust port keeps), the refactor rounds |
 | `docs/duel/` | `DUEL_DESIGN.md` (rules + move tables, the source of truth), `DUEL_GAMEPLAY.md` (build, debug commands, gates), `DUEL_STRINGS.md`, per character (`DUEL_YAMA_REWORK`, `DUEL_YAMA_TYBW` / `DUEL_ICHIGO_TYBW` (the TYBW look and motion reworks), `DUEL_NOZARASHI_V2`, `DUEL_KEN_BANKAI`, `DUEL_RUKIA` (+ `DUEL_RUKIA_TYBW`, her look / motion rework and new Shikai, in design), `DUEL_ICHIGO`, `DUEL_SENJUMARU`, `DUEL_LILLE` (the old Lille's design, removed 2026-10-13), `DUEL_LILLE_V2` (Lille, index 6: the rebuild's record), `DUEL_LILLE_V3` (his version 3, the current one; the animation inventory), `DUEL_HISAGI` (the next fighter, in design)), `DUEL_SUBLIMATION` (the shared SUBLIMATION / SPIRIT DRIVE gauges after the awakening, 2026-10-31), `DUEL_MATCHUP_AI` (a style CPU per pairing, Kenpachi vs Ichigo first, searched with dream-rsi, 2026-11-06), `DUEL_AI_MCTS` (the whole core CPU as MCTS + fuzzy + learning, in progress, 2026-11-08), `DUEL_AI_STRATEGY` (a strategy library found by dream-rsi, chosen by fuzzy + Decoupled UCT above the action layer, in progress, 2026-11-08), `DUEL_AI_TEACHER` (an offline MCTS teacher for a human-like CPU, 2026-11-07; §9 the in-game MCTS over a light model that plays every CPU's neutral, 2026-11-08), systems (`DUEL_AI_V2`, `DUEL_LEARNING`, `DUEL_ASSIST`, `DUEL_ENDLESS`, `DUEL_ROGUE` (the roguelite mode on ENDLESS, in design), `DUEL_MOBILE_DESIGN`), `DUEL_WEBUI` (the HTML menus and battle screens, removed 2026-11-11: the record of the design the Lisp HUD reproduces), `DUEL_SP` (SP spending on the flash-step gauge: costs by strength, cancel refunds, ATK gains, the steal after a cancel; rules final 2026-11-12, not built), `DUEL_LISP_HUD` (the HUD and menus drawn by Lisp with an offline-baked SDF atlas: the only renderer since 2026-11-11, §16) |
-| `docs/style/` | `STYLE_STORM_RESEARCH.md`, `STYLE_STORM_DESIGN.md` (the ink look, its numbers and gates) |
+| `docs/style/` | `STYLE_MIX.md` (the bodies' and ground's shading: NPR + PBR, matte; the current look), `STYLE_OIL.md` (the effects: paint flakes and flames), `FX_JSON.md`, `FACES.md`, `STYLE_INKWASH.md`; `STYLE_STORM_RESEARCH.md`, `STYLE_STORM_DESIGN.md` (the ink look, its numbers and gates) |
 | `docs/research/` | `tybw-characters/` (report + notes on the four TYBW characters); `ai-v2-drsi/` (the AI v2 dream-rsi workspace and its coordinator scripts); `lille-ai-drsi/`, `lille2-ai-drsi/`, `hisagi-ai-drsi/` (Lille's, Lille II's and Hisagi's CPU searches); `ai-mcts-fuzzy-learning/` (the literature review behind DUEL_AI_MCTS: MCTS, fuzzy, learning and hybrid fighting-game AI, 85 sources); `ki-ai/` (the KI matchup's data sheets and sim-verified catalogues), `ki-ai-drsi/` (its two dream-rsi workspaces); `lille-retrospective/digest.md`; `yamamoto-rework/`, `ichigo-rework/` (canon looks, motion and style references for the TYBW reworks); `hisagi/notes.md` (the next fighter's canon), `hisagi/motion-refs.md` (his motion style references) (Lille's 56 decisions, rework chains, numbers) |
 
 Research that tools write elsewhere (e.g. the deep-research skill's `research_notes/<title>/` + `reports/<title>.md`, a

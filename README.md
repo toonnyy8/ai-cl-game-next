@@ -16,7 +16,7 @@
 
 ## 角色
 
-目前可玩的四名角色（山本 2026-11-20 以核心系統重做回歸；露琪亞、千手丸、利傑的程式碼已於 2026-11-12 移到封存分支 `retired-kits`），每人有自己的招式表、覺醒型態、角色量表、覺醒演出和電腦 AI。
+目前可玩的六名角色（山本、露琪亞、利捷都已用核心系統重做回歸；千手丸的程式碼在封存分支 `retired-kits`），每人有自己的招式表、覺醒型態、角色量表、覺醒演出和電腦 AI。
 
 | 角色 | 打法 | 覺醒 |
 |---|---|---|
@@ -24,6 +24,8 @@
 | 黑崎一護 | 雙刀近身猛攻 | 血鎖の一護（KESSA），帶著分身圍毆 |
 | 檜佐木修兵 | 始解風死：鎖鏈連著兩把鐮刀，2–6 公尺最強，風車擋飛行道具 | 卍解・風死絞縄：遠距靠鏈尖命中，首掛把兩人綁在一起 |
 | 山本元柳斎重國 | 始解流刃若火：NS 以外的攻擊累積炎熱量表，NS 花熱量換強化；量表滿了進入爆炎，招式全面變強但持續扣血（最低留 1） | 卍解・殘火の太刀：東／西／南三種指針，湊齊三個標記後短暫進入最強的「北」·天地灰盡 |
+| 朽木露琪亞 | 始解袖白雪：SP 打中會在對手身上結霜（變慢），J 接 SP 引爆霜；三個指針是鬼道、斬術、斬魄刀 | 絕對零度：自己越冷 SP 越強、走得越慢，降到 −273 度進入卍解・白霞罸 |
+| 利捷・巴羅 | 瞬間命中的遠距狙擊手，花子彈強化招式；被逼近靠槍鬥和重揮脫身 | 左眼睜開三次後才能覺醒成八翼的神之裁決；覺醒中爆氣變成梟頭 |
 
 設計與數值的正本是 [docs/duel/DUEL_DESIGN.md](docs/duel/DUEL_DESIGN.md)，每個角色另有自己的設計文件（[docs/README.md](docs/README.md) 有索引）。
 
@@ -65,7 +67,7 @@
 
 ## 會學習的電腦
 
-核心系統角色的電腦由 [rs/duel-sim/src/cpu/core_ai.rs](rs/duel-sim/src/cpu/core_ai.rs)（模糊規則）加上遊戲中的 MCTS（[rs/duel-sim/src/cpu/mcts_lite.rs](rs/duel-sim/src/cpu/mcts_lite.rs)、[rs/duel-sim/src/cpu/mcts.rs](rs/duel-sim/src/cpu/mcts.rs)）組成，風格是用 dream-rsi 在原生模擬裡搜尋出來的（[docs/guides/DREAM_RSI.zh-TW.md](docs/guides/DREAM_RSI.zh-TW.md)）。HARD 的一護對劍八會在 VS CPU 裡依每場結果小幅修正自己的打法選擇表（SETTINGS 的 LEARNING CPU，RESET LEARNING 可以清掉，存在瀏覽器裡）；它不讀你的按鍵，有反應延遲。細節在 [docs/duel/DUEL_AI_MCTS.md](docs/duel/DUEL_AI_MCTS.md) 與 [docs/duel/DUEL_AI_STRATEGY.md](docs/duel/DUEL_AI_STRATEGY.md)。
+2026-12-23 起每個電腦角色都用同一套 AI（[rs/duel-sim/src/cpu/one.rs](rs/duel-sim/src/cpu/one.rs)，[docs/duel/DUEL_AI_ONE.md](docs/duel/DUEL_AI_ONE.md)）：照基本打法打，同時用真正的遊戲模擬往前演練約一秒，有更好的選擇就改；它不讀你的按鍵，有反應延遲。LEARNING CPU 暫停到下一階段。以下是它取代的舊做法：核心系統角色的電腦由 [rs/duel-sim/src/cpu/core_ai.rs](rs/duel-sim/src/cpu/core_ai.rs)（模糊規則）加上遊戲中的 MCTS（[rs/duel-sim/src/cpu/mcts_lite.rs](rs/duel-sim/src/cpu/mcts_lite.rs)、[rs/duel-sim/src/cpu/mcts.rs](rs/duel-sim/src/cpu/mcts.rs)）組成，風格是用 dream-rsi 在原生模擬裡搜尋出來的（[docs/guides/DREAM_RSI.zh-TW.md](docs/guides/DREAM_RSI.zh-TW.md)）。HARD 的一護對劍八會在 VS CPU 裡依每場結果小幅修正自己的打法選擇表（SETTINGS 的 LEARNING CPU，RESET LEARNING 可以清掉，存在瀏覽器裡）；它不讀你的按鍵，有反應延遲。細節在 [docs/duel/DUEL_AI_MCTS.md](docs/duel/DUEL_AI_MCTS.md) 與 [docs/duel/DUEL_AI_STRATEGY.md](docs/duel/DUEL_AI_STRATEGY.md)。
 
 ## 建置與執行
 

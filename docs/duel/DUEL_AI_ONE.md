@@ -1,4 +1,4 @@
-# One CPU brain for every kit (2026-12-22, stage 1 done; stage 2 a prototype, §5)
+# One CPU brain for every kit (2026-12-22, stages 1 and 2 done; stage 2: §5)
 
 The user: 「Push 後幫我思考如何製作一套統一的 AI」. The proposal: one brain, the kits only data; staged, each stage passed before the next, CPU
 matches allowed for "new brain against old" and for the difficulty ladder (not for tuning a kit's strength). The user: 「好」.
@@ -70,7 +70,7 @@ The ladder, new against new (YY): HARD over NORMAL 99.5 %, NORMAL over EASY 100 
 - A phone's frame time.
 - `Cfg` into tuning.json when stage 2 has settled it; the strategy personality weights (the user picks per kit) once the brain is accepted.
 
-## 5. Stage 2: every kit (2026-12-23, prototype on the playtest page; branch `wip-one-stage2`)
+## 5. Stage 2: every kit (2026-12-23; approved after the playtest: the user, 2026-12-25, 「順暢，體驗都不錯 請繼續」)
 
 `Match.one` is on for every CPU of VS CPU and CPU VS CPU on the page. No code a kit: Rukia's frost and cold came in by the merge alone.
 

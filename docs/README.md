@@ -60,7 +60,8 @@ Lisp 引擎的實作紀錄：程式碼 2026-12 起在分支 `lisp-archive`，遊
 | [DUEL_KEN_RYOTE.md](duel/DUEL_KEN_RYOTE.md) | 劍八第二杯雙手（RYOTE）的核心系統重設計（2026-10-30）：劈道正統的 NS / SA / AS、高倍率但沒有霸體的上段蓄力（英文） |
 | [DUEL_SUBLIMATION.md](duel/DUEL_SUBLIMATION.md) | 共用的新系統：昇華 SUBLIMATION（覺醒條滿後的粉色第二階）與 SPIRIT DRIVE（覺醒後的紅色量表）、全角色性能加成、劍八卍解改成 DRIVE 滿才能按（2026-10-31，英文） |
 | [DUEL_MATCHUP_AI.md](duel/DUEL_MATCHUP_AI.md) | 對戰組合專用的風格 CPU（2026-11-06 起）：先做劍八 vs 一護，§369 四步加 dream-rsi，雙方每輪換上對方最佳版（英文） |
-| [DUEL_AI_ONE.md](duel/DUEL_AI_ONE.md) | 一顆腦給所有角色用的統一 AI（2026-12-22 起，第 1 階段試作：山本）：通用 CPU 照常打，旁邊用真實模擬往前演練同一份按鍵清單，明顯更好才改；公平性、難度、設定與勝率（英文） |
+| [DUEL_LILLE_CORE.md](duel/DUEL_LILLE_CORE.md) | 利捷·巴羅回歸核心系統（2026-12-25）：舊行為清單、三個型態的指針表與段表（瞬間射線、子彈與羽翼、白血、左眼、翼盾、梟頭）、實作紀錄與還沒做完的替代品（英文） |
+| [DUEL_AI_ONE.md](duel/DUEL_AI_ONE.md) | 一顆腦給所有角色用的統一 AI（2026-12-22 起，第 2 階段完成：所有角色）：通用 CPU 照常打，旁邊用真實模擬往前演練同一份按鍵清單，明顯更好才改；公平性、難度、設定與勝率（英文） |
 | [DUEL_AI_MCTS.md](duel/DUEL_AI_MCTS.md) | 核心 AI 全面換成 MCTS + fuzzy + 學習型（2026-11-08 起，進行中）：決定、五階段計畫、依文獻回顧定的設計（英文；文獻：`research/ai-mcts-fuzzy-learning/`） |
 | [DUEL_AI_STRATEGY.md](duel/DUEL_AI_STRATEGY.md) | 用 dream-rsi 找出跨角色的策略庫，再由 fuzzy + Decoupled UCT 在動作層之上挑策略（2026-11-08 起，進行中；英文） |
 | [DUEL_AI_TEACHER.md](duel/DUEL_AI_TEACHER.md) | 離線 MCTS 老師與遊戲中的即時 MCTS（2026-11-07 起）：「像人、讀得懂」的 CPU；模擬存檔、離線搜尋、老師表，§9 起所有組合的中立改用輕量模型上的即時 MCTS（英文） |
@@ -84,6 +85,7 @@ Lisp 引擎的實作紀錄：程式碼 2026-12 起在分支 `lisp-archive`，遊
 | [STYLE_STORM_RESEARCH.md](style/STYLE_STORM_RESEARCH.md) | 《究極風暴》畫風解析，加上久保帶人畫風與千年血戰篇動畫的研究：角色著色、墨線、手繪式特效、鏡頭、舞台，附來源與可信度標記（英文，開頭有中文摘要） |
 | [STYLE_STORM_DESIGN.md](style/STYLE_STORM_DESIGN.md) | SOUL DUEL 改成《究極風暴》畫風的設計 v4（究極風暴技術 × 久保帶人的黑白語言）：引擎算圖改動、特效系統、各招式重新設計、奧義鏡頭、舞台、預算、分階段計畫與驗收、辯論紀錄（英文，開頭有中文摘要與待決事項） |
 | [STYLE_INKWASH.md](style/STYLE_INKWASH.md) | 戰鬥特效改成水墨暈染：墨色濃淡、暈開、飛白、紙紋，範圍是全部戰鬥特效（2026-12-14 起；英文） |
+| [STYLE_MIX.md](style/STYLE_MIX.md) | NPR + PBR 混合渲染（2026-12-25 定案，現在的畫風）：每個表面的材質、霧面規則（只有鋼與冰有高光）、投影、成本；`?mix=0` 看原本的賽璐璐（英文） |
 | [FX_JSON.md](style/FX_JSON.md) | 特效與過場做成 JSON（`fx.json` / `cines.json`）：運算式、圖層種類、事件種類、用 `?data=dev` 調整、怎麼新增（2026-12-20；英文） |
 | [DATA_FORMAT.md](bevy/DATA_FORMAT.md) | 每個資料檔（`rs/duel-data/data/`：moves、kits、clips、poses、rig、bodies、weapons、tables、tuning…）的欄位、單位、意義與讀取者；改資料的流程（2026-12-20；英文） |
 | [FACES.md](style/FACES.md) | 角色臉部照原作重做（2026-12-17）：一護、檜佐木的 M 形凹下巴改成 V 字下巴，劍八的長臉下半往下收窄；原作臉型研究在 `research/faces/`（英文） |
@@ -128,7 +130,8 @@ Rust + Bevy 移植（2026-11-26 起；M5 一致性掃尾的自動閘門 2026-12-
 | [roguelike/digest.md](research/roguelike/digest.md) | roguelike／roguelite 設計要點彙整（核心支柱、關卡路線、獎勵與 build、meta 進度、格鬥遊戲先例、陷阱），以及對應到 ENDLESS 的 12 個選項，附來源（英文，2026-10-22） |
 | [kenpachi-rework/](research/kenpachi-rework/) | 劍八重做的研究：`canon-looks.md` 各型態的原作外觀與建模清單，`motion-refs.md` 各場戰鬥的打法、遊戲參考與三個型態的招式動作清單（英文，附來源與可信度，2026-10-08）；`combat-refs.md` 戰鬥模組的參考研究：各武器的動作分析、狂戰士與霸體機制、格鬥設計理論、原作節拍轉模組，證據在 `combat/`（英文，已逐頁核對，2026-11-02） |
 | [yamamoto-rework/](research/yamamoto-rework/) | 山本總隊長（千年血戰篇）重做的研究：`canon-looks.md` 各狀態的原作外觀與建模清單，`motion-refs.md` 各場戰鬥的打法、RoS 等遊戲參考、原型表與各型態的招式動作清單（英文，附來源與 A～D 等級，2026-10-13） |
-| [ichigo-rework/](research/ichigo-rework/) | 黑崎一護（千年血戰篇）重做的研究：`canon-looks.md` 原作外觀（短刀正手握、TYBW 服裝），`canon-motion.md` 各場戰鬥的打法，`style-refs.md` 其他遊戲與動漫的大劍／雙刀風格、原型表、演出技巧與動作清單（英文，附來源與 A～D 等級，2026-10-14） |
+| [ichigo-rework/](research/ichigo-rework/) | 黑崎一護（千年血戰篇）重做的研究：`canon-looks.md` 原作外觀（短刀正手握、TYBW 服裝），`canon-motion.md` 各場戰鬥的打法，`style-refs.md` 其他遊戲與動漫的大劍／雙刀風格、原型表、演出技巧與動作清單（英文，附來源與 A～D 等級，2026-10-14）；`getsuga-kikons.md` 兩段月牙毀魂技在原作與動畫裡的樣子（2026-12-25） |
+| [awaken-cines/](research/awaken-cines/) | 露琪亞與利捷覺醒過場的分鏡，與新動作 `ru-zero-circle` 的來源（2026-12-25） |
 | [lille-ai-drsi/](research/lille-ai-drsi/) | 利傑巴羅自適應 AI 的 dream-rsi 工作區（DUEL_LILLE §24）：凍結的 baseline（lille.lisp、proposal、40／80 場分數、NORMAL 漂移參考值）、drsi 設定與 policy，加上 coordinator 腳本（`brief.py`、`step.sh`、`rescore.sh`）；見其 README |
 | [lille2-ai-drsi/](research/lille2-ai-drsi/) | Lille II 風格化 AI 的 dream-rsi 工作區（DUEL_LILLE_V3 §22）：兩輪 16 格、合併版、coordinator 腳本；見其 README |
 | [hisagi-ai-drsi/](research/hisagi-ai-drsi/) | 檜佐木風格化 AI 的 dream-rsi 工作區（DUEL_HISAGI §25）：凍結的 baseline、drsi 設定與 policy、coordinator 腳本（`brief.py`、`step.sh`、`rescore.sh`、`splice-tests.py`）；見其 README |

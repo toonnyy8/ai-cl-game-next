@@ -1417,7 +1417,7 @@ beat every class at range; now it is judged as the segment that fired it (DUEL_C
 - Counters at range besides a Step, a Hoho or closing in: a J pressed into the wave's arrival. PRACTICE's GUARD ALL dummy does it
   (`dummy-wave-threat`, flow.lisp). Wave vs wave (JUJISHO cutting a wave, `ichigo-cut`) is unchanged.
 
-## The two Getsuga Kikons redrawn (2026-12-25, prototype; DEVLOG §963)
+## The two Getsuga Kikons redrawn (2026-12-25, DEVLOG §963, §965; approved: the user, 「順暢，體驗都不錯 請繼續」)
 
 The user: 「我希望你能重新調查一遍毀魂技的「王虛閃光+月牙天沖」與卍解的「漆黑月牙天沖」在原作與動畫中的風格與表現，並以現在的美術風格重新製作更加符合原作的演出。」
 Research: `docs/research/ichigo-rework/getsuga-kikons.md`. `duel-look/src/cine/ichigo.rs`; places and damage as before.
@@ -1425,6 +1425,7 @@ Research: `docs/research/ichigo-rework/getsuga-kikons.md`. `duel-look/src/cine/i
 **Pace** (the user after the playtest, the same day: 「一護的兩個月牙天沖毀魂技節奏都太快了，還沒看清楚每個鏡頭的動作就結束了」): lengths 186 / 180 → 326 f
 (`duel-sim/src/ichigo/cine.rs`; holds 150 / 124 → 250 / 200), no shot under half a second but the silent white-out (24 f); the
 cutting clips run at 0.4 / 0.3 speed so the wind-up is seen before the blade comes down. The debug stills step 6 f in these two.
+Then the black one's tail, after the sweep, 180 → 126 f, the whole 326 → **272 f** (the user: 「一護卍解的月牙毀魂技後面月牙打出後的場景有點太慢了」).
 
 **`ic-kikon-cine`** (326 f). The old one flew the *charge* (the violet ring with gold spikes) at the victim.
 
@@ -1438,17 +1439,17 @@ cutting clips run at 0.4 / 0.3 speed so the wind-up is seen before the blade com
 | 216–262 | orange dust, he a black shape: the arc sweeps past, thin magenta rim, white-hot outside, dark inside with glitter |
 | 262–326 | the hit; the arc breaks into red-pink flakes; Ichigo down low, blade trailing |
 
-**`ic-kessa-getsuga-cine`** (326 f). The old one had a blood rim and the arena's own colours.
+**`ic-kessa-getsuga-cine`** (272 f). The old one had a blood rim and the arena's own colours.
 
 | Frames | Picture |
 |---|---|
 | 14–60 | crimson dark: black strands curl into the blade, red embers |
 | 60–112 | pale ground, he a silhouette: black brush strokes break out; the title in ink |
 | 112–146 | one white-blue sweep, slow |
-| 146–170 | a white-out, two figures, silence |
-| 170–212 | all grey: the black ring, white light inside it, rays |
-| 212–252 | inside the ring: a black point above, one below, he between them |
-| 252–290 | crimson: two black bars with a pale edge |
-| 290–326 | the ring goes out from the inside, the rim last; the colour returns |
+| 146–164 | a white-out, two figures, silence |
+| 164–196 | all grey: the black ring, white light inside it, rays |
+| 196–222 | inside the ring: a black point above, one below, he between them |
+| 222–250 | crimson: two black bars with a pale edge |
+| 250–272 | the ring goes out from the inside, the rim last; the colour returns |
 
 New drawing tools: `fx::paint::paint_band` (a curved band of flakes, can burst), `fx::shapes::fx_fan` (a solid fan).
