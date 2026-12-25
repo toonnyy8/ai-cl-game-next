@@ -461,7 +461,7 @@ def kenpachi(glb, png):
     add('face-hurt', 'eye', a)
     add('face-hurt', 'teeth', b)
     add('face-hurt', 'eye', d.line([(315, 658), (393, 664), (470, 658)], [2, 4, 2], .0024))
-    put = lambda bodies, tags, keep: store({'bodies.json': bodies}, tags, (1.3, 1.41, 1.3), .016, keep, 1.0,
+    put = lambda bodies, tags, keep: store({'bodies.json': bodies}, tags, (1.5, 1.62, 1.5), .018, keep, 1.0,
                                             neck=[[0, -.02, -.012, .062, .056], [0, .03, -.018, .050, .036], [0, .1, -.022, .046, .034]], also=shaded_neck)
     put(['kenpachi', 'kenpachi-nomi'], t, ())
     # the oni's black marks, painted: the brow's middle, over the brows, round the eyes, down the cheeks and along the jaw
