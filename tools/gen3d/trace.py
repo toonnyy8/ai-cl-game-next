@@ -44,7 +44,7 @@ for name, k in (('line', line), ('shade', shade), ('white', white)):
             k[lab == i] = 0
     for j, r in enumerate(names):
         cs, _ = cv2.findContours(k * (own == j + 1), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
-        out[r][name] = [(cv2.approxPolyDP(c, .4 * S, True)[:, 0] / S).round(2).tolist() for c in cs if cv2.contourArea(c) > 3 * S * S]
+        out[r][name] = [(cv2.approxPolyDP(c, (.35 if j else .6) * S, True)[:, 0] / S).round(2).tolist() for c in cs if cv2.contourArea(c) > 3 * S * S]
         print(r, name, len(out[r][name]), 'contours', sum(map(len, out[r][name])), 'points')
 json.dump(out, open(a.out, 'w'))
 # a look at what was taken

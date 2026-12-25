@@ -219,7 +219,7 @@ class Draw:
         """Between two curves of px points, both from left to right."""
         return self.decal([list(top) + list(bottom)[::-1]], off)
 
-    def decal(self, contours, off, step=11, jump=.012):
+    def decal(self, contours, off, step=16, jump=.012):
         """The sheet's own shapes (trace.py's contours, holes among them) laid on the skin: cut into triangles small enough to follow it. Where
         one would hang between the jaw and the neck behind it, it stays on the nearer."""
         pts, seg = [], []
@@ -346,7 +346,7 @@ SKIN = lambda h, s, v, p: (v > .60) & (h < 45) & (s > .08)
 
 def rukia(glb, png):
     s = Sheet(png, 478, 785, 350)
-    m, h = cut(glb, s, {'skin': SKIN, 'hair': DARK}, tris=5200, lip=(.0635, .0525),
+    m, h = cut(glb, s, {'skin': SKIN, 'hair': DARK}, tris=4200, lip=(.0635, .0525),
                force=[('skin', [(178, 384), (296, 400), (300, 470), (285, 520), (190, 515), (168, 470)]), ('skin', [(384, 400), (505, 380), (540, 440), (530, 515), (430, 520), (402, 480), (385, 425)]),
                       ('skin', [(230, 540), (338, 540), (400, 620), (425, 670), (350, 772), (270, 700)])],
                flat=((235, 475, 85, 50), (470, 475, 85, 50)), calm={'hair': .55, 'skin': .74})
@@ -388,7 +388,7 @@ def rukia(glb, png):
 
 def hisagi(glb, png):
     s = Sheet(png, 450, 766, 342)
-    m, h = cut(glb, s, {'skin': lambda h, s, v, p: (v > .50) & (h < 50) & (s > .12) | (h > 190) & (h < 260) & (s > .35) & (v > .35), 'hair': DARK}, tris=6200, lip=(.0645, .0555), floor={'skin': .030}, clear=[('hair', [(196, 440), (312, 436), (318, 600), (190, 600)])],
+    m, h = cut(glb, s, {'skin': lambda h, s, v, p: (v > .50) & (h < 50) & (s > .12) | (h > 190) & (h < 260) & (s > .35) & (v > .35), 'hair': DARK}, tris=4900, lip=(.0645, .0555), floor={'skin': .030}, clear=[('hair', [(196, 440), (312, 436), (318, 600), (190, 600)])],
                force=[('skin', [(392, 428), (505, 398), (520, 470), (520, 580), (470, 690), (400, 762), (290, 762), (230, 690), (225, 560), (265, 480), (345, 470)]), ('skin', [(205, 436), (300, 436), (330, 470), (200, 468)])],
                flat=((250, 450, 55, 24), (437, 450, 60, 24)), calm={'hair': .45})
     d = Draw(s, h)
@@ -429,7 +429,7 @@ def shaded_neck(spec):
 def kenpachi(glb, png):
     s = Sheet(png, 485, 787, 393)
     face = [(250, 372), (330, 352), (388, 372), (460, 350), (532, 372), (545, 470), (545, 600), (470, 735), (430, 782), (355, 782), (315, 735), (240, 600), (240, 470)]
-    m, h = cut(glb, s, {'skin': lambda h, s, v, p: (v > .45) & (h < 38) & (s > .15) & (s < .62) & (p[:, 2] > -.045), 'hair': lambda h, s, v, p: (v < .34) | (h > 38) & (h < 65) & (s > .62) | (h > 190) & (v < .5) | (p[:, 2] < -.055) & (p[:, 1] > .02)}, tris=8600, lip=(.0697, .0600), crumbs=110, ears=(.047, .5),
+    m, h = cut(glb, s, {'skin': lambda h, s, v, p: (v > .45) & (h < 38) & (s > .15) & (s < .62) & (p[:, 2] > -.045), 'hair': lambda h, s, v, p: (v < .34) | (h > 38) & (h < 65) & (s > .62) | (h > 190) & (v < .5) | (p[:, 2] < -.055) & (p[:, 1] > .02)}, tris=6000, lip=(.0697, .0600), crumbs=110, ears=(.047, .5),
                force=[('skin', face)], floor={'skin': -.004}, flat=((310, 485, 50, 22), (472, 485, 50, 22), (393, 660, 95, 30)), calm={'hair': .35, 'skin': .55})
     d = Draw(s, h)
     t = {q: [] for q in ('-', 'face-neutral', 'face-shout', 'face-hurt')}
@@ -492,7 +492,7 @@ def yamamoto(glb, png):
         x = p[:, 0] * np.interp(t, [0, .3, .7, 1, 1.04], [1, 1, .62, .10, .02])
         z = np.where(t > 0, f - (zf - p[:, 2]) * np.interp(t, [0, .25, .7, 1], [1, .75, .45, .10]), p[:, 2])
         return np.stack([x, y, z], 1)
-    m, h = cut(glb, s, {'skin': lambda h, s, v, p: (h < 45) & (s > .22) & (v > .35), 'beard': lambda h, s, v, p: (s < .16) & (v > .50) | (p[:, 1] < -.01) & (p[:, 2] > -.005)}, tris=6800, lip=(.0790, .0700),
+    m, h = cut(glb, s, {'skin': lambda h, s, v, p: (h < 45) & (s > .22) & (v > .35), 'beard': lambda h, s, v, p: (s < .16) & (v > .50) | (p[:, 1] < -.01) & (p[:, 2] > -.005)}, tris=5200, lip=(.0790, .0700),
                force=[('skin', [(66, 30), (300, 30), (300, 205), (240, 212), (182, 235), (125, 212), (66, 205)]), ('skin', [(80, 262), (155, 252), (182, 240), (212, 252), (285, 262), (280, 320), (215, 352), (182, 370), (150, 352), (85, 320)])],
                flat=((120, 272, 44, 24), (236, 272, 44, 24)), calm={'beard': .12, 'skin': .55}, balls={'beard': V([0, .05, -.06])}, bend=bend)
     d = Draw(s, h)
@@ -538,7 +538,7 @@ def lille(glb, png):
     s = Sheet(png, 512, 850, 236)
     g, down = 1.42, .014
     m, h = cut(glb, s, {'skin': lambda h, s, v, p: (h < 40) & (s > .30) & (v > .15) & (v < .75), 'green': lambda h, s, v, p: (h > 60) & (h < 170) & (s > .25), 'hair': lambda h, s, v, p: (h > 25) & (h < 75) & (s > .06) & (s < .40) & (v > .62),
-                          'white': lambda h, s, v, p: (s < .08) & (v > .82) & (p[:, 1] > .15) & (p[:, 2] > -.03)}, tris=6400, lip=(.0633, .0600), crumbs=60,
+                          'white': lambda h, s, v, p: (s < .08) & (v > .82) & (p[:, 1] > .15) & (p[:, 2] > -.03)}, tris=5300, lip=(.0633, .0600), crumbs=60,
                force=[('skin', [(100, 480), (195, 490), (236, 505), (280, 490), (385, 480), (400, 530), (400, 640), (375, 720), (330, 800), (285, 845), (190, 845), (145, 800), (100, 720), (75, 640), (80, 530)])],
                flat=((145, 512, 58, 24), (340, 512, 58, 24)), soft={'green': 2}, calm={'green': .30, 'hair': .5, 'skin': .55}, balls={'green': V([0, .185, -.02]), 'white': V([0, .185, -.02])})
     d = Draw(s, h)
