@@ -15,7 +15,7 @@ from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from clay import ear  # noqa: E402
+
 from sculpt import BACK, COLS, ROWS, V, Hair, Head, Mesh, curve, dirn, eye, face_front, spline, tube, unit  # noqa: E402
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../rs/duel-data/data')
@@ -252,11 +252,12 @@ def hsv(c):
 
 # ---------------------------------------------------------------- Ichigo
 
-def frame(path, eye, eye_y=.119, chin_y=.034, lip=(.065, .0555)):
+def frame(path, eye, chin=0.0, eye_y=.119, chin_y=.034, lip=(.065, .0555)):
     """Put a neckless head on the joint: its lowest point the chin, EYE of its height the eye line; LIP: (y, z) of the face's front there."""
     v, f, c = arr(load(path))
     lo, hi = v[:, 1].min(), v[:, 1].max()
-    k = (eye_y - chin_y) / (eye * (hi - lo))
+    k = (eye_y - chin_y) / ((eye - chin) * (hi - lo))
+    lo += chin * (hi - lo)
     q = (v - [0, lo, 0]) * k + [0, chin_y, 0]
     m = (np.abs(q[:, 0]) < .010) & (np.abs(q[:, 1] - lip[0]) < .004)
     dz = lip[1] - q[m][:, 2].max()
@@ -273,59 +274,77 @@ def neck(r=.0365, z=-.014, y0=.078, y1=.012, rz=1.05):
     return m
 
 
+def cut_up(path, place, hair_p, tris=6500, soft=(2, 6), calm=(.42, .66), floor=.016, flat=((.028, .119, .021, .011),)):
+    """The generated head itself, made light: smoothed a touch, collapsed to TRIS, split into hair and skin by the colours under each
+    triangle, its normals from the dense mesh turned CALM of the way toward a ball's. The neck narrows into the body's own."""
+    g = Dense(path, place, hair_p)
+    v = np.where(g.x[:, None] > .5, relax(relax(g.v, g.e, g.deg, soft[0]), g.e, g.deg, soft[0], -.52), relax(g.v, g.e, g.deg, soft[1]))
+    # the sockets made smooth: the eyes are drawn on them
+    w = np.zeros(len(v))
+    for x, y, rx, ry in flat:
+        w = np.maximum(w, np.clip(1.6 - 1.6 * np.hypot((np.abs(v[:, 0]) - x) / rx, (v[:, 1] - y) / ry), 0, 1) * (v[:, 2] > .02) * (g.x < .5))
+    for _ in range(60):
+        v = v + w[:, None] * (relax(v, g.e, g.deg, 1) - v)
+    n = normals(relax(v, g.e, g.deg, 8), g.f)
+    me = bpy.data.meshes.new('d')
+    me.from_pydata([(-p[0], -p[2], p[1]) for p in v], [], g.f.tolist())
+    ob = bpy.data.objects.new('d', me)
+    bpy.context.scene.collection.objects.link(ob)
+    md = ob.modifiers.new('d', 'DECIMATE')
+    md.ratio = tris / len(g.f)
+    lm = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    lm.calc_loop_triangles()
+    lv, lf = np.empty(len(lm.vertices) * 3), np.empty(len(lm.loop_triangles) * 3, int)
+    lm.vertices.foreach_get('co', lv)
+    lm.loop_triangles.foreach_get('vertices', lf)
+    lv, lf = FROM(lv.reshape(-1, 3)), lf.reshape(-1, 3)
+    kd = KDTree(len(v))
+    for i, p in enumerate(v):
+        kd.insert(Vector(p), i)
+    kd.balance()
+    near = lambda p, k: [j for _, j, _ in kd.find_n(Vector(p), k)]
+    ln = V([unit(n[near(p, 6)].sum(0)) for p in lv])
+    fx = V([g.x[[j for q in (lv[t].mean(0), .5 * (lv[t[0]] + lv[t[1]]), .5 * (lv[t[1]] + lv[t[2]]), .5 * (lv[t[2]] + lv[t[0]])) for j in near(q, 4)]].mean() for t in lf])
+    below = np.all(lv[lf][:, :, 1] < floor, axis=1)
+    w = np.clip((.050 - lv[:, 1]) / .035, 0, 1)[:, None]
+    lv = lv - w * .10 * (lv - [0, 0, -.012]) * [1, 0, 1]
+    out = []
+    for hair, k in ((True, calm[0]), (False, calm[1])):
+        t = lf[((fx > .5) == hair) & ~below]
+        c = V([0, .150, -.020]) if hair else V([0, .115, -.045])
+        b = unit_rows(lv - c)
+        low = np.clip((.150 - lv[:, 1]) / .03, 0, 1) * np.clip((.02 - lv[:, 2]) / .03, 0, 1)  # (the nape's many small points: one plane)
+        kk = (k + (.86 - k) * low)[:, None] if hair else k * (1 - .85 * np.clip(1 - np.linalg.norm((lv - [0, .085, .062]) / [.018, .022, .03], axis=1), 0, 1)[:, None])
+        nn = unit_rows(ln + kk * (b - ln))
+        if not hair:  # (under the jaw the neck is in its shadow)
+            u = (np.clip((.052 - lv[:, 1]) / .012, 0, 1) * np.clip((.036 - lv[:, 2]) / .010, 0, 1))[:, None]
+            nn = unit_rows(nn + u * (V([0, -1, 0]) - nn))
+        ids = np.unique(t)
+        to = np.full(len(lv), -1)
+        to[ids] = np.arange(len(ids))
+        out.append(Mesh(lv[ids], to[t], nn[ids]))
+    print('hair', len(out[0].f), 'skin', len(out[1].f))
+    return out[0], out[1], Surface(v, g.f)
+
+
+def unit_rows(a):
+    return a / np.maximum(1e-9, np.linalg.norm(a, axis=1))[:, None]
+
+
 def ichigo(path):
     def hair(c, v):
         h, s, val = hsv(c)
         o = np.full(len(c), np.nan)
-        o[(s > .62) & (val > .45) & (h < 60)] = 1
-        o[(s < .50) & (s > .12) & (val > .55) & (v[:, 1] < .150)] = 0
-        o[v[:, 1] > .175] = 1
-        o[(v[:, 1] < .090) & (v[:, 2] > -.040)] = 0
+        o[(s > .60) & (val > .40) & (h < 60)] = 1
+        o[(s < .50) & (s > .10) & (val > .50) & (v[:, 1] < .150)] = 0
+        o[v[:, 1] > .180] = 1
+        o[(v[:, 1] < .098) & (v[:, 2] > -.020)] = 0
+        o[v[:, 1] < .035] = 0
+        # (the eyes: an iris is brown, not hair)
+        box = (np.abs(v[:, 0]) > .010) & (np.abs(v[:, 0]) < .047) & (v[:, 1] > .1110) & (v[:, 1] < .1275) & (v[:, 2] > .02)
+        o[box & ~((s > .60) & (val > .66))] = 0
         return o
-    g = Dense(path, frame(path, .385), hair)
-    h = Head(HEAD)
-    h.mesh = skin(g, h, (-.055, .012, .080, .150))
-    h.bvh = h.skull = BVHTree.FromPolygons([Vector(p) for p in h.mesh.v], h.mesh.f)
-    # the mass: over the brow, above the ears, down the nape
-    line = curve([(0, 3), (25, 1), (45, -8), (60, -18), (80, -19), (92, -5), (104, 0), (118, -22), (140, -44), (180, -50)])
-    m, _ = cap(g, line, h.skull)
-    locks = []
-    for root, tip, up, mid in tips(g, .0060, .0200, lambda p: not (p[1] < .150 and p[2] > -.030) and p[1] > .085 and not (p[2] > .040 and p[1] < .218)):
-        L = np.linalg.norm(tip - root)
-        o = unit(root - V([0, .150, -.015]))
-        d = unit(.55 * unit(tip - root) + o)  # (the sheet's points stand out from the middle, straight)
-        L = min(.042, 1.2 * L + .015)
-        a = root - .012 * o
-        locks.append(lock(a, a + .5 * (root + L * d - a), root + L * d, unit(np.cross(d, np.cross([0, 0, 1], d)) + .01), .0085 + .12 * L, 5, .55))
-    print('tips', len(locks))
-    # the fringe and the sides, after the sheet: (root azimuth, root elevation, tip x, tip y, width)
-    on = lambda x, y, off: h.front(x, y, off)
-    for x0, x, y, w in ((.049, .0530, .101, .0120), (.037, .0415, .113, .0115), (.026, .0300, .104, .0120), (.015, .0170, .117, .0110), (.005, .0080, .104, .0120), (-.006, -.0050, .119, .0110),
-                        (-.016, -.0145, .107, .0120), (-.027, -.0280, .117, .0110), (-.038, -.0405, .106, .0120), (-.049, -.0530, .099, .0120)):
-        p0, p1, p2 = on(x0 * .85, .176, .009), on(.5 * (x0 + x), .146, .0120), on(x, y, .0055)
-        locks.append(lock(p0, p1, p2, V([.35 * np.sign(x) * abs(x) / .05, .2, 1]), w, 7, .34, 1.7))
-    side = lambda s, y, z, off: V([s * (h.bvh.ray_cast(Vector((s * .3, y, z)), Vector((-s, 0, 0)))[0] or Vector((s * .055, y, z)))[0] * s, y, z]) + V([s * off, 0, 0])
-    for s in (1, -1):
-        for z0, z, y, w in ((.040, .043, .100, .0120), (.029, .031, .110, .0110), (.018, .019, .096, .0115), (.007, .006, .105, .0110), (-.003, -.004, .088, .0090)):  # (between the eye and the ear)
-            locks.append(lock(side(s, .166, z0 - .006, .009), side(s, .136, .5 * (z0 + z), .0110), side(s, y, z, .0035), V([s, .1, .15 + 8 * z0]), w, 7, .34, 1.7))
-    for az, y, w in ((112, .072, .0150), (128, .062, .0160), (144, .052, .0160), (160, .050, .0165), (180, .045, .0170), (-160, .050, .0165), (-144, .052, .0160), (-128, .062, .0160), (-112, .072, .0150)):
-        o = dirn(az, 0)  # (the nape: one mass, its edge in points)
-        at = lambda yy, k: V([0, yy, -.012]) + k * o * [.95, 0, 1]
-        locks.append(lock(at(.140, .066), at(.098, .074), at(y, .066), o, w, 7, .45, 1.9))
-    er = ear(h, z=-.020, y=.112, size=.036, out=.011, tilt=14)
-    return h, m, locks, er
-
-
-HEAD = dict(  # (the hidden part's rough form; the face itself comes from the generated head)
-    eye_y=.119, top=.216, neck=(0, .046, -.006),
-    front=[(.034, .0500), (.041, .0550), (.048, .0555), (.056, .0520), (.0605, .0548), (.065, .0538), (.070, .0555), (.078, .0540), (.095, .0550), (.119, .0535), (.130, .0570), (.140, .0600), (.155, .0605),
-           (.175, .0550), (.195, .0400), (.208, .0170), (.216, .0)],
-    back=[(.034, -.030), (.08, -.052), (.11, -.070), (.14, -.078), (.17, -.074), (.195, -.052), (.209, -.030), (.216, -.012)],
-    width=[(.034, .0340), (.045, .0360), (.055, .0385), (.065, .0425), (.080, .0475), (.099, .0505), (.119, .0525), (.145, .0560), (.165, .0555), (.185, .0490), (.203, .0320), (.216, .0)],
-    side=[(.034, -.008), (.216, -.012)], square=[(.034, 1.9), (.070, 2.0), (.119, 2.35), (.216, 2.1)],
-    jaw=[(0, .0340), (.20, .0345), (.30, .0360), (.58, .0450), (.80, .0550), (.94, .0650), (1.0, .0720), (1.3, .083), (2.0, .086)],
-    nose_h=[(.0765, 0), (.080, .0035), (.0835, .0105), (.087, .0130), (.096, .0095), (.108, .0055), (.122, .0018), (.130, 0)],
-    nose_w=[(.0765, .0070), (.0835, .0095), (.087, .0085), (.096, .0068), (.122, .0045), (.130, .004)], brush=[])
+    return cut_up(path, frame(path, .496, .163, lip=(.0631, .0555)), hair)
 
 
 def mouth(h, w, y, bow=0.0, width=.0016):
@@ -339,41 +358,29 @@ def shout(h, w, up, lo, teeth):
     return out
 
 
-def ichigo_tags(h, mass, locks, er):
+def ichigo_tags(hair, skin, h):
     """The sheet's features at their measured places (docs: DEVLOG 965): narrow scowling eyes, a wide low mouth; KESSA's black half."""
     t = {k: [] for k in ('-', 'face-neutral', 'face-shout', 'face-hurt', 'shikai', 'kessa', 'mark')}
     add = lambda k, col, m, ink=0: t[k].append((col, m, ink))
     cut = lambda m, f: Mesh(m.v, [q for q in m.f if f(np.mean([m.v[i] for i in q], axis=0))], m.n)
-    skin = h.mesh
-    mass = soften(mass)
-    left = lambda p: p[0] < 0
-    add('-', 'hair', cut(mass, lambda p: not left(p)), .6)
-    for k, col in (('shikai', 'hair'), ('kessa', 'hair-k')):
-        add(k, col, cut(mass, left), .6)
-    for q in locks:
-        a = np.mean(V(q.v), axis=0)
-        q = soften(q)
-        if a[0] >= 0:
-            add('-', 'hair', q, .5)
-        else:
-            add('shikai', 'hair', q, .5)
-            add('kessa', 'hair-k', q, .5)
-    add('-', 'skin', skin, 1.1)
-    add('-', 'skin', er, .8)
-    add('-', 'skin', er.mirror(), .8)
-    add('-', 'skin', neck())
+    left = cut(hair, lambda p: p[0] < 0)
+    add('-', 'hair', cut(hair, lambda p: p[0] >= 0), .5)
+    add('shikai', 'hair', left, .5)
+    add('kessa', 'hair-k', left, .5)
+    add('-', 'skin', skin, 1.0)
     for s in (1, -1):
-        up, lo = [(0, .1152), (.3, .1186), (.7, .1212), (1, .1226)], [(0, .1144), (.35, .1128), (.7, .1132), (1, .1180)]
-        for q in eye(h, s, .0118, .0385, up, lo, (.47, .1190, .0056, .0066), .0042, .0040, crease=0):
+        up, lo = [(0, .1164), (.2, .1216), (.45, .1233), (.7, .1236), (1, .1222)], [(0, .1160), (.4, .1152), (.67, .1170), (1, .1214)]
+        for q in eye(h, s, .0145, .0425, up, lo, (.46, .1222, .0060, .0062), .0030, .0034, crease=.0030):
             add('face-neutral', *q)
-        add('face-neutral', 'brow', h.line([(s * .0056, .1208), (s * .0210, .1272), (s * .0440, .1330)], [.0040, .0046, .0008], .0018, 12))
-        for q in eye(h, s, .0118, .0385, [(a, b + .0012) for a, b in up], [(a, b - .0012) for a, b in lo], (.47, .1180, .0050, .0056), .0042, .0040, crease=0):
+        add('face-neutral', 'brow', h.line([(s * .0066, .1222), (s * .0200, .1262), (s * .0370, .1326)], [.0028, .0034, .0010], .0018, 12))
+        add('face-neutral', 'fold-s', h.line([(s * .0104, .1147), (s * .0170, .1118), (s * .0245, .1086)], [.0012, .0010, .0002], .0010, 8))
+        for q in eye(h, s, .0145, .0425, [(a, b + .0012) for a, b in up], [(a, b - .0012) for a, b in lo], (.46, .1205, .0050, .0054), .0030, .0034, crease=0):
             add('face-shout', *q)
         add('face-shout', 'brow', h.line([(s * .0055, .1222), (s * .0210, .1312), (s * .0440, .1378)], [.0052, .0056, .0010], .0018, 12))
         add('face-hurt', 'lid', h.line([(s * .011, .1130), (s * .023, .1172), (s * .040, .1160)], [.0014, .0040, .0010], .0018))
         add('face-hurt', 'lid', h.line([(s * .013, .1238), (s * .023, .1182), (s * .033, .1172)], [.0008, .0020, .0006], .0020))
         add('face-hurt', 'brow', h.line([(s * .0060, .1262), (s * .0220, .1318), (s * .0430, .1322)], [.0050, .0054, .0010], .0018, 12))
-    add('face-neutral', 'mouth', mouth(h, .0185, .0650, .0004))
+    add('face-neutral', 'mouth', mouth(h, .0186, .0631, .0008))
     for q in shout(h, .0170, .0700, .0500, .0046):
         add('face-shout', *q)
     for q in shout(h, .0175, .0690, .0580, .0050):
@@ -390,7 +397,7 @@ def ichigo_tags(h, mass, locks, er):
 def main():
     av = sys.argv[sys.argv.index('--') + 1:]
     name, path = av[:2]
-    write(['ichigo', 'ichigo-kessa'], ichigo_tags(*ichigo(path)), {'keep': ('horn', 'horn-d'), 'palette': {'hair': 0xD48A36, 'skin': 0xE0BDA2, 'fold-s': 0xA97A58}})
+    write(['ichigo', 'ichigo-kessa'], ichigo_tags(*ichigo(path)), {'keep': ('horn', 'horn-d'), 'palette': {'hair': 0xD9923C, 'skin': 0xE0BDA2, 'fold-s': 0xA97A58, 'brow': 0x9A4E18}})
 
 
 main()
