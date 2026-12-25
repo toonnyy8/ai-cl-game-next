@@ -4,7 +4,7 @@ from PIL import Image
 import argparse
 G=os.path.dirname(os.path.abspath(__file__)); C=G+'/ComfyUI'
 ap=argparse.ArgumentParser(); ap.add_argument('name'); ap.add_argument('views',nargs='+'); ap.add_argument('--seed',type=int,default=42); ap.add_argument('--res',type=int,default=1024)
-ap.add_argument('--fov',type=float,default=22); ap.add_argument('--rot',type=float,default=0); ap.add_argument('--tris',type=int,default=200000); a=ap.parse_args()
+ap.add_argument('--fov',type=float,default=22); ap.add_argument('--rot',type=float,default=0); ap.add_argument('--tris',type=int,default=200000); ap.add_argument('--trellis',action='store_true'); a=ap.parse_args()
 def prep(p,out,rot=0,ref=None):
     im=Image.open(p).convert('RGBA')
     if rot: im=im.rotate(rot,Image.BICUBIC,expand=True); im=im.crop(im.getchannel('A').getbbox())
@@ -17,9 +17,10 @@ def n(i,t,**k): P[i]={'class_type':t,'inputs':k}; return i
 names=['front','left','back','right']; mv=len(a.views)>1
 for v,p in zip(names,a.views): prep(p,f'{a.name}-{v}.png',a.rot if v=='left' else 0); n('img_'+v,'LoadImage',image=f'{a.name}-{v}.png')
 n('clip','CLIPVisionLoader',clip_name='dino_v3_L_naf_fp32.safetensors')
-n('unet','UNETLoader',unet_name='pixal3d_multiview_int8_convrot.safetensors' if mv else 'pixal3d_int8_convrot.safetensors',weight_dtype='default')
+n('unet','UNETLoader',unet_name='trellis_2_int8_convrot.safetensors' if a.trellis else 'pixal3d_multiview_int8_convrot.safetensors' if mv else 'pixal3d_int8_convrot.safetensors',weight_dtype='default')
 n('svae','VAELoader',vae_name='trellis_2_shape_vae_bf16.safetensors'); n('tvae','VAELoader',vae_name='trellis_2_texture_vae_bf16.safetensors')
 if mv: n('cond','Pixal3DMultiViewConditioning',clip_vision_model=['clip',0],fov=a.fov,**{v:['img_'+v,0] for v,_ in zip(names,a.views)})
+elif a.trellis: n('cond','Trellis2Conditioning',clip_vision_model=['clip',0],image=['img_front',0])
 else: n('cond','Pixal3DConditioning',clip_vision_model=['clip',0],image=['img_front',0],camera_angle_x=a.fov)
 W=json.load(open(G+'/nodes.json')) if os.path.exists(G+'/nodes.json') else None
 def ks(i,model,pos,neg,lat,seed,steps,cfg,sch): n(i,'KSampler',model=model,seed=seed,steps=steps,cfg=cfg,sampler_name='euler',scheduler=sch,positive=pos,negative=neg,latent_image=lat,denoise=1.0)

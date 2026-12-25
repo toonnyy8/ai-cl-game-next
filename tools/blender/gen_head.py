@@ -15,7 +15,8 @@ from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from sculpt import V, Head, Mesh, curve, eye, face_front, spline, unit  # noqa: E402
+from clay import ear  # noqa: E402
+from sculpt import BACK, COLS, ROWS, V, Hair, Head, Mesh, curve, dirn, eye, face_front, spline, tube, unit  # noqa: E402
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../rs/duel-data/data')
 FROM = lambda p: np.stack([-p[:, 0], p[:, 2], -p[:, 1]], 1)  # (Blender's -> the joint frame: x his right, y up, z forward)
@@ -83,67 +84,130 @@ class Surface(Head):
         self.bvh = BVHTree.FromPolygons([Vector(p) for p in v], [list(map(int, t)) for t in f])
 
 
-def build(path, place, hair_p, tris=4600, neck=None, calm=(.7, .6), soft=(5, 20)):
-    """PLACE(v) -> v on the joint; HAIR_P(rgb, v): 1 hair, 0 skin, nan unsure a point. Returns (hair Mesh, skin Mesh, Surface)."""
-    ob = load(path)
-    v, f, c = arr(ob)
-    v = place(v)
-    e = edges(f)
+class Dense:
+    """The generated head on the joint: its points (V raw, S smoothed a little, M smoothed until only the masses are left), how much each
+    is hair (X), and the rays into it."""
+
+    def __init__(self, path, place, hair_p):
+        v, self.f, c = arr(load(path))
+        self.v = v = place(v)
+        self.e = e = edges(self.f)
+        self.deg = deg = np.maximum(1, np.bincount(e.ravel(), minlength=len(v)))[:, None]
+        h = hair_p(c, v)
+        sure = ~np.isnan(h)
+        x = np.where(sure, h, .5)[:, None]
+        for _ in range(60):  # (the sure points hold, the rest take their neighbours')
+            x = np.where(sure[:, None], np.where(sure, h, 0)[:, None], relax(x, e, deg, 1, 1.0))
+        self.x = relax(x, e, deg, 6)[:, 0]
+        self.s = relax(v, e, deg, 14)
+        self.m = relax(v, e, deg, 170)
+        tree = lambda q: BVHTree.FromPolygons([Vector(p) for p in q], self.f.tolist())
+        self.ts, self.tm = tree(self.s), tree(self.m)
+
+    def hit(self, tree, o, d):
+        """The outermost surface from O along D: (radius, how much hair)."""
+        h = tree.ray_cast(Vector(o + .4 * d), Vector(-d))
+        return (np.linalg.norm(V(h[0]) - o), self.x[self.f[h[2]]].mean()) if h[0] is not None else (np.nan, 1.0)
+
+
+C = V([0, .112, -.012])
+
+
+def skin(g, h, ears, top=.216, lift=.004):
+    """A clean face: H's own quads (a Head's grid) laid on the generated face by rays from C; where hair or an ear is in the way the
+    surface is spanned from its surroundings. Returns the Mesh with calm normals."""
+    v = V(h.mesh.v)
+    d = v - C
+    base = np.linalg.norm(d, axis=1)
+    d = d / base[:, None]
+    r, known = base.copy(), np.zeros(len(v), bool)
+    for i, q in enumerate(d):
+        a, hair = g.hit(g.ts, C, q)
+        p = C + a * q
+        ear_ = abs(p[0]) > .044 and ears[0] < p[2] < ears[1] and ears[2] < p[1] < ears[3]
+        known[i] = hair < .25 and not ear_ and np.isfinite(a) and p[1] < .150 and q[2] > -.75
+        if known[i]:
+            r[i] = a
+    e = edges(V(h.mesh.f, int))
     deg = np.maximum(1, np.bincount(e.ravel(), minlength=len(v)))[:, None]
-    # hair or skin: the sure points hold, the rest take their neighbours'
-    h = hair_p(c, v)
-    sure = ~np.isnan(h)
-    x = np.where(sure, h, .5)[:, None]
-    for _ in range(60):
-        x = np.where(sure[:, None], np.where(sure, h, 0)[:, None], relax(x, e, deg, 1, 1.0))
-    x = relax(x, e, deg, 6)[:, 0]
-    # one clean mass of hair, a face without the drawing's engraved lines: SOFT rounds of smoothing, then the small loose tufts are gone
-    def taubin(q, n):  # (smooth, then swell back: the points of the hair, the nose and the chin keep their length)
-        for _ in range(n):
-            q = relax(relax(q, e, deg, 1, .5), e, deg, 1, -.52)
-        return q
-    v = np.where(x[:, None] > .5, taubin(v, soft[0]), taubin(v, soft[1]))
-    co = np.stack([-v[:, 0], -v[:, 2], v[:, 1]], 1)
-    ob.data.vertices.foreach_set('co', co.ravel())
-    ob.data.update()
-    # calm normals: of the surface smoothed, turned toward a ball's
-    vs = relax(v, e, deg, 25)
-    n = normals(vs, f)
-    # the light mesh: collapse the dense one (Blender's own points moved to the joint frame's numbers do not matter to it)
-    md = ob.modifiers.new('d', 'DECIMATE')
-    md.ratio = tris / len(f)
-    dg = bpy.context.evaluated_depsgraph_get()
-    me = ob.evaluated_get(dg).to_mesh()
-    me.calc_loop_triangles()
-    lv, lf = np.empty(len(me.vertices) * 3), np.empty(len(me.loop_triangles) * 3, int)
-    me.vertices.foreach_get('co', lv)
-    me.loop_triangles.foreach_get('vertices', lf)
-    lv, lf = FROM(lv.reshape(-1, 3)), lf.reshape(-1, 3)
-    if neck is not None:
-        lf = lf[~np.all(lv[lf][:, :, 1] < neck, axis=1)]
-    kd = KDTree(len(v))
-    for i, p in enumerate(v):
-        kd.insert(Vector(p), i)
-    kd.balance()
-    near = [[j for _, j, _ in kd.find_n(Vector(p), 8)] for p in lv]
-    ln = V([unit(n[q].sum(0)) for q in near])
-    lx = V([x[q].mean() for q in near])
-    # a triangle is hair when most of what lies under it is
-    mid = [kd.find_n(Vector(lv[t].mean(0)), 5) for t in lf]
-    fx = V([.5 * lx[t].mean() + .5 * np.mean([x[j] for _, j, _ in m]) for t, m in zip(lf, mid)])
+    # what is hidden: the base head's radius, corrected by what the seen part needed
+    k = np.where(known, r / base, 1.0)[:, None]
+    k0 = k.copy()
+    for _ in range(300):
+        k = np.where(known[:, None], k0, relax(k, e, deg, 1, 1.0))
+    r = base * k[:, 0] - np.where(known, 0, .0015)
+    v = C + d * r[:, None]
+    sm = relax(v, e, deg, 2, .5)
+    front = np.clip((d[:, 2] - .55) / .2, 0, 1)[:, None]  # (keep the nose and the lips, ease the cheeks and the jaw)
+    v = front * v + (1 - front) * sm
+    v = .5 * (v + 0) + .5 * v
+    f = V(h.mesh.f, int)
+    n = normals(relax(v, e, deg, 1), f)
+    ball = v - V([0, .115, -.045])
+    ball /= np.linalg.norm(ball, axis=1)[:, None]
+    nose = np.clip(1 - np.linalg.norm((v - [0, .085, .062]) / [.020, .022, .03], axis=1), 0, 1)[:, None]
+    n = n + (.62 * (1 - nose)) * (ball - n)
+    return Mesh(v, f, n / np.linalg.norm(n, axis=1)[:, None])
+
+
+def cap(g, line, scalp, off=.002, over=.0065, n=44, rows=11, c=V([0, .150, -.016])):
+    """The hair's mass: rays into the smoothed head from the crown down to LINE(az) (an elevation from C'), closed to the scalp there."""
+    grid = []
+    for i in range(rows + 1):
+        t = i / rows
+        row = []
+        for j in range(n):
+            az = 360 * j / n
+            e0 = line(az if az <= 180 else 360 - az)
+            d = dirn(az, 89.5 - (89.5 - e0) * t ** .92)
+            a, _ = g.hit(g.tm, c, d)
+            q = scalp.ray_cast(Vector(c + .4 * d), Vector(-d))[0]  # (always outside the skin, thin at its edge)
+            row.append(max(a, np.linalg.norm(V(q) - c) + over * (1 - .6 * t ** 4)) if q is not None else a)
+        grid.append(row)
+    a = V(grid)
+    for _ in range(3):  # (a ray through a gap: its neighbours' radius)
+        m = np.nanmedian(np.stack([np.roll(a, 1, 1), np.roll(a, -1, 1), a]), axis=0)
+        a = np.where(np.isfinite(a), .5 * a + .5 * m, m)
     out = []
-    for hair, k in ((True, calm[0]), (False, calm[1])):
-        t = lf[(fx > .5) == hair]
-        ball = lv - V([0, .15, -.02] if hair else [0, .115, -.045])
-        ball /= np.linalg.norm(ball, axis=1)[:, None]
-        nn = ln + k * (ball - ln)
-        nn /= np.linalg.norm(nn, axis=1)[:, None]
-        ids = np.unique(t)
-        to = np.full(len(lv), -1)
-        to[ids] = np.arange(len(ids))
-        out.append(Mesh(lv[ids], to[t], nn[ids]))
-    print('dense', len(f), 'hair', len(out[0].f), 'skin', len(out[1].f))
-    return out[0], out[1], Surface(vs, f)
+    for i in range(rows + 1):
+        t = i / rows
+        out.append([c + (a[i, j] + off * (1 - t)) * dirn(360 * j / n, 89.5 - (89.5 - line(min(360 * j / n, 360 - 360 * j / n))) * t ** .92) for j in range(n)])
+    out.append([c + .93 * (p - c) for p in out[-1]])  # (turned in under its edge)
+    return Mesh().grid(out, close=True).outward(c), out
+
+
+def tips(g, least=.007, apart=.011, where=lambda p: True):
+    """The generated hair's points: where the raw surface stands farthest off the smoothed one: [(root, tip, root normal, mid)]."""
+    d = np.linalg.norm(g.v - g.m, axis=1) * (g.x > .6)
+    n = normals(g.m, g.f)
+    out = []
+    for i in np.argsort(-d):
+        if d[i] < least:
+            break
+        p = g.v[i]
+        if any(np.linalg.norm(p - q[1]) < apart for q in out) or not where(p):
+            continue
+        k = (np.linalg.norm(g.v - .5 * (g.v[i] + g.m[i]), axis=1) < .006) & (d > .3 * d[i])
+        out.append((g.m[i], p, n[i], g.v[k].mean(0) if k.any() else .5 * (g.m[i] + p)))
+    return out
+
+
+def lock(root, mid, tip, up, w, n=6, thick=.6, full=1.0):
+    """One clean lock from inside the mass at ROOT through MID to TIP: a wedge, broad at its root, tapering straight to a point (FULL > 1
+    keeps it broad longer)."""
+    t = np.linspace(0, 1, n)
+    wide = w * (1 - t ** (1.15 * full))
+    return tube(list(spline(V([root, mid, tip]), t)), list(wide), list(thick * wide), lambda i, p: up)
+
+
+def soften(m, c=V([0, .150, -.020]), k=.82):
+    """Hair's normals: a ball's, a little of the lock's own, so the mass shades as one."""
+    v, f = V(m.v), V(m.f, int)
+    n = normals(v, f)
+    b = v - c
+    b /= np.linalg.norm(b, axis=1)[:, None]
+    n = n + k * (b - n)
+    return Mesh(v, f, n / np.linalg.norm(n, axis=1)[:, None])
 
 
 def write(bodies, tags, extra):
@@ -158,7 +222,11 @@ def write(bodies, tags, extra):
         order = ['-'] + [t for k, t in enumerate(map(tag, old)) if t not in list(map(tag, old))[k + 1:] and t != '-']
         out, n = ['head'], 0
         for t in order:
+            one = {}
             for col, m, ink in tags.get(t, []):
+                key = (col, ink, m.n is not None)
+                one[key] = one[key].add(m) if key in one else Mesh(m.v, m.f, m.n)
+            for (col, ink, _), m in one.items():
                 v, f, nr, k = m.pack()
                 n += k
                 out.append(['mesh', 'v', v, 'f', f] + (['n', nr] if nr else []) + ['c', col] + (['tag', t] if t != '-' else []) + (['ink', ink] if ink is not None else []))
@@ -214,7 +282,50 @@ def ichigo(path):
         o[v[:, 1] > .175] = 1
         o[(v[:, 1] < .090) & (v[:, 2] > -.040)] = 0
         return o
-    return build(path, frame(path, .385), hair)
+    g = Dense(path, frame(path, .385), hair)
+    h = Head(HEAD)
+    h.mesh = skin(g, h, (-.055, .012, .080, .150))
+    h.bvh = h.skull = BVHTree.FromPolygons([Vector(p) for p in h.mesh.v], h.mesh.f)
+    # the mass: over the brow, above the ears, down the nape
+    line = curve([(0, 3), (25, 1), (45, -8), (60, -18), (80, -19), (92, -5), (104, 0), (118, -22), (140, -44), (180, -50)])
+    m, _ = cap(g, line, h.skull)
+    locks = []
+    for root, tip, up, mid in tips(g, .0060, .0200, lambda p: not (p[1] < .150 and p[2] > -.030) and p[1] > .085 and not (p[2] > .040 and p[1] < .218)):
+        L = np.linalg.norm(tip - root)
+        o = unit(root - V([0, .150, -.015]))
+        d = unit(.55 * unit(tip - root) + o)  # (the sheet's points stand out from the middle, straight)
+        L = min(.042, 1.2 * L + .015)
+        a = root - .012 * o
+        locks.append(lock(a, a + .5 * (root + L * d - a), root + L * d, unit(np.cross(d, np.cross([0, 0, 1], d)) + .01), .0085 + .12 * L, 5, .55))
+    print('tips', len(locks))
+    # the fringe and the sides, after the sheet: (root azimuth, root elevation, tip x, tip y, width)
+    on = lambda x, y, off: h.front(x, y, off)
+    for x0, x, y, w in ((.049, .0530, .101, .0120), (.037, .0415, .113, .0115), (.026, .0300, .104, .0120), (.015, .0170, .117, .0110), (.005, .0080, .104, .0120), (-.006, -.0050, .119, .0110),
+                        (-.016, -.0145, .107, .0120), (-.027, -.0280, .117, .0110), (-.038, -.0405, .106, .0120), (-.049, -.0530, .099, .0120)):
+        p0, p1, p2 = on(x0 * .85, .176, .009), on(.5 * (x0 + x), .146, .0120), on(x, y, .0055)
+        locks.append(lock(p0, p1, p2, V([.35 * np.sign(x) * abs(x) / .05, .2, 1]), w, 7, .34, 1.7))
+    side = lambda s, y, z, off: V([s * (h.bvh.ray_cast(Vector((s * .3, y, z)), Vector((-s, 0, 0)))[0] or Vector((s * .055, y, z)))[0] * s, y, z]) + V([s * off, 0, 0])
+    for s in (1, -1):
+        for z0, z, y, w in ((.040, .043, .100, .0120), (.029, .031, .110, .0110), (.018, .019, .096, .0115), (.007, .006, .105, .0110), (-.003, -.004, .088, .0090)):  # (between the eye and the ear)
+            locks.append(lock(side(s, .166, z0 - .006, .009), side(s, .136, .5 * (z0 + z), .0110), side(s, y, z, .0035), V([s, .1, .15 + 8 * z0]), w, 7, .34, 1.7))
+    for az, y, w in ((112, .072, .0150), (128, .062, .0160), (144, .052, .0160), (160, .050, .0165), (180, .045, .0170), (-160, .050, .0165), (-144, .052, .0160), (-128, .062, .0160), (-112, .072, .0150)):
+        o = dirn(az, 0)  # (the nape: one mass, its edge in points)
+        at = lambda yy, k: V([0, yy, -.012]) + k * o * [.95, 0, 1]
+        locks.append(lock(at(.140, .066), at(.098, .074), at(y, .066), o, w, 7, .45, 1.9))
+    er = ear(h, z=-.020, y=.112, size=.036, out=.011, tilt=14)
+    return h, m, locks, er
+
+
+HEAD = dict(  # (the hidden part's rough form; the face itself comes from the generated head)
+    eye_y=.119, top=.216, neck=(0, .046, -.006),
+    front=[(.034, .0500), (.041, .0550), (.048, .0555), (.056, .0520), (.0605, .0548), (.065, .0538), (.070, .0555), (.078, .0540), (.095, .0550), (.119, .0535), (.130, .0570), (.140, .0600), (.155, .0605),
+           (.175, .0550), (.195, .0400), (.208, .0170), (.216, .0)],
+    back=[(.034, -.030), (.08, -.052), (.11, -.070), (.14, -.078), (.17, -.074), (.195, -.052), (.209, -.030), (.216, -.012)],
+    width=[(.034, .0340), (.045, .0360), (.055, .0385), (.065, .0425), (.080, .0475), (.099, .0505), (.119, .0525), (.145, .0560), (.165, .0555), (.185, .0490), (.203, .0320), (.216, .0)],
+    side=[(.034, -.008), (.216, -.012)], square=[(.034, 1.9), (.070, 2.0), (.119, 2.35), (.216, 2.1)],
+    jaw=[(0, .0340), (.20, .0345), (.30, .0360), (.58, .0450), (.80, .0550), (.94, .0650), (1.0, .0720), (1.3, .083), (2.0, .086)],
+    nose_h=[(.0765, 0), (.080, .0035), (.0835, .0105), (.087, .0130), (.096, .0095), (.108, .0055), (.122, .0018), (.130, 0)],
+    nose_w=[(.0765, .0070), (.0835, .0095), (.087, .0085), (.096, .0068), (.122, .0045), (.130, .004)], brush=[])
 
 
 def mouth(h, w, y, bow=0.0, width=.0016):
@@ -228,16 +339,28 @@ def shout(h, w, up, lo, teeth):
     return out
 
 
-def ichigo_tags(hair, skin, h):
+def ichigo_tags(h, mass, locks, er):
     """The sheet's features at their measured places (docs: DEVLOG 965): narrow scowling eyes, a wide low mouth; KESSA's black half."""
     t = {k: [] for k in ('-', 'face-neutral', 'face-shout', 'face-hurt', 'shikai', 'kessa', 'mark')}
     add = lambda k, col, m, ink=0: t[k].append((col, m, ink))
     cut = lambda m, f: Mesh(m.v, [q for q in m.f if f(np.mean([m.v[i] for i in q], axis=0))], m.n)
-    left = cut(hair, lambda p: p[0] < 0)
-    add('-', 'hair', cut(hair, lambda p: p[0] >= 0), .45)
-    add('shikai', 'hair', left, .45)
-    add('kessa', 'hair-k', left, .45)
+    skin = h.mesh
+    mass = soften(mass)
+    left = lambda p: p[0] < 0
+    add('-', 'hair', cut(mass, lambda p: not left(p)), .6)
+    for k, col in (('shikai', 'hair'), ('kessa', 'hair-k')):
+        add(k, col, cut(mass, left), .6)
+    for q in locks:
+        a = np.mean(V(q.v), axis=0)
+        q = soften(q)
+        if a[0] >= 0:
+            add('-', 'hair', q, .5)
+        else:
+            add('shikai', 'hair', q, .5)
+            add('kessa', 'hair-k', q, .5)
     add('-', 'skin', skin, 1.1)
+    add('-', 'skin', er, .8)
+    add('-', 'skin', er.mirror(), .8)
     add('-', 'skin', neck())
     for s in (1, -1):
         up, lo = [(0, .1152), (.3, .1186), (.7, .1212), (1, .1226)], [(0, .1144), (.35, .1128), (.7, .1132), (1, .1180)]
@@ -267,8 +390,7 @@ def ichigo_tags(hair, skin, h):
 def main():
     av = sys.argv[sys.argv.index('--') + 1:]
     name, path = av[:2]
-    hair, skin, s = ichigo(path)
-    write(['ichigo', 'ichigo-kessa'], ichigo_tags(hair, skin, s), {'keep': ('horn', 'horn-d'), 'palette': {'hair': 0xD48A36, 'skin': 0xE0BDA2, 'fold-s': 0xA97A58}})
+    write(['ichigo', 'ichigo-kessa'], ichigo_tags(*ichigo(path)), {'keep': ('horn', 'horn-d'), 'palette': {'hair': 0xD48A36, 'skin': 0xE0BDA2, 'fold-s': 0xA97A58}})
 
 
 main()
