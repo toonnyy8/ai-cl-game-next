@@ -4,7 +4,6 @@ shapes (docs/bevy/DATA_FORMAT.md §5).
 
   blender -b --factory-startup --python-exit-code 1 -P tools/blender/gen_head.py -- NAME FILE.glb [--bare]"""
 import json
-import math
 import os
 import sys
 
@@ -16,7 +15,7 @@ from mathutils.kdtree import KDTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from sculpt import BACK, COLS, ROWS, V, Hair, Head, Mesh, curve, dirn, eye, face_front, spline, tube, unit  # noqa: E402
+from sculpt import Head, Mesh, V, eye, unit  # noqa: E402
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../rs/duel-data/data')
 FROM = lambda p: np.stack([-p[:, 0], p[:, 2], -p[:, 1]], 1)  # (Blender's -> the joint frame: x his right, y up, z forward)
@@ -60,10 +59,9 @@ def edges(f):
 
 
 def relax(x, e, deg, times, k=.5):
+    a, b, n = e[:, 0], e[:, 1], len(x)
     for _ in range(times):
-        s = np.zeros_like(x)
-        np.add.at(s, e[:, 0], x[e[:, 1]])
-        np.add.at(s, e[:, 1], x[e[:, 0]])
+        s = np.stack([np.bincount(a, x[b, i], n) + np.bincount(b, x[a, i], n) for i in range(x.shape[1])], 1)
         x = x + k * (s / deg - x)
     return x
 
@@ -85,8 +83,7 @@ class Surface(Head):
 
 
 class Dense:
-    """The generated head on the joint: its points (V raw, S smoothed a little, M smoothed until only the masses are left), how much each
-    is hair (X), and the rays into it."""
+    """The generated head on the joint: its points and how much each is hair (X)."""
 
     def __init__(self, path, place, hair_p):
         v, self.f, c = arr(load(path))
@@ -99,115 +96,6 @@ class Dense:
         for _ in range(60):  # (the sure points hold, the rest take their neighbours')
             x = np.where(sure[:, None], np.where(sure, h, 0)[:, None], relax(x, e, deg, 1, 1.0))
         self.x = relax(x, e, deg, 6)[:, 0]
-        self.s = relax(v, e, deg, 14)
-        self.m = relax(v, e, deg, 170)
-        tree = lambda q: BVHTree.FromPolygons([Vector(p) for p in q], self.f.tolist())
-        self.ts, self.tm = tree(self.s), tree(self.m)
-
-    def hit(self, tree, o, d):
-        """The outermost surface from O along D: (radius, how much hair)."""
-        h = tree.ray_cast(Vector(o + .4 * d), Vector(-d))
-        return (np.linalg.norm(V(h[0]) - o), self.x[self.f[h[2]]].mean()) if h[0] is not None else (np.nan, 1.0)
-
-
-C = V([0, .112, -.012])
-
-
-def skin(g, h, ears, top=.216, lift=.004):
-    """A clean face: H's own quads (a Head's grid) laid on the generated face by rays from C; where hair or an ear is in the way the
-    surface is spanned from its surroundings. Returns the Mesh with calm normals."""
-    v = V(h.mesh.v)
-    d = v - C
-    base = np.linalg.norm(d, axis=1)
-    d = d / base[:, None]
-    r, known = base.copy(), np.zeros(len(v), bool)
-    for i, q in enumerate(d):
-        a, hair = g.hit(g.ts, C, q)
-        p = C + a * q
-        ear_ = abs(p[0]) > .044 and ears[0] < p[2] < ears[1] and ears[2] < p[1] < ears[3]
-        known[i] = hair < .25 and not ear_ and np.isfinite(a) and p[1] < .150 and q[2] > -.75
-        if known[i]:
-            r[i] = a
-    e = edges(V(h.mesh.f, int))
-    deg = np.maximum(1, np.bincount(e.ravel(), minlength=len(v)))[:, None]
-    # what is hidden: the base head's radius, corrected by what the seen part needed
-    k = np.where(known, r / base, 1.0)[:, None]
-    k0 = k.copy()
-    for _ in range(300):
-        k = np.where(known[:, None], k0, relax(k, e, deg, 1, 1.0))
-    r = base * k[:, 0] - np.where(known, 0, .0015)
-    v = C + d * r[:, None]
-    sm = relax(v, e, deg, 2, .5)
-    front = np.clip((d[:, 2] - .55) / .2, 0, 1)[:, None]  # (keep the nose and the lips, ease the cheeks and the jaw)
-    v = front * v + (1 - front) * sm
-    v = .5 * (v + 0) + .5 * v
-    f = V(h.mesh.f, int)
-    n = normals(relax(v, e, deg, 1), f)
-    ball = v - V([0, .115, -.045])
-    ball /= np.linalg.norm(ball, axis=1)[:, None]
-    nose = np.clip(1 - np.linalg.norm((v - [0, .085, .062]) / [.020, .022, .03], axis=1), 0, 1)[:, None]
-    n = n + (.62 * (1 - nose)) * (ball - n)
-    return Mesh(v, f, n / np.linalg.norm(n, axis=1)[:, None])
-
-
-def cap(g, line, scalp, off=.002, over=.0065, n=44, rows=11, c=V([0, .150, -.016])):
-    """The hair's mass: rays into the smoothed head from the crown down to LINE(az) (an elevation from C'), closed to the scalp there."""
-    grid = []
-    for i in range(rows + 1):
-        t = i / rows
-        row = []
-        for j in range(n):
-            az = 360 * j / n
-            e0 = line(az if az <= 180 else 360 - az)
-            d = dirn(az, 89.5 - (89.5 - e0) * t ** .92)
-            a, _ = g.hit(g.tm, c, d)
-            q = scalp.ray_cast(Vector(c + .4 * d), Vector(-d))[0]  # (always outside the skin, thin at its edge)
-            row.append(max(a, np.linalg.norm(V(q) - c) + over * (1 - .6 * t ** 4)) if q is not None else a)
-        grid.append(row)
-    a = V(grid)
-    for _ in range(3):  # (a ray through a gap: its neighbours' radius)
-        m = np.nanmedian(np.stack([np.roll(a, 1, 1), np.roll(a, -1, 1), a]), axis=0)
-        a = np.where(np.isfinite(a), .5 * a + .5 * m, m)
-    out = []
-    for i in range(rows + 1):
-        t = i / rows
-        out.append([c + (a[i, j] + off * (1 - t)) * dirn(360 * j / n, 89.5 - (89.5 - line(min(360 * j / n, 360 - 360 * j / n))) * t ** .92) for j in range(n)])
-    out.append([c + .93 * (p - c) for p in out[-1]])  # (turned in under its edge)
-    return Mesh().grid(out, close=True).outward(c), out
-
-
-def tips(g, least=.007, apart=.011, where=lambda p: True):
-    """The generated hair's points: where the raw surface stands farthest off the smoothed one: [(root, tip, root normal, mid)]."""
-    d = np.linalg.norm(g.v - g.m, axis=1) * (g.x > .6)
-    n = normals(g.m, g.f)
-    out = []
-    for i in np.argsort(-d):
-        if d[i] < least:
-            break
-        p = g.v[i]
-        if any(np.linalg.norm(p - q[1]) < apart for q in out) or not where(p):
-            continue
-        k = (np.linalg.norm(g.v - .5 * (g.v[i] + g.m[i]), axis=1) < .006) & (d > .3 * d[i])
-        out.append((g.m[i], p, n[i], g.v[k].mean(0) if k.any() else .5 * (g.m[i] + p)))
-    return out
-
-
-def lock(root, mid, tip, up, w, n=6, thick=.6, full=1.0):
-    """One clean lock from inside the mass at ROOT through MID to TIP: a wedge, broad at its root, tapering straight to a point (FULL > 1
-    keeps it broad longer)."""
-    t = np.linspace(0, 1, n)
-    wide = w * (1 - t ** (1.15 * full))
-    return tube(list(spline(V([root, mid, tip]), t)), list(wide), list(thick * wide), lambda i, p: up)
-
-
-def soften(m, c=V([0, .150, -.020]), k=.82):
-    """Hair's normals: a ball's, a little of the lock's own, so the mass shades as one."""
-    v, f = V(m.v), V(m.f, int)
-    n = normals(v, f)
-    b = v - c
-    b /= np.linalg.norm(b, axis=1)[:, None]
-    n = n + k * (b - n)
-    return Mesh(v, f, n / np.linalg.norm(n, axis=1)[:, None])
 
 
 def write(bodies, tags, extra):
@@ -269,15 +157,6 @@ def frame(path, eye, chin=0.0, eye_y=.119, chin_y=.034, lip=(.065, .0555)):
     dz = lip[1] - q[m][:, 2].max()
     print('scale %.4f' % k, 'box', (q + [0, 0, dz]).min(0).round(3), (q + [0, 0, dz]).max(0).round(3))
     return lambda v: (v - [0, lo, 0]) * k + [0, chin_y, dz]
-
-
-def neck(r=.0365, z=-.014, y0=.078, y1=.012, rz=1.05):
-    """The top of the neck inside the jaw (the generated heads have none), its normals down: the shadow the chin throws on it."""
-    a = np.linspace(0, 2 * math.pi, 16, endpoint=False)
-    g = [[V([k * r * math.sin(t), y - (.012 * max(0, math.cos(t)) if y == y1 else 0), z + k * rz * r * math.cos(t)]) for t in a] for y, k in ((y1, .98), (.036, 1.0), (y0, .98))]
-    m = Mesh().grid(g, close=True).outward(V([0, .04, z]))
-    m.n = [V([0, -1, 0])] * len(m.v)
-    return m
 
 
 def cut_up(path, place, hair_p, tris=6500, soft=(2, 6), calm=(.42, .66), floor=.016, flat=((.028, .119, .021, .011),)):
@@ -406,4 +285,5 @@ def main():
     write(['ichigo', 'ichigo-kessa'], ichigo_tags(*ichigo(path)), {'keep': ('horn', 'horn-d'), 'girth': 1.38, 'down': .015, 'neck': [[0, -0.03, -0.012, 0.056, 0.05], [0, 0.03, -0.008, 0.0391, 0.0391], [0, 0.12, -0.004, 0.0354, 0.038]], 'palette': {'hair': 0xD9923C, 'skin': 0xE0BDA2, 'fold-s': 0xA97A58, 'brow': 0x9A4E18}})
 
 
-main()
+if __name__ == '__main__':
+    main()

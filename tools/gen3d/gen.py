@@ -4,7 +4,7 @@ from PIL import Image
 import argparse
 G=os.path.dirname(os.path.abspath(__file__)); C=G+'/ComfyUI'
 ap=argparse.ArgumentParser(); ap.add_argument('name'); ap.add_argument('views',nargs='+'); ap.add_argument('--seed',type=int,default=42); ap.add_argument('--res',type=int,default=1024)
-ap.add_argument('--fov',type=float,default=22); ap.add_argument('--rot',type=float,default=0); ap.add_argument('--tris',type=int,default=200000); ap.add_argument('--trellis',action='store_true'); a=ap.parse_args()
+ap.add_argument('--fov',type=float,default=22); ap.add_argument('--rot',type=float,default=0); ap.add_argument('--tris',type=int,default=200000); ap.add_argument('--fill',type=float,default=20.0); ap.add_argument('--trellis',action='store_true'); a=ap.parse_args()
 def prep(p,out,rot=0,ref=None):
     im=Image.open(p).convert('RGBA')
     if rot: im=im.rotate(rot,Image.BICUBIC,expand=True); im=im.crop(im.getchannel('A').getbbox())
@@ -12,7 +12,7 @@ def prep(p,out,rot=0,ref=None):
     o=Image.new('RGBA',(1024,1024),(0,0,0,255)); o.alpha_composite(im,((1024-im.width)//2,(1024-im.height)//2)); o.convert('RGB').save(C+'/input/'+out)
 os.makedirs(C+'/input',exist_ok=True); os.makedirs(G+'/out',exist_ok=True)
 P={}
-RM={'resolution':640,'sign_mode':'solid','sign_mode.fill':20.0,'sign_mode.qef':False,'band':1.0,'project_back':0.0}
+RM={'resolution':640,'sign_mode':'solid','sign_mode.fill':a.fill,'sign_mode.qef':False,'band':1.0,'project_back':0.0}
 def n(i,t,**k): P[i]={'class_type':t,'inputs':k}; return i
 names=['front','left','back','right']; mv=len(a.views)>1
 for v,p in zip(names,a.views): prep(p,f'{a.name}-{v}.png',a.rot if v=='left' else 0); n('img_'+v,'LoadImage',image=f'{a.name}-{v}.png')

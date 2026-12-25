@@ -1,6 +1,6 @@
 #!/bin/bash
 # cut.sh CHAR OUT "x,y x,y ..." : a polygon in the 1800 px trimmed sheet's px -> the source's px, cut out
-R=/media/8tsp/projects/ai-cl-game-next/.refs; case $1 in lille) f=$R/lille/face.png;; *) C=${1^}; f=$R/faces/$1/${C}_Anime_Face.png;; esac
+T=$(cd "$(dirname "$0")" && pwd); M=$(dirname "$(git -C "$T" rev-parse --path-format=absolute --git-common-dir)"); R=$M/.refs; case $1 in lille) f=$R/lille/face.png;; *) C=${1^}; f=$R/faces/$1/${C}_Anime_Face.png;; esac
 uv run -q --no-project --python 3.12 --with numpy --with pillow python - "$f" "$2" $3 <<'P'
 import sys
 from PIL import Image, ImageDraw

@@ -316,7 +316,7 @@ pub fn kick_pose(f: &Fighter, mv: Option<&Move>, jm: &mut [Mat4; NJ], yaw: f32) 
 
 /// The left eye's centre (weapons `lb-eye-open`'s own place in the head's frame), a little out so the flare is not inside the head.
 pub fn left_eye(jm: &[Mat4; NJ]) -> [f32; 3] {
-    joint_point(&jm[HEAD], [-0.0336, 0.1488, -0.10])
+    joint_point(&jm[HEAD], [-0.0374, 0.1492, -0.095])
 }
 
 /// `BR-EYE-LOOK`: the left eye (its centre P) opening AGE seconds ago: the mark on it flares into four long jade strokes.
