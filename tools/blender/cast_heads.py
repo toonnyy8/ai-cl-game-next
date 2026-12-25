@@ -1,4 +1,4 @@
-"""The other fighters' heads from their generated ones (gen_head.py: Ichigo's and the shared parts). Everything measured on the clean
+"""The fighters' heads from their generated ones (gen_head.py: the shared parts). Everything measured on the clean
 front picture is given in its pixels: the mesh is registered on that picture first, so the drawn features land where the sheet has them.
 
   blender -b --factory-startup --python-exit-code 1 -P tools/blender/cast_heads.py -- NAME FILE.glb FRONT.png
@@ -286,13 +286,13 @@ def mirror(pts, cx):
 
 
 def store(place, tags, girth, down=0.0, keep=(), old_girth=1.0, neck=None, palette=None, colours=None, own=None, fixed=lambda s: False, also=None):
-    """TAGS: {tag or '-': [(colour, Mesh, ink)]} into the bodies PLACE ({file: [body]}): the head's new GIRTH, the whole of it DOWN (before the
+    """TAGS: {tag or '-': [(colour, Mesh, ink)]} into the bodies PLACE ({file: [body]}): the head's new GIRTH (a number, or x, y, z), the whole of it DOWN (before the
     girth; by body if a dict). An old shape stays when its colour is in KEEP or its tag is not given: with the head, or where it was (FIXED). COLOURS replace a
     body's own palette entries, PALETTE adds missing ones (OWN: by body). ALSO(spec): one more change to the body."""
     tag = lambda s: s[s.index('tag') + 1] if 'tag' in s else '-'
 
     def kept(s, down):
-        r = old_girth / girth
+        r = old_girth / g3[0]
         s = list(s)
         i = s.index('at') + 1
         if fixed(s):
@@ -301,6 +301,7 @@ def store(place, tags, girth, down=0.0, keep=(), old_girth=1.0, neck=None, palet
         else:
             s[i] = [s[i][0], round(s[i][1] - down, 5), s[i][2]]
         return s
+    g3 = girth if isinstance(girth, (list, tuple)) else [girth] * 3
     bodies = json.load(open(os.path.join(DATA, 'bodies.json')))
     for fn, names in place.items():
         d = bodies if fn == 'bodies.json' else json.load(open(os.path.join(DATA, fn)))
@@ -331,7 +332,7 @@ def store(place, tags, girth, down=0.0, keep=(), old_girth=1.0, neck=None, palet
                     pal.append([q, col])
             for q, col in ((colours or {}).get(b) or {}).items():
                 next(p for p in pal if p[0] == q)[1] = col
-            bodies[b]['girth'] = [q for q in bodies[b]['girth'] or [] if q[0] != 'head'] + [['head', girth, girth, girth]]
+            bodies[b]['girth'] = [q for q in bodies[b]['girth'] or [] if q[0] != 'head'] + [['head', *g3]]
             if also:
                 also(spec)
             print(b, n, 'triangles')
@@ -460,7 +461,7 @@ def kenpachi(glb, png):
     add('face-hurt', 'eye', a)
     add('face-hurt', 'teeth', b)
     add('face-hurt', 'eye', d.line([(315, 658), (393, 664), (470, 658)], [2, 4, 2], .0024))
-    put = lambda bodies, tags, keep: store({'bodies.json': bodies}, tags, 1.3, .016, keep, 1.0,
+    put = lambda bodies, tags, keep: store({'bodies.json': bodies}, tags, (1.3, 1.41, 1.3), .016, keep, 1.0,
                                             neck=[[0, -.02, -.012, .062, .056], [0, .03, -.018, .050, .036], [0, .1, -.022, .046, .034]], also=shaded_neck)
     put(['kenpachi', 'kenpachi-nomi'], t, ())
     # the oni's black marks, painted: the brow's middle, over the brows, round the eyes, down the cheeks and along the jaw
@@ -583,7 +584,54 @@ def lille(glb, png):
     store({'art-barro.json': ['lille']}, t, g, down, (), 1.2, palette={'fold-s': 0x5A3626, 'skin-d': 0x5E3A2A, 'core': 0x101410, 'shine': 0xFFFFFF}, colours={'lille': {'pupil': 0x3F9A5A, 'skin': 0x86583F}})
 
 
-HEADS = {'rukia': rukia, 'hisagi': hisagi, 'kenpachi': kenpachi, 'yamamoto': yamamoto, 'lille': lille}
+def ichigo(glb, png):
+    """Half-Hollow and KESSA alike: the hair combed back off a bare forehead (the user, 2026-12-25)."""
+    s = Sheet(png, 458, 755, 300)
+    m, h = cut(glb, s, {'skin': lambda h, s, v, p: (v > .52) & (h < 40) & (s < .50) & (s > .08), 'hair': lambda h, s, v, p: (s > .62) & (h < 45) & (v > .30)}, tris=5200, lip=(.0655, .0555), crumbs=10,
+               force=[('skin', [(168, 314), (212, 308), (258, 314), (300, 336), (342, 314), (388, 308), (432, 314), (452, 400), (462, 470), (452, 580), (400, 695), (340, 750), (260, 750), (200, 695), (148, 580), (138, 470), (148, 400)])],
+               flat=((205, 460, 66, 30), (395, 460, 66, 30)), calm={'hair': .42, 'skin': .66})
+    d = Draw(s, h)
+    t = {q: [] for q in ('-', 'face-neutral', 'face-shout', 'face-hurt', 'shikai', 'kessa', 'mark')}
+    add = lambda q, col, me, ink=0: t[q].append((col, me, ink))
+    part = lambda me, f: Mesh(me.v, [q for q in me.f if f(np.mean([me.v[i] for i in q], axis=0))], me.n)
+    left = part(m['hair'], lambda p: p[0] < 0)
+    add('-', 'hair', part(m['hair'], lambda p: p[0] >= 0), .5)
+    add('shikai', 'hair', left, .5)
+    add('kessa', 'hair-k', left, .5)
+    add('-', 'skin', m['skin'], 1.0)
+    side = lambda pts, sg: pts if sg > 0 else mirror(pts, 300)
+    for sg in (1, -1):
+        X = lambda x: x if sg > 0 else 600 - x
+        up, lo = side([(262, 463), (240, 452), (210, 446), (175, 446), (147, 450)], sg), side([(262, 468), (245, 475), (210, 478), (175, 471), (147, 452)], sg)
+        look = dict(iris=(X(203), 459, 17, 17), lash=8, wing=7, low_lash=.0009, crease=0)
+        for q in d.eye(X(262), X(147), up, lo, **look):
+            if q[0] not in ('lid', 'eye'):  # (its lines and its white are the sheet's)
+                add('face-neutral', *q)
+        add('face-neutral', 'brow', d.line(side([(280, 456), (215, 433), (152, 412)], sg), [9, 10, 3], .0014))
+        for q in d.eye(X(262), X(147), up, lo, **{**look, 'iris': (X(203), 458, 14, 15)}, dy=-5):
+            add('face-shout', *q)
+        add('face-shout', 'brow', d.line(side([(283, 458), (212, 420), (145, 396)], sg), [15, 15, 3], .0018))
+        add('face-hurt', 'lid', d.line(side([(262, 474), (210, 459), (150, 464)], sg), [5, 13, 4], .0018))
+        add('face-hurt', 'lid', d.line(side([(258, 438), (215, 456), (185, 460)], sg), [3, 7, 2], .0020))
+        add('face-hurt', 'brow', d.line(side([(280, 440), (215, 418), (150, 415)], sg), [14, 14, 3], .0018))
+    for tag, col, me in d.traced(png, {'line': 'lid', 'shade': 'skin-d', 'white': 'eye'}, {'face': '-', 'eyes': 'face-neutral', 'mouth': 'face-neutral'}):
+        add(tag, col, me)
+    add('face-shout', 'mouth', d.area([(243, 626), (300, 614), (357, 626)], [(243, 630), (262, 678), (300, 692), (338, 678), (357, 630)], .0010))
+    add('face-shout', 'eye', d.area([(254, 627), (300, 618), (346, 627)], [(256, 634), (300, 633), (344, 634)], .0022))
+    add('face-hurt', 'mouth', d.area([(240, 636), (300, 622), (360, 636)], [(240, 640), (262, 660), (300, 666), (338, 660), (360, 640)], .0010))
+    add('face-hurt', 'eye', d.area([(248, 638), (300, 627), (352, 638)], [(250, 646), (300, 655), (350, 646)], .0022))
+    add('face-hurt', 'clench', d.line([(248, 641), (300, 641), (352, 641)], [1, 4, 1], .0034))
+    # KESSA: his left half black, the eye in it red
+    skin = m['skin']  # (the front edge drawn, the side by the skin's own triangles as far as the hair and the ear)
+    add('kessa', 'mask', d.decal([[(300, 330), (322, 318), (350, 306), (360, 400), (360, 700), (345, 756), (300, 760)]], .0013, 14))
+    add('kessa', 'mask', part(Mesh([p + .0011 * n for p, n in zip(skin.v, skin.n)], skin.f, skin.n), lambda p: p[0] < -.010 and p[2] > -.012 and p[1] > .037))
+    add('kessa', 'blood', d.area(mirror([(262, 464), (210, 447), (150, 449)], 300)[::1], mirror([(262, 467), (210, 477), (150, 452)], 300), .0026))
+    for a in ([(352, 330), (358, 420), (350, 520)], [(405, 322), (410, 440), (418, 600)]):
+        add('mark', 'mark', d.line(a, [24, 20, 4], .0024, 16))
+    store({'bodies.json': ['ichigo', 'ichigo-kessa']}, t, 1.38, .015, ('horn', 'horn-d'), 1.38, palette={'skin-d': 0xB4917A}, own={'ichigo-kessa': {'skin-d': 0x7C3322}}, fixed=lambda s: True, colours={q: {'brow': 0xB9651F} for q in ('ichigo', 'ichigo-kessa')})
+
+
+HEADS = {'ichigo': ichigo, 'rukia': rukia, 'hisagi': hisagi, 'kenpachi': kenpachi, 'yamamoto': yamamoto, 'lille': lille}
 
 
 def main():
