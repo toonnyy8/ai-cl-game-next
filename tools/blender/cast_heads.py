@@ -385,7 +385,7 @@ def rukia(glb, png):
     add('face-hurt', 'mouth', d.area([(300, 676), (350, 664), (402, 676)], [(300, 690), (350, 700), (402, 690)], .0010))
     add('face-hurt', 'eye', d.area([(308, 679), (350, 669), (394, 679)], [(308, 688), (350, 694), (394, 688)], .0016))
     add('face-hurt', 'clench', d.line([(308, 683), (350, 682), (394, 683)], [2, 4, 2], .0021))
-    store({'bodies.json': ['rukia', 'rukia-bankai', 'rukia-core', 'rukia-zero']}, t, 1.6, {'': .022, 'rukia-bankai': .010}, ('ice',), 1.3, palette={'fold-s': 0xB08A78, 'skin-d': 0xB8957F},
+    store({'bodies.json': ['rukia', 'rukia-bankai', 'rukia-core', 'rukia-zero']}, t, 1.44, {'': .0207, 'rukia-bankai': .0073}, ('ice',), 1.3, palette={'fold-s': 0xB08A78, 'skin-d': 0xB8957F},
           fixed=lambda s: 'ice-trim' in s, colours={q: {'pupil': 0x4E4470} for q in ('rukia', 'rukia-core')}, own={q: {'skin-d': 0xAAA2A8} for q in ('rukia-bankai', 'rukia-zero')})
 
 
@@ -420,7 +420,7 @@ def hisagi(glb, png):
                 q[1] = .056
             if c in ('band', 'stud'):
                 q[i] = [round(q[i][0] * 1.19, 4), .082, round(q[i][2] * 1.19, 4)]
-    store({'bodies.json': ['hisagi', 'hisagi-bankai']}, t, 1.38, .015, (), 1.16, also=choker, palette={'skin-d': 0xA98468, 'fold-s': 0xA97A58, 'core': 0x16161A, 'shine': 0xFFFFFF}, colours={q: {'pupil': 0x85858C} for q in ('hisagi', 'hisagi-bankai')})
+    store({'bodies.json': ['hisagi', 'hisagi-bankai']}, t, 1.518, .0167, (), 1.16, also=choker, palette={'skin-d': 0xA98468, 'fold-s': 0xA97A58, 'core': 0x16161A, 'shine': 0xFFFFFF}, colours={q: {'pupil': 0x85858C} for q in ('hisagi', 'hisagi-bankai')})
 
 
 def shaded_neck(spec):
@@ -479,7 +479,7 @@ def kenpachi(glb, png):
 
 def yamamoto(glb, png):
     s = Sheet(png, 268, 489, 182)
-    g, down = 1.3, .012
+    g, down = 1.43, .014
     # the beard: under the chin it is drawn out to his belt along the front the old one had (y, z in the head joint's metres after the girth)
     front = [(-.57, .186), (-.47, .188), (-.36, .178), (-.22, .162), (-.08, .146), (.03, .130)]
 
@@ -539,7 +539,7 @@ def disc(h, o, d, r, thick, n=12):
 
 def lille(glb, png):
     s = Sheet(png, 512, 850, 236)
-    g, down = 1.42, .014
+    g, down = 1.562, .0158
     m, h = cut(glb, s, {'skin': lambda h, s, v, p: (h < 40) & (s > .30) & (v > .15) & (v < .75), 'green': lambda h, s, v, p: (h > 60) & (h < 170) & (s > .25), 'hair': lambda h, s, v, p: (h > 25) & (h < 75) & (s > .06) & (s < .40) & (v > .62),
                           'white': lambda h, s, v, p: (s < .08) & (v > .82) & (p[:, 1] > .15) & (p[:, 2] > -.03)}, tris=5300, lip=(.0633, .0600), crumbs=60,
                force=[('skin', [(100, 480), (195, 490), (236, 505), (280, 490), (385, 480), (400, 530), (400, 640), (375, 720), (330, 800), (285, 845), (190, 845), (145, 800), (100, 720), (75, 640), (80, 530)])],
@@ -625,10 +625,17 @@ def ichigo(glb, png):
     skin = m['skin']  # (the front edge drawn, the side by the skin's own triangles as far as the hair and the ear)
     add('kessa', 'mask', d.decal([[(300, 330), (322, 318), (350, 306), (360, 400), (360, 700), (345, 756), (300, 760)]], .0013, 14))
     add('kessa', 'mask', part(Mesh([p + .0011 * n for p, n in zip(skin.v, skin.n)], skin.f, skin.n), lambda p: p[0] < -.010 and p[2] > -.012 and p[1] > .037))
-    add('kessa', 'blood', d.area(mirror([(262, 464), (210, 447), (150, 449)], 300)[::1], mirror([(262, 467), (210, 477), (150, 452)], 300), .0026))
-    for a in ([(352, 330), (358, 420), (350, 520)], [(405, 322), (410, 440), (418, 600)]):
-        add('mark', 'mark', d.line(a, [24, 20, 4], .0024, 16))
-    store({'bodies.json': ['ichigo', 'ichigo-kessa']}, t, 1.38, .015, ('horn', 'horn-d'), 1.38, palette={'skin-d': 0xB4917A}, own={'ichigo-kessa': {'skin-d': 0x7C3322}}, fixed=lambda s: True, colours={q: {'brow': 0xB9651F} for q in ('ichigo', 'ichigo-kessa')})
+    add('kessa', 'blood', d.area(mirror([(262, 464), (210, 447), (150, 449)], 300)[::1], mirror([(262, 467), (210, 477), (150, 452)], 300), .0044))
+    # half-Hollow: two black stripes from the hairline through the left eye, a narrow one to the nose's side, a broad one down to the jaw;
+    # the eye in them yellow (ch. 675, Rebirth of Souls). KESSA's own eye lies over it
+    for a in ([(318, 318), (335, 310), (352, 304), (349, 350), (356, 392), (353, 420), (364, 438), (374, 452), (361, 478), (349, 512), (338, 562), (333, 520), (327, 488), (334, 462), (323, 440), (331, 400), (325, 360)],
+              [(364, 302), (400, 296), (438, 302), (441, 350), (435, 400), (453, 430), (464, 455), (453, 490), (437, 508), (432, 560), (424, 610), (410, 656), (402, 676), (398, 650), (404, 610), (404, 570), (398, 522), (380, 502), (356, 488), (352, 462), (366, 440), (362, 412), (371, 372), (363, 330)]):
+        add('mark', 'lid', d.decal([a], .0027))
+    ring = lambda rx, ry, top: [(397 + rx * np.cos(u), max(top, 462 + ry * np.sin(u))) for u in np.linspace(0, 2 * np.pi, 18, endpoint=False)]
+    for q in ('face-neutral', 'face-shout'):
+        add(q, 'iris-h', d.decal([ring(17, 13, 453)], .0033, 8))
+        add(q, 'lid', d.decal([ring(4, 7, 455)], .0038, 8))
+    store({'bodies.json': ['ichigo', 'ichigo-kessa']}, t, 1.38, .015, ('horn', 'horn-d'), 1.38, palette={'skin-d': 0xB4917A, 'iris-h': 0xF4C430}, own={'ichigo-kessa': {'skin-d': 0x7C3322}}, fixed=lambda s: True, colours={q: {'brow': 0xB9651F} for q in ('ichigo', 'ichigo-kessa')})
 
 
 HEADS = {'ichigo': ichigo, 'rukia': rukia, 'hisagi': hisagi, 'kenpachi': kenpachi, 'yamamoto': yamamoto, 'lille': lille}
