@@ -29,10 +29,6 @@ pub fn debug_cmd(n: i32) {
 /// A command index.html queued before the wasm was up, with the page time it arrived at (ms).
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 pub fn debug_cmd_at(n: i32, t_ms: f64) {
-    // (prototype: 990 + N, the NPR + PBR mix N; claimed as a range when the user has chosen)
-    if (990..994).contains(&n) {
-        return crate::render::MIX.store(n as u32 - 990, std::sync::atomic::Ordering::Relaxed);
-    }
     PENDING.lock().unwrap().push_back((n, t_ms));
 }
 

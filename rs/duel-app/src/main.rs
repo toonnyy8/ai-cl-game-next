@@ -13,9 +13,7 @@ use duel_look::SceneInputs;
 
 fn main() {
     let mut raw_data = duel_app::page::page_data(&query()); // (the embedded copy, or the data/ files the page served: page.rs)
-    if let Some(n) = query().trim_start_matches('?').split('&').find_map(|kv| kv.strip_prefix("mix=")?.parse::<u32>().ok()) {
-        render::MIX.store(n.min(3), std::sync::atomic::Ordering::Relaxed); // (`?mix=N`: the NPR + PBR look N; mix.wgsl)
-    }
+    render::MIX.store(!query().trim_start_matches('?').split('&').any(|kv| kv == "mix=0"), std::sync::atomic::Ordering::Relaxed);
     let font = render::ui::atlas_bytes(&render::ui::font_5x7(&raw_data));
     // Build all meshes once, save Ids for Scene/View, then release Body.spec / Weapon.sections / mesh_ids
     // before leaking Data and constructing Game/Bevy so the WASM allocator reuses that memory.
@@ -105,6 +103,7 @@ fn drive(
     take_debug(|n, t| g.queue_cmd_at(n as i64, t)); // (`?stills`' catch-up applies each at its arrival frame: Game::rdt_of)
     // the render scale and per-pixel lights the ladder left in force (render.lisp END-FRAME's, for the next frame: ruling M5-R7)
     let (render_scale, pixel_lights) = quality(ladder.level());
+    render::MIX_LOW.store(ladder.level() > 0, std::sync::atomic::Ordering::Relaxed);
     g.sc.inputs = SceneInputs { render_scale, pixel_lights, ..inputs(win.physical_width(), win.physical_height(), win.scale_factor()) };
     // the menus' pointer (window px, as the hot boxes) and platform.c's FOCUS_LOST (every key released, FOCUS-LOST-P for the frame)
     if let Some(c) = win.cursor_position() {

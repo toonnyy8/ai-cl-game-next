@@ -31,28 +31,30 @@ pub struct Mirror {
     /// Some toon fx vertex is flame class (fx-toon-io.wgsl `soft_class`): only then the flame layer has anything to draw.
     pub(super) flame: bool,
     pub(super) live: bool,
-    /// The material shading's mode (mix.wgsl; 0 off) and the meshes it treats apart: the ink shadow's disc (not drawn: the light casts a
+    /// The material shading (mix.wgsl) on, and the meshes it treats apart: the ink shadow's disc (not drawn: the light casts a
     /// shadow) and the flake (casts none).
-    pub(super) mix: u32,
+    pub(super) mix: bool,
     pub(super) blob: f32,
     pub(super) flake: f32,
 }
 
 /// The Frame's lanes past duel-look's (frame.wgsl `mx`, `slv`, `sdir`).
 pub const MX_FLOATS: usize = 4 + 32 + 4;
-/// `?mix=N` (page.rs): the NPR + PBR mix, 0 the plain cel look.
-pub static MIX: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+/// The material look (mix.wgsl) on; `?mix=0` (main.rs) turns it off: the plain cel look, what the frozen page's stills are compared with.
+pub static MIX: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+/// The render-scale ladder is off its top rung: the look leaves its fine grain and soft shadow edges out (`F.mx.y`).
+pub static MIX_LOW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Does record Q throw a shadow: a fighter's solid part (toon mode 2, opaque), not a flake.
 pub(super) fn casts(q: &[f32; DQ_STRIDE], flake: f32) -> bool {
     q[28] == 2.0 && q[19] > 0.999 && q[23] != flake
 }
 
-/// The lanes for this frame: the mode, the outline's width, and the two maps' orthographic view-projections, both about the casters
+/// The lanes for this frame: on, low detail, and the two maps' orthographic view-projections, both about the casters
 /// (their joints' box in x and z, 1.6 m of margin, no wider than 12 m).
 fn mix_lanes(mir: &Mirror, fu: &[f32; FU_FLOATS]) -> [f32; MX_FLOATS] {
     let mut o = [0.0f32; MX_FLOATS];
-    (o[0], o[1]) = (mir.mix as f32, [1.0, 1.0, 0.65, 0.0][mir.mix as usize & 3]);
+    (o[0], o[1]) = (mir.mix as u32 as f32, MIX_LOW.load(std::sync::atomic::Ordering::Relaxed) as u32 as f32);
     let (mut lo, mut hi) = ([1e9f32; 3], [-1e9f32; 3]);
     for q in mir.dq.iter().filter(|q| casts(q, mir.flake)) {
         for k in 0..3 {
@@ -90,7 +92,7 @@ fn mix_lanes(mir: &Mirror, fu: &[f32; FU_FLOATS]) -> [f32; MX_FLOATS] {
 
 impl Default for Mirror {
     fn default() -> Self {
-        Mirror { dq: Vec::with_capacity(R_MAX_DRAWS), p: [0.0; P_FLOATS], fu159: 0.0, nfa: 0, nfb: 0, nui: 0, nft: 0, nhb: 0, nhk: 0, flame: false, live: false, mix: 0, blob: -1.0, flake: -1.0 }
+        Mirror { dq: Vec::with_capacity(R_MAX_DRAWS), p: [0.0; P_FLOATS], fu159: 0.0, nfa: 0, nfb: 0, nui: 0, nft: 0, nhb: 0, nhk: 0, flame: false, live: false, mix: false, blob: -1.0, flake: -1.0 }
     }
 }
 

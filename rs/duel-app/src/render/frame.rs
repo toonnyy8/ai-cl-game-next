@@ -165,8 +165,8 @@ pub(super) fn duel_frame(view: ViewQuery<&ViewTarget>, gpu: Option<Res<Gpu>>, mi
     let ms = SCENE_MSAA > 1;
     let enc = ctx.command_encoder();
 
-    let skip = if mir.mix > 0 { mir.blob } else { -1.0 };
-    if mir.mix > 0 {
+    let skip = if mir.mix { mir.blob } else { -1.0 };
+    if mir.mix {
         shadow_pass(enc, g, &pipes, &mir);
     }
     // scene: sky, opaque (+ ink hulls), transparent, toon fx, fx; MSAA resolves into the scene target

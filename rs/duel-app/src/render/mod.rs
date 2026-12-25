@@ -27,7 +27,7 @@ use bevy::prelude::*;
 use bevy::render::renderer::RenderQueue;
 use bevy::render::{ExtractSchedule, Render, RenderApp, RenderStartup, RenderSystems};
 use bevy::shader::Shader;
-pub use copy::{copy_frame, Mirror, MIX};
+pub use copy::{copy_frame, Mirror, MIX, MIX_LOW};
 use copy::extract_frame;
 use duel_look::mesh::Meshes;
 use duel_look::FrameOut;

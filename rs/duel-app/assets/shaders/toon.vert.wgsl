@@ -76,7 +76,7 @@ fn shade_of(alb: vec3f) -> vec3f {
   let mpp = 2.0 * depth / (F.scr.z * F.scr.y);                                   // metres per pixel at this depth
   let vd = normalize(F.cam.xyz - wp);
   let taper = mix(0.45, 1.0, 1.0 - abs(dot(normalize(we + vec3f(1e-6)), vd)));   // full on the silhouette
-  let q = wp + we * (clamp(d.toon.w * F.scr.w * mpp, 0.004, 0.03) * taper * select(1.0, F.mx.y, F.mx.x > 0.5));
+  let q = wp + we * (clamp(d.toon.w * F.scr.w * mpp, 0.004, 0.03) * taper * select(1.0, 0.65, F.mx.x > 0.5));
   var o: ToonV;
   o.pos = F.vp * vec4f(q + normalize(q - F.cam.xyz) * d.toon.y, 1.0);
   o.wpos = wp; o.nrm = we; o.col = pow(unpack(c), vec3f(2.2));

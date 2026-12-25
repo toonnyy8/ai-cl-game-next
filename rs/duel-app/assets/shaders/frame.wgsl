@@ -22,7 +22,7 @@ struct Frame {
   cin: vec4f,         // cinematic hard back-rim rgb (0 = off), rim width
   clk: vec4f,         // fx clock in 24 Hz ticks
   // the material shading's lanes (mix.wgsl; written by duel-app copy.rs, past duel-look's 160 floats)
-  mx: vec4f,          // mode (0 off), outline width x
+  mx: vec4f,          // on (0 the plain cel look), low detail
   slv: array<mat4x4f, 2>,  // the shadow maps' view-projections: key light, moon
   sdir: vec4f,        // the direction toward the light that casts on the ground
 }
