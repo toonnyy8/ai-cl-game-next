@@ -82,6 +82,8 @@ pub struct Game {
     /// The sound bank's builder (one sound per startup step: `audio_step`) and the play API (M3B_NOTES §6).
     pub bank: Bank,
     pub player: Player,
+    /// Where a kit's art meshes go when it first plays (`upload_art`): the render world's upload queue; none in the host tests.
+    pub art_sink: Option<crate::render::MeshSrc>,
 }
 
 impl Game {
@@ -140,6 +142,20 @@ impl Game {
             wake: false,
             bank: Bank::default(),
             player: Player::new(Default::default()),
+            art_sink: None,
+        }
+    }
+
+    /// R6 (「出場時在載入」): the art pack the frame's scene loaded (`Scene::load_art_in_play`: a fighter of its kit is in play) queued for
+    /// upload before this frame's draw.
+    fn upload_art(&mut self) {
+        if let Some(built) = self.sc.art_new.take() {
+            if self.page {
+                crate::page::say(&format!("art: {} loaded ({} meshes, ids to {})", duel_data::ART_KIT, built.filled().count(), self.sc.fl.ids.next_id));
+            }
+            if let Some(sink) = &self.art_sink {
+                sink.push(built);
+            }
         }
     }
 
@@ -245,6 +261,7 @@ impl Game {
         }
         self.sc.inputs.scene_scale_cap = self.kb.deck.scene_scale_cap(); // (DECK-UPDATE's, read by the draw)
         self.kb.deck.after_steps(&mut self.m);
+        self.upload_art();
         draw_frame(&mut self.sc, &mut self.m, rdt, out);
         flow::frame_end(&mut self.m, &mut self.s);
         self.kb.deck.end_frame();

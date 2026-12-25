@@ -9,6 +9,7 @@
 //! Every body and weapon of the registry is built since M4b Task 5 (Yamamoto's three bodies, 南's `skeleton`, `ryujin-jakka`, `zanka`,
 //! `ya-cane`; Hisagi's in M4a Task 6: `PORTED`).
 pub mod body;
+pub mod material;
 pub mod meshgen;
 pub mod stage;
 
@@ -23,7 +24,7 @@ pub const PORTED: [(&str, &[&str]); 6] = [("kenpachi", &[]), ("ichigo", &[]), ("
 
 /// One mesh as `r_mesh_new` gets it: 9 floats a vertex (position, normal, sRGB colour).
 pub struct MeshData {
-    pub floats: Vec<f32>,
+    pub floats: std::sync::Arc<Vec<f32>>,
 }
 
 /// A body's meshes by the Lisp's indices: PARTS per joint, EXTRAS and HULLS in BUILD-PARTS' list order.
@@ -82,6 +83,21 @@ pub struct Ids {
     /// each weapon's surface samples (its solid sections, in the weapon's frame) as `BodyIds::samples`.
     pub flake: u32,
     pub weapon_samples: BTreeMap<String, Vec<[f32; 9]>>,
+    /// The next free mesh id (above the frozen registry's, then above each art pack built: `Meshes::build_art`).
+    pub next_id: u32,
+    /// The kits whose art pack is built into these ids (`Meshes::build_art`, `Ids::merge`).
+    pub arts: Vec<&'static str>,
+}
+
+impl Ids {
+    /// Add an art pack's ids (`Meshes::build_art`'s).
+    pub fn merge(&mut self, extra: Ids) {
+        self.bodies.extend(extra.bodies);
+        self.weapons.extend(extra.weapons);
+        self.weapon_samples.extend(extra.weapon_samples);
+        self.next_id = self.next_id.max(extra.next_id);
+        self.arts.extend(extra.arts);
+    }
 }
 
 /// PAINT FLAKES' surface samples: one per this many m² (15 cm²), at least / at most per part.
@@ -135,6 +151,7 @@ fn surface_samples(meshes: &[&[f32]]) -> Vec<[f32; 9]> {
             q[3 + c] = (v[3 + c] + v[12 + c] + v[21 + c]) / 3.0;
             q[6 + c] = v[6 + c];
         }
+        q[6] = material::red(q[6]);
         out.push(q);
     }
     out
@@ -275,8 +292,12 @@ pub struct Meshes {
     pub ids: Ids,
 }
 
-/// duel-data's registry: path -> id.
-struct Registry(BTreeMap<String, u32>);
+/// duel-data's registry: path -> id. `grow` is the next free id for an art pack's meshes (`Meshes::build_art`): a path the frozen
+/// registry does not hold gets the next id above it, in build order.
+struct Registry(BTreeMap<String, u32>, Option<u32>, Built);
+/// The vertex data built so far, by hash: a fighter's forms share most of their pieces, and equal ones are kept once until the upload
+/// (the startup heap: DEVLOG §964).
+type Built = std::collections::HashMap<u64, Vec<std::sync::Arc<Vec<f32>>>>;
 
 impl Meshes {
     pub fn get(&self, id: u32) -> Option<&MeshData> {
@@ -291,21 +312,148 @@ impl Meshes {
         self.meshes.iter().enumerate().filter(|m| m.1.is_some()).map(|m| m.0 as u32)
     }
 
-    fn put(&mut self, reg: &Registry, path: &str, floats: Vec<f32>) -> u32 {
-        let id = *reg.0.get(path).unwrap_or_else(|| panic!("mesh {path}: not in the registry (tables.json mesh_ids)"));
+    fn put(&mut self, reg: &mut Registry, path: &str, mut floats: Vec<f32>) -> u32 {
+        let id = match (reg.0.get(path), reg.1.as_mut()) {
+            (Some(i), _) => *i,
+            (None, Some(next)) => {
+                let i = *next;
+                *next += 1;
+                reg.0.insert(path.to_string(), i);
+                i
+            }
+            (None, None) => panic!("mesh {path}: not in the registry (tables.json mesh_ids)"),
+        };
+        if self.meshes.len() <= id as usize {
+            self.meshes.resize_with(id as usize + 1, || None);
+        }
         let slot = &mut self.meshes[id as usize];
         assert!(slot.is_none(), "mesh {path} (id {id}) built twice");
+        let key = {
+            use std::hash::Hasher;
+            let mut h = std::hash::DefaultHasher::new();
+            floats.iter().for_each(|f| h.write_u32(f.to_bits()));
+            h.finish()
+        };
+        let same = reg.2.entry(key).or_default();
+        let floats = match same.iter().find(|v| ***v == floats) {
+            Some(v) => v.clone(),
+            None => {
+                floats.shrink_to_fit();
+                let v = std::sync::Arc::new(floats);
+                same.push(v.clone());
+                v
+            }
+        };
         *slot = Some(MeshData { floats });
         id
     }
 
+    /// port: duel/lisp/body.lisp BUILD-WEAPON of one weapon: its sections' meshes and hulls into the registry's ids.
+    fn add_weapon(&mut self, reg: &mut Registry, name: &str, w: &duel_data::Weapon, t_ink: &body::Ink) {
+        let key = format!("*WEAPONS*{{:{}}}.MESHES", name.to_uppercase());
+        let solids: Vec<Vec<f32>> = w
+            .sections
+            .iter()
+            .filter_map(|s| match s {
+                duel_data::Section::Solid { verts, .. } => Some(verts.iter().flatten().copied().collect()),
+                _ => None,
+            })
+            .collect();
+        let sl: Vec<&[f32]> = solids.iter().map(|v| v.as_slice()).collect();
+        self.ids.weapon_samples.insert(name.to_string(), surface_samples(&sl));
+        let mut parts = vec![];
+        for (i, s) in w.sections.iter().enumerate() {
+            let part = match s {
+                duel_data::Section::Solid { ink, ink_color, verts } => {
+                    let floats: Vec<f32> = verts.iter().flatten().copied().collect();
+                    let h = (*ink > 0.0).then(|| {
+                        let mut h = vec![];
+                        hull(&mut h, &floats, 0, floats.len(), *ink, 0.8, hexc(ink_color.unwrap_or_else(|| t_ink.of(None))));
+                        h
+                    });
+                    let mut floats = floats;
+                    for v in floats.as_chunks_mut::<9>().0 {
+                        let m = material::of_weapon([v[6], v[7], v[8]]);
+                        material::mark(v, m);
+                    }
+                    let id = self.put(reg, &format!("{key}[{i}][0]"), floats);
+                    WeaponPartId { id, tint: None, emissive: 0.0, hull: h.map(|h| self.put(reg, &format!("{key}[{i}][3]"), h)) }
+                }
+                duel_data::Section::Glow { emissive, color, verts } => {
+                    let id = self.put(reg, &format!("{key}[{i}][0]"), verts.iter().flatten().copied().collect());
+                    WeaponPartId { id, tint: Some(hexc(*color)), emissive: *emissive, hull: None }
+                }
+            };
+            parts.push(part);
+        }
+        self.ids.weapons.insert(name.to_string(), parts);
+    }
+
+    /// port: duel/lisp/body.lisp BUILD-BODY of one body (BODY-INK: the data's default ink for a body with no `ink` row).
+    fn add_body(&mut self, reg: &mut Registry, d: &Data, name: &str, b: &duel_data::Body, default_ink: &duel_data::tuning::Value) {
+        let ink = b.ink.as_ref().map_or_else(|| body::Ink::from_value(default_ink), |rows| body::Ink::parse(rows));
+        let p = body::build_body(b, &d.rig, &ink);
+        let key = format!("*BODIES*{{:{}}}", name.to_uppercase());
+        let solids: Vec<Vec<&[f32]>> = (0..p.parts.len())
+            .map(|j| {
+                let mut ms: Vec<&[f32]> = p.parts[j].iter().map(|f| f.as_slice()).collect();
+                ms.extend(p.extras.iter().filter(|e| e.joint == j && e.tint.is_none() && e.tag.is_none()).map(|e| e.mesh.as_slice()));
+                ms
+            })
+            .collect();
+        let mut samples: Vec<Vec<[f32; 9]>> = solids.iter().map(|ms| surface_samples(ms)).collect();
+        if solids.len() == crate::rig::NJ {
+            let mut jm = [[0.0f32; 16]; crate::rig::NJ];
+            let props = crate::rig::Proportions::of(&d.rig, b);
+            crate::rig::pose_fk(&[0.0; crate::anim::POSE_N], &props, 0.0, 0.0, 0.0, 0.0, b.scale, b.hunch, &mut jm);
+            outer_only(&mut samples, &solids, &jm);
+        }
+        let parts = p.parts.into_iter().enumerate().map(|(j, mesh)| mesh.map(|f| self.put(reg, &format!("{key}.PARTS[{j}]"), f))).collect();
+        let extras = p
+            .extras
+            .into_iter()
+            .enumerate()
+            .map(|(i, e)| ExtraId { joint: e.joint, id: self.put(reg, &format!("{key}.EXTRAS[{i}][1]"), e.mesh), tint: e.tint, emissive: e.emissive, tag: e.tag })
+            .collect();
+        let hulls = p
+            .hulls
+            .into_iter()
+            .enumerate()
+            .map(|(i, h)| HullId { joint: h.joint, id: self.put(reg, &format!("{key}.HULLS[{i}][1]"), h.mesh), tag: h.tag })
+            .collect();
+        self.ids.bodies.insert(name.to_string(), BodyIds { parts, extras, hulls, samples });
+    }
+
+    /// The meshes of the art pack's kit (PACK's weapons and the data's `ART_BODY` bodies), built when the kit plays (R6: 「出場時在載入」,
+    /// docs/duel/DUEL_LILLE_CORE.md). Their ids start at `first_id` (the `Ids::next_id` of what is built: above the frozen registry, so no
+    /// other kit's id moves), in this build order: weapons by name, then bodies by name. Upload `.filled()` and `ids.merge(m.ids)`.
+    pub fn build_art(d: &Data, pack: &duel_data::ArtPack, first_id: u32) -> Meshes {
+        let mut reg = Registry(BTreeMap::new(), Some(first_id), Built::new());
+        let mut m = Meshes {
+            meshes: Vec::new(),
+            ids: Ids { bodies: BTreeMap::new(), weapons: BTreeMap::new(), shadow: 0, stage: StageIds { floor: 0, walls: 0, town: 0, burnt: 0, rocks: vec![] }, flake: 0, weapon_samples: BTreeMap::new(), next_id: first_id, arts: vec![duel_data::ART_KIT] },
+        };
+        let default_ink = d.tuning.get("*BODY-INK*").expect("tuning *BODY-INK*");
+        let t_ink = body::Ink::from_value(default_ink);
+        for (name, w) in &pack.weapons {
+            m.add_weapon(&mut reg, name, w, &t_ink);
+        }
+        for (name, b) in d.bodies.iter().filter(|(n, _)| Data::is_art_body(n)) {
+            let b = duel_data::Body { spec: pack.specs.get(name).unwrap_or_else(|| panic!("art pack: no spec for body {name}")).clone(), ..b.clone() };
+            m.add_body(&mut reg, d, name, &b, default_ink);
+        }
+        m.ids.next_id = reg.1.unwrap();
+        m
+    }
+
     pub fn build(d: &Data) -> Meshes {
         let table = d.mesh_ids();
-        let reg = Registry(table.iter().map(|(id, p, _)| (p.clone(), *id)).collect());
+        let mut reg = Registry(table.iter().map(|(id, p, _)| (p.clone(), *id)).collect(), None, Built::new());
+        let reg = &mut reg;
         let n = table.iter().map(|t| t.0 as usize + 1).max().unwrap_or(0);
         let mut m = Meshes {
             meshes: (0..n).map(|_| None).collect(),
-            ids: Ids { bodies: BTreeMap::new(), weapons: BTreeMap::new(), shadow: 0, stage: StageIds { floor: 0, walls: 0, town: 0, burnt: 0, rocks: vec![] }, flake: 0, weapon_samples: BTreeMap::new() },
+            ids: Ids { bodies: BTreeMap::new(), weapons: BTreeMap::new(), shadow: 0, stage: StageIds { floor: 0, walls: 0, town: 0, burnt: 0, rocks: vec![] }, flake: 0, weapon_samples: BTreeMap::new(), next_id: n as u32, arts: vec![] },
         };
         let ported = |name: &str| PORTED.iter().any(|(c, _)| name == *c || name.starts_with(&format!("{c}-")));
 
@@ -318,8 +466,10 @@ impl Meshes {
             })
             .collect();
         mb.poly_out(&disc, None, [0.0, -1.0, 0.0]);
-        m.ids.shadow = m.put(&reg, "*SHADOW-MESH*", mb.data);
-        m.ids.flake = m.put(&reg, "*PAINT-FLAKE*", flake_mesh());
+        m.ids.shadow = m.put(reg, "*SHADOW-MESH*", mb.data);
+        let mut flake = flake_mesh();
+        material::mark(&mut flake, material::PAINT);
+        m.ids.flake = m.put(reg, "*PAINT-FLAKE*", flake);
 
         // port: duel/lisp/body.lisp BUILD-WEAPON (the ported characters' kits' weapons)
         let default_ink = d.tuning.get("*BODY-INK*").expect("tuning *BODY-INK*");
@@ -335,78 +485,12 @@ impl Meshes {
         weapons.sort();
         weapons.dedup();
         for name in weapons {
-            let w = &d.weapons[name];
-            let key = format!("*WEAPONS*{{:{}}}.MESHES", name.to_uppercase());
-            let solids: Vec<Vec<f32>> = w
-                .sections
-                .iter()
-                .filter_map(|s| match s {
-                    duel_data::Section::Solid { verts, .. } => {
-                        Some(verts.iter().flatten().copied().collect())
-                    }
-                    _ => None,
-                })
-                .collect();
-            let sl: Vec<&[f32]> = solids.iter().map(|v| v.as_slice()).collect();
-            m.ids
-                .weapon_samples
-                .insert(name.to_string(), surface_samples(&sl));
-            let mut parts = vec![];
-            for (i, s) in w.sections.iter().enumerate() {
-                let part = match s {
-                    duel_data::Section::Solid { ink, ink_color, verts } => {
-                        let floats: Vec<f32> = verts.iter().flatten().copied().collect();
-                        let h = (*ink > 0.0).then(|| {
-                            let mut h = vec![];
-                            hull(&mut h, &floats, 0, floats.len(), *ink, 0.8, hexc(ink_color.unwrap_or_else(|| t_ink.of(None))));
-                            h
-                        });
-                        let id = m.put(&reg, &format!("{key}[{i}][0]"), floats);
-                        WeaponPartId { id, tint: None, emissive: 0.0, hull: h.map(|h| m.put(&reg, &format!("{key}[{i}][3]"), h)) }
-                    }
-                    duel_data::Section::Glow { emissive, color, verts } => {
-                        let id = m.put(&reg, &format!("{key}[{i}][0]"), verts.iter().flatten().copied().collect());
-                        WeaponPartId { id, tint: Some(hexc(*color)), emissive: *emissive, hull: None }
-                    }
-                };
-                parts.push(part);
-            }
-            m.ids.weapons.insert(name.to_string(), parts);
+            m.add_weapon(reg, name, &d.weapons[name], &t_ink);
         }
 
-        // port: duel/lisp/body.lisp BUILD-BODY (BODY-LOAD-STEPS: every body is built at startup)
-        for (name, b) in d.bodies.iter().filter(|(n, _)| ported(n)) {
-            let ink = b.ink.as_ref().map_or_else(|| body::Ink::from_value(default_ink), |rows| body::Ink::parse(rows));
-            let p = body::build_body(b, &d.rig, &ink);
-            let key = format!("*BODIES*{{:{}}}", name.to_uppercase());
-            let solids: Vec<Vec<&[f32]>> = (0..p.parts.len())
-                .map(|j| {
-                    let mut ms: Vec<&[f32]> = p.parts[j].iter().map(|f| f.as_slice()).collect();
-                    ms.extend(p.extras.iter().filter(|e| e.joint == j && e.tint.is_none() && e.tag.is_none()).map(|e| e.mesh.as_slice()));
-                    ms
-                })
-                .collect();
-            let mut samples: Vec<Vec<[f32; 9]>> = solids.iter().map(|ms| surface_samples(ms)).collect();
-            if solids.len() == crate::rig::NJ {
-                let mut jm = [[0.0f32; 16]; crate::rig::NJ];
-                let props = crate::rig::Proportions::of(&d.rig, b);
-                crate::rig::pose_fk(&[0.0; crate::anim::POSE_N], &props, 0.0, 0.0, 0.0, 0.0, b.scale, b.hunch, &mut jm);
-                outer_only(&mut samples, &solids, &jm);
-            }
-            let parts = p.parts.into_iter().enumerate().map(|(j, mesh)| mesh.map(|f| m.put(&reg, &format!("{key}.PARTS[{j}]"), f))).collect();
-            let extras = p
-                .extras
-                .into_iter()
-                .enumerate()
-                .map(|(i, e)| ExtraId { joint: e.joint, id: m.put(&reg, &format!("{key}.EXTRAS[{i}][1]"), e.mesh), tint: e.tint, emissive: e.emissive, tag: e.tag })
-                .collect();
-            let hulls = p
-                .hulls
-                .into_iter()
-                .enumerate()
-                .map(|(i, h)| HullId { joint: h.joint, id: m.put(&reg, &format!("{key}.HULLS[{i}][1]"), h.mesh), tag: h.tag })
-                .collect();
-            m.ids.bodies.insert(name.clone(), BodyIds { parts, extras, hulls, samples });
+        // port: duel/lisp/body.lisp BUILD-BODY (BODY-LOAD-STEPS: every body is built at startup; the art pack's wait for `build_art`)
+        for (name, b) in d.bodies.iter().filter(|(n, _)| ported(n) && !Data::is_art_body(n)) {
+            m.add_body(reg, d, name, b, default_ink);
         }
 
         // port: duel/lisp/stage.lisp STAGE-INIT
@@ -420,12 +504,12 @@ impl Meshes {
         };
         let ruins: Vec<[f32; 3]> = table_f("stage_ruins").iter().map(|r| [r[0], r[1], r[2]]).collect();
         let st = stage::build(&table_f("plaza_cracks"), &ruins);
-        m.ids.stage.floor = m.put(&reg, "*ST-FLOOR*", st.floor);
-        m.ids.stage.walls = m.put(&reg, "*ST-WALLS*", st.walls);
-        m.ids.stage.town = m.put(&reg, "*ST-TOWN*", st.town);
-        m.ids.stage.burnt = m.put(&reg, "*ST-BURNT*", st.burnt);
+        m.ids.stage.floor = m.put(reg, "*ST-FLOOR*", st.floor);
+        m.ids.stage.walls = m.put(reg, "*ST-WALLS*", st.walls);
+        m.ids.stage.town = m.put(reg, "*ST-TOWN*", st.town);
+        m.ids.stage.burnt = m.put(reg, "*ST-BURNT*", st.burnt);
         for (k, (rock, h)) in st.rocks.into_iter().enumerate() {
-            let pair = (m.put(&reg, &format!("*ST-ROCKS*[{k}][0]"), rock), m.put(&reg, &format!("*ST-ROCKS*[{k}]."), h));
+            let pair = (m.put(reg, &format!("*ST-ROCKS*[{k}][0]"), rock), m.put(reg, &format!("*ST-ROCKS*[{k}]."), h));
             m.ids.stage.rocks.push(pair);
         }
         m

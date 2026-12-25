@@ -46,6 +46,7 @@ Fields not read by a primitive are ignored; unknown field names are errors.
 | `ring` | `at` `r` `w` `pal` `k` `seed` `n` segments (`tring`) |
 | `disc` | `at` `r` `wob` `seed` `pal` `k` `push` (`fx_disc`) |
 | `shard` | `at` `dir` `len` `w` `wob` `seed` `pal` `k` `push` (`fx_shard`) |
+| `flake` | `at` `dir` (its length) `nrm` (its face) `len` `w` `rgb` `glow`: a paint flake, the material PAINT FLAKES draws with (`lay_flake`) |
 | `star` | `at` `r0` `r1` `n` points `rot` `d` [dx, dy] `wob` `seed` `pal` `k` `push` (`fx_star`) |
 | `line` | `a` `b` `w0` `w1` `rgb` `a0` `a1` `mode` add / alpha / toon (`fx_line`) |
 | `wall` | `shape` circle (`at` [x,z], `r`, `n` segments, <= 15) or arc (`r` half-width across the facing, `bow`, `n` 6), `h` `scal` `wob` `seed` `pal` `k` (`fx_wall`) |
@@ -67,7 +68,7 @@ numeric arguments, in order:
 
 | do | name / fields | v |
 |---|---|---|
-| `swap` | `weapon`, `body` (the form shown from this frame: the white-out's look swap is one such line, e.g. `{"f": 46, "do": "swap", "body": "rukia-bankai", "weapon": "..."}`) | |
+| `swap` | `weapon` ("" = empty hands), `body` (the form shown from this frame: the white-out's look swap is one such line, e.g. `{"f": 46, "do": "swap", "body": "rukia-bankai", "weapon": "..."}`) | |
 | `clip` | `name` a clip or `$stance` | blend, speed, time |
 | `lens` | | fov, roll |
 | `shot_on` | (`SHOT-ON` on `who`) | ang, dist, h, look, ahead, off |
@@ -79,6 +80,7 @@ numeric arguments, in order:
 | `silhouette` `unsilhouette` `caption_exit` | | |
 | `caption` | `cap`: `kanji` `kanji2` `reading` `sub` `mark` `side` `ink` `hanko` | |
 | `face` | `name` neutral / shout / hurt / closed (`who`'s expression, held `v[0]` s from this drawing: use a range event to hold it; closed shows the body's `face-closed` parts, `Hide.face` in `draw/fighter.rs`) | secs |
+| `aura_off` | (`who`'s aura is not drawn for the rest of the cinematic) | |
 | `ribbon_lift` | (Rukia's ribbon: an updraft 0..1 for this drawing only, `RibbonTrail.lift`; ask every drawing) | lift |
 | `fx` | `name` an fx.json effect; `who` anchors x z yaw (default the actor) | |
 

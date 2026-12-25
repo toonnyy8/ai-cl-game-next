@@ -128,7 +128,7 @@ fn move_syms(mv: &duel_data::Move) -> Vec<&str> {
 #[test]
 fn hook_tables_cover_the_data() {
     let d = Data::embedded();
-    assert_eq!(REGISTRY.len(), 5);
+    assert_eq!(REGISTRY.len(), 6);
     for reg in REGISTRY {
         let c = reg.character.name().to_lowercase();
         for (form, k) in &d.kits.kits[&c] {
@@ -314,6 +314,21 @@ fn absent_hook_is_the_generic_rule() {
                 duel_sim::core_sim::core_cancel_hook(&mut m, a, b, None, None);
                 String::new()
             }
+            "burst" => {
+                duel_sim::gauges::burst(&mut m, a, duel_sim::components::Burst::Orange);
+                format!("{:?}", m.gauges.get(a).unwrap().burst)
+            }
+            "burst-end" => {
+                duel_sim::gauges::burst(&mut m, a, duel_sim::components::Burst::Orange);
+                duel_sim::gauges::burst_end(&mut m, a);
+                format!("{:?}", m.gauges.get(a).unwrap().burst)
+            }
+            "awaken-gate" => {
+                let g = m.gauges.get_mut(a).unwrap();
+                g.awaken = m.knobs.awaken_max;
+                g.aw_full = true;
+                format!("{}", duel_sim::fighter::awaken_ready_p(&m, a))
+            }
             "clash" => {
                 duel_sim::core_sim::core_clash(&mut m, a, b);
                 format!("{}", m.fighter.get(a).unwrap().clash_t)
@@ -393,6 +408,9 @@ fn probe(key: &str) -> Hooks {
         "lv" => Hooks { lv: Some(|_, _| { probed(); 99 }), ..n },
         "kikon-worth" => Hooks { kikon_worth: Some(|m, e| { probed(); duel_sim::fighter::kit_of(m, e).kikon_konpaku as i64 }), ..n },
         "kikon-n" => Hooks { kikon_n: Some(|_, _, x| { probed(); x }), ..n },
+        "burst" => Hooks { burst: Some(|_, _, _| probed()), ..n },
+        "burst-end" => Hooks { burst_end: Some(|_, _| probed()), ..n },
+        "awaken-gate" => Hooks { awaken_gate: Some(|_, _| { probed(); true }), ..n },
         "cancel" => Hooks { cancel: Some(|_, _, _, _, _| probed()), ..n },
         "settled" => Hooks { settled: Some(|_, _, _, _| probed()), ..n },
         "bind-damage" => Hooks { bind_damage: Some(|_, _, _, _, _| probed()), ..n },
@@ -430,7 +448,7 @@ fn no_kit_arm_in_generic_modules() {
     ];
     const ALLOWED: [(&str, &str); 16] = [
         // the registry: the one place that names the kits
-        ("kit.rs", "pub static REGISTRY: &[&Reg] = &[&crate::ken::REG, &crate::ichigo::REG, &crate::hisagi::REG, &crate::yama::REG, &crate::rukia::REG];"),
+        ("kit.rs", "pub static REGISTRY: &[&Reg] = &[&crate::ken::REG, &crate::ichigo::REG, &crate::hisagi::REG, &crate::yama::REG, &crate::rukia::REG, &crate::barro::REG];"),
         // CineName's declaration: a kit's cinematic id held in Match.cine (as state.rs holds Icc); duel-look and debug.rs match these
         // variants until Task 6; every reader in cine.rs goes through Reg.cines
         ("cine.rs", "Ken(crate::ken::cine::KenCine),"),
@@ -695,7 +713,7 @@ fn ichigo_segment_rules() {
 }
 
 /// core.lisp line 203: Hisagi's Bankai ranged mode's :unscaled hook is HS-TIP-NOW-P; no other kit has the hook (in the data, and in
-/// the match's resolved table).
+/// the match's resolved table). (Lille's owl, batch 3, has one too: BRW-UNSCALED.)
 #[test]
 fn unscaled_only_hisagi_bankai() {
     use duel_sim::components::{Character, Form};
@@ -703,13 +721,13 @@ fn unscaled_only_hisagi_bankai() {
     assert_eq!(d.kits.kits["hisagi"]["bankai"].hooks.get("unscaled").map(String::as_str), Some("HS-TIP-NOW-P"));
     for (c, forms) in &d.kits.kits {
         for (f, k) in forms {
-            assert!(c == "hisagi" || !k.hooks.contains_key("unscaled"), "{c} {f}");
+            assert!(c == "hisagi" || c == "barro" || !k.hooks.contains_key("unscaled"), "{c} {f}");
         }
     }
     let mut t = duel_sim::fighter::KitTable::new(d);
     let tip = t.row(Character::Hisagi, Form::Bankai).hooks.unscaled.unwrap();
     assert!(std::ptr::fn_addr_eq(tip, duel_sim::hisagi::bankai::tip_now_p as fn(&mut duel_sim::state::Match, duel_sim::ecs::Entity) -> bool));
-    for &c in Character::ALL.iter().filter(|&&c| c != Character::Hisagi) {
+    for &c in Character::ALL.iter().filter(|&&c| c != Character::Hisagi && c != Character::Barro) {
         for &f in Form::ALL.iter() {
             if let Some(r) = t.row_mut(c, f) {
                 assert!(r.hooks.unscaled.is_none(), "{c} {f}");
@@ -780,4 +798,33 @@ fn float_damage_windows_refused_at_load() {
         let msg = e.downcast_ref::<String>().expect("a formatted panic");
         assert!(msg.contains(duel_sim::combat::FLOAT_DMG) && msg.contains("ke-z-j1"), "{msg}");
     }
+}
+
+/// The awakening gate hook (a kit's own veto, Lille's eye): a full gauge awakens a fighter unless his kit's gate says no, whatever the
+/// rest; no gate (the generic rule) never vetoes.
+#[test]
+fn awaken_gate_vetoes_a_full_gauge() {
+    use duel_sim::components::{Character, Form};
+    use duel_sim::ecs::Entity;
+    use duel_sim::state::Match;
+    let data: &'static Data = Box::leak(Box::new(Data::embedded()));
+    let ready = |gate: Option<fn(&Match, Entity) -> bool>| {
+        let mut m = Match::new(data);
+        m.picks = [Character::Kenpachi, Character::Ichigo];
+        duel_sim::flow::spawn_pair(&mut m, true, true);
+        let a = m.p1;
+        for &c in Character::ALL {
+            for &f in Form::ALL {
+                if let Some(r) = std::sync::Arc::make_mut(&mut m.kits).row_mut(c, f) {
+                    r.hooks = Hooks { awaken_gate: gate, ..Hooks::NONE };
+                }
+            }
+        }
+        let g = m.gauges.get_mut(a).unwrap();
+        g.awaken = m.knobs.awaken_max;
+        g.aw_full = true;
+        duel_sim::fighter::awaken_ready_p(&m, a)
+    };
+    assert!(ready(None) && ready(Some(|_, _| true)), "a full gauge awakens him");
+    assert!(!ready(Some(|_, _| false)), "his kit's gate says no");
 }

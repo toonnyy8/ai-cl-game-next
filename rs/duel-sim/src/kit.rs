@@ -369,6 +369,13 @@ hook_table! {
     kikon_worth "kikon-worth": fn(&mut Match, Entity) -> i64 = generic |m, e| crate::fighter::kit_of(m, e).kikon_konpaku as i64;
     /// (att n) -> n the Konpaku a core Kikon takes (CORE-SET-KIKON-N!).
     kikon_n "kikon-n": fn(&mut Match, Entity, i64) -> i64 = generic |_, _, n| n;
+    /// (e mode) E's burst of MODE has just started (BURST!, after the BLUE repel; generic: nothing).
+    burst "burst": fn(&mut Match, Entity, crate::components::Burst) = generic |_, _, _| {};
+    /// (e) E's burst has just ended (BURST-END!; generic: nothing; Lille's owl turns back into Jilliel, DUEL_LILLE_CORE 13.2).
+    burst_end "burst-end": fn(&mut Match, Entity) = generic |_, _| {};
+    /// (e) false: the kit refuses E's awakening whatever the gauge (AWAKEN-READY-P, so the press, the CPU and the HUD all see it;
+    /// generic: true, DUEL_LILLE_CORE §7.1's eye).
+    awaken_gate "awaken-gate": fn(&Match, Entity) -> bool = generic |_, _| true;
     /// (e other mv hz) his move or hazard took part in a triangle cancel (CORE-CANCEL-HOOK!).
     cancel "cancel": fn(&mut Match, Entity, Entity, Option<MoveId>, Option<Entity>) = generic |_, _, _, _, _| {};
     /// (def lost left) a Kikon / Soul Break settled on him (SETTLE-KONPAKU).
@@ -448,7 +455,7 @@ pub struct Reg {
 
 /// Every ported kit. Adding one is its module and an entry here; a kit of the data whose character is not here fails the load
 /// (`hooks_for`). (A static: its entries are compared by address.)
-pub static REGISTRY: &[&Reg] = &[&crate::ken::REG, &crate::ichigo::REG, &crate::hisagi::REG, &crate::yama::REG, &crate::rukia::REG];
+pub static REGISTRY: &[&Reg] = &[&crate::ken::REG, &crate::ichigo::REG, &crate::hisagi::REG, &crate::yama::REG, &crate::rukia::REG, &crate::barro::REG];
 
 /// CHARACTER's registration, if his kit is ported.
 pub fn reg_of(c: Character) -> Option<&'static Reg> {
@@ -456,7 +463,7 @@ pub fn reg_of(c: Character) -> Option<&'static Reg> {
 }
 
 /// The :hooks keys that name a look (`Reg.looks` holds their symbols).
-const LOOK_KEYS: [&str; 10] = ["draw", "pose", "hit-fx", "armored-fx", "planted", "victim-look", "victim-draw", "hud-tag", "deck", "gush"];
+const LOOK_KEYS: [&str; 11] = ["charge", "draw", "pose", "hit-fx", "armored-fx", "planted", "victim-look", "victim-draw", "hud-tag", "deck", "gush"];
 
 /// A registered kit's table against its data (`Kit.hooks`, key → symbol): every sim key set and every set field named by the data,
 /// every look's symbol in `Reg.looks`, the Soul Break cinematic (:soul-break-cine) one of the kit's; else an error naming the kit,

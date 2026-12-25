@@ -13,17 +13,31 @@ use duel_look::SceneInputs;
 
 fn main() {
     let mut raw_data = duel_app::page::page_data(&query()); // (the embedded copy, or the data/ files the page served: page.rs)
+    render::MIX.store(!query().trim_start_matches('?').split('&').any(|kv| kv == "mix=0"), std::sync::atomic::Ordering::Relaxed);
     let font = render::ui::atlas_bytes(&render::ui::font_5x7(&raw_data));
     // Build all meshes once, save Ids for Scene/View, then release Body.spec / Weapon.sections / mesh_ids
     // before leaking Data and constructing Game/Bevy so the WASM allocator reuses that memory.
     let meshes = Meshes::build(&raw_data);
-    let ids = meshes.ids.clone();
+    let mut ids = meshes.ids.clone();
     raw_data.drop_mesh_sources();
     let data: &'static Data = Box::leak(Box::new(raw_data));
+    let src = MeshSrc::new(meshes);
     if duel_app::view::wanted(&query()) {
-        return duel_app::view::run(data, font, meshes, ids); // (`?view`: the art viewer, M6-R10)
+        // (`?view&art=barro`: that kit's art pack loaded for the viewer, as a match with him loads it: R6, docs/duel/DUEL_LILLE_CORE.md)
+        if query().trim_start_matches('?').split('&').any(|kv| kv == "art=barro") {
+            let t0 = duel_app::page::now_ms();
+            let mut pack = data.parse_art();
+            let built = Meshes::build_art(data, &pack, ids.next_id);
+            ids.merge(built.ids.clone());
+            pack.drop_mesh_sources();
+            data.install_art(pack);
+            say(&format!("art: barro loaded in {:.1} ms ({} meshes, ids to {})", duel_app::page::now_ms() - t0, built.filled().count(), ids.next_id));
+            src.push(built);
+        }
+        return duel_app::view::run(data, font, src, ids); // (`?view`: the art viewer, M6-R10)
     }
     let params = Params::parse(&query(), data);
+    let sink = src.clone();
     duel_app::bridge::set_stall(&query()); // (test-only `?stall=N`, run.mjs's stall guard's proof: M6-R12)
     for b in &params.bad {
         say(&format!("duel: unknown page parameter {b} (the default kept)"));
@@ -43,9 +57,10 @@ fn main() {
         // game()'s focused pacing (an update per refresh) unfocused too: its 1/60 s timer would fold a 120 / 144 Hz screen's refreshes
         // into one frame (the frozen page's emscripten loop runs a RUN-FRAME per refresh, focused or not; M3A_NOTES §11)
         .insert_resource(bevy::winit::WinitSettings { focused_mode: bevy::winit::UpdateMode::Continuous, unfocused_mode: bevy::winit::UpdateMode::Continuous })
-        .insert_resource(MeshSrc::new(meshes))
+        .insert_resource(src)
         .insert_non_send({
             let mut g = Game::on_page_with_ids(data, inputs(640, 360, 1.0), Some(ids));
+            g.art_sink = Some(sink); // (a kit's art meshes, built when it first plays: R6)
             (g.log, g.start) = (params.log, params.start);
             // the user's rulings (DIVERGENCES §1) play on the page; `?lisp` keeps the frozen page's play (page-log-check)
             g.m.rulings = if params.lisp { Default::default() } else { duel_sim::state::Rulings::ALL };
@@ -88,6 +103,7 @@ fn drive(
     take_debug(|n, t| g.queue_cmd_at(n as i64, t)); // (`?stills`' catch-up applies each at its arrival frame: Game::rdt_of)
     // the render scale and per-pixel lights the ladder left in force (render.lisp END-FRAME's, for the next frame: ruling M5-R7)
     let (render_scale, pixel_lights) = quality(ladder.level());
+    render::MIX_LOW.store(ladder.level() > 0, std::sync::atomic::Ordering::Relaxed);
     g.sc.inputs = SceneInputs { render_scale, pixel_lights, ..inputs(win.physical_width(), win.physical_height(), win.scale_factor()) };
     // the menus' pointer (window px, as the hot boxes) and platform.c's FOCUS_LOST (every key released, FOCUS-LOST-P for the frame)
     if let Some(c) = win.cursor_position() {

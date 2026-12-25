@@ -501,6 +501,18 @@ pub fn fx_wall(c: &mut Ctx, xs: &[f32], zs: &[f32], n: usize, height: f32, scall
     }
 }
 
+/// A solid fan from O over the N + 1 points of PT (0..=N), RGB, alpha A0 at O and A1 at its edge.
+#[allow(clippy::too_many_arguments)]
+pub fn fx_fan(c: &mut Ctx, o: [f32; 3], n: usize, pt: &dyn Fn(usize) -> [f32; 3], [r, g, b]: [f32; 3], a0: f32, a1: f32, mode: Mode) {
+    let Some(v) = c.verts(mode, 3 * n) else { return };
+    for i in 0..n {
+        vtx(v, o[0], o[1], o[2], 0.0, 0.0, r, g, b, a0);
+        for q in [pt(i), pt(i + 1)] {
+            vtx(v, q[0], q[1], q[2], 0.0, 0.0, r, g, b, a1);
+        }
+    }
+}
+
 /// port: render.lisp FX-LINE — a camera-facing segment (half-widths W0 at the start, W1 at the end; alphas A0, A1).
 #[allow(clippy::too_many_arguments)]
 pub fn fx_line(c: &mut Ctx, p0: [f32; 3], p1: [f32; 3], w0: f32, r: f32, g: f32, b: f32, a0: f32, mode: Mode, w1: f32, a1: f32) {

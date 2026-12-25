@@ -21,10 +21,10 @@ pub(super) struct HudGpu {
 }
 
 impl HudGpu {
-    /// The buffers and the atlas (`duel_data::HUD_ATLAS`, metrics.bin's width x height), with LAYOUT (`Layouts.tex[1]`) and LINEAR.
+    /// The buffers and the atlas (`duel_data::hud_atlas`, metrics.bin's width x height), with LAYOUT (`Layouts.tex[1]`) and LINEAR.
     pub(super) fn new(dev: &RenderDevice, queue: &RenderQueue, layout: &BindGroupLayout, linear: &Sampler) -> HudGpu {
-        let f = Font::new(duel_data::HUD_METRICS);
-        assert_eq!((f.aw * f.ah) as usize, duel_data::HUD_ATLAS.len(), "hud-font/atlas.r8 is metrics.bin's width x height");
+        let (f, atlas) = (Font::new(duel_data::HUD_METRICS), duel_data::hud_atlas());
+        assert_eq!((f.aw * f.ah) as usize, atlas.len(), "hud-font/atlas.r8 is metrics.bin's width x height");
         let tex = dev.create_texture_with_data(
             queue,
             &TextureDescriptor {
@@ -38,7 +38,7 @@ impl HudGpu {
                 view_formats: &[],
             },
             TextureDataOrder::LayerMajor,
-            duel_data::HUD_ATLAS,
+            &atlas,
         );
         let view = tex.create_view(&TextureViewDescriptor::default());
         HudGpu {

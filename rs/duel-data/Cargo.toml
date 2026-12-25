@@ -7,3 +7,8 @@ publish = false
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
+# the data files' deflate (build.rs) and inflate (lib.rs `Src`): the page keeps 3 MB of them in memory, not 13.8 MB
+miniz_oxide = "0.9"
+
+[build-dependencies]
+miniz_oxide = "0.9"

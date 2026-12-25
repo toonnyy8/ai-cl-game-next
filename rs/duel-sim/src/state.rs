@@ -74,6 +74,8 @@ pub struct Match {
     pub yss: Store<crate::yama::state::Yss>,
     /// Rukia's Shikai state (DUEL_RUKIA_CORE; attached on first use: `rukia::state::ru_mut`).
     pub rus: Store<crate::rukia::state::Rus>,
+    /// Lille Barro's base-form state (DUEL_LILLE_CORE §12; attached on first use: `barro::state::br_mut`).
+    pub brs: Store<crate::barro::state::Brs>,
     pub p1: Entity,
     pub p2: Entity,
     pub rng: SimRng,
@@ -325,7 +327,7 @@ macro_rules! match_clone {
 }
 
 match_clone!(
-    ents, transform, motion, fighter, gauges, pilot, hazard, ics, hss, yss, rus, p1, p2, rng, time, match_tick, flow, timer, winner, slow_acc, cine,
+    ents, transform, motion, fighter, gauges, pilot, hazard, ics, hss, yss, rus, brs, p1, p2, rng, time, match_tick, flow, timer, winner, slow_acc, cine,
     cine_placed, log_on, clog_mute, gate_log, log, skip_cines, cine_hold, turbo, no_draw, cine_placed_e, cine_serial, frame_n, ft, paused, mode, picks, match_seed, cmds, gate,
     gate_results, gate_busy, gate_seed0, gate_seeds, knobs, data, kits, mirror_rim, perfect_hw, pending, kikons, soul_breaks, hz_keep, hz_dead, iccs,
     pacing_log, blow_aways, pacing, brains_detached, fatal, probe, god, window_override, rulings, hs_trace, konpaku_start, masher_seats, hs_stills, hs_cine_k, mc_plan, mc_next, one, one_plan, difficulty, gate_difficulty, in_rollout, styles_off, view_x, view_z, view_side, behind_yaw,
@@ -350,11 +352,14 @@ pub struct Rulings {
     pub cine_during_per_step: bool,
     /// 2026-12-22 「好」 (DUEL_AI_ONE stage 1): `cpu::one`'s kits play with the one brain.
     pub one_brain: bool,
+    /// 2026-12-25 「節奏都太快了，還沒看清楚每個鏡頭的動作就結束了」 (DUEL_ICHIGO): Ichigo's two Getsuga Kikons run 326 f (off: the frozen 186 /
+    /// 180, so the key's CPU matches hold; their looks are redrawn either way).
+    pub slow_getsuga: bool,
 }
 
 impl Rulings {
     /// Every ruling on: the page's play.
-    pub const ALL: Rulings = Rulings { hs_clear_shikai: true, practice_aw_live: true, dummy_nil_no_cancel: true, cine_during_per_step: true, one_brain: true };
+    pub const ALL: Rulings = Rulings { hs_clear_shikai: true, practice_aw_live: true, dummy_nil_no_cancel: true, cine_during_per_step: true, one_brain: true, slow_getsuga: true };
 }
 
 impl Match {
@@ -373,6 +378,7 @@ impl Match {
             hss: Store::default(),
             yss: Store::default(),
             rus: Store::default(),
+            brs: Store::default(),
             p1: Entity::NIL,
             p2: Entity::NIL,
             rng: SimRng::default(),
@@ -491,6 +497,7 @@ impl Match {
             self.hss.remove(e);
             self.yss.remove(e);
             self.rus.remove(e);
+            self.brs.remove(e);
         }
     }
 

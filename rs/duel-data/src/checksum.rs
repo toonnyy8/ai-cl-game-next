@@ -17,7 +17,7 @@ const PRIME: u64 = 0x100000001b3;
 pub fn floats(d: &Data) -> u64 {
     let mut h = BASIS;
     for (_, text) in d.files() {
-        for_each_float_token(text, |_, f| {
+        for_each_float_token(&text, |_, f| {
             for b in bytes(f) {
                 h = (h ^ b as u64).wrapping_mul(PRIME);
             }

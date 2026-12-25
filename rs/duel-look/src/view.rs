@@ -376,6 +376,21 @@ impl<'d> View<'d> {
         self.cam = close_up_cam(a.x, a.z, self.data.bodies[a.owner.body].scale, head);
     }
 
+    /// Kit form I (kits.json's order) alone in its stance, dressed as the match dresses it: every fighter's model, for the model work
+    /// (DEVLOG §964). The line to log: its name.
+    fn form(&mut self, i: i64) -> Option<String> {
+        let d = self.data;
+        let forms: Vec<_> = d.kits.kits.iter().flat_map(|(c, f)| f.iter().map(move |(n, k)| (c, n, k))).filter(|(_, _, k)| d.clips.get(&k.stance).is_some()).collect();
+        let (c, n, k) = forms[i.rem_euclid(forms.len() as i64) as usize];
+        // (leaked: an art tool's command, a few bytes a call)
+        let s = |x: &String| -> &'static str { Box::leak(x.clone().into_boxed_str()) };
+        let owner = Owner { body: s(&k.body), weapon: Some(s(&k.weapon)), hide: Box::leak(k.hide.iter().map(s).collect::<Vec<_>>().into_boxed_slice()) };
+        (self.yaw, self.cam) = (0.0, CAM_SCENE);
+        self.actors.clear();
+        self.push(owner, &d.clips[k.stance.as_str()], [0.0, 0.0, PI as f32], -1, false);
+        Some(format!("form {i}: {c} {n} (body {}, weapon {}, hide {:?})", k.body, k.weapon, k.hide))
+    }
+
     /// port: duel-view.lisp VIEW-DEBUG's ported commands (the module header). The line to log, if any: a strip's, or that the
     /// command stays on lisp-archive.
     pub fn cmd(&mut self, c: i64) -> Option<String> {
@@ -388,6 +403,7 @@ impl<'d> View<'d> {
             6000..=6099 => self.close_up(c - 6000, false),
             6100..=6199 => self.close_up(c - 6100, true),
             4000 => self.stage = !self.stage,
+            5000..=5999 => return self.form(c - 5000),
             3000..=3999 => self.yaw = deg((c - 3000) as f32),
             2000..=2999 if self.scene(c - 2000) => {}
             8000..=8003 => self.dmg_sheet(c - 8000),

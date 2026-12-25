@@ -276,6 +276,9 @@ pub fn burst(m: &mut Match, e: Entity, mode: Burst) {
     m.time.hitstop(hs);
     m.emit(Event::Burst { e, attacker: o, mode }); // look: emit :burst
     crate::clog!(m, "{} BURST {} fs {}", side_name(m, e), mode, f1(g_of(m, e).fs));
+    if let Some(h) = hooks_of(m, e).burst {
+        h(m, e, mode); // (a kit's own burst rule: Lille's eye)
+    }
 }
 
 /// port: BURST-END!: E's burst ends: the regen delay restarts.
@@ -286,6 +289,9 @@ pub fn burst_end(m: &mut Match, e: Entity) {
         (g.burst, g.burst_t, g.burn, g.fs_idle) = (None, 0, 0.0, 0);
         fighter_mut(m, e).chain = 0;
         m.emit(Event::BurstEnd { e }); // look: emit :burst-end
+        if let Some(h) = hooks_of(m, e).burst_end {
+            h(m, e); // (a kit's own end rule: Lille's owl)
+        }
     }
 }
 

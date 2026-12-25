@@ -26,9 +26,9 @@ pub enum IcCine {
 }
 
 const ALL: [(IcCine, &str, i64, i64); 11] = [
-    (IcCine::Kikon, "IC-KIKON-CINE", 186, 150),
+    (IcCine::Kikon, "IC-KIKON-CINE", 326, 250),
     (IcCine::KessaKikon, "IC-KESSA-KIKON-CINE", 192, 124),
-    (IcCine::KessaGetsuga, "IC-KESSA-GETSUGA-CINE", 180, 124),
+    (IcCine::KessaGetsuga, "IC-KESSA-GETSUGA-CINE", 272, 200),
     (IcCine::HeavyKikon, "IC-HEAVY-KIKON-CINE", 180, 124),
     (IcCine::RushKikon, "IC-RUSH-KIKON-CINE", 180, 124),
     (IcCine::ChainKikon, "IC-CHAIN-KIKON-CINE", 180, 124),
@@ -59,6 +59,18 @@ impl IcCine {
 /// The step-mode events of script C at frame CF that touch sim state.
 pub fn script(c: IcCine, cf: i64, a: Entity, v: Entity, m: &mut Match) {
     use IcCine::*;
+    // the frozen build's (length, hold) with `Rulings::slow_getsuga` off
+    if let (Some(c), Some((len, hold))) = (
+        m.cine.as_mut().filter(|_| cf == 0 && !m.rulings.slow_getsuga),
+        match c {
+            Kikon => Some((186, 150)),
+            KessaGetsuga => Some((180, 124)),
+            _ => None,
+        },
+    ) {
+        c.len = len;
+        c.hold = c.hold.map(|_| hold);
+    }
     let gap = match (c, cf) {
         (Kessa | Pose, _) => None, // (the weapon, the hide, *aura-off*; the pose camera: looks)
         (Flame | Clip, 0) => Some(9.0),
@@ -67,7 +79,8 @@ pub fn script(c: IcCine, cf: i64, a: Entity, v: Entity, m: &mut Match) {
             KessaGetsuga => 6.0,
             _ => 2.6,
         }),
-        (Kikon, 70) | (ChainKikon, 52) => Some(7.0),
+        (Kikon, f) if f == if m.rulings.slow_getsuga { 104 } else { 70 } => Some(7.0),
+        (ChainKikon, 52) => Some(7.0),
         (KessaKikon, 120) | (RushKikon, 118) | (Haste, 106) => Some(3.2),
         (HeavyKikon, 52) => Some(4.2),
         (RushKikon, 104) => Some(2.4),

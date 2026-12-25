@@ -29,6 +29,7 @@ fn frame(sc: &mut Scene, m: &mut Match, s: &mut Search, out: &mut FrameOut) {
 /// their look forms, the frames whose look forms asked for the pre-duck).
 fn play(att: Character, cine: CineName) -> (Option<i64>, Vec<i64>, Vec<i64>) {
     let (mut sc, mut m, mut s, mut out) = (Scene::new(data(), inputs()), Match::new(data()), Search::new(), FrameOut::default());
+    m.rulings.slow_getsuga = true; // (the page's lengths of Ichigo's two Getsuga Kikons)
     flow::go_title(&mut m);
     (m.picks, m.mode, m.match_seed, m.skip_cines) = ([att, Character::Kenpachi], Mode::VsCpu, 1, true);
     flow::start_match(&mut m, &mut s);
@@ -81,14 +82,17 @@ fn finish_frames_match_the_scripts() {
     for k in [Y::Shiranui, Y::Ennetsu, Y::Nadegiri, Y::Tenchi, Y::Bankai, Y::Higashi, Y::Nishi, Y::Minami] {
         cines.push((Character::Yamamoto, CineName::Yama(k)));
     }
-    cines.push((Character::Rukia, CineName::Rukia(duel_sim::rukia::cine::RuCine::Hakka)));
+    for k in [duel_sim::rukia::cine::RuCine::Hakka, duel_sim::rukia::cine::RuCine::Zero] {
+        cines.push((Character::Rukia, CineName::Rukia(k)));
+    }
+    cines.push((Character::Barro, CineName::Barro(duel_sim::barro::cine::LbCine::Jilliel)));
     let (mut report, mut bad) = (String::new(), false);
     for (att, c) in cines {
         let (strike, silent, ducks) = play(att, c);
         // the pre-duck is skipped where the cinematic's silence already covers the window before the strike
         let want = strike.filter(|&f| !(f - pre..f).all(|cf| silent.contains(&cf)));
         // every Kikon cinematic has its strike (the awakenings and the form changes have none)
-        let form = matches!(c, CineName::Ken(K::Nozarashi | K::Bankai) | CineName::Ichigo(I::Kessa) | CineName::Hisagi(H::Awaken) | CineName::Yama(Y::Bankai) | CineName::Rukia(_));
+        let form = matches!(c, CineName::Ken(K::Nozarashi | K::Bankai) | CineName::Ichigo(I::Kessa) | CineName::Hisagi(H::Awaken) | CineName::Yama(Y::Bankai) | CineName::Rukia(_) | CineName::Barro(_));
         assert_eq!(strike.is_none(), form, "{c:?}: strike {strike:?}");
         let ok = duel_look::cine::finish::finish_frame(c) == want && ducks == want.map(|f| vec![f - pre]).unwrap_or_default();
         report += &format!("{c:?}: strike {strike:?}, want {want:?}, table {:?}, ducks {ducks:?}{}\n", duel_look::cine::finish::finish_frame(c), if ok { "" } else { "  <- WRONG" });

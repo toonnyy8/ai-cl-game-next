@@ -4,7 +4,7 @@
 //! 1 the vertex uniform, 2 the fragment textures and samplers, 3 the fragment uniform.
 use bevy::asset::Handle;
 use bevy::mesh::VertexBufferLayout;
-use bevy::render::render_resource::binding_types::{sampler, storage_buffer_read_only_sized, texture_2d, uniform_buffer_sized};
+use bevy::render::render_resource::binding_types::{sampler, storage_buffer_read_only_sized, texture_2d, texture_depth_2d, uniform_buffer_sized};
 use bevy::render::render_resource::*;
 use bevy::shader::Shader;
 use std::borrow::Cow;
@@ -35,13 +35,16 @@ pub const RP_BRIGHT_FL: usize = 25;
 pub const RP_FXT_FL: usize = 26;
 pub const RP_FXT_M: usize = 27;
 pub const RP_FXT_G: usize = 28;
-pub const RP_N: usize = 29;
+/// The shadow maps (mix.wgsl): the casters from the key light, from the moon.
+pub const RP_SHADOW: usize = 29;
+pub const RP_N: usize = 31;
 
-/// The bind groups a pipeline reads (its layout). `Scene`: the draw records (0), the Frame (1 and 3); `Tex(n, nearest)`: n textures
+/// The bind groups a pipeline reads (its layout). `Scene`: the draw records (0), the Frame (1 and 3), the shadow maps (2); `Shadow`: the same without them (it fills them); `Tex(n, nearest)`: n textures
 /// at group 2 and the post uniform P at group 3; `Ui`: the size uniform S (1) and a font atlas (2): RP_UI's and RP_HUD's.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
     Scene,
+    Shadow,
     Tex(u32),
     Ui,
 }
@@ -71,7 +74,7 @@ const fn d(slot: usize, vs: &'static str, ve: &'static str, fs: &'static str, fe
 use Kind::*;
 /// port: render.lisp RENDER-INIT (slot vs entry fs entry layout target depth blend cull), ui.lisp UI-INIT's RP_UI, paint.lisp
 /// PAINT-INIT's RP_HUD and paint-shapes.lisp PAINT-SHAPES-INIT's RP_COMP_AO.
-pub const DEFS: [Def; 29] = [
+pub const DEFS: [Def; 31] = [
     d(0, "lit.vert", "vs_main", "lit.frag", "fs_main", 0x333, 0, 1, 0, 1, Scene), // RP_LIT
     d(1, "lit.vert", "vs_main", "lit.frag", "fs_main", 0x333, 0, 1, 0, 2, Scene), // RP_LIT_CW (mirrored)
     d(2, "lit.vert", "vs_main", "lit.frag", "fs_main", 0x333, 0, 2, 1, 1, Scene), // RP_LIT_T (alpha < 1)
@@ -101,12 +104,14 @@ pub const DEFS: [Def; 29] = [
     d(26, "fx-toon.vert", "vs_fx_toon_f", "fx-toon.frag", "fs_fx_toon_fl", 0x324, 0, 2, 1, 0, Scene), // RP_FXT_FL
     d(27, "fx-toon.vert", "vs_fx_toon_m", "fx-toon.frag", "fs_fx_toon_m", 0x324, 0, 2, 5, 0, Scene), // RP_FXT_M (T8 multiply: the floor stains)
     d(28, "fx-toon.vert", "vs_fx_toon_g", "fx-toon.frag", "fs_fx_toon", 0x324, 0, 2, 1, 0, Scene), // RP_FXT_G (ink shapes at a glass level, blended)
+    d(29, "toon.vert", "vs_shadow_k", "toon.frag", "", 0x333, 3, 1, 0, 0, Shadow), // RP_SHADOW (the key light's map; target 3: depth only)
+    d(30, "toon.vert", "vs_shadow_m", "toon.frag", "", 0x333, 3, 1, 0, 0, Shadow), // the moon's
 ];
 
 /// The shader files (each a program: includes resolved), embedded at compile time from rs/duel-app/assets/shaders/.
 /// ponytail: embedded, not loaded at run time with hot reload (BEVY_PORT §7.1): render.lisp's own `// #include` resolution has to
 /// run on the text before Bevy sees it; a loader that resolves includes on hot reload comes when someone edits shaders live.
-pub const FILES: [(&str, &str); 28] = [
+pub const FILES: [(&str, &str); 29] = [
     ("blur.frag", include_str!("../../assets/shaders/blur.frag.wgsl")),
     ("bright.frag", include_str!("../../assets/shaders/bright.frag.wgsl")),
     ("composite.frag", include_str!("../../assets/shaders/composite.frag.wgsl")),
@@ -127,6 +132,7 @@ pub const FILES: [(&str, &str); 28] = [
     ("lit.frag", include_str!("../../assets/shaders/lit.frag.wgsl")),
     ("lit-io", include_str!("../../assets/shaders/lit-io.wgsl")),
     ("lit.vert", include_str!("../../assets/shaders/lit.vert.wgsl")),
+    ("mix", include_str!("../../assets/shaders/mix.wgsl")),
     ("sky.frag", include_str!("../../assets/shaders/sky.frag.wgsl")),
     ("sky-toon.frag", include_str!("../../assets/shaders/sky-toon.frag.wgsl")),
     ("split", include_str!("../../assets/shaders/split.wgsl")),
@@ -174,6 +180,7 @@ pub struct Layouts {
     pub empty: BindGroupLayoutDescriptor,
     pub draws: BindGroupLayoutDescriptor,
     pub uni: BindGroupLayoutDescriptor,
+    pub shadow: BindGroupLayoutDescriptor,
     pub tex: [BindGroupLayoutDescriptor; 4],
 }
 
@@ -193,13 +200,15 @@ impl Layouts {
             empty: BindGroupLayoutDescriptor::new("duel_empty", &[]),
             draws: BindGroupLayoutDescriptor::new("duel_draws", &[storage_buffer_read_only_sized(false, None).build(0, ShaderStages::VERTEX)]),
             uni: BindGroupLayoutDescriptor::new("duel_uni", &[uniform_buffer_sized(false, None).build(0, vf)]),
+            shadow: BindGroupLayoutDescriptor::new("duel_shadow", &[texture_depth_2d().build(0, ShaderStages::FRAGMENT), sampler(SamplerBindingType::Comparison).build(1, ShaderStages::FRAGMENT)]),
             tex: [tex(0), tex(1), tex(2), tex(3)],
         }
     }
     /// A pipeline's four groups.
     pub fn of(&self, k: Kind) -> Vec<BindGroupLayoutDescriptor> {
         match k {
-            Scene => vec![self.draws.clone(), self.uni.clone(), self.empty.clone(), self.uni.clone()],
+            Scene => vec![self.draws.clone(), self.uni.clone(), self.shadow.clone(), self.uni.clone()],
+            Shadow => vec![self.draws.clone(), self.uni.clone(), self.empty.clone(), self.uni.clone()],
             Tex(n) => vec![self.empty.clone(), self.empty.clone(), self.tex[n as usize].clone(), self.uni.clone()],
             Ui => vec![self.empty.clone(), self.uni.clone(), self.tex[1].clone(), self.empty.clone()],
         }
@@ -270,15 +279,15 @@ pub fn descriptor(d: &Def, shaders: &dyn Fn(&str) -> Handle<Shader>, layouts: &L
         vertex: VertexState { shader: shaders(d.vs), entry_point: Some(d.ve.into()), buffers: vertex_layout(d.layout), ..Default::default() },
         primitive: PrimitiveState { topology: PrimitiveTopology::TriangleList, cull_mode, front_face, ..Default::default() },
         // (the WebGPU backend ignores enable_depth_test: an untested pipeline gets compare ALWAYS, as r_make_pipe does)
-        depth_stencil: (d.target == 0).then(|| DepthStencilState {
+        depth_stencil: (d.target == 0 || d.target == 3).then(|| DepthStencilState {
             format: DEPTH_FORMAT,
             depth_write_enabled: Some(d.depth == 1),
             depth_compare: Some(if d.depth > 0 { CompareFunction::Less } else { CompareFunction::Always }),
             stencil: StencilState::default(),
-            bias: DepthBiasState::default(),
+            bias: if d.target == 3 { DepthBiasState { constant: 2, slope_scale: 2.0, clamp: 0.0 } } else { DepthBiasState::default() },
         }),
         multisample: MultisampleState { count, mask: !0, alpha_to_coverage_enabled: d.blend == 3 && count > 1 },
-        fragment: Some(FragmentState {
+        fragment: (d.target != 3).then(|| FragmentState {
             shader: shaders(d.fs),
             entry_point: Some(d.fe.into()),
             targets: vec![Some(ColorTargetState { format, blend: blend(d.blend), write_mask: ColorWrites::ALL })],

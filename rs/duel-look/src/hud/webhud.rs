@@ -315,7 +315,7 @@ impl<'d> Web<'d> {
         let v = &mut md.v;
         v[o + 15] = if meter.is_some() { hround(g.meter) } else { 0 };
         v[o + 16] = meter.and_then(|x| x.max).unwrap_or(0) as i64;
-        v[o + 20] = 0; // (no meter has a :ladder)
+        v[o + 20] = (1000 * duel_sim::barro::hooks::white(m, e)) / rmax; // (Lille's white Reishi, DUEL_LILLE_CORE §7.2; the Lisp's ladder slot, unused)
         v[o + 21] = if kit.burn <= 0.0 { 0 } else if reishi.le(1) { 2 } else { 1 };
         v[o + 17] = g.best_combo;
         v[o + 18] = g.kikons;

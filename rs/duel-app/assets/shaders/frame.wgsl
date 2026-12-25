@@ -21,6 +21,10 @@ struct Frame {
   scr: vec4f,         // scene px w h, proj[1][1], ink scale (scene h / 720)
   cin: vec4f,         // cinematic hard back-rim rgb (0 = off), rim width
   clk: vec4f,         // fx clock in 24 Hz ticks
+  // the material shading's lanes (mix.wgsl; written by duel-app copy.rs, past duel-look's 160 floats)
+  mx: vec4f,          // on (0 the plain cel look), low detail
+  slv: array<mat4x4f, 2>,  // the shadow maps' view-projections: key light, moon
+  sdir: vec4f,        // the direction toward the light that casts on the ground
 }
 // Exponential distance fog, thicker near the ground (height falloff), capped at fogh.z.
 fn fog_amount(p: vec3f) -> f32 {
@@ -48,3 +52,6 @@ fn point_light(i: i32, p: vec3f, n: vec3f, v: vec3f, ks: f32, acc: ptr<function,
   (*acc).dif += c * (max(dot(n, d) * il, 0.0) * 0.85 + 0.15);
   if (ks > 0.0) { let h = d * il + v; (*acc).spc += c * lobe(max(dot(n, h) * inverseSqrt(max(dot(h, h), 1e-6)), 0.0), F.spec.y); }
 }
+// A vertex colour's red carries its material: r + 2 x material (duel-look mesh/material.rs)
+fn mat_of(c: vec3f) -> f32 { return floor(c.r * 0.5); }
+fn unpack(c: vec3f) -> vec3f { return vec3f(c.r - 2.0 * mat_of(c), c.g, c.b); }

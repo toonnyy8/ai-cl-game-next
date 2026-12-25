@@ -391,10 +391,10 @@ impl<'d> Scene<'d> {
         &duel_sim::fighter::kit_of(m, e).stance
     }
 
-    /// `(setf (model-weapon (model e)) w)` (a weapon of the data).
+    /// `(setf (model-weapon (model e)) w)` (a weapon of the data; "" empty hands: Lille awakened).
     pub(crate) fn set_weapon(&mut self, e: Entity, w: &str) {
         let data: &'d duel_data::Data = self.data;
-        let name = data.weapons.get_key_value(w).map(|(k, _)| k.as_str()).unwrap_or_else(|| panic!("no weapon {w}"));
+        let name = if w.is_empty() { "" } else { data.weapons.get_key_value(w).map(|(k, _)| k.as_str()).unwrap_or_else(|| panic!("no weapon {w}")) };
         if let Some(md) = self.model_mut(e) {
             md.weapon = name;
         }

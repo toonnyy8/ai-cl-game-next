@@ -149,6 +149,14 @@ impl<'d> Hud<'d> {
             p.clip(fx0, by, fx1, by + bh, 0.0, 1.0, if mir { 1 } else { 4 });
             p.poly(out, pts, c.blood, c.blood);
         }
+        // (Lille's white Reishi, DUEL_LILLE_CORE §7.2: what a cancelled line cost him and time gives back, over the ghost)
+        let wh = f_min(1.0, r + self.model.hv(o + 20) as f32 / 1000.0);
+        if wh > r {
+            (fx0, fx1) = if mir { (bx + bw * (1.0 - wh), bx + bw * (1.0 - r)) } else { (bx + bw * r, bx + bw * wh) };
+            p.clip(fx0, by, fx1, by + bh, 0.0, 1.0, if mir { 1 } else { 4 });
+            let col = col_mix(c.jade, c.white, 0.35 + 0.25 * (0.5 - 0.5 * f_cos(5.712 * now)));
+            p.poly(out, pts, alpha(col, 0.75), alpha(col, 0.45));
+        }
         (fx0, fx1) = if mir { (bx + bw * (1.0 - r), bx + bw) } else { (bx, bx + bw * r) };
         if r > 0.0 {
             let end = if mir { 1 } else { 4 };
@@ -566,6 +574,42 @@ impl<'d> Hud<'d> {
         }
     }
 
+    /// Lille's strip (hud/barro.rs): the base form's three rounds (a round lit jade a pip) and, past a gap, the left eye's three openings
+    /// (shut a line, open a jade eye; all three pulse: he may awaken); awakened, his eight wings as slanted blades.
+    fn lille(&mut self, out: &mut FrameOut, side: usize, mir: bool, x: f32, cy: f32, u: f32) {
+        let kind = self.sides[side].kind;
+        let dir = if mir { -1.0 } else { 1.0 };
+        let pulse = 0.5 - 0.5 * f_cos(7.854 * self.now());
+        let (p, c) = (&mut self.p, &self.c);
+        p.clip(-1e6, -1e6, 1e6, 1e6, 0.0, 1.0, 0);
+        if kind >= super::barro::WING_KIND {
+            let n = kind - super::barro::WING_KIND;
+            for i in 0..8 {
+                let px = x + dir * (0.5 + 0.95 * i as f32) * u;
+                let col = if i < n { if n == 8 { col_mix(c.jade, c.white, 0.2 + 0.6 * pulse) } else { c.jade } } else { c.cell };
+                p.poly(out, &[px, cy + 0.75 * u, px + dir * 0.55 * u, cy - 0.75 * u, px + dir * 0.75 * u, cy - 0.1 * u, px + dir * 0.35 * u, cy + 0.6 * u], col, col);
+            }
+            return;
+        }
+        let (pips, eyes) = ((kind - super::barro::BASE_KIND) / 4, (kind - super::barro::BASE_KIND) % 4);
+        for i in 0..3 {
+            let px = x + dir * (0.5 + 1.1 * i as f32) * u;
+            let (hw, col) = (0.3 * u, if i < pips { c.jade } else { c.cell });
+            p.poly(out, &[px, cy - 0.8 * u, px + hw, cy - 0.3 * u, px + hw, cy + 0.7 * u, px - hw, cy + 0.7 * u, px - hw, cy - 0.3 * u], col, col);
+        }
+        for i in 0..3 {
+            let px = x + dir * (4.7 + 1.9 * i as f32) * u;
+            if i < eyes {
+                let col = if eyes == 3 { col_mix(c.jade, c.white, 0.2 + 0.7 * pulse) } else { c.jade };
+                p.clip(-1e6, -1e6, 1e6, 1e6, 0.0, 1.0, 0); // (RECT leaves its own)
+                p.poly(out, &[px - 0.75 * u, cy, px, cy - 0.45 * u, px + 0.75 * u, cy, px, cy + 0.45 * u], col, col);
+                p.rect(out, px - 0.18 * u, cy - 0.24 * u, 0.36 * u, 0.48 * u, c.ink, None);
+            } else {
+                p.rect(out, px - 0.7 * u, cy - 0.07 * u, 1.4 * u, 0.14 * u, c.stone, None);
+            }
+        }
+    }
+
     /// port: LHUD-KIT — Kenpachi's kit strip from X0 (MIR: the right) centred on CY: KAIHO (解, three pips, L n / MAX) or UDE (腕, four
     /// claw pips); Yamamoto's heat (kinds 4 / 5: LHUD-HEAT).
     pub fn kit(&mut self, out: &mut FrameOut, side: usize, mir: bool, x0: f32, cy: f32, u: f32) {
@@ -578,6 +622,9 @@ impl<'d> Hud<'d> {
         }
         if (8..=11).contains(&kind) {
             return self.frost(out, side, mir, x0, cy, u);
+        }
+        if kind >= super::barro::BASE_KIND {
+            return self.lille(out, side, mir, x0, cy, u);
         }
         if kind != 2 && kind != 3 {
             return;
@@ -654,7 +701,7 @@ impl<'d> Hud<'d> {
         let n = self.model.hv(o + 9);
         let kind = self.sides[side].kind;
         let (whoh, _) = self.p.row_h(&[(F_DISPLAY, 2.3 * u, 0.9), (F_KANJI, 1.25 * u, 1.0), (F_MONO, 0.72 * u, 1.0)]);
-        let strip = (2..=11).contains(&kind);
+        let strip = kind >= 2; // (1: NOMIHOSE, a tag without a strip)
         let srowh = if strip { 1.5 * u } else { 1.45 * u };
         let ph = whoh + 0.55 * u + 1.55 * u + 0.55 * u + srowh + 0.55 * u + 0.42 * u + if n > 0 { (0.55 * u + 0.25 * u) + sealz } else { 0.0 };
         let top = if !phone {

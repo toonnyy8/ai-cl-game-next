@@ -388,6 +388,7 @@ enum Prim {
     Disc { at: [Tape; 3], r: Tape, wob: Tape, seed: Tape, pal: Tape, k: Tape, push: Tape },
     Shard { at: [Tape; 3], dir: [Tape; 3], len: Tape, w: Tape, wob: Tape, seed: Tape, pal: Tape, k: Tape, push: Tape },
     Star { at: [Tape; 3], r0: Tape, r1: Tape, n: usize, rot: Tape, d: [Tape; 2], wob: Tape, seed: Tape, pal: Tape, k: Tape, push: Tape },
+    Flake { at: [Tape; 3], dir: [Tape; 3], nrm: [Tape; 3], len: Tape, w: Tape, rgb: [Tape; 3], glow: Tape },
     Line { a: [Tape; 3], b: [Tape; 3], w0: Tape, rgb: [Tape; 3], a0: Tape, mode: Mode, w1: Tape, a1: Tape },
     Wall { arc: bool, at: [Tape; 2], n: usize, r: Tape, bow: Tape, h: Tape, scal: usize, wob: Tape, seed: Tape, pal: Tape, k: Tape },
 }
@@ -402,6 +403,12 @@ struct CLayer {
 pub struct Fx {
     lets: Lets,
     layers: Vec<CLayer>,
+}
+
+/// A name of the art pack's kit (Lille's `lb-*` / `br-*` and his rifle) while the pack is not loaded: checked by a test instead
+/// (`embedded_data_compiles` loads it).
+fn later(d: &Data, name: &str) -> bool {
+    !d.art_loaded() && (name.starts_with("lb-") || name.starts_with("br-") || name == "diagramm")
 }
 
 fn compile_layer(l: &Layer, sc: &mut Scope) -> Result<CLayer, String> {
@@ -451,6 +458,15 @@ fn compile_layer(l: &Layer, sc: &mut Scope) -> Result<CLayer, String> {
             pal: pal()?,
             k: k()?,
             push: one(&l.push, "push", Some(0.0))?,
+        },
+        "flake" => Prim::Flake {
+            at: arr(many(&l.at, "at", 3)?),
+            dir: arr(many(&l.dir, "dir", 3)?),
+            nrm: arr(many(&l.nrm, "nrm", 3)?),
+            len: one(&l.len, "len", None)?,
+            w: one(&l.w, "w", None)?,
+            rgb: arr(many(&l.rgb, "rgb", 3)?),
+            glow: one(&l.glow, "glow", Some(0.0))?,
         },
         "shard" => Prim::Shard {
             at: arr(many(&l.at, "at", 3)?),
@@ -550,6 +566,17 @@ fn draw_prim(c: &mut Ctx, p: &Prim, env: &Env, cv: &[Curve]) {
             let [x, y, z] = v3(at);
             fx_disc(c, x, y, z, e(r), e(wob), e(seed), e(pal), e(k), e(push))
         }
+        Prim::Flake { at, dir, nrm, len, w, rgb, glow } => {
+            let unit = |v: [f32; 3]| {
+                let l = crate::fx::f_hypot3(v[0], v[1], v[2]).max(1e-5);
+                v.map(|x| x / l)
+            };
+            // (its face turned square to its length, as `lay_flake` wants)
+            let (d, n) = (unit(v3(dir)), v3(nrm));
+            let dn = d[0] * n[0] + d[1] * n[1] + d[2] * n[2];
+            let n = unit([0, 1, 2].map(|j| n[j] - dn * d[j]));
+            crate::fx::paint::lay_flake(c, v3(at), d, n, [e(len), e(w)], v3(rgb), e(glow))
+        }
         Prim::Shard { at, dir, len, w, wob, seed, pal, k, push } => {
             let ([x, y, z], [dx, dy, dz]) = (v3(at), v3(dir));
             fx_shard(c, x, y, z, dx, dy, dz, e(len), e(w), e(wob), e(seed), e(pal), e(k), e(push))
@@ -605,6 +632,7 @@ enum Act {
     Fx(usize),
     Face(crate::scene::Face, Tape),
     RibbonLift(Tape),
+    AuraOff,
 }
 
 struct Ev {
@@ -716,7 +744,9 @@ fn compile_event(e: &duel_data::fx::Event, sc: &mut Scope, d: &Data, fx_names: &
     let act = match e.op.as_str() {
         "swap" => {
             if let Some(w) = &e.weapon {
-                d.weapons.get(w).ok_or_else(|| format!("no weapon {w}"))?;
+                if !w.is_empty() && !d.weapons.contains_key(w) && !later(d, w) {
+                    return Err(format!("no weapon {w}")); // ("": empty hands)
+                }
             }
             if let Some(w) = &e.body {
                 d.bodies.get(w).ok_or_else(|| format!("no body {w}"))?;
@@ -725,7 +755,7 @@ fn compile_event(e: &duel_data::fx::Event, sc: &mut Scope, d: &Data, fx_names: &
         }
         "clip" => {
             let n = name()?;
-            if n != "$stance" && !d.clips.contains_key(n) {
+            if n != "$stance" && !d.clips.contains_key(n) && !later(d, n) {
                 return Err(format!("no clip {n}"));
             }
             Act::Clip { name: (n != "$stance").then(|| leak(n)), args: arr(v(3)?) }
@@ -759,6 +789,7 @@ fn compile_event(e: &duel_data::fx::Event, sc: &mut Scope, d: &Data, fx_names: &
             Act::Face(face, v(1)?.remove(0))
         }
         "ribbon_lift" => Act::RibbonLift(v(1)?.remove(0)),
+        "aura_off" => Act::AuraOff,
         "fx" => {
             let n = name()?;
             Act::Fx(fx_names.iter().position(|x| x == n).ok_or_else(|| format!("no fx {n}"))?)
@@ -890,6 +921,7 @@ impl<'d> crate::scene::Scene<'d> {
                     crate::draw::fighter::face_beat(md, *face, secs, false);
                 }
             }
+            Act::AuraOff => self.cine.aura_off = Some(who),
             Act::RibbonLift(u) => {
                 if let Some(f) = m.fighter.get(who) {
                     self.fl.kits.ru[f.side as usize].lift = e(u);
@@ -945,9 +977,14 @@ mod tests {
     fn embedded_data_compiles() {
         let d = Data::embedded();
         let t = Table::compile(&d).unwrap();
-        let c = t.cine("ru-hakka-cine").expect("ru-hakka-cine");
-        let k = duel_sim::rukia::cine::RuCine::Hakka;
-        assert_eq!((c.len, c.hold), (k.frames(), k.hold_frame()));
+        use duel_sim::rukia::cine::RuCine;
+        let lille = duel_sim::barro::cine::LbCine::Jilliel.info();
+        for (n, len, hold) in [("ru-hakka-cine", RuCine::Hakka.frames(), RuCine::Hakka.hold_frame()), ("ru-zero-cine", RuCine::Zero.frames(), RuCine::Zero.hold_frame()), ("lb-jilliel-cine", lille.1, lille.2)] {
+            let c = t.cine(n).expect(n);
+            assert_eq!((c.len, c.hold), (len, hold), "{n}");
+        }
+        d.ensure_art("barro"); // (the names of the art pack, which a startup compile lets through)
+        Table::compile(&d).unwrap();
         for n in ["ru-byakurai", "ru-sokatsui", "ru-rikujo", "ru-tsukishiro", "ru-pillar", "ru-hakuren"] {
             assert!(t.fx_ix(n).is_some(), "{n}");
         }

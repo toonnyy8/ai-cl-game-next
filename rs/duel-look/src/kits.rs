@@ -6,7 +6,7 @@
 //! port: duel/lisp/kit.lisp KIT-HOOK for the look keys. The symbols resolve once, at load (`LookTable::new`), per (character, form)
 //! as the sim's `KitTable`: a symbol of `LOOKS` fills its field; any other symbol fails the load.
 use crate::draw::fighter::{AuraWorld, Knobs, Sides};
-use crate::draw::{hisagi, ichigo, ken, rukia, yama};
+use crate::draw::{barro, hisagi, ichigo, ken, rukia, yama};
 use crate::fx::Ctx;
 use crate::mesh::Ids;
 use crate::rig::{Mat4, NJ};
@@ -167,6 +167,11 @@ pub static LOOKS: &[(&str, Look)] = &[
     ("RU-TSUKISHIRO-LOOK", Look::HzLook(rukia::hz_tsukishiro)),
     ("RU-PILLAR-LOOK", Look::HzLook(rukia::hz_pillar)),
     ("RU-HAKUREN-LOOK", Look::HzLook(rukia::hz_hakuren)),
+    // Lille (DUEL_LILLE_CORE §12: Diagramm's shots)
+    ("BR-DRAW", Look::Draw(br_draw)),
+    ("BR-KICK-POSE", Look::Pose(br_pose)),
+    ("BR-HUD-TAG", Look::HudTag(crate::hud::barro::hud_tag)),
+    ("BR-CHARGE", Look::Charge(|_, _, _, _| {})), // (the snipe's charge needs his joints: BR-DRAW draws it)
 ];
 
 /// A look symbol's function.
@@ -361,11 +366,14 @@ pub struct KitState<'d> {
     pub ru: rukia::RuLook,
     /// Rukia's Bankai cloth per side (draw/rukia.rs, DUEL_RUKIA_CORE §18.8).
     pub ru_cloth: [rukia::BkCloth; 2],
+    /// Lille's last shot per side (draw/barro.rs).
+    pub br: [barro::BrLook; 2],
+    pub br_wings: [crate::draw::barro_wings::Wings; 2],
 }
 
 impl KitState<'_> {
     pub fn new(kn: &KitKnobs) -> Self {
-        KitState { ke_look: [0.0; 32], ic: ichigo::IcState::new(), hs: hisagi::HsLook::new(&kn.hs), hs_cine: [0.0; 4], ya: yama::YaLook::default(), ya_cine: Default::default(), ru: Default::default(), ru_cloth: Default::default() }
+        KitState { ke_look: [0.0; 32], ic: ichigo::IcState::new(), hs: hisagi::HsLook::new(&kn.hs), hs_cine: [0.0; 4], ya: yama::YaLook::default(), ya_cine: Default::default(), ru: Default::default(), ru_cloth: Default::default(), br: Default::default(), br_wings: Default::default() }
     }
 }
 
@@ -389,6 +397,69 @@ fn ru_draw(c: &mut Ctx, _shake: Shake, m: &Match, e: Entity, sides: &Sides, di: 
     }
     if di.md.alpha > 0.5 && di.md.body == "rukia-bankai" {
         rukia::bk_cloth(c, &mut di.ks.ru_cloth[f.side as usize], &mut di.md.joints, &di.kn.kits.ic.hem, c.clock, rdt)
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn br_draw(c: &mut Ctx, _shake: Shake, m: &Match, e: Entity, sides: &Sides, di: &mut DrawIn, _d: &Data, rdt: f32) {
+    let Some(f) = m.fighter.get(e) else { return };
+    if di.md.alpha > 0.5 && matches!(di.md.body, "lille-jilliel" | "lille-jilliel-kin" | "lille-shin") {
+        return br_awake(c, m, e, f, sides, di, rdt);
+    }
+    if di.md.alpha > 0.5 && di.md.weapon == "diagramm" {
+        let ((p, yaw), side) = (sides.at(m, e), f.side as usize);
+        let mz = crate::rig::body_weapon_point(&di.md.joints, barro::MUZZLE);
+        let at = barro::At { p, yaw, dist: f.dist, jm: &di.md.joints, side, mz, pal: crate::fx::shapes::PAL_JADE };
+        barro::br_draw(c, &mut di.ks.br[side], f, f.mv.map(|id| duel_sim::fighter::mv(m, id)), &at);
+        // the left eye open (R4): its mesh over the shut lid, and the mark flaring as it opens
+        let wake = waking(m, e).map(|cf| (cf - 10.0) / 60.0).filter(|t| *t >= 0.0); // (in the awakening it opens at f10, whatever its count)
+        if duel_sim::barro::hooks::eye_open(m, e) || wake.is_some() {
+            if let Some(w) = di.ids.weapons.get("lb-eye-open") {
+                crate::draw::fighter::draw_weapon(c.out, w, &di.md.joints[barro::HEAD], di.md.alpha, 0.0, 0.0, None, None, di.toon_y);
+            }
+            let left = duel_sim::barro::state::br_ref(m, e).map_or(0, |b| b.eye_left);
+            if let Some(t) = wake {
+                barro::eye_flare(c, barro::left_eye(&di.md.joints), t);
+            } else if left > 0 {
+                barro::eye_flare(c, barro::left_eye(&di.md.joints), (duel_sim::barro::state::EYE_INVULN - left) as f32 / 60.0);
+            }
+        }
+    }
+}
+
+/// E's awakening cinematic's frame (LB-JILLIEL-CINE), None out of it.
+fn waking(m: &Match, e: Entity) -> Option<f32> {
+    m.cine.as_ref().filter(|c| c.name == CineName::Barro(duel_sim::barro::cine::LbCine::Jilliel) && c.a == e).map(|c| c.cf as f32)
+}
+
+/// Jilliel and the owl: the wings, the halo, and the lines from a wing's tip.
+#[allow(clippy::too_many_arguments)]
+fn br_awake(c: &mut Ctx, m: &Match, e: Entity, f: &Fighter, sides: &Sides, di: &mut DrawIn, rdt: f32) {
+    use crate::draw::barro_wings as bw;
+    let ((p, yaw), side, owl) = (sides.at(m, e), f.side as usize, di.md.body == "lille-shin");
+    // the awakening's cinematic: the wings pour out, a pair at a time (his own body's part of it is the base look's: the left eye opens)
+    let cf = waking(m, e);
+    let grow = cf.map_or([1.0; 4], |cf| [0.0, 1.0, 2.0, 3.0].map(|i| ((cf - 98.0 - 10.0 * i) / 16.0).clamp(0.0, 1.0)));
+    let ring = cf.map_or(1.0, |cf| ((cf - 136.0) / 10.0).clamp(0.0, 1.0));
+    let mv = f.mv.map(|id| duel_sim::fighter::mv(m, id));
+    let (strike, mut spread, shot) = barro::wing_beat(f, mv);
+    let mut loaded = m.gauges.get(e).map_or(0, |g| g.meter as i64);
+    if let Some(cf) = cf {
+        loaded = 8; // (the whole fan bright; one slow beat of it at f150)
+        spread = (std::f32::consts::PI * ((cf - 146.0) / 26.0).clamp(0.0, 1.0)).sin();
+    }
+    let wp = bw::WingPose { owl, loaded, strike, spread, shot, alpha: di.md.alpha, grow };
+    bw::wings(c, &mut di.ks.br_wings[side], &di.md.joints, yaw, &wp, rdt);
+    bw::halo(c, &di.md.joints, yaw, owl, false, di.md.alpha * ring);
+    let mz = bw::line_from(&di.md.joints, yaw);
+    let pal = if owl { crate::fx::shapes::PAL_GOLD } else { crate::fx::shapes::PAL_JADE };
+    barro::br_draw(c, &mut di.ks.br[side], f, mv, &barro::At { p, yaw, dist: f.dist, jm: &di.md.joints, side, mz, pal });
+}
+
+#[allow(clippy::too_many_arguments)]
+fn br_pose(m: &Match, e: Entity, sides: &Sides, md: &mut Model, _ks: &mut KitState, _kn: &Knobs, _at: [f32; 4], _clock: f32, _rdt: f32) {
+    if let Some(f) = m.fighter.get(e) {
+        barro::kick_pose(f, f.mv.map(|id| duel_sim::fighter::mv(m, id)), &mut md.joints, sides.at(m, e).1)
     }
 }
 
@@ -437,6 +508,7 @@ pub(crate) fn cine_at(sc: &mut Scene, m: &Match, name: CineName, cf: i64, a: Ent
         CineName::Hisagi(k) => sc.hisagi_at(m, k, cf, a, v),
         CineName::Yama(k) => sc.yama_at(m, k, cf, a, v),
         CineName::Rukia(k) => sc.rukia_at(m, k, cf, a, v),
+        CineName::Barro(_) => sc.json_cine_at(m, "lb-jilliel-cine", cf, a, v),
         CineName::SoulBreak | CineName::Intro | CineName::Ko | CineName::Time => unreachable!("a generic cinematic: cine/mod.rs"),
     }
 }
@@ -450,6 +522,7 @@ pub(crate) fn cine_during(sc: &mut Scene, m: &Match, name: CineName, cf: i64, a:
         CineName::Hisagi(k) => sc.hisagi_during(m, k, cf, a, v, out),
         CineName::Yama(k) => sc.yama_during(m, k, cf, a, v, out, dt),
         CineName::Rukia(k) => sc.rukia_during(m, k, cf, a, v, out),
+        CineName::Barro(_) => sc.json_cine_during(m, "lb-jilliel-cine", cf, a, v, out),
         CineName::SoulBreak | CineName::Intro | CineName::Ko | CineName::Time => unreachable!("a generic cinematic: cine/mod.rs"),
     }
 }

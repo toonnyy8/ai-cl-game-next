@@ -330,7 +330,9 @@ fn awakened_na_strings_are_five_links() {
 fn zero_match() -> (Match, Search) {
     let (mut m, mut s) = setup_shikai(4.0);
     let p1 = m.p1;
+    let skip = std::mem::replace(&mut m.skip_cines, true); // (the form, without RU-ZERO-CINE)
     duel_sim::gauges::awaken(&mut m, p1);
+    m.skip_cines = skip;
     duel_sim::fighter::to_idle(&mut m, p1, 0.0);
     step_n(&mut m, &mut s, 90); // the awakening's repel settles
     duel_sim::debug::place(&mut m, 4.0);
@@ -836,7 +838,9 @@ fn cpu_holds_j_only_in_zero() {
             duel_sim::gate::start_cvc(&mut m, s, seed as _, Some([Character::Rukia, Character::Ichigo]));
             let p1 = m.p1;
             if zero {
-                duel_sim::gauges::awaken(&mut m, p1);
+                // (the form alone: the awakening's cinematic would take the place of the intro this match opens with)
+                m.gauges.get_mut(p1).unwrap().awakened = true;
+                duel_sim::gauges::set_form(&mut m, p1, Form::Zero);
             }
             let mut run = 0;
             for _ in 0..4000 {
@@ -1158,4 +1162,21 @@ fn a_layer_opens_the_switch() {
     let p1 = m.p1;
     duel_sim::rukia::state::ru_mut(&mut m, p1).frost = 1;
     assert!(!duel_sim::rukia::hooks::switch_open(&m, p1), "not in zero");
+}
+
+/// Mod+P plays her awakening: RU-ZERO-CINE over the zero form, the pair set down 4.5 m apart, their places given back, both idle after it.
+#[test]
+fn the_awakening_plays_its_cinematic() {
+    use duel_sim::rukia::cine::RuCine;
+    let (mut m, mut s) = setup_shikai(4.0);
+    let p1 = m.p1;
+    m.skip_cines = false;
+    let at = duel_sim::fighter::pos_of(&m, p1);
+    duel_sim::gauges::awaken(&mut m, p1);
+    assert_eq!(m.cine.as_ref().map(|c| (c.name, c.len)), Some((duel_sim::cine::CineName::Rukia(RuCine::Zero), 156)));
+    step_n(&mut m, &mut s, 157);
+    assert!(m.cine.is_none(), "over after its 156 frames");
+    let (f, now) = (m.fighter.get(p1).unwrap(), duel_sim::fighter::pos_of(&m, p1));
+    assert_eq!((f.form, f.state), (Form::Zero, State::Idle));
+    assert!((0..3).all(|i| (now[i] - at[i]).abs() < 0.2), "her place given back: {at:?} -> {now:?}");
 }

@@ -122,6 +122,8 @@ plays: the long shot, the close gun, the rifle as a club.
 - A **BLUE burst** is the victim's burst out of a hit or a blocked string (DUEL_DESIGN "Burst modes"; it burns one flash-step cell). In his
   **base form**, every BLUE burst also **opens his left eye**: he is **invincible for a short time** [G: 40 f] after the burst, and the eye
   count goes 0 → 1 → 2 → 3 for the round.
+- **PRACTICE asks for the gauge only** (the user, 2026-12-25: 「在練習模式時請解鎖利捷的覺醒限制」; `barro::hooks::awaken_gate`); the blue burst
+  still opens the eye there.
 - **Awakening needs both**: the awakening gauge full **and** the eye opened three times. With the gauge full and fewer than three
   openings Mod+P does nothing (the HUD shows the eye count beside the awakening gauge; the READY label waits for the third).
 - After the third opening the eye **stays open** until the round ends (canon: ch. 645–646 「三次後才能一直睜開」), and the count resets with the

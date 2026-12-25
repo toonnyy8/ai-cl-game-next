@@ -55,6 +55,9 @@ pub struct Layer {
     pub w0: Option<Ex>,
     pub w1: Option<Ex>,
     pub len: Option<Ex>,
+    /// `flake`: its face's normal, its glow.
+    pub nrm: Option<Vec<Ex>>,
+    pub glow: Option<Ex>,
     pub h: Option<Ex>,
     pub bow: Option<Ex>,
     pub rot: Option<Ex>,

@@ -222,7 +222,19 @@ the offsets), `aliases` (`arms`, `knees`, ... -> joint lists, for the anim tools
 | `rim`, `props` | `[3 floats]` / `[64 floats]` / null | rim colour (linear rgb); 63 joint offsets + pelvis height (replaces the standard rig) | `draw`, `rig.rs` |
 | `clips` | `{shared clip: this body's clip}` | per-body clip swap | `kit_move_clip`, look |
 
-**`loft` and `lock`** (2026-12-25, the models' upgrade, DEVLOG §964; `mesh/meshgen.rs` `Mb::loft`): a skin over rings, all by options.
+**Sculpted shapes** in a `spec` (2026-12-25, DEVLOG §964–§965; the plain ones, `box` `sphere` `cone` `cyl` `bevel` `wedge`, take their sizes first):
+
+| Shape | Fields | Meaning |
+|---|---|---|
+| `loft` | `rings` `[[x, y, z, rx, rz, (from°, to°)]]`, `seg`, `pow`, `pleat`, `wall`, `lining`, `torn` | a skin over cross-sections from top to bottom: hakama, sleeves, coats; an open one has a `wall` thickness and a `lining` colour |
+| `lock` | `rings` `[[x, y, z, wide, thick]]`, `seg` | the same along a path, its sections turned across it: hair, beards, fur, ribbons |
+| `mesh` | `v` base64 of little-endian i16 x 3 (0.05 mm; x his right, y up, z forward), `f` base64 of u16 x 3, `n` base64 of i16 x 3 / 32767 (a normal a point; without it, flat past `crease` degrees), `round` `[x, y, z, k]` (normals turned `k` of the way to a ball's) | a finished triangle mesh: the heads from `tools/blender/{gen_head,cast_heads}.py`, Ichigo's horn. With `n` its outline's hull grows along those normals |
+
+All take `at`, `c` (palette key), `tag` (a part the look hides or shows: `face-*`, `kessa` …) and `ink` (the hull's width in ink widths, 0 none). A
+body's (joint, tag) groups, which of them have a hull, and the tags' order fix the mesh ids: a new group with a hull needs its id in
+`tables.json` `mesh_ids`, or the page stops at startup.
+
+**`loft` and `lock` in full** (`mesh/meshgen.rs` `Mb::loft`): a skin over rings, all by options.
 `["loft", "rings", [[x, y, z, rx, rz, a0, a1], ...], ...]`: ring centres (right, up, forward) in metres, half widths across and through
 (`rz` missing: round), and the sector it covers in degrees from the front, turning to the right (missing: the shape's `"arc" [a0, a1]`,
 or the whole turn; whether the skin is closed is read from the first ring). `loft` sections stay level (torsos, hakama, sleeves, coats);
@@ -236,6 +248,31 @@ shape. A ring of radius 0 is a point. The body's `width` scales x and z of the w
 widths (f32, 0 = none), ink_color, verts}` or `{kind:"glow", emissive, color, verts}`, `verts` = `[x,y,z, nx,ny,nz, r,g,b]` rows
 of 9. Built meshes (hand-edited rarely; generated from the Lisp `defweapon` before). Read: `mesh/` (sections, dropped after the
 build), `rig.rs` (`len` / `base` for the tip, `body_weapon_tip`), sim (`len` for reach checks?). Two-hand grips: `tables.json` `grip_clips`.
+
+## 5b. Art packs: `art-<kit>.json` (`art-barro.json`, 2026-12-25, R6 of DUEL_LILLE_CORE)
+
+The user (2026-12-25): 「出場時在載入」. A kit's heavy art is a **pack**, parsed and built only when a fighter of that kit is in play
+(a match, PRACTICE, `?view&art=barro`), never at startup: Lille's weapons alone were 2.9 MB of baked vertices (heap 116.4 -> 122.9 MB
+with the rows in `weapons.json`).
+
+`{"weapons":{name: Weapon}, "poses":{name: [68 floats]}, "clips":{name: Clip}, "specs":{body: spec}}` (`ArtPack`, `lib.rs`): the same
+rows as the three files, one row a line, sorted by name; the pack holds the kit's `weapons` / `poses` / `clips` rows (Lille's: `diagramm`,
+`lb-*`, `br-*`: 31 + 183 + 126 = 340, the manifest's count for the file) and the `spec` of its bodies (`lille*`: 4). **Not in the pack**:
+the kit's body rows in `bodies.json` (`hurt_r` is read by the sim's `KitTable` for every kit at startup): every field but `spec`, which
+is `[]` there (`Data::is_art_body`; `Meshes::build_art` puts the pack's spec back to build the body).
+- Embedded **compressed**, like every data file and the HUD atlas since 2026-12-25 (`build.rs`: miniz_oxide level 10 into `OUT_DIR`,
+  `duel_data` `EMBEDDED`): wasm data segments are copied into linear memory, so plain text would count against the heap whether it is
+  parsed or not. 13.8 MB of files take 3.1 MB; each is inflated when it is parsed and let go. A dev load (`?data=dev`, the
+  Artifact's `data/` folder, `Data::load`) reads the plain text like every other file (it is in `manifest.json` `counts`).
+- `Data::weapons` / `poses` / `clips` are `Overlay`s: the file's rows plus the pack's once it is installed, both read through `get` /
+  `[]` / `iter`. Before: a pack row is absent (`get` None, `[]` panics). `Data::ensure_art("barro")` parses and installs (host tools,
+  tests); the page does it through `Scene::load_art` (`parse_art`, `Meshes::build_art`, `ArtPack::drop_mesh_sources`, `install_art`).
+  **The sim never reads the pack** (a test that wants Lille's clips calls `ensure_art` first); `counts()` / `check-data` load it.
+- Mesh ids: the frozen registry (`tables.json` `mesh_ids`, 876 ids to 875) is unchanged; the pack's meshes take the next ids in build
+  order (weapons by name, then bodies by name), `Ids::next_id` / `Ids::arts`. The other kits' ids do not move.
+- Adding a row for the kit: put it in `art-barro.json` directly, or in the three files and run `python3 tools/port/art-split.py barro`
+  (moves the rows whose names match the kit's patterns, as text), then `repin-data`. A second kit with a pack makes `ART_KIT` /
+  `ART_FILE` / `ART_BODY` a table (a `ponytail` note in `lib.rs`).
 
 ## 6. `tables.json`: 29 load-time tables (`Tables = BTreeMap<String, Value>`, typed when a system ports them)
 
@@ -286,7 +323,7 @@ claim it in `docs/duel/DUEL_GAMEPLAY.md` "Debug commands", add the row here and 
 
 `glyphs.json`: `[[code point, advance, [contour [x0,y0,x1,y1,...] ...]]]` (248): the brush / caption stroke font, read by
 `duel-look` `canvas::Glyphs::new` (via `scene.rs`). `hud-font/`: `atlas.r8` (an R8 SDF atlas, one byte a texel) and `metrics.bin`
-(glyph table, width x height), baked offline by the Lisp-era `sdf-bake.py`; `duel_data::HUD_ATLAS` / `HUD_METRICS` embed them,
+(glyph table, width x height), baked offline by the Lisp-era `sdf-bake.py`; `duel_data::hud_atlas()` (compressed) / `HUD_METRICS` embed them,
 `hud/paint.rs` and `render/hud.rs` read them; the five `FONT-LICENSE-*.txt` are the OFL licences of the fonts (kept beside).
 Both are **outside the float checksum** (binary, and `glyphs.json` is hashed like any file).
 
@@ -297,12 +334,13 @@ See `docs/style/FX_JSON.md` (effects and cinematics as data, one player `duel-lo
 ## 11. `manifest.json`
 
 `{"counts": {file: n}, "float_checksum": "d326126f5dd3c376", "skipped_tuning": 3}` (`Manifest`). Counts per file: `kits.json` counts
-forms (15), `rig.json` joints (21), `fx.json` its `fx` entries, the rest top-level entries. `check-data` compares the counts and the
+forms (15), `rig.json` joints (21), `fx.json` its `fx` entries, `art-barro.json` its rows in all three tables (340; section 5b), the rest top-level
+entries. `check-data` compares the counts and the
 checksum; `repin-data` rewrites it.
 
 ## 12. The float checksum (`checksum.rs`)
 
-One FNV-1a 64 state over the files in `FILES` order (alphabetical: bodies, clips, cines, debug_ranges, fx, glyphs, kits, moves,
+One FNV-1a 64 state over the files in `FILES` order (alphabetical: art-barro, bodies, clips, cines, debug_ranges, fx, glyphs, kits, moves,
 poses, rig, tables, tuning, weapons). In each file every float token in document order is hashed as ECL's `integer-decode-float`
 (13 bytes: sign, exponent i32, mantissa u64). A float = a token with `.`, `e` or `E` (parsed as f32), or `{"f64":"..."}` (f64).
 Integer tokens and string contents do not count; so an edit that only touches integers or strings still moves nothing, but a
@@ -320,7 +358,7 @@ Integer tokens and string contents do not count; so an edit that only touches in
 5. **Without a compile** (BEVY_PORT §7.3): a `web-dev` dist links `data/` to `rs/duel-data/data`; edit, reload with `?data=dev`
    (`tools/port/data-sync.sh DIST` makes it a copy); natively `DUEL_DATA_DIR=<dir> duel-tools cvc|replay|draw`. Both print
    `data: dev ..., checksum X (manifest Y)`; the checksums differ until `repin-data`.
-   **On the playtest Artifact** (BEVY_PORT §7.3, presence rule): `tools/port/artifact-data.sh DIST` copies the 14 JSON files into
+   **On the playtest Artifact** (BEVY_PORT §7.3, presence rule): `tools/port/artifact-data.sh DIST` copies the 15 JSON files into
    `DIST/data/`; publish them as the Artifact's `data/` folder beside index.html. To tune, upload the edited file(s) (a whole file; keep
    `manifest.json` and every other file there) and reload: no query needed, no wasm rebuild. Delete `data/` to play the embedded copy.
 6. The shipped page, the tools by default and the gates use the **embedded** copy (`include_bytes!`, `data.rs` `EMBEDDED`): an edited

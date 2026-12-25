@@ -334,7 +334,35 @@ fn row_12_human_hisagi_runs_no_rollout() {
     assert_eq!((s.mc_stats[0], s.mc_stats[1], g.m.mc_next[1]), (0, 0, 0), "no MCTS job, rollout or deferral (M4A_NOTES §10)");
 }
 
-/// The menus (duel-flow.json's path, Task 9b): Hisagi's card on SELECT (KeyD from Ichigo), then Yamamoto's (KeyD again), then Esc
+/// Lille's art pack loads the frame a match with him starts, before the intro's first form reads his clips and weapons (either side).
+#[test]
+fn a_match_with_lille_starts_on_his_art() {
+    use duel_sim::components::Character::{Barro, Kenpachi};
+    for (p1, p2) in [(Barro, Kenpachi), (Kenpachi, Barro)] {
+        let mut g = Game::new(data(), inputs());
+        g.start = Some(duel_app::game::Start { p1, p2, ..Default::default() });
+        let mut out = FrameOut::default();
+        for f in 0..900 {
+            assert!(g.frame(&mut out, 1.0 / 60.0), "{p1:?} vs {p2:?} stopped at frame {f}: {:?}", g.stopped);
+        }
+    }
+}
+
+/// Lille's awakened forms draw (debug 82040 JILLIEL, 82042 the owl, 82058 eight wings): no weapon in hand.
+#[test]
+fn lilles_awakened_forms_draw() {
+    let mut g = Game::new(data(), inputs());
+    let mut out = FrameOut::default();
+    for f in 0..600 {
+        if let Some(c) = [(10, 82040), (20, 82058), (300, 82042), (310, 82058)].iter().find(|c| c.0 == f) {
+            g.queue_cmd(c.1);
+        }
+        g.key(duel_sim::screens::sc::J, f % 40 < 3);
+        assert!(g.frame(&mut out, 1.0 / 60.0), "stopped at frame {f}: {:?}", g.stopped);
+    }
+}
+
+/// The menus (duel-flow.json's path, Task 9b): Lille's card on SELECT (KeyD from Ichigo; the sixth card), then Hisagi's, then Yamamoto's (KeyD again), then Esc
 /// back to MODE and TITLE. The plaza keeps the last cursor's fighter, Yamamoto, drawn on every menu screen since M4b Task 8 (ruling
 /// M3b-R1's mask gone); the page goes on (in M3b it stopped at MODE's first frame with `a Yamamoto / Hisagi fighter's look (M4)`).
 #[test]
@@ -359,6 +387,9 @@ fn yamamoto_on_the_plaza_after_select_is_not_a_stop() {
         run(&mut g, 40);
     }
     assert_eq!(g.m.flow, Flow::Select);
+    tap(&mut g, sc::D);
+    run(&mut g, 20);
+    assert_eq!(g.m.fighter.get(g.m.p1).and_then(|f| f.character), Some(Character::Barro), "the cursor on Lille (kit barro)");
     tap(&mut g, sc::D);
     run(&mut g, 20);
     assert_eq!(g.m.fighter.get(g.m.p1).and_then(|f| f.character), Some(Character::Hisagi), "the cursor on Hisagi");
