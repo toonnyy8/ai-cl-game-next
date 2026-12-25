@@ -238,6 +238,10 @@ def write(bodies, tags, extra):
                 have[k][1] = c
             else:
                 d[b]['palette'].append([k, c])
+        # (the user: the neck too thick or the head too small: extra GIRTH, the body's neck slimmed to the sheet's 0.63 of the face)
+        if 'girth' in extra:
+            next(g for g in d[b]['girth'] if g[0] == 'head')[1:] = [extra['girth']] * 3
+            next(q for q in spec if q[0] == 'neck')[1][2] = extra['neck']
         print(b, n, 'triangles')
     s = '{\n' + ',\n'.join(json.dumps(k) + ':' + json.dumps(x, separators=(',', ':'), sort_keys=True) for k, x in d.items()) + '\n}\n'
     open(fn, 'w').write(s)
@@ -307,7 +311,7 @@ def cut_up(path, place, hair_p, tris=6500, soft=(2, 6), calm=(.42, .66), floor=.
     fx = V([g.x[[j for q in (lv[t].mean(0), .5 * (lv[t[0]] + lv[t[1]]), .5 * (lv[t[1]] + lv[t[2]]), .5 * (lv[t[2]] + lv[t[0]])) for j in near(q, 4)]].mean() for t in lf])
     below = np.all(lv[lf][:, :, 1] < floor, axis=1)
     w = np.clip((.050 - lv[:, 1]) / .035, 0, 1)[:, None]
-    lv = lv - w * .10 * (lv - [0, 0, -.012]) * [1, 0, 1]
+    lv = lv - w * .24 * (lv - [0, 0, -.012]) * [1, 0, 1]
     out = []
     for hair, k in ((True, calm[0]), (False, calm[1])):
         t = lf[((fx > .5) == hair) & ~below]
@@ -397,7 +401,7 @@ def ichigo_tags(hair, skin, h):
 def main():
     av = sys.argv[sys.argv.index('--') + 1:]
     name, path = av[:2]
-    write(['ichigo', 'ichigo-kessa'], ichigo_tags(*ichigo(path)), {'keep': ('horn', 'horn-d'), 'palette': {'hair': 0xD9923C, 'skin': 0xE0BDA2, 'fold-s': 0xA97A58, 'brow': 0x9A4E18}})
+    write(['ichigo', 'ichigo-kessa'], ichigo_tags(*ichigo(path)), {'keep': ('horn', 'horn-d'), 'girth': 1.26, 'neck': [[0, -.03, -.012, .056, .050], [0, .03, -.008, .037, .037], [0, .12, -.004, .0335, .036]], 'palette': {'hair': 0xD9923C, 'skin': 0xE0BDA2, 'fold-s': 0xA97A58, 'brow': 0x9A4E18}})
 
 
 main()
