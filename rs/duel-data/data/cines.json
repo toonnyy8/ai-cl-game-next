@@ -102,7 +102,7 @@
     {"f": 108, "do": "sfx", "name": "bell", "v": [1.6, 0.5]},
     {"f": 120, "do": "clip", "name": "$stance", "v": [0, 1, 0]},
     {"f": 120, "when": "portrait", "do": "cam", "v": ["px-3.4*dx/dd-1.5*dz/dd", 1.9, "pz-3.4*dz/dd+1.5*dx/dd", "px+0.55*dx", 0.95, "pz+0.55*dz"]},
-    {"f": 120, "when": "1-portrait", "do": "cam", "v": ["px+0.45*dx-(3.7+0.4*d)*dz/dd", 1.15, "pz+0.45*dz+(3.7+0.4*d)*dx/dd", "px+1.35*dx", 1.05, "pz+1.35*dz"]},
+    {"f": 120, "when": "1-portrait", "do": "cam", "v": ["px+0.55*dx-(5.0+0.4*d)*dz/dd", 1.2, "pz+0.55*dz+(5.0+0.4*d)*dx/dd", "px+1.1*dx", 1.15, "pz+1.1*dz"]},
     {"f": 120, "do": "lens", "v": [44, 0]},
     {"f": 120, "do": "sfx", "name": "land", "v": [1.2, 0.5]},
     {"f": 124, "do": "caption", "cap": {"kanji": "絶対零度", "reading": "ZETTAI REIDO", "sub": "SODE NO SHIRAYUKI", "side": 1, "ink": false, "hanko": false}},
