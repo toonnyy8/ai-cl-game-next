@@ -92,7 +92,7 @@ fn finish_frames_match_the_scripts() {
         // the pre-duck is skipped where the cinematic's silence already covers the window before the strike
         let want = strike.filter(|&f| !(f - pre..f).all(|cf| silent.contains(&cf)));
         // every Kikon cinematic has its strike (the awakenings and the form changes have none)
-        let form = matches!(c, CineName::Ken(K::Nozarashi | K::Bankai) | CineName::Ichigo(I::Kessa) | CineName::Hisagi(H::Awaken) | CineName::Yama(Y::Bankai) | CineName::Rukia(_));
+        let form = matches!(c, CineName::Ken(K::Nozarashi | K::Bankai) | CineName::Ichigo(I::Kessa) | CineName::Hisagi(H::Awaken) | CineName::Yama(Y::Bankai) | CineName::Rukia(_) | CineName::Barro(_));
         assert_eq!(strike.is_none(), form, "{c:?}: strike {strike:?}");
         let ok = duel_look::cine::finish::finish_frame(c) == want && ducks == want.map(|f| vec![f - pre]).unwrap_or_default();
         report += &format!("{c:?}: strike {strike:?}, want {want:?}, table {:?}, ducks {ducks:?}{}\n", duel_look::cine::finish::finish_frame(c), if ok { "" } else { "  <- WRONG" });
