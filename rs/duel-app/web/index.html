@@ -197,7 +197,7 @@ for (const k of ['log', 'info', 'warn', 'error']) {
     const names = ['原版', '1 賽璐璐為主', '2 各半', '3 光影為主'], b = document.createElement('button');
     let k = 2;
     const set = () => { b.textContent = '畫風：' + names[k]; wasm.debug_cmd(990 + k); };
-    b.style.cssText = 'position:fixed;left:50%;top:13%;transform:translateX(-50%);z-index:5;padding:6px 14px;border:1px solid #fff6;border-radius:14px;background:#12141cb0;color:#f2f0ec;font:13px sans-serif;touch-action:manipulation';
+    b.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:5;padding:6px 14px;border:1px solid #fff6;border-radius:14px;background:#12141cb0;color:#f2f0ec;font:13px sans-serif;touch-action:manipulation';
     b.onclick = () => { k = (k + 1) % 4; set(); };
     for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend']) b.addEventListener(ev, e => e.stopPropagation());
     document.body.append(b); set();
