@@ -20,6 +20,7 @@ pub enum CineName {
     Hisagi(crate::hisagi::cine::HsCine),
     Yama(crate::yama::cine::YaCine),
     Rukia(crate::rukia::cine::RuCine),
+    Barro(crate::barro::cine::LbCine),
 }
 
 impl CineName {

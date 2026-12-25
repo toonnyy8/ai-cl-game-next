@@ -8,6 +8,7 @@
 //! - 82030: 100 of P1's Reishi become white
 //! - 82040 / 82041: P1 Jilliel (awakened) vs idle Kenpachi at 3 m / 8 m; 82042: the owl at 3 m (no burst: the form is held)
 //! - 82050..=82058: P1's wings 0..8 (Jilliel's cap; 3 in the base form)
+//! - 82060: awaken P1 with its cinematic LB-JILLIEL-CINE, from 3 m
 use super::hooks::{eyes, pips, white};
 use crate::cl::fmt_fixed_f32 as f2;
 use crate::components::{Character, Form};
@@ -68,6 +69,13 @@ pub fn barro_debug(m: &mut Match, s: &mut Search, c: i64) {
             if c == 82042 {
                 crate::gauges::set_form(m, p1, Form::Shin);
             }
+        }
+        82060 => {
+            scene(m, s, 3.0);
+            let p1 = m.p1;
+            super::hooks::set_eyes(m, p1, 3);
+            m.skip_cines = false;
+            crate::gauges::awaken(m, p1);
         }
         82050..=82058 => {
             let p1 = m.p1;

@@ -5,7 +5,7 @@
 //! - 85005: probe line (awaken, ptr, tmp, circle_t, slow_t)
 //! - 85010–85013: 0–3 frost layers on P2 now (85010 also draws a full burst)
 //! - 85006: awaken P1 now (absolute zero, cold 0); 85007: cold 260 (zero); 85008: the Bankai now (the first of a match plays its release cinematic);
-//!   85009: the release cinematic RU-HAKKA-CINE now (any time, any count)
+//!   85009: the release cinematic RU-HAKKA-CINE now (any time, any count); 85040: awaken P1 with its cinematic RU-ZERO-CINE (85006: without)
 use super::state::ru_ref;
 use crate::cl::fmt_fixed_f32 as f2;
 use crate::components::{Character, Form};
@@ -73,14 +73,19 @@ pub fn rukia_debug(m: &mut Match, s: &mut Search, c: i64) {
                 (r.burst_t, r.burst_n) = (t, 3); // (the look of a full burst)
             }
         }
-        85006..=85009 => {
+        85006..=85009 | 85040 => {
             if m.fighter.get(m.p1).is_none() {
                 scene(m, s, Character::Ichigo, 2.5);
             }
             let p1 = m.p1;
             if fighter(m, p1).form == Form::Base {
+                // (85006 is the form at once; 85040 the awakening as Mod+P plays it)
+                let skip = std::mem::replace(&mut m.skip_cines, c != 85040);
                 crate::gauges::awaken(m, p1);
-                crate::fighter::to_idle(m, p1, 0.0);
+                m.skip_cines = skip;
+                if c != 85040 {
+                    crate::fighter::to_idle(m, p1, 0.0);
+                }
             }
             if c == 85007 {
                 m.gauges.get_mut(p1).unwrap().meter = 260.0;

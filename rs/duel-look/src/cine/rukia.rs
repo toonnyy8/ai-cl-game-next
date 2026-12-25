@@ -15,6 +15,7 @@ impl Scene<'_> {
     pub(crate) fn rukia_at(&mut self, m: &Match, k: RuCine, cf: i64, a: Entity, v: Entity) {
         match k {
             RuCine::Hakka => self.json_cine_at(m, "ru-hakka-cine", cf, a, v),
+            RuCine::Zero => self.json_cine_at(m, "ru-zero-cine", cf, a, v),
         }
     }
 
@@ -22,6 +23,7 @@ impl Scene<'_> {
     pub(crate) fn rukia_during(&mut self, m: &Match, k: RuCine, cf: i64, a: Entity, v: Entity, out: &mut FrameOut) {
         match k {
             RuCine::Hakka => self.json_cine_during(m, "ru-hakka-cine", cf, a, v, out),
+            RuCine::Zero => self.json_cine_during(m, "ru-zero-cine", cf, a, v, out),
         }
     }
 }

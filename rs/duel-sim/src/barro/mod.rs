@@ -3,6 +3,7 @@
 //! the pips live on `Gauges.meter` (`hooks::pips`); the snipe is a Hold phase ended by a let-go of SP (R2, `hooks::snipe_tick`).
 //! Batch 1b: white Reishi on a cancelled line (R5, `hooks::cancel` / `tick`) and the left eye with its awakening gate (R4,
 //! `hooks::burst` / `awaken_gate`). Not built yet: the awakened forms and the owl.
+pub mod cine;
 pub mod debug;
 pub mod hooks;
 pub mod state;
@@ -68,9 +69,13 @@ pub static REG: Reg = Reg {
     segs: &[],
     hz_hooks: &[],
     cines: Cines {
-        from_lisp: |_| None::<CineName>, // (the generic SOUL-BREAK-CINE until his own storyboards)
-        info: |_| None,
-        script: |_, _, _, _, _| {},
+        from_lisp: |s| cine::LbCine::from_lisp(s).map(CineName::Barro), // (his Kikons: the generic SOUL-BREAK-CINE until his own storyboards)
+        info: |c| if let CineName::Barro(k) = c { Some(k.info()) } else { None },
+        script: |c, cf, a, v, m| {
+            if let CineName::Barro(_) = c {
+                cine::script(cf, a, v, m)
+            }
+        },
         draw: |_, _, _, _, _| {},
     },
     looks: &["BR-DRAW", "BR-CHARGE", "BR-KICK-POSE", "BR-HUD-TAG"],

@@ -64,6 +64,8 @@ pub struct WingPose {
     /// A shot this many frames ago (its holes flash), or a large number.
     pub shot: f32,
     pub alpha: f32,
+    /// How far each pair has poured out (the awakening), 0 none .. 1 whole.
+    pub grow: [f32; 4],
 }
 
 fn unit(v: [f32; 3]) -> [f32; 3] {
@@ -114,7 +116,7 @@ pub fn wings(c: &mut Ctx, st: &mut Wings, jm: &[Mat4; NJ], yaw: f32, wp: &WingPo
                 q[j] += (t[j] - q[j]) * k;
             }
         }
-        blade(c, root, ch, s, paint, (i as i64) < wp.loaded, wp, i as f32, fwd, st.flow, b.4);
+        blade(c, root, ch, s, paint, (i as i64) < wp.loaded, wp, i as f32, fwd, st.flow, b.4, wp.grow[i / 2]);
     }
     st.live = true;
 }
@@ -128,7 +130,10 @@ pub fn line_from(jm: &[Mat4; NJ], yaw: f32) -> [f32; 3] {
 
 /// One blade along ROOT and its three joints.
 #[allow(clippy::too_many_arguments)]
-fn blade(c: &mut Ctx, root: [f32; 3], ch: &[[f32; 3]; SEGS], s: f32, ps: &WingPaint, lit: bool, wp: &WingPose, seed: f32, fwd: [f32; 3], flow: f32, held: bool) {
+fn blade(c: &mut Ctx, root: [f32; 3], ch: &[[f32; 3]; SEGS], s: f32, ps: &WingPaint, lit: bool, wp: &WingPose, seed: f32, fwd: [f32; 3], flow: f32, held: bool, grow: f32) {
+    if grow <= 0.0 {
+        return;
+    }
     let line = |u: f32| -> [f32; 3] {
         let x = f_clamp(u, 0.0, 1.0) * SEGS as f32;
         let n = (x as usize).min(SEGS - 1);
@@ -172,7 +177,7 @@ fn blade(c: &mut Ctx, root: [f32; 3], ch: &[[f32; 3]; SEGS], s: f32, ps: &WingPa
         let tilt = 0.55 * f_sin(7.0 * u + 6.3 * h(6.0)) + 1.2 * f_min(1.0, peel);
         let nrm = unit([0, 1, 2].map(|j| face[j] + tilt * across[j]));
         // born at the root, gone at the end of its run or as it peels
-        let life = f_min(1.0, u / 0.07) * f_min(1.0, (span - u) / 0.14) * f_max(0.0, 1.0 - 0.7 * peel);
+        let life = f_min(1.0, u / 0.07) * f_min(1.0, (span - u) / 0.14) * f_max(0.0, 1.0 - 0.7 * peel) * if grow < 1.0 { f_clamp(6.0 * (1.2 * grow - u / span), 0.0, 1.0) } else { 1.0 };
         let l = len * (0.10 + 0.06 * h(7.0)) * (0.55 + 0.45 * f_min(1.0, (wl + wt) / 0.2)) * life * clear * wp.alpha;
         let col = if !lit {
             ps.spent
@@ -186,7 +191,7 @@ fn blade(c: &mut Ctx, root: [f32; 3], ch: &[[f32; 3]; SEGS], s: f32, ps: &WingPa
     if lit {
         for (k, q) in HOLES.iter().enumerate() {
             let p = at(q.0);
-            let r = len * q.1 * (0.42 + 0.06 * f_sin(5.0 * c.clock + seed + k as f32) + 0.9 * flash);
+            let r = f_clamp(6.0 * (1.2 * grow - q.0) - 1.0, 0.0, 1.0) * len * q.1 * (0.42 + 0.06 * f_sin(5.0 * c.clock + seed + k as f32) + 0.9 * flash);
             fx_star(c, p[0], p[1], p[2], r, r, 8, 0.0, 0.0, 0.0, 0.0, 20.0 + k as f32, PAL_HIT, wp.alpha * (0.55 + 0.45 * flash), 0.06);
         }
     }

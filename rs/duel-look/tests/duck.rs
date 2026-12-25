@@ -82,7 +82,10 @@ fn finish_frames_match_the_scripts() {
     for k in [Y::Shiranui, Y::Ennetsu, Y::Nadegiri, Y::Tenchi, Y::Bankai, Y::Higashi, Y::Nishi, Y::Minami] {
         cines.push((Character::Yamamoto, CineName::Yama(k)));
     }
-    cines.push((Character::Rukia, CineName::Rukia(duel_sim::rukia::cine::RuCine::Hakka)));
+    for k in [duel_sim::rukia::cine::RuCine::Hakka, duel_sim::rukia::cine::RuCine::Zero] {
+        cines.push((Character::Rukia, CineName::Rukia(k)));
+    }
+    cines.push((Character::Barro, CineName::Barro(duel_sim::barro::cine::LbCine::Jilliel)));
     let (mut report, mut bad) = (String::new(), false);
     for (att, c) in cines {
         let (strike, silent, ducks) = play(att, c);

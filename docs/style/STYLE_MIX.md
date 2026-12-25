@@ -1,6 +1,7 @@
 # STYLE_MIX: NPR + PBR mixed shading (2026-12-25, prototype)
 
-Status: **three mixes to choose from** (branch `npr-pbr`); the plain cel look stays the default until the user picks one.
+Status: **mix 2, matte (§3.1), chosen by the user (2026-12-25: 「可以」)** and on by default (branch `npr-pbr`); mixes 1 and 3 and the look button
+are out. `?mix=0` = the plain cel look (what the frozen page's stills are compared with).
 
 ## 1. The request
 
@@ -63,11 +64,13 @@ The rule since: **in mix 2 only steel and ice have a highlight of their own; eve
 What a body mirrors of the horizon is capped (`haze`, luminance 0.05): a cinematic's white card sets the fog white, and Zangetsu's black
 blade came out silver on it. Checked in mix 2 on 2026-12-25: SELECT, Ichigo's RAKUGA card, ten forms in the viewer.
 
-## 4. Trying it
+## 4. Cost
 
-`?mix=1..3` in the page's address; in a running page `Module._debug_cmd(990 + N)` (prototype only: claimed as a debug range when chosen).
+Fine grain, the finer creases and the threads are computed only where a pixel is small enough to show them; the ground's shadow takes four
+taps, a body's eight. When the render-scale ladder leaves its top rung (`page.rs` `RenderLadder`, a slow phone), `F.mx.y` = 1 drops the
+grain and the soft edges first. In the software renderer the first version of the look cost about 5 % of a frame's time; a real phone: not
+measured.
 
 ## 5. Open
 
-The user's choice; then: a SETTINGS row and the phone's fallback, the cost on the phone, the SELECT cards and cinematics, the clones
-(alpha < 1), palette-key materials checked fighter by fighter, the gates.
+The user's phone; the see-through draws (alpha < 1: clones) still take the old lit shader; the full gates and the stills' new baseline.
