@@ -64,7 +64,7 @@ want() { [ -z "${ROWS:-}" ] || [[ " $ROWS " == *" $1 "* ]]; }
 pair() {   # NAME SCRIPT SECS [run.mjs args]: sets ef er d nc nh np nm
   local n=$1 sc=$2 se=$3; shift 3
   run "$n-frozen" "$frozen" --script "$sc" --secs "$se" "$@" & local pf=$!
-  RUN_QUERY='?stills&log' run "$n-rust" "$rust" --script "$sc" --secs "$se" "$@" & local pr=$!
+  RUN_QUERY='?stills&log' run "$n-rust" "$rust" --script "$([ -f "${sc%.json}.rust.json" ] && echo "${sc%.json}.rust.json" || echo "$sc")" --secs "$se" "$@" & local pr=$!
   wait $pf; ef=$?; wait $pr; er=$?
   local f lf lr cut
   # (and Hisagi's §30 scenes' per-tick `duel trace t N` lines, M4a Task 10: log-msg lines made in the step, in order with the combat lines)
@@ -222,6 +222,9 @@ def load(n): return [s for s in json.load(open(f"{src}/{n}")) if "shot" not in s
 def no_select(st, a, b): return [s for s in st if not ("touch" in s and a <= s["at"] < b)]
 if name == "flow":
     st = load("duel-flow.json") + [{"at": 1.0, "eval": "Module._debug_cmd(2106)"}]
+    # (Lille stands between Ichigo and Hisagi on the Rust page's SELECT since DEVLOG §967: one more KeyD there reaches the same pick)
+    more = st + [{"at": 10.8, "key": "KeyD", "down": True}, {"at": 10.86, "key": "KeyD", "down": False}]
+    json.dump(sorted(more, key=lambda s: s["at"]), open(f"{tmp}/flow.rust.json", "w"))
 elif name == "mobile":
     st = no_select(load("duel-mobile.json"), 9.9, 14.0) + [{"at": 13.0, "eval": "Module._debug_cmd(2505)"}]
 else:
