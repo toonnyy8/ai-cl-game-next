@@ -566,9 +566,10 @@ pub fn words(s: &str) -> Vec<u16> {
 }
 
 impl Mb {
-    /// A sculpted mesh: triangles FACES over VERTS (joint frame, -z forward). A corner's normal is the area-weighted sum of its point's
-    /// faces within CREASE degrees of its own, then K of the way to the direction from CENTRE (a face's shading made calm: one clean edge).
-    pub fn mesh(&mut self, verts: &[V3], faces: &[[usize; 3]], crease: f32, (centre, k): (V3, f32)) {
+    /// A sculpted mesh: triangles FACES over VERTS (joint frame, -z forward). A corner's normal is its point's in NORMALS (a sculpt's,
+    /// handed to its retopology), or without them the area-weighted sum of its point's faces within CREASE degrees of its own, then K of
+    /// the way to the direction from CENTRE (a face's shading made calm: one clean edge).
+    pub fn mesh(&mut self, verts: &[V3], faces: &[[usize; 3]], normals: Option<&[V3]>, crease: f32, (centre, k): (V3, f32)) {
         let sub = |a: V3, b: V3| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
         let unit = |v: V3| {
             let l = libm_sqrtf(dot(v, v));
@@ -590,7 +591,7 @@ impl Mb {
             let own = unit(raw[i]);
             for &vi in f {
                 let v = verts[vi];
-                let sum = at[vi].iter().filter(|&&j| j == i || dot(own, unit(raw[j])) >= lim).fold([0.0; 3], |a: V3, &j| [a[0] + raw[j][0], a[1] + raw[j][1], a[2] + raw[j][2]]);
+                let sum = normals.map_or_else(|| at[vi].iter().filter(|&&j| j == i || dot(own, unit(raw[j])) >= lim).fold([0.0; 3], |a: V3, &j| [a[0] + raw[j][0], a[1] + raw[j][1], a[2] + raw[j][2]]), |n| n[vi]);
                 let (n, r) = (unit(sum), unit(sub(v, centre)));
                 let n = unit([0, 1, 2].map(|c| n[c] + k * (r[c] - n[c])));
                 let p = [0, 1, 2].map(|c| m[c] * v[0] + m[c + 4] * v[1] + m[c + 8] * v[2] + m[c + 12]);

@@ -170,7 +170,11 @@ fn build_shape(mb: &mut Mb, s: &Shape, palette: &[(String, i64)], w: f32, color:
             }).collect();
             let faces: Vec<[usize; 3]> = words(text("f")).as_chunks::<3>().0.iter().map(|f| f.map(usize::from)).collect();
             let r: Vec<f32> = s.opt("round").map_or(vec![0.0; 4], |r| list(r).iter().map(|x| x.as_f32().unwrap()).collect());
-            mb.mesh(&verts, &faces, s.opt_f("crease").unwrap_or(50.0), ([w * g[0] * r[0], g[1] * r[1], -w * g[2] * r[2]], r[3]));
+            let normals: Option<Vec<V3>> = s.opt("n").and_then(Datum::as_str).map(|t| words(t).as_chunks::<3>().0.iter().map(|q| {
+                let q = q.map(|x| x as i16 as f32 / 32767.0);
+                [q[0], q[1], -q[2]]
+            }).collect());
+            mb.mesh(&verts, &faces, normals.as_deref(), s.opt_f("crease").unwrap_or(50.0), ([w * g[0] * r[0], g[1] * r[1], -w * g[2] * r[2]], r[3]));
         }
         k => panic!("shape kind {k}"),
     });
@@ -249,7 +253,13 @@ fn build_solid(shapes: &[&Shape], palette: &[(String, i64)], width: f32, ink: &I
     }
     let mut hb = vec![];
     for (start, end, s, k) in ranges {
-        if k > 0.0 {
+        if k > 0.0 && s.opt("n").is_some() {
+            // (a sculpt's own normals: an even line, where the light mesh's face normals would make it jump)
+            let ink = hexc(ink.of(s.opt("c")));
+            for v in mb.data[start..end].as_chunks::<9>().0 {
+                hb.extend_from_slice(&[v[0], v[1], v[2], k * v[3], k * v[4], k * v[5], ink[0], ink[1], ink[2]]);
+            }
+        } else if k > 0.0 {
             let c = if s.kind == "cone" || s.kind == "wedge" { 0.8 } else { 0.55 };
             hull(&mut hb, &mb.data, start, end, k, c, hexc(ink.of(s.opt("c"))));
         }
