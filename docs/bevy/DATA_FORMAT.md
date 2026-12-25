@@ -222,6 +222,18 @@ the offsets), `aliases` (`arms`, `knees`, ... -> joint lists, for the anim tools
 | `rim`, `props` | `[3 floats]` / `[64 floats]` / null | rim colour (linear rgb); 63 joint offsets + pelvis height (replaces the standard rig) | `draw`, `rig.rs` |
 | `clips` | `{shared clip: this body's clip}` | per-body clip swap | `kit_move_clip`, look |
 
+**Sculpted shapes** in a `spec` (2026-12-25, DEVLOG §964–§965; the plain ones, `box` `sphere` `cone` `cyl` `bevel` `wedge`, take their sizes first):
+
+| Shape | Fields | Meaning |
+|---|---|---|
+| `loft` | `rings` `[[x, y, z, rx, rz, (from°, to°)]]`, `seg`, `pow`, `pleat`, `wall`, `lining`, `torn` | a skin over cross-sections from top to bottom: hakama, sleeves, coats; an open one has a `wall` thickness and a `lining` colour |
+| `lock` | `rings` `[[x, y, z, wide, thick]]`, `seg` | the same along a path, its sections turned across it: hair, beards, fur, ribbons |
+| `mesh` | `v` base64 of little-endian i16 x 3 (0.05 mm; x his right, y up, z forward), `f` base64 of u16 x 3, `n` base64 of i16 x 3 / 32767 (a normal a point; without it, flat past `crease` degrees), `round` `[x, y, z, k]` (normals turned `k` of the way to a ball's) | a finished triangle mesh: the heads from `tools/blender/{gen_head,cast_heads}.py`, Ichigo's horn. With `n` its outline's hull grows along those normals |
+
+All take `at`, `c` (palette key), `tag` (a part the look hides or shows: `face-*`, `kessa` …) and `ink` (the hull's width in ink widths, 0 none). A
+body's (joint, tag) groups, which of them have a hull, and the tags' order fix the mesh ids: a new group with a hull needs its id in
+`tables.json` `mesh_ids`, or the page stops at startup.
+
 **Weapon** (`Weapon`): `len` (m, tip distance), `base` (grip offset, m), `sections[]`, each `{kind:"solid", ink: hull width in ink
 widths (f32, 0 = none), ink_color, verts}` or `{kind:"glow", emissive, color, verts}`, `verts` = `[x,y,z, nx,ny,nz, r,g,b]` rows
 of 9. Built meshes (hand-edited rarely; generated from the Lisp `defweapon` before). Read: `mesh/` (sections, dropped after the
