@@ -42,6 +42,24 @@ materials apart; one set of cast shadows ties the fighters to the ground.
 - Untouched: effects (paint flakes, ink), HUD, the sky, the transparent (alpha < 1) draws, the draw records and the sim.
 - Off (`F.mx.x` 0) every pixel takes today's path; the shadow pass does not run.
 
+### 3.1 Mix 2 without the plastic (the user, 2026-12-25: 「你能將 2 的塑膠感去除嗎」)
+
+What read as plastic, on the first version's close-ups: a smooth grey highlight down every black sleeve (a vinyl tube); airbrushed folds
+and no weave on the white cloth; a wide orange gradient where the skin turns from the light (a figurine); hair with a blurred gloss.
+The rule since: **in mix 2 only steel, ice, horn and leather have a highlight; every other surface is flat tones with a surface on them.**
+
+| | Before | Now (`cloth_matte` and mix 2's branch of `mix_char`) |
+|---|---|---|
+| Cloth light | a ramp 0.48 wide + GGX 0.6 | three flat tones, edges 0.06 wide |
+| Weave | a 4 mm twill, under 1 mm a pixel only | two thread directions, slubs of 2 mm and 6 mm; each fades before it is smaller than a pixel |
+| Folds | rounded noise | two faces meeting in a drawn line that fades in and out; none where the cloth lies flat |
+| Black cloth | sheen + highlight | the light its threads scatter, + 0.0085 linear in the lit tone |
+| Skin | edge 0.09 wide, a warm band 0.10 | edge 0.03, a warm line 0.035 wide; no highlight, no rim |
+| Hair | a soft lobe and a wide one | locks lighter and darker, a stepped band of light |
+| Steel | even, blue | brushed along the blade, greyer |
+| Leather / horn roughness | 0.36 / 0.30 | 0.52 / 0.45, mirroring × 0.4 |
+| Damp ground roughness | 0.24 | 0.36 |
+
 ## 4. Trying it
 
 `?mix=1..3` in the page's address; in a running page `Module._debug_cmd(990 + N)` (prototype only: claimed as a debug range when chosen).

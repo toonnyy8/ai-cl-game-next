@@ -92,6 +92,46 @@ fn strand(s: Surf, l: vec3f, v: vec3f, e: f32) -> f32 {
   return pow(max(sqrt(max(1.0 - th * th, 0.0)), 0.0), e);
 }
 
+fn vn(x: vec2f) -> f32 {   // value noise on a plane
+  let i = floor(x); let w = x - i; let u = w * w * (3.0 - 2.0 * w);
+  return mix(mix(hash1(vec3f(i, 7.0)), hash1(vec3f(i + vec2f(1.0, 0.0), 7.0)), u.x), mix(hash1(vec3f(i + vec2f(0.0, 1.0), 7.0)), hash1(vec3f(i + vec2f(1.0), 7.0)), u.x), u.y);
+}
+// One set of creases: where the noise A (its gradient in metres) crosses its middle. xyz the tilt of the two faces that meet there,
+// w the crease's own line. ON where the set is present, W its width, R how far a face reaches.
+fn crease(a: vec4f, on: f32, w: f32, r: f32, px: f32) -> vec4f {
+  let g = max(length(a.xyz), 0.6); let d = abs(a.w - 0.5) / g;             // metres to the crease
+  let line = on * (1.0 - smoothstep(w * on * 0.4, w * on + px, d));
+  return vec4f(a.xyz / g * sign(a.w - 0.5) * exp(-d / r) * on, line);
+}
+// Woven cloth, matte: the look of mix 2. Plastic is a smooth face with a smooth highlight, so there is neither: the light falls in three
+// flat tones whose edges the threads break, folds are two faces that meet in a line, and the only shine is loose fibre at the rim.
+fn cloth_matte(i: ToonV, n0: vec3f, v: vec3f, px: f32, key: f32) -> vec3f {
+  let p = i.lp.xyz; let mm = mat3x3f(i.m0, i.m1, i.m2); let ln = n0 * mm; let an = abs(ln);
+  let alb = i.col * i.tint.rgb; let dark = pow(1.0 - lum(alb), 6.0); let th = F.key.w;
+  let f = vec3f(7.0, 0.8, 7.0); let f2 = vec3f(22.0, 3.0, 22.0);
+  let a = noised(p * f + 3.0); let b = noised(p * f2 + 7.0); let q = noised(p * vec3f(5.0, 2.6, 5.0) + 21.0);
+  let hang = 1.0 - smoothstep(0.35, 0.65, an.y);                           // (a face that lies flat has nothing to hang: the lines would close into rings)
+  let k1 = crease(vec4f(a.xyz * f, a.w), hang * smoothstep(0.36, 0.68, q.w), 0.008, 0.040, px);
+  let k2 = crease(vec4f(b.xyz * f2, b.w), hang * smoothstep(0.55, 0.82, 1.0 - q.w), 0.005, 0.014, px);
+  var gw = mm * (k1.xyz * 0.62 + k2.xyz * 0.40); gw -= n0 * dot(gw, n0);
+  let n = normalize(n0 - gw);
+  // the threads run along the part and across it; slubs of 2 mm and of 6 mm, each set gone before it is smaller than a pixel
+  var t = vec2f(p.y, select(p.x, p.z, an.x > an.z));
+  if (an.y > max(an.x, an.z)) { t = p.zx; }
+  let fine = (vn(t * vec2f(60.0, 520.0)) + vn(t * vec2f(520.0, 60.0)) - 1.0) * clamp(1.6 - px / 0.0011, 0.0, 1.0);
+  let slub = (vn(t * vec2f(20.0, 165.0)) + vn(t * vec2f(165.0, 20.0)) - 1.0) * clamp(1.6 - px / 0.0040, 0.0, 1.0);
+  let thread = 0.75 * fine + 0.65 * slub;                                  // about -1..1
+  let hl = dot(n, F.key.xyz) * 0.5 + 0.5 + 0.018 * thread;
+  let lit = smoothstep(th - 0.03, th + 0.03, hl) * smoothstep(0.35, 0.65, key + 0.05 * thread);
+  let high = smoothstep(th + 0.17, th + 0.23, hl);
+  var c = mix(i.shade, alb * mix(0.85, 1.0, high), lit);
+  c += vec3f(0.0085, 0.0088, 0.0108) * dark * lit * (0.55 + 0.45 * high + 0.8 * thread);   // black cloth: what its threads scatter
+  c *= (1.0 + mix(0.055, 0.12, dark) * thread) * (1.0 + 0.10 * (q.w - 0.5)) * (1.0 - 0.30 * max(k1.w, 0.7 * k2.w));
+  let fr = 1.0 - max(dot(n0, v), 0.0);
+  c += F.fog.rgb * 0.30 * pow(fr, 5.0) * (1.0 - 0.9 * lum(alb)) * (0.6 + 0.8 * thread);
+  return max(c, vec3f(0.0)) + alb * i.warm;
+}
+
 fn mix_char(i: ToonV, n0: vec3f, v: vec3f, px: f32) -> vec3f {
   let mode = F.mx.x; let m = i32(round(i.lp.w));
   let alb = i.col * i.tint.rgb; let L = F.key.xyz;
@@ -109,6 +149,27 @@ fn mix_char(i: ToonV, n0: vec3f, v: vec3f, px: f32) -> vec3f {
     return mix(i.shade + warm, alb, max(lit, 0.35));
   }
   var c = vec3f(0.0);
+  let half2 = mode > 1.5 && mode < 2.5;
+  if (half2 && m <= 2) {
+    // 2: cloth, skin and hair without a gloss of their own
+    let hl0 = dot(n0, L) * 0.5 + 0.5; let sh = smoothstep(0.35, 0.65, key);
+    if (m == 0) { c = cloth_matte(i, n0, v, px, key); }
+    else if (m == 1) {
+      let lit = smoothstep(th - 0.016, th + 0.016, hl0) * sh;              // two clean tones, a thin warm line where they meet
+      c = mix(mix(i.shade, alb * vec3f(0.66, 0.46, 0.41), 0.6) + warm, alb, lit);
+      c += alb * vec3f(0.06, -0.01, -0.03) * smoothstep(0.035, 0.0, abs(hl0 - th)) * sh;
+    } else {
+      let lit = smoothstep(th - 0.03, th + 0.03, hl) * sh;
+      let g = noised(i.lp.xyz * vec3f(150.0, 8.0, 150.0)).w;               // locks: lighter and darker strands
+      c = mix(i.shade + warm, alb, lit) * mix(1.0, 0.80 + 0.40 * g, clamp(1.6 - px / 0.004, 0.3, 1.0));
+      let b = strand(s, L, v, 130.0) * (0.30 + 0.95 * g);
+      c += (mix(alb, vec3f(lum(alb)), 0.25) * 0.20 + 0.026) * (0.75 * smoothstep(0.56, 0.66, b) + 0.25 * smoothstep(0.34, 0.50, b)) * mix(0.3, 1.0, lit);
+    }
+    var acc = Lit(vec3f(0.0), vec3f(0.0));
+    let nq = i32(F.spec.z);
+    for (var k = 0; k < nq; k++) { point_light(k, i.wpos, n0, v, 0.0, &acc); }
+    return c + (alb + 0.01) * min(acc.dif, vec3f(2.0)) * 0.22;
+  }
   if (mode < 1.5) {
     // 1: cel-led. Two flat tones as before; what the material does with light is added as flat, hard-edged shapes.
     let lit = smoothstep(th - F.toon.x, th + F.toon.x, hl) * smoothstep(0.4, 0.6, key);
@@ -150,13 +211,13 @@ fn mix_char(i: ToonV, n0: vec3f, v: vec3f, px: f32) -> vec3f {
       spec = (mix(alb, vec3f(lum(alb)), 0.35) * 0.32 + 0.035) * b * mix(0.25, 1.0, ramp) + (alb * 0.5 + F.fog.rgb * 0.5) * 0.5 * pow(fr, 3.0);
     } else if (m == 3) {
       // steel: its own colour only in what it mirrors
-      let f = alb + 0.11 * (0.35 + 0.65 * alb / max(max(alb.r, alb.g), max(alb.b, 1e-3))); let fz = f + (1.0 - f) * pow(fr, 5.0);
+      let f = alb + 0.11 * (0.60 + 0.40 * alb / max(max(alb.r, alb.g), max(alb.b, 1e-3))); let fz = f + (1.0 - f) * pow(fr, 5.0);
       let rg = 0.24;
-      c = f * 0.10; spec = fz * (env(r, rg) * 1.15 + ggx(n, v, L, rg) * 1.2 * key + F.moon_col.rgb * ggx(n, v, moon, rg) * 0.8);
+      c = f * 0.10; spec = fz * (env(r, rg) * (0.80 + 0.70 * s.grain) + ggx(n, v, L, rg) * 1.2 * key + F.moon_col.rgb * ggx(n, v, moon, rg) * 0.8);
     } else {
-      if (m == 6) { f0 = 0.10; rough = 0.16; } else if (m == 7) { rough = 0.30; } else { rough = 0.36; }
+      if (m == 6) { f0 = 0.10; rough = 0.16; } else if (m == 7) { rough = 0.45; } else { rough = 0.52; }
       let fz = f0 + (1.0 - f0) * pow(fr, 5.0);
-      spec = fz * env(r, rough) + vec3f(f0 * 6.0) * ggx(n, v, L, rough) * key;
+      spec = fz * env(r, rough) * select(0.4, 1.0, m == 6) + vec3f(f0 * select(2.5, 6.0, m == 6)) * ggx(n, v, L, rough) * key;
       if (m == 6) { c = mix(c, alb * vec3f(0.55, 0.75, 1.0), 0.35 * fr); }
     }
     // the moon behind: a rim of its light on everything but the drawn parts
@@ -206,7 +267,7 @@ fn mix_stage(i: ToonV, n0: vec3f, v: vec3f, px: f32) -> vec3f {
   c = select(c * wash, alb * (amb * 0.8 + 0.12 + 1.05 * max(dot(n, ls), 0.0)), lled);
   c *= mix(select(0.36, 0.26, lled), 1.0, sun);
   let fr = pow(1.0 - max(dot(n, v), 0.0), 5.0);
-  let rough = mix(0.62, 0.24, damp);
+  let rough = mix(0.70, 0.36, damp);
   let f = 0.04 + 0.96 * fr * (1.0 - 0.6 * rough);
   c += f * env(reflect(-v, n), rough) * k * mix(0.5, 1.0, damp) * mix(0.6, 1.0, sun);
   c += F.moon_col.rgb * ggx(n, v, normalize(L + vec3f(0.0, 0.05, 0.0)), max(rough, 0.3)) * 0.10 * k * sun;
