@@ -412,16 +412,24 @@ fn br_draw(c: &mut Ctx, _shake: Shake, m: &Match, e: Entity, sides: &Sides, di: 
         let at = barro::At { p, yaw, dist: f.dist, jm: &di.md.joints, side, mz, pal: crate::fx::shapes::PAL_JADE };
         barro::br_draw(c, &mut di.ks.br[side], f, f.mv.map(|id| duel_sim::fighter::mv(m, id)), &at);
         // the left eye open (R4): its mesh over the shut lid, and the mark flaring as it opens
-        if duel_sim::barro::hooks::eye_open(m, e) {
+        let wake = waking(m, e).map(|cf| (cf - 10.0) / 60.0).filter(|t| *t >= 0.0); // (in the awakening it opens at f10, whatever its count)
+        if duel_sim::barro::hooks::eye_open(m, e) || wake.is_some() {
             if let Some(w) = di.ids.weapons.get("lb-eye-open") {
                 crate::draw::fighter::draw_weapon(c.out, w, &di.md.joints[barro::HEAD], di.md.alpha, 0.0, 0.0, None, None, di.toon_y);
             }
             let left = duel_sim::barro::state::br_ref(m, e).map_or(0, |b| b.eye_left);
-            if left > 0 {
+            if let Some(t) = wake {
+                barro::eye_flare(c, barro::left_eye(&di.md.joints), t);
+            } else if left > 0 {
                 barro::eye_flare(c, barro::left_eye(&di.md.joints), (duel_sim::barro::state::EYE_INVULN - left) as f32 / 60.0);
             }
         }
     }
+}
+
+/// E's awakening cinematic's frame (LB-JILLIEL-CINE), None out of it.
+fn waking(m: &Match, e: Entity) -> Option<f32> {
+    m.cine.as_ref().filter(|c| c.name == CineName::Barro(duel_sim::barro::cine::LbCine::Jilliel) && c.a == e).map(|c| c.cf as f32)
 }
 
 /// Jilliel and the owl: the wings, the halo, and the lines from a wing's tip.
@@ -429,15 +437,8 @@ fn br_draw(c: &mut Ctx, _shake: Shake, m: &Match, e: Entity, sides: &Sides, di: 
 fn br_awake(c: &mut Ctx, m: &Match, e: Entity, f: &Fighter, sides: &Sides, di: &mut DrawIn, rdt: f32) {
     use crate::draw::barro_wings as bw;
     let ((p, yaw), side, owl) = (sides.at(m, e), f.side as usize, di.md.body == "lille-shin");
-    // the awakening's cinematic: his own body first, the left eye open and its mark flaring; then the wings pour out, a pair at a time
-    let cf = m.cine.as_ref().filter(|c| c.name == CineName::Barro(duel_sim::barro::cine::LbCine::Jilliel) && c.a == e).map(|c| c.cf as f32);
-    if di.md.body == "lille" {
-        if let Some(w) = di.ids.weapons.get("lb-eye-open") {
-            crate::draw::fighter::draw_weapon(c.out, w, &di.md.joints[barro::HEAD], di.md.alpha, 0.0, 0.0, None, None, di.toon_y);
-        }
-        barro::eye_flare(c, barro::left_eye(&di.md.joints), (cf.unwrap_or(99.0) - 10.0) / 60.0);
-        return;
-    }
+    // the awakening's cinematic: the wings pour out, a pair at a time (his own body's part of it is the base look's: the left eye opens)
+    let cf = waking(m, e);
     let grow = cf.map_or([1.0; 4], |cf| [0.0, 1.0, 2.0, 3.0].map(|i| ((cf - 98.0 - 10.0 * i) / 16.0).clamp(0.0, 1.0)));
     let ring = cf.map_or(1.0, |cf| ((cf - 136.0) / 10.0).clamp(0.0, 1.0));
     let mv = f.mv.map(|id| duel_sim::fighter::mv(m, id));
