@@ -1,4 +1,4 @@
-# The two missing awakening cinematics: storyboards (2026-12-25, proposed, waiting for the user's word)
+# The two missing awakening cinematics: storyboards (2026-12-25; the user: 「可以」; built the same day, `cines.json` `ru-zero-cine` / `lb-jilliel-cine`)
 
 The user (2026-12-25): 「另外利捷跟露琪亞現在覺醒都沒有動畫，之後請為他們添加」. Today Mod+P swaps the form with no shot for Rukia's
 absolute zero and Lille's Jilliel. Rukia's Bankai already has its release (RU-HAKKA-CINE, 192 f); Lille's owl enters **with no
@@ -12,7 +12,7 @@ others run 108 (Nozarashi), 138 (Yamamoto), 168 (KESSA, Hisagi), 186 (Kenpachi's
 | f | She | World | Camera |
 |---|---|---|---|
 | 0–36 息 | the blade turned point-down in the right hand, eyes closing; one white breath, and no second one | sound drains out | close 3/4 front of the face, a slow push in |
-| 36–72 凍 | dead still | frost runs out from her feet to 4 m, the ground trembles (the water under it freezes: canon's −50); a small counter steps −18 / −50 / −273.15 °C | low behind her heels, looking along the frost at him |
+| 36–72 凍 | dead still | frost runs out from her feet to 4 m, the ground trembles (the water under it freezes: canon's −50) | low behind her heels, looking along the frost at him |
 | 72–76 白 | body and blade swap to the white of absolute zero under it | one negative frame, then white | — |
 | 76–120 円 | a full counter-clockwise circle with the blade, from a deep crouch up onto her toes; the ribbon follows and closes it | the circle stays as a pale moon ring of ice flakes behind her | side-on, whole body, the ring centred |
 | 120–156 静 | low wide stance, the blade held back, still | the ring falls as snow; rime on his feet; caption 絶対零度 ZETTAI REIDO | wide, both in frame |
