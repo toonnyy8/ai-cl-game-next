@@ -630,7 +630,8 @@ def ichigo(glb, png):
     # the eye in them yellow (ch. 675, Rebirth of Souls). KESSA's own eye lies over it
     for a in ([(318, 318), (335, 310), (352, 304), (349, 350), (356, 392), (353, 420), (364, 438), (374, 452), (361, 478), (349, 512), (338, 562), (333, 520), (327, 488), (334, 462), (323, 440), (331, 400), (325, 360)],
               [(364, 302), (400, 296), (438, 302), (441, 350), (435, 400), (453, 430), (464, 455), (453, 490), (437, 508), (432, 560), (424, 610), (410, 656), (402, 676), (398, 650), (404, 610), (404, 570), (398, 522), (380, 502), (356, 488), (352, 462), (366, 440), (362, 412), (371, 372), (363, 330)]):
-        add('mark', 'lid', d.decal([a], .0027))
+        add('shikai', 'lid', d.decal([a], .0027))
+    add('mark', 'lid', d.line([(352, 330), (356, 360)], [3, 3, 3], .0012, 3))  # (the old stripes' tag, hidden in both forms: its mesh id stays filled)
     ring = lambda rx, ry, top: [(397 + rx * np.cos(u), max(top, 462 + ry * np.sin(u))) for u in np.linspace(0, 2 * np.pi, 18, endpoint=False)]
     for q in ('face-neutral', 'face-shout'):
         add(q, 'iris-h', d.decal([ring(17, 13, 453)], .0033, 8))

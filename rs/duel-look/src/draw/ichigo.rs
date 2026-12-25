@@ -657,7 +657,7 @@ pub(crate) fn ic_body_at<'d>(c: &mut Ctx, fl: &mut super::fighter::FighterLooks<
         body: b,
         ids: &ids.bodies[bname],
         weapon: ids.weapons.get(if shikai { "zangetsu-long" } else { "tensa" }).map(Vec::as_slice),
-        hide: super::fighter::Hide { tags: &[], extra: if shikai { &["kessa"] } else { &["shikai", "mark"] }, face: kn.face_hides[0] },
+        hide: super::fighter::Hide { tags: &[], extra: if shikai { &["kessa", "mark"] } else { &["shikai", "mark"] }, face: kn.face_hides[0] },
         tint: Some(kn.kits.ic.mist_tint),
         rim: Some(kn.kits.ic.mist_rim),
         flash: 0.12,
