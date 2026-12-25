@@ -455,8 +455,20 @@ def kenpachi(glb, png):
     add('face-hurt', 'eye', a)
     add('face-hurt', 'teeth', b)
     add('face-hurt', 'eye', d.line([(315, 658), (393, 664), (470, 658)], [2, 4, 2], .0024))
-    store({'bodies.json': ['kenpachi', 'kenpachi-nomi', 'kenpachi-oni']}, t, 1.3, .016, ('horn', 'mark'), 1.0,
-          neck=[[0, -.02, -.012, .062, .056], [0, .03, -.018, .050, .036], [0, .1, -.022, .046, .034]], also=shaded_neck)
+    put = lambda bodies, tags, keep: store({'bodies.json': bodies}, tags, 1.3, .016, keep, 1.0,
+                                            neck=[[0, -.02, -.012, .062, .056], [0, .03, -.018, .050, .036], [0, .1, -.022, .046, .034]], also=shaded_neck)
+    put(['kenpachi', 'kenpachi-nomi'], t, ())
+    # the oni's black marks, painted: the brow's middle, over the brows, round the eyes, down the cheeks and along the jaw
+    m2 = [d.line([(392, 352), (392, 400), (392, 462)], [22, 15, 3], .0020)]
+    for sg in (1, -1):
+        L = lambda pts, w: m2.append(d.line(side(pts, sg), w, .0020))
+        m2.append(d.area(side([(232, 446), (262, 442), (320, 454), (378, 478)], sg)[::sg], side([(236, 470), (262, 496), (300, 512), (346, 512), (380, 498)], sg)[::sg], .0009))
+        L([(352, 418), (312, 404), (272, 398)], [4, 17, 3])
+        L([(318, 505), (306, 552), (312, 612)], [22, 13, 2])
+        L([(252, 560), (282, 588), (298, 622)], [16, 12, 2])
+        L([(256, 650), (296, 684), (336, 700)], [14, 11, 2])
+        L([(290, 735), (330, 752), (364, 752)], [12, 9, 2])
+    put(['kenpachi-oni'], {**t, '-': t['-'] + [('mark', q, 0) for q in m2]}, ('horn',))
 
 
 def yamamoto(glb, png):
