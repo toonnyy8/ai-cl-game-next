@@ -448,7 +448,7 @@ def kenpachi(glb, png):
     grin = lambda top, bot, gap: (d.area([(302, 640 - top), (345, 650 - top), (393, 654 - top), (441, 650 - top), (484, 640 - top)], [(302, 646), (335, 668 + bot), (393, 684 + bot), (451, 668 + bot), (484, 646)], .0010),
                                   d.area([(312, 645 - top), (345, 655 - top), (393, 659 - top), (441, 655 - top), (474, 645 - top)], [(312, 650), (338, 660 + gap), (393, 668 + gap), (448, 660 + gap), (474, 650)], .0018))
     a, b = grin(12, 52, -6)
-    add('face-shout', 'eye', a)
+    add('face-shout', 'eye', a, .3)  # (the old mouth's hull has a mesh id: it stays filled)
     add('face-shout', 'teeth', b)
     add('face-shout', 'teeth', d.area([(345, 706), (393, 714), (441, 706)], [(345, 710), (393, 728), (441, 710)], .0018))
     a, b = grin(6, 8, 16)
@@ -513,8 +513,9 @@ def yamamoto(glb, png):
             add('face-shout', *q)
         add('face-hurt', 'lid', d.line(side([(152, 276), (122, 264), (88, 270)], sg), [4, 9, 3], .0014))
         add('face-hurt', 'lid', d.line(side([(150, 258), (128, 262), (105, 264)], sg), [2, 5, 1], .0014))
-    add('face-shout', 'mouth', d.area([(152, 436), (182, 424), (212, 436)], [(152, 440), (182, 478), (212, 440)], .0012))
-    add('face-hurt', 'mouth', d.area([(156, 440), (182, 430), (208, 440)], [(156, 444), (182, 456), (208, 444)], .0012))
+    # (both mouths keep a hull: the old ones' mesh ids stay filled)
+    add('face-shout', 'mouth', d.area([(152, 436), (182, 424), (212, 436)], [(152, 440), (182, 478), (212, 440)], .0012), .3)
+    add('face-hurt', 'mouth', d.area([(156, 440), (182, 430), (208, 440)], [(156, 444), (182, 456), (208, 444)], .0012), .3)
     store({'bodies.json': ['yamamoto', 'yamamoto-bare', 'yamamoto-tybw']}, t, g, down, ('cord',), 1.0, palette={'fold-s': 0xA9826A, 'skin-d': 0xB08870}, fixed=lambda s: True, colours={q: {'beard': 0xDCDFE4} for q in ('yamamoto', 'yamamoto-bare', 'yamamoto-tybw')})
 
 
