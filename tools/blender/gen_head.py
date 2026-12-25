@@ -240,6 +240,8 @@ def write(bodies, tags, extra):
                 d[b]['palette'].append([k, c])
         # (the user: the neck too thick or the head too small: extra GIRTH, the body's neck slimmed to the sheet's 0.63 of the face)
         if 'girth' in extra:
+            for q in spec[i][1:]:  # (DOWN: the whole head sits lower in the collar)
+                q += ['at', [0, -extra['down'], 0]] if 'at' not in q else []
             next(g for g in d[b]['girth'] if g[0] == 'head')[1:] = [extra['girth']] * 3
             next(q for q in spec if q[0] == 'neck')[1][2] = extra['neck']
         print(b, n, 'triangles')
@@ -401,7 +403,7 @@ def ichigo_tags(hair, skin, h):
 def main():
     av = sys.argv[sys.argv.index('--') + 1:]
     name, path = av[:2]
-    write(['ichigo', 'ichigo-kessa'], ichigo_tags(*ichigo(path)), {'keep': ('horn', 'horn-d'), 'girth': 1.38, 'neck': [[0, -0.03, -0.012, 0.056, 0.05], [0, 0.03, -0.008, 0.0391, 0.0391], [0, 0.12, -0.004, 0.0354, 0.038]], 'palette': {'hair': 0xD9923C, 'skin': 0xE0BDA2, 'fold-s': 0xA97A58, 'brow': 0x9A4E18}})
+    write(['ichigo', 'ichigo-kessa'], ichigo_tags(*ichigo(path)), {'keep': ('horn', 'horn-d'), 'girth': 1.38, 'down': .015, 'neck': [[0, -0.03, -0.012, 0.056, 0.05], [0, 0.03, -0.008, 0.0391, 0.0391], [0, 0.12, -0.004, 0.0354, 0.038]], 'palette': {'hair': 0xD9923C, 'skin': 0xE0BDA2, 'fold-s': 0xA97A58, 'brow': 0x9A4E18}})
 
 
 main()

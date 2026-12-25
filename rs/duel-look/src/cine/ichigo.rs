@@ -841,7 +841,7 @@ impl<'d> Scene<'d> {
         if let Some(u) = during(cf, 70, 104) {
             // the orb on the tip, the horn's thread to it
             let (_, w) = self.ic_blade(a, None);
-            let head = self.ic_joint(a, joint_index(&self.data.rig, "head"), [-0.041, 0.278, -0.48]);
+            let head = self.ic_joint(a, joint_index(&self.data.rig, "head"), [-0.047, 0.299, -0.552]);
             let c = &mut self.ctx(out);
             cero_orb(c, w, 0.12 + 0.34 * u, u);
             line(c, head, w, 0.014, GOLD, if cf % 6 < 2 { 0.95 } else { 0.55 });
