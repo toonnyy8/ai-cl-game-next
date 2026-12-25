@@ -401,7 +401,7 @@ def ichigo_tags(hair, skin, h):
 def main():
     av = sys.argv[sys.argv.index('--') + 1:]
     name, path = av[:2]
-    write(['ichigo', 'ichigo-kessa'], ichigo_tags(*ichigo(path)), {'keep': ('horn', 'horn-d'), 'girth': 1.26, 'neck': [[0, -.03, -.012, .056, .050], [0, .03, -.008, .037, .037], [0, .12, -.004, .0335, .036]], 'palette': {'hair': 0xD9923C, 'skin': 0xE0BDA2, 'fold-s': 0xA97A58, 'brow': 0x9A4E18}})
+    write(['ichigo', 'ichigo-kessa'], ichigo_tags(*ichigo(path)), {'keep': ('horn', 'horn-d'), 'girth': 1.38, 'neck': [[0, -0.03, -0.012, 0.056, 0.05], [0, 0.03, -0.008, 0.0391, 0.0391], [0, 0.12, -0.004, 0.0354, 0.038]], 'palette': {'hair': 0xD9923C, 'skin': 0xE0BDA2, 'fold-s': 0xA97A58, 'brow': 0x9A4E18}})
 
 
 main()
