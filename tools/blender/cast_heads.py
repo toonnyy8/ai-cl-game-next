@@ -285,10 +285,11 @@ def mirror(pts, cx):
     return [(2 * cx - p[0], *p[1:]) for p in pts]
 
 
-def store(place, tags, girth, down=0.0, keep=(), old_girth=1.0, neck=None, palette=None, colours=None, own=None, fixed=lambda s: False, also=None):
+def store(place, tags, girth, down=0.0, keep=(), old_girth=1.0, neck=None, palette=None, colours=None, own=None, fixed=lambda s: False, also=None, build=None):
     """TAGS: {tag or '-': [(colour, Mesh, ink)]} into the bodies PLACE ({file: [body]}): the head's new GIRTH (a number, or x, y, z), the whole of it DOWN (before the
     girth; by body if a dict). An old shape stays when its colour is in KEEP or its tag is not given: with the head, or where it was (FIXED). COLOURS replace a
-    body's own palette entries, PALETTE adds missing ones (OWN: by body). ALSO(spec): one more change to the body."""
+    body's own palette entries, PALETTE adds missing ones (OWN: by body). ALSO(spec): one more change to the body; BUILD(body): to
+    its girths."""
     tag = lambda s: s[s.index('tag') + 1] if 'tag' in s else '-'
 
     def kept(s, down):
@@ -335,6 +336,8 @@ def store(place, tags, girth, down=0.0, keep=(), old_girth=1.0, neck=None, palet
             bodies[b]['girth'] = [q for q in bodies[b]['girth'] or [] if q[0] != 'head'] + [['head', *g3]]
             if also:
                 also(spec)
+            if build:
+                build(bodies[b])
             print(b, n, 'triangles')
         if d is not bodies:
             open(os.path.join(DATA, fn), 'w').write(json.dumps(d, separators=(',', ':')))
@@ -429,6 +432,26 @@ def shaded_neck(spec):
     q[q.index('c') + 1] = 'skin-d'
 
 
+def leaner(b):
+    """Kenpachi's trunk and shoulders to the full-body settei's (the shoulders' width 0.55 of the crown to the obi). His body's WIDTH
+    (1.18) widens every shape, so the head's own girth below is divided by it: that had made it flat."""
+    g = {q[0]: q for q in b['girth']}
+    for part, k in (('chest', [.70, 1.0, .86]), ('spine', [.70, 1.0, .86]), ('pelvis', [.75, 1.0, .86]), ('shoulder-r', [.72, .82, .80]), ('shoulder-l', [.72, .82, .80])):
+        g[part][1:] = k
+
+
+def closer(spec):
+    """The jaw's shadow on the neck, and the coat's and robe's front edges drawn in: the bare chest a third of the trunk, not half."""
+    shaded_neck(spec)
+    near = lambda a: round(a * .66, 2) if abs(a) <= 60 else round(360 - (360 - a) * .66, 2) if a >= 300 else a
+    for q in spec:
+        if q[0] in ('spine', 'chest'):
+            for s in q[1:]:
+                if 'haori' in s and 'rings' in s:
+                    i = s.index('rings') + 1
+                    s[i] = [r[:5] + [near(a) for a in r[5:]] for r in s[i]]
+
+
 def kenpachi(glb, png):
     s = Sheet(png, 485, 787, 393)
     face = [(250, 372), (330, 352), (388, 372), (460, 350), (532, 372), (545, 470), (545, 600), (470, 735), (430, 782), (355, 782), (315, 735), (240, 600), (240, 470)]
@@ -461,8 +484,8 @@ def kenpachi(glb, png):
     add('face-hurt', 'eye', a)
     add('face-hurt', 'teeth', b)
     add('face-hurt', 'eye', d.line([(315, 658), (393, 664), (470, 658)], [2, 4, 2], .0024))
-    put = lambda bodies, tags, keep: store({'bodies.json': bodies}, tags, (1.5, 1.62, 1.5), .018, keep, 1.0,
-                                            neck=[[0, -.02, -.012, .062, .056], [0, .03, -.018, .050, .036], [0, .1, -.022, .046, .034]], also=shaded_neck)
+    put = lambda bodies, tags, keep: store({'bodies.json': bodies}, tags, (1.24, 1.52, 1.24), .0169, keep, 1.0, build=leaner,
+                                            neck=[[0, -.02, -.012, .062, .056], [0, .03, -.018, .050, .036], [0, .1, -.022, .046, .034]], also=closer)
     put(['kenpachi', 'kenpachi-nomi'], t, ())
     # the oni's black marks, painted: the brow's middle, over the brows, round the eyes, down the cheeks and along the jaw
     m2 = [d.line([(392, 352), (392, 400), (392, 462)], [22, 15, 3], .0020)]
