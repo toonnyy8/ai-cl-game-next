@@ -50,8 +50,6 @@ pub struct Cfg {
     pub focus: [f32; 3],
     /// Steps a rollout plays past the press.
     pub horizon: i64,
-    /// UCB's reach, in health units (`health`).
-    pub ucb: f32,
     /// What an override must gain over the CPU's own play.
     pub margin: f32,
     /// A full flash-step gauge and a full awakening gauge, in health units.
@@ -59,10 +57,12 @@ pub struct Cfg {
     pub w_aw: f32,
     /// Steps slower than his difficulty's delay (a test's handicap).
     pub extra: i64,
+    /// The share of the rollouts whose opponent plays his kit's strategy for this pairing (a good player of it), not the generic play.
+    pub good: f32,
 }
 impl Default for Cfg {
     fn default() -> Cfg {
-        Cfg { rolls: [28; 3], focus: [0.35, 0.6, 1.0], horizon: 130, ucb: 0.5, margin: 0.05, w_fs: 0.3, w_aw: 0.3, extra: 0 }
+        Cfg { rolls: [28; 3], focus: [0.5, 0.7, 1.0], horizon: 70, margin: 0.02, w_fs: 0.3, w_aw: 0.3, extra: 0, good: 0.5 }
     }
 }
 
@@ -74,7 +74,9 @@ pub struct Job {
     left: i64,
     snap: Slot,
     rng: u32,
-    legal: [bool; N],
+    alive: [bool; N],
+    /// Rollouts each answer still alive has or is owed.
+    round: u32,
     n: [u32; N],
     sum: [f32; N],
 }
@@ -176,12 +178,12 @@ pub fn step(m: &mut Match, s: &mut Search, input: &mut dyn PilotInput) {
                 continue;
             }
             let snap = s.snapshot(m);
-            s.one_jobs[side] = Some(Job { e, dif, left, snap, rng: m.rng.state(), legal: legal(m, e), n: [0; N], sum: [0.0; N] });
+            s.one_jobs[side] = Some(Job { e, dif, left, snap, rng: m.rng.state(), alive: legal(m, e), round: 1, n: [0; N], sum: [0.0; N] });
         }
         let mut j = s.one_jobs[side].take().unwrap();
         let want = (s.one_cfg.rolls[j.dif as usize] * (j.left - m.one_plan[side].left + 1) + j.left - 1) / j.left;
         while (j.n.iter().sum::<u32>() as i64) < want {
-            let a = j.next(s.one_cfg.ucb);
+            let a = j.next(s.one_cfg.rolls[j.dif as usize]);
             let v = roll(s, dev, &j, side, a);
             j.n[a] += 1;
             j.sum[a] += v;
@@ -201,18 +203,30 @@ impl Job {
     fn mean(&self, a: usize) -> f32 {
         self.sum[a] / self.n[a] as f32
     }
-    /// UCB1: an untried answer first, then the best upper bound.
-    fn next(&self, c: f32) -> usize {
-        if let Some(a) = (0..N).find(|&a| self.legal[a] && self.n[a] == 0) {
-            return a;
+    /// Sequential halving (Karnin 2013), the CPU's own play in every round: each round gives its answers the same count on the same
+    /// streams, then keeps the better half, so the last two are compared fairly.
+    fn next(&mut self, total: i64) -> usize {
+        loop {
+            if let Some(a) = (0..N).find(|&a| self.alive[a] && self.n[a] < self.round) {
+                return a;
+            }
+            let live = self.alive.iter().filter(|&&x| x).count();
+            let left = total - self.n.iter().sum::<u32>() as i64;
+            if live > 2 {
+                for _ in 0..(live - 1) / 2 {
+                    let a = (1..N).filter(|&a| self.alive[a]).min_by(|&a, &b| self.mean(a).total_cmp(&self.mean(b))).unwrap();
+                    self.alive[a] = false;
+                }
+            }
+            let live = self.alive.iter().filter(|&&x| x).count().max(1);
+            // (the rolls left, shared over the halvings to come)
+            let rounds = (live as u32).ilog2().max(1) as i64;
+            self.round += (left / (rounds * live as i64)).max(1) as u32;
         }
-        let ln = libm::logf(self.n.iter().sum::<u32>() as f32);
-        let ub = |a: usize| self.mean(a) + c * libm::sqrtf(ln / self.n[a] as f32);
-        (0..N).filter(|&a| self.legal[a]).max_by(|&a, &b| ub(a).total_cmp(&ub(b))).expect("base is legal")
     }
-    /// The most asked answer (UCB's robust pick), when it beats the CPU's own play by MARGIN; else 0.
+    /// The best answer left, when it beats the CPU's own play by MARGIN; else 0.
     fn best(&self, margin: f32) -> usize {
-        let a = (0..N).max_by_key(|&a| (self.n[a], N - a)).unwrap();
+        let a = (0..N).filter(|&a| self.alive[a] && self.n[a] > 0).max_by(|&a, &b| self.mean(a).total_cmp(&self.mean(b))).unwrap_or(0);
         if a != 0 && self.n[0] > 0 && self.mean(a) > self.mean(0) + margin { a } else { 0 }
     }
 }
@@ -231,6 +245,13 @@ fn roll(s: &mut Search, dev: &mut InRollout, j: &Job, side: usize, a: usize) -> 
     let delay = r.knobs.ai_delay.get(j.dif.name(), 14);
     let b = r.fighter.get_mut(o).unwrap().brain.as_mut().expect("a stand-in");
     b.reset(j.dif, delay);
+    // (which of every answer's rollouts, by their number: a share X spread evenly, the same for all of them)
+    let good = ((j.n[a] + 1) as f32 * c.good + 0.5).floor() > (j.n[a] as f32 * c.good + 0.5).floor();
+    if good {
+        let (f, g) = (fighter(r, o).character, fighter(r, j.e).character);
+        let st = f.zip(g).and_then(|(f, g)| super::strategy::strat_lookup(r.data, &r.knobs, f, g, j.dif));
+        r.fighter.get_mut(o).unwrap().brain.as_mut().unwrap().strat = st;
+    }
     while after < c.horizon && r.flow == Flow::Battle && r.cine.is_none() && r.fatal.is_none() {
         crate::flow::sim_step_lean(r, s, dev);
         after += (r.one_plan[side].left == 0) as i64;
@@ -240,4 +261,27 @@ fn roll(s: &mut Search, dev: &mut InRollout, j: &Job, side: usize, a: usize) -> 
     let v = health(r, &c, j.e) - health(r, &c, o);
     s.scratch = Some(sc);
     v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// The best answer is found wherever it stands in the list (the last rolls once went to the first ones only, 2026-12-23: aggression by
+    /// accident, and twice the rolls played worse).
+    #[test]
+    fn halving_is_fair_to_every_place_in_the_list() {
+        let m = Match::new(Box::leak(Box::new(duel_data::Data::embedded())));
+        for rolls in [28, 56] {
+            for good in 1..N {
+                let snap = Search::new().snapshot(&m);
+                let mut j = Job { e: m.p1, dif: Difficulty::Hard, left: 1, snap, rng: 1, alive: [true; N], round: 1, n: [0; N], sum: [0.0; N] };
+                for _ in 0..rolls {
+                    let a = j.next(rolls);
+                    j.n[a] += 1;
+                    j.sum[a] += (a == good) as u8 as f32;
+                }
+                assert_eq!(j.best(0.02), good, "{rolls} rolls");
+            }
+        }
+    }
 }

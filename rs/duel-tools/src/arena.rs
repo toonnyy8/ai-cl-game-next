@@ -11,7 +11,7 @@ use duel_sim::state::{Match, Rulings, Winner};
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicI64, Ordering};
 
-const USAGE: &str = "usage: duel-tools arena --pairs yk,yi [--one 0|1|01] [--masher 0|1] [--seeds N] [--seed0 S] [--dif D[,D]] [--jobs J] [--moves 1] [--set rolls|focus|horizon|ucb|margin|w_fs|w_aw|extra=V]";
+const USAGE: &str = "usage: duel-tools arena --pairs yk,yi [--one 0|1|01] [--masher 0|1] [--seeds N] [--seed0 S] [--dif D[,D]] [--jobs J] [--moves 1] [--set rolls|focus|horizon|margin|w_fs|w_aw|extra|good=V]";
 
 struct Null;
 impl duel_sim::screens::ScreenInput for Null {}
@@ -133,7 +133,7 @@ pub fn arena_cmd(args: &[String]) -> ExitCode {
                 Some(("rolls", x)) => { o.cfg.rolls = [x as i64; 3]; true }
                 Some(("focus", x)) => { o.cfg.focus = [x; 3]; true }
                 Some(("horizon", x)) => { o.cfg.horizon = x as i64; true }
-                Some(("ucb", x)) => { o.cfg.ucb = x; true }
+                Some(("good", x)) => { o.cfg.good = x; true }
                 Some(("extra", x)) => { o.cfg.extra = x as i64; true }
                 Some(("margin", x)) => { o.cfg.margin = x; true }
                 Some(("w_fs", x)) => { o.cfg.w_fs = x; true }

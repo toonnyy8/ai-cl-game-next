@@ -529,9 +529,7 @@ pub fn start_match_cpu(m: &mut Match, s: &mut Search) {
             fq::fq_attach(m, s, e); // (a Q selector facing a human plays the player's copy)
         }
     }
-    for (i, c) in m.picks.into_iter().enumerate() {
-        m.one[i] = m.rulings.one_brain && matches!(m.mode, Mode::VsCpu | Mode::CpuCpu) && c == crate::components::Character::Yamamoto;
-    }
+    m.one = [m.rulings.one_brain && matches!(m.mode, Mode::VsCpu | Mode::CpuCpu); 2];
     (m.one_plan, s.one_picks) = (Default::default(), [[0; one::N]; 2]);
     masher::apply(m); // (debug 81030+s: a seat's CPU as the button-masher)
 }
