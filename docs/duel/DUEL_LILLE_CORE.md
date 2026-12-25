@@ -1,7 +1,7 @@
 # SOUL DUEL: Lille Barro on the core system (2026-12-25)
 
 Status: **playable, all three forms, on `main`** (approved after the playtest: the user, 2026-12-25, 「順暢，體驗都不錯 請繼續」, DEVLOG §967). As built: §14, §15.
-Still stand-ins, listed there: the six Kikon cinematics, some stances and shots shared between pointers, his own CPU reads.
+Still stand-ins, listed there: the nine Kikon cinematics (three a form), some stances and shots shared between pointers, his own CPU reads.
 
 Lille (利捷·巴羅) is roster 6 (kit `barro`; slot 5 stays reserved for the first Lille). He was retired with the old system
 (2026-11-12) and his code is on the branch `retired-kits`. He comes back as a core kit in the Rust game, as Rukia did

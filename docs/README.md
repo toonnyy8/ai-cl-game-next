@@ -131,6 +131,7 @@ Rust + Bevy 移植（2026-11-26 起；M5 一致性掃尾的自動閘門 2026-12-
 | [kenpachi-rework/](research/kenpachi-rework/) | 劍八重做的研究：`canon-looks.md` 各型態的原作外觀與建模清單，`motion-refs.md` 各場戰鬥的打法、遊戲參考與三個型態的招式動作清單（英文，附來源與可信度，2026-10-08）；`combat-refs.md` 戰鬥模組的參考研究：各武器的動作分析、狂戰士與霸體機制、格鬥設計理論、原作節拍轉模組，證據在 `combat/`（英文，已逐頁核對，2026-11-02） |
 | [yamamoto-rework/](research/yamamoto-rework/) | 山本總隊長（千年血戰篇）重做的研究：`canon-looks.md` 各狀態的原作外觀與建模清單，`motion-refs.md` 各場戰鬥的打法、RoS 等遊戲參考、原型表與各型態的招式動作清單（英文，附來源與 A～D 等級，2026-10-13） |
 | [ichigo-rework/](research/ichigo-rework/) | 黑崎一護（千年血戰篇）重做的研究：`canon-looks.md` 原作外觀（短刀正手握、TYBW 服裝），`canon-motion.md` 各場戰鬥的打法，`style-refs.md` 其他遊戲與動漫的大劍／雙刀風格、原型表、演出技巧與動作清單（英文，附來源與 A～D 等級，2026-10-14）；`getsuga-kikons.md` 兩段月牙毀魂技在原作與動畫裡的樣子（2026-12-25） |
+| [kikon-cines/](research/kikon-cines/) | 露琪亞與利捷各型態、各指針的毀魂技過場分鏡（18 段，提案，2026-12-25） |
 | [awaken-cines/](research/awaken-cines/) | 露琪亞與利捷覺醒過場的分鏡，與新動作 `ru-zero-circle` 的來源（2026-12-25） |
 | [lille-ai-drsi/](research/lille-ai-drsi/) | 利傑巴羅自適應 AI 的 dream-rsi 工作區（DUEL_LILLE §24）：凍結的 baseline（lille.lisp、proposal、40／80 場分數、NORMAL 漂移參考值）、drsi 設定與 policy，加上 coordinator 腳本（`brief.py`、`step.sh`、`rescore.sh`）；見其 README |
 | [lille2-ai-drsi/](research/lille2-ai-drsi/) | Lille II 風格化 AI 的 dream-rsi 工作區（DUEL_LILLE_V3 §22）：兩輪 16 格、合併版、coordinator 腳本；見其 README |
