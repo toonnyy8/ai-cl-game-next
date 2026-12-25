@@ -7,7 +7,7 @@ publish = false
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
-# the art packs' inflate (lib.rs `ArtSrc`) and deflate (build.rs): a pack kept compressed holds ~0.8 MB of the wasm's memory, not ~3 MB
+# the data files' deflate (build.rs) and inflate (lib.rs `Src`): the page keeps 3 MB of them in memory, not 13.8 MB
 miniz_oxide = "0.9"
 
 [build-dependencies]

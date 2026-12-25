@@ -48,21 +48,21 @@ pub const FILES: [&str; 14] = [
 pub const ART_KIT: &str = "barro";
 pub const ART_FILE: &str = "art-barro.json";
 pub const ART_BODY: &str = "lille";
-/// The pack's file, compressed by build.rs: inflated only when the kit plays (`Data::ensure_art`), so a page that never has him keeps
-/// ~0.8 MB of memory for it, not the ~3 MB of its JSON.
-static ART_Z: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/art-barro.json.z"));
-
 macro_rules! embed {
-    ($($f:literal),*) => { [$(($f, include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/", $f)) as &'static [u8])),*] };
+    ($($f:literal),*) => { [$(($f, include_bytes!(concat!(env!("OUT_DIR"), "/", $f, ".z")) as &'static [u8])),*] };
 }
 /// `hud-font/metrics.bin`: tools/sdf-bake.py's glyph table (paint.lisp PAINT-FONT-INIT reads it; outside the checksum).
 pub static HUD_METRICS: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/hud-font/metrics.bin"));
 /// `hud-font/atlas.r8`: tools/sdf-bake.py's SDF atlas, one R8 texel per byte, metrics.bin's width x height (render.c r_hud_atlas_new
-/// uploads it; outside the checksum).
-pub static HUD_ATLAS: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/hud-font/atlas.r8"));
+/// uploads it, once; outside the checksum).
+pub fn hud_atlas() -> Vec<u8> {
+    inflate(include_bytes!(concat!(env!("OUT_DIR"), "/atlas.r8.z")))
+}
 
-static EMBEDDED: [(&str, &[u8]); 14] = embed!(
-    "bodies.json", "clips.json", "cines.json", "debug_ranges.json", "fx.json", "glyphs.json", "kits.json", "moves.json", "poses.json", "rig.json",
+/// Every file, compressed by build.rs: 13.8 MB of text and texels that would otherwise stay in the page's memory for the session take 3 MB
+/// (each is inflated when it is parsed and let go; the art pack only when its kit plays, `Data::ensure_art`).
+static EMBEDDED: [(&str, &[u8]); 15] = embed!(
+    "art-barro.json", "bodies.json", "clips.json", "cines.json", "debug_ranges.json", "fx.json", "glyphs.json", "kits.json", "moves.json", "poses.json", "rig.json",
     "tables.json", "tuning.json", "weapons.json", "manifest.json"
 );
 
@@ -92,23 +92,25 @@ pub struct Data {
     pub tables: tables::Tables,
     pub tuning: tuning::Tuning,
     pub manifest: Manifest,
-    /// The files' text in FILES order after the art pack's (the checksum's input; static when embedded).
-    raw: Vec<Cow<'static, [u8]>>,
-    /// The art pack's file (`ensure_art`).
-    art: ArtSrc,
+    /// The files in FILES order (the checksum's input, and the art pack's until `ensure_art`).
+    raw: Vec<Src>,
 }
 
-/// The art pack's file: compressed (embedded) or text (read from a directory / the page's data/ files).
+fn inflate(z: &[u8]) -> Vec<u8> {
+    miniz_oxide::inflate::decompress_to_vec(z).expect("embedded data: inflate")
+}
+
+/// A data file: compressed (embedded) or text (read from a directory / the page's data/ files).
 #[derive(Debug)]
-enum ArtSrc {
+enum Src {
     Z(&'static [u8]),
     Text(Vec<u8>),
 }
-impl ArtSrc {
+impl Src {
     fn bytes(&self) -> Cow<'_, [u8]> {
         match self {
-            ArtSrc::Z(z) => Cow::Owned(miniz_oxide::inflate::decompress_to_vec(z).expect("art pack: inflate")),
-            ArtSrc::Text(t) => Cow::Borrowed(t),
+            Src::Z(z) => Cow::Owned(inflate(z)),
+            Src::Text(t) => Cow::Borrowed(t),
         }
     }
 }
@@ -224,7 +226,7 @@ impl Data {
 
     /// From each file's bytes as READ returns them (FILES and manifest.json): the page's `?data=dev` hands in the files it fetched.
     pub fn load_with(read: impl Fn(&str) -> Result<Vec<u8>, String>) -> Result<Data, String> {
-        Self::parse(|f| read(f).map(Cow::Owned), || read(ART_FILE).map(ArtSrc::Text))
+        Self::parse(|f| read(f).map(Src::Text))
     }
 
     /// The one line a dev-loaded Data prints: where from, its float checksum and the manifest's (they differ while a file is edited;
@@ -235,13 +237,13 @@ impl Data {
 
     /// From the files compiled into the binary (release / wasm). The art pack is not loaded (`ensure_art`).
     pub fn embedded() -> Data {
-        Self::parse(|f| Ok(Cow::Borrowed(EMBEDDED.iter().find(|e| e.0 == f).unwrap().1)), || Ok(ArtSrc::Z(ART_Z))).expect("embedded data")
+        Self::parse(|f| Ok(Src::Z(EMBEDDED.iter().find(|e| e.0 == f).unwrap().1))).expect("embedded data")
     }
 
     /// The art pack, parsed and not installed: `duel_look::mesh::Meshes::build_art` reads its weapons' vertices, `install_art` then
     /// makes its rows readable.
     pub fn parse_art(&self) -> ArtPack {
-        serde_json::from_slice(&self.art.bytes()).unwrap_or_else(|e| panic!("{ART_FILE}: {e}"))
+        serde_json::from_slice(&self.file(ART_FILE)).unwrap_or_else(|e| panic!("{ART_FILE}: {e}"))
     }
 
     /// Make the pack's weapons, poses and clips readable through `weapons` / `poses` / `clips`. False when it already was.
@@ -287,12 +289,12 @@ impl Data {
         }
     }
 
-    fn parse(read: impl Fn(&str) -> Result<Cow<'static, [u8]>, String>, art: impl FnOnce() -> Result<ArtSrc, String>) -> Result<Data, String> {
-        let raw = FILES[1..].iter().map(|f| read(f)).collect::<Result<Vec<_>, _>>()?;
-        let at = |f: &str| &*raw[FILES[1..].iter().position(|x| *x == f).unwrap()];
-        fn de<'a, T: Deserialize<'a>>(f: &str, b: &'a [u8]) -> Result<T, String> {
-            serde_json::from_slice(b).map_err(|e| format!("{f}: {e}"))
+    fn parse(read: impl Fn(&str) -> Result<Src, String>) -> Result<Data, String> {
+        let raw = FILES.iter().map(|f| read(f)).collect::<Result<Vec<_>, _>>()?;
+        fn de<T: de::DeserializeOwned>(f: &str, b: &Src) -> Result<T, String> {
+            serde_json::from_slice(&b.bytes()).map_err(|e| format!("{f}: {e}"))
         }
+        let at = |f: &str| &raw[FILES.iter().position(|x| *x == f).unwrap()];
         let manifest = de("manifest.json", &read("manifest.json")?)?;
         let moves: Vec<Move> = de("moves.json", at("moves.json"))?;
         let mut kits: Kits = de("kits.json", at("kits.json"))?;
@@ -320,17 +322,16 @@ impl Data {
             tuning: de("tuning.json", at("tuning.json"))?,
             manifest,
             raw,
-            art: art()?,
         })
     }
 
-    /// (file name, text) in FILES order (the art pack's file inflated: an owned copy).
+    /// (file name, text) in FILES order (an embedded file is inflated: an owned copy).
     pub fn files(&self) -> impl Iterator<Item = (&'static str, Cow<'_, [u8]>)> {
-        std::iter::once((ART_FILE, self.art.bytes())).chain(FILES[1..].iter().copied().zip(self.raw.iter().map(|b| Cow::Borrowed(&**b))))
+        FILES.iter().copied().zip(self.raw.iter().map(Src::bytes))
     }
 
     pub fn file(&self, name: &str) -> Cow<'_, [u8]> {
-        self.files().find(|f| f.0 == name).map(|f| f.1).unwrap_or_else(|| panic!("no data file {name}"))
+        self.raw[FILES.iter().position(|f| *f == name).unwrap_or_else(|| panic!("no data file {name}"))].bytes()
     }
 
     /// Entries per file, as the manifest counts them: kits.json = forms, rig.json = joints, the art pack = its rows (all three

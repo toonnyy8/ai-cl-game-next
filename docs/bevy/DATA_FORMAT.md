@@ -250,8 +250,9 @@ rows as the three files, one row a line, sorted by name; the pack holds the kit'
 `lb-*`, `br-*`: 31 + 183 + 126 = 340, the manifest's count for the file) and the `spec` of its bodies (`lille*`: 4). **Not in the pack**:
 the kit's body rows in `bodies.json` (`hurt_r` is read by the sim's `KitTable` for every kit at startup): every field but `spec`, which
 is `[]` there (`Data::is_art_body`; `Meshes::build_art` puts the pack's spec back to build the body).
-- Embedded **compressed** (`build.rs`: miniz_oxide level 10 into `OUT_DIR`, `ART_Z`): wasm data segments are copied into linear memory, so
-  3.1 MB of JSON would count against the heap whether it is parsed or not; the compressed copy is ~0.7 MB. A dev load (`?data=dev`, the
+- Embedded **compressed**, like every data file and the HUD atlas since 2026-12-25 (`build.rs`: miniz_oxide level 10 into `OUT_DIR`,
+  `duel_data` `EMBEDDED`): wasm data segments are copied into linear memory, so plain text would count against the heap whether it is
+  parsed or not. 13.8 MB of files take 3.1 MB; each is inflated when it is parsed and let go. A dev load (`?data=dev`, the
   Artifact's `data/` folder, `Data::load`) reads the plain text like every other file (it is in `manifest.json` `counts`).
 - `Data::weapons` / `poses` / `clips` are `Overlay`s: the file's rows plus the pack's once it is installed, both read through `get` /
   `[]` / `iter`. Before: a pack row is absent (`get` None, `[]` panics). `Data::ensure_art("barro")` parses and installs (host tools,
@@ -312,7 +313,7 @@ claim it in `docs/duel/DUEL_GAMEPLAY.md` "Debug commands", add the row here and 
 
 `glyphs.json`: `[[code point, advance, [contour [x0,y0,x1,y1,...] ...]]]` (248): the brush / caption stroke font, read by
 `duel-look` `canvas::Glyphs::new` (via `scene.rs`). `hud-font/`: `atlas.r8` (an R8 SDF atlas, one byte a texel) and `metrics.bin`
-(glyph table, width x height), baked offline by the Lisp-era `sdf-bake.py`; `duel_data::HUD_ATLAS` / `HUD_METRICS` embed them,
+(glyph table, width x height), baked offline by the Lisp-era `sdf-bake.py`; `duel_data::hud_atlas()` (compressed) / `HUD_METRICS` embed them,
 `hud/paint.rs` and `render/hud.rs` read them; the five `FONT-LICENSE-*.txt` are the OFL licences of the fonts (kept beside).
 Both are **outside the float checksum** (binary, and `glyphs.json` is hashed like any file).
 
