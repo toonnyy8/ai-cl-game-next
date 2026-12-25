@@ -7,4 +7,6 @@ struct ToonV {
   @location(6) @interpolate(flat) warm: vec3f,             // character: shadow-side tint of the nearest fx light
   @location(7) @interpolate(flat) toon: vec4f,             // Draw.toon: mode, feet height, fog scale, spare
   @location(8) shade: vec3f,                               // the designed shadow tone of col x tint (linear)
+  @location(9) lp: vec4f,                                  // the point in the part's own space (m), its material (mix.wgsl)
+  @location(10) @interpolate(flat) m0: vec3f, @location(11) @interpolate(flat) m1: vec3f, @location(12) @interpolate(flat) m2: vec3f,  // the part's axes
 }

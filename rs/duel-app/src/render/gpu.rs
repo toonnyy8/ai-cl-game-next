@@ -51,6 +51,9 @@ pub(super) struct Gpu {
     pub(super) g_empty: BindGroup,
     pub(super) g_draws: BindGroup,
     pub(super) g_frame: BindGroup,
+    /// The shadow maps, side by side (mix.wgsl), and their group.
+    pub(super) shadow: TextureView,
+    pub(super) g_shadow: BindGroup,
     pub(super) g_u_bright: BindGroup,
     pub(super) g_u_blur: [BindGroup; 4],
     pub(super) g_u_comp: BindGroup,
@@ -67,6 +70,9 @@ pub(super) struct Gpu {
     pub(super) meshes: MeshGpu,
     pub(super) failed: bool,
 }
+
+/// One shadow map's side in texels.
+pub(super) const SHADOW_PX: u32 = 1536;
 
 pub(super) fn buffer(dev: &RenderDevice, label: &'static str, size: u64, usage: BufferUsages) -> Buffer {
     dev.create_buffer(&BufferDescriptor { label: Some(label), size, usage: usage | BufferUsages::COPY_DST, mapped_at_creation: false })
@@ -87,7 +93,7 @@ pub(super) fn init_gpu(mut commands: Commands, dev: Res<RenderDevice>, queue: Re
     };
     let (linear, nearest) = (sampler(FilterMode::Linear), sampler(FilterMode::Nearest));
     let draws = buffer(&dev, "duel draws", (R_MAX_DRAWS * DQ_STRIDE * 4) as u64, BufferUsages::STORAGE);
-    let fu = buffer(&dev, "duel frame", (FU_FLOATS * 4) as u64, BufferUsages::UNIFORM);
+    let fu = buffer(&dev, "duel frame", ((FU_FLOATS + super::copy::MX_FLOATS) * 4) as u64, BufferUsages::UNIFORM);
     let fx = [0, 1, 2].map(|_| buffer(&dev, "duel fx", FX_VERTS * 36, BufferUsages::VERTEX));
     let ui = buffer(&dev, "duel ui", UI_VERTS * 32, BufferUsages::VERTEX);
     let u16b = |l| buffer(&dev, l, 16, BufferUsages::UNIFORM);
@@ -112,10 +118,25 @@ pub(super) fn init_gpu(mut commands: Commands, dev: Res<RenderDevice>, queue: Re
         &font.0,
     );
     let font_view = tex.create_view(&TextureViewDescriptor::default());
+    let compare = dev.create_sampler(&SamplerDescriptor { compare: Some(CompareFunction::LessEqual), mag_filter: FilterMode::Linear, min_filter: FilterMode::Linear, ..Default::default() });
+    let shadow = dev
+        .create_texture(&TextureDescriptor {
+            label: Some("duel shadow maps"),
+            size: Extent3d { width: 2 * SHADOW_PX, height: SHADOW_PX, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: TextureDimension::D2,
+            format: DEPTH_FORMAT,
+            usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        })
+        .create_view(&TextureViewDescriptor::default());
     let g = Gpu {
         g_empty: dev.create_bind_group("duel empty", &bgl(&layouts.empty), &[]),
         g_draws: dev.create_bind_group("duel draws", &bgl(&layouts.draws), &BindGroupEntries::single(draws.as_entire_binding())),
         g_frame: ug(&fu),
+        g_shadow: dev.create_bind_group("duel shadow", &bgl(&layouts.shadow), &BindGroupEntries::sequential((&shadow, &compare))),
+        shadow,
         g_u_bright: ug(&u_bright),
         g_u_blur: [0, 1, 2, 3].map(|i| ug(&u_blur[i])),
         g_u_comp: ug(&u_comp),

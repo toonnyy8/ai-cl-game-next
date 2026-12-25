@@ -38,7 +38,9 @@ fn shade_of(alb: vec3f) -> vec3f {
   let nm = mat3x3f(cross(b, e), cross(e, a), cross(a, b)) * n * select(1.0, -1.0, dot(a, cross(b, e)) < 0.0);
   var o: ToonV;
   o.pos = F.vp * wp;
-  o.wpos = wp.xyz; o.nrm = nm; o.col = pow(c, vec3f(2.2));
+  o.wpos = wp.xyz; o.nrm = nm; o.col = pow(unpack(c), vec3f(2.2));
+  let sc = max(length(a), 1e-6);
+  o.lp = vec4f(p * sc, mat_of(c)); o.m0 = a / sc; o.m1 = b / max(length(b), 1e-6); o.m2 = e / max(length(e), 1e-6);
   o.tint = d.tint; o.fx = d.fx; o.toon = d.toon;
   o.shade = shade_of(o.col * d.tint.rgb);
   let chr = d.toon.x > 1.5;
@@ -74,10 +76,14 @@ fn shade_of(alb: vec3f) -> vec3f {
   let mpp = 2.0 * depth / (F.scr.z * F.scr.y);                                   // metres per pixel at this depth
   let vd = normalize(F.cam.xyz - wp);
   let taper = mix(0.45, 1.0, 1.0 - abs(dot(normalize(we + vec3f(1e-6)), vd)));   // full on the silhouette
-  let q = wp + we * (clamp(d.toon.w * F.scr.w * mpp, 0.004, 0.03) * taper);
+  let q = wp + we * (clamp(d.toon.w * F.scr.w * mpp, 0.004, 0.03) * taper * select(1.0, F.mx.y, F.mx.x > 0.5));
   var o: ToonV;
   o.pos = F.vp * vec4f(q + normalize(q - F.cam.xyz) * d.toon.y, 1.0);
-  o.wpos = wp; o.nrm = we; o.col = pow(c, vec3f(2.2));
+  o.wpos = wp; o.nrm = we; o.col = pow(unpack(c), vec3f(2.2));
   o.tint = d.tint; o.fx = d.fx; o.toon = d.toon;
   return o;
 }
+
+// vs_shadow_k / vs_shadow_m — depth only: a caster seen from the key light / from the moon (RP_SHADOW)
+@vertex fn vs_shadow_k(@builtin(instance_index) ii: u32, @location(0) p: vec3f) -> @builtin(position) vec4f { return F.slv[0] * draws[ii].model * vec4f(p, 1.0); }
+@vertex fn vs_shadow_m(@builtin(instance_index) ii: u32, @location(0) p: vec3f) -> @builtin(position) vec4f { return F.slv[1] * draws[ii].model * vec4f(p, 1.0); }

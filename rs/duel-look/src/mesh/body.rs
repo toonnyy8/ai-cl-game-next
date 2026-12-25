@@ -249,6 +249,7 @@ fn build_solid(shapes: &[&Shape], palette: &[(String, i64)], width: f32, ink: &I
     for s in shapes {
         let start = mb.fill();
         build_shape(&mut mb, s, palette, width, None);
+        super::material::mark(&mut mb.data[start..], s.opt("c").and_then(Datum::as_str).map_or(super::material::CLOTH, super::material::of_key));
         ranges.push((start, mb.fill(), *s, shape_ink_k(s, &mb, start)));
     }
     let mut hb = vec![];

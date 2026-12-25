@@ -7,7 +7,7 @@ use bevy::prelude::*;
 use bevy::render::render_resource::*;
 use bevy::render::renderer::RenderQueue;
 use bevy::render::Extract;
-use duel_look::draw::frame::{DQ_STRIDE, P_FLOATS};
+use duel_look::draw::frame::{DQ_STRIDE, FU_FLOATS, P_FLOATS};
 use duel_look::FrameOut;
 
 /// render.c R_FX_VERTS (9 floats each), R_UI_VERTS (8 floats each): the streams' buffers (STREAM-ROOM-P keeps the fills inside).
@@ -31,11 +31,66 @@ pub struct Mirror {
     /// Some toon fx vertex is flame class (fx-toon-io.wgsl `soft_class`): only then the flame layer has anything to draw.
     pub(super) flame: bool,
     pub(super) live: bool,
+    /// The material shading's mode (mix.wgsl; 0 off) and the meshes it treats apart: the ink shadow's disc (not drawn: the light casts a
+    /// shadow) and the flake (casts none).
+    pub(super) mix: u32,
+    pub(super) blob: f32,
+    pub(super) flake: f32,
+}
+
+/// The Frame's lanes past duel-look's (frame.wgsl `mx`, `slv`, `sdir`).
+pub const MX_FLOATS: usize = 4 + 32 + 4;
+/// `?mix=N` (page.rs): the NPR + PBR mix, 0 the plain cel look.
+pub static MIX: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Does record Q throw a shadow: a fighter's solid part (toon mode 2, opaque), not a flake.
+pub(super) fn casts(q: &[f32; DQ_STRIDE], flake: f32) -> bool {
+    q[28] == 2.0 && q[19] > 0.999 && q[23] != flake
+}
+
+/// The lanes for this frame: the mode, the outline's width, and the two maps' orthographic view-projections, both about the casters
+/// (their joints' box in x and z, 1.6 m of margin, no wider than 12 m).
+fn mix_lanes(mir: &Mirror, fu: &[f32; FU_FLOATS]) -> [f32; MX_FLOATS] {
+    let mut o = [0.0f32; MX_FLOATS];
+    (o[0], o[1]) = (mir.mix as f32, [1.0, 1.0, 0.65, 0.0][mir.mix as usize & 3]);
+    let (mut lo, mut hi) = ([1e9f32; 3], [-1e9f32; 3]);
+    for q in mir.dq.iter().filter(|q| casts(q, mir.flake)) {
+        for k in 0..3 {
+            (lo[k], hi[k]) = (lo[k].min(q[12 + k]), hi[k].max(q[12 + k]));
+        }
+    }
+    if hi[0] < lo[0] {
+        (lo, hi) = ([-1.0; 3], [1.0; 3]);
+    }
+    let c = [0, 1, 2].map(|k| 0.5 * (lo[k] + hi[k]));
+    let r = (0.5 * ((hi[0] - lo[0]).powi(2) + (hi[1] - lo[1]).powi(2) + (hi[2] - lo[2]).powi(2)).sqrt() + 1.6).min(12.0);
+    let unit = |v: [f32; 3]| {
+        let l = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt().max(1e-6);
+        v.map(|x| x / l)
+    };
+    let cross = |a: [f32; 3], b: [f32; 3]| [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    let dot = |a: [f32; 3], b: [f32; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    // (the moon hangs 9 degrees up: its shadows would run across the whole arena, so it casts from 34)
+    let moon = unit([fu[52], 0.65, fu[54]]);
+    for (k, d) in [unit([fu[136], fu[137], fu[138]]), moon].into_iter().enumerate() {
+        let x = unit(cross([0.0, 1.0, 0.0], d));
+        let y = cross(d, x);
+        let depth = 2.0 * r + 4.0;
+        for (row, (a, s, t)) in [(x, 1.0 / r, 0.0), (y, 1.0 / r, 0.0), (d, -1.0 / depth, 0.5)].into_iter().enumerate() {
+            for i in 0..3 {
+                o[4 + 16 * k + 4 * i + row] = a[i] * s;
+            }
+            o[4 + 16 * k + 12 + row] = t - dot(a, c) * s;
+        }
+        o[4 + 16 * k + 15] = 1.0;
+    }
+    o[36..39].copy_from_slice(&moon);
+    o
 }
 
 impl Default for Mirror {
     fn default() -> Self {
-        Mirror { dq: Vec::with_capacity(R_MAX_DRAWS), p: [0.0; P_FLOATS], fu159: 0.0, nfa: 0, nfb: 0, nui: 0, nft: 0, nhb: 0, nhk: 0, flame: false, live: false }
+        Mirror { dq: Vec::with_capacity(R_MAX_DRAWS), p: [0.0; P_FLOATS], fu159: 0.0, nfa: 0, nfb: 0, nui: 0, nft: 0, nhb: 0, nhk: 0, flame: false, live: false, mix: 0, blob: -1.0, flake: -1.0 }
     }
 }
 
@@ -52,6 +107,8 @@ pub(super) fn extract_frame(src: Extract<Res<FrameRes>>, meshes: Extract<Option<
     }
     let f = &src.0;
     copy_frame(f, &mut mir);
+    (mir.mix, mir.blob, mir.flake) = (MIX.load(std::sync::atomic::Ordering::Relaxed), gpu.meshes.blob as f32, gpu.meshes.flake as f32);
+    queue.write_buffer(&gpu.fu, FU_FLOATS as u64 * 4, bytemuck::cast_slice(&mix_lanes(&mir, &f.fu)));
     let w = |b: &Buffer, v: &[f32]| {
         if !v.is_empty() {
             queue.write_buffer(b, 0, bytemuck::cast_slice(v));

@@ -13,6 +13,9 @@ use duel_look::SceneInputs;
 
 fn main() {
     let mut raw_data = duel_app::page::page_data(&query()); // (the embedded copy, or the data/ files the page served: page.rs)
+    if let Some(n) = query().trim_start_matches('?').split('&').find_map(|kv| kv.strip_prefix("mix=")?.parse::<u32>().ok()) {
+        render::MIX.store(n.min(3), std::sync::atomic::Ordering::Relaxed); // (`?mix=N`: the NPR + PBR look N; mix.wgsl)
+    }
     let font = render::ui::atlas_bytes(&render::ui::font_5x7(&raw_data));
     // Build all meshes once, save Ids for Scene/View, then release Body.spec / Weapon.sections / mesh_ids
     // before leaking Data and constructing Game/Bevy so the WASM allocator reuses that memory.

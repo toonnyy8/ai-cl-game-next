@@ -7,6 +7,7 @@
 // #include "frame.wgsl"
 @group(3) @binding(0) var<uniform> F: Frame;
 // #include "toon-io.wgsl"
+// #include "mix.wgsl"
 @fragment fn fs_toon(i: ToonV) -> @location(0) vec4f {
   let n = normalize(i.nrm);
   let alb = i.col * i.tint.rgb;
@@ -19,10 +20,14 @@
   else { sh = mix(sh, alb, F.shd.w); }                    // stage shadows lighter, so they recede
   var c = mix(sh, alb, lit);                              // lit tone == palette colour
   let v = normalize(F.cam.xyz - i.wpos);
+  let px = length(fwidth(i.lp.xyz));
+  if (F.mx.x > 0.5) {
+    if (!chr) { c = mix_stage(i, n, v, px); } else if (i.lp.w < 7.5) { c = mix_char(i, n, v, px); }   // (8 paint: as it is)
+  }
   if (chr) {
     c *= mix(1.0 - F.toon.y, 1.0, clamp((i.wpos.y - i.toon.y) / F.toon.z, 0.0, 1.0));   // darker toward the feet
     c += F.cin.rgb * step(1.0 - F.cin.w, 1.0 - max(dot(n, v), 0.0));                    // cinematic back-rim (0 in play)
-  } else {                                                // stage: the per-pixel lights as flat pools
+  } else if (F.mx.x < 0.5) {                              // stage: the per-pixel lights as flat pools
     var acc = Lit(i.dif, vec3f(0.0));
     let np = min(i32(F.spec.w), i32(F.spec.z));
     for (var k = 0; k < np; k++) { point_light(k, i.wpos, n, v, 0.0, &acc); }

@@ -34,6 +34,9 @@ pub struct MeshGpu {
     /// By mesh id (count 0: none).
     pub table: Vec<RMesh>,
     jobs: Vec<Job>,
+    /// The ink shadow's disc: the cast shadows replace it (copy.rs `Mirror::skip`); PAINT FLAKES' mark casts none.
+    pub blob: u32,
+    pub flake: u32,
     started: bool,
     finished: bool,
 }
@@ -41,6 +44,9 @@ pub struct MeshGpu {
 impl MeshGpu {
     /// Take ownership of meshes to upload.
     pub fn add_source(&mut self, m: Meshes) {
+        if !self.started {
+            (self.blob, self.flake) = (m.ids.shadow, m.ids.flake);
+        }
         let todo = m.filled().collect();
         self.jobs.push(Job { src: m, todo, next: 0, at_once: self.started });
         self.started = true;

@@ -31,18 +31,18 @@ type Pipes<'a> = [Option<&'a RenderPipeline>; RP_N];
 fn scene_groups(rp: &mut wgpu::RenderPass, g: &Gpu) {
     rp.set_bind_group(0, &*g.g_draws, &[]);
     rp.set_bind_group(1, &*g.g_frame, &[]);
-    rp.set_bind_group(2, &*g.g_empty, &[]);
+    rp.set_bind_group(2, &*g.g_shadow, &[]);
     rp.set_bind_group(3, &*g.g_frame, &[]);
 }
 
 /// port: r_draw_queue. Returns the records drawn and their triangles (r_tris' share).
-fn draw_queue(rp: &mut wgpu::RenderPass, g: &Gpu, pipes: &Pipes, dq: &[[f32; DQ_STRIDE]], transparent: bool) -> (u32, u32) {
+fn draw_queue(rp: &mut wgpu::RenderPass, g: &Gpu, pipes: &Pipes, dq: &[[f32; DQ_STRIDE]], transparent: bool, skip: f32) -> (u32, u32) {
     let (mut cur_pipe, mut cur_buf, mut drawn, mut tris) = (usize::MAX, u32::MAX, 0, 0);
     let mut i = 0;
     while i < dq.len() {
         let q = &dq[i];
         let id = q[23] as i32;
-        let (Some(pipe), Some(m)) = (pipe_of(q, transparent), (id >= 0).then(|| g.meshes.table.get(id as usize)).flatten().filter(|m| m.count > 0)) else {
+        let (Some(pipe), Some(m)) = (pipe_of(q, transparent), (id >= 0 && q[23] != skip).then(|| g.meshes.table.get(id as usize)).flatten().filter(|m| m.count > 0)) else {
             i += 1;
             continue;
         };
@@ -67,6 +67,32 @@ fn draw_queue(rp: &mut wgpu::RenderPass, g: &Gpu, pipes: &Pipes, dq: &[[f32; DQ_
         i = j;
     }
     (drawn, tris)
+}
+
+/// The shadow maps (mix.wgsl): the casters' depth from the key light and from the moon, side by side in one texture.
+fn shadow_pass(enc: &mut CommandEncoder, g: &Gpu, pipes: &Pipes, mir: &Mirror) {
+    let mut rp = enc.begin_render_pass(&RenderPassDescriptor {
+        label: Some("duel shadow maps"),
+        color_attachments: &[],
+        depth_stencil_attachment: Some(RenderPassDepthStencilAttachment { view: &g.shadow, depth_ops: Some(Operations { load: LoadOp::Clear(1.0), store: StoreOp::Store }), stencil_ops: None }),
+        timestamp_writes: None,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    });
+    rp.set_bind_group(0, &*g.g_draws, &[]);
+    rp.set_bind_group(1, &*g.g_frame, &[]);
+    rp.set_bind_group(2, &*g.g_empty, &[]);
+    rp.set_bind_group(3, &*g.g_frame, &[]);
+    let px = super::gpu::SHADOW_PX as f32;
+    for k in 0..2 {
+        rp.set_pipeline(pipes[RP_SHADOW + k].unwrap());
+        rp.set_viewport(k as f32 * px, 0.0, px, px, 0.0, 1.0);
+        for (i, q) in mir.dq.iter().enumerate().filter(|(_, q)| super::copy::casts(q, mir.flake)) {
+            let Some(m) = g.meshes.table.get(q[23] as usize).filter(|m| m.count > 0) else { continue };
+            rp.set_vertex_buffer(0, (*g.meshes.chunks[m.buf as usize]).slice(..));
+            rp.draw(m.first..m.first + m.count, i as u32..i as u32 + 1);
+        }
+    }
 }
 
 /// port: r_draw_batch.
@@ -139,6 +165,10 @@ pub(super) fn duel_frame(view: ViewQuery<&ViewTarget>, gpu: Option<Res<Gpu>>, mi
     let ms = SCENE_MSAA > 1;
     let enc = ctx.command_encoder();
 
+    let skip = if mir.mix > 0 { mir.blob } else { -1.0 };
+    if mir.mix > 0 {
+        shadow_pass(enc, g, &pipes, &mir);
+    }
     // scene: sky, opaque (+ ink hulls), transparent, toon fx, fx; MSAA resolves into the scene target
     // the flame layer only when a flame-class shape is there to fill it (PAINT FLAMES draws the flames as flakes, so most frames have
     // none): an empty layer composites to nothing and RP_BRIGHT_FL equals RP_BRIGHT where it is empty, so skipping it moves no pixel
@@ -162,8 +192,8 @@ pub(super) fn duel_frame(view: ViewQuery<&ViewTarget>, gpu: Option<Res<Gpu>>, mi
             rp.set_pipeline(pipes[if p[10] != 0.0 { RP_SKY_TOON } else { RP_SKY }].unwrap());
             rp.draw(0..3, 0..1); // (transparent: the clear (0,0,0,0) stays)
         }
-        let (d0, t0) = if off(OPAQUE) { (0, 0) } else { draw_queue(&mut rp, g, &pipes, &mir.dq, false) };
-        let (d1, t1) = if off(TRANSPARENT) { (0, 0) } else { draw_queue(&mut rp, g, &pipes, &mir.dq, true) };
+        let (d0, t0) = if off(OPAQUE) { (0, 0) } else { draw_queue(&mut rp, g, &pipes, &mir.dq, false, skip) };
+        let (d1, t1) = if off(TRANSPARENT) { (0, 0) } else { draw_queue(&mut rp, g, &pipes, &mir.dq, true, skip) };
         super::DRAWS.store(d0 + d1, std::sync::atomic::Ordering::Relaxed);
         super::TRIS.store(t0 + t1, std::sync::atomic::Ordering::Relaxed);
         if !off(FX) {

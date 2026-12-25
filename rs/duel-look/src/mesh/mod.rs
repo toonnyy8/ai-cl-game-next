@@ -9,6 +9,7 @@
 //! Every body and weapon of the registry is built since M4b Task 5 (Yamamoto's three bodies, 南's `skeleton`, `ryujin-jakka`, `zanka`,
 //! `ya-cane`; Hisagi's in M4a Task 6: `PORTED`).
 pub mod body;
+pub mod material;
 pub mod meshgen;
 pub mod stage;
 
@@ -150,6 +151,7 @@ fn surface_samples(meshes: &[&[f32]]) -> Vec<[f32; 9]> {
             q[3 + c] = (v[3 + c] + v[12 + c] + v[21 + c]) / 3.0;
             q[6 + c] = v[6 + c];
         }
+        q[6] = material::red(q[6]);
         out.push(q);
     }
     out
@@ -369,6 +371,11 @@ impl Meshes {
                         hull(&mut h, &floats, 0, floats.len(), *ink, 0.8, hexc(ink_color.unwrap_or_else(|| t_ink.of(None))));
                         h
                     });
+                    let mut floats = floats;
+                    for v in floats.as_chunks_mut::<9>().0 {
+                        let m = material::of_weapon([v[6], v[7], v[8]]);
+                        material::mark(v, m);
+                    }
                     let id = self.put(reg, &format!("{key}[{i}][0]"), floats);
                     WeaponPartId { id, tint: None, emissive: 0.0, hull: h.map(|h| self.put(reg, &format!("{key}[{i}][3]"), h)) }
                 }
@@ -460,7 +467,9 @@ impl Meshes {
             .collect();
         mb.poly_out(&disc, None, [0.0, -1.0, 0.0]);
         m.ids.shadow = m.put(reg, "*SHADOW-MESH*", mb.data);
-        m.ids.flake = m.put(reg, "*PAINT-FLAKE*", flake_mesh());
+        let mut flake = flake_mesh();
+        material::mark(&mut flake, material::PAINT);
+        m.ids.flake = m.put(reg, "*PAINT-FLAKE*", flake);
 
         // port: duel/lisp/body.lisp BUILD-WEAPON (the ported characters' kits' weapons)
         let default_ink = d.tuning.get("*BODY-INK*").expect("tuning *BODY-INK*");
